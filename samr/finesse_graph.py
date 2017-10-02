@@ -32,7 +32,9 @@ class Graph(object):
 # TODO: add optional argument for (estimated) number of
 # optical components in given configuration such that
 # we can use np.array instead of lists for e.g. local
-# parameter `config`
+# parameter `config` -- issue here is we don't know how
+# many connections each component will have, so not sure
+# if this can be done in any precise way
 def build_graph(fcode):
     """Reads a string of Finesse code and
     builds the configuration into a directed
@@ -142,11 +144,6 @@ m etm1 0.999995 0.000005 0 n6 n7
 m itm2 0.986 0.014 0 n3 n8
 s scv2 3994.5 n8 n9
 m etm2 0.999995 0.000005 0 n9 n10
-
-# detectors
-pd P_trns1 n7
-pd P_trns2 n10
-pd P_refl n1
 """
     config = build_graph(basecode)
     config.display()
