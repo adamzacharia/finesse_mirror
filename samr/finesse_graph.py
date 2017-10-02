@@ -87,7 +87,23 @@ def build_graph(fcode):
             if _contains_node(lsplit, nodelist):
                 connected_comps.append(lsplit[1])
         return connected_comps
+    def _obtain_nodes(lsplit, cmdict):
+        try:
+            num = cmdict[lsplit[0]]
+        except KeyError:
+            return []
+        ls_size = len(lsplit)
+        nodelist = []
+        for idx in np.arange(num):
+            node = lsplit[ls_size-(idx+1)]
+            nodelist.append(node)
+        return nodelist
     assert isinstance(fcode, str)
+    # maps components to numbers of nodes
+    comp_num_dict = {'l' : 1, 'sq' : 1,
+                     'm' : 2, 's' : 2,
+                     'isol' : 2, 'mod' : 2,
+                     'lens' : 2, 'bs' : 4}
     fcode_lines = fcode.splitlines()
     config = []
     for line in fcode_lines:
@@ -98,50 +114,12 @@ def build_graph(fcode):
         if line_split[0] == '' or line_split[0] == '#':
             continue
         comp_name = line_split[1]
-        ls_size = len(line_split)
         # TODO: determine what to do in the case of an
         # asterisk node
-        nodelist = []
-        #nodelist = np.zeros(4, dtype=str)
-        # several if-statement bodies here are identical,
-        # however will end up varying once properties are
-        # required for storage
-        if line_split[0] == 'l': # laser
-            node = line_split[ls_size-1]
-            nodelist.append(node)
-        elif line_split[0] == 'sq': # squeezer
-            node = line_split[ls_size-1]
-            nodelist.append(node)
-        elif line_split[0] == 'm': # mirror
-            node1 = line_split[ls_size-2]
-            node2 = line_split[ls_size-1]
-            nodelist += node1, node2
-        elif line_split[0] == 's': # space
-            node1 = line_split[ls_size-2]
-            node2 = line_split[ls_size-1]
-            nodelist += node1, node2
-        elif line_split[0] == 'isol': # isolator
-            node1 = line_split[ls_size-2]
-            node2 = line_split[ls_size-1]
-            nodelist += node1, node2
-        elif line_split[0] == 'mod': # modulator
-            node1 = line_split[ls_size-2]
-            node2 = line_split[ls_size-1]
-            nodelist += node1, node2
-        elif line_split[0] == 'lens': # lens
-            node1 = line_split[ls_size-2]
-            node2 = line_split[ls_size-1]
-            nodelist += node1, node2
-        elif line_split[0] == 'bs': # beam splitter
-            node1 = line_split[ls_size-4]
-            node2 = line_split[ls_size-3]
-            node3 = line_split[ls_size-2]
-            node4 = line_split[ls_size-1]
-            nodelist += node1, node2, node3, node4
-        else: # not a component, skip to next line
+        nodelist = _obtain_nodes(line_split, comp_num_dict)
+        if len(nodelist) == 0:
             continue
-        # TODO: add statements for other component types
-        # and figure out what to do in case of detectors
+        # TODO: figure out what to do in case of detectors
         for connected in _find_node_refs(fcode_lines, comp_name, nodelist):
             config.append((comp_name, connected))
     return Graph(config)
