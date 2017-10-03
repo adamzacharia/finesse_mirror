@@ -1,33 +1,8 @@
 from collections import defaultdict
 import numpy as np
+import matplotlib.pyplot as plt
 from pykat import finesse
-
-# adapted from:
-# https://stackoverflow.com/questions/19472530/representing-graphs-data-structure-in-python
-class Graph(object):
-    """A simple, directed Graph data structure."""
-    def __init__(self, configuration):
-        self.__graph = defaultdict(set)
-        self._link_configuration(configuration)
-    def _link_configuration(self, config):
-        for vertex1, vertex2 in config:
-            self.add_connection(vertex1, vertex2)
-    def add_connection(self, vertex1, vertex2):
-        """Add a directional connecting edge between
-        `vertex1` and `vertex2`, with the direction
-        of the edge specified as from `vertex1` to
-        `vertex2`.
-
-        Parameters
-        ----------
-        vertex1
-        vertex2
-        """
-        self.__graph[vertex1].add(vertex2)
-    def display(self):
-        for key, value in self.__graph.items():
-            print(key + " : ")
-            print(value)
+import networkx as nx
 
 # TODO: add optional argument for (estimated) number of
 # optical components in given configuration such that
@@ -48,7 +23,7 @@ def build_graph(fcode):
 
     Returns
     -------
-    A `Graph` (directed) representing the optical
+    A `nx.DiGraph` representing the optical
     configuration given in `fcode`.
     """
     def _find_node_refs(fcode_lines, comp, nodelist):
@@ -124,7 +99,7 @@ def build_graph(fcode):
         # TODO: figure out what to do in case of detectors
         for connected in _find_node_refs(fcode_lines, comp_name, nodelist):
             config.append((comp_name, connected))
-    return Graph(config)
+    return nx.DiGraph(config)
 
 def test1_build_graph():
     base = finesse.kat()
@@ -146,7 +121,12 @@ s scv2 3994.5 n8 n9
 m etm2 0.999995 0.000005 0 n9 n10
 """
     config = build_graph(basecode)
-    config.display()
+    nx.draw_networkx(config,
+                     pos=nx.drawing.layout.spectral_layout(config),
+                     node_size=500,
+                     with_labels=True,
+                     font_weight='bold')
+    plt.show()
 
 test1_build_graph()
 
