@@ -1,6 +1,11 @@
 #TODO: Change default values to use kat.ini values
 #TODO: Add the rest of the components
-class Laser:
+
+class Component:
+    def __str__(self):
+        return self.name
+
+class Laser(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -18,7 +23,7 @@ class Laser:
             self.phase = 0
         self.nodes.append(args[i])
 
-class Squeezer:
+class Squeezer(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -33,7 +38,7 @@ class Squeezer:
         i += 1
         self.nodes.append(args[i])
 
-class Mirror:
+class Mirror(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -50,7 +55,7 @@ class Mirror:
         i += 1
         self.nodes.append(args[i])
 
-class Space:
+class Space(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -68,7 +73,7 @@ class Space:
         i += 1
         self.nodes.append(args[i])
 
-class Beamsplitter:
+class Beamsplitter(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -91,7 +96,7 @@ class Beamsplitter:
         i += 1
         self.nodes.append(args[i])
 
-class Isolator:
+class Isolator(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -104,7 +109,7 @@ class Isolator:
         i += 1
         self.nodes.append(args[i])
 
-class Modulator:
+class Modulator(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -128,7 +133,7 @@ class Modulator:
         i += 1
         self.nodes.append(args[i])
 
-class Lens:
+class Lens(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -141,7 +146,7 @@ class Lens:
         i += 1
         self.nodes.append(args[i])
 
-class Photodiode:
+class Photodiode(Component):
     def __init__(self, line):
         self.nodes = []
         self.f = []
@@ -161,7 +166,7 @@ class Photodiode:
                 self.phase.append(0)
         self.nodes.append(args[i])
 
-class AmplitudeDetector:
+class AmplitudeDetector(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -180,7 +185,7 @@ class AmplitudeDetector:
         i += 1
         self.nodes.append(args[i])
 
-class QuantumQuadratureDetector:
+class QuantumQuadratureDetector(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -193,7 +198,7 @@ class QuantumQuadratureDetector:
         i += 1
         self.nodes.append(args[i])
 
-class SqueezingDetector:
+class SqueezingDetector(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -212,7 +217,7 @@ class SqueezingDetector:
             self.m = 0
         self.nodes.append(args[i])
 
-class ShotNoiseDetector:
+class ShotNoiseDetector(Component):
     def __init__(self, line):
         self.nodes = []
         args = line.strip().split()
@@ -221,7 +226,7 @@ class ShotNoiseDetector:
         i += 1
         self.nodes.append(args[i])
 
-class PhotodiodeQuantumNoise:
+class PhotodiodeQuantumNoise(Component):
     def __init__(self, line):
         self.nodes = []
         self.f = []
@@ -243,7 +248,7 @@ class PhotodiodeQuantumNoise:
                 self.phase.append(0)
         self.nodes.append(args[i])
 
-class QuantumShotNoiseDetector:
+class QuantumShotNoiseDetector(Component):
     def __init__(self, line):
         self.nodes = []
         self.f = []
