@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pykat import finesse
 import networkx as nx
+from components import *
 
 # TODO: add optional argument for (estimated) number of
 # optical components in given configuration such that
@@ -26,63 +27,47 @@ def build_graph(fcode):
     A `nx.DiGraph` representing the optical
     configuration given in `fcode`.
     """
-    def _find_node_refs(fcode_lines, comp, nodelist):
+    def _find_node_refs(comp, comp_list):
         """Finds all the references to the nodes
         in `nodelist` within the Finesse code block,
         exluding those associated with `comp`.
 
         Parameters
         ----------
-        fcode_lines : str
+        comp : object
 
-            Finesse code block.
+            Component to search for connections to.
 
-        comp : str
+        comp_list : list[object]
 
-            Component name to exclude from search.
-
-        nodelist : list
-
-            List of nodes to find references for.
+            List of components to search through.
 
         Returns
         -------
-        A list of all component names connected to `comp`
-        via the node(s) in `nodelist`.
+        A list of all components connected to `comp`.
         """
-        def _contains_node(lsplit, nodes):
-            for text in lsplit:
-                for node in nodes:
-                    if text == node:
-                        return True
-            return False
         connected_comps = []
-        for line in fcode_lines:
-            lsplit = line.split(sep=' ')
-            if lsplit[0] == '' or lsplit[1] == comp:
-                continue
-            if _contains_node(lsplit, nodelist):
-                connected_comps.append(lsplit[1])
+        for node in comp.nodes:
+            for other in comp_list:
+                if other == comp:
+                    continue
+                if node in other.nodes:
+                    connected_comps.append(other)
         return connected_comps
-    def _obtain_nodes(lsplit, cmdict):
-        try:
-            num = cmdict[lsplit[0]]
-        except KeyError:
-            return []
-        ls_size = len(lsplit)
-        nodelist = []
-        for idx in np.arange(num):
-            node = lsplit[ls_size-(idx+1)]
-            nodelist.append(node)
-        return nodelist
     assert isinstance(fcode, str)
     # maps components to numbers of nodes
     comp_num_dict = {'l' : 1, 'sq' : 1,
                      'm' : 2, 's' : 2,
                      'isol' : 2, 'mod' : 2,
                      'lens' : 2, 'bs' : 4}
+    # maps components to classes
+    comp_class_dict = {'l' : Laser, 'sq' : Squeezer,
+                     'm' : Mirror, 's' : Space,
+                     'isol' : Isolator, 'mod' : Modulator,
+                     'lens' : Lens, 'bs' : Beamsplitter}
     fcode_lines = fcode.splitlines()
     config = []
+    comp_list = []
     for line in fcode_lines:
         # trim leading and trailing whitespace
         line = line.strip()
@@ -90,15 +75,16 @@ def build_graph(fcode):
         # empty line or comment
         if line_split[0] == '' or line_split[0] == '#':
             continue
-        comp_name = line_split[1]
+        comp = comp_class_dict[line_split[0]](line)
         # TODO: determine what to do in the case of an
         # asterisk node
-        nodelist = _obtain_nodes(line_split, comp_num_dict)
-        if len(nodelist) == 0:
-            continue
-        # TODO: figure out what to do in case of detectors
-        for connected in _find_node_refs(fcode_lines, comp_name, nodelist):
-            config.append((comp_name, connected))
+        if hasattr(comp, "nodes"):
+            comp_list.append(comp)
+
+    # TODO: figure out what to do in case of detectors
+    for comp in comp_list:
+        for connected in _find_node_refs(comp, comp_list):
+            config.append((comp, connected))
     return nx.DiGraph(config)
 
 def test1_build_graph():
