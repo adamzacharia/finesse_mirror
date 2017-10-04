@@ -87,20 +87,31 @@ def build_graph(fcode):
         for connected in _find_node_refs(comp, comp_list):
             config.append((comp, connected))
     graph = nx.DiGraph(config)
+
+    # Break the graph on Photodiodes and Beamsplitters, so we have condensable
+    # groups
+    # TODO: Probably make a base class for break components, for easy
+    # searching
     for comp in comp_list:
-        if isinstance(comp, Photodiode):
+        if isinstance(comp, Photodiode) or isinstance(comp, Beamsplitter):
             neighbors = []
             for node in graph.neighbors(comp):
                 neighbors.append(node)
-            if len(neighbors) == 2:
-                graph.remove_edge(neighbors[0], neighbors[1])
-                graph.remove_edge(neighbors[1], neighbors[0])
-                graph.remove_edge(neighbors[0], comp)
-                graph.remove_edge(neighbors[1], comp)
-                graph.remove_edge(comp, neighbors[0])
-                graph.remove_edge(comp, neighbors[1])
-                print("Broke link between {0} and {1}".format(neighbors[0],
-                    neighbors[1]))
+            if len(neighbors) > 2:
+                for n1 in neighbors:
+                    for n2 in neighbors:
+                        if graph.has_edge(n1, n2):
+                            graph.remove_edge(n1, n2)
+                        if graph.has_edge(n2, n1):
+                            graph.remove_edge(n2, n1)
+                        if graph.has_edge(n1, comp):
+                            graph.remove_edge(n1, comp)
+                        if graph.has_edge(n2, comp):
+                            graph.remove_edge(n2, comp)
+                        if graph.has_edge(comp, n1):
+                            graph.remove_edge(comp, n1)
+                        if graph.has_edge(comp, n2):
+                            graph.remove_edge(comp, n2)
     print ([len(c) for c in
         sorted(nx.connected_components(nx.to_undirected(graph)), key=len,
         reverse=True)])
@@ -130,7 +141,6 @@ pd power n9
 """
     graph = build_graph(code)
     nx.draw_spring(graph,
-            #pos=nx.drawing.layout.spectral_layout(graph),
             node_size=500,
             with_labels=True,
             font_weight='bold')
