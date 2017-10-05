@@ -1,8 +1,8 @@
 from collections import defaultdict
 import numpy as np
 import matplotlib.pyplot as plt
-from pykat import finesse
 import networkx as nx
+import copy
 from components import *
 
 # TODO: add optional argument for (estimated) number of
@@ -28,9 +28,8 @@ def build_graph(fcode):
     configuration given in `fcode`.
     """
     def _find_node_refs(comp, comp_list):
-        """Finds all the references to the nodes
-        in `nodelist` within the Finesse code block,
-        exluding those associated with `comp`.
+        """Finds all the references to the components in comp_list
+        that are connected to comp, excluding comp itself.
 
         Parameters
         ----------
@@ -57,14 +56,16 @@ def build_graph(fcode):
     assert isinstance(fcode, str)
     # maps components to numbers of nodes
     comp_num_dict = {'l' : 1, 'sq' : 1,
-                     'm' : 2, 's' : 2,
-                     'isol' : 2, 'mod' : 2,
-                     'lens' : 2, 'bs' : 4}
+                    'm' : 2, 's' : 2,
+                    'isol' : 2, 'mod' : 2,
+                    'lens' : 2, 'bs' : 4,
+                    'pd' : 1}
     # maps components to classes
     comp_class_dict = {'l' : Laser, 'sq' : Squeezer,
                      'm' : Mirror, 's' : Space,
                      'isol' : Isolator, 'mod' : Modulator,
-                     'lens' : Lens, 'bs' : Beamsplitter}
+                     'lens' : Lens, 'bs' : Beamsplitter,
+                     'pd' : Photodiode}
     fcode_lines = fcode.splitlines()
     config = []
     comp_list = []
@@ -85,12 +86,39 @@ def build_graph(fcode):
     for comp in comp_list:
         for connected in _find_node_refs(comp, comp_list):
             config.append((comp, connected))
-    return nx.DiGraph(config)
+    graph = nx.DiGraph(config)
+
+    # Break the graph on Photodiodes and Beamsplitters, so we have condensable
+    # groups
+    # TODO: Probably make a base class for break components, for easy
+    # searching
+    for comp in comp_list:
+        if isinstance(comp, Photodiode) or isinstance(comp, Beamsplitter):
+            neighbors = []
+            for node in graph.neighbors(comp):
+                neighbors.append(node)
+            if len(neighbors) > 2:
+                for n1 in neighbors:
+                    for n2 in neighbors:
+                        if graph.has_edge(n1, n2):
+                            graph.remove_edge(n1, n2)
+                        if graph.has_edge(n2, n1):
+                            graph.remove_edge(n2, n1)
+                        if graph.has_edge(n1, comp):
+                            graph.remove_edge(n1, comp)
+                        if graph.has_edge(n2, comp):
+                            graph.remove_edge(n2, comp)
+                        if graph.has_edge(comp, n1):
+                            graph.remove_edge(comp, n1)
+                        if graph.has_edge(comp, n2):
+                            graph.remove_edge(comp, n2)
+    print ([len(c) for c in
+        sorted(nx.connected_components(nx.to_undirected(graph)), key=len,
+        reverse=True)])
+    return graph
 
 def test1_build_graph():
-    base = finesse.kat()
-    base.verbose = False
-    basecode = """
+    code = """
 l laser 1 0 n0
 s s1 1 n0 n1
 
@@ -105,13 +133,17 @@ m etm1 0.999995 0.000005 0 n6 n7
 m itm2 0.986 0.014 0 n3 n8
 s scv2 3994.5 n8 n9
 m etm2 0.999995 0.000005 0 n9 n10
+
+# detector (fake numbers)
+s sout 10 n4 n11
+m srm  0.99 0.01 0 n11 n12
+pd power n9
 """
-    config = build_graph(basecode)
-    nx.draw_networkx(config,
-                     pos=nx.drawing.layout.spectral_layout(config),
-                     node_size=500,
-                     with_labels=True,
-                     font_weight='bold')
+    graph = build_graph(code)
+    nx.draw_spring(graph,
+            node_size=500,
+            with_labels=True,
+            font_weight='bold')
     plt.show()
 
 test1_build_graph()
