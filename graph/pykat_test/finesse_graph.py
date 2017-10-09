@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import networkx as nx
 import copy
+from pykat import finesse
 from pykat.components import *
 from pykat.detectors import *
 
@@ -12,7 +13,7 @@ from pykat.detectors import *
 # parameter `config` -- issue here is we don't know how
 # many connections each component will have, so not sure
 # if this can be done in any precise way
-def build_graph(fcode):
+def build_graph(kat):
     """Reads a string of Finesse code and
     builds the configuration into a directed
     graph.
@@ -47,55 +48,23 @@ def build_graph(fcode):
         A list of all components connected to `comp`.
         """
         connected_comps = []
-        node_list = []
-        try:
-            node_list = comp._requested_node_names
-        except:
-            node_list = comp._requested_nodes
+        node_list = comp.nodes
         for node in node_list:
-            for other in comp_list:
+            for _, other in comp_list.items():
                 if other == comp:
                     continue
-                other_node_list = []
-                try:
-                    other_node_list = other._requested_node_names
-                except:
-                    other_node_list = other._requested_nodes
+                other_node_list = other.nodes
                 if node in other_node_list:
                     connected_comps.append(other)
         return connected_comps
-    assert isinstance(fcode, str)
-    # maps components to numbers of nodes
-    comp_num_dict = {'l' : 1, 'sq' : 1,
-                    'm' : 2, 's' : 2,
-                    'isol' : 2, 'mod' : 2,
-                    'lens' : 2, 'bs' : 4,
-                    'pd' : 1}
-    # maps components to classes
-    comp_class_dict = {'l' : laser, 'sq' : squeezer,
-                     'm' : mirror, 's' : space,
-                     'isol' : isolator, 'mod' : modulator,
-                     'lens' : lens, 'bs' : beamSplitter,
-                     'pd' : pd}
-    fcode_lines = fcode.splitlines()
+
     config = []
-    comp_list = []
-    for line in fcode_lines:
-        # trim leading and trailing whitespace
-        line = line.strip()
-        line_split = line.split(' ')
-        # empty line or comment
-        if line_split[0] == '' or line_split[0] == '#':
-            continue
-        comp = comp_class_dict[line_split[0]].parseFinesseText(line)
-        # TODO: determine what to do in the case of an
-        # asterisk node
-        if comp is not None:
-            comp_list.append(comp)
+    comp_list = kat._kat__components
 
     # TODO: figure out what to do in case of detectors
-    for comp in comp_list:
+    for _, comp in comp_list.items():
         for connected in _find_node_refs(comp, comp_list):
+            print("({}, {})".format(comp, connected))
             config.append((comp, connected))
     graph = nx.DiGraph(config)
 
@@ -103,7 +72,7 @@ def build_graph(fcode):
     # groups
     # TODO: Probably make a base class for break components, for easy
     # searching
-    for comp in comp_list:
+    for _, comp in comp_list.items():
         if isinstance(comp, pd) or isinstance(comp, beamSplitter):
             neighbors = []
             for node in graph.neighbors(comp):
@@ -130,6 +99,7 @@ def build_graph(fcode):
     return graph
 
 def test1_build_graph():
+    kat = finesse.kat()
     code = """
 l laser 1 0 n0
 s s1 1 n0 n1
@@ -151,7 +121,8 @@ s sout 10 n4 n11
 m srm  0.99 0.01 0 n11 n12
 pd power n9
 """
-    graph = build_graph(code)
+    kat.parseCommands(code)
+    graph = build_graph(kat)
     nx.draw_spring(graph,
             node_size=500,
             with_labels=True,
