@@ -1,13 +1,24 @@
 import copy
 import networkx as nx
+import pyfinesse.parsing as parsing
 from pyfinesse.components import *
 
 class kat:
-    component_map = {'l' : Laser, 'sq' : Squeezer,
-                     'm' : Mirror, 's' : Space,
-                     'isol' : Isolator, 'mod' : Modulator,
-                     'lens' : Lens, 'bs' : Beamsplitter,
-                     'pd' : Photodiode}
+    component_map = {
+            'l' : Laser, 'sq' : Squeezer, 'm' : Mirror, 'm1' : Mirror,
+            'm2' : Mirror, 's' : Space, 'bs' : Beamsplitter,
+            'bs1' : Beamsplitter, 'bs2' : Beamsplitter,
+            'isol' : Isolator, 'mod' : Modulator, 'lens' : Lens,
+            'pd' : Photodiode, 'pdS' : Photodiode, 'pdN' : Photodiode,
+            'ad' : AmplitudeDetector, 'qd' : QuantumQuadratureDetector,
+            'sd' : SqueezingDetector, 'shot' : ShotNoiseDetector,
+            'qnoised' : PhotodiodeQuantumNoise,
+            'qnoisedS' : PhotodiodeQuantumNoise,
+            'qnoisedN' : PhotodiodeQuantumNoise,
+            'qshot' : QuantumShotNoiseDetector,
+            'qshotS' : QuantumShotNoiseDetector,
+            'qshotN' : QuantumShotNoiseDetector
+            }
 
     def __init__(self):
         self.graph = None
@@ -26,7 +37,7 @@ class kat:
           Finesse code block.
         """
         config = []
-        for line in code.splitlines():
+        for line in parsing.preprocess(code).splitlines():
             line = line.strip()
             line_split = line.split(' ')
             if line_split[0] == '' or line_split[0] == '#':
@@ -39,7 +50,9 @@ class kat:
 
         for comp in self.comp_list:
             for connected in self.__find_node_refs(comp):
-                config.append((comp, connected))
+                if not (isinstance(connected, Detector)
+                        and isinstance(comp, Detector)):
+                    config.append((comp, connected))
         self.graph = nx.DiGraph(config)
         self.build_split_graph()
 
