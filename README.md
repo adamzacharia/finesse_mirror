@@ -82,6 +82,10 @@ I envision trying to separate out the different tasks in Finesse into different 
 
 This could be vary barebones, doesn't need to know any physics. Really just a wrapper to easily access the matrix memory and call the solver on it. This will require inputs from the layout library.
 
+* Parallel version of KLU https://github.com/trilinos/Trilinos/tree/master/packages/common/auxiliarySoftware/SuiteSparse/src/PARAKLETE. This uses MPI (distributed memory) which could be a bit overkill, maybe could make an openMP/pthread (shared memory) version seeing where they have parallised things?
+
+* Same projected has made "KLU2" https://github.com/trilinos/Trilinos/tree/master/packages/amesos2/src/KLU2. How is it different from original KLU? Just recoded for C++ templates perhaps?
+
 * Add ports individually
 
 * What outputs do we want
