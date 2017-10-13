@@ -1,6 +1,7 @@
 import copy
 import networkx as nx
 import pyfinesse.parsing as parsing
+from pyfinesse.matrix import Matrix
 from pyfinesse.components import *
 
 class kat:
@@ -51,14 +52,15 @@ class kat:
         for comp in self.comp_list:
             for connected in self.__find_node_refs(comp):
                 if not (isinstance(connected, Detector)
-                        and isinstance(comp, Detector)):
+                        and isinstance(comp,
+                    Detector)):
                     config.append((comp, connected))
         self.graph = nx.DiGraph(config)
         self.build_split_graph()
-
+        self.matrix = Matrix(self.graph)
 
     def build_split_graph(self):
-        """Splits the graph object on Photodiodes and
+        """Splits the graph object on Detectors and
         Beamsplitters, so we have condensable groups.
         """
         # TODO: Probably make a base class for break components, for easy
@@ -68,7 +70,7 @@ class kat:
         self.split_graph = copy.deepcopy(self.graph)
         split_comp_list = list(self.split_graph.nodes)
         for comp in split_comp_list:
-            if isinstance(comp, Photodiode) or isinstance(comp, Beamsplitter):
+            if isinstance(comp, Detector) or isinstance(comp, Beamsplitter):
                 neighbors = []
                 for node in self.split_graph.neighbors(comp):
                     neighbors.append(node)
@@ -92,13 +94,28 @@ class kat:
         nx.draw_spring(self.graph,
                 node_size=500,
                 with_labels=True,
-                font_weight='bold')
+                font_weight='bold',
+                node_color=self.get_color_map())
 
     def draw_split(self):
         nx.draw_spring(self.split_graph,
                 node_size=500,
                 with_labels=True,
-                font_weight='bold')
+                font_weight='bold',
+                node_color=self.get_color_map())
+
+    def get_color_map(self):
+        color_map = []
+        for node in self.graph:
+            if isinstance(node, Space):
+                color_map.append('xkcd:stone')
+            elif isinstance(node, Input):
+                color_map.append('xkcd:salmon')
+            elif isinstance(node, Component):
+                color_map.append('xkcd:lightblue')
+            elif isinstance(node, Detector):
+                color_map.append('xkcd:off green')
+        return color_map
 
     def __find_node_refs(self, comp):
         """Finds all the references to the components in self.comp_list

@@ -2,17 +2,56 @@
 #TODO: Add the rest of the components
 
 import numpy as np
+import scipy.sparse as sps
 from collections import deque
+import pyfinesse.constants as constants
 from pyfinesse.parsing import parseFloat
 
-class Component:
+class AbstractBaseComponent:
     def __str__(self):
         return self.name
 
-class Detector:
+    def __repr__(self):
+        return self.__str__()
+
+class Input(AbstractBaseComponent):
     pass
 
-class Laser(Component):
+class Component(AbstractBaseComponent):
+    pass
+
+class Detector(AbstractBaseComponent):
+    pass
+
+class AbstractMirror(Component):
+    @property
+    def r(self):
+        return self.__r
+
+    @property
+    def R(self):
+        return self.__R
+
+    @R.setter
+    def R(self, val):
+        self.__R = val
+        self.__r = np.sqrt(val)
+
+    @property
+    def t(self):
+        return self.__t
+
+    @property
+    def T(self):
+        return self.__T
+
+    @T.setter
+    def T(self, val):
+        self.__T = val
+        self.__t = np.sqrt(val)
+
+
+class Laser(Input):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -26,7 +65,7 @@ class Laser(Component):
             self.phase = 0
         self.nodes.append(args.popleft())
 
-class Squeezer(Component):
+class Squeezer(Input):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -37,7 +76,7 @@ class Squeezer(Component):
         self.angle = parseFloat(args.popleft())
         self.nodes.append(args.popleft())
 
-class Mirror(Component):
+class Mirror(AbstractMirror):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -59,6 +98,14 @@ class Mirror(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
+    def get_matrix(self, f):
+        r = self.r
+        it = 1j * self.t
+        data = [-r, -it, -it, -r]
+        i = [0, 2, 0, 2]
+        j = [1, 1, 3, 3]
+        return sps.coo_matrix((data, (i, j)), shape=(4, 4), dtype=np.complex128)
+
 class Space(Component):
     def __init__(self, line):
         self.nodes = []
@@ -73,7 +120,15 @@ class Space(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-class Beamsplitter(Component):
+    def get_matrix(self, f):
+        k = 2 * np.pi * f / constants.c_light
+        phase = np.exp(-1j * k * self.L)
+        data = [-phase, -phase]
+        i = [2, 0]
+        j = [1, 3]
+        return sps.coo_matrix((data, (i, j)), shape=(4, 4), dtype=np.complex128)
+
+class Beamsplitter(AbstractMirror):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -98,6 +153,14 @@ class Beamsplitter(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
+    def get_matrix(self, f):
+        r = self.r
+        it = 1j * self.t
+        data = [-r, -it, -r, -it, -it, -r, -it, -r]
+        i = [2, 4, 0, 6, 0, 6, 2, 4]
+        j = [1, 1, 3, 3, 5, 5, 7, 7]
+        return sps.coo_matrix((data, (i, j)), shape=(8, 8), dtype=np.complex128)
+
 class Isolator(Component):
     def __init__(self, line):
         self.nodes = []
@@ -107,6 +170,13 @@ class Isolator(Component):
         self.S = parseFloat(args.popleft())
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
+
+    def get_matrix(self, f):
+        s = 10.0**(-self.S / 20.0)
+        data = [-s, -1]
+        i = [2, 0]
+        j = [1, 3]
+        return sps.coo_matrix((data, (i, j)), shape=(4, 4), dtype=np.complex128)
 
 class Modulator(Component):
     def __init__(self, line):
@@ -135,7 +205,7 @@ class Lens(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-class Photodiode(Component, Detector):
+class Photodiode(Detector):
     def __init__(self, line):
         self.nodes = []
         self.f = []
@@ -151,7 +221,7 @@ class Photodiode(Component, Detector):
                 self.phase.append(0)
         self.nodes.append(args.popleft())
 
-class AmplitudeDetector(Component, Detector):
+class AmplitudeDetector(Detector):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -166,7 +236,7 @@ class AmplitudeDetector(Component, Detector):
         self.f = parseFloat(args.popleft())
         self.nodes.append(args.popleft())
 
-class QuantumQuadratureDetector(Component, Detector):
+class QuantumQuadratureDetector(Detector):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -176,7 +246,7 @@ class QuantumQuadratureDetector(Component, Detector):
         self.phase = parseFloat(args.popleft())
         self.nodes.append(args.popleft())
 
-class SqueezingDetector(Component, Detector):
+class SqueezingDetector(Detector):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -191,7 +261,7 @@ class SqueezingDetector(Component, Detector):
             self.m = 0
         self.nodes.append(args.popleft())
 
-class ShotNoiseDetector(Component, Detector):
+class ShotNoiseDetector(Detector):
     def __init__(self, line):
         self.nodes = []
         args = deque(line.strip().split())
@@ -199,7 +269,7 @@ class ShotNoiseDetector(Component, Detector):
         self.name = args.popleft()
         self.nodes.append(args.popleft())
 
-class PhotodiodeQuantumNoise(Component, Detector):
+class PhotodiodeQuantumNoise(Detector):
     def __init__(self, line):
         self.nodes = []
         self.f = []
@@ -216,7 +286,7 @@ class PhotodiodeQuantumNoise(Component, Detector):
                 self.phase.append(0)
         self.nodes.append(args.popleft())
 
-class QuantumShotNoiseDetector(Component, Detector):
+class QuantumShotNoiseDetector(Detector):
     def __init__(self, line):
         self.nodes = []
         self.f = []
