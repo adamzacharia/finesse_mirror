@@ -5,7 +5,7 @@ from pyfinesse.matrix import Matrix
 from pyfinesse.components import *
 
 class kat:
-    component_map = {
+    object_map = {
             'l' : Laser, 'sq' : Squeezer, 'm' : Mirror, 'm1' : Mirror,
             'm2' : Mirror, 's' : Space, 'bs' : Beamsplitter,
             'bs1' : Beamsplitter, 'bs2' : Beamsplitter,
@@ -41,14 +41,11 @@ class kat:
         for line in parsing.preprocess(code).splitlines():
             line = line.strip()
             line_split = line.split(' ')
-            if line_split[0] == '' or line_split[0] == '#':
-                continue
-            comp = self.component_map[line_split[0]](line)
+            obj = self.object_map[line_split[0]](line)
             # TODO: determine what to do in the case of an
             # asterisk node
-            if hasattr(comp, "nodes"):
-                self.comp_list.append(comp)
-
+            if hasattr(obj, "nodes"):
+                self.comp_list.append(obj)
         for comp in self.comp_list:
             for connected in self.__find_node_refs(comp):
                 if not (isinstance(connected, Detector)
@@ -58,6 +55,20 @@ class kat:
         self.graph = nx.DiGraph(config)
         self.build_split_graph()
         self.matrix = Matrix(self.graph)
+
+    #TODO: Implement xaxis and remove these arguments
+    def run(self, start, stop, n):
+        rhs = np.zeros(len(self.matrix.rhs_key))
+        for comp in self.comp_list:
+            if isinstance(comp, Input):
+                idx = self.matrix.rhs_key.index(comp.nodes[0] + "i") // 2
+                rhs[idx] = comp.get_input()
+        soln = []
+        freqs = np.linspace(start, stop, n)
+        for f in freqs:
+            self.matrix.set_frequency(f)
+            soln.append(np.abs(self.matrix.solve(rhs))**2)
+        return freqs, np.array(soln)
 
     def build_split_graph(self):
         """Splits the graph object on Detectors and
@@ -91,6 +102,7 @@ class kat:
                                 self.split_graph.remove_edge(comp, n2)
 
     def draw(self):
+        """Draws the full graph stored in the kat object."""
         nx.draw_spring(self.graph,
                 node_size=500,
                 with_labels=True,
@@ -98,6 +110,7 @@ class kat:
                 node_color=self.get_color_map())
 
     def draw_split(self):
+        """Draws the split graph stored in the kat object."""
         nx.draw_spring(self.split_graph,
                 node_size=500,
                 with_labels=True,
@@ -105,6 +118,7 @@ class kat:
                 node_color=self.get_color_map())
 
     def get_color_map(self):
+        """Creates and returns a colormap for the graph."""
         color_map = []
         for node in self.graph:
             if isinstance(node, Space):

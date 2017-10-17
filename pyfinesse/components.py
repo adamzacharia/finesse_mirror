@@ -65,6 +65,9 @@ class Laser(Input):
             self.phase = 0
         self.nodes.append(args.popleft())
 
+    def get_input(self):
+        return np.sqrt(self.P)
+
 class Squeezer(Input):
     def __init__(self, line):
         self.nodes = []
@@ -98,13 +101,17 @@ class Mirror(AbstractMirror):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-    def get_matrix(self, f):
+    def get_matrix(self):
+        phase = np.exp(2j * self.phi * np.pi / 180 * ( 1 + self.f / constants.f_yag))
         r = self.r
         it = 1j * self.t
-        data = [-r, -it, -it, -r]
+        data = [-r / phase, -it, -it, -r * phase]
         i = [0, 2, 0, 2]
         j = [1, 1, 3, 3]
         return sps.coo_matrix((data, (i, j)), shape=(4, 4), dtype=np.complex128)
+
+    def set_frequency(self, f):
+        self.f = f
 
 class Space(Component):
     def __init__(self, line):
@@ -120,13 +127,16 @@ class Space(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-    def get_matrix(self, f):
-        k = 2 * np.pi * f / constants.c_light
+    def get_matrix(self):
+        k = 2 * np.pi * self.f / constants.c_light
         phase = np.exp(-1j * k * self.L)
         data = [-phase, -phase]
         i = [2, 0]
         j = [1, 3]
         return sps.coo_matrix((data, (i, j)), shape=(4, 4), dtype=np.complex128)
+
+    def set_frequency(self, f):
+        self.f = f
 
 class Beamsplitter(AbstractMirror):
     def __init__(self, line):
@@ -153,7 +163,7 @@ class Beamsplitter(AbstractMirror):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-    def get_matrix(self, f):
+    def get_matrix(self):
         r = self.r
         it = 1j * self.t
         data = [-r, -it, -r, -it, -it, -r, -it, -r]
@@ -171,7 +181,7 @@ class Isolator(Component):
         self.nodes.append(args.popleft())
         self.nodes.append(args.popleft())
 
-    def get_matrix(self, f):
+    def get_matrix(self):
         s = 10.0**(-self.S / 20.0)
         data = [-s, -1]
         i = [2, 0]

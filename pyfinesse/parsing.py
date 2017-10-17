@@ -1,7 +1,7 @@
 import re
 
 def preprocess(code):
-    """Preprocess constants in a piece of finesse code.
+    """Preprocess constants and comments in a piece of finesse code.
 
     Parameters
     ----------
@@ -22,7 +22,9 @@ def preprocess(code):
     lines = code.splitlines()
     for line in lines[:]:
         line_split = re.split('\s+', line.strip())
-        if line_split[0] == 'const' or line_split[0] == '#':
+        if (line_split[0] == ''
+            or line_split[0] == 'const'
+            or line_split[0][0] == '#'):
             lines.remove(line)
     return '\n'.join(lines)
 

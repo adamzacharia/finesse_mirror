@@ -5,8 +5,9 @@ from pyfinesse.components import *
 from pyfinesse import constants
 
 class Matrix:
-    def __init__(self, graph):
+    def __init__(self, graph, freq=0):
         self.graph = graph
+        self.freq = freq
         self.rebuild()
 
     def solve(self, rhs):
@@ -16,6 +17,7 @@ class Matrix:
         self.nodes = []
         self.rhs_key = []
         self.rhs_components = []
+        self.f_dependents = {}
         for comp in self.graph:
             if not isinstance(comp, Component):
                 continue
@@ -44,9 +46,24 @@ class Matrix:
                 else:
                     indices.append(idx)
                     indices.append(idx + 1)
-            m = comp.get_matrix(constants.c_light / constants.lambda_yag)
+            if hasattr(comp, "set_frequency"):
+                comp.set_frequency(self.freq)
+                self.f_dependents[comp] = indices
+            m = comp.get_matrix()
             for i,j,v in zip(m.row, m.col, m.data):
                 x = indices[j]
                 y = indices[i]
                 self.matrix[x, y] = v
         self.matrix = self.matrix.tocsc()
+
+    def set_frequency(self, freq):
+        self.freq = freq
+        tmp = self.matrix.tolil()
+        for comp, indices in self.f_dependents.items():
+            comp.set_frequency(self.freq)
+            m = comp.get_matrix()
+            for i,j,v in zip(m.row, m.col, m.data):
+                x = indices[j]
+                y = indices[i]
+                tmp[x, y] = v
+        self.matrix = tmp.tocsc()
