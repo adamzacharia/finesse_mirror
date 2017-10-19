@@ -128,6 +128,8 @@ More graphical outputs would also be nice, for example easily generate how beam 
 
 Can this also be tied into optivis to visually show beam parameters?
 
+We might consider using symbolic matrix calculations for ABCD tracing, or having an option for it. Round trip ABCDs should have A=D, however numerically this is not always the case, and was only fixed with symbolic math. This was causing an issue when we were trying to perfectly mode match a LIGO file and even with the mismatch paramter zeroed, we still saw significant 00-20 couplings, for example.
+
 ### Scattering matrix calculations library
 
 The coupling matrix calculations in Finesse currently could do with tidying up. Alot was learnt during the code writing about how it should or should not work: martix separation, matrix ordering, different quadrature methods, interpolation. This should be written up in a more modular way.
