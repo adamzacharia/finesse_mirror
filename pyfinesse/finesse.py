@@ -1,31 +1,43 @@
 import copy
 import networkx as nx
+import numpy as np
 import pyfinesse.parsing as parsing
 from pyfinesse.matrix import Matrix
 from pyfinesse.components import *
+from pyfinesse.commands import *
 
 class kat:
     object_map = {
-            'l' : Laser, 'sq' : Squeezer, 'm' : Mirror, 'm1' : Mirror,
-            'm2' : Mirror, 's' : Space, 'bs' : Beamsplitter,
-            'bs1' : Beamsplitter, 'bs2' : Beamsplitter,
-            'isol' : Isolator, 'mod' : Modulator, 'lens' : Lens,
-            'pd' : Photodiode, 'pdS' : Photodiode, 'pdN' : Photodiode,
-            'ad' : AmplitudeDetector, 'qd' : QuantumQuadratureDetector,
-            'sd' : SqueezingDetector, 'shot' : ShotNoiseDetector,
-            'qnoised' : PhotodiodeQuantumNoise,
-            'qnoisedS' : PhotodiodeQuantumNoise,
-            'qnoisedN' : PhotodiodeQuantumNoise,
-            'qshot' : QuantumShotNoiseDetector,
-            'qshotS' : QuantumShotNoiseDetector,
-            'qshotN' : QuantumShotNoiseDetector
-            }
-
+        'l' : Laser, 'sq' : Squeezer, 'm' : Mirror, 'm1' : Mirror,
+        'm2' : Mirror, 's' : Space, 'bs' : Beamsplitter,
+        'bs1' : Beamsplitter, 'bs2' : Beamsplitter,
+        'isol' : Isolator, 'mod' : Modulator, 'lens' : Lens,
+        'pd' : Photodiode, 'pdS' : Photodiode, 'pdN' : Photodiode,
+        'ad' : AmplitudeDetector, 'qd' : QuantumQuadratureDetector,
+        'sd' : SqueezingDetector, 'shot' : ShotNoiseDetector,
+        'qnoised' : PhotodiodeQuantumNoise,
+        'qnoisedS' : PhotodiodeQuantumNoise,
+        'qnoisedN' : PhotodiodeQuantumNoise,
+        'qshot' : QuantumShotNoiseDetector,
+        'qshotS' : QuantumShotNoiseDetector,
+        'qshotN' : QuantumShotNoiseDetector
+        }
+    command_map = {
+        'xaxis' : Xaxis, 'x2axis' : Xaxis
+        }
     def __init__(self):
         self.graph = None
         self.split_graph = None
         self.comp_list = []
+        self.xaxis = None
 
+    def __parse_command(self, cmd):
+        if isinstance(cmd, Xaxis):
+            if self.xaxis is None:
+                self.xaxis = cmd
+            else:
+                self.x2axis = cmd
+         # TODO: statements for other finesse commands    
     def parse(self, code):
         """Reads a string of Finesse code and
         builds the configuration into a directed
@@ -41,7 +53,11 @@ class kat:
         for line in parsing.preprocess(code).splitlines():
             line = line.strip()
             line_split = line.split(' ')
-            obj = self.object_map[line_split[0]](line)
+            try:
+                obj = self.object_map[line_split[0]](line)
+            except KeyError:
+                cmd = self.command_map[line_split[0]](line)
+                self.__parse_command(cmd)
             # TODO: determine what to do in the case of an
             # asterisk node
             if hasattr(obj, "nodes"):
@@ -49,26 +65,33 @@ class kat:
         for comp in self.comp_list:
             for connected in self.__find_node_refs(comp):
                 if not (isinstance(connected, Detector)
-                        and isinstance(comp,
-                    Detector)):
+                        and isinstance(comp, Detector)):
                     config.append((comp, connected))
+            # find x-axis component and assign
+            if comp.name == self.xaxis.comp[0]:
+                if self.xaxis.comp[1] is None:
+                    self.xaxis.comp[1] = comp
         self.graph = nx.DiGraph(config)
         self.build_split_graph()
         self.matrix = Matrix(self.graph)
 
     #TODO: Implement xaxis and remove these arguments
-    def run(self, start, stop, n):
+    def run(self):
         rhs = np.zeros(len(self.matrix.rhs_key))
         for comp in self.comp_list:
             if isinstance(comp, Input):
                 idx = self.matrix.rhs_key.index(comp.nodes[0] + "i") // 2
                 rhs[idx] = comp.get_input()
         soln = []
-        freqs = np.linspace(start, stop, n)
-        for f in freqs:
-            self.matrix.set_frequency(f)
+        # TODO: implement xaxis.scale setting
+        x_arr = np.linspace(self.xaxis.min, self.xaxis.max, self.xaxis.steps)
+        for x in x_arr:
+            # TODO: update parameter dependents in matrix
+            setattr(self.xaxis.comp[1], self.xaxis.param, x)
+            if self.xaxis.param == 'f':
+                self.matrix.set_frequency(x)
             soln.append(np.abs(self.matrix.solve(rhs))**2)
-        return freqs, np.array(soln)
+        return x_arr, np.array(soln)
 
     def build_split_graph(self):
         """Splits the graph object on Detectors and
@@ -79,7 +102,7 @@ class kat:
         if self.graph is None:
             return
         self.split_graph = copy.deepcopy(self.graph)
-        split_comp_list = list(self.split_graph.nodes)
+        split_comp_list = self.split_graph.nodes
         for comp in split_comp_list:
             if isinstance(comp, Detector) or isinstance(comp, Beamsplitter):
                 neighbors = []

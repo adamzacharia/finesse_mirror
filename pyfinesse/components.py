@@ -50,7 +50,6 @@ class AbstractMirror(Component):
         self.__T = val
         self.__t = np.sqrt(val)
 
-
 class Laser(Input):
     def __init__(self, line):
         self.nodes = []
