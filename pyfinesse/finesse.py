@@ -37,7 +37,7 @@ class kat:
                 self.xaxis = cmd
             else:
                 self.x2axis = cmd
-         # TODO: statements for other finesse commands    
+         # TODO: statements for other finesse commands
     def parse(self, code):
         """Reads a string of Finesse code and
         builds the configuration into a directed
@@ -53,10 +53,14 @@ class kat:
         for line in parsing.preprocess(code).splitlines():
             line = line.strip()
             line_split = line.split(' ')
-            try:
+            try: # component assigning
                 obj = self.object_map[line_split[0]](line)
             except KeyError:
-                cmd = self.command_map[line_split[0]](line)
+                try: # command assigning
+                    cmd = self.command_map[line_split[0]](line)
+                except KeyError:
+                    raise RuntimeError("command {} not recognised by PyFinesse"
+                                       .format(line_split[0]))
                 self.__parse_command(cmd)
             # TODO: determine what to do in the case of an
             # asterisk node
