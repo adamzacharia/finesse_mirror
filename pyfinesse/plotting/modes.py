@@ -1,13 +1,17 @@
 import matplotlib as mpl
 import numpy as np
 
-INCHES_PER_PT = 1.0/72.27
-GOLDEN_RATIO = (np.sqrt(5.0) - 1.0)/2.0
-LATEX_FIG_WIDTH_PT = 469.755
-NBOOK_FIG_WIDTH_PT = 858.20625*GOLDEN_RATIO
+class Params:
+    INCHES_PER_PT = 1.0/72.27
+    GOLDEN_RATIO = (np.sqrt(5.0) - 1.0)/2.0
+    LATEX_FIG_WIDTH_PT = 469.755
+    NBOOK_FIG_WIDTH_PT = 858.20625*GOLDEN_RATIO
+
 class Default:
     @classmethod
     def apply(cls):
+        fig_width = Params.LATEX_FIG_WIDTH_PT*Params.INCHES_PER_PT
+        fig_height = fig_width*Params.GOLDEN_RATIO
         mpl.rcParams.update({
             "font.family" : "serif",
             "font.serif" : ["Latin Modern"],
@@ -19,8 +23,7 @@ class Default:
                                                      "xkcd:green",
                                                      "xkcd:orange",
                                                      "xkcd:fuchsia"]),
-            "figure.figsize" : [LATEX_FIG_WIDTH_PT*INCHES_PER_PT,
-                                LATEX_FIG_WIDTH_PT*INCHES_PER_PT*GOLDEN_RATIO],
+            "figure.figsize" : [fig_width, fig_height],
             "figure.dpi" : 96,
             "savefig.dpi" : 300,
             "savefig.bbox" : "tight",
@@ -38,10 +41,11 @@ class Notebook:
     @classmethod
     def apply(cls):
         Default.apply()
+        fig_width = Params.NBOOK_FIG_WIDTH_PT*Params.INCHES_PER_PT
+        fig_height = fig_width*Params.GOLDEN_RATIO
         mpl.rcParams.update({
-            "figure.figsize" : [NBOOK_FIG_WIDTH_PT*INCHES_PER_PT,
-                                NBOOK_FIG_WIDTH_PT*INCHES_PER_PT*GOLDEN_RATIO],
-            })
+            "figure.figsize" : [fig_width, fig_height]
+        })
 
 class Paper:
     @classmethod
@@ -49,8 +53,9 @@ class Paper:
         Default.apply()
 
 def apply_default():
-    fig_width = LATEX_FIG_WIDTH_PT*INCHES_PER_PT
-    fig_height = fig_width*GOLDEN_RATIO
+    """Applies default pykat plotting properties to `matplotlib.rcParams`."""
+    fig_width = Params.LATEX_FIG_WIDTH_PT*Params.INCHES_PER_PT
+    fig_height = fig_width*Params.GOLDEN_RATIO
     mpl.rcParams.update({
         "font.family" : "serif",
         "font.serif" : ["Latin Modern"],
@@ -77,18 +82,30 @@ def apply_default():
     })
 
 def apply_notebook():
+    """Applies default pykat plotting properties to `matplotlib.rcParams` plus
+    modifications for better Jupyter Notebook formatting."""
     apply_default()
-    fig_width = NBOOK_FIG_WIDTH_PT*INCHES_PER_PT
-    fig_height = fig_width*GOLDEN_RATIO
+    fig_width = Params.NBOOK_FIG_WIDTH_PT*Params.INCHES_PER_PT
+    fig_height = fig_width*Params.GOLDEN_RATIO
     mpl.rcParams.update({
         "figure.figsize" : [fig_width, fig_height]
     })
 
 def apply_paper(split_columns=False):
+    """Applies default pykat plotting properties to `matplotlib.rcParams` plus
+    modifications for better LaTeX paper formatting.
+
+    Parameters
+    ----------
+    split_columns : `bool`
+
+      Set to `True` if the target LaTeX paper format has two split columns rather
+      than a single column.
+    """
     apply_default()
     if split_columns:
-        fig_width = 0.5*LATEX_FIG_WIDTH_PT*INCHES_PER_PT
-        fig_height = fig_width*GOLDEN_RATIO
+        fig_width = 0.5*Params.LATEX_FIG_WIDTH_PT*Params.INCHES_PER_PT
+        fig_height = fig_width*Params.GOLDEN_RATIO
         mpl.rcParams.update({
             "figure.figsize" : [fig_width, fig_height]
         })
