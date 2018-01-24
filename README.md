@@ -100,6 +100,17 @@ This could be vary barebones, doesn't need to know any physics. Really just a wr
 
 * Set frequency coupling
     
+* Rust based
+    pros
+        - Speed, fast as C apparently...
+        - Nicer looking language compared to C/C++
+        - Better multiprocessing cabailities and memory mangement built in
+        - Looks like easier wrapping to Python
+    cons
+        - We don't use it much
+        - Will it still be around in 20 years?
+        - Still being developed so might change a bit still, good or bad I guess
+    
 * C/C++ based
     pros
         - Speed (hopefully)
