@@ -1,0 +1,30 @@
+import numpy as np
+
+from distutils.core import setup
+from distutils.extension import Extension
+from Cython.Distutils import build_ext
+
+setup(
+  name = 'Demos',
+  ext_modules=[ 
+    Extension("test", 
+              sources=["tester.pyx", "usercomplex.c"],
+              # libraries=["./SuiteSparse/KLU/Lib/libklu.a",
+              #             "./SuiteSparse/GraphBLAS/Source/graphblas.a"],
+              libraries=['klu', 'graphblas'],
+              include_dirs=["./SuiteSparse/include/",
+                            "./SuiteSparse/GraphBLAS/Include/",
+                            np.get_include()],
+              library_dirs=['./SuiteSparse/lib/'],
+              #extra_objects=["./SuiteSparse/KLU/Lib/libklu.a",
+              #                "./SuiteSparse/GraphBLAS/Source/graphblas.a"],
+              extra_compile_args=[
+                                  '-Wno-strict-prototypes', # Stops inconsequential prototype warnings from GraphBlas.h
+                                  '-Wno-#warnings' # Stops numpy version warning, cython uses an older API on purpose
+                              ],
+              language="c",
+              ),
+    ],
+  cmdclass = {'build_ext': build_ext},
+ 
+)

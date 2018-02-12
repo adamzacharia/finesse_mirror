@@ -1,0 +1,416 @@
+import test
+import networkx as nx
+import matplotlib.pyplot as plt
+import weakref
+import numpy as np
+
+from collections import OrderedDict
+from copy import deepcopy,copy
+
+import warnings
+
+def canFreeze(cls):
+    
+    def _freeze(self): self.__dict__["____FROZEN____"] = True
+    def _unfreeze(self): self.__dict__["____FROZEN____"] = False
+    
+    def frozensetattr(self, name, value):
+        if "____FROZEN____" in self.__dict__ and self.__dict__["____FROZEN____"] and not hasattr(self, name):
+            if hasattr(self, "name"):
+                n = self.name
+            elif hasattr(self, "__name"):
+                n = self.__name
+            else:
+                n = self.__class__.__name__
+                
+            raise TypeError("'%s' does not have attribute called '%s'" % (n, name))
+            
+        super(cls, self).__setattr__(name, value)
+
+    cls.__setattr__ = frozensetattr
+    cls._freeze = _freeze
+    cls._unfreeze = _unfreeze
+    
+    return cls
+    
+class Frequency(object):
+    def __init__(self, name):
+        self.__name = name
+        self.f = 0
+    
+    @property
+    def name(self): return self.__name
+    
+@canFreeze
+class Model(object):
+    def __init__(self):
+        self.__network     = nx.DiGraph()
+        self.__components  = OrderedDict()
+        self.__frequencies = OrderedDict()
+        self.__homs        = []
+        self.__M           = test.KLUMatrix("Carrier")
+        self._freeze()
+        
+    @property
+    def network(self): return self.__network    
+    
+    @property
+    def homs(self): return self.__homs
+    
+    @property
+    def frequencies(self): return self.__frequencies
+    
+    def add(self, obj):
+        if isinstance(obj, Component):
+            if nx.is_frozen(ifo.network):
+                raise Exception("Matrix has been built")
+                
+            if obj._model == self:
+                raise Exception("Component {} already thinks it is attached to this model".format(obj.name))    
+            
+            if obj.name in self.__components:
+                raise Exception("Component with name {} already added to this model".format(obj.name))
+                
+            for _ in obj._registeredNodes:
+                self.__addNode(obj.name + "_" + _, weakref.ref(obj))
+            
+            for _ in obj._registeredConnections:
+                From, To = obj._registeredConnections[_]
+
+                self.__addConnection(_, obj.name + "_" + From, obj.name + "_" + To, obj)
+                
+            self.__components[obj] = len(self.__components)
+            
+            if hasattr(obj, '_onAdd'):
+                obj._onAdd(self)
+            
+            # Tell component to associate itself with this model
+            obj._setModel(self)
+            
+            self._unfreeze()
+            if hasattr(self, obj.name):
+                raise Exception("Not a valid component name. An attribute called {} already exists for the Model".format(obj.name))
+                
+            setattr(self, obj.name, obj)
+            self._freeze()
+            
+        elif isinstance(obj, Frequency):
+            
+            self.__frequencies[obj.name] = obj
+            
+        else:
+            raise Exception("Could not add object {}".format(str(obj)))
+            
+    
+    def __addNode(self, name, owner):
+        if nx.is_frozen(ifo.network):
+            raise Exception("Matrix has been built")
+        if not self.network.has_node(name):
+            self.network.add_node(name, owner=owner, qx=None, qy=None)
+        else:
+            raise Exception("Node {} already added".format(name))
+
+    def __addConnection(self, name, From, To, owner):
+        if nx.is_frozen(ifo.network):
+            raise Exception("Matrix has been built")
+        for _ in [From, To]:
+            if not self.network.has_node(_):
+                raise Exception("Node {} hasn't been added".format(_))
+            
+        self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
+        
+    def connect(self, comp_A, port_A, comp_B, port_B, name=None, L=0, nr=1):
+        if nx.is_frozen(ifo.network):
+            raise Exception("Matrix has been built")
+        if comp_A not in self.__components:
+            raise Exception("Component {} is not in this model".format(comp_A.name))
+        if comp_B not in self.__components:
+            raise Exception("Component {} is not in this model".format(comp_B.name))
+            
+        FromA = "{}_{}o".format(comp_A.name, port_A)
+        FromB = "{}_{}o".format(comp_B.name, port_B)
+        ToA   = "{}_{}i".format(comp_A.name, port_A)
+        ToB   = "{}_{}i".format(comp_B.name, port_B)
+        
+        self.network.add_edge(FromA, ToB, name=comp_A.name + "_" + comp_B.name, length=1)
+        self.network.add_edge(FromB, ToA, name=comp_B.name + "_" + comp_A.name, length=1)
+
+    def numEquations(self):
+        return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
+
+    def printMatrix(self):
+        self.__M.printMatrix()
+        
+    def build(self):
+        nx.freeze(self.network)
+        
+        Nf   = len(self.__frequencies)
+        Nhom = len(self.__homs)
+
+        for i, n in enumerate(self.network.nodes):
+            # Bit of closure work to create a matrix index 
+            # function for each node. This can then be called
+            # later to get the field/frequency at a particular node
+            def idx(i):
+                return lambda freq,hom: i*(Nf*Nhom) + freq*hom + hom
+                
+            # Store it in a few places for components to access
+            self.__M.indexes[n] = idx(i)
+        
+        self.__M.start(self.numEquations())
+        
+        # Sets the diagonal -1 values
+        self.__M.setDiagonal()
+        
+        for comp in self.__components:
+            comp._initBuild(self.__M)
+        
+        for comp in self.__components:
+            comp._fillMatrix(self.__M)
+            
+         
+         
+class Space(object):
+    def __init__(self, name, L=0, nr=1):
+        self.__name = name
+        self.nr = nr
+        self.L  = L
+        self.__model = None
+        
+    @property
+    def name(self): return self.__name
+    
+    @property
+    def _model(self): return self.__model
+    
+    def _setModel(self, model):
+        if self.__model is not None:
+            raise Exception("Model is already set for this component")
+            
+        self.__model = model
+        
+    def _initBuild(self, M):
+        # super initBuild does some important stuff
+        # so make sure we call it when overriding
+        super()._initBuild(M)
+        
+    def _fillMatrix(self, M):
+        I = np.eye(len(self.model.))
+        
+        for freq in range(len(self._model.frequencies)):
+            # Is this using lots of memory reallocation when
+            # multiplying numpy matrix then passing to function
+            
+            self._a12[freq][:] = I
+            self._a21[freq][:] = I
+          
+             
+    
+
+class Component(object):
+    def __init__(self, name):
+        self.__name = name
+        self.__nodes = OrderedDict()
+        self.__connections = OrderedDict()
+        self.__model = None
+        
+    @property
+    def name(self): return self.__name
+    
+    @property
+    def _registeredNodes(self): return self.__nodes.copy()
+    @property
+    def _registeredConnections(self): return self.__connections.copy()
+    
+    @property
+    def _model(self): return self.__model
+    
+    def _setModel(self, model):
+        if self.__model is not None:
+            raise Exception("Model is already set for this component")
+            
+        self.__model = model
+            
+    def _registerNode(self, name):
+        if name in self.__nodes:
+            raise Exception("Node called {} already in component {}".format(self.name, name))
+            
+        self.__nodes[name] = name
+    
+    def _registerNodeCoupling(self, name, From, To):
+        if name in self.__nodes:
+            raise Exception("Connection called {} already in component {}".format(self.name, name))
+            
+        if From not in self.__nodes:
+            raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+
+        if To not in self.__nodes:
+            raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+
+        self.__connections[name] = (From, To)  
+        
+    def _initBuild(self, M):
+        """
+        TODO:
+            - Add frequency coupling input for RF modulations
+        """
+        
+        # Store the matrix indexing functions for
+        # each of our nodes
+        self.__nidx = {}
+        
+        for n in self.__nodes:
+            self.__nidx[n] = M.indexes[self.name+"_"+n]
+
+        N = len(self._model.homs)
+        
+        # Create a list for storing the matrix views
+        for name in self._registeredConnections:
+            # Could probably be a fixed sized array here...
+            setattr(self, "_" + name, [])
+        
+        # For each frequency we need to request a matrix of HOM
+        for freq in range(len(self._model.frequencies)):
+            for name in self._registeredConnections:
+                nio = self._registeredConnections[name]
+                
+                # Here we get the upper left index of the node-node
+                # coupling and add it in
+                i = self.__nidx[nio[0]](freq, 0)
+                j = self.__nidx[nio[1]](freq, 0)
+            
+                # Then we get a view of the underlying matrix which
+                # we set the values with. Store one for each
+                # frequency
+                getattr(self, "_" + name).append(test.MatrixView(M, i, j, N, N))
+                
+                
+
+
+
+
+
+
+
+
+
+class Laser(Component):
+    def __init__(self, name):
+        super().__init__(name)
+        
+        self._registerNode('1i')
+        self._registerNode('1o')
+        
+        self.__f = Frequency(name)
+        
+    def _onAdd(self, model):
+        self.__node1i = model.network.nodes[self.name+"_1i"]
+        self.__node1o = model.network.nodes[self.name+"_1o"]
+        
+        model.add(self.__f)
+        
+    @property
+    def P(self): return self.__P
+    @P.setter
+    def P(self, value): self.__P = value
+    
+    @property
+    def f(self): return self.__f.f
+    @f.setter
+    def f(self, value): self.__f.f = float(value)
+    
+    def _initBuild(self, M):
+        pass
+        
+    def _fillMatrix(self, M):
+        pass
+
+          
+          
+          
+          
+          
+          
+            
+class Mirror(Component):
+    def __init__(self, name, R=0.5, T=0.5, phi=0):
+        super().__init__(name)
+        
+        self.__r = np.sqrt(R)
+        self.__t = np.sqrt(T)
+        self.__phi = phi
+        
+        # Here we register that fact this component will
+        # want to have some nodes as well as well as
+        # the couplings between them
+        self._registerNode('1i')
+        self._registerNode('1o')
+        self._registerNode('2i')
+        self._registerNode('2o')
+        
+        self._registerNodeCoupling("a11", "1i", "1o")
+        self._registerNodeCoupling("a22", "2i", "2o")
+        self._registerNodeCoupling("a12", "1i", "2o")
+        self._registerNodeCoupling("a21", "2i", "1o")
+    
+    @property
+    def R(self): return self.__r**2
+    @R.setter
+    def R(self, value): self.__r = np.sqrt(value)
+    
+    @property
+    def T(self): return self.__t**2
+    @T.setter
+    def T(self, value): self.__t = np.sqrt(value)
+    
+    @property
+    def L(self): return 1 - self.__r**2 - self.__t**2
+    
+    @property
+    def phi(self): return self.__phi
+    @phi.setter
+    def phi(self, value): self.__phi = value
+        
+    def _initBuild(self, M):
+        # super initBuild does some important stuff
+        # so make sure we call it when overriding
+        super()._initBuild(M)
+        
+        self.K11 = np.eye(len(self._model.homs))
+        self.K12 = np.eye(len(self._model.homs))
+        self.K21 = np.eye(len(self._model.homs))
+        self.K22 = np.eye(len(self._model.homs))
+        
+    def _fillMatrix(self, M):
+        for freq in range(len(self._model.frequencies)):
+            # Is this using lots of memory reallocation when
+            # multiplying numpy matrix then passing to function
+            
+            self._a11[freq][:] = self.__r * self.K11 * np.exp( 1j * self.phi)
+            self._a22[freq][:] = self.__r * self.K22 * np.exp(-1j * self.phi)
+            
+            self._a12[freq][:] = 1j * self.__t * self.K12
+            self._a21[freq][:] = 1j * self.__t * self.K21
+            
+
+ifo = Model()
+
+ifo.homs.append('00')
+ifo.homs.append('10')
+
+l1 = Laser('l1')
+m1 = Mirror("m1", R=0.9, T=0.1)
+m2 = Mirror("m2", R=1,   T=0)
+
+ifo.add(l1)
+ifo.add(m1)
+ifo.add(m2)
+
+ifo.connect(l1, 1, m1, 1)
+#ifo.connect(m1, 2, m2, 1)
+
+ifo.build()
+
+# pos = nx.spring_layout(ifo.network, weight='length')
+# nx.draw(ifo.network, pos)
+# plt.show()
