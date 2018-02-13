@@ -110,18 +110,19 @@ cdef class CCSMatrix:
 	cdef dict __indexes
 	
 	cdef long num_eqs
-	cdef int built
 	
 	def __cinit__(self, *args, **kwargs):
 		GrB_init (GrB_NONBLOCKING)
 		
 		if not Complex:
 			Complex_init()
-	
+		
+		self.num_eqs = 0
+		
 	def __init__(self, name):
 		self.__name = name
 		self.__indexes = {}
-	
+		
 	@property
 	def indexes(self): return self.__indexes
 		
@@ -129,6 +130,9 @@ cdef class CCSMatrix:
 	def name(self): return self.__name
 		
 	def start(self, long num_equations):
+		if num_equations <= 0:
+			raise Exception("Number of matrix equations must be > 0")
+			
 		self.num_eqs = num_equations;
 		GrB_Matrix_new(&self.A, Complex, num_equations, num_equations);
 	
@@ -158,6 +162,10 @@ cdef class CCSMatrix:
 		for col in range(M.shape[1]):
 			for row in range(M.shape[0]):
 				GrB_Matrix_setElement(self.A, <void*>&M[row, col], i+row, j+col);
+
+	@property
+	def numEquations(self):
+		return bool(self.num_eqs)
 	
 	def printMatrix(self):
 		cdef GrB_Index nrows, ncols, nentries ;

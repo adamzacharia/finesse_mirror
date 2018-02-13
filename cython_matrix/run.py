@@ -139,6 +139,9 @@ class Model(object):
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
     def printMatrix(self):
+        if not self.__M.numEquations:
+            raise Exception("Matrix has not been built yet")
+            
         self.__M.printMatrix()
         
     def build(self):
@@ -190,12 +193,10 @@ class Space(object):
         self.__model = model
         
     def _initBuild(self, M):
-        # super initBuild does some important stuff
-        # so make sure we call it when overriding
-        super()._initBuild(M)
+        ...
         
     def _fillMatrix(self, M):
-        I = np.eye(len(self.model.))
+        I = np.eye(len(self.model.homs))
         
         for freq in range(len(self._model.frequencies)):
             # Is this using lots of memory reallocation when
@@ -203,7 +204,7 @@ class Space(object):
             
             self._a12[freq][:] = I
             self._a21[freq][:] = I
-          
+        
              
     
 
@@ -396,7 +397,6 @@ class Mirror(Component):
 ifo = Model()
 
 ifo.homs.append('00')
-ifo.homs.append('10')
 
 l1 = Laser('l1')
 m1 = Mirror("m1", R=0.9, T=0.1)
@@ -407,9 +407,10 @@ ifo.add(m1)
 ifo.add(m2)
 
 ifo.connect(l1, 1, m1, 1)
-#ifo.connect(m1, 2, m2, 1)
+ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
+ifo.printMatrix()
 
 # pos = nx.spring_layout(ifo.network, weight='length')
 # nx.draw(ifo.network, pos)
