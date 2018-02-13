@@ -71,13 +71,13 @@ class Model(object):
             if obj.name in self.__components:
                 raise Exception("Component with name {} already added to this model".format(obj.name))
                 
-            for _ in obj._registeredNodes:
-                self.__addNode(obj.name + "_" + _, weakref.ref(obj))
+            for _ in obj._registeredNodes.values()  :
+                self.__addNode(_)
             
             for _ in obj._registeredConnections:
                 From, To = obj._registeredConnections[_]
-
-                self.__addConnection(_, obj.name + "_" + From, obj.name + "_" + To, obj)
+                
+                self.__addConnection(_, From, To, obj)
                 
             self.__components[obj] = len(self.__components)
             
@@ -88,10 +88,12 @@ class Model(object):
             obj._setModel(self)
             
             self._unfreeze()
+            
             if hasattr(self, obj.name):
                 raise Exception("Not a valid component name. An attribute called {} already exists for the Model".format(obj.name))
-                
+
             setattr(self, obj.name, obj)
+                
             self._freeze()
             
         elif isinstance(obj, Frequency):
@@ -102,39 +104,37 @@ class Model(object):
             raise Exception("Could not add object {}".format(str(obj)))
             
     
-    def __addNode(self, name, owner):
+    def __addNode(self, node):
         if nx.is_frozen(ifo.network):
             raise Exception("Matrix has been built")
-        if not self.network.has_node(name):
-            self.network.add_node(name, owner=owner, qx=None, qy=None)
+            
+        if not self.network.has_node(node):
+            self.network.add_node(node)
         else:
             raise Exception("Node {} already added".format(name))
 
     def __addConnection(self, name, From, To, owner):
         if nx.is_frozen(ifo.network):
             raise Exception("Matrix has been built")
+            
         for _ in [From, To]:
             if not self.network.has_node(_):
                 raise Exception("Node {} hasn't been added".format(_))
             
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
         
-    def connect(self, comp_A, port_A, comp_B, port_B, name=None, L=0, nr=1):
+    def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if nx.is_frozen(ifo.network):
             raise Exception("Matrix has been built")
-        if comp_A not in self.__components:
-            raise Exception("Component {} is not in this model".format(comp_A.name))
-        if comp_B not in self.__components:
-            raise Exception("Component {} is not in this model".format(comp_B.name))
+        if compA not in self.__components:
+            raise Exception("Component {} is not in this model".format(compA.name))
+        if compB not in self.__components:
+            raise Exception("Component {} is not in this model".format(compB.name))
             
-        FromA = "{}_{}o".format(comp_A.name, port_A)
-        FromB = "{}_{}o".format(comp_B.name, port_B)
-        ToA   = "{}_{}i".format(comp_A.name, port_A)
-        ToB   = "{}_{}i".format(comp_B.name, port_B)
+        s = Space(compA, portA, compB, portB, name=name, L=L, nr=nr)
         
-        self.network.add_edge(FromA, ToB, name=comp_A.name + "_" + comp_B.name, length=1)
-        self.network.add_edge(FromB, ToA, name=comp_B.name + "_" + comp_A.name, length=1)
-
+        self.add(s)
+        
     def numEquations(self):
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
@@ -151,14 +151,7 @@ class Model(object):
         Nhom = len(self.__homs)
 
         for i, n in enumerate(self.network.nodes):
-            # Bit of closure work to create a matrix index 
-            # function for each node. This can then be called
-            # later to get the field/frequency at a particular node
-            def idx(i):
-                return lambda freq,hom: i*(Nf*Nhom) + freq*hom + hom
-                
-            # Store it in a few places for components to access
-            self.__M.indexes[n] = idx(i)
+            n._setup(i, Nf, Nhom)
         
         self.__M.start(self.numEquations())
         
@@ -170,43 +163,28 @@ class Model(object):
         
         for comp in self.__components:
             comp._fillMatrix(self.__M)
-            
-         
-         
-class Space(object):
-    def __init__(self, name, L=0, nr=1):
-        self.__name = name
-        self.nr = nr
-        self.L  = L
-        self.__model = None
+     
+     
+     
+     
+     
+class Node():
+    def __init__(self, component, name):
+        self.component = weakref.ref(component)
+        self.name = name
         
-    @property
-    def name(self): return self.__name
+    def __repr__(self):
+        return "<Node {}.{}>".format(self.component().name, self.name)
     
-    @property
-    def _model(self): return self.__model
-    
-    def _setModel(self, model):
-        if self.__model is not None:
-            raise Exception("Model is already set for this component")
+    def _setup(self, index, Nf, Nhom):
+        self._index = index
+        self._Nf = Nf
+        self._Nhom = Nhom
+        
+    def index(self, freq, hom):
+        return self._index * (self._Nf * self._Nhom) + freq * self._Nhom + hom
+     
             
-        self.__model = model
-        
-    def _initBuild(self, M):
-        ...
-        
-    def _fillMatrix(self, M):
-        I = np.eye(len(self.model.homs))
-        
-        for freq in range(len(self._model.frequencies)):
-            # Is this using lots of memory reallocation when
-            # multiplying numpy matrix then passing to function
-            
-            self._a12[freq][:] = I
-            self._a21[freq][:] = I
-        
-             
-    
 
 class Component(object):
     def __init__(self, name):
@@ -233,36 +211,38 @@ class Component(object):
         self.__model = model
             
     def _registerNode(self, name):
+        if self._model is not None:
+            raise Exception("Component has already been added to a model")
+            
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(self.name, name))
             
-        self.__nodes[name] = name
+        self.__nodes[name] = Node(self, name)
     
-    def _registerNodeCoupling(self, name, From, To):
+    def node(self, name):
+        return self.__nodes[name]
+    
+    def _registerNodeCoupling(self, name, From, To, forceRegister=True):
+        if self._model is not None:
+            raise Exception("Component has already been added to a model")
+            
         if name in self.__nodes:
             raise Exception("Connection called {} already in component {}".format(self.name, name))
             
-        if From not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+        if forceRegister:
+            if From not in self.__nodes:
+                raise Exception("Node {} has not been registered at {}".format(From, self.name))    
 
-        if To not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+            if To not in self.__nodes:
+                raise Exception("Node {} has not been registered at {}".format(From, self.name))    
 
-        self.__connections[name] = (From, To)  
+        self.__connections[name] = (self.__nodes[From], self.__nodes[To])  
         
     def _initBuild(self, M):
         """
         TODO:
             - Add frequency coupling input for RF modulations
         """
-        
-        # Store the matrix indexing functions for
-        # each of our nodes
-        self.__nidx = {}
-        
-        for n in self.__nodes:
-            self.__nidx[n] = M.indexes[self.name+"_"+n]
-
         N = len(self._model.homs)
         
         # Create a list for storing the matrix views
@@ -277,8 +257,8 @@ class Component(object):
                 
                 # Here we get the upper left index of the node-node
                 # coupling and add it in
-                i = self.__nidx[nio[0]](freq, 0)
-                j = self.__nidx[nio[1]](freq, 0)
+                i = nio[0].index(freq, 0)
+                j = nio[1].index(freq, 0)
             
                 # Then we get a view of the underlying matrix which
                 # we set the values with. Store one for each
@@ -289,7 +269,44 @@ class Component(object):
 
 
 
-
+class Space(object):
+    def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+        if name is None:
+            name = "s_{}_{}".format(compA.name, compB.name)
+            
+        super().__init__(name)
+        
+        self.nr = nr
+        self.L  = L
+        
+        FromA = "{}_{}o".format(compA.name, portA)
+        FromB = "{}_{}o".format(compB.name, portB)
+        ToA   = "{}_{}i".format(compA.name, portA)
+        ToB   = "{}_{}i".format(compB.name, portB)
+        
+        self._registerNodeCoupling("a12", FromA, ToB, forceRegister=False)
+        self._registerNodeCoupling("a21", FromB, ToA, forceRegister=False)
+        
+    @property
+    def L(self): return self.__L
+    @L.setter
+    def L(self, value): self.__L = value
+    
+    @property
+    def nr(self): return self.__nr
+    @L.setter
+    def nr(self, value): self.__nr = value
+        
+    def _fillMatrix(self, M):
+        I = np.eye(len(self.model.homs))
+        
+        for freq in range(len(self._model.frequencies)):
+            # Is this using lots of memory reallocation when
+            # multiplying numpy matrix then passing to function
+            
+            self._a12[freq][:] = I
+            self._a21[freq][:] = I
+        
 
 
 
@@ -305,9 +322,6 @@ class Laser(Component):
         self.__f = Frequency(name)
         
     def _onAdd(self, model):
-        self.__node1i = model.network.nodes[self.name+"_1i"]
-        self.__node1o = model.network.nodes[self.name+"_1o"]
-        
         model.add(self.__f)
         
     @property
@@ -319,9 +333,6 @@ class Laser(Component):
     def f(self): return self.__f.f
     @f.setter
     def f(self, value): self.__f.f = float(value)
-    
-    def _initBuild(self, M):
-        pass
         
     def _fillMatrix(self, M):
         pass
@@ -406,8 +417,8 @@ ifo.add(l1)
 ifo.add(m1)
 ifo.add(m2)
 
-ifo.connect(l1, 1, m1, 1)
-ifo.connect(m1, 2, m2, 1)
+# ifo.connect(l1, 1, m1, 1)
+# ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
 ifo.printMatrix()
