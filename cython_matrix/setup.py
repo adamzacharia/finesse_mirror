@@ -21,7 +21,8 @@ setup(
               extra_compile_args=[
                                   '-Wno-strict-prototypes', # Stops inconsequential prototype warnings from GraphBlas.h
                                   '-Wno-#warnings' # Stops numpy version warning, cython uses an older API on purpose
-                              ],
+                                ],
+              #extra_link_args=['-Wl,-rpath,./SuiteSparse/lib/'], # uncomment if ImportError invoked when executing run.py
               language="c",
               ),
     ],
