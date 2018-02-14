@@ -3,11 +3,20 @@ import networkx as nx
 import matplotlib.pyplot as plt
 import weakref
 import numpy as np
+import re
 
 from collections import OrderedDict
 from copy import deepcopy,copy
 
 import warnings
+
+__reNameCheck = re.compile("^[a-zA-Z0-9_]*$")
+
+def checkName(name):
+    if not __reNameCheck.match(name):
+        raise Exception("Node name {} is not valid. Alphanumeric and underscores only".format(name))
+        
+    return name
 
 def canFreeze(cls):
     
@@ -33,9 +42,14 @@ def canFreeze(cls):
     
     return cls
     
+@canFreeze
+class Freezable(object):
+    def __init__(self):
+        self._freeze()
+    
 class Frequency(object):
     def __init__(self, name):
-        self.__name = name
+        self.__name = checkName(name)
         self.f = 0
     
     @property
@@ -49,6 +63,8 @@ class Model(object):
         self.__frequencies = OrderedDict()
         self.__homs        = []
         self.__M           = test.KLUMatrix("Carrier")
+        self.__spaces      = Freezable()
+        
         self._freeze()
         
     @property
@@ -59,6 +75,9 @@ class Model(object):
     
     @property
     def frequencies(self): return self.__frequencies
+    
+    @property
+    def spaces(self): return self.__spaces
     
     def add(self, obj):
         if isinstance(obj, Component):
@@ -96,6 +115,29 @@ class Model(object):
                 
             self._freeze()
             
+        elif isinstance(obj, Space):
+            if nx.is_frozen(ifo.network):
+                raise Exception("Matrix has been built")
+            
+            if obj._model == self:
+                raise Exception("Component {} already thinks it is attached to this model".format(obj.name))    
+            
+            # Tell component to associate itself with this model
+            obj._setModel(self)
+            
+            for _ in obj._registeredConnections:
+                From, To = obj._registeredConnections[_]
+                self.__addConnection(_, From, To, obj)
+                
+            self.__spaces._unfreeze()
+            
+            if hasattr(self, obj.name):
+                raise Exception("Space name {} already added".format(obj.name))
+
+            setattr(self.__spaces, obj.name, obj)
+            self.__spaces._freeze()
+            
+            
         elif isinstance(obj, Frequency):
             
             self.__frequencies[obj.name] = obj
@@ -111,7 +153,7 @@ class Model(object):
         if not self.network.has_node(node):
             self.network.add_node(node)
         else:
-            raise Exception("Node {} already added".format(name))
+            raise Exception("Node {} already added".format(node))
 
     def __addConnection(self, name, From, To, owner):
         if nx.is_frozen(ifo.network):
@@ -158,20 +200,22 @@ class Model(object):
         # Sets the diagonal -1 values
         self.__M.setDiagonal()
         
-        for comp in self.__components:
-            comp._initBuild(self.__M)
+        _done = {}
         
-        for comp in self.__components:
-            comp._fillMatrix(self.__M)
-     
-     
-     
-     
-     
+        for owner in nx.get_edge_attributes(ifo.network, 'owner').values():
+            if owner not in _done:
+                owner()._initBuild(self.__M)
+                owner()._fillMatrix(self.__M)
+                
+                _done[owner] = True
+            
+
+
+
 class Node():
     def __init__(self, component, name):
         self.component = weakref.ref(component)
-        self.name = name
+        self.name = checkName(name)
         
     def __repr__(self):
         return "<Node {}.{}>".format(self.component().name, self.name)
@@ -183,61 +227,69 @@ class Node():
         
     def index(self, freq, hom):
         return self._index * (self._Nf * self._Nhom) + freq * self._Nhom + hom
-     
-            
 
-class Component(object):
+
+
+
+class Connector(object):
     def __init__(self, name):
-        self.__name = name
+        self.__name = checkName(name)
         self.__nodes = OrderedDict()
         self.__connections = OrderedDict()
-        self.__model = None
-        
+        self.__model = None   
+    
     @property
     def name(self): return self.__name
     
     @property
-    def _registeredNodes(self): return self.__nodes.copy()
-    @property
     def _registeredConnections(self): return self.__connections.copy()
     
     @property
+    def _registeredNodes(self): return self.__nodes.copy()
+        
+    @property
     def _model(self): return self.__model
     
-    def _setModel(self, model):
-        if self.__model is not None:
-            raise Exception("Model is already set for this component")
-            
-        self.__model = model
-            
-    def _registerNode(self, name):
+    def _registerNode(self, name, node=None):
         if self._model is not None:
             raise Exception("Component has already been added to a model")
             
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(self.name, name))
             
-        self.__nodes[name] = Node(self, name)
-    
+        if node is not None:
+            self.__nodes[name] = node
+        else:
+            self.__nodes[name] = Node(self, name)
+        
     def node(self, name):
         return self.__nodes[name]
     
-    def _registerNodeCoupling(self, name, From, To, forceRegister=True):
+    def _setModel(self, model):
+        if self.__model is not None:
+            raise Exception("Model is already set for this component")
+            
+        self.__model = model
+         
+    def _registerNodeCoupling(self, name, From, To):
         if self._model is not None:
             raise Exception("Component has already been added to a model")
             
-        if name in self.__nodes:
+        if name in self.__connections:
             raise Exception("Connection called {} already in component {}".format(self.name, name))
             
-        if forceRegister:
-            if From not in self.__nodes:
-                raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+        if From not in self.__nodes:
+            raise Exception("Node {} has not been registered at {}".format(From, self.name))
 
-            if To not in self.__nodes:
-                raise Exception("Node {} has not been registered at {}".format(From, self.name))    
+        if To not in self.__nodes:
+            raise Exception("Node {} has not been registered at {}".format(From, self.name))
 
-        self.__connections[name] = (self.__nodes[From], self.__nodes[To])  
-        
+        self.__connections[name] = (self.node(From), self.node(To))
+
+class Component(Connector):
+    def __init__(self, name):
+        super().__init__(name)
+             
     def _initBuild(self, M):
         """
         TODO:
@@ -269,23 +321,34 @@ class Component(object):
 
 
 
-class Space(object):
+class Space(Connector):
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
-            
+        
         super().__init__(name)
+        
+        portA = int(portA)
+        portB = int(portB)
         
         self.nr = nr
         self.L  = L
         
-        FromA = "{}_{}o".format(compA.name, portA)
-        FromB = "{}_{}o".format(compB.name, portB)
-        ToA   = "{}_{}i".format(compA.name, portA)
-        ToB   = "{}_{}i".format(compB.name, portB)
+        FromA = "{}o".format(portA)
+        FromB = "{}o".format(portB)
+        ToA   = "{}i".format(portA)
+        ToB   = "{}i".format(portB)
         
-        self._registerNodeCoupling("a12", FromA, ToB, forceRegister=False)
-        self._registerNodeCoupling("a21", FromB, ToA, forceRegister=False)
+        # This differs to how a component works.
+        # A space doesn't own the Node, it just creates a reference to the node
+        # already created by a component
+        self._registerNode("1i", compA.node(ToA))
+        self._registerNode("1o", compA.node(FromA))
+        self._registerNode("2i", compB.node(ToB))
+        self._registerNode("2o", compB.node(FromB))
+        
+        self._registerNodeCoupling("a12", "1o", "2i")
+        self._registerNodeCoupling("a21", "2o", "1i")
         
     @property
     def L(self): return self.__L
@@ -296,18 +359,38 @@ class Space(object):
     def nr(self): return self.__nr
     @L.setter
     def nr(self, value): self.__nr = value
+      
+    def _initBuild(self, M):
+        N = len(self._model.homs)
+        
+        # Create a list for storing the matrix views
+        for name in self._registeredConnections:
+            # Could probably be a fixed sized array here...
+            setattr(self, "_" + name, [])
+        
+        # For each frequency we need to request a matrix of HOM
+        for freq in range(len(self._model.frequencies)):
+            for name in self._registeredConnections:
+                nio = self._registeredConnections[name]
+                
+                # Here we get the upper left index of the node-node
+                # coupling and add it in
+                i = nio[0].index(freq, 0)
+                j = nio[1].index(freq, 0)
+            
+                # Then we get a view of the underlying matrix which
+                # we set the values with. Store one for each
+                # frequency
+                getattr(self, "_" + name).append(test.MatrixView(M, i, j, N, N))    
         
     def _fillMatrix(self, M):
-        I = np.eye(len(self.model.homs))
+        I = np.eye(len(self._model.homs), dtype=np.complex128)
         
         for freq in range(len(self._model.frequencies)):
-            # Is this using lots of memory reallocation when
-            # multiplying numpy matrix then passing to function
-            
             self._a12[freq][:] = I
             self._a21[freq][:] = I
         
-
+    
 
 
 
@@ -417,8 +500,8 @@ ifo.add(l1)
 ifo.add(m1)
 ifo.add(m2)
 
-# ifo.connect(l1, 1, m1, 1)
-# ifo.connect(m1, 2, m2, 1)
+ifo.connect(l1, 1, m1, 1)
+ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
 ifo.printMatrix()
