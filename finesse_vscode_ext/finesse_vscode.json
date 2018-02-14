@@ -1,0 +1,116 @@
+{
+    "Laser": {
+        "prefix": "Laser",
+        "body": "l ${1:name} ${2:power} ${3:frequency} ${4:phase} ${5:node}",
+        "description": "laser component"
+    },
+
+    "Squeezer": {
+        "prefix": "Squeezer",
+        "body": "sq ${1:name} ${2:frequency} ${3:squeezing} ${4:angle} ${5:node}",
+        "description": "squeezer vacuum input" 
+    },
+
+    "Mirror": {
+        "prefix": "Mirror",
+        "body": "m ${1:name} ${2:reflectivity} ${3:transmittance} ${4:phi} ${5:node1} ${6:node2}",
+        "description": "mirror component"
+    },
+
+    "Space": {
+        "prefix": "Space",
+        "body": "s ${1:name} ${2:length} ${3:n} ${4:node1} ${5:node2}",
+        "description": "space component"
+    },
+
+    "Beamsplitter": {
+        "prefix": "Beamsplitter",
+        "body": "bs ${1:name} ${2:reflectivity} ${3:transmittance} ${4:phi} ${5:alpha} ${6:node1} ${7:node2} ${8:node3} ${9:node4}",
+        "description": "beamsplitter component"
+    },
+
+    "Isolator": {
+        "prefix": "Isolator",
+        "body": "isol ${1:name} ${2:suppression} ${3:node1} ${4:node2}",
+        "description": "isolator component"
+    },
+
+    "Modulator": {
+        "prefix": "Modulator",
+        "body": "mod ${1:name} ${2:frequency} ${3:midx} ${4:order} ${5:am/pm} ${6:phase} ${7:node1} ${8:node2}",
+        "description": "modulator component"
+    },
+
+    "Lens": {
+        "prefix": "Lens",
+        "body": "lens ${1:name} ${2:focallength} ${3:node1} ${4:node2}",
+        "description": "lens component"
+    },
+
+    "Amplitude detector": {
+        "prefix": "Amplitude-Detector",
+        "body": "ad ${1:name} ${2:n} ${3:m} ${4:frequency} ${5:node}",
+        "description": "amplitude detector"
+    },
+
+    "Quantum quadrature detector": {
+        "prefix": "Quantum-quadrature-detector",
+        "body": "qd ${1:name} ${2:frequency} ${3:phase} ${4:node}",
+        "description": "quantum quadrature detector"
+    },
+
+    "Squeezing detector": {
+        "prefix": "Squeezing-detector",
+        "body": "sd ${1:name} ${2:frequency} ${3:n} ${4:m} ${5:node}",
+        "description": "squeezing detector"
+    },
+
+    "Shotnoise detector": {
+        "prefix": "Shotnoise-detector",
+        "body": "shot ${1:name} ${2:node}",
+        "description": "shotnoise detector"
+    },
+
+    "Parametric gain detector": {
+        "prefix": "Parametric-gain-detector",
+        "body": "pgaind ${1:name} ${2:component} ${3:motion}",
+        "description": "parametric gain detector"
+    },
+
+    "Beam parameter detector": {
+        "prefix": "Beam-parameter-detector",
+        "body": "pgaind ${1:name} ${2:x/y} ${3:parameter} ${4:node}",
+        "description": "beam parameter detector"
+    },
+
+    "Cavity parameter detector": {
+        "prefix": "Cavity-parameter-detector",
+        "body": "cp ${1:cavity_name} ${2:x/y} ${3:parameter}",
+        "description": "cavity parameter detector"
+    },
+
+    "Gouy phase detector": {
+        "prefix": "Gouy-phase-detector",
+        "body": "gouy ${1:name} ${2:x/y} ${3:space_list}",
+        "description": "gouy phase detector"
+    },
+
+    "CCD detector": {
+        "prefix": "CCD-detector",
+        "body": "beam ${1:name} ${2:frequency} ${3:node}",
+        "description": "beam shape detector"
+    },
+
+    "Signal input": {
+        "prefix": "Signal-input",
+        "body": "fsig ${1:name} ${2:component} ${3:type} ${4:frequency} ${5:phase} ${6:amplitude}",
+        "description": "signal input"
+    },
+
+    "Input power mode coefficients": {
+        "prefix": "tem",
+        "body": "tem ${1:input} ${2:n} ${3:m} ${4:factor} ${5:phase}",
+        "description": "input power mode coefficients"
+    }
+
+}
