@@ -193,6 +193,9 @@ class Model(object):
         plt.show()
          
     def build(self):
+        if nx.is_frozen(self.network):
+            raise Exception("Model has already been built")
+            
         nx.freeze(self.network)
         
         Nf   = len(self.__frequencies)
@@ -221,11 +224,44 @@ class Model(object):
             if owner not in _done:
                 owner()._fillMatrix(self.__M)
                 _done[owner] = True
+        
+        self.__M.factor()
 
 
 
+    def step(self):
+        self.__M.clearRHS()
+        
+        for comp in self.__components:
+            if hasattr(comp, "_fillRHS"):
+                comp._fillRHS()
+                
+        return self.__M.solve()
 
 
+
+class Nodes(Freezable):
+    """
+    This contains the nodes at a component. The nodes can be access like:
+        ifo.
+    """
+    def __init__(self):
+        self.__nodes = {}
+        
+    def __contains__(self, key):
+        return key in self.__nodes
+        
+    def __getitem__(self, key):
+        return self.__nodes[key]
+        
+    def __setitem__(self, key, value):
+        self.__nodes[key] = value
+        self._unfreeze()
+        setattr(self, "n" + key, value)
+        self._freeze()
+        
+    def values(self):
+        return self.__nodes.values()
 
 
 
@@ -265,11 +301,20 @@ class Node():
 
 
 
-
 class Connector(object):
+    """
+    Components that connect nodes together should inherit this class.
+    Internally it stores the nodes and the connections associated with the
+    component. During the matrix build this class will then ensure that
+    the matrix elements for each coupling requested are allocated and
+    and the required matrix view for editing their values is retrieved.
+    
+    The inheriting class should call _registerNode and _registerCoupling
+    to define it's connections.
+    """
     def __init__(self, name):
         self.__name = checkName(name)
-        self.__nodes = OrderedDict()
+        self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__model = None   
     
@@ -280,10 +325,17 @@ class Connector(object):
     def _registeredConnections(self): return self.__connections.copy()
     
     @property
-    def _registeredNodes(self): return self.__nodes.copy()
+    def _registeredNodes(self): return self.__nodes
         
     @property
-    def _model(self): return self.__model
+    def _model(self):
+        """
+        Internal reference to the model this component has been added to.
+        """
+        if self.__model is None:
+            return None
+        else:
+            return self.__model()
     
     def _registerNode(self, name, node=None):
         if self._model is not None:
@@ -298,13 +350,21 @@ class Connector(object):
             self.__nodes[name] = Node(self, name)
         
     def node(self, name):
+        """
+        Gets a node at this component by it's name.
+        """
         return self.__nodes[name]
     
     def _setModel(self, model):
+        """
+        Not user-callable
+        
+        Model calls this to associate itself with the component
+        """
         if self.__model is not None:
             raise Exception("Model is already set for this component")
             
-        self.__model = model
+        self.__model = weakref.ref(model)
          
     def _registerNodeCoupling(self, name, From, To):
         if self._model is not None:
@@ -454,7 +514,9 @@ class Laser(Component):
         
     def _fillMatrix(self, M):
         pass
-
+        
+    def _fillRHS(self):
+        pass
           
           
           
@@ -529,7 +591,7 @@ ifo = Model()
 
 
 ifo.homs.append('00')
-#ifo.homs.append('00')
+ifo.homs.append('00')
 
 l1 = Laser('l1')
 m1 = Mirror("m1", R=0.9, T=0.1)
@@ -544,9 +606,14 @@ ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
 
-ifo.printMatrix()
-#
-#
-# ifo.printMatrix()
-#
-# #ifo.plotFraph()
+#ifo.printMatrix()
+
+out = ifo.step()
+
+print(out)
+
+
+
+
+
+

@@ -59,6 +59,8 @@ cdef extern from "klu.h":
 	cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
 	cdef int klu_l_free_symbolic(klu_l_symbolic **Symbolic, klu_l_common *Common)
 
+	cdef long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, int64_t, int64_t, double *, klu_l_common *) ;
+	cdef long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, int64_t, int64_t, double *, int64_t, klu_l_common * ) ;
 #--------------------------------------------------------------------------------------------------------
 #--------------------------------------------------------------------------------------------------------
 # Definitions
@@ -81,6 +83,9 @@ cdef class CCSMatrix:
 		int64_t   *row_idx
 		int64_t   *col_ptr
 		complex_t *values
+		complex_t *rhs
+		np.ndarray rhs_view
+		
 		int64_t   __nnz
 		int[:, :] viewa 
 		dict sub_columns
@@ -115,6 +120,7 @@ cdef class CCSMatrix:
 		if self.col_ptr: free(self.col_ptr)
 		if self.row_idx: free(self.row_idx)
 		if self.values:  free(self.values)
+		if self.rhs:     free(self.rhs)
 	
 	cpdef addDiagonalSubMatrix(self, int64_t _from, int64_t _to, unicode name):
 		if _from not in self.sub_columns:
@@ -162,17 +168,20 @@ cdef class CCSMatrix:
 		self.col_ptr = <int64_t*>   malloc(sizeof(int64_t)   * (self.num_eqs + 1)) 
 		self.row_idx = <int64_t*>   malloc(sizeof(int64_t)   * nnz)
 		self.values  = <complex_t*> malloc(sizeof(complex_t) * nnz)
+		self.rhs     = <complex_t*> malloc(sizeof(complex_t) * self.num_eqs)
+
+		self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
 		
 		cnnz = 0 # current element number
 		ccol = 0 # current column in a submatrix
 		crow = 0 # current row
 
 		self.sub_column_starts = {}
-			
+		
 		for i in range(nsc): # For each subcolumn...
 			self.sub_column_starts[i] = <int64_t> cnnz
 			
-			for ccol in range(subMatrixSize): # then for each actual column in the submatrices
+			for j in range(subMatrixSize): # then for each actual column in the submatrices
 				ccol = i*subMatrixSize + j
 				self.col_ptr[ccol] = cnnz # set the starting location of the column in the pointer vector
 				
@@ -182,7 +191,8 @@ cdef class CCSMatrix:
 					# then set the elements in the column for...
 					if sm[0] == 'm': # a matrix
 						for k in range(subMatrixSize):
-							self.row_idx[cnnz] = crow + k
+							self.row_idx[cnnz+k] = crow + k
+							self.values[cnnz+k] = complex(ccol, crow+k)
 						
 						cnnz += subMatrixSize
 						
@@ -213,7 +223,7 @@ cdef class CCSMatrix:
 			complex_t[:] ptr
 			
 		cdx = self.sub_column_starts[_from] # actual index in sparse format where this subcolumn starts
-
+		
 		for _ in self.sub_columns[_from] :
 			if _[1] == _to:
 				_type = _[0]
@@ -230,8 +240,7 @@ cdef class CCSMatrix:
 		ptr = <complex_t[:(rowcount*self.subMatrixSize)]>(self.values + cdx)
 		# numpy array view of the matrix which we reshape into the proper
 		# subcolumn size
-		arr = np.asarray(ptr).reshape(rowcount, self.subMatrixSize)
-		
+		arr = np.asarray(ptr).reshape(self.subMatrixSize, rowcount).T
 		
 		# now we return a numpy view of just the part of the matrix requested
 		if _type == "d": 
@@ -261,7 +270,8 @@ cdef class CCSMatrix:
 			print("    ({}, {}) = {}".format(ccol, self.row_idx[i], self.values[i]))
 
 
-
+	def clearRHS(self):
+		self.rhs_view[:] = 0
 
 
 
@@ -288,7 +298,7 @@ cdef class SubMatrixView:
 	
 	cpdef _updateview_(self):
 		self.A = self.M.getMatrix(self._from, self._to)
-	
+		
 	def __getitem__(self, key):
 		return self.A[key]
 	
@@ -354,26 +364,36 @@ cdef class KLUMatrix(CCSMatrix):
 		if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
 		
 	def factor(self):
-		pass
-		# There's no efficient way of getting access to the underlying CCS matrix in the GraphBLAS object
-		# for solving a matrix, so leaving this here for now...
-#		self.Symbolic = klu_l_analyze(self.num_eqs,
-#									  self.A.p,
-#									  self.A.i,
-#									  &self.Common)
-#
-#		if self.Common.status != KLU_OK:
-#			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
-#
-#		self.Numeric = klu_zl_factor(self.col_ptr,
-#									 self.row_idx,
-#									 self.values,
-#									 self.Symbolic,
-#									 &(self.Common))
-#										
-#		if self.Common.status != KLU_OK:
-#			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
-#		else:
-#			klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
+		self.Symbolic = klu_l_analyze(self.num_eqs,
+									  self.col_ptr,
+									  self.row_idx,
+									  &self.Common)
 
+		if self.Common.status != KLU_OK:
+			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+
+		self.Numeric = klu_zl_factor(self.col_ptr,
+									 self.row_idx,
+									 <double*>self.values,
+									 self.Symbolic,
+									 &(self.Common))
 		
+		if self.Common.status != KLU_OK:
+			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+		
+		klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
+		
+		if self.Common.status != KLU_OK:
+			raise Exception("Sort failed. STATUS={}".format(self.Common.status))
+						
+	cpdef solve(self, int transpose=False, conjugate=False):
+		if transpose:
+			klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, conjugate, &self.Common);
+		else:
+			klu_zl_solve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
+		
+		rtn = self.rhs_view.copy()
+		rtn.flags.writeable = False
+		
+		return rtn
+
