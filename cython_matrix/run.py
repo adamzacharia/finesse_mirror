@@ -1,4 +1,5 @@
-import test
+from CMatrix import SubMatrixView, KLUMatrix
+
 import networkx as nx
 import matplotlib.pyplot as plt
 import weakref
@@ -14,7 +15,7 @@ __reNameCheck = re.compile("^[a-zA-Z0-9_]*$")
 
 def checkName(name):
     if not __reNameCheck.match(name):
-        raise Exception("Node name {} is not valid. Alphanumeric and underscores only".format(name))
+        raise Exception("Name `{}` is not valid. Alphanumeric and underscores only".format(name))
         
     return name
 
@@ -62,7 +63,7 @@ class Model(object):
         self.__components  = OrderedDict()
         self.__frequencies = OrderedDict()
         self.__homs        = []
-        self.__M           = test.KLUMatrix("Carrier")
+        self.__M           = KLUMatrix("Carrier")
         self.__spaces      = Freezable()
         
         self._freeze()
@@ -181,11 +182,16 @@ class Model(object):
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
     def printMatrix(self):
-        if not self.__M.numEquations:
-            raise Exception("Matrix has not been built yet")
+        #if not self.__M.numEquations:
+        #    raise Exception("Matrix has not been built yet")
             
         self.__M.printMatrix()
-        
+     
+    def plotGraph(self):
+        pos = nx.spring_layout(self.network, weight='length')
+        nx.draw(self.network, pos)
+        plt.show()
+         
     def build(self):
         nx.freeze(self.network)
         
@@ -194,21 +200,32 @@ class Model(object):
 
         for i, n in enumerate(self.network.nodes):
             n._setup(i, Nf, Nhom)
-        
-        self.__M.start(self.numEquations())
-        
-        # Sets the diagonal -1 values
-        self.__M.setDiagonal()
+            
+            # Add in the diagonal elements of the matrix
+            for freq in range(Nf):
+                self.__M.addDiagonalSubMatrix(n.findex(freq), n.findex(freq), u"I")
         
         _done = {}
         
         for owner in nx.get_edge_attributes(ifo.network, 'owner').values():
             if owner not in _done:
                 owner()._initBuild(self.__M)
-                owner()._fillMatrix(self.__M)
-                
                 _done[owner] = True
             
+        
+        self.__M.construct(Nhom)
+
+        _done = {}
+        
+        for owner in nx.get_edge_attributes(ifo.network, 'owner').values():
+            if owner not in _done:
+                owner()._fillMatrix(self.__M)
+                _done[owner] = True
+
+
+
+
+
 
 
 
@@ -224,9 +241,27 @@ class Node():
         self._index = index
         self._Nf = Nf
         self._Nhom = Nhom
+    
+    @property
+    def index(self):
+        """
+        Returns model unique index of this node. The index states where in the
+        interferometer matrix this node appears.
+        """
+        return self._index
+    
+    def findex(self, freq):
+        """
+        Returns model unique index for a given frequency at this node
+        """
+        return self._index * self._Nf + freq
         
-    def index(self, freq, hom):
+    def field(self, freq, hom=0):
         return self._index * (self._Nf * self._Nhom) + freq * self._Nhom + hom
+
+
+
+
 
 
 
@@ -286,6 +321,12 @@ class Connector(object):
 
         self.__connections[name] = (self.node(From), self.node(To))
 
+
+
+
+
+
+
 class Component(Connector):
     def __init__(self, name):
         super().__init__(name)
@@ -295,29 +336,28 @@ class Component(Connector):
         TODO:
             - Add frequency coupling input for RF modulations
         """
-        N = len(self._model.homs)
-        
+                
         # Create a list for storing the matrix views
         for name in self._registeredConnections:
             # Could probably be a fixed sized array here...
             setattr(self, "_" + name, [])
-        
+            
         # For each frequency we need to request a matrix of HOM
         for freq in range(len(self._model.frequencies)):
             for name in self._registeredConnections:
-                nio = self._registeredConnections[name]
+                nio = self._registeredConnections[name] # (input, output)
                 
-                # Here we get the upper left index of the node-node
-                # coupling and add it in
-                i = nio[0].index(freq, 0)
-                j = nio[1].index(freq, 0)
-            
+                idx = nio[0].findex(freq)
+                odx = nio[1].findex(freq)
+                
                 # Then we get a view of the underlying matrix which
                 # we set the values with. Store one for each
                 # frequency
-                getattr(self, "_" + name).append(test.MatrixView(M, i, j, N, N))
+                getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))
                 
                 
+
+
 
 
 
@@ -340,7 +380,7 @@ class Space(Connector):
         ToB   = "{}i".format(portB)
         
         # This differs to how a component works.
-        # A space doesn't own the Node, it just creates a reference to the node
+        # A space doesn't own the Node, it just creates a reference to a node
         # already created by a component
         self._registerNode("1i", compA.node(ToA))
         self._registerNode("1o", compA.node(FromA))
@@ -361,8 +401,6 @@ class Space(Connector):
     def nr(self, value): self.__nr = value
       
     def _initBuild(self, M):
-        N = len(self._model.homs)
-        
         # Create a list for storing the matrix views
         for name in self._registeredConnections:
             # Could probably be a fixed sized array here...
@@ -373,15 +411,12 @@ class Space(Connector):
             for name in self._registeredConnections:
                 nio = self._registeredConnections[name]
                 
-                # Here we get the upper left index of the node-node
-                # coupling and add it in
-                i = nio[0].index(freq, 0)
-                j = nio[1].index(freq, 0)
-            
+                idx = nio[0].findex(freq)
+                odx = nio[1].findex(freq)
+                
                 # Then we get a view of the underlying matrix which
-                # we set the values with. Store one for each
-                # frequency
-                getattr(self, "_" + name).append(test.MatrixView(M, i, j, N, N))    
+                # we set the values with. Store one for each frequency
+                getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))    
         
     def _fillMatrix(self, M):
         I = np.eye(len(self._model.homs), dtype=np.complex128)
@@ -480,17 +515,21 @@ class Mirror(Component):
         for freq in range(len(self._model.frequencies)):
             # Is this using lots of memory reallocation when
             # multiplying numpy matrix then passing to function
+            tuning  = np.exp( 1j * self.phi)
+            ctuning = tuning.conj()
             
-            self._a11[freq][:] = self.__r * self.K11 * np.exp( 1j * self.phi)
-            self._a22[freq][:] = self.__r * self.K22 * np.exp(-1j * self.phi)
+            self._a11[freq][:] = (self.__r * tuning)  * self.K11 
+            self._a22[freq][:] = (self.__r * ctuning) * self.K22
             
             self._a12[freq][:] = 1j * self.__t * self.K12
             self._a21[freq][:] = 1j * self.__t * self.K21
-            
+
 
 ifo = Model()
 
+
 ifo.homs.append('00')
+#ifo.homs.append('00')
 
 l1 = Laser('l1')
 m1 = Mirror("m1", R=0.9, T=0.1)
@@ -504,8 +543,10 @@ ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
-ifo.printMatrix()
 
-# pos = nx.spring_layout(ifo.network, weight='length')
-# nx.draw(ifo.network, pos)
-# plt.show()
+ifo.printMatrix()
+#
+#
+# ifo.printMatrix()
+#
+# #ifo.plotFraph()

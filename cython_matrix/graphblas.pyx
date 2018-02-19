@@ -1,5 +1,6 @@
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
+from libc.stdint cimport int64_t
 
 import numpy as np
 cimport numpy as np
@@ -14,16 +15,14 @@ import cython
 DTYPE = np.complex128
 ctypedef np.complex128_t DTYPE_t
 	
-#cdef extern from "complex.h":
-#	double creal(double complex)
-#	double cimag(double complex)
-	
 cdef extern from "stdlib.h":
 	void free(void* ptr)
 	void* malloc(size_t size)
 	void* realloc(void* ptr, size_t size)
 
 cdef extern from "klu.h":
+	cdef int KLU_OK = 0
+	
 	
 	ctypedef struct klu_l_symbolic:
 		pass
@@ -36,14 +35,20 @@ cdef extern from "klu.h":
 		int scale
 		int btf
 		int maxwork
+		int status
 	
 	cdef int klu_l_defaults(klu_l_common* Common)
-	cdef int klu_l_analyze(long num_eqs, double *col_ptr, double *row_idx, klu_l_common* Common)
-	cdef int klu_zl_factor(double *col_ptr,
-				  double *row_idx,
-				  double *values,
-				  klu_l_symbolic *Symbolic,
-				  klu_l_common* Common)
+	cdef klu_l_symbolic *klu_l_analyze(int64_t num_eqs,
+									   int64_t *col_ptr,
+									   int64_t *row_idx,
+									   klu_l_common* Common)
+	
+	cdef klu_l_numeric *klu_zl_factor(int64_t *col_ptr,
+		   							  int64_t *row_idx,
+									  double *values,
+									  klu_l_symbolic *Symbolic,
+									  klu_l_common* Common)
+									  
 	cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common);			  
 	
 	cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
@@ -52,7 +57,12 @@ cdef extern from "klu.h":
 	
 cdef extern from "GraphBLAS.h":
 	ctypedef struct GrB_Matrix:
-		pass
+		int64_t nrows				# number of rows
+		int64_t ncols				# number of columns
+		int64_t nzmax				# size of i and x arrays
+		int64_t *p   				# column pointers, array of size ncols+1
+		int64_t *i   				# row indices, array of size nzmax
+		void *x  					# values, size nzmax each size A->type->size
 		
 	ctypedef enum GrB_Mode:
 		GrB_NONBLOCKING,    # methods may return with pending computations
@@ -88,10 +98,10 @@ cdef extern from "GraphBLAS.h":
 	cdef GrB_Info GrB_Matrix_ncols(GrB_Index *x, GrB_Matrix A)
 	cdef GrB_Info GrB_Matrix_nrows(GrB_Index *x, GrB_Matrix A)
 	cdef GrB_Info GrB_Matrix_extractTuples_UDT (GrB_Index *I,               # array for returning row indices of tuples
-												    GrB_Index *J,               # array for returning col indices of tuples
-												    void *X,                    # array for returning values of tuples
-												    GrB_Index *nvals,           # I,J,X size on input; # tuples on output
-												    const GrB_Matrix A          # matrix to extract tuples from
+											    GrB_Index *J,               # array for returning col indices of tuples
+											    void *X,                    # array for returning values of tuples
+											    GrB_Index *nvals,           # I,J,X size on input; # tuples on output
+											    const GrB_Matrix A          # matrix to extract tuples from
 												)
 	
 cdef extern from "usercomplex.h":
@@ -282,3 +292,29 @@ cdef class KLUMatrix(CCSMatrix):
 	def __dealloc__(self):
 		if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)
 		if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
+		
+	def factor(self):
+		pass
+		# There's no efficient way of getting access to the underlying CCS matrix in the GraphBLAS object
+		# for solving a matrix, so leaving this here for now...
+#		self.Symbolic = klu_l_analyze(self.num_eqs,
+#									  self.A.p,
+#									  self.A.i,
+#									  &self.Common)
+#
+#		if self.Common.status != KLU_OK:
+#			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+#
+#		self.Numeric = klu_zl_factor(self.col_ptr,
+#									 self.row_idx,
+#									 self.values,
+#									 self.Symbolic,
+#									 &(self.Common))
+#										
+#		if self.Common.status != KLU_OK:
+#			raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+#		else:
+#			klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
+
+		
+	
