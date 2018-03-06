@@ -2,10 +2,10 @@
 
 from finesse_graph_tmp import get_test_graph
 from layout.graphviz import Graphviz
-from view.canvas import Canvas
+from view.qt import QtCanvas
 
 graph = get_test_graph()
-canvas = Canvas()
+canvas = QtCanvas()
 
 gv = Graphviz(graph, canvas)
 gv.layout(prog="neato", args="") # 'neato'|'dot'|'twopi'|'circo'|'fdp'

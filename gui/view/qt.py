@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QGraphicsScene,
 from PyQt5.QtGui import QPainter, QPainterPath
 from PyQt5.QtSvg import QGraphicsSvgItem
 
-class Canvas(object):
+class QtCanvas(object):
     # render hints for QGraphicsView
     RENDER_HINTS = (QPainter.Antialiasing | QPainter.TextAntialiasing |
                     QPainter.SmoothPixmapTransform |
