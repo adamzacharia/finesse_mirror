@@ -5,10 +5,14 @@ Building SuiteSparse and GraphBLAS takes awhile. Might look like it is hanging a
 Build commands:
 	cd ./SuiteSparse
 	make library
-	cd ./GraphBLAS
-	make library
-	cp build/*.dylib ../lib/
-	cd ../..
+	cd ..
 	make
 	export LD_LIBRARY_PATH=./SuiteSparse/lib/
 	python run.py
+	
+	
+IGNORE, old build commands kept for reference:
+
+    cd ./GraphBLAS
+	make library
+	cp build/*.dylib ../lib/
