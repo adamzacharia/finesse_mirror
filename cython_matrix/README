@@ -1,6 +1,6 @@
 You need to build SparseSuite and GraphBLAS and make sure all the dynamic libraries are in the SuiteSparse/lib folder
 
-Building SuiteSparse and GraphBLAS takes awhile. Might look like it is hanging at some points...
+Building SuiteSparse takes awhile. Might look like it is hanging at some points...
 
 Build commands:
 	cd ./SuiteSparse
