@@ -20,8 +20,8 @@
 # -- Project information -----------------------------------------------------
 
 project = 'PyFinesse'
-copyright = '2018, Samuel Rowlinson, Philip Jones, Daniel Brown, Andreas Freise'
-author = 'Samuel Rowlinson, Philip Jones, Daniel Brown, Andreas Freise'
+copyright = '2018, Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
+author = 'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 
 # The short X.Y version
 version = ''
@@ -137,7 +137,7 @@ latex_elements = {
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
     (master_doc, 'PyFinesse.tex', 'PyFinesse Documentation',
-     'Samuel Rowlinson, Philip Jones, Daniel Brown, Andreas Freise', 'manual'),
+     'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual'),
 ]
 
 
