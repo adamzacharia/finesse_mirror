@@ -3,24 +3,26 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-PyFinesse Documentation
-***********************
+PyFinesse
+*********
 
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
 
-.. automodule:: pyfinesse
+Overview
+========
 
-Model
-=====
+.. sidebar:: Documentation
 
-.. automodule:: pyfinesse.model
-   :members:
+    :ref:`Index <genindex>`
 
-Indices and tables
-==================
+    :ref:`Modules <modindex>`
 
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+    :ref:`Search <search>`
+
+    :doc:`API <pyfinesse>`
+
+PyFinesse is a fast and easy to use Python-based interferometer simulation suite for designing
+and debugging laser interferometers. It uses frequency-domain optical modelling to build accurate
+quasi-static simulations of arbitrary interferometer configurations.

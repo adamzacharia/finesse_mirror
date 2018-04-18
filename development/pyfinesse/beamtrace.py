@@ -6,7 +6,7 @@ class BeamTrace(object):
 
     Trace construction with a model:
         Here `ifo` is of type `finesse.Model` and `q_in` is of
-        type `finesse.optics.gaussian_beams.BeamParam`.
+        type `finesse.optics.gaussian_beams.BeamParam`::
 
             from finesse.beamtrace import BeamTrace
             trace = BeamTrace(model=ifo, q_in=q_in)
@@ -18,7 +18,7 @@ class BeamTrace(object):
     Calling trace from a model:
         Here `ifo` is of type `finesse.Model`, `q_in` is of type
         `finesse.optics.gaussian_beams.BeamParam` and `from_node`,
-        `to_node` are `finesse.components.Node` objects.
+        `to_node` are `finesse.components.Node` objects::
 
             ifo.beam_trace(q_in, from_node, to_node).plot()
 
