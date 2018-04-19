@@ -14,8 +14,7 @@ class Frequency(object):
 
 class Nodes(Freezable):
     """
-    This contains the nodes at a component. The nodes can be access like:
-        ifo.
+    This contains the nodes at a component.
     """
     def __init__(self):
         self.__nodes = {}
@@ -73,7 +72,7 @@ class Connector(object):
     the matrix elements for each coupling requested are allocated and
     and the required matrix view for editing their values is retrieved.
     
-    The inheriting class should call _registerNode and _registerCoupling
+    The inheriting class should call ``_registerNode`` and ``_registerCoupling``
     to define it's connections.
     """
     def __init__(self, name):
@@ -206,28 +205,30 @@ class Space(Connector):
     def L(self): return self.__L
     @L.setter
     def L(self, value): self.__L = value
-    
     @property
     def nr(self): return self.__nr
     @nr.setter
     def nr(self, value): self.__nr = value
     def ABCD(self, from_node, to_node, direction='x'):
-        """Computes and returns the ABCD matrix of this space component.
+        """Computes and returns the ABCD matrix of this space component. This is
+        given by,
 
-        Parameters
-        ----------
-        from_node : `str`
+        .. math::
+            M_{s} = \\begin{pmatrix} 
+                        1 & \\frac{L}{n_r} \\\ 
+                        0 & 1 
+                    \\end{pmatrix},
 
-        to_node : `str`
+        where :math:`L` is the length of the space and :math:`n_r` is the index
+        of refraction.
 
-        direction : `str`
-
-            Direction of propagation ('x' or 'y'), yields the same
-            result for a `Space` object.
-
-        Returns
-        -------
-        The ABCD matrix for this space object.
+        :param from_node: Node to compute ABCD matrix from.
+        :type from_node: str
+        :param to_node: Node to compute ABCD matrix to.
+        :type to_node: str
+        :param direction: Direction of ABCD matrix computation.
+        :type direction: str
+        :returns: The ABCD matrix (``np.matrix``) for this space object.
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
     def _initBuild(self, M):

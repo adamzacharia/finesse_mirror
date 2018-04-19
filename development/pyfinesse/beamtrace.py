@@ -6,25 +6,25 @@ class BeamTrace(object):
     a Model. Can be used in a number of ways:
 
     Trace construction with a model
-        Here `ifo` is of type `finesse.Model` and `q_in` is of
-        type `finesse.optics.gaussian_beams.BeamParam`::
+        Here ``ifo`` is of type ``finesse.Model`` and ``q_in`` is of
+        type ``finesse.optics.gaussian_beams.BeamParam``::
 
             from finesse.beamtrace import BeamTrace
             trace = BeamTrace(model=ifo, q_in=q_in)
             trace.plot()
 
         This code snippet would plot the properties of the beam trace
-        throughout the entire configuration in `ifo`.
+        throughout the entire configuration in ``ifo``.
     
     Calling trace from a model
-        Here `ifo` is of type `finesse.Model`, `q_in` is of type
-        `finesse.optics.gaussian_beams.BeamParam` and `from_node`,
-        `to_node` are `finesse.components.Node` objects::
+        Here ``ifo`` is of type ``finesse.Model``, ``q_in`` is of type
+        ``finesse.optics.gaussian_beams.BeamParam`` and ``from_node``,
+        ``to_node`` are ``finesse.components.Node`` objects::
 
             ifo.beam_trace(q_in, from_node, to_node).plot()
 
         This snippet would plot the properties of the beam trace in the
-        specified node range of the configuration in `ifo`.
+        specified node range of the configuration in ``ifo``.
     
     .. note::
         The module :mod:`pickle` **cannot** be used on this class.
@@ -57,7 +57,7 @@ class BeamTrace(object):
             self.Mabcd = kwargs['Mabcd']
     def print(self):
         """Prints a table representation of the beam trace data to
-        `stdout`. This includes the accumulated Gouy phases, beam
+        ``stdout``. This includes the accumulated Gouy phases, beam
         sizes and beam parameters at each traced node.
         """
         from tabulate import tabulate
@@ -107,7 +107,7 @@ class BeamTrace(object):
         :type w_scale: str
         :param markers: Optional list of markers to place on figure.
         :type markers: list
-        :returns: A tuple of the figure and a `np.ndarray` containing the two axis handles.
+        :returns: A tuple of the figure and a ``np.ndarray`` containing the two axis handles.
         """
         import matplotlib.pyplot as plt
         data = self.data

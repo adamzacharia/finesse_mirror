@@ -12,4 +12,6 @@ details of the underlying methods used.
 
     pyfinesse
     pyfinesse.beamtrace.rst
+    pyfinesse.components.rst
+    pyfinesse.model.rst
     pyfinesse.utilities.rst

@@ -129,6 +129,25 @@ class Model(object):
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
         
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+        """Connects two components via their nodes using the specified ports. This
+        method adds a ``pyfinesse.components.Space`` instance with the specified
+        properties between the two components.
+
+        :param compA: First component to connect (source).
+        :type compA: pyfinesse.components.Component
+        :param portA: Index of ``compA`` port to connect from.
+        :type portA: int
+        :param compB: Second component to connect (target).
+        :type compB: pyfinesse.components.Component
+        :param portB: Index of ``compB`` port to connect to.
+        :type portB: int
+        :param name: Name of newly created ``pyfinesse.components.Space`` instance.
+        :type name: str
+        :param L: Length of newly created ``pyfinesse.components.Space`` instance.
+        :type L: float
+        :param nr: Index of refraction of newly created ``pyfinesse.components.Space`` instance.
+        :type nr: float
+        """
         if nx.is_frozen(self.__network):
             raise Exception("Matrix has been built")
         if compA not in self.__components:
@@ -141,6 +160,17 @@ class Model(object):
         self.add(s)
         
     def numEquations(self):
+        """Returns the number of equations the configuration consists of, given by,
+
+        .. math::
+            n_{\mathrm{eq}} = n_{\mathrm{nodes}} n_{\mathrm{freq}} n_{\mathrm{HOM}},
+
+        where :math:`n_{\mathrm{nodes}}` is the number of nodes in the network,
+        :math:`n_{\mathrm{freq}}` is the number of frequencies and
+        :math:`n_{\mathrm{HOM}}` is the number of higher-order modes.
+
+        :returns: The number of equations describing the system.
+        """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
     def printMatrix(self):

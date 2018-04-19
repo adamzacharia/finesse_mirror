@@ -10,8 +10,8 @@ The tables below list the available classes and functions exposed by this module
 
 from pyfinesse.beamtrace import BeamTrace
 from pyfinesse.utilities import check_name
-#from pyfinesse.components import Frequency, Node, Nodes, Connector, Component
-#from pyfinesse.model import Model
+from pyfinesse.components import Frequency, Node, Nodes, Connector, Component
+from pyfinesse.model import Model
 
 def compile_toc(entries, section_marker='='):
     toc = ''
@@ -29,12 +29,12 @@ toc = (
     ('Utilities', (
         check_name,
     )),
-    #('Components', (
-    #    Frequency, Node, Nodes, Connector, Component
-    #)),
-    #('Models', (
-    #    Model
-    #))
+    ('Components', (
+        Frequency, Node, Nodes, Connector, Component,
+    )),
+    ('Models', (
+        Model,
+    ))
 )
 
 if __doc__:
