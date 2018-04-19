@@ -3,25 +3,31 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
+.. figure:: ../resources/gwoptics.png
+    :align: right
+
 PyFinesse
 *********
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
 
 Overview
 ========
 
 .. sidebar:: Documentation
 
-    :ref:`Index <genindex>`
+    :ref:`Contents <contents>`
+        complete overview of the documentation pages
 
-    :ref:`Modules <modindex>`
+    :ref:`Index <genindex>`
+        index of terms in the API and broader documentation
+
+    :ref:`Modules <modules>`
+        an index of all sub-modules within the PyFinesse package
 
     :ref:`Search <search>`
+        search the documentation
 
-    :doc:`API <pyfinesse>`
+    :ref:`API <api>`
+        detailed description of PyFinesse's API
 
 PyFinesse is a fast and easy to use Python-based interferometer simulation suite for designing
 and debugging laser interferometers. It uses frequency-domain optical modelling to build accurate

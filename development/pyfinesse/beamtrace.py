@@ -102,13 +102,12 @@ class BeamTrace(object):
         :param filename: Optional name of file for saving the figure to.
         :type filename: str
         :param show: Flag determining whether to show the figure.
-        :type show: Boolean
+        :type show: bool
         :param w_scale: Distance scale for beam sizes.
         :type w_scale: str
         :param markers: Optional list of markers to place on figure.
         :type markers: list
-        :returns: A tuple of the figure and a `np.ndarray` containing the
-        two axis handles.
+        :returns: A tuple of the figure and a `np.ndarray` containing the two axis handles.
         """
         import matplotlib.pyplot as plt
         data = self.data
