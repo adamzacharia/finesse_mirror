@@ -1,10 +1,10 @@
 from collections import OrderedDict
 import networkx as nx
 import weakref
-from beamtrace import BeamTrace
-from CMatrix import KLUMatrix
-from components import Component, Frequency, Space
-from freeze import canFreeze, Freezable
+from pyfinesse.beamtrace import BeamTrace
+from pyfinesse.CMatrix import KLUMatrix
+from pyfinesse.components import Component, Frequency, Space
+from pyfinesse.freeze import canFreeze, Freezable
 
 @canFreeze
 class Model(object):

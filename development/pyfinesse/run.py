@@ -1,5 +1,7 @@
-from components import Laser, Mirror
-from model import Model
+import sys
+sys.path.append('../')
+from pyfinesse.components import Laser, Mirror
+from pyfinesse.model import Model
 
 ifo = Model()
 

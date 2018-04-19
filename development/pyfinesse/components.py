@@ -1,9 +1,9 @@
 from collections import OrderedDict
 import numpy as np
 import weakref
-from CMatrix import SubMatrixView
-from freeze import canFreeze, Freezable
-from utilities import check_name
+from pyfinesse.CMatrix import SubMatrixView
+from pyfinesse.freeze import canFreeze, Freezable
+from pyfinesse.utilities import check_name
 
 class Frequency(object):
     def __init__(self, name):

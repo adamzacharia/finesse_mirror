@@ -28,7 +28,7 @@ toc = (
     )),
     ('Utilities', (
         check_name,
-    ))
+    )),
     #('Components', (
     #    Frequency, Node, Nodes, Connector, Component
     #)),

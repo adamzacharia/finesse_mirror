@@ -29,10 +29,7 @@ from Cython.Distutils import build_ext
 #   cmdclass = {'build_ext': build_ext},
 # )
 
-
-setup(
-  name = 'CMatrix',
-  ext_modules=[ 
+ext_modules=[ 
     Extension("CMatrix", 
               sources=["cmatrix.pyx"],
               libraries=['klu'],
@@ -45,6 +42,13 @@ setup(
               extra_link_args=['-Wl,-rpath,./SuiteSparse/lib/'], # uncomment if ImportError invoked when executing run.py
               language="c",
               ),
-    ],
+    ]
+
+for e in ext_modules:
+    e.cython_directives = {'embedsignature': True}
+
+setup(
+  name = 'CMatrix',
+  ext_modules=ext_modules,
   cmdclass = {'build_ext': build_ext},
 )
