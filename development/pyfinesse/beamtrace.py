@@ -1,10 +1,11 @@
 import numpy as np
+import pykat
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
     a Model. Can be used in a number of ways:
 
-    Trace construction with a model:
+    Trace construction with a model
         Here `ifo` is of type `finesse.Model` and `q_in` is of
         type `finesse.optics.gaussian_beams.BeamParam`::
 
@@ -15,7 +16,7 @@ class BeamTrace(object):
         This code snippet would plot the properties of the beam trace
         throughout the entire configuration in `ifo`.
     
-    Calling trace from a model:
+    Calling trace from a model
         Here `ifo` is of type `finesse.Model`, `q_in` is of type
         `finesse.optics.gaussian_beams.BeamParam` and `from_node`,
         `to_node` are `finesse.components.Node` objects::
@@ -24,6 +25,9 @@ class BeamTrace(object):
 
         This snippet would plot the properties of the beam trace in the
         specified node range of the configuration in `ifo`.
+    
+    .. note::
+        The module :mod:`pickle` **cannot** be used on this class.
     """
     def __init__(self, model=None, q_in=None, **kwargs):
         if model is not None and q_in is not None:
@@ -52,6 +56,10 @@ class BeamTrace(object):
             self.q_out = kwargs['q_out']
             self.Mabcd = kwargs['Mabcd']
     def print(self):
+        """Prints a table representation of the beam trace data to
+        `stdout`. This includes the accumulated Gouy phases, beam
+        sizes and beam parameters at each traced node.
+        """
         from tabulate import tabulate
         comp_w = lambda comp: self.data[self.data['nodes'][self.data['components'].index(comp)][0]]['q'].w/1e-3
         data =  [
@@ -86,6 +94,22 @@ class BeamTrace(object):
                         tablefmt='psql'))
 
     def plot(self, filename=None, show=True, w_scale="milli", markers=[]):
+        """Plots the beam size and Gouy phase as a function of distance
+        along the optical axis which the beam was traced through. The
+        positions of components along the traced path are marked on the
+        figure.
+
+        :param filename: Optional name of file for saving the figure to.
+        :type filename: str
+        :param show: Flag determining whether to show the figure.
+        :type show: Boolean
+        :param w_scale: Distance scale for beam sizes.
+        :type w_scale: str
+        :param markers: Optional list of markers to place on figure.
+        :type markers: list
+        :returns: A tuple of the figure and a `np.ndarray` containing the
+        two axis handles.
+        """
         import matplotlib.pyplot as plt
         data = self.data
         fig = plt.figure()
