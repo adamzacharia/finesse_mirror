@@ -115,6 +115,8 @@ class Connector(object):
     def node(self, name):
         """
         Gets a node at this component by it's name.
+
+        :returns: Name of the node.
         """
         return self.__nodes[name]
     
@@ -145,6 +147,13 @@ class Connector(object):
         self.__connections[name] = (self.node(From), self.node(To))
 
 class Component(Connector):
+    """
+    Base class for all optical-type components (e.g. mirrors,
+    modulators, beamsplitters etc.)
+
+    :param name: Name/identifier of the component.
+    :type name: str
+    """
     def __init__(self, name):
         super().__init__(name)
              
@@ -173,6 +182,26 @@ class Component(Connector):
                 getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))
 
 class Space(Connector):
+    """
+    A class representing a space between two components in the
+    interferometer configuration, with a given length and index
+    of refraction.
+
+    :param compA: First component to connect (source).
+    :type compA: pyfinesse.components.Component
+    :param portA: Index of ``compA`` port to connect from.
+    :type portA: int
+    :param compB: Second component to connect (target).
+    :type compB: pyfinesse.components.Component
+    :param portB: Index of ``compB`` port to connect to.
+    :type portB: int
+    :param name: Name/identifier of space.
+    :type name: str
+    :param L: Length of space.
+    :type L: float
+    :param nr: Index of refraction of space.
+    :type nr: float
+    """
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
