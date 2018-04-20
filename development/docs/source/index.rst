@@ -17,6 +17,9 @@ Overview
     :ref:`Contents <contents>`
         complete overview of the documentation pages
 
+    :ref:`Introduction <intro>`
+        an introduction to the key concepts and how to get started
+
     :ref:`API <api>`
         detailed description of PyFinesse's API
 

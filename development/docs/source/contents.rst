@@ -9,4 +9,5 @@ Contents:
     :maxdepth: 2
 
     index
+    introduction/index
     api/index

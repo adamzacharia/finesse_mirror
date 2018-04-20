@@ -16,25 +16,25 @@ from pyfinesse.model import Model
 def compile_toc(entries, section_marker='='):
     toc = ''
     for section, objs in entries:
-        toc += '\n\n%s\n%s\n\n' % (section, section_marker * len(section))
+        toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
         toc += '.. autosummary::\n\n'
         for obj in objs:
-            toc += '    ~%s.%s\n' % (obj.__module__, obj.__name__)
+            toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
     return toc
 
 toc = (
     ('Beam Tracing', (
         BeamTrace,
     )),
-    ('Utilities', (
-        check_name,
-    )),
     ('Components', (
         Frequency, Node, Nodes, Connector, Component,
     )),
     ('Models', (
         Model,
-    ))
+    )),
+    ('Utilities', (
+        check_name,
+    )),
 )
 
 if __doc__:

@@ -36,11 +36,12 @@ class Model(object):
     def spaces(self): return self.__spaces
     
     def add(self, obj):
-        """Adds an object to the model - this can be a `Frequency`
-        or `Component` sub-class instance.
+        """Adds an object to the model - this can be a
+        ``pyfinesse.components.Frequency`` or
+        ``pyfinesse.components.Component`` sub-class instance.
 
         :param obj: The object to add to the model.
-        :type obj: Frequency or Component.
+        :type obj: pyfinesse.components.Frequency or pyfinesse.components.Component.
         :raises: Exception
         """
         if isinstance(obj, Component):

@@ -25,7 +25,7 @@ project = 'PyFinesse'
 #copyright = '2018, Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 #author = 'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 authors = ['Andreas Freise', 'Daniel Brown', 'Philip Jones', 'Samuel Rowlinson']
-copyright = u'%s, %s' % (datetime.datetime.now().year, ', '.join(authors))
+copyright = u'{}, {}'.format(datetime.datetime.now().year, ', '.join(authors))
 
 # The short X.Y version
 version = ''
