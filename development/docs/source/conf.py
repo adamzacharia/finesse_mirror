@@ -16,7 +16,6 @@ import datetime
 import os
 import sys
 #sys.path.insert(0, os.path.abspath('.'))
-os.environ['LD_LIBRARY_PATH'] = '/home/Sam/Documents/phd/finesse_development/development/pyfinesse/SuiteSparse/lib/'
 sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
 
 # -- Project information -----------------------------------------------------
