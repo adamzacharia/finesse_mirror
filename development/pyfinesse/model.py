@@ -43,6 +43,13 @@ class Model(object):
         :param obj: The object to add to the model.
         :type obj: pyfinesse.components.Frequency or pyfinesse.components.Component.
         :raises: Exception
+
+        Example:
+            >>> from pyfinesse import Model
+            >>> from pyfinesse.components import Mirror
+            >>> m1 = Mirror(name='m1')
+            >>> model = Model()
+            >>> model.add(m1)
         """
         if isinstance(obj, Component):
             if nx.is_frozen(self.__network):

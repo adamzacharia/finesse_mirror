@@ -12,3 +12,4 @@ configuration you are considering.
 
     installation
     key_concepts
+    simple_example
