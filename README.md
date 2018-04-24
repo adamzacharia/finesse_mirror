@@ -53,6 +53,9 @@ Here is an accumlated list of 'things' people would like or ideas we've had:
 
 * Aperture effects: Apertures have an ABCD matrix apparently, we could also do with having analytic coupling calculations for the scattering matrices too, as currently they are done with numerical integration which is slow
     - https://www.ncbi.nlm.nih.gov/pubmed/20700323
+    
+* Further detailed ABCD matrices for displacements and misalignments: Generalized Beam Matrices: Gaussian Beam Propagation in Misaligned Complex Optical Systems, 1995
+
 ## TODO
 
 ### Distribution

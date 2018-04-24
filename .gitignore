@@ -9,6 +9,3 @@ tags
 *.so
 *.dylib
 *.pyc
-cython_matrix/build/*
-SuiteSparse/bin
-SuiteSparse/lib
