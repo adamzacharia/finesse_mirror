@@ -322,6 +322,9 @@ class Connector(object):
     def name(self): return self.__name
     
     @property
+    def nodes(self): return self.__nodes
+    
+    @property
     def _registeredConnections(self): return self.__connections.copy()
     
     @property
@@ -517,8 +520,6 @@ class Laser(Component):
         
     def _fillRHS(self):
         pass
-          
-          
           
           
           
