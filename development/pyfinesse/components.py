@@ -148,8 +148,7 @@ class Connector(object):
 
 class Component(Connector):
     """
-    Base class for all optical-type components (e.g. mirrors,
-    modulators, beamsplitters etc.)
+    Base class for all optical-type components.
 
     :param name: Name/identifier of the component.
     :type name: str
