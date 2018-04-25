@@ -1,5 +1,5 @@
-``pyfinesse.components`` --- Optical and other components
+``finesse.components`` --- Optical and other components
 =========================================================
 
-.. automodule:: pyfinesse.components
+.. automodule:: finesse.components
     :members:

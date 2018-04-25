@@ -3,7 +3,7 @@
 Key Concepts
 ============
 
-There are three distinct layers in the PyFinesse interaction that will be referred to throughout this
+There are three distinct layers in the Finesse interaction that will be referred to throughout this
 documentation:
 
 The Model

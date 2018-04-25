@@ -3,7 +3,7 @@
 A Simple Example
 ================
 
-The best way to familiarise yourself with PyFinesse is with example models. In this
+The best way to familiarise yourself with Finesse is with example models. In this
 section we will cover the simple case of modelling resonances in a Fabry-Perot cavity
 as a starting point.
 
@@ -23,17 +23,17 @@ or scan over the frequency of the input laser. In this case we will alter the tu
 the end test mass (ETM) in the range :math:`\phi_{\mathrm{ETM}} \in [-450^{\circ}, 90^{\circ}]` to
 show multiple (repeated) resonances.
 
-The PyFinesse Model
--------------------
+The Finesse Model
+-----------------
 
-To represent the above layout with a PyFinesse model we can write the following code:
+To represent the above layout with a Finesse model we can write the following code:
 
 .. code-block:: python
 
-    from pyfinesse import Model
-    from pyfinesse.components import Laser, Mirror
-    from pyfinesse.detectors import Photodiode
-    from pyfinesse.commands import XAxis
+    from finesse import Model
+    from finesse.components import Laser, Mirror
+    from finesse.detectors import Photodiode
+    from finesse.commands import XAxis
 
     # components
     lsr = Laser(name='lsr')

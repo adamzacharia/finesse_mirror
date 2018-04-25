@@ -1,5 +1,5 @@
-``pyfinesse``
+``finesse``
 =============
 
-.. automodule:: pyfinesse
+.. automodule:: finesse
     :members:

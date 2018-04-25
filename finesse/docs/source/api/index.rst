@@ -3,7 +3,7 @@
 API Documentation
 =================
 
-The API documentation provides in-depth descriptions of PyFinesse's classes
+The API documentation provides in-depth descriptions of Finesse's classes
 and functions. Included in these descriptions, where necessary, are mathematical
 details of the underlying methods used.
 

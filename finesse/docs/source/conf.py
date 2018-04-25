@@ -20,7 +20,7 @@ sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
 
 # -- Project information -----------------------------------------------------
 
-project = 'PyFinesse'
+project = 'Finesse 3.0'
 #copyright = '2018, Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 #author = 'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 authors = ['Andreas Freise', 'Daniel Brown', 'Philip Jones', 'Samuel Rowlinson']

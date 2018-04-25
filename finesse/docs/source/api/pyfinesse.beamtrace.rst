@@ -1,5 +1,5 @@
-``pyfinesse.beamtrace`` --- PyFinesse Beam Tracing Tools
+``finesse.beamtrace`` --- Finesse Beam Tracing Tools
 ========================================================
 
-.. automodule:: pyfinesse.beamtrace
+.. automodule:: finesse.beamtrace
     :members:

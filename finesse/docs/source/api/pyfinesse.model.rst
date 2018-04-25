@@ -1,5 +1,5 @@
-``pyfinesse.model`` --- Simulation handler for PyFinesse
+``finesse.model`` --- Simulation handler for Finesse
 ========================================================
 
-.. automodule:: pyfinesse.model
+.. automodule:: finesse.model
     :members:

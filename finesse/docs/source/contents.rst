@@ -1,6 +1,6 @@
 .. _contents:
 
-Documentation for PyFinesse
+Documentation for Finesse
 ===========================
 
 Contents:

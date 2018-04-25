@@ -1,9 +1,9 @@
 .. _intro:
 
-An Introduction to PyFinesse
-============================
+An Introduction to Finesse
+==========================
 
-This section contains information regarding the key concepts of PyFinesse and
+This section contains information regarding the key concepts of Finesse and
 how to use them to produce accurate frequency-domain models of any interferometer
 configuration you are considering.
 

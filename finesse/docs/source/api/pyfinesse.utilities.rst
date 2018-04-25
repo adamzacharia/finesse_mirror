@@ -1,5 +1,5 @@
-``pyfinesse.utilities`` --- Common PyFinesse utilities
+``finesse.utilities`` --- Common Finesse utilities
 ======================================================
 
-.. automodule:: pyfinesse.utilities
+.. automodule:: finesse.utilities
     :members:

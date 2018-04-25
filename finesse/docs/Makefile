@@ -5,11 +5,11 @@
 SPHINXOPTS    =
 SPHINXBUILD   = sphinx-build
 APIDOC 		  = sphinx-apidoc
-SPHINXPROJ    = PyFinesse
+SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
-PKGDIR        = ../pyfinesse/
-LIBDIR        = ../pyfinesse/SuiteSparse/lib/
+PKGDIR        = ../finesse/
+LIBDIR        = ../finesse/SuiteSparse/lib/
 
 # Put it first so that "make" without argument is like "make help".
 help:
@@ -26,5 +26,5 @@ clean:
 # Catch-all target: route all unknown targets to Sphinx using the new
 # "make mode" option.  $(O) is meant as a shortcut for $(SPHINXOPTS).
 %: Makefile
-	$(MAKE) -C ../pyfinesse/
+	$(MAKE) -C ../
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M $@ "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
