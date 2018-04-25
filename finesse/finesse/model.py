@@ -1,10 +1,10 @@
 from collections import OrderedDict
 import networkx as nx
 import weakref
-from pyfinesse.beamtrace import BeamTrace
-from pyfinesse.CMatrix import KLUMatrix
-from pyfinesse.components import Component, Frequency, Space
-from pyfinesse.freeze import canFreeze, Freezable
+from finesse.beamtrace import BeamTrace
+from finesse.CMatrix import KLUMatrix
+from finesse.components import Component, Frequency, Space
+from finesse.freeze import canFreeze, Freezable
 
 
 @canFreeze
@@ -45,7 +45,7 @@ class Model(object):
         """Removes an object from the model.
 
         :param obj: The object to remove from the model.
-        :type obj: pyfinesse.components.Frequency or pyfinesse.components.Component.
+        :type obj: finesse.components.Frequency or finesse.components.Component.
         :raises: Exception
         """
         if isinstance(obj, Component):
@@ -70,16 +70,16 @@ class Model(object):
 
     def add(self, obj):
         """Adds an object to the model - this can be a
-        ``pyfinesse.components.Frequency`` or
-        ``pyfinesse.components.Component`` sub-class instance.
+        ``finesse.components.Frequency`` or
+        ``finesse.components.Component`` sub-class instance.
 
         :param obj: The object to add to the model.
-        :type obj: pyfinesse.components.Frequency or pyfinesse.components.Component.
+        :type obj: finesse.components.Frequency or finesse.components.Component.
         :raises: Exception
 
         Example:
-            >>> from pyfinesse import Model
-            >>> from pyfinesse.components import Mirror
+            >>> from finesse import Model
+            >>> from finesse.components import Mirror
             >>> m1 = Mirror(name='m1')
             >>> model = Model()
             >>> model.add(m1)
@@ -185,22 +185,22 @@ class Model(object):
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """Connects two components via their nodes using the specified ports. This
-        method adds a ``pyfinesse.components.Space`` instance with the specified
+        method adds a ``finesse.components.Space`` instance with the specified
         properties between the two components.
 
         :param compA: First component to connect (source).
-        :type compA: pyfinesse.components.Component
+        :type compA: finesse.components.Component
         :param portA: Index of ``compA`` port to connect from.
         :type portA: int
         :param compB: Second component to connect (target).
-        :type compB: pyfinesse.components.Component
+        :type compB: finesse.components.Component
         :param portB: Index of ``compB`` port to connect to.
         :type portB: int
-        :param name: Name of newly created ``pyfinesse.components.Space`` instance.
+        :param name: Name of newly created ``finesse.components.Space`` instance.
         :type name: str
-        :param L: Length of newly created ``pyfinesse.components.Space`` instance.
+        :param L: Length of newly created ``finesse.components.Space`` instance.
         :type L: float
-        :param nr: Index of refraction of newly created ``pyfinesse.components.Space`` instance.
+        :param nr: Index of refraction of newly created ``finesse.components.Space`` instance.
         :type nr: float
         """
         if nx.is_frozen(self.__network):

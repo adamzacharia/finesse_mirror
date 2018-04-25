@@ -1,5 +1,5 @@
 """
-The ``pyfinesse`` module collects the most commonly used classes and functions of
+The ``finesse`` module collects the most commonly used classes and functions of
 PyFinesse into a single namespace for convenience. Access to the full packages'
 components can be obtained through directly importing the relevant sub-modules.
 
@@ -8,10 +8,10 @@ The tables below list the available classes and functions exposed by this module
 {toc}
 """
 
-from pyfinesse.beamtrace import BeamTrace
-from pyfinesse.utilities import check_name
-from pyfinesse.components import Frequency, Node, Nodes, Connector, Component
-from pyfinesse.model import Model
+from finesse.beamtrace import BeamTrace
+from finesse.utilities import check_name
+from finesse.components import Frequency, Node, Nodes, Connector, Component
+from finesse.model import Model
 
 def compile_toc(entries, section_marker='='):
     toc = ''

@@ -1,7 +1,7 @@
 import sys
-sys.path.append('../../')
-from pyfinesse.components import Laser, Mirror, Modulator, Frequency
-from pyfinesse.model import Model
+sys.path.append('../')
+from finesse.components import Laser, Mirror, Modulator, Frequency
+from finesse.model import Model
 
 ifo = Model()
 

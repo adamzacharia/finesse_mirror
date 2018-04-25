@@ -1,9 +1,9 @@
 from collections import OrderedDict
 import numpy as np
 import weakref
-from pyfinesse.CMatrix import SubMatrixView
-from pyfinesse.freeze import canFreeze, Freezable
-from pyfinesse.utilities import check_name
+from finesse.CMatrix import SubMatrixView
+from finesse.freeze import canFreeze, Freezable
+from finesse.utilities import check_name
 
 class Frequency(object):
     def __init__(self, name, f=0, order=0):
@@ -189,11 +189,11 @@ class Space(Connector):
     of refraction.
 
     :param compA: First component to connect (source).
-    :type compA: pyfinesse.components.Component
+    :type compA: finesse.components.Component
     :param portA: Index of ``compA`` port to connect from.
     :type portA: int
     :param compB: Second component to connect (target).
-    :type compB: pyfinesse.components.Component
+    :type compB: finesse.components.Component
     :param portB: Index of ``compB`` port to connect to.
     :type portB: int
     :param name: Name/identifier of space.
