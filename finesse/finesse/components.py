@@ -376,15 +376,18 @@ class Mirror(Component):
             self._a21[freq][:] = 1j * self.__t * self.K21
 
 class Modulator(Component):
-    def __init__(self, name, f, midx, order=1, phase=0):
+    def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
         super().__init__(name)
 
+        if mod_type == "am" and order > 1:
+            raise Exception("Amplitude modulation can only have order 1")
         self.__f = f
         self.frequencies = None
         self.frequency_diffs = None
         self.frequency_couplings = None
         self.midx = midx
         self.__order = order
+        self.mod_type = mod_type
 
         # Here we register that fact this component will
         # want to have some nodes as well
@@ -489,13 +492,21 @@ class Modulator(Component):
     def _fillMatrix(self, M):
         I = np.eye(len(self._model.homs), dtype=np.complex128)
 
-        # TODO: Check this equation
         for freq in range(len(self._model.frequencies)):
-            self._a12[freq][:] = np.sqrt(1 - self.midx / 2) * I
-            self._a21[freq][:] = np.sqrt(1 - self.midx / 2) * I
+            if self.mod_type == "am":
+                self._a12[freq][:] = np.sqrt(1 - self.midx / 2) * I
+                self._a21[freq][:] = np.sqrt(1 - self.midx / 2) * I
+            elif self.mod_type == "pm":
+                self._a12[freq][:] = np.sqrt(1 - (self.midx / 2)**2) * I
+                self._a21[freq][:] = np.sqrt(1 - (self.midx / 2)**2) * I
+
         for freq, coupling in enumerate(self.frequency_couplings):
             idx = freq + len(self._model.frequencies)
             order = coupling[2]
-            # TODO: Put correct equation in here
-            self._a12[freq][:] = np.sqrt((self.midx / 4)**order) * I
-            self._a21[freq][:] = np.sqrt((self.midx / 4)**order) * I
+            if self.mod_type == "am":
+                factor = 1 / np.math.factorial(order) * (self.midx / 2)**order
+                self._a12[freq][:] = 1j**order * factor * I
+                self._a21[freq][:] = 1j**order * factor * I
+            elif self.mod_type == "pm":
+                self._a12[freq][:] = np.sqrt(self.midx / 4) * I
+                self._a21[freq][:] = np.sqrt(self.midx / 4) * I
