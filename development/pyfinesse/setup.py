@@ -6,8 +6,8 @@ from Cython.Distutils import build_ext
 
 # setup(
 #   name = 'GraphBLAS',
-#   ext_modules=[ 
-#     Extension("GraphBLAS", 
+#   ext_modules=[
+#     Extension("GraphBLAS",
 #               sources=["graphblas.pyx", "usercomplex.c"],
 #               # libraries=["./SuiteSparse/KLU/Lib/libklu.a",
 #               #             "./SuiteSparse/GraphBLAS/Source/graphblas.a"],
