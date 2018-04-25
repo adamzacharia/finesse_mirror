@@ -10,8 +10,8 @@ details of the underlying methods used.
 .. toctree::
     :maxdepth: 1
 
-    pyfinesse
-    pyfinesse.beamtrace.rst
-    pyfinesse.components.rst
-    pyfinesse.model.rst
-    pyfinesse.utilities.rst
+    finesse
+    finesse.beamtrace.rst
+    finesse.components.rst
+    finesse.model.rst
+    finesse.utilities.rst
