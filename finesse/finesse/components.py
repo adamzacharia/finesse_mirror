@@ -379,8 +379,9 @@ class Modulator(Component):
     def __init__(self, name, f, midx, order=1, phase=0):
         super().__init__(name)
 
-        self.__f = Frequency(name, f)
+        self.__f = f
         self.frequencies = None
+        self.frequency_diffs = None
         self.frequency_couplings = None
         self.midx = midx
         self.__order = order
@@ -404,6 +405,16 @@ class Modulator(Component):
                 model.remove(f)
 
         self.frequencies = []
+        self.frequency_diffs = []
+        # TODO: Clean this up
+        for order in range(-self.order, self.order + 1):
+            if order == 0:
+                continue
+            if order < 0:
+                name = self.name + "_msb{}".format(-order)
+            else:
+                name = self.name + "_psb{}".format(order)
+            self.frequency_diffs.append(Frequency(name, order * self.f, np.abs(order)))
         for freq in model.frequencies.values():
             # Only modulate 0th-order fields
             # TODO: is this the desired behaviour?
@@ -416,7 +427,7 @@ class Modulator(Component):
                     name = self.name + "_{}_msb{}".format(freq.name, -order)
                 else:
                     name = self.name + "_{}_psb{}".format(freq.name, order)
-                f = freq.f + order * self.__f.f
+                f = freq.f + order * self.f
                 self.frequencies.append(Frequency(name, f, np.abs(order)))
 
         for f in self.frequencies:
@@ -426,10 +437,10 @@ class Modulator(Component):
         self.updateFrequencies(model)
 
     @property
-    def f(self): return self.__f.f
+    def f(self): return self.__f
     @f.setter
     def f(self, value):
-        self.__f.f = float(value)
+        self.__f = float(value)
         self.updateFrequencies()
 
     @property
@@ -458,11 +469,9 @@ class Modulator(Component):
                 # TODO: is this the desired behaviour?
                 if f_in.order != 0:
                     continue
-                for i, freq in enumerate(self.frequencies):
-                    order = freq.f // self.f
-                    if np.abs(df) == freq.f:
-                        print("Coupled, f={}, order={}".format(freq.f, order))
-                        self.frequency_couplings.append((f_in, f_out, order))
+                for freq in self.frequency_diffs:
+                    if df == freq.f:
+                        self.frequency_couplings.append((f_in, f_out, freq.order))
 
         # And the same for each frequency coupling
         for f_in, f_out, _ in self.frequency_couplings:

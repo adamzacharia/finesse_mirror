@@ -8,8 +8,8 @@ ifo = Model()
 ifo.homs.append('00')
 #ifo.homs.append('00')
 
-l1 = Laser('l1', 1, 20)
-mod = Modulator("mod", 10, 1, 1)
+l1 = Laser('l1', 1, 10)
+mod = Modulator("mod", 10, 1, 2)
 m1 = Mirror("m1", R=0.9, T=0.1)
 m2 = Mirror("m2", R=1,   T=0)
 
