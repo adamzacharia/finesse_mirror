@@ -8,7 +8,7 @@ ifo = Model()
 ifo.homs.append('00')
 #ifo.homs.append('00')
 
-l1 = Laser('l1', 1, 0)
+l1 = Laser('l1', 1, 20)
 mod = Modulator("mod", 10, 1, 1)
 m1 = Mirror("m1", R=0.9, T=0.1)
 m2 = Mirror("m2", R=1,   T=0)
@@ -25,7 +25,8 @@ ifo.connect(m1, 2, m2, 1)
 ifo.build()
 
 print("Frequencies present:")
-print(list(ifo.frequencies.keys()))
+for name, freq in ifo.frequencies.items():
+    print("{}: {}Hz, order {}".format(name, freq.f, freq.order))
 
 #print("\nRHS:")
 #print(ifo._M.rhs_view)

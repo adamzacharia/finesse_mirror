@@ -266,9 +266,7 @@ class Model(object):
                 owner()._initBuild(self._M)
                 _done[owner] = True
 
-        print("constructing")
         self._M.construct(Nhom)
-        print("constructed")
 
         _done = {}
 
@@ -277,9 +275,7 @@ class Model(object):
                 owner()._fillMatrix(self._M)
                 _done[owner] = True
 
-        print("factoring")
         self._M.factor()
-        print("factored")
 
     def step(self):
         self._M.clearRHS()

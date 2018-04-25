@@ -398,21 +398,26 @@ class Modulator(Component):
 
     def updateFrequencies(self, model=None):
         if model is None:
-            model = self.model
+            model = self._model
         if self.frequencies is not None:
             for f in self.frequencies:
                 model.remove(f)
 
         self.frequencies = []
-        for order in range(-self.order, self.order + 1):
-            if order == 0:
+        for freq in model.frequencies.values():
+            # Only modulate 0th-order fields
+            # TODO: is this the desired behaviour?
+            if freq.order != 0:
                 continue
-            if order < 0:
-                name = self.name + "_msb{}".format(np.abs(order))
-            else:
-                name = self.name + "_psb{}".format(order)
-            f = order * self.__f.f
-            self.frequencies.append(Frequency(name, f, order))
+            for order in range(-self.order, self.order + 1):
+                if order == 0:
+                    continue
+                if order < 0:
+                    name = self.name + "_{}_msb{}".format(freq.name, -order)
+                else:
+                    name = self.name + "_{}_psb{}".format(freq.name, order)
+                f = freq.f + order * self.__f.f
+                self.frequencies.append(Frequency(name, f, np.abs(order)))
 
         for f in self.frequencies:
             model.add(f)
