@@ -1,6 +1,6 @@
 """
 The ``finesse`` module collects the most commonly used classes and functions of
-PyFinesse into a single namespace for convenience. Access to the full packages'
+Finesse into a single namespace for convenience. Access to the full packages'
 components can be obtained through directly importing the relevant sub-modules.
 
 The tables below list the available classes and functions exposed by this module.
