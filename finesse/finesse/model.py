@@ -284,9 +284,8 @@ class Model(object):
             if hasattr(comp, "_fillRHS"):
                 comp._fillRHS()
 
-        # TODO: why does this need to be conjugated?
-        # return self._M.solve()
-        return self._M.solve(transpose=True, conjugate=True)
+        # TODO: Does this need to be conjugated?
+        return self._M.solve(transpose=True, conjugate=False)
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):

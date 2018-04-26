@@ -315,8 +315,10 @@ class Laser(Component):
         pass
 
     def _fillRHS(self):
+        # TODO: Currently have to put in correct final state for this i.e.
+        # minus sign if all is reflected - this needs fixing!
         self._model._M.set_rhs_value(list(self._model.frequencies.keys()).index(self.name),
-                np.sqrt(self.P))
+                -np.sqrt(self.P))
 
 class Mirror(Component):
     def __init__(self, name, R=0.5, T=0.5, phi=0):
