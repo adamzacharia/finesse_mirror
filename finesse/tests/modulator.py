@@ -8,8 +8,8 @@ ifo = Model()
 ifo.homs.append('00')
 #ifo.homs.append('00')
 
-l1 = Laser('l1', 1, 10)
-mod = Modulator("mod", 10, 1, 2, "pm")
+l1 = Laser('l1', 1, 0)
+mod = Modulator("mod", 10, 0.6, 1, "am")
 m1 = Mirror("m1", R=0.9, T=0.1)
 m2 = Mirror("m2", R=1,   T=0)
 
@@ -44,24 +44,35 @@ kat.verbose = False
 kat.parse("""
     l laser 1 0 nlaser
     s s0 0 nlaser nmod1
-    mod mod 10 1 1 am nmod1 nmod2
+    mod mod 10 0.6 1 am nmod1 nmod2
     s s1 0 nmod2 ncavin
     m m1 0.9 0.1 0 ncavin ncav1
     s s2 0 ncav1 ncav2
     m m2 1 0 0 ncav2 ncavout
     ad adlaser 0 nlaser
+    ad adlaser* 0 nlaser*
     ad admod1 0 nmod1
+    ad admod1* 0 nmod1*
     ad admod2 0 nmod2
+    ad admod2* 0 nmod2*
     ad adcavin 0 ncavin
+    ad adcavin* 0 ncavin*
     ad adcav1 0 ncav1
+    ad adcav1* 0 ncav1*
     ad adcav2 0 ncav2
+    ad adcav2* 0 ncav2*
     ad adcavout 0 ncavout
+    ad adcavout* 0 ncavout*
+    ad adtest 20 nlaser
     xaxis laser f lin 0 0 1
     yaxis lin abs:deg
+    frequency
 """)
 
 out = kat.run()
-out = out["adlaser", "admod1", "admod2", "adcavin", "adcav1", "adcav2", "adcavout"][:,0]
+out = out["adlaser*","adlaser", "admod1*","admod1", "admod2","admod2*",
+"adcavin","adcavin*", "adcav1","adcav1*", "adcav2","adcav2*", "adcavout",
+"adcavout*"][:,0]
 tol = 1e-10
 out.real[abs(out.real) < tol] = 0.0
 out.imag[abs(out.imag) < tol] = 0.0

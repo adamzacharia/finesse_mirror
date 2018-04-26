@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from scipy.special import jn
 import numpy as np
 import weakref
 from finesse.CMatrix import SubMatrixView
@@ -417,7 +418,7 @@ class Modulator(Component):
                 name = self.name + "_msb{}".format(-order)
             else:
                 name = self.name + "_psb{}".format(order)
-            self.frequency_diffs.append(Frequency(name, order * self.f, np.abs(order)))
+            self.frequency_diffs.append(Frequency(name, order * self.f, order))
         for freq in model.frequencies.values():
             # Only modulate 0th-order fields
             # TODO: is this the desired behaviour?
@@ -470,8 +471,8 @@ class Modulator(Component):
                 df = f_out.f - f_in.f
                 # Only modulate 0th-order fields
                 # TODO: is this the desired behaviour?
-                if f_in.order != 0:
-                    continue
+                #if f_in.order != 0:
+                #    continue
                 for freq in self.frequency_diffs:
                     if df == freq.f:
                         self.frequency_couplings.append((f_in, f_out, freq.order))
@@ -492,21 +493,23 @@ class Modulator(Component):
     def _fillMatrix(self, M):
         I = np.eye(len(self._model.homs), dtype=np.complex128)
 
+        # TODO: Check these equations
         for freq in range(len(self._model.frequencies)):
             if self.mod_type == "am":
-                self._a12[freq][:] = np.sqrt(1 - self.midx / 2) * I
-                self._a21[freq][:] = np.sqrt(1 - self.midx / 2) * I
+                self._a12[freq][:] = 1 - self.midx / 2 * I
+                self._a21[freq][:] = 1 - self.midx / 2 * I
             elif self.mod_type == "pm":
-                self._a12[freq][:] = np.sqrt(1 - (self.midx / 2)**2) * I
-                self._a21[freq][:] = np.sqrt(1 - (self.midx / 2)**2) * I
+                self._a12[freq][:] = 1 - (self.midx / 2)**2 * I
+                self._a21[freq][:] = 1 - (self.midx / 2)**2 * I
 
+        # TODO: Check these (negative orders?)
         for freq, coupling in enumerate(self.frequency_couplings):
             idx = freq + len(self._model.frequencies)
             order = coupling[2]
             if self.mod_type == "am":
-                factor = 1 / np.math.factorial(order) * (self.midx / 2)**order
-                self._a12[freq][:] = 1j**order * factor * I
-                self._a21[freq][:] = 1j**order * factor * I
+                self._a12[idx][:] = self.midx / 4 * I
+                self._a21[idx][:] = self.midx / 4 * I
             elif self.mod_type == "pm":
-                self._a12[freq][:] = np.sqrt(self.midx / 4) * I
-                self._a21[freq][:] = np.sqrt(self.midx / 4) * I
+                factor = jn(order, self.midx)
+                self._a12[idx][:] = 1j**order * factor * I
+                self._a21[idx][:] = 1j**order * factor * I
