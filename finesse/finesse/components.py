@@ -242,14 +242,14 @@ class Space(Connector):
     @nr.setter
     def nr(self, value): self.__nr = value
     def ABCD(self, from_node, to_node, direction='x'):
-        """Computes and returns the ABCD matrix of this space component. This is
+        r"""Computes and returns the ABCD matrix of this space component. This is
         given by,
 
         .. math::
-            M_{s} = \\begin{pmatrix}
-                        1 & \\frac{L}{n_r} \\\
+            M_{s} = \begin{pmatrix}
+                        1 & \frac{L}{n_r} \\
                         0 & 1
-                    \\end{pmatrix},
+                    \end{pmatrix},
 
         where :math:`L` is the length of the space and :math:`n_r` is the index
         of refraction.

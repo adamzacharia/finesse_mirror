@@ -1,7 +1,7 @@
 .. _documenting:
 
-Adding to the Documentation
-===========================
+Contributing to the Documentation
+=================================
 
 Here we will describe the procedure through which to contribute to these Finesse
 documentation pages and guidelines for conventions and styles to use. The documentation
