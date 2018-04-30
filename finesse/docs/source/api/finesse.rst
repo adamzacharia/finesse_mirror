@@ -1,0 +1,5 @@
+``finesse``
+=============
+
+.. automodule:: finesse
+    :members:

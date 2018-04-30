@@ -22,6 +22,7 @@ Here is an accumlated list of 'things' people would like or ideas we've had:
         Run with more indepth tuning possible, custom stepping of simulation, performing analysis before next step, etc.
 
 * Python Binary: Can still call `kat` from command line even though we have a Python executable
+    - [sean] Note: this doesn't necessarily need to be a binary. The `setuptools` module allows `entry_points` to be defined which create a platform-dependent command pointing to the program. See for example this [__main__.py](https://git.ligo.org/sean-leavey/circuit/blob/43b617bcf2efd6af4020838532fb77e23fecb544/circuit/__main__.py) class.
 
 * Better abstraction of IFO DOFs, its error signal and the feedback
 

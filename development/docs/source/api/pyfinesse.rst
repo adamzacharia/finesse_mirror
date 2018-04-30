@@ -1,5 +1,0 @@
-``pyfinesse``
-=============
-
-.. automodule:: pyfinesse
-    :members:
