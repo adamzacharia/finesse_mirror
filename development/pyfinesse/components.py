@@ -314,15 +314,7 @@ class Laser(Component):
         
     def _fillRHS(self):
         pass
-<<<<<<< HEAD:cython_matrix/run.py
-          
-          
-          
-          
-            
-=======
 
->>>>>>> ee9b41e1f299ff0c7c042aec9937804ad1ddf386:development/pyfinesse/components.py
 class Mirror(Component):
     def __init__(self, name, R=0.5, T=0.5, phi=0):
         super().__init__(name)
