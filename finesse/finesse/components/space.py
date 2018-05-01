@@ -86,6 +86,7 @@ class Space(Connector):
         :returns: The ABCD matrix (``np.matrix``) for this space object.
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
+        
     def _initBuild(self, M):
         # Create a list for storing the matrix views
         for name in self._registeredConnections:

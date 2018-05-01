@@ -329,6 +329,9 @@ class Model(object):
         self._M.factor()
 
     def step(self):
+        if not nx.is_frozen(self.network):
+            raise Exception("Model has not been built")
+        
         self._M.clearRHS()
 
         for comp in self.__components:
