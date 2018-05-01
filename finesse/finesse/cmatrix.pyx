@@ -113,7 +113,7 @@ cdef class CCSMatrix:
     def indexes(self): return self.__indexes
 
     @property
-    def subMatrixSize(self): return self.__sub_matrix_size
+    def sub_matrix_size(self): return self.__sub_matrix_size
 
     @property
     def name(self): return self.__name
@@ -124,27 +124,27 @@ cdef class CCSMatrix:
         if self.values:  free(self.values)
         if self.rhs:     free(self.rhs)
 
-    cpdef addDiagonalSubMatrix(self, int64_t _from, int64_t _to, unicode name):
+    cpdef add_diagonal_submatrix(self, int64_t _from, int64_t _to, unicode name):
         if _from not in self.sub_columns:
             self.sub_columns[_from] = list()
 
         self.sub_columns[_from].append(('d', _to, name))
 
-    cpdef addSubMatrix(self, int64_t _from, int64_t _to, unicode name, callback):
+    cpdef add_submatrix(self, int64_t _from, int64_t _to, unicode name, callback):
         if _from not in self.sub_columns:
             self.sub_columns[_from] = list()
 
         self.sub_columns[_from].append(('m', _to, name))
         self.__callbacks.append(callback)
 
-    cpdef setRHS(self, index, value):
+    cpdef set_rhs(self, index, value):
         self.rhs_view[index] = value
 		
-    cpdef construct(self, int subMatrixSize):
-        if subMatrixSize < 1:
+    cpdef construct(self, int submatrix_size):
+        if submatrix_size < 1:
             raise Exception ("Sub-matrix size must be >= 1")
 
-        self.__sub_matrix_size = subMatrixSize
+        self.__sub_matrix_size = submatrix_size
 
         cdef int64_t i      = 0
         cdef int64_t j      = 0
@@ -161,14 +161,14 @@ cdef class CCSMatrix:
             for sm in self.sub_columns[i]:
                 # count how many elements per column...
                 if sm[0] == 'm': # matrix
-                    nnz += subMatrixSize * subMatrixSize
+                    nnz += submatrix_size * submatrix_size
                 elif sm[0] == 'd': # diagonal
-                    nnz += subMatrixSize
+                    nnz += submatrix_size
                 elif sm[0] == 'e': # equation?
                     nnz += 0
 
         # needs to include number of other equations too here later
-        self.num_eqs = nsc * subMatrixSize
+        self.num_eqs = nsc * submatrix_size
 
         self.col_ptr = <int64_t*>   malloc(sizeof(int64_t)   * (self.num_eqs + 1))
         self.row_idx = <int64_t*>   malloc(sizeof(int64_t)   * nnz)
@@ -186,20 +186,20 @@ cdef class CCSMatrix:
         for i in range(nsc): # For each subcolumn...
             self.sub_column_starts[i] = <int64_t> cnnz
 
-            for j in range(subMatrixSize): # then for each actual column in the submatrices
-                ccol = i*subMatrixSize + j
+            for j in range(submatrix_size): # then for each actual column in the submatrices
+                ccol = i*submatrix_size + j
                 self.col_ptr[ccol] = cnnz # set the starting location of the column in the pointer vector
 
                 for sm in self.sub_columns[i]: # select each submatrix...
-                    crow = sm[1] * subMatrixSize # get actual starting row index of a submatrix
+                    crow = sm[1] * submatrix_size # get actual starting row index of a submatrix
 
                     # then set the elements in the column for...
                     if sm[0] == 'm': # a matrix
-                        for k in range(subMatrixSize):
+                        for k in range(submatrix_size):
                             self.row_idx[cnnz+k] = crow + k
                             self.values[cnnz+k] = complex(ccol, crow+k)
 
-                        cnnz += subMatrixSize
+                        cnnz += submatrix_size
 
                     elif sm[0] == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
@@ -217,7 +217,7 @@ cdef class CCSMatrix:
             cb._updateview_()
 
 
-    cpdef getMatrix(self, int64_t _from, int64_t _to):
+    cpdef get_matrix(self, int64_t _from, int64_t _to):
         cdef:
             int64_t cdx = 0 # index where subcolumn starts in values array
             int64_t rowcount = 0
@@ -237,30 +237,30 @@ cdef class CCSMatrix:
             if _[0] == "d":
                 rowcount += 1
             elif _[0] == "m":
-                rowcount += self.subMatrixSize
+                rowcount += self.sub_matrix_size
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
 
         # get a memoryview of the entire subcolumn
-        ptr = <complex_t[:(rowcount*self.subMatrixSize)]>(self.values + cdx)
+        ptr = <complex_t[:(rowcount*self.sub_matrix_size)]>(self.values + cdx)
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
-        arr = np.asarray(ptr).reshape(self.subMatrixSize, rowcount).T
+        arr = np.asarray(ptr).reshape(self.sub_matrix_size, rowcount).T
 
         # now we return a numpy view of just the part of the matrix requested
         if _type == "d":
             return arr[sdx, :]
         elif _type == "m":
-            return arr[sdx:(sdx+self.subMatrixSize), :]
+            return arr[sdx:(sdx+self.sub_matrix_size), :]
         else:
             raise Exception("Submatrix connecting {} -> {} does not exist".format(_from, _to))
 
 
     @property
-    def numEquations(self):
+    def num_equations(self):
         return self.num_eqs
 
-    def printMatrix(self):
+    def print_matrix(self):
         #for n in self.sub_columns:
         #   print(self.sub_columns[n])
 
@@ -275,7 +275,7 @@ cdef class CCSMatrix:
             print("    ({}, {}) = {}".format(ccol, self.row_idx[i], self.values[i]))
 
 
-    def clearRHS(self):
+    def clear_rhs(self):
         self.rhs_view[:] = 0
 
 
@@ -299,10 +299,10 @@ cdef class SubMatrixView:
         self._from  = _from
         self._to    = _to
 
-        self.M.addSubMatrix(_from, _to, name, self)
+        self.M.add_submatrix(_from, _to, name, self)
 
     cpdef _updateview_(self):
-        self.A = self.M.getMatrix(self._from, self._to)
+        self.A = self.M.get_matrix(self._from, self._to)
 
     def __getitem__(self, key):
         return self.A[key]
@@ -338,7 +338,7 @@ cdef class MatrixViewDiagonal:
         self.from_node = from_node
         self.to_node   = to_node
 
-        self.M.addDiagonalSubMatrix(from_node, to_node, name)
+        self.M.add_diagonal_submatrix(from_node, to_node, name)
 
     def __setitem__(self, key, value):
         raise NotImplemented()

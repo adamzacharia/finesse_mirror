@@ -280,7 +280,7 @@ class Model(object):
         # if not self._M.numEquations:
         #    raise Exception("Matrix has not been built yet")
 
-        self._M.printMatrix()
+        self._M.print_matrix()
 
     def plotGraph(self):
         import matplotlib.pyplot as plt
@@ -308,7 +308,7 @@ class Model(object):
 
             # Add in the diagonal elements of the matrix
             for freq in range(Nf):
-                self._M.addDiagonalSubMatrix(n.findex(freq), n.findex(freq), u"I")
+                self._M.add_diagonal_submatrix(n.findex(freq), n.findex(freq), u"I")
 
         _done = {}
 
@@ -332,7 +332,7 @@ class Model(object):
         if not nx.is_frozen(self.network):
             raise Exception("Model has not been built")
         
-        self._M.clearRHS()
+        self._M.clear_rhs()
 
         for comp in self.__components:
             if hasattr(comp, "_fillRHS"):
