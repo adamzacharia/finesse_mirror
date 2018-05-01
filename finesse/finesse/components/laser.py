@@ -5,15 +5,15 @@ class Laser(Component, FrequencyGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
         super().__init__(name)
 
-        self._registerNode(1, True)
-        self._registerNode(1, False)
+        self._register_node(1, True)
+        self._register_node(1, False)
 
-        self._registerFrequency(name + "_carrier", f, False)
+        self._register_frequency(name + "_carrier", f, False)
         
         self.__P = P
         self.__phase = phase
         
-    def _onAdd(self, model):
+    def _on_add(self, model):
         pass
 
     @property
@@ -31,10 +31,10 @@ class Laser(Component, FrequencyGenerator):
     @f.setter
     def f(self, value): self.__f.f = value
 
-    def _fillMatrix(self, M):
+    def _fill_matrix(self, M):
         pass
 
-    def _fillRHS(self):
+    def _fill_rhs(self):
         f = self.getf(self.name + "_carrier")
         
         print("My frequency: ", f.name, f.f, f.index, self.phase)

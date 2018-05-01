@@ -12,15 +12,15 @@ class Mirror(Component):
         # Here we register that fact this component will
         # want to have some nodes as well as
         # the couplings between them
-        self._registerNode(1, True)
-        self._registerNode(1, False)
-        self._registerNode(2, True)
-        self._registerNode(2, False)
+        self._register_node(1, True)
+        self._register_node(1, False)
+        self._register_node(2, True)
+        self._register_node(2, False)
 
-        self._registerNodeCoupling("a11", "1i", "1o")
-        self._registerNodeCoupling("a22", "2i", "2o")
-        self._registerNodeCoupling("a12", "1i", "2o")
-        self._registerNodeCoupling("a21", "2i", "1o")
+        self._register_node_coupling("a11", "1i", "1o")
+        self._register_node_coupling("a22", "2i", "2o")
+        self._register_node_coupling("a12", "1i", "2o")
+        self._register_node_coupling("a21", "2i", "1o")
 
     @property
     def R(self): return self.__r**2
@@ -39,16 +39,17 @@ class Mirror(Component):
     def phi(self): return self.__phi
     @phi.setter
     def phi(self, value): self.__phi = value
-    def _initBuild(self, M):
+    
+    def _init_build(self, M):
         # super initBuild does some important stuff
         # so make sure we call it when overriding
-        super()._initBuild(M)
+        super()._init_build(M)
         self.K11 = np.eye(len(self._model.homs))
         self.K12 = np.eye(len(self._model.homs))
         self.K21 = np.eye(len(self._model.homs))
         self.K22 = np.eye(len(self._model.homs))
 
-    def _fillMatrix(self, M):
+    def _fill_matrix(self, M):
         for freq in range(len(self._model.frequencies)):
             # Is this using lots of memory reallocation when
             # multiplying numpy matrix then passing to function

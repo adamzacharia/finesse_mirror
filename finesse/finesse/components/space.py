@@ -47,13 +47,13 @@ class Space(Connector):
         # This differs to how a component works.
         # A space doesn't own the Node, it just creates a reference to a node
         # already created by a component
-        self._registerNode(1, True, compA.node(ToA))
-        self._registerNode(1, False, compA.node(FromA))
-        self._registerNode(2, True, compB.node(ToB))
-        self._registerNode(2, False, compB.node(FromB))
+        self._register_node(1, True,  compA.node(ToA))
+        self._register_node(1, False, compA.node(FromA))
+        self._register_node(2, True,  compB.node(ToB))
+        self._register_node(2, False, compB.node(FromB))
 
-        self._registerNodeCoupling("a12", "1o", "2i")
-        self._registerNodeCoupling("a21", "2o", "1i")
+        self._register_node_coupling("a12", "1o", "2i")
+        self._register_node_coupling("a21", "2o", "1i")
 
     @property
     def L(self): return self.__L
@@ -87,16 +87,16 @@ class Space(Connector):
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
         
-    def _initBuild(self, M):
+    def _init_build(self, M):
         # Create a list for storing the matrix views
-        for name in self._registeredConnections:
+        for name in self._registered_connections:
             # Could probably be a fixed sized array here...
             setattr(self, "_" + name, [])
 
         # For each frequency we need to request a matrix of HOM
         for freq in range(len(self._model.frequencies)):
-            for name in self._registeredConnections:
-                nio = self._registeredConnections[name]
+            for name in self._registered_connections:
+                nio = self._registered_connections[name]
 
                 idx = nio[0].findex(freq)
                 odx = nio[1].findex(freq)
@@ -105,7 +105,7 @@ class Space(Connector):
                 # we set the values with. Store one for each frequency
                 getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))
 
-    def _fillMatrix(self, M):
+    def _fill_matrix(self, M):
         I = np.eye(len(self._model.homs), dtype=np.complex128)
 
         for freq in range(len(self._model.frequencies)):

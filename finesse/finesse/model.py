@@ -127,21 +127,21 @@ class Model(object):
                     )
                 )
 
-            for _ in obj._registeredNodes.values():
-                self.__addNode(_)
+            for _ in obj._registered_nodes.values():
+                self.__add_node(_)
 
-            for _ in obj._registeredConnections:
-                From, To = obj._registeredConnections[_]
+            for _ in obj._registered_connections:
+                From, To = obj._registered_connections[_]
 
-                self.__addConnection(_, From, To, obj)
+                self.__add_connection(_, From, To, obj)
 
             self.__components[obj] = len(self.__components)
 
             if hasattr(obj, "_onAdd"):
-                obj._onAdd(self)
+                obj._on_add(self)
 
             # Tell component to associate itself with this model
-            obj._setModel(self)
+            obj._set_model(self)
 
             self._unfreeze()
 
@@ -168,11 +168,11 @@ class Model(object):
                 )
 
             # Tell component to associate itself with this model
-            obj._setModel(self)
+            obj._set_model(self)
 
-            for _ in obj._registeredConnections:
-                From, To = obj._registeredConnections[_]
-                self.__addConnection(_, From, To, obj)
+            for _ in obj._registered_connections:
+                From, To = obj._registered_connections[_]
+                self.__add_connection(_, From, To, obj)
 
             self.__spaces._unfreeze()
 
@@ -185,7 +185,7 @@ class Model(object):
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
-    def __addNode(self, node):
+    def __add_node(self, node):
         if nx.is_frozen(self.__network):
             raise Exception("Matrix has been built")
 
@@ -194,7 +194,7 @@ class Model(object):
         else:
             raise Exception("Node {} already added".format(node))
 
-    def __addConnection(self, name, From, To, owner):
+    def __add_connection(self, name, From, To, owner):
         if nx.is_frozen(self.__network):
             raise Exception("Matrix has been built")
 
@@ -205,10 +205,10 @@ class Model(object):
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
 
 
-    def updateFrequencies(self):
+    def update_frequencies(self):
         for _ in self.__components:
             if isinstance(_, FrequencyGenerator):
-                freqs = _._registeredFrequencies()
+                freqs = _._registered_frequencies()
                 
                 for name in freqs:
                     if freqs[name][1] is True:
@@ -218,7 +218,7 @@ class Model(object):
                         # this is a source
                         # need to do more here and check
                         f = Frequency(name, f=freqs[name][0], order=0, index=len(self.__frequencies))
-                        _._onResponse(name, True, weakref.ref(f))
+                        _._on_response(name, True, weakref.ref(f))
                         
                         self.__frequencies[name] = f
                 
@@ -251,7 +251,7 @@ class Model(object):
             if comp not in self.__components:
                 raise Exception("Component {} is not in this model".format(comp))
                 
-            if comp.isConnected(port):
+            if comp.is_connected(port):
                 raise Exception("Port {} is already connected at {}".format(port, comp))
                 
             if port not in comp.ports:
@@ -261,7 +261,7 @@ class Model(object):
 
         self.add(s)
 
-    def numEquations(self):
+    def num_equations(self):
         """
         Returns the number of equations the configuration consists of, given by,
 
@@ -276,13 +276,13 @@ class Model(object):
         """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
-    def printMatrix(self):
+    def print_matrix(self):
         # if not self._M.numEquations:
         #    raise Exception("Matrix has not been built yet")
 
         self._M.print_matrix()
 
-    def plotGraph(self):
+    def plot_graph(self):
         import matplotlib.pyplot as plt
 
         pos = nx.spring_layout(self.network, weight="length")
@@ -295,7 +295,7 @@ class Model(object):
 
         nx.freeze(self.network)
 
-        self.updateFrequencies()
+        self.update_frequencies()
         
         Nf = len(self.__frequencies)
         Nhom = len(self.__homs)
@@ -314,7 +314,7 @@ class Model(object):
 
         for owner in nx.get_edge_attributes(self.__network, "owner").values():
             if owner not in _done:
-                owner()._initBuild(self._M)
+                owner()._init_build(self._M)
                 _done[owner] = True
             
         self._M.construct(Nhom)
@@ -323,7 +323,7 @@ class Model(object):
 
         for owner in nx.get_edge_attributes(self.__network, "owner").values():
             if owner not in _done:
-                owner()._fillMatrix(self._M)
+                owner()._fill_matrix(self._M)
                 _done[owner] = True
 
         self._M.factor()
@@ -336,7 +336,7 @@ class Model(object):
 
         for comp in self.__components:
             if hasattr(comp, "_fillRHS"):
-                comp._fillRHS()
+                comp._fill_rhs()
 
         return self._M.solve()
 

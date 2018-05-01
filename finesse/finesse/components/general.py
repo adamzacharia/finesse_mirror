@@ -49,7 +49,7 @@ class Node():
         return self.__name
     
     @property
-    def isInput(self):
+    def is_input(self):
         """
         True if this is a node that goes into something, False if an output
         """
@@ -95,7 +95,7 @@ class ModelElement(object):
         else:
             return self.__model()
 
-    def _setModel(self, model):
+    def _set_model(self, model):
         """
         Not user-callable
 
@@ -123,7 +123,7 @@ class FrequencyGenerator(ModelElement):
         self.__frequencies = OrderedDict()
         self.__requestedFrequencies = OrderedDict()
         
-    def _registerFrequency(self, name, value, isModulation):
+    def _register_frequency(self, name, value, isModulation):
         """ Register a frequency with the model when added.
         
         This registers the elements intent to either be a source
@@ -146,7 +146,7 @@ class FrequencyGenerator(ModelElement):
         self.__requestedFrequencies[name] = (value, isModulation)
         
         
-    def _registeredFrequencies(self):
+    def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
         
         Returns
@@ -157,7 +157,7 @@ class FrequencyGenerator(ModelElement):
         """
         return self.__requestedFrequencies.copy()
         
-    def _onResponse(self, name, granted, freqWeakRef):
+    def _on_response(self, name, granted, freqWeakRef):
         """
         Callback function that model calls to say whether requested
         frequency was granted or not. If so a weak reference to the 
@@ -239,22 +239,22 @@ class Connector(ModelElement):
         """
         return tuple(self.__ports)
     
-    def isConnected(self, portNumber):
+    def is_connected(self, portNumber):
         if portNumber in self.ports:
             return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
         else:
             raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
             
     @property
-    def _registeredConnections(self):
+    def _registered_connections(self):
         return self.__connections.copy()
 
     @property
-    def _registeredNodes(self):
+    def _registered_nodes(self):
         return self.__nodes
 
 
-    def _registerNode(self, port_number, isInput, node=None):
+    def _register_node(self, port_number, isInput, node=None):
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
@@ -285,7 +285,7 @@ class Connector(ModelElement):
         """
         return self.__nodes[name]
 
-    def _registerNodeCoupling(self, name, From, To):
+    def _register_node_coupling(self, name, From, To):
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
@@ -311,21 +311,16 @@ class Component(Connector):
     def __init__(self, name):
         super().__init__(name)
 
-    def _initBuild(self, M):
-        """
-        TODO:
-            - Add frequency coupling input for RF modulations
-        """
-
+    def _init_build(self, M):
         # Create a list for storing the matrix views
-        for name in self._registeredConnections:
+        for name in self._registered_connections:
             # Could probably be a fixed sized array here...
             setattr(self, "_" + name, [])
 
         # For each frequency we need to request a matrix of HOM
         for freq in range(len(self._model.frequencies)):
-            for name in self._registeredConnections:
-                nio = self._registeredConnections[name] # (input, output)
+            for name in self._registered_connections:
+                nio = self._registered_connections[name] # (input, output)
 
                 idx = nio[0].findex(freq)
                 odx = nio[1].findex(freq)
