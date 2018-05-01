@@ -124,20 +124,59 @@ class FrequencyGenerator(ModelElement):
         self.__requestedFrequencies = OrderedDict()
         
     def _registerFrequency(self, name, value, isModulation):
-        """
-        Register with the model what this component will want
-        to be doing.
+        """ Register a frequency with the model when added.
+        
+        This registers the elements intent to either be a source
+        of a frequency or do some kind of modulation.
+        
+        Parameters
+        ----------
+        name : str
+            Name of frequency
+        value : float
+            Frequency value [Hz]
+        isModulation: bool
+            True if this is a modulation frequency, False if it
+            is a source.
+        
+        Returns
+        -------
+        None
         """
         self.__requestedFrequencies[name] = (value, isModulation)
         
         
     def _registeredFrequencies(self):
+        """ Returns the frequencies this element has registered.
+        
+        Returns
+        -------
+        dict
+            keys are the names of the frequencies, the values a tuple
+            of (value, isModulation)
+        """
         return self.__requestedFrequencies.copy()
         
     def _onResponse(self, name, granted, freqWeakRef):
         """
-        Callback function that model calls to say whether requested frequency was
-        granted or not. If so a weak reference to the frequency object is returned.
+        Callback function that model calls to say whether requested
+        frequency was granted or not. If so a weak reference to the 
+        frequency object is returned.
+        
+        Parameters
+        ----------
+        name: str
+            Name of the frequency that the element requested
+        granted : bool
+            False if frequency request denied by the model
+        freqWeakRef: Weakref.ref
+            Weak reference to the assigned Frequency object
+        
+        Raises
+        ------
+        Exception
+            If passed a name to a frequency this element did not
+            ask for originally.
         """
         if name in self.__requestedFrequencies:
             self.__frequencies[name] = freqWeakRef
@@ -145,6 +184,22 @@ class FrequencyGenerator(ModelElement):
             raise Exception("{} never requested a frequency called {}".format(self, name))
         
     def getf(self, name):
+        """ Get the Frequency object that has been requested.
+        
+        Once the model has been built and the frequency list has
+        been constructed the Frequency objects will be sent to 
+        each element. The Frequency object reference can be
+        fetched by name using this.
+        
+        Returns
+        -------
+        Frequency
+        
+        Raises
+        ------
+        NotFound
+            If name does not match any requested frequencies here
+        """
         return self.__frequencies[name]()
         
         
