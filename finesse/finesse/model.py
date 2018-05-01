@@ -9,8 +9,8 @@ from finesse.freeze import canFreeze, Freezable
 
 @canFreeze
 class Model(object):
-    """Simulation class for handling and executing configuration
-    models.
+    """
+    Simulation class for handling and executing configuration models.
 
     .. note::
         The module :mod:`pickle` **cannot** be used on this class.
@@ -184,7 +184,8 @@ class Model(object):
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
-        """Connects two components via their nodes using the specified ports. This
+        """
+        Connects two components via their nodes using the specified ports. This
         method adds a ``finesse.components.Space`` instance with the specified
         properties between the two components.
 
@@ -204,20 +205,25 @@ class Model(object):
         :type nr: float
         """
         if nx.is_frozen(self.__network):
-            raise Exception("Matrix has been built")
+            raise Exception("Matrix has already been built, you must finish the simulation before altering its layout.")
 
-        if compA not in self.__components:
-            raise Exception("Component {} is not in this model".format(compA.name))
-
-        if compB not in self.__components:
-            raise Exception("Component {} is not in this model".format(compB.name))
-
+        for comp, port in [(compA, portA), (compB, portB)]:
+            if comp not in self.__components:
+                raise Exception("Component {} is not in this model".format(comp))
+                
+            if comp.isConnected(port):
+                raise Exception("Port {} is already connected at {}".format(port, comp))
+                
+            if port not in comp.ports:
+                raise Exception("Port {} is not a valid option at component {} (Available: {})".format(port, comp, comp.ports))
+            
         s = Space(compA, portA, compB, portB, name=name, L=L, nr=nr)
 
         self.add(s)
 
     def numEquations(self):
-        """Returns the number of equations the configuration consists of, given by,
+        """
+        Returns the number of equations the configuration consists of, given by,
 
         .. math::
             n_{\mathrm{eq}} = n_{\mathrm{nodes}} n_{\mathrm{freq}} n_{\mathrm{HOM}},

@@ -37,17 +37,36 @@ class Nodes(Freezable):
         return self.__nodes.values()
 
 class Node():
-    def __init__(self, component, name):
-        self.component = weakref.ref(component)
-        self.name = check_name(name)
-
+    def __init__(self, component, name, isInput):
+        self.__component = weakref.ref(component)
+        self.__name = check_name(name)
+        self.__isInput = isInput
+        
     def __repr__(self):
-        return "<Node {}.{}>".format(self.component().name, self.name)
+        return "<Node {}.{}>".format(self.component.name, self.name)
 
     def _setup(self, index, Nf, Nhom):
         self._index = index
         self._Nf = Nf
         self._Nhom = Nhom
+
+    @property
+    def name(self):
+        return self.__name
+    
+    @property
+    def isInput(self):
+        """
+        True if this is a node that goes into something, False if an output
+        """
+        return self.__isInput
+    
+    @property
+    def component(self):
+        """
+        Returns component this node belongs to
+        """
+        return self.__component()
 
     @property
     def index(self):
@@ -82,7 +101,11 @@ class Connector(object):
         self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__model = None
-
+        self.__ports = set()
+        
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
+        
     @property
     def name(self): return self.__name
 
@@ -90,10 +113,25 @@ class Connector(object):
     def nodes(self): return self.__nodes
     
     @property
-    def _registeredConnections(self): return self.__connections.copy()
+    def ports(self):
+        """
+        Read-only tuple of the ports available at this object
+        """
+        return tuple(self.__ports)
+    
+    def isConnected(self, portNumber):
+        if portNumber in self.ports:
+            return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
+        else:
+            raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
+            
+    @property
+    def _registeredConnections(self):
+        return self.__connections.copy()
 
     @property
-    def _registeredNodes(self): return self.__nodes
+    def _registeredNodes(self):
+        return self.__nodes
 
     @property
     def _model(self):
@@ -105,17 +143,28 @@ class Connector(object):
         else:
             return self.__model()
 
-    def _registerNode(self, name, node=None):
+    def _registerNode(self, port_number, isInput, node=None):
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
+        assert(port_number > 0)
+        
+        name = "%i" % port_number
+
+        self.__ports.add(port_number)
+        
+        if isInput:
+            name += 'i'
+        else:
+            name += 'o'
+            
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(self.name, name))
 
         if node is not None:
             self.__nodes[name] = node
         else:
-            self.__nodes[name] = Node(self, name)
+            self.__nodes[name] = Node(self, name, isInput)
 
     def node(self, name):
         """
@@ -227,10 +276,10 @@ class Space(Connector):
         # This differs to how a component works.
         # A space doesn't own the Node, it just creates a reference to a node
         # already created by a component
-        self._registerNode("1i", compA.node(ToA))
-        self._registerNode("1o", compA.node(FromA))
-        self._registerNode("2i", compB.node(ToB))
-        self._registerNode("2o", compB.node(FromB))
+        self._registerNode(1, True, compA.node(ToA))
+        self._registerNode(1, False, compA.node(FromA))
+        self._registerNode(2, True, compB.node(ToB))
+        self._registerNode(2, False, compB.node(FromB))
 
         self._registerNodeCoupling("a12", "1o", "2i")
         self._registerNodeCoupling("a21", "2o", "1i")
@@ -295,8 +344,8 @@ class Laser(Component):
     def __init__(self, name, P, f):
         super().__init__(name)
 
-        self._registerNode('1i')
-        self._registerNode('1o')
+        self._registerNode(1, True)
+        self._registerNode(1, False)
 
         self.__P = P
         self.__f = Frequency(name, f)
@@ -334,10 +383,10 @@ class Mirror(Component):
         # Here we register that fact this component will
         # want to have some nodes as well as
         # the couplings between them
-        self._registerNode('1i')
-        self._registerNode('1o')
-        self._registerNode('2i')
-        self._registerNode('2o')
+        self._registerNode(1, True)
+        self._registerNode(1, False)
+        self._registerNode(2, True)
+        self._registerNode(2, False)
 
         self._registerNodeCoupling("a11", "1i", "1o")
         self._registerNodeCoupling("a22", "2i", "2o")

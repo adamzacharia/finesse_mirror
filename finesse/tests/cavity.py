@@ -28,23 +28,29 @@ out = ifo.step()
 print("CMatrix:")
 print(out[::2])
 
-from pykat import finesse
+# Importing finesse from pykat will get confusing
+# as we have another library called finesse. Use
+# pykat import
 
-kat = finesse.kat()
+#from pykat import finesse
+
+import pykat
+
+kat = pykat.finesse.kat()
 kat.verbose = False
 kat.parse("""
-    l laser 1 0 nlaser
-    s s1 0 nlaser ncavin
-    m m1 0.9 0.1 0 ncavin ncav1
-    s s2 0 ncav1 ncav2
-    m m2 1 0 0 ncav2 ncavout
-    ad adlaser 0 nlaser
-    ad adcavin 0 ncavin
-    ad adcav1 0 ncav1
-    ad adcav2 0 ncav2
-    ad adcavout 0 ncavout
-    xaxis laser f lin 0 0 1
-    yaxis lin abs:deg
+l laser 1 0 nlaser
+s s1 0 nlaser ncavin
+m m1 0.9 0.1 0 ncavin ncav1
+s s2 0 ncav1 ncav2
+m m2 1 0 0 ncav2 ncavout
+ad adlaser 0 nlaser
+ad adcavin 0 ncavin
+ad adcav1 0 ncav1
+ad adcav2 0 ncav2
+ad adcavout 0 ncavout
+xaxis laser f lin 0 0 1
+yaxis lin abs:deg
 """)
 
 out = kat.run()
