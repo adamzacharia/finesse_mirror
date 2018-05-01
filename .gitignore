@@ -9,3 +9,5 @@ tags
 *.so
 *.dylib
 *.pyc
+*.aux
+*.log

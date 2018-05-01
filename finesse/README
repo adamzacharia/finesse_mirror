@@ -1,13 +1,14 @@
 You need to build SparseSuite and GraphBLAS and make sure all the dynamic libraries are in the SuiteSparse/lib folder
 
-Building SuiteSparse takes awhile. Might look like it is hanging at some points...
+Building SuiteSparse takes awhile. Might look like it is hanging at some points... All you need to do at this point is run:
 
-Build commands:
-	cd ./SuiteSparse
-	make library
-	cd ..
 	make
-	python run.py
+	
+This shoudl build Suitesparse and the cython module
+
+
+
+
 	
 	
 IGNORE, old build commands kept for reference:
