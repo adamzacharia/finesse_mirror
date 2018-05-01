@@ -1,0 +1,45 @@
+from .general import Component, FrequencyGenerator
+import numpy as np
+
+class Laser(Component, FrequencyGenerator):
+    def __init__(self, name, P=1, f=0, phase=0):
+        super().__init__(name)
+
+        self._registerNode(1, True)
+        self._registerNode(1, False)
+
+        self._registerFrequency(name + "_carrier", f, False)
+        
+        self.__P = P
+        self.__phase = phase
+        
+    def _onAdd(self, model):
+        pass
+
+    @property
+    def P(self): return self.__P
+    @P.setter
+    def P(self, value): self.__P = value
+    
+    @property
+    def phase(self): return self.__phase
+    @phase.setter
+    def phase(self, value): self.__phase = value
+
+    @property
+    def f(self): return self.__f.f
+    @f.setter
+    def f(self, value): self.__f.f = value
+
+    def _fillMatrix(self, M):
+        pass
+
+    def _fillRHS(self):
+        f = self.getf(self.name + "_carrier")
+        
+        print("My frequency: ", f.name, f.f, f.index, self.phase)
+        
+        Ein = np.sqrt(2*self.P/self._model._epsilon0_c) * np.exp(1j*self.phase)
+        
+        for hom in range(self._model.Nhoms):
+            self._model._M.setRHS(self.nodes.n1i.field(f.index, hom=hom), Ein)

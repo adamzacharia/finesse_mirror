@@ -118,9 +118,6 @@ cdef class CCSMatrix:
     @property
     def name(self): return self.__name
 
-    def set_rhs_value(self, index, value):
-        self.rhs_view[index] = value
-
     def __dealloc__(self):
         if self.col_ptr: free(self.col_ptr)
         if self.row_idx: free(self.row_idx)
@@ -140,6 +137,9 @@ cdef class CCSMatrix:
         self.sub_columns[_from].append(('m', _to, name))
         self.__callbacks.append(callback)
 
+    cpdef setRHS(self, index, value):
+        self.rhs_view[index] = value
+		
     cpdef construct(self, int subMatrixSize):
         if subMatrixSize < 1:
             raise Exception ("Sub-matrix size must be >= 1")

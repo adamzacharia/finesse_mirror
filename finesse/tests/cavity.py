@@ -6,9 +6,8 @@ from finesse.model import Model
 ifo = Model()
 
 ifo.homs.append('00')
-#ifo.homs.append('00')
 
-l1 = Laser('l1', 1, 0)
+l1 = Laser('l1', P=1)
 m1 = Mirror("m1", R=0.9, T=0.1)
 m2 = Mirror("m2", R=1,   T=0)
 
@@ -26,7 +25,7 @@ ifo.build()
 out = ifo.step()
 
 print("CMatrix:")
-print(out[::2])
+print(out)
 
 # Importing finesse from pykat will get confusing
 # as we have another library called finesse. Use

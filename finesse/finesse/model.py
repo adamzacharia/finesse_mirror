@@ -1,10 +1,35 @@
 from collections import OrderedDict
 import networkx as nx
 import weakref
-from finesse.beamtrace import BeamTrace
-from finesse.CMatrix import KLUMatrix
-from finesse.components import Component, Frequency, Space
-from finesse.freeze import canFreeze, Freezable
+from .beamtrace import BeamTrace
+from .CMatrix import KLUMatrix
+from .components import Component, Space, FrequencyGenerator
+from .freeze import canFreeze, Freezable
+from .utilities import check_name
+
+@canFreeze
+class Frequency(object):
+    def __init__(self, name, f=0, order=0, index=None):
+        self._unfreeze()
+        self.__name = check_name(name)
+        self.__f = f
+        self.__order = order
+        self.__index = index
+        self.__isTuned = False
+        self._freeze()
+        
+    @property
+    def name(self): return self.__name
+
+    @property
+    def index(self): return self.__index
+    
+    @property
+    def f(self): return self.__f
+    
+    @property
+    def order(self): return self.__order
+
 
 
 @canFreeze
@@ -21,10 +46,15 @@ class Model(object):
         self.__components = OrderedDict()
         self.__frequencies = OrderedDict()
         self.__homs = []
-        self._M = KLUMatrix("Carrier")
+        self._M  = KLUMatrix("Carrier")
         self.__spaces = Freezable()
+
+        self._epsilon0_c = 1
+        self._clight = 299792458
+        
         self._freeze()
 
+        
     @property
     def network(self):
         return self.__network
@@ -32,6 +62,10 @@ class Model(object):
     @property
     def homs(self):
         return self.__homs
+        
+    @property
+    def Nhoms(self):
+        return len(self.__homs)
 
     @property
     def frequencies(self):
@@ -59,18 +93,9 @@ class Model(object):
 
             del (self.__components[obj])
 
-        elif isinstance(obj, Frequency):
-
-            if obj.name not in self.__frequencies:
-                raise Exception(
-                    "Frequency  with name {} not in this model".format(obj.name)
-                )
-
-            del (__frequencies[obj.name])
 
     def add(self, obj):
         """Adds an object to the model - this can be a
-        ``finesse.components.Frequency`` or
         ``finesse.components.Component`` sub-class instance.
 
         :param obj: The object to add to the model.
@@ -157,10 +182,6 @@ class Model(object):
             setattr(self.__spaces, obj.name, obj)
             self.__spaces._freeze()
 
-        elif isinstance(obj, Frequency):
-
-            self.__frequencies[obj.name] = obj
-
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
@@ -182,6 +203,25 @@ class Model(object):
                 raise Exception("Node {} hasn't been added".format(_))
 
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
+
+
+    def updateFrequencies(self):
+        for _ in self.__components:
+            if isinstance(_, FrequencyGenerator):
+                freqs = _._registeredFrequencies()
+                
+                for name in freqs:
+                    if freqs[name][1] is True:
+                        # this is a modulation
+                        pass
+                    else:
+                        # this is a source
+                        # need to do more here and check
+                        f = Frequency(name, f=freqs[name][0], order=0, index=len(self.__frequencies))
+                        _._onResponse(name, True, weakref.ref(f))
+                        
+                        self.__frequencies[name] = f
+                
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
@@ -255,9 +295,14 @@ class Model(object):
 
         nx.freeze(self.network)
 
+        self.updateFrequencies()
+        
         Nf = len(self.__frequencies)
         Nhom = len(self.__homs)
 
+        assert(Nf > 0)
+        assert(Nhom > 0)
+        
         for i, n in enumerate(self.network.nodes):
             n._setup(i, Nf, Nhom)
 
@@ -271,7 +316,7 @@ class Model(object):
             if owner not in _done:
                 owner()._initBuild(self._M)
                 _done[owner] = True
-
+            
         self._M.construct(Nhom)
 
         _done = {}
@@ -290,8 +335,7 @@ class Model(object):
             if hasattr(comp, "_fillRHS"):
                 comp._fillRHS()
 
-        # TODO: Does this need to be conjugated?
-        return self._M.solve(transpose=True, conjugate=False)
+        return self._M.solve()
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):
