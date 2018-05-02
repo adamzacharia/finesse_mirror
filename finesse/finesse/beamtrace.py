@@ -25,9 +25,6 @@ class BeamTrace(object):
 
         This snippet would plot the properties of the beam trace in the
         specified node range of the configuration in ``ifo``.
-    
-    .. note::
-        The module :mod:`pickle` **cannot** be used on this class.
     """
     def __init__(self, model=None, q_in=None, **kwargs):
         if model is not None and q_in is not None:
@@ -99,15 +96,24 @@ class BeamTrace(object):
         positions of components along the traced path are marked on the
         figure.
 
+        Parameters
+        ----------
+        filename : str, optional
+            Optional name of file for saving the figure to.
+
+        show : bool, optional
+            Flag determining whether to show the figure, `True` by default.
+        
+        w_scale : str, optional
+            Distance scale for beam sizes, `"milli"` by default.
+
+        markers : list, optional
+            Optional list of markers to place on the figure.
+
+        Returns
+        -------
+        A tuple of the figure and a ``np.ndarray`` containing the two axis handles.
         :param filename: Optional name of file for saving the figure to.
-        :type filename: str
-        :param show: Flag determining whether to show the figure.
-        :type show: bool
-        :param w_scale: Distance scale for beam sizes.
-        :type w_scale: str
-        :param markers: Optional list of markers to place on figure.
-        :type markers: list
-        :returns: A tuple of the figure and a ``np.ndarray`` containing the two axis handles.
         """
         import matplotlib.pyplot as plt
         data = self.data

@@ -51,6 +51,7 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
+    'numpydoc',
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -209,3 +210,14 @@ intersphinx_mapping = {'https://docs.python.org/': None}
 
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
+
+# -- Options for numpydoc extension ------------------------------------------
+
+# whether to show all members of a class in the Methods and Attributes sections
+# automatically
+numpydoc_show_class_members = False
+
+# whether to create a Sphinx table of contents for the lists of class methods and
+# attributes. If a table of contents is made, Sphinx expects each entry to have
+# a separate page
+numpdoc_class_members_toctree = False

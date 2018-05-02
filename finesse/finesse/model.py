@@ -78,9 +78,16 @@ class Model(object):
     def remove(self, obj):
         """Removes an object from the model.
 
-        :param obj: The object to remove from the model.
-        :type obj: finesse.components.Frequency or finesse.components.Component.
-        :raises: Exception
+        Parameters
+        ----------
+        obj : finesse.components.Frequency, finesse.components.Component
+            The object to remove from the model.
+
+        Raises
+        ------
+        Exception
+            If the matrix has already been built or there is no component
+            with the given name in the model.
         """
         if isinstance(obj, Component):
             if nx.is_frozen(self.__network):
@@ -96,18 +103,18 @@ class Model(object):
 
     def add(self, obj):
         """Adds an object to the model - this can be a
-        ``finesse.components.Component`` sub-class instance.
+        `finesse.components.Component` sub-class instance.
 
-        :param obj: The object to add to the model.
-        :type obj: finesse.components.Frequency or finesse.components.Component.
-        :raises: Exception
-
-        Example:
-            >>> from finesse import Model
-            >>> from finesse.components import Mirror
-            >>> m1 = Mirror(name='m1')
-            >>> model = Model()
-            >>> model.add(m1)
+        Parameters
+        ----------
+        obj : finesse.components.Frequency, finesse.components.Component
+            The object to add to the model.
+        
+        Raises
+        ------
+        Exception
+            If the matrix has already been built, the component has already
+            been added to the model or `obj` is not of a valid type.
         """
         if isinstance(obj, Component):
             if nx.is_frozen(self.__network):
@@ -229,20 +236,36 @@ class Model(object):
         method adds a ``finesse.components.Space`` instance with the specified
         properties between the two components.
 
-        :param compA: First component to connect (source).
-        :type compA: finesse.components.Component
-        :param portA: Index of ``compA`` port to connect from.
-        :type portA: int
-        :param compB: Second component to connect (target).
-        :type compB: finesse.components.Component
-        :param portB: Index of ``compB`` port to connect to.
-        :type portB: int
-        :param name: Name of newly created ``finesse.components.Space`` instance.
-        :type name: str
-        :param L: Length of newly created ``finesse.components.Space`` instance.
-        :type L: float
-        :param nr: Index of refraction of newly created ``finesse.components.Space`` instance.
-        :type nr: float
+        Parameters
+        ----------
+        compA : finesse.components.Component
+            First component to connect (source).
+        
+        portA : int
+            Index of `compA` port to connect from.
+
+        compB : finesse.components.Component
+            Second component to connect (target).
+
+        portB : int
+            Index of `compB` port to connect to.
+
+        name : str
+            Name of newly created ``finesse.components.Space`` instance.
+        
+        L : float
+            Length of newly created ``finesse.components.Space`` instance.
+
+        nr : float
+            Index of refraction of newly created ``finesse.components.Space`` instance.
+        
+        Raises
+        ------
+        Exception
+            If matrix has already been built, either of `compA` or `compB` are not
+            present in the model, either of `portA` or `portB` are already connected
+            or either of `portA` or `portB` are not valid options at the specified
+            component(s).
         """
         if nx.is_frozen(self.__network):
             raise Exception("Matrix has already been built, you must finish the simulation before altering its layout.")
@@ -262,7 +285,7 @@ class Model(object):
         self.add(s)
 
     def num_equations(self):
-        """
+        r"""
         Returns the number of equations the configuration consists of, given by,
 
         .. math::
@@ -272,7 +295,10 @@ class Model(object):
         :math:`n_{\mathrm{freq}}` is the number of frequencies and
         :math:`n_{\mathrm{HOM}}` is the number of higher-order modes.
 
-        :returns: The number of equations describing the system.
+        Returns
+        -------
+        int
+            The number of equations describing the system.
         """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
