@@ -12,20 +12,28 @@ class Space(Connector):
     interferometer configuration, with a given length and index
     of refraction.
 
-    :param compA: First component to connect (source).
-    :type compA: finesse.components.Component
-    :param portA: Index of ``compA`` port to connect from.
-    :type portA: int
-    :param compB: Second component to connect (target).
-    :type compB: finesse.components.Component
-    :param portB: Index of ``compB`` port to connect to.
-    :type portB: int
-    :param name: Name/identifier of space.
-    :type name: str
-    :param L: Length of space.
-    :type L: float
-    :param nr: Index of refraction of space.
-    :type nr: float
+    Parameters
+    ----------
+    compA : finesse.components.Component
+        First component to connect (source).
+    
+    portA : int
+        Index of `compA` port to connect from.
+
+    compB : finesse.components.Component
+        Second component to connect (target).
+
+    portB : int
+        Index of `compB` port to connect to.
+
+    name : str
+        Name of newly created ``finesse.components.Space`` instance.
+    
+    L : float
+        Length of newly created ``finesse.components.Space`` instance.
+
+    nr : float
+        Index of refraction of newly created ``finesse.components.Space`` instance.
     """
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if name is None:
@@ -77,13 +85,20 @@ class Space(Connector):
         where :math:`L` is the length of the space and :math:`n_r` is the index
         of refraction.
 
-        :param from_node: Node to compute ABCD matrix from.
-        :type from_node: str
-        :param to_node: Node to compute ABCD matrix to.
-        :type to_node: str
-        :param direction: Direction of ABCD matrix computation.
-        :type direction: str
-        :returns: The ABCD matrix (``np.matrix``) for this space object.
+        Parameters
+        ----------
+        from_node : finesse.components.general.Node
+            Node to compute ABCD matrix from.
+        
+        to_node : finesse.components.general.Node
+            Node to compute ABCD matrix to.
+        
+        direction : str
+            Direction of ABCD matrix computation.
+        
+        Returns
+        -------
+        The ABCD matrix (``np.matrix``) for this space object.
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
         

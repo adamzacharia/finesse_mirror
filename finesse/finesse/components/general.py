@@ -281,7 +281,15 @@ class Connector(ModelElement):
         """
         Gets a node at this component by it's name.
 
-        :returns: Name of the node.
+        Parameters
+        ----------
+        name : str
+            Name of the node to retrieve.
+
+        Returns
+        -------
+        Node
+            Node corresponding to specified name.
         """
         return self.__nodes[name]
 
@@ -305,8 +313,10 @@ class Component(Connector):
     Base class for all optical-type components (e.g. mirrors,
     modulators, beamsplitters etc.)
 
-    :param name: Name/identifier of the component.
-    :type name: str
+    Parameters
+    ----------
+    name : str
+        Name/identifier of the component.
     """
     def __init__(self, name):
         super().__init__(name)
