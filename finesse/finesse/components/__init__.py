@@ -16,7 +16,7 @@ if __doc__:
     def collect_submodules():
         import os
         autodocs = ''
-        for file in os.listdir('../finesse/components/'):
+        for file in os.listdir('.'):
             if file.endswith('.py') and file != '__init__.py':
                 file_ext_rmvd = file.split('.')[0]
                 autodocs += '.. automodule:: finesse.components.{}\n\t:members:'.format(
