@@ -8,7 +8,7 @@ The tables below list the available classes and functions exposed by this module
 {toc}
 """
 
-from finesse.model import Model
+from .model import Model
 
 
 if __doc__:

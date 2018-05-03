@@ -16,7 +16,7 @@ class Space(Connector):
     ----------
     compA : finesse.components.Component
         First component to connect (source).
-    
+
     portA : int
         Index of `compA` port to connect from.
 
@@ -28,7 +28,7 @@ class Space(Connector):
 
     name : str
         Name of newly created ``finesse.components.Space`` instance.
-    
+
     L : float
         Length of newly created ``finesse.components.Space`` instance.
 
@@ -89,19 +89,19 @@ class Space(Connector):
         ----------
         from_node : finesse.components.general.Node
             Node to compute ABCD matrix from.
-        
+
         to_node : finesse.components.general.Node
             Node to compute ABCD matrix to.
-        
+
         direction : str
             Direction of ABCD matrix computation.
-        
+
         Returns
         -------
         The ABCD matrix (``np.matrix``) for this space object.
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
-        
+
     def _init_build(self, M):
         # Create a list for storing the matrix views
         for name in self._registered_connections:

@@ -1,6 +1,7 @@
 from collections import OrderedDict
 import networkx as nx
 import weakref
+from copy import copy
 from .beamtrace import BeamTrace
 from .CMatrix import KLUMatrix
 from .components import Component, Space, FrequencyGenerator
@@ -17,16 +18,16 @@ class Frequency(object):
         self.__index = index
         self.__isTuned = False
         self._freeze()
-        
+
     @property
     def name(self): return self.__name
 
     @property
     def index(self): return self.__index
-    
+
     @property
     def f(self): return self.__f
-    
+
     @property
     def order(self): return self.__order
 
@@ -51,10 +52,10 @@ class Model(object):
 
         self._epsilon0_c = 1
         self._clight = 299792458
-        
+
         self._freeze()
 
-        
+
     @property
     def network(self):
         return self.__network
@@ -62,7 +63,7 @@ class Model(object):
     @property
     def homs(self):
         return self.__homs
-        
+
     @property
     def Nhoms(self):
         return len(self.__homs)
@@ -109,7 +110,7 @@ class Model(object):
         ----------
         obj : finesse.components.Frequency, finesse.components.Component
             The object to add to the model.
-        
+
         Raises
         ------
         Exception
@@ -144,7 +145,7 @@ class Model(object):
 
             self.__components[obj] = len(self.__components)
 
-            if hasattr(obj, "_onAdd"):
+            if hasattr(obj, "_on_add"):
                 obj._on_add(self)
 
             # Tell component to associate itself with this model
@@ -213,22 +214,57 @@ class Model(object):
 
 
     def update_frequencies(self):
-        for _ in self.__components:
-            if isinstance(_, FrequencyGenerator):
-                freqs = _._registered_frequencies()
-                
-                for name in freqs:
-                    if freqs[name][1] is True:
-                        # this is a modulation
-                        pass
-                    else:
-                        # this is a source
-                        # need to do more here and check
-                        f = Frequency(name, f=freqs[name][0], order=0, index=len(self.__frequencies))
-                        _._on_response(name, True, weakref.ref(f))
-                        
-                        self.__frequencies[name] = f
-                
+        """Iterate through all components, adding frequencies to the model as
+        necessary and informing the components.
+        """
+        # Iterate through sources first, then modulators
+        # TODO: store these in lists when added, a la Finesse 2?
+        for comp in self.__components:
+            if not isinstance(comp, FrequencyGenerator):
+                continue
+
+            freqs = comp._registered_frequencies()
+            for name, (freq, order) in freqs.items():
+                if order != 0:
+                    continue
+                # this is a source
+                # need to do more here and check
+                f = Frequency(name, f=freq, order=0, index=len(self.__frequencies))
+                comp._on_response(name, True, weakref.ref(f))
+
+                self.__frequencies[name] = f
+
+        for comp in self.__components:
+            if not isinstance(comp, FrequencyGenerator):
+                continue
+
+            freqs = comp._registered_frequencies()
+            for name, (freq, order) in freqs.items():
+                if order < 1:
+                    continue
+                # this is a modulation
+                # TODO: probably get rid of copy, as mentioned above
+                for carrier in copy(self.__frequencies).values():
+                    if carrier.order > 0:
+                        continue
+                    fname = carrier.name + "_" + comp.name + "_psb" + str(order)
+                    f = Frequency(fname,
+                            f=carrier.f + freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
+
+                    fname = carrier.name + "_" + comp.name + "_msb" + str(order)
+                    f = Frequency(fname,
+                            f=carrier.f - freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
+
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
@@ -240,7 +276,7 @@ class Model(object):
         ----------
         compA : finesse.components.Component
             First component to connect (source).
-        
+
         portA : int
             Index of `compA` port to connect from.
 
@@ -252,13 +288,13 @@ class Model(object):
 
         name : str
             Name of newly created ``finesse.components.Space`` instance.
-        
+
         L : float
             Length of newly created ``finesse.components.Space`` instance.
 
         nr : float
             Index of refraction of newly created ``finesse.components.Space`` instance.
-        
+
         Raises
         ------
         Exception
@@ -273,13 +309,13 @@ class Model(object):
         for comp, port in [(compA, portA), (compB, portB)]:
             if comp not in self.__components:
                 raise Exception("Component {} is not in this model".format(comp))
-                
+
             if comp.is_connected(port):
                 raise Exception("Port {} is already connected at {}".format(port, comp))
-                
+
             if port not in comp.ports:
                 raise Exception("Port {} is not a valid option at component {} (Available: {})".format(port, comp, comp.ports))
-            
+
         s = Space(compA, portA, compB, portB, name=name, L=L, nr=nr)
 
         self.add(s)
@@ -322,13 +358,13 @@ class Model(object):
         nx.freeze(self.network)
 
         self.update_frequencies()
-        
+
         Nf = len(self.__frequencies)
         Nhom = len(self.__homs)
 
         assert(Nf > 0)
         assert(Nhom > 0)
-        
+
         for i, n in enumerate(self.network.nodes):
             n._setup(i, Nf, Nhom)
 
@@ -342,7 +378,7 @@ class Model(object):
             if owner not in _done:
                 owner()._init_build(self._M)
                 _done[owner] = True
-            
+
         self._M.construct(Nhom)
 
         _done = {}
@@ -357,14 +393,14 @@ class Model(object):
     def step(self):
         if not nx.is_frozen(self.network):
             raise Exception("Model has not been built")
-        
+
         self._M.clear_rhs()
 
         for comp in self.__components:
-            if hasattr(comp, "_fillRHS"):
+            if hasattr(comp, "_fill_rhs"):
                 comp._fill_rhs()
 
-        return self._M.solve()
+        return self._M.solve(transpose=True)
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):

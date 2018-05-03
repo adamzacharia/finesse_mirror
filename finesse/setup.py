@@ -5,7 +5,7 @@ from distutils.extension import Extension
 from Cython.Distutils import build_ext
 
 ext_modules=[
-    Extension("CMatrix",
+    Extension("finesse.CMatrix",
               sources=["finesse/cmatrix.pyx"],
               libraries=['klu'],
               include_dirs=["./finesse/SuiteSparse/include/",

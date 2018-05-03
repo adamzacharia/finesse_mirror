@@ -1,7 +1,5 @@
-import sys
-sys.path.append('../')
-from finesse.components import Laser, Mirror, Modulator, Frequency
-from finesse.model import Model
+from finesse.components import Laser, Mirror, Modulator
+from finesse.model import Model, Frequency
 
 ifo = Model()
 
@@ -9,7 +7,7 @@ ifo.homs.append('00')
 #ifo.homs.append('00')
 
 l1 = Laser('l1', 1, 0)
-mod = Modulator("mod", 10, 0.6, 1, "am")
+mod = Modulator("mod", 10, 0.6, 2, "pm")
 m1 = Mirror("m1", R=0.9, T=0.1)
 m2 = Mirror("m2", R=1,   T=0)
 
@@ -44,7 +42,7 @@ kat.verbose = False
 kat.parse("""
     l laser 1 0 nlaser
     s s0 0 nlaser nmod1
-    mod mod 10 0.6 1 am nmod1 nmod2
+    mod mod 10 0.6 2 pm nmod1 nmod2
     s s1 0 nmod2 ncavin
     m m1 0.9 0.1 0 ncavin ncav1
     s s2 0 ncav1 ncav2
@@ -63,7 +61,6 @@ kat.parse("""
     ad adcav2* 0 ncav2*
     ad adcavout 0 ncavout
     ad adcavout* 0 ncavout*
-    ad adtest 20 nlaser
     xaxis laser f lin 0 0 1
     yaxis lin abs:deg
     frequency

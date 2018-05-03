@@ -35,7 +35,7 @@ class Node():
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
         self.__isInput = isInput
-        
+
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
@@ -47,14 +47,14 @@ class Node():
     @property
     def name(self):
         return self.__name
-    
+
     @property
     def is_input(self):
         """
         True if this is a node that goes into something, False if an output
         """
         return self.__isInput
-    
+
     @property
     def component(self):
         """
@@ -84,7 +84,7 @@ class Node():
 class ModelElement(object):
     def __init__(self):
         self.__model = None
-        
+
     @property
     def _model(self):
         """
@@ -105,50 +105,51 @@ class ModelElement(object):
             raise Exception("Model is already set for this component")
 
         self.__model = weakref.ref(model)
-        
-        
-        
+
+
+
 class FrequencyGenerator(ModelElement):
     """
     Components that generate optical frequencies should inherit this.
     It will allow the model to query the component to ask what frequencies
     it wants to use.
-    
+
     Frequency generation comes in the form of either a laser or something
     that modulates.
     """
-    
+
     def __init__(self):
         super().__init__()
         self.__frequencies = OrderedDict()
         self.__requestedFrequencies = OrderedDict()
-        
-    def _register_frequency(self, name, value, isModulation):
+
+    def _register_frequency(self, name, value, order=0):
         """ Register a frequency with the model when added.
-        
+
         This registers the elements intent to either be a source
         of a frequency or do some kind of modulation.
-        
+
         Parameters
         ----------
         name : str
             Name of frequency
         value : float
             Frequency value [Hz]
-        isModulation: bool
-            True if this is a modulation frequency, False if it
-            is a source.
-        
+        order: int
+            0 if this is a source frequency, >0 if it is a
+            modulation.
+
         Returns
         -------
         None
         """
-        self.__requestedFrequencies[name] = (value, isModulation)
-        
-        
+        #print(order)
+        self.__requestedFrequencies[name] = (value, order)
+
+
     def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
-        
+
         Returns
         -------
         dict
@@ -156,13 +157,13 @@ class FrequencyGenerator(ModelElement):
             of (value, isModulation)
         """
         return self.__requestedFrequencies.copy()
-        
+
     def _on_response(self, name, granted, freqWeakRef):
         """
         Callback function that model calls to say whether requested
-        frequency was granted or not. If so a weak reference to the 
+        frequency was granted or not. If so a weak reference to the
         frequency object is returned.
-        
+
         Parameters
         ----------
         name: str
@@ -171,7 +172,7 @@ class FrequencyGenerator(ModelElement):
             False if frequency request denied by the model
         freqWeakRef: Weakref.ref
             Weak reference to the assigned Frequency object
-        
+
         Raises
         ------
         Exception
@@ -182,27 +183,27 @@ class FrequencyGenerator(ModelElement):
             self.__frequencies[name] = freqWeakRef
         else:
             raise Exception("{} never requested a frequency called {}".format(self, name))
-        
+
     def getf(self, name):
         """ Get the Frequency object that has been requested.
-        
+
         Once the model has been built and the frequency list has
-        been constructed the Frequency objects will be sent to 
+        been constructed the Frequency objects will be sent to
         each element. The Frequency object reference can be
         fetched by name using this.
-        
+
         Returns
         -------
         Frequency
-        
+
         Raises
         ------
         NotFound
             If name does not match any requested frequencies here
         """
         return self.__frequencies[name]()
-        
-        
+
+
 
 class Connector(ModelElement):
     """
@@ -217,34 +218,34 @@ class Connector(ModelElement):
     """
     def __init__(self, name):
         super().__init__()
-        
+
         self.__name = check_name(name)
         self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = set()
-        
+
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
-        
+
     @property
     def name(self): return self.__name
 
     @property
     def nodes(self): return self.__nodes
-    
+
     @property
     def ports(self):
         """
         Read-only tuple of the ports available at this object
         """
         return tuple(self.__ports)
-    
+
     def is_connected(self, portNumber):
         if portNumber in self.ports:
             return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
         else:
             raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
-            
+
     @property
     def _registered_connections(self):
         return self.__connections.copy()
@@ -259,16 +260,16 @@ class Connector(ModelElement):
             raise Exception("Component has already been added to a model")
 
         assert(port_number > 0)
-        
+
         name = "%i" % port_number
 
         self.__ports.add(port_number)
-        
+
         if isInput:
             name += 'i'
         else:
             name += 'o'
-            
+
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(self.name, name))
 
