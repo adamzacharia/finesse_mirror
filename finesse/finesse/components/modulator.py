@@ -1,6 +1,6 @@
 from .general import Component, FrequencyGenerator
 from finesse.CMatrix import SubMatrixView
-from scipy.special import jn
+from scipy.special import j0, jn
 import numpy as np
 
 class Modulator(Component, FrequencyGenerator):
@@ -65,7 +65,6 @@ class Modulator(Component, FrequencyGenerator):
                 df = f_out.f - f_in.f
                 for freq in frequency_diffs:
                     if df == freq[0]:
-                        print("coupled " + f_in.name + " to " + f_out.name)
                         self.frequency_couplings.append((f_in, f_out, freq[1]))
 
         # And the same for each frequency coupling
@@ -90,10 +89,10 @@ class Modulator(Component, FrequencyGenerator):
                 self._a12[freq][:] = 1 - self.midx / 2 * I
                 self._a21[freq][:] = 1 - self.midx / 2 * I
             elif self.mod_type == "pm":
-                self._a12[freq][:] = 1 - (self.midx / 2)**2 * I
-                self._a21[freq][:] = 1 - (self.midx / 2)**2 * I
+                self._a12[freq][:] = j0(self.midx) * I
+                self._a21[freq][:] = j0(self.midx) * I
 
-        # TODO: Check these (negative orders?)
+        # TODO: Check these
         for freq, coupling in enumerate(self.frequency_couplings):
             idx = freq + len(self._model.frequencies)
             order = coupling[2]
@@ -101,6 +100,5 @@ class Modulator(Component, FrequencyGenerator):
                 self._a12[idx][:] = self.midx / 4 * I
                 self._a21[idx][:] = self.midx / 4 * I
             elif self.mod_type == "pm":
-                factor = jn(order, self.midx)
-                self._a12[idx][:] = 1j**order * factor * I
-                self._a21[idx][:] = 1j**order * factor * I
+                self._a12[idx][:] = 1j**order * jn(order, self.midx) * I
+                self._a21[idx][:] = 1j**order * jn(order, self.midx) * I
