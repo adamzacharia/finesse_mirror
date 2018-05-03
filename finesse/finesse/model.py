@@ -50,7 +50,12 @@ class Model(object):
         self._M  = KLUMatrix("Carrier")
         self.__spaces = Freezable()
 
-        self._epsilon0_c = 1
+        # ratio of epsilon_0/c, used in converting
+        # between power and optical fields. Typically
+        # use just renormalise and use 1, putting 
+        # optical fields in units of sqrt{W}
+        self._EPSILON0_C = 1
+        
         self._clight = 299792458
 
         self._freeze()
