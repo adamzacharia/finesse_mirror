@@ -6,14 +6,21 @@ make
 ```
 This should build Suitesparse and the cython module.
 
-To run the test scripts, you need to run:
+To run the test scripts, you can either do:
 ```bash
 pip install -e /path/to/setup.py
 ```
-This will install the package in develop mode, so any changes you make to this
-repository will be insantly reflected system-wide.
+This will install the package in develop mode into the current pip environment.
+Changes in source code will be reloaded when you restart the python kernel 
+associated with this pip. 
 
-	
+Or, if you run multiple environments and want to use the package from there. You
+should adjust your PYTHON_PATH environment variable, for example, in your
+profile bash script:
+```bash
+export PYTHONPATH="/Users/ddb/git/pykat:/Users/ddb/git/finesse_development/finesse"
+```
+
 	
 IGNORE, old build commands kept for reference:
     export LD_LIBRARY_PATH=./SuiteSparse/lib/
