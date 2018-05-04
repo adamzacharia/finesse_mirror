@@ -69,41 +69,6 @@ Writing Sphinx Compatible Docstrings
 ------------------------------------
 
 To produce well formatted API documentation for Finesse, all module, class and function docstrings
-should be written in the Sphinx-style which enables correct parsing of the parameters and types. A
-good example of this docstrings style is shown in the code snippet for the 
-:func:`~finesse.components.Space.ABCD` method of ``finesse.components.Space`` below::
-
-    def ABCD(self, from_node, to_node, direction='x'):
-        r"""Computes and returns the ABCD matrix of this space component. This is
-        given by,
-
-        .. math::
-            M_s = \begin{pmatrix}
-                        1 & \frac{L}{n_r} \\
-                        0 & 1
-                    \end{pmatrix},
-
-        where :math:`L` is the length of the space and :math:`n_r` is the index
-        of refraction.
-
-        :param from_node: Node to compute ABCD matrix from.
-        :type from_node: str
-        :param to_node: Node to compute ABCD matrix to.
-        :type to_node: str
-        :param direction: Direction of ABCD matrix computation.
-        :type direction: str
-        :returns: The ABCD matrix (``np.matrix``) for this space object.
-        """
-        return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
-
-There are a few key points to note with regards to the docstring shown above:
-
-- the docstring is specified as raw to avoid requiring double backslashes for LaTeX commands,
-- inline maths is rendered via the directive `:math:`<target>``,
-- display maths is rendered via the directive `.. math::<target>` where `<target>` is on a new line and indented,
-- parameters of a method are documented in two steps:
-
-    - first using `:param <param_name>: <definition>`,
-    - [optional] then the type of the parameter is obtained through `:type <param_name>: <type>`,
-
-- the return value (if any) is then documented with `:returns: <description>`.
+will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow
+the link for the style guide). If you installed Python through Anaconda then you should already
+have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to retrieve it.
