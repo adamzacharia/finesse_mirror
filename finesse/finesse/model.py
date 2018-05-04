@@ -55,7 +55,7 @@ class Model(object):
         # use just renormalise and use 1, putting 
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
-        
+
         self._clight = 299792458
 
         self._freeze()
@@ -405,7 +405,7 @@ class Model(object):
             if hasattr(comp, "_fill_rhs"):
                 comp._fill_rhs()
 
-        return self._M.solve(transpose=True)
+        return self._M.solve()
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):

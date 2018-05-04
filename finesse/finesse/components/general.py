@@ -51,7 +51,8 @@ class Node():
     @property
     def is_input(self):
         """
-        True if this is a node that goes into something, False if an output
+        True if this is a node that goes into self.__component,
+        False if this is an output
         """
         return self.__isInput
 

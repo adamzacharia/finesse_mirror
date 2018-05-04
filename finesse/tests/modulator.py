@@ -1,15 +1,15 @@
+import numpy as np
 from finesse.components import Laser, Mirror, Modulator
 from finesse.model import Model, Frequency
 
 ifo = Model()
 
 ifo.homs.append('00')
-#ifo.homs.append('00')
 
 l1 = Laser('l1', 1, 0)
 mod = Modulator("mod", 10, 0.6, 2, "pm")
 m1 = Mirror("m1", R=0.9, T=0.1)
-m2 = Mirror("m2", R=1,   T=0)
+m2 = Mirror("m2", R=0.9,   T=0)
 
 ifo.add(l1)
 ifo.add(mod)
@@ -26,18 +26,13 @@ print("Frequencies present:")
 for name, freq in ifo.frequencies.items():
     print("{}: {}Hz, order {}".format(name, freq.f, freq.order))
 
-#print("\nRHS:")
-#print(ifo._M.rhs_view)
-#ifo.printMatrix()
+out = ifo.step() / np.sqrt(2)
+print("\nCMatrix carriers:")
+print(out[::5])
 
-out = ifo.step()
+import pykat
 
-print("\nCMatrix:")
-print(out)
-
-from pykat import finesse
-
-kat = finesse.kat()
+kat = pykat.finesse.kat()
 kat.verbose = False
 kat.parse("""
     l laser 1 0 nlaser
@@ -46,32 +41,38 @@ kat.parse("""
     s s1 0 nmod2 ncavin
     m m1 0.9 0.1 0 ncavin ncav1
     s s2 0 ncav1 ncav2
-    m m2 1 0 0 ncav2 ncavout
-    ad adlaser 0 nlaser
-    ad adlaser* 0 nlaser*
-    ad admod1 0 nmod1
-    ad admod1* 0 nmod1*
-    ad admod2 0 nmod2
-    ad admod2* 0 nmod2*
-    ad adcavin 0 ncavin
-    ad adcavin* 0 ncavin*
-    ad adcav1 0 ncav1
-    ad adcav1* 0 ncav1*
-    ad adcav2 0 ncav2
-    ad adcav2* 0 ncav2*
-    ad adcavout 0 ncavout
-    ad adcavout* 0 ncavout*
+    m m2 0.9 0 0 ncav2 ncavout
     xaxis laser f lin 0 0 1
     yaxis lin abs:deg
-    frequency
 """)
 
-out = kat.run()
-out = out["adlaser*","adlaser", "admod1*","admod1", "admod2","admod2*",
-"adcavin","adcavin*", "adcav1","adcav1*", "adcav2","adcav2*", "adcavout",
-"adcavout*"][:,0]
+# Pairs of (node_name, reverse_order)
+ad_nodes = [("laser", True), ("mod1", False), ("mod2", False),
+            ("cavin", False), ("cav1", False), ("cav2", False),
+            ("cavout", False)]
+ads = []
+for node, reverse in ad_nodes:
+    for name, freq in ifo.frequencies.items():
+        kat.parse("""
+                ad ad{node}_{name} {freq} n{node}
+                ad ad{node}_{name}* {freq} n{node}*
+            """.format(node=node, freq=freq.f, name=name)
+        )
+        if reverse:
+            ads.append("ad{node}_{name}".format(node=node, name=name))
+        else:
+            ads.append("ad{node}_{name}*".format(node=node, name=name))
+    for name, freq in ifo.frequencies.items():
+        if reverse:
+            ads.append("ad{node}_{name}*".format(node=node, name=name))
+        else:
+            ads.append("ad{node}_{name}".format(node=node, name=name))
+
+kat_out = kat.run()
+kat_out = kat_out[ads][:,0]
+print("\nFinesse carriers:")
+print(kat_out[::5])
+
 tol = 1e-10
-out.real[abs(out.real) < tol] = 0.0
-out.imag[abs(out.imag) < tol] = 0.0
-print("\nFinesse:")
-print(out)
+print("\nAll Close (all frequencies):")
+print(np.allclose(out, kat_out, tol, tol))

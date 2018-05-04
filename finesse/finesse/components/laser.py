@@ -40,4 +40,4 @@ class Laser(Component, FrequencyGenerator):
         Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
 
         for hom in range(self._model.Nhoms):
-            self._model._M.set_rhs(self.nodes.n1i.field(f.index, hom=hom), Ein)
+            self._model._M.set_rhs(self.nodes.n1o.field(f.index, hom=hom), Ein)

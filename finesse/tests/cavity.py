@@ -1,3 +1,4 @@
+import numpy as np
 from finesse.components import Laser, Mirror
 from finesse.model import Model
 
@@ -18,18 +19,10 @@ ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
 
-#ifo.print_matrix()
-
-out = ifo.step()
+out = ifo.step() / np.sqrt(2)
 
 print("CMatrix:")
 print(out)
-
-# Importing finesse from pykat will get confusing
-# as we have another library called finesse. Use
-# pykat import
-
-#from pykat import finesse
 
 import pykat
 
@@ -41,25 +34,36 @@ kat.parse("""
     m m1 0.9 0.1 0 ncavin ncav1
     s s2 0 ncav1 ncav2
     m m2 1 0 0 ncav2 ncavout
-    ad adlaser 0 nlaser
-    ad adlaser* 0 nlaser*
-    ad adcavin 0 ncavin
-    ad adcavin* 0 ncavin*
-    ad adcav1 0 ncav1
-    ad adcav1* 0 ncav1*
-    ad adcav2 0 ncav2
-    ad adcav2* 0 ncav2*
-    ad adcavout 0 ncavout
-    ad adcavout* 0 ncavout*
     xaxis laser f lin 0 0 1
     yaxis lin abs:deg
 """)
 
-out = kat.run()
-out = out["adlaser*","adlaser", "adcavin","adcavin*", "adcav1","adcav1*",
-          "adcav2","adcav2*", "adcavout", "adcavout*"][:,0]
-tol = 1e-10
-out.real[abs(out.real) < tol] = 0.0
-out.imag[abs(out.imag) < tol] = 0.0
+# Pairs of (node_name, reverse_order)
+ad_nodes = [("laser", True), ("cavin", False), ("cav1", False),
+            ("cav2", False), ("cavout", False)]
+ads = []
+for node, reverse in ad_nodes:
+    for name, freq in ifo.frequencies.items():
+        kat.parse("""
+                ad ad{node}_{name} {freq} n{node}
+                ad ad{node}_{name}* {freq} n{node}*
+            """.format(node=node, freq=freq.f, name=name)
+        )
+        if reverse:
+            ads.append("ad{node}_{name}".format(node=node, name=name))
+        else:
+            ads.append("ad{node}_{name}*".format(node=node, name=name))
+    for name, freq in ifo.frequencies.items():
+        if reverse:
+            ads.append("ad{node}_{name}*".format(node=node, name=name))
+        else:
+            ads.append("ad{node}_{name}".format(node=node, name=name))
+
+kat_out = kat.run()
+kat_out = kat_out[ads][:,0]
 print("\nFinesse:")
-print(out)
+print(kat_out)
+
+tol = 1e-10
+print("\nAll Close:")
+print(np.allclose(out, kat_out, tol, tol))
