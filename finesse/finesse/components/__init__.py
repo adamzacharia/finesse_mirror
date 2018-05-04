@@ -15,8 +15,9 @@ from .laser import Laser
 if __doc__:
     def collect_submodules():
         import os
+        import finesse
         autodocs = ''
-        for file in os.listdir('.'):
+        for file in os.listdir(finesse.__file__.replace('__init__.py', 'components/')):
             if file.endswith('.py') and file != '__init__.py':
                 file_ext_rmvd = file.split('.')[0]
                 autodocs += '.. automodule:: finesse.components.{}\n\t:members:'.format(
