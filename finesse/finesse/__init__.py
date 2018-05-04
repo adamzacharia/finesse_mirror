@@ -8,6 +8,7 @@ The tables below list the available classes and functions exposed by this module
 {toc}
 """
 
+from .element import ModelElement
 from .model import Model
 
 

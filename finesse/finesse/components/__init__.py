@@ -5,12 +5,13 @@ other objects such as the Frequency.
 {autodocs}
 """
 
-from .general import Component, Node, Connector, FrequencyGenerator
-
+from .general import Component, Connector, FrequencyGenerator
+from .node import Node
 from .space import Space
 from .mirror import Mirror
 from .modulator import Modulator
 from .laser import Laser
+from .nothing import Nothing
 
 if __doc__:
     def collect_submodules():

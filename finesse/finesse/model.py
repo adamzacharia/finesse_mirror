@@ -1,12 +1,13 @@
-from collections import OrderedDict
 import networkx as nx
 import weakref
+
 from copy import copy
 from .beamtrace import BeamTrace
 from .CMatrix import KLUMatrix
 from .components import Component, Space, FrequencyGenerator
 from .freeze import canFreeze, Freezable
 from .utilities import check_name
+from collections import OrderedDict
 
 @canFreeze
 class Frequency(object):
@@ -31,6 +32,7 @@ class Frequency(object):
     @property
     def order(self): return self.__order
 
+        
 
 
 @canFreeze
@@ -55,7 +57,7 @@ class Model(object):
         # use just renormalise and use 1, putting 
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
-
+        
         self._clight = 299792458
 
         self._freeze()
@@ -405,7 +407,9 @@ class Model(object):
             if hasattr(comp, "_fill_rhs"):
                 comp._fill_rhs()
 
-        return self._M.solve()
+        # As we put -1 on diagonals we actually solve the negative
+        # of the system, so inverse that here...
+        return -1 * self._M.solve()
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):

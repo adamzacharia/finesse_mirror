@@ -3,7 +3,8 @@ import numpy as np
 
 class Laser(Component, FrequencyGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
-        super().__init__(name)
+        Component.__init__(self, name)
+        FrequencyGenerator.__init__(self)
 
         self._register_node(1, True)
         self._register_node(1, False)
@@ -12,9 +13,6 @@ class Laser(Component, FrequencyGenerator):
 
         self.__P = P
         self.__phase = phase
-
-    def _on_add(self, model):
-        pass
 
     @property
     def P(self): return self.__P

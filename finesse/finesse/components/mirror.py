@@ -17,10 +17,10 @@ class Mirror(Component):
         self._register_node(2, True)
         self._register_node(2, False)
 
-        self._register_node_coupling("a11", "1i", "1o")
-        self._register_node_coupling("a22", "2i", "2o")
-        self._register_node_coupling("a12", "1i", "2o")
-        self._register_node_coupling("a21", "2i", "1o")
+        self._register_node_coupling("a11", 1, 1)
+        self._register_node_coupling("a22", 2, 2)
+        self._register_node_coupling("a12", 1, 2)
+        self._register_node_coupling("a21", 2, 1)
 
     @property
     def R(self): return self.__r**2

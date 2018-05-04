@@ -1,6 +1,7 @@
 from .general import Component, FrequencyGenerator
 from finesse.CMatrix import SubMatrixView
 from scipy.special import j0, jn
+
 import numpy as np
 
 class Modulator(Component, FrequencyGenerator):

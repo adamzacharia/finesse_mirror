@@ -1,9 +1,10 @@
-from .general import Connector
-from ..CMatrix import SubMatrixView
-from ..freeze import canFreeze, Freezable
-from ..utilities import check_name
-
 import numpy as np
+
+from finesse.components import Connector
+from finesse.CMatrix import SubMatrixView
+from finesse.freeze import canFreeze, Freezable
+from finesse.utilities import check_name
+
 
 
 class Space(Connector):
@@ -35,6 +36,7 @@ class Space(Connector):
     nr : float
         Index of refraction of newly created ``finesse.components.Space`` instance.
     """
+    
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
@@ -55,13 +57,13 @@ class Space(Connector):
         # This differs to how a component works.
         # A space doesn't own the Node, it just creates a reference to a node
         # already created by a component
-        self._register_node(1, True,  compA.node(ToA))
-        self._register_node(1, False, compA.node(FromA))
-        self._register_node(2, True,  compB.node(ToB))
-        self._register_node(2, False, compB.node(FromB))
+        self._register_node(1, False, compA.node(ToA))
+        self._register_node(1, True,  compA.node(FromA))
+        self._register_node(2, False, compB.node(ToB))
+        self._register_node(2, True,  compB.node(FromB))
 
-        self._register_node_coupling("a12", "1o", "2i")
-        self._register_node_coupling("a21", "2o", "1i")
+        self._register_node_coupling("a12", 1, 2) 
+        self._register_node_coupling("a21", 2, 1)
 
     @property
     def L(self): return self.__L
@@ -87,10 +89,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_node : finesse.components.general.Node
+        from_node : finesse.components.Node
             Node to compute ABCD matrix from.
 
-        to_node : finesse.components.general.Node
+        to_node : finesse.components.Node
             Node to compute ABCD matrix to.
 
         direction : str

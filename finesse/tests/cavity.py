@@ -1,14 +1,28 @@
+import pykat
 import numpy as np
+
 from finesse.components import Laser, Mirror
 from finesse.model import Model
+
+kat = pykat.finesse.kat()
+kat.verbose = False
+kat.parse("""
+    l laser 1 0 nlaser
+    s s1 0 nlaser ncavin
+    m m1 0.9 0.1 0 ncavin ncav1
+    s s2 0 ncav1 ncav2
+    m m2 1 0 0 ncav2 ncavout
+    noxaxis
+    yaxis lin abs:deg
+""")
 
 ifo = Model()
 
 ifo.homs.append('00')
 
-l1 = Laser('l1', P=1)
-m1 = Mirror("m1", R=0.9, T=0.1)
-m2 = Mirror("m2", R=1,   T=0)
+l1 = Laser('l1',  P=kat.laser.P.value)
+m1 = Mirror("m1", R=kat.m1.R.value, T=kat.m1.T.value)
+m2 = Mirror("m2", R=kat.m2.R.value, T=kat.m2.T.value)
 
 ifo.add(l1)
 ifo.add(m1)
@@ -19,24 +33,16 @@ ifo.connect(m1, 2, m2, 1)
 
 ifo.build()
 
+#ifo.plot_graph()
+
 out = ifo.step() / np.sqrt(2)
 
 print("CMatrix:")
 print(out)
 
-import pykat
 
-kat = pykat.finesse.kat()
-kat.verbose = False
-kat.parse("""
-    l laser 1 0 nlaser
-    s s1 0 nlaser ncavin
-    m m1 0.9 0.1 0 ncavin ncav1
-    s s2 0 ncav1 ncav2
-    m m2 1 0 0 ncav2 ncavout
-    xaxis laser f lin 0 0 1
-    yaxis lin abs:deg
-""")
+
+
 
 # Pairs of (node_name, reverse_order)
 ad_nodes = [("laser", True), ("cavin", False), ("cav1", False),
@@ -60,7 +66,7 @@ for node, reverse in ad_nodes:
             ads.append("ad{node}_{name}".format(node=node, name=name))
 
 kat_out = kat.run()
-kat_out = kat_out[ads][:,0]
+kat_out = kat_out[ads]
 print("\nFinesse:")
 print(kat_out)
 
