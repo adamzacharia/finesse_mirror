@@ -1,5 +1,6 @@
 import networkx as nx
 import weakref
+import warnings
 
 from copy import copy
 from .beamtrace import BeamTrace
@@ -32,9 +33,113 @@ class Frequency(object):
     @property
     def order(self): return self.__order
 
+
         
+@canFreeze
+class Simulation(object):
+    """
+    Simulation objects are the workhorse of Finesse. It uses the Model to build
+    and fill the sparse matrix and is used as a reference for detectors to compute
+    outputs to return to the user.
+    
+    Notes
+    -----
+    Simulation objects cannot be copied, and should never need to be. They are
+    generated and operate on a Model object in a particular built state. Copying
+    or trying to save/pickle these objects is not possible.
+    """
+    
+    @property
+    def model(self): return self.__model
+    
+    @property
+    def num_equations(self):
+        r"""
+        Returns the number of equations the configuration consists of, given by,
 
+        .. math::
+            n_{\mathrm{eq}} = n_{\mathrm{nodes}} n_{\mathrm{freq}} n_{\mathrm{HOM}},
 
+        where :math:`n_{\mathrm{nodes}}` is the number of nodes in the network,
+        :math:`n_{\mathrm{freq}}` is the number of frequencies and
+        :math:`n_{\mathrm{HOM}}` is the number of higher-order modes.
+
+        Returns
+        -------
+        int
+            The number of equations describing the system.
+        """
+        return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
+        
+    def __init__(self, model, name):
+        self.__model = model
+        self.__name = check_name(name)
+        self._M  = KLUMatrix(name)  
+        self.__frequencies = model.frequencies
+        self.__HOMs = model.homs
+        self.__components = model.components
+        
+        Nf = len(self.__frequencies)
+        Nhom = len(self.__HOMs)
+
+        assert(Nf > 0)
+        assert(Nhom > 0)
+
+        for i, n in enumerate(self.model.network.nodes):
+            n._setup(i, Nf, Nhom)
+
+            # Add in the diagonal elements of the matrix
+            for freq in range(Nf):
+                self._M.add_diagonal_submatrix(n.findex(freq), n.findex(freq), u"I")
+
+        _done = {}
+
+        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
+            if owner not in _done:
+                owner()._init_build(self._M)
+                _done[owner] = True
+
+        self._M.construct(Nhom)
+
+        _done = {}
+
+        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
+            if owner not in _done:
+                owner()._fill_matrix(self._M)
+                _done[owner] = True
+
+        self._M.factor()
+    
+    def print_matrix(self):
+        self._M.print_matrix()
+
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        self._M.clear_rhs()
+        done = set()
+        
+        for comp in self.__components:
+            if hasattr(comp, "_fill_rhs"):
+                comp._fill_rhs(self._M)
+
+        # As we put -1 on diagonals we actually solve the negative
+        # of the system, so inverse that here...
+        self.out = -1 * self._M.solve()
+    
+    def destroy(self):
+        pass
+    
+    def __copy__(self):
+        raise Exception("Simulation objects can not be copied")
+        
+    def __deepcopy__(self, memo):
+        raise Exception("Simulation objects can not be deepcopied")
+    
+    
+    
+    
 @canFreeze
 class Model(object):
     """
@@ -49,20 +154,18 @@ class Model(object):
         self.__components = OrderedDict()
         self.__frequencies = OrderedDict()
         self.__homs = []
-        self._M  = KLUMatrix("Carrier")
         self.__spaces = Freezable()
-
+        
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting 
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
-        
-        self._clight = 299792458
+        self._CLIGHT     = 299792458
 
         self._freeze()
 
-
+    
     @property
     def network(self):
         return self.__network
@@ -83,6 +186,18 @@ class Model(object):
     def spaces(self):
         return self.__spaces
 
+    @property
+    def components(self):
+        return tuple(self.__components.keys())
+
+    @property
+    def is_built(self):
+        """
+        True if this Model has been built. When True the structure of
+        the underlying matrix should not be changed.
+        """
+        return nx.is_frozen(self.network)
+
     def remove(self, obj):
         """Removes an object from the model.
 
@@ -98,7 +213,7 @@ class Model(object):
             with the given name in the model.
         """
         if isinstance(obj, Component):
-            if nx.is_frozen(self.__network):
+            if self.is_built:
                 raise Exception("Matrix has been built")
 
             if obj.name not in self.__components:
@@ -125,7 +240,7 @@ class Model(object):
             been added to the model or `obj` is not of a valid type.
         """
         if isinstance(obj, Component):
-            if nx.is_frozen(self.__network):
+            if self.is_built:
                 raise Exception("Matrix has been built")
 
             if obj._model == self:
@@ -172,7 +287,7 @@ class Model(object):
             self._freeze()
 
         elif isinstance(obj, Space):
-            if nx.is_frozen(self.__network):
+            if self.is_built:
                 raise Exception("Matrix has been built")
 
             if obj._model == self:
@@ -201,7 +316,7 @@ class Model(object):
             raise Exception("Could not add object {}".format(str(obj)))
 
     def __add_node(self, node):
-        if nx.is_frozen(self.__network):
+        if self.is_built:
             raise Exception("Matrix has been built")
 
         if not self.network.has_node(node):
@@ -210,7 +325,7 @@ class Model(object):
             raise Exception("Node {} already added".format(node))
 
     def __add_connection(self, name, From, To, owner):
-        if nx.is_frozen(self.__network):
+        if self.is_built:
             raise Exception("Matrix has been built")
 
         for _ in [From, To]:
@@ -224,6 +339,11 @@ class Model(object):
         """Iterate through all components, adding frequencies to the model as
         necessary and informing the components.
         """
+        
+        if self.is_built:
+            # If the network is frozen
+            warnings.warn("Check that this is working...")
+        
         # Iterate through sources first, then modulators
         # TODO: store these in lists when added, a la Finesse 2?
         for comp in self.__components:
@@ -310,7 +430,7 @@ class Model(object):
             or either of `portA` or `portB` are not valid options at the specified
             component(s).
         """
-        if nx.is_frozen(self.__network):
+        if self.is_built:
             raise Exception("Matrix has already been built, you must finish the simulation before altering its layout.")
 
         for comp, port in [(compA, portA), (compB, portB)]:
@@ -327,30 +447,6 @@ class Model(object):
 
         self.add(s)
 
-    def num_equations(self):
-        r"""
-        Returns the number of equations the configuration consists of, given by,
-
-        .. math::
-            n_{\mathrm{eq}} = n_{\mathrm{nodes}} n_{\mathrm{freq}} n_{\mathrm{HOM}},
-
-        where :math:`n_{\mathrm{nodes}}` is the number of nodes in the network,
-        :math:`n_{\mathrm{freq}}` is the number of frequencies and
-        :math:`n_{\mathrm{HOM}}` is the number of higher-order modes.
-
-        Returns
-        -------
-        int
-            The number of equations describing the system.
-        """
-        return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
-
-    def print_matrix(self):
-        # if not self._M.numEquations:
-        #    raise Exception("Matrix has not been built yet")
-
-        self._M.print_matrix()
-
     def plot_graph(self):
         import matplotlib.pyplot as plt
 
@@ -358,8 +454,44 @@ class Model(object):
         nx.draw(self.network, pos)
         plt.show()
 
+    def destroy(self):
+        """
+        Stops a simulation when in a built state. This will
+        reset a Model so that its structure can be changed. No
+        further calculations will be possible until it has been
+        rebuilt though.
+        """
+        raise NotImplemented
+        
     def build(self):
-        if nx.is_frozen(self.network):
+        """
+        Builds the Model. This is the first step required to run a 
+        simulation of the model. At this stage the layout and connections
+        of the model must be finalised so that the underlying sparse matrix
+        can be allocated and laid out. If this changes the model must be
+        rebuilt. 
+        
+        What this method returns are Simulation objects. These are the 
+        matrix representation of the model which are used to generate
+        numerical outputs. The Simulation and Model objects are linked
+        together, changing the Model parameters will result in the
+        Simulation objects using the new values when they are solved.
+        
+        Returns
+        -------
+        Carrier, Signal : Simulation, Simulation
+            Two Simulation objects can be returned. The signal simulation
+            is only returned if the Model is modelling signal or noise 
+            features.
+        
+        Raises
+        ------
+        Exception
+            If the model is in a built state already. It must be destroyed
+            first before it can be built again.
+        """
+        
+        if self.is_built:
             raise Exception("Model has already been built")
 
         nx.freeze(self.network)
@@ -372,44 +504,18 @@ class Model(object):
         assert(Nf > 0)
         assert(Nhom > 0)
 
-        for i, n in enumerate(self.network.nodes):
-            n._setup(i, Nf, Nhom)
-
-            # Add in the diagonal elements of the matrix
-            for freq in range(Nf):
-                self._M.add_diagonal_submatrix(n.findex(freq), n.findex(freq), u"I")
-
-        _done = {}
-
-        for owner in nx.get_edge_attributes(self.__network, "owner").values():
-            if owner not in _done:
-                owner()._init_build(self._M)
-                _done[owner] = True
-
-        self._M.construct(Nhom)
-
-        _done = {}
-
-        for owner in nx.get_edge_attributes(self.__network, "owner").values():
-            if owner not in _done:
-                owner()._fill_matrix(self._M)
-                _done[owner] = True
-
-        self._M.factor()
-
-    def step(self):
-        if not nx.is_frozen(self.network):
-            raise Exception("Model has not been built")
-
-        self._M.clear_rhs()
-
-        for comp in self.__components:
-            if hasattr(comp, "_fill_rhs"):
-                comp._fill_rhs()
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        return -1 * self._M.solve()
+        SC = Simulation(self, "carrier")
+        # Should produce the signal simulation object when we have those
+        # frequencies computed
+        SS = None # Simulation(self, "signal",  self.frequencies, self.homs)
+        
+        # Store for referencing later
+        self._unfreeze()
+        self.__SC = SC
+        self.__SS = SS
+        self._freeze()
+        
+        return SC, SS
 
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):

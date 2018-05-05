@@ -31,11 +31,11 @@ ifo.add(m2)
 ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
-ifo.build()
+carrier, signal = ifo.build()
 
-#ifo.plot_graph()
+carrier.solve()
 
-out = ifo.step() / np.sqrt(2)
+out =  carrier.out / np.sqrt(2)
 
 print("CMatrix:")
 print(out)
