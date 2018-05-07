@@ -1,7 +1,7 @@
-from .general import Component
+from .general import Connector
 import numpy as np
 
-class Mirror(Component):
+class Mirror(Connector):
     def __init__(self, name, R=0.5, T=0.5, phi=0):
         super().__init__(name)
 
@@ -40,22 +40,20 @@ class Mirror(Component):
     @phi.setter
     def phi(self, value): self.__phi = value
     
-    def _init_build(self, M):
-        # super initBuild does some important stuff
-        # so make sure we call it when overriding
-        super()._init_build(M)
-        self.K11 = np.eye(len(self._model.homs))
-        self.K12 = np.eye(len(self._model.homs))
-        self.K21 = np.eye(len(self._model.homs))
-        self.K22 = np.eye(len(self._model.homs))
+    def _on_build(self, sim):
+        self.K11 = np.eye(len(sim.homs))
+        self.K12 = np.eye(len(sim.homs))
+        self.K21 = np.eye(len(sim.homs))
+        self.K22 = np.eye(len(sim.homs))
 
-    def _fill_matrix(self, M):
-        for freq in range(len(self._model.frequencies)):
+    def _fill_matrix(self, sim):
+        for freq in sim.frequencies.values():
             # Is this using lots of memory reallocation when
             # multiplying numpy matrix then passing to function
             tuning  = np.exp( 1j * self.phi)
             ctuning = tuning.conj()
-            self._a11[freq][:] = (self.__r * tuning)  * self.K11
-            self._a22[freq][:] = (self.__r * ctuning) * self.K22
-            self._a12[freq][:] = 1j * self.__t * self.K12
-            self._a21[freq][:] = 1j * self.__t * self.K21
+            
+            sim[(self,'a11',freq,freq)][:] = (self.__r * tuning)  * self.K11
+            sim[(self,'a22',freq,freq)][:] = (self.__r * ctuning) * self.K22
+            sim[(self,'a12',freq,freq)][:] = 1j * self.__t * self.K12
+            sim[(self,'a21',freq,freq)][:] = 1j * self.__t * self.K21

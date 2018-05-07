@@ -1,10 +1,10 @@
 import numpy as np
 
-from .general import Component, FrequencyGenerator
+from .general import Connector, FrequencyGenerator
 
-class Laser(Component, FrequencyGenerator):
+class Laser(Connector, FrequencyGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
-        Component.__init__(self, name)
+        Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
         self._register_node(1, True)
@@ -30,10 +30,10 @@ class Laser(Component, FrequencyGenerator):
     @f.setter
     def f(self, value): self.__f.f = value
 
-    def _fill_rhs(self, M):
+    def _fill_rhs(self, sim):
         f = self.getf(self.name + "_carrier")
 
         Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
 
-        for hom in range(self._model.Nhoms):
-            M.set_rhs(self.nodes.n1o.field(f.index, hom=hom), Ein)
+        for i, hom in enumerate(sim.homs):
+            sim.M().set_rhs(sim.field(self.nodes.n1o, 0, i), Ein)

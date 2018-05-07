@@ -104,27 +104,10 @@ class Space(Connector):
         """
         return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
 
-    def _init_build(self, M):
-        # Create a list for storing the matrix views
-        for name in self._registered_connections:
-            # Could probably be a fixed sized array here...
-            setattr(self, "_" + name, [])
 
-        # For each frequency we need to request a matrix of HOM
-        for freq in range(len(self._model.frequencies)):
-            for name in self._registered_connections:
-                nio = self._registered_connections[name]
+    def _fill_matrix(self, sim):
+        I = np.eye(len(sim.homs), dtype=np.complex128)
 
-                idx = nio[0].findex(freq)
-                odx = nio[1].findex(freq)
-
-                # Then we get a view of the underlying matrix which
-                # we set the values with. Store one for each frequency
-                getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))
-
-    def _fill_matrix(self, M):
-        I = np.eye(len(self._model.homs), dtype=np.complex128)
-
-        for freq in range(len(self._model.frequencies)):
-            self._a12[freq][:] = I
-            self._a21[freq][:] = I
+        for freq in sim.frequencies.values():
+            sim[(self,'a12',freq,freq)][:] = I
+            sim[(self,'a21',freq,freq)][:] = I

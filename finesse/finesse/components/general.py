@@ -1,7 +1,7 @@
 import numpy as np
 import weakref
-from copy import copy
 
+from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
@@ -12,7 +12,7 @@ from finesse.utilities import check_name
 
 
 
-class FrequencyGenerator(object):
+class FrequencyGenerator(ABC):
     """
     Components that generate optical frequencies should inherit this.
     It will allow the model to query the component to ask what frequencies
@@ -27,6 +27,31 @@ class FrequencyGenerator(object):
         self.__frequencies = OrderedDict()
         self.__requested_frequencies = OrderedDict()
 
+    def _couples_frequency(self, connection, frequency_in, frequency_out):
+        """
+        This method returns whether this element is coupling frequencies for
+        a particular connection.
+        
+        For example, a modulator would modulator frequencies when a field passes
+        through it. Or a suspended mirror would couple the upper and 
+        lower sidebands on reflection due to radiation pressure effects.
+        
+        Parameters
+        ----------
+        connection : str
+            Name of the connection being queried
+        frequency_in : finesse.Frequency
+            Input frequency 
+        frequency_out : finesse.Frequency
+            Output frequency
+        
+        Return
+        ------
+        bool
+            True if frequencies couple at this element
+        """
+        return False
+        
     def _register_frequency(self, name, value, order=0):
         """ Register a frequency with the model when added.
 
@@ -47,9 +72,7 @@ class FrequencyGenerator(object):
         -------
         None
         """
-        #print(order)
         self.__requested_frequencies[name] = (value, order)
-
 
     def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
@@ -107,8 +130,6 @@ class FrequencyGenerator(object):
         """
         return self.__frequencies[name]()
 
-
-
 class Connector(ModelElement):
     """
     Components that connect nodes together should inherit this class.
@@ -141,6 +162,21 @@ class Connector(ModelElement):
         return tuple(self.__ports)
 
     def is_connected(self, portNumber):
+        """
+        Returns true if the port number specified is connected to anything
+        else at this element. To test this is checks whether the output
+        node of the port goes to anything. The input port is not relied
+        upon as internal connections can also exist within the element.
+        
+        Return
+        ------
+        bool
+        
+        Raises
+        ------
+        Exception raised if the element doesn't have the port number 
+        requested.
+        """
         if portNumber in self.ports:
             return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
         else:
@@ -282,38 +318,3 @@ class Connector(ModelElement):
             raise Exception("Node {} has not been registered at {}".format(From, self.name))
 
         self.__connections[name] = (self.node(from_node), self.node(to_node))
-
-
-
-
-class Component(Connector):
-    """
-    Base class for all optical-type components (e.g. mirrors,
-    modulators, beamsplitters etc.)
-
-    Parameters
-    ----------
-    name : str
-        Name/identifier of the component.
-    """
-    def __init__(self, name):
-        super().__init__(name)
-
-    def _init_build(self, M):
-        # Create a list for storing the matrix views
-        for name in self._registered_connections:
-            # Could probably be a fixed sized array here...
-            setattr(self, "_" + name, [])
-
-        # For each frequency we need to request a matrix of HOM
-        for freq in range(len(self._model.frequencies)):
-            for name in self._registered_connections:
-                nio = self._registered_connections[name] # (input, output)
-
-                idx = nio[0].findex(freq)
-                odx = nio[1].findex(freq)
-
-                # Then we get a view of the underlying matrix which
-                # we set the values with. Store one for each
-                # frequency
-                getattr(self, "_" + name).append(SubMatrixView(M, idx, odx, "{}__{}__{}".format(self.name, name, freq)))

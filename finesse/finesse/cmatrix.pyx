@@ -91,7 +91,7 @@ cdef class CCSMatrix:
         dict sub_columns
         dict sub_column_starts
         list __callbacks
-
+        object __weakref__
 
 
     def __init__(self, name):

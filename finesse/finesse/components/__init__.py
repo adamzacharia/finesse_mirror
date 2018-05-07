@@ -5,7 +5,7 @@ other objects such as the Frequency.
 {autodocs}
 """
 
-from .general import Component, Connector, FrequencyGenerator
+from .general import Connector, FrequencyGenerator
 from .node import Node
 from .space import Space
 from .mirror import Mirror

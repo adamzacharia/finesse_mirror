@@ -31,17 +31,16 @@ ifo.add(m2)
 ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
-carrier, signal = ifo.build()
+carrier, _ = ifo.build()
 
-carrier.solve()
-
-out =  carrier.out / np.sqrt(2)
-
+with carrier:    
+    # Solve the carrier fields
+    carrier.solve()
+    
+    out = carrier.out/np.sqrt(2)
+    
 print("CMatrix:")
 print(out)
-
-
-
 
 
 # Pairs of (node_name, reverse_order)

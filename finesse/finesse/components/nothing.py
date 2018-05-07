@@ -1,7 +1,7 @@
-from .general import Component
+from .general import Connector
 import numpy as np
 
-class Nothing(Component):
+class Nothing(Connector):
     """
     This is a object that is literally nothing. It is just some
     point in space that can be connected to. For example, you

@@ -49,24 +49,6 @@ class Node(object):
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
-    def _setup(self, index, Nf, Nhom):
-        """
-        Sets the properties of this node for referencing
-        different fields.
-        
-        Parameters
-        ----------
-        index : int
-            Unique node index
-        Nf : int
-            Number of frequencies at this node
-        Nhom : int
-            Number of higher order modes
-        """
-        self._index = index
-        self._Nf = Nf
-        self._Nhom = Nhom
-
     @property
     def name(self):
         return self.__name
@@ -85,22 +67,4 @@ class Node(object):
         """
         return self.__component()
 
-    @property
-    def index(self):
-        """
-        Returns model unique index of this node. The index states where in the
-        interferometer matrix this node appears.
-        """
-        return self._index
 
-    def findex(self, freq):
-        """
-        Returns model unique index for a given frequency at this node
-        """
-        return self._index * self._Nf + freq
-
-    def field(self, freq, hom=0):
-        """
-        Returns a unique index of a field at a particular frequency index at this node
-        """
-        return self._index * (self._Nf * self._Nhom) + freq * self._Nhom + hom

@@ -3,13 +3,16 @@ import weakref
 import warnings
 
 from copy import copy
-from .beamtrace import BeamTrace
-from .CMatrix import KLUMatrix
-from .components import Component, Space, FrequencyGenerator
-from .freeze import canFreeze, Freezable
-from .utilities import check_name
 from collections import OrderedDict
 
+from .beamtrace import BeamTrace
+from .CMatrix import KLUMatrix, SubMatrixView
+from .components import Connector, Space, FrequencyGenerator
+from .freeze import canFreeze, Freezable
+from .utilities import check_name
+from .element import ModelElement
+
+# Should inherit ModelElement
 @canFreeze
 class Frequency(object):
     def __init__(self, name, f=0, order=0, index=None):
@@ -44,13 +47,42 @@ class Simulation(object):
     
     Notes
     -----
-    Simulation objects cannot be copied, and should never need to be. They are
+    Simulation objects cannot be copied and should never need to be. They are
     generated and operate on a Model object in a particular built state. Copying
     or trying to save/pickle these objects is not possible.
     """
     
+    def __init__(self, model, name):
+        self.__model       = model
+        self.__name        = check_name(name)
+        self.__M           = None
+        
     @property
     def model(self): return self.__model
+    
+    @property
+    def nodes(self): return self.__nodes
+    
+    @property
+    def homs(self): return self.__HOMs
+    
+    @property
+    def frequencies(self): return self.__frequencies
+    
+    @property
+    def name(self): return self.__name
+    
+    @property
+    def M(self):
+        """
+        This returns a weak reference to the underlying Matrix object.
+        References to the Matrix should not be kept.
+        
+        Returns
+        -------
+        weakref : CMatrix
+        """
+        return weakref.ref(self.__M)
     
     @property
     def num_equations(self):
@@ -70,46 +102,159 @@ class Simulation(object):
             The number of equations describing the system.
         """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
+    
+    def nindex(self, node):
+        """
+        Returns simulation unique index of this node. The index states where in the
+        interferometer matrix this node appears.
         
-    def __init__(self, model, name):
-        self.__model = model
-        self.__name = check_name(name)
-        self._M  = KLUMatrix(name)  
-        self.__frequencies = model.frequencies
-        self.__HOMs = model.homs
-        self.__components = model.components
+        Parameters
+        ----------
+        node : finesse.component.Node
+            Node object to get the index of
+        """
+        return self.__node_info[node][0]
+
+    def findex(self, node, freq):
+        """
+        Returns simulation unique index for a given frequency at this node
         
-        Nf = len(self.__frequencies)
+        Parameters
+        ----------
+        node : finesse.component.Node
+            Node object to get the index of
+        freq : int
+            Frequency index
+        """
+        return self.nindex(node) * len(self.frequencies) + freq
+
+    def field(self, node, freq, hom=0):
+        """
+        Returns simulation unique index of a field at a particular frequency index at this node
+        
+        Parameters
+        ----------
+        node : finesse.component.Node
+            Node object to get the index of
+        freq : int
+            Frequency index
+        hom : int
+            HOM index
+        """
+        return self.nindex(node) * (len(self.frequencies) * len(self.homs)) + freq * len(self.homs) + hom
+         
+    def __getitem__(self, key):
+        """
+        Returns a dictionary of all the submatrices an element has requested for different connections
+        it needs. The key is:
+        
+            (element, connection_name, ifreq, ofreq)
+        
+        element : finesse.component.Connector
+            Is the object reference that created the requests
+        connection_name : str
+            String name given to the connection
+        ifreq : finesse.Frequency
+            Incoming frequency
+        ofreq : finesse.Frequency
+            Outgoing frequency
+        
+        Returns
+        -------
+        dict
+        """
+        return self.__submatrices[key]
+        
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in the simulation.
+        
+        This is where the matrix gets allocated and constructed. It will expect that the model
+        structure does not change after this until it has been exitted.
+        """
+        self.__M           = KLUMatrix(self.name)  
+        self.__frequencies = self.model.frequencies
+        self.__HOMs        = self.model.homs
+        self.__components  = self.model.components
+        self.__nodes       = self.model.network.nodes
+        
+        self.__submatrices = OrderedDict()
+        self.__node_info   = OrderedDict()
+        
+        Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
 
         assert(Nf > 0)
         assert(Nhom > 0)
 
-        for i, n in enumerate(self.model.network.nodes):
-            n._setup(i, Nf, Nhom)
+        for i, n in enumerate(self.nodes):
+            self.__node_info[n] = (i, Nf, Nhom)
 
             # Add in the diagonal elements of the matrix
             for freq in range(Nf):
-                self._M.add_diagonal_submatrix(n.findex(freq), n.findex(freq), u"I")
+                self.M().add_diagonal_submatrix(self.findex(n, freq), self.findex(n, freq), u"I")
+
+        _done = {}
+
+        # Loop over every edge in the network which represents a bunch of connections
+        # between frequencies and HOMs between two nodes
+        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
+            
+            if owner not in _done:
+                couples_f = isinstance(owner(), FrequencyGenerator)
+                
+                if hasattr(owner(), "_on_build"): owner()._on_build(self)
+                
+                # For each connection this element wants...
+                for name in owner()._registered_connections:
+                    for i, ifreq in enumerate(self.frequencies.values()):
+                        for j, ofreq in enumerate(self.frequencies.values()):
+                            # For each input and output frequency check if our element wants to
+                            # couple them at this 
+                            if couples_f and not owner()._couples_frequency(name, i, j):
+                                continue
+                            elif not couples_f and ifreq != ofreq:
+                                # If it doesn't couple frequencies and the frequencies are
+                                # different then ignore
+                                continue
+                                
+                            nio = owner()._registered_connections[name] # (input, output)
+
+                            # Get simulation unique indices for submatrix position
+                            idx = self.findex(nio[0], i)
+                            odx = self.findex(nio[1], j)
+                            
+                            key = (owner(), name, ifreq, ofreq)
+                            smname = "{}__{}__{}__{}".format(owner().name, name, ifreq.name, ofreq.name)
+                            
+                            # Then we get a view of the underlying matrix which
+                            # we set the values with. Store one for each frequency
+                            self.__submatrices[key] = SubMatrixView(self.M(), idx, odx, smname)
+                            
+                _done[owner] = True
+
+        self.M().construct(Nhom)
 
         _done = {}
 
         for owner in nx.get_edge_attributes(self.model.network, "owner").values():
             if owner not in _done:
-                owner()._init_build(self._M)
+                owner()._fill_matrix(self)
                 _done[owner] = True
 
-        self._M.construct(Nhom)
-
-        _done = {}
-
-        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
-            if owner not in _done:
-                owner()._fill_matrix(self._M)
-                _done[owner] = True
-
-        self._M.factor()
-    
+        self.M().factor()
+        
+        return self
+        
+    def __exit__(self, type_, value, traceback):
+        self.__M           = None
+        self.__frequencies = None
+        self.__HOMs        = None
+        self.__components  = None
+        self.__nodes       = None
+        self.__submatrices = None
+        self.__node_info   = None
+        
     def print_matrix(self):
         self._M.print_matrix()
 
@@ -117,19 +262,16 @@ class Simulation(object):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
-        self._M.clear_rhs()
+        self.M().clear_rhs()
         done = set()
         
         for comp in self.__components:
             if hasattr(comp, "_fill_rhs"):
-                comp._fill_rhs(self._M)
+                comp._fill_rhs(self)
 
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
-        self.out = -1 * self._M.solve()
-    
-    def destroy(self):
-        pass
+        self.out = -1 * self.M().solve()
     
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")
@@ -203,7 +345,7 @@ class Model(object):
 
         Parameters
         ----------
-        obj : finesse.components.Frequency, finesse.components.Component
+        obj : finesse.components.Frequency, finesse.element.ModelElement
             The object to remove from the model.
 
         Raises
@@ -212,25 +354,25 @@ class Model(object):
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
-        if isinstance(obj, Component):
+        if isinstance(obj, ModelElement):
             if self.is_built:
                 raise Exception("Matrix has been built")
 
             if obj.name not in self.__components:
                 raise Exception(
-                    "Component with name {} not in this model".format(obj.name)
+                    "Element with name {} not in this model".format(obj.name)
                 )
 
             del (self.__components[obj])
 
 
     def add(self, obj):
-        """Adds an object to the model - this can be a
-        `finesse.components.Component` sub-class instance.
+        """Adds an element to the model - this can be a
+        `finesse.element.ModelElement` sub-class instance.
 
         Parameters
         ----------
-        obj : finesse.components.Frequency, finesse.components.Component
+        obj : finesse.element.ModelElement
             The object to add to the model.
 
         Raises
@@ -239,26 +381,52 @@ class Model(object):
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if isinstance(obj, Component):
+        if isinstance(obj, Space):
             if self.is_built:
                 raise Exception("Matrix has been built")
 
             if obj._model == self:
                 raise Exception(
-                    "Component {} already thinks it is attached to this model".format(
+                    "{} already thinks it is attached to this model".format(
+                        obj.name
+                    )
+                )
+
+            # Tell component to associate itself with this model
+            obj._set_model(self)
+
+            for _ in obj._registered_connections:
+                From, To = obj._registered_connections[_]
+                self.__add_connection(_, From, To, obj)
+
+            self.__spaces._unfreeze()
+
+            if hasattr(self, obj.name):
+                raise Exception("Space name {} already added".format(obj.name))
+
+            setattr(self.__spaces, obj.name, obj)
+            self.__spaces._freeze()
+            
+        elif isinstance(obj, ModelElement):
+            if self.is_built:
+                raise Exception("Matrix has been built")
+
+            if obj._model == self:
+                raise Exception(
+                    "Element {} already thinks it is attached to this model".format(
                         obj.name
                     )
                 )
 
             if obj.name in self.__components:
                 raise Exception(
-                    "Component with name {} already added to this model".format(
+                    "Element with name {} already added to this model".format(
                         obj.name
                     )
                 )
 
             for _ in obj._registered_nodes.values():
-                self.__add_node(_)
+                self.__add_node(_, obj)
 
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
@@ -286,41 +454,15 @@ class Model(object):
 
             self._freeze()
 
-        elif isinstance(obj, Space):
-            if self.is_built:
-                raise Exception("Matrix has been built")
-
-            if obj._model == self:
-                raise Exception(
-                    "Component {} already thinks it is attached to this model".format(
-                        obj.name
-                    )
-                )
-
-            # Tell component to associate itself with this model
-            obj._set_model(self)
-
-            for _ in obj._registered_connections:
-                From, To = obj._registered_connections[_]
-                self.__add_connection(_, From, To, obj)
-
-            self.__spaces._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Space name {} already added".format(obj.name))
-
-            setattr(self.__spaces, obj.name, obj)
-            self.__spaces._freeze()
-
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
-    def __add_node(self, node):
+    def __add_node(self, node, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
         if not self.network.has_node(node):
-            self.network.add_node(node)
+            self.network.add_node(node, owner=weakref.ref(owner))
         else:
             raise Exception("Node {} already added".format(node))
 
@@ -395,19 +537,23 @@ class Model(object):
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
-        Connects two components via their nodes using the specified ports. This
+        Connects two elements via their nodes using the specified ports. This
         method adds a ``finesse.components.Space`` instance with the specified
-        properties between the two components.
+        properties between the two.
+        
+        The element should inherit from the Connector class so that it 
+        specifies the necessary interface for requesting and getting
+        information about its nodes.
 
         Parameters
         ----------
-        compA : finesse.components.Component
+        compA : finesse.components.Connector
             First component to connect (source).
 
         portA : int
             Index of `compA` port to connect from.
 
-        compB : finesse.components.Component
+        compB : finesse.components.Connector
             Second component to connect (target).
 
         portB : int
@@ -435,7 +581,7 @@ class Model(object):
 
         for comp, port in [(compA, portA), (compB, portB)]:
             if comp not in self.__components:
-                raise Exception("Component {} is not in this model".format(comp))
+                raise Exception("{} is not in this model".format(comp))
 
             if comp.is_connected(port):
                 raise Exception("Port {} is already connected at {}".format(port, comp))

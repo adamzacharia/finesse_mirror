@@ -25,14 +25,14 @@ if __doc__:
 
     from finesse.beamtrace import BeamTrace
     from finesse.utilities import check_name
-    from finesse.components import Node, Connector, Component
+    from finesse.components import Node, Connector
     
     toc = (
         ('Beam Tracing', (
             BeamTrace,
         )),
         ('Components', (
-            Node, Connector, Component,
+            Node, Connector,
         )),
         ('Models', (
             Model,

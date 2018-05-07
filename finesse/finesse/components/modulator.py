@@ -1,10 +1,10 @@
-from .general import Component, FrequencyGenerator
+from .general import Connector, FrequencyGenerator
 from finesse.CMatrix import SubMatrixView
 from scipy.special import j0, jn
 
 import numpy as np
 
-class Modulator(Component, FrequencyGenerator):
+class Modulator(Connector, FrequencyGenerator):
     def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
         super().__init__(name)
 
