@@ -12,7 +12,7 @@ from finesse.utilities import check_name
 
 
 
-class FrequencyGenerator(ABC):
+class FrequencyGenerator(object):
     """
     Components that generate optical frequencies should inherit this.
     It will allow the model to query the component to ask what frequencies
