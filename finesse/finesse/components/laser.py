@@ -30,10 +30,11 @@ class Laser(Connector, FrequencyGenerator):
     @f.setter
     def f(self, value): self.__f.f = value
 
-    def _fill_rhs(self, sim):
-        f = self.getf(self.name + "_carrier")
+    def _on_build(self, sim):
+        self.__f = self.getf(self.name + "_carrier")
 
+    def _fill_rhs(self, sim):
         Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
 
         for i, hom in enumerate(sim.homs):
-            sim.M().set_rhs(sim.field(self.nodes.n1o, 0, i), Ein)
+            sim.M().set_rhs(sim.field(self.nodes.n1o, self.__f.index, i), Ein)

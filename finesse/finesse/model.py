@@ -56,7 +56,7 @@ class Simulation(object):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
-        self.__to_update   = OrderedDict()
+        self._to_update    = []
         
     @property
     def model(self): return self.__model
@@ -170,18 +170,16 @@ class Simulation(object):
         """
         """
         if fill_all:
-            todo = set(nx.get_edge_attributes(self.model.network, "owner").values())
+            todo = self.__edges
         else:
-            todo = self.__to_update
-            
+            todo = self._to_update
+        
         for owner in todo:
-            owner()._fill_matrix(self)
+            owner._fill_matrix(self)
             
     def fill_rhs(self):
-        for comp in self.__components:
-            if hasattr(comp, "_fill_rhs"):
-                comp._fill_rhs(self)
-                
+        for fn in self.__fill_rhs:
+            fn(self)
                 
     def __enter__(self):
         """
@@ -214,36 +212,50 @@ class Simulation(object):
 
         _done = {}
 
+        # Store all the edges we'll need to loop over and call fill on
+        self.__edges = []
+        # use set for unique edges
+        for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
+            self.__edges.append(el())
+        
+        # Store all the elements that might fill the RHS
+        self.__fill_rhs = []
+        
+        for el in self.__components:
+            if hasattr(el, "_fill_rhs"):
+                self.__fill_rhs.append(el._fill_rhs)
+                
+            if hasattr(el, "_on_build"):
+                el._on_build(self)
+        
         # Loop over every edge in the network which represents a bunch of connections
         # between frequencies and HOMs between two nodes
-        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
+        for owner in self.__edges:
             
             if owner not in _done:
-                couples_f = isinstance(owner(), FrequencyGenerator)
-                
-                if hasattr(owner(), "_on_build"): owner()._on_build(self)
+                couples_f = isinstance(owner, FrequencyGenerator)
                 
                 # For each connection this element wants...
-                for name in owner()._registered_connections:
+                for name in owner._registered_connections:
                     for i, ifreq in enumerate(self.frequencies.values()):
                         for j, ofreq in enumerate(self.frequencies.values()):
                             # For each input and output frequency check if our element wants to
                             # couple them at this 
-                            if couples_f and not owner()._couples_frequency(name, i, j):
+                            if couples_f and not owner._couples_frequency(name, i, j):
                                 continue
                             elif not couples_f and ifreq != ofreq:
                                 # If it doesn't couple frequencies and the frequencies are
                                 # different then ignore
                                 continue
                                 
-                            nio = owner()._registered_connections[name] # (input, output)
+                            nio = owner._registered_connections[name] # (input, output)
 
                             # Get simulation unique indices for submatrix position
                             idx = self.findex(nio[0], i)
                             odx = self.findex(nio[1], j)
                             
-                            key = (owner(), name, ifreq, ofreq)
-                            smname = "{}__{}__{}__{}".format(owner().name, name, ifreq.name, ofreq.name)
+                            key = (owner, name, ifreq, ofreq)
+                            smname = "{}__{}__{}__{}".format(owner.name, name, ifreq.name, ofreq.name)
                             
                             # Then we get a view of the underlying matrix which
                             # we set the values with. Store one for each frequency

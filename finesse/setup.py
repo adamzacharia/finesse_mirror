@@ -12,7 +12,7 @@ ext_modules=[
                             np.get_include()],
               library_dirs=['./finesse/SuiteSparse/lib/'],
               extra_compile_args=[
-                                  '-Wno-#warnings' # Stops numpy version warning, cython uses an older API on purpose
+                                  '-Wno-#warnings,-O3' # Stops numpy version warning, cython uses an older API on purpose
                                  ],
               extra_link_args=['-Wl,-rpath,./finesse/SuiteSparse/lib/'], # uncomment if ImportError invoked when executing run.py
               language="c",

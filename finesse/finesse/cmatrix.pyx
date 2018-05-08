@@ -323,10 +323,10 @@ cdef class SubMatrixView:
     def __getitem__(self, key):
         return self.A[key]
 
-    def __setitem__(self, key, np.ndarray[np.complex128_t, ndim=2, mode="c"] value):
+    def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=2, mode="c"] value):
         if key == slice(None,None,None):
             # replace all elements
-            self.A[key] = value
+            self.A[:] = value
         else:
             print(key, value)
             raise NotImplemented()

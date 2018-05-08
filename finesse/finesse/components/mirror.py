@@ -41,10 +41,10 @@ class Mirror(Connector):
     def phi(self, value): self.__phi = value
     
     def _on_build(self, sim):
-        self.K11 = np.eye(len(sim.homs))
-        self.K12 = np.eye(len(sim.homs))
-        self.K21 = np.eye(len(sim.homs))
-        self.K22 = np.eye(len(sim.homs))
+        self.K11 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
         rad_phi = np.deg2rad(self.phi)

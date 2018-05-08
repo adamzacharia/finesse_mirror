@@ -35,7 +35,7 @@ carrier, _ = ifo.build()
 
 with carrier:    
     # Solve the carrier fields
-    carrier.solve()
+    carrier.run()
     
     out = carrier.out/np.sqrt(2)
     
