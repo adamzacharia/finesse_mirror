@@ -56,6 +56,7 @@ class Simulation(object):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
+        self.__to_update   = OrderedDict()
         
     @property
     def model(self): return self.__model
@@ -71,7 +72,7 @@ class Simulation(object):
     
     @property
     def name(self): return self.__name
-    
+
     @property
     def M(self):
         """
@@ -164,7 +165,24 @@ class Simulation(object):
         dict
         """
         return self.__submatrices[key]
-        
+    
+    def fill(self, fill_all=True):
+        """
+        """
+        if fill_all:
+            todo = set(nx.get_edge_attributes(self.model.network, "owner").values())
+        else:
+            todo = self.__to_update
+            
+        for owner in todo:
+            owner()._fill_matrix(self)
+            
+    def fill_rhs(self):
+        for comp in self.__components:
+            if hasattr(comp, "_fill_rhs"):
+                comp._fill_rhs(self)
+                
+                
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in the simulation.
@@ -235,12 +253,7 @@ class Simulation(object):
 
         self.M().construct(Nhom)
 
-        _done = {}
-
-        for owner in nx.get_edge_attributes(self.model.network, "owner").values():
-            if owner not in _done:
-                owner()._fill_matrix(self)
-                _done[owner] = True
+        self.fill(fill_all=True)
 
         self.M().factor()
         
@@ -256,23 +269,44 @@ class Simulation(object):
         self.__node_info   = None
         
     def print_matrix(self):
-        self._M.print_matrix()
+        self.__M.print_matrix()
 
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
-
-        self.M().clear_rhs()
-        done = set()
         
-        for comp in self.__components:
-            if hasattr(comp, "_fill_rhs"):
-                comp._fill_rhs(self)
-
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
-        self.out = -1 * self.M().solve()
-    
+        self.out = self.M().solve()
+        
+    def run(self):
+        """
+        Takes the following steps to compute an output:
+         * Clears the RHS vector
+         * Fills the matrix
+         * Fills the RHS vector
+         * Solves
+        
+        Result is saved in Simulation.out property.
+        
+        Returns
+        -------
+        np.array : length num_equations
+            Returns the solved RHS vector
+        """
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+        
+        self.M().clear_rhs()
+        
+        self.fill(fill_all=True)
+        self.fill_rhs()
+        self.M().refactor()
+        
+        self.out = self.M().solve()
+        
+        return self.out
+        
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")
         

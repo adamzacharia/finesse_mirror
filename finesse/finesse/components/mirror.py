@@ -47,10 +47,12 @@ class Mirror(Connector):
         self.K22 = np.eye(len(sim.homs))
 
     def _fill_matrix(self, sim):
+        rad_phi = np.deg2rad(self.phi)
+        
         for freq in sim.frequencies.values():
             # Is this using lots of memory reallocation when
             # multiplying numpy matrix then passing to function
-            tuning  = np.exp( 1j * self.phi)
+            tuning  = np.exp( 2j * rad_phi)
             ctuning = tuning.conj()
             
             sim[(self,'a11',freq,freq)][:] = (self.__r * tuning)  * self.K11

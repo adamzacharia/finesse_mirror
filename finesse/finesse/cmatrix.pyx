@@ -52,7 +52,16 @@ cdef extern from "klu.h":
                                       int64_t *row_idx,
                                       double *values,
                                       klu_l_symbolic *Symbolic,
-                                      klu_l_common* Common)
+                                      klu_l_common *Common)
+
+
+    cdef void        klu_zl_refactor(int64_t *col_ptr,
+                                     int64_t *row_idx,
+                                     double *values,
+                                     klu_l_symbolic *Symbolic,
+                                     klu_l_numeric *Numeric,
+                                     klu_l_common *Common)
+
 
     cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common);
 
@@ -273,11 +282,18 @@ cdef class CCSMatrix:
                 ccol += 1
 
             print("    ({}, {}) = {}".format(ccol, self.row_idx[i], self.values[i]))
+            
+    def print_rhs(self):
+        print("")
+        print("Vector {}: neqs={}".format(self.name, self.__nnz, self.num_eqs))
+        print("    (row) = value")
+        
+        for i in range(self.num_eqs):
+            print("    ({}) = {}".format(i, self.rhs_view[i]))
 
 
     def clear_rhs(self):
         self.rhs_view[:] = 0
-
 
 
 cdef class SubMatrixView:
@@ -391,14 +407,27 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Common.status != KLU_OK:
             raise Exception("Sort failed. STATUS={}".format(self.Common.status))
 
+    def refactor(self):
+        klu_zl_refactor(self.col_ptr,
+                        self.row_idx,
+                         <double*>self.values, 
+                         self.Symbolic,
+                         self.Numeric,
+                         &(self.Common))
+                         
+        if self.Common.status != KLU_OK:
+            raise Exception("An error occurred in KLU during refactor: STATUS={}".format(self.Common.status))
+
+                            
+
     cpdef solve(self, int transpose=False, conjugate=False):
         if transpose:
             klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, conjugate, &self.Common);
         else:
-            klu_zl_solve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
+            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
 
         rtn = self.rhs_view.copy()
         rtn.flags.writeable = False
-
+        
         return rtn
 
