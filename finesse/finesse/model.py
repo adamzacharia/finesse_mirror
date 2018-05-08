@@ -313,7 +313,11 @@ class Simulation(object):
         self.fill_rhs()
         self.M().refactor()
         
-        self.out = self.M().solve()
+        # -1 here because we compute the negative of the interferometer matrix.
+        # Why? Because the -1 sign only gets applied once along the diagonal rather
+        # than for every non-diagonal element. Which means equations are written
+        # as they are in math.
+        self.out = -1*self.M().solve()
         
         return self.out
         
