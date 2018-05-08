@@ -5,3 +5,6 @@ default:
 clean:
 	cd ./finesse/SuiteSparse; make clean
 	rm ./finesse/*.so
+
+lint:
+	pylint --rcfile=.pylintrc ./finesse/
