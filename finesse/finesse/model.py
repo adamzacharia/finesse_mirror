@@ -252,9 +252,7 @@ class Simulation(object):
                 _done[owner] = True
 
         self.M().construct(Nhom)
-
-        self.fill(fill_all=True)
-
+        
         self.M().factor()
         
         return self
