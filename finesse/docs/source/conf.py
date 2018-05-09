@@ -15,14 +15,11 @@
 import datetime
 import os
 import sys
-#sys.path.insert(0, os.path.abspath('.'))
 sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
 
 # -- Project information -----------------------------------------------------
 
 project = 'Finesse 3.0'
-#copyright = '2018, Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
-#author = 'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson'
 authors = ['Andreas Freise', 'Daniel Brown', 'Philip Jones', 'Samuel Rowlinson']
 copyright = u'{}, {}'.format(datetime.datetime.now().year, ', '.join(authors))
 
@@ -212,6 +209,13 @@ intersphinx_mapping = {'https://docs.python.org/': None}
 todo_include_todos = True
 
 # -- Options for numpydoc extension ------------------------------------------
+
+try:
+    import numpydoc
+    print("Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__))
+except ImportError:
+    print("Error: documentation build failed, numpydoc package not found. Install numpydoc\
+    to build successfully.")
 
 # whether to show all members of a class in the Methods and Attributes sections
 # automatically

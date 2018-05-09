@@ -74,7 +74,7 @@ class Space(Connector):
     def nr(self): return self.__nr
     @nr.setter
     def nr(self, value): self.__nr = value
-    def ABCD(self, from_node, to_node, direction='x'):
+    def ABCD(self, from_port, to_port, direction='x'):
         r"""Computes and returns the ABCD matrix of this space component. This is
         given by,
 
@@ -89,11 +89,11 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_node : finesse.components.Node
-            Node to compute ABCD matrix from.
+        from_port : int
+            Port number, uses the input node at this port.
 
-        to_node : finesse.components.Node
-            Node to compute ABCD matrix to.
+        to_port : int
+            Port number, uses the output node at this port.
 
         direction : str
             Direction of ABCD matrix computation.
@@ -102,7 +102,19 @@ class Space(Connector):
         -------
         The ABCD matrix (``np.matrix``) for this space object.
         """
-        return np.matrix([[1.0, self.L/self.nr], [0.0, 1.0]])
+        if from_port == to_port:
+            return np.matrix(
+                [
+                    [1.0, 0.0],
+                    [0.0, 1.0]
+                ]
+            )
+        return np.matrix(
+            [
+                [1.0, self.L/self.nr],
+                [0.0, 1.0]
+            ]
+        )
 
 
     def _fill_matrix(self, sim):

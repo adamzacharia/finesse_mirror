@@ -4,8 +4,6 @@ from finesse import ModelElement
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
-
-
 class Nodes(Freezable):
     """
     This contains the nodes at a component.
@@ -28,8 +26,6 @@ class Nodes(Freezable):
     def values(self):
         return self.__nodes.values()
 
-
-
 class Node(object):
     def __init__(self, component, name, is_input):
         """
@@ -40,7 +36,7 @@ class Node(object):
         name : str
             Name of this node
         is_input : bool
-            True if the field at this node is going into the component 
+            True if the field at this node is going into the component
         """
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
@@ -66,5 +62,3 @@ class Node(object):
         Returns component this node belongs to
         """
         return self.__component()
-
-
