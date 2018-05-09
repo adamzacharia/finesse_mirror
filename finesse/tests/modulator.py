@@ -1,6 +1,7 @@
 import numpy as np
+import pykat
 from finesse.components import Laser, Mirror, Modulator
-from finesse.model import Model, Frequency
+from finesse.model import Model
 
 ifo = Model()
 
@@ -20,17 +21,18 @@ ifo.connect(l1, 1, mod, 1)
 ifo.connect(mod, 2, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
-ifo.build()
+carrier, _ = ifo.build()
 
 print("Frequencies present:")
 for name, freq in ifo.frequencies.items():
     print("{}: {}Hz, order {}".format(name, freq.f, freq.order))
 
-out = ifo.step() / np.sqrt(2)
+with carrier:
+    carrier.run()
+    out = carrier.out / np.sqrt(2)
+
 print("\nCMatrix carriers:")
 print(out[::5])
-
-import pykat
 
 kat = pykat.finesse.kat()
 kat.verbose = False
@@ -54,10 +56,10 @@ ads = []
 for node, reverse in ad_nodes:
     for name, freq in ifo.frequencies.items():
         kat.parse("""
-                ad ad{node}_{name} {freq} n{node}
-                ad ad{node}_{name}* {freq} n{node}*
-            """.format(node=node, freq=freq.f, name=name)
-        )
+                    ad ad{node}_{name} {freq} n{node}
+                    ad ad{node}_{name}* {freq} n{node}*
+                  """.format(node=node, freq=freq.f, name=name)
+                  )
         if reverse:
             ads.append("ad{node}_{name}".format(node=node, name=name))
         else:
@@ -69,7 +71,7 @@ for node, reverse in ad_nodes:
             ads.append("ad{node}_{name}".format(node=node, name=name))
 
 kat_out = kat.run()
-kat_out = kat_out[ads][:,0]
+kat_out = kat_out[ads][:, 0]
 print("\nFinesse carriers:")
 print(kat_out[::5])
 

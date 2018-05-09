@@ -241,7 +241,7 @@ class Simulation(object):
                         for j, ofreq in enumerate(self.frequencies.values()):
                             # For each input and output frequency check if our element wants to
                             # couple them at this 
-                            if couples_f and not owner._couples_frequency(name, i, j):
+                            if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
                                 continue
                             elif not couples_f and ifreq != ofreq:
                                 # If it doesn't couple frequencies and the frequencies are
