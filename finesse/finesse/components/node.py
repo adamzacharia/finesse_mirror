@@ -64,6 +64,19 @@ class Node(object):
         return self.__component()
 
     def attached_space(self, model):
+        """Obtains a reference to the Space object attached to this
+        node.
+
+        Parameters
+        ----------
+        model : finesse.model.Model
+            Model object that this space has been created in.
+        
+        Returns
+        -------
+        finesse.components.space.Space
+            A reference to the Space object attached to this node.
+        """
         if self.__is_input: edges = model.network.in_edges(self)
         else: edges = model.network.out_edges(self)
         # TODO: find neater implementation - cannot just index edges

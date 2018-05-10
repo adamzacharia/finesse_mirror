@@ -94,7 +94,7 @@ class Mirror(Connector):
     def Rc(self, value):
         self.__rc = value
 
-    def ABCD(self, from_node, to_node, model, direction='x'):
+    def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
         this is given by,
 
@@ -136,11 +136,17 @@ class Mirror(Connector):
         -------
         np.matrix
             The ABCD matrix for the mirror.
+
+        Raises
+        ------
+        Exception
+            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
         if (from_node.name == '1i' and to_node.name == '1o' or
                 from_node.name == '2i' and to_node.name == '2o'): # reflection
-            nr = from_node.attached_space(model).nr
+            nr = from_node.attached_space(self._model).nr
             return np.matrix(
                 [
                     [1.0, 0.0],
@@ -148,8 +154,8 @@ class Mirror(Connector):
                 ]
             )
         # transmission
-        nr1 = from_node.attached_space(model).nr
-        nr2 = to_node.attached_space(model).nr
+        nr1 = from_node.attached_space(self._model).nr
+        nr2 = to_node.attached_space(self._model).nr
         return np.matrix(
             [
                 [1.0, 0.0],

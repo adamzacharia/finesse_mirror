@@ -72,7 +72,7 @@ class Space(Connector):
     def nr(self): return self.__nr
     @nr.setter
     def nr(self, value): self.__nr = value
-    def ABCD(self, from_node, to_node, model, direction='x'):
+    def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space component. This is
         given by,
 
@@ -93,16 +93,21 @@ class Space(Connector):
         to_node : finesse.components.node.Node
             Node to trace to.
 
-        model : finesse.model.Model
-            Reference to the model the space has been added to.
-
-        direction : str
-            Direction of ABCD matrix computation.
+        direction : str, optional
+            Direction of ABCD matrix computation, default is 'x'. Note the
+            ABCD matrix returned is dimension-independent for a space, thus
+            this method will return the same result for both 'x' and 'y'.
 
         Returns
         -------
         np.matrix
             The ABCD matrix for this space object.
+
+        Raises
+        ------
+        Exception
+            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
         return np.matrix(

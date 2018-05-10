@@ -358,3 +358,45 @@ class Connector(ModelElement):
         if not from_node.is_input and not to_node.is_input:
             raise Exception(("Cannot compute ABCD matrix when from_node "
                              "and to_node are both output nodes."))
+        # TODO: need to either correct Node.attached_space or add check here
+        # to prevent case of, e.g., from_node = 2o, to_node = 1i which returns
+        # the same as from_node = 2i, to_node = 1o but makes no physical sense
+
+    def ABCD(self, from_node, to_node, direction='x'):
+        """ABCD matrix computation for a generic component, simply returns
+        a 2x2 identity matrix.
+
+        This is a convenience function which prevents needing to implement an
+        identical method for a component which doesn't modify the beam parameter.
+
+        Parameters
+        ----------
+        from_node : finesse.components.node.Node
+            Node to trace from.
+
+        to_node : finesse.components.node.Node
+            Node to trace to.
+
+        direction : str
+            Direction of ABCD matrix computation, default is 'x'. Note the
+            ABCD matrix returned is dimension-independent in the generic case,
+            thus this method will return the same result for both 'x' and 'y'.
+
+        Returns
+        -------
+        np.matrix
+            The 2x2 identity matrix.
+
+        Raises
+        ------
+        Exception
+            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            or if `from_node` and `to_node` are both inputs or both outputs.
+        """
+        self._ABCD_prechecks(from_node, to_node)
+        return np.matrix(
+            [
+                [1.0, 0.0],
+                [0.0, 1.0]
+            ]
+        )
