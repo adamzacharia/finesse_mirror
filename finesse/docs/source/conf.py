@@ -228,3 +228,9 @@ numpydoc_show_class_members = False
 # attributes. If a table of contents is made, Sphinx expects each entry to have
 # a separate page
 numpdoc_class_members_toctree = False
+
+# until version 0.8, parameter definitions were shown as blockquotes, rather than in a definition
+# list. If your styling requires blockquotes, switch this config option to True. This option will
+# be removed in version 0.10 - NEED TO FIND ALTERNATIVE, SETTING THIS TO FALSE FORMATS PARAMETER
+# DEFINITIONS WITH TYPES IN AN UGLY WAY
+numpydoc_use_blockquotes = True

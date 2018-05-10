@@ -1,7 +1,25 @@
-import numpy as np
 from .general import Connector
+import numpy as np
 
 class Mirror(Connector):
+    """
+    A class representing a mirror optical component with associated
+    properties such as reflectivity, tuning and radius of curvature.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly create `Mirror` instance.
+
+    R : float, optional
+        Reflectivity of the mirror, default is 0.5.
+
+    T : float, optional
+        Transmittance of the mirror, default is 0.5.
+
+    phi : float, optional
+        Tuning of the mirror (in degrees), default is 0.0.
+    """
     def __init__(self, name, R=0.5, T=0.5, phi=0):
         super().__init__(name)
 
@@ -104,12 +122,15 @@ class Mirror(Connector):
         ----------
         from_node : finesse.components.node.Node
             Node to trace from.
+
         to_node : finesse.components.node.Node
             Node to trace to.
+
         model : finesse.components.model.Model
             Reference to model the mirror has been added to.
-        direction : str
-            Direction of ABCD matrix computation.
+
+        direction : str, optional
+            Direction of ABCD matrix computation, default is 'x'.
 
         Returns
         -------

@@ -28,13 +28,13 @@ class Space(Connector):
     name : str
         Name of newly created ``finesse.components.Space`` instance.
 
-    L : float
-        Length of newly created ``finesse.components.Space`` instance.
+    L : float, optional
+        Length of newly created ``finesse.components.Space`` instance, default is 0.0.
 
-    nr : float
-        Index of refraction of newly created ``finesse.components.Space`` instance.
+    nr : float, optional
+        Index of refraction of newly created ``finesse.components.Space`` instance,
+        default is 1.
     """
-    
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
