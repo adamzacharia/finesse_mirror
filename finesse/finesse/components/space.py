@@ -77,10 +77,10 @@ class Space(Connector):
         given by,
 
         .. math::
-            M_{s} = \begin{pmatrix}
-                        1 & \frac{L}{n_r} \\
-                        0 & 1
-                    \end{pmatrix},
+            M = \begin{pmatrix}
+                    1 & \frac{L}{n_r} \\
+                    0 & 1
+                \end{pmatrix},
 
         where :math:`L` is the length of the space and :math:`n_r` is the index
         of refraction.
@@ -104,8 +104,7 @@ class Space(Connector):
         np.matrix
             The ABCD matrix for this space object.
         """
-        super().ABCD(from_node, to_node)
-        # TODO: add check preventing ABCD computation for "reflection" at a space
+        self._ABCD_prechecks(from_node, to_node)
         return np.matrix(
             [
                 [1.0, self.L/self.nr],

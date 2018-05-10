@@ -137,7 +137,7 @@ class Mirror(Connector):
         np.matrix
             The ABCD matrix for the mirror.
         """
-        super().ABCD(from_node, to_node)
+        self._ABCD_prechecks(from_node, to_node)
         if (from_node.name == '1i' and to_node.name == '1o' or
                 from_node.name == '2i' and to_node.name == '2o'): # reflection
             nr = from_node.attached_space(model).nr

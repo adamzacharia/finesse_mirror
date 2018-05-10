@@ -320,7 +320,7 @@ class Connector(ModelElement):
 
         self.__connections[name] = (self.node(from_node), self.node(to_node))
 
-    def ABCD(self, from_node, to_node):
+    def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
         before allowing an ABCD matrix computation to proceed.
 
@@ -344,19 +344,17 @@ class Connector(ModelElement):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         # TODO: replace Exception with more specifc, suitable error type
-        # FIXME: first two checks may not be best idea, what if from_node is
-        # output from component connected to the mirror and to_node is input
-        # to component connected to the mirror? or should we treat this separately
-        # within the beam tracing functions/module itself?
         if from_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with mirror {}".format(
+            raise Exception("Node {} is not associated with component {}".format(
                 from_node, self
-            )) 
+            ))
         if to_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with mirror {}".format(
+            raise Exception("Node {} is not associated with component {}".format(
                 to_node, self
             ))
         if from_node.is_input and to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
+            raise Exception(("Cannot compute ABCD matrix when from_node "
+                             "and to_node are both input nodes."))
         if not from_node.is_input and not to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
+            raise Exception(("Cannot compute ABCD matrix when from_node "
+                             "and to_node are both output nodes."))
