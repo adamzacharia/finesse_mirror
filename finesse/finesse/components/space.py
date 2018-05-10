@@ -74,7 +74,7 @@ class Space(Connector):
     def nr(self): return self.__nr
     @nr.setter
     def nr(self, value): self.__nr = value
-    def ABCD(self, from_port, to_port, direction='x'):
+    def ABCD(self, from_node, to_node, model, direction='x'):
         r"""Computes and returns the ABCD matrix of this space component. This is
         given by,
 
@@ -89,33 +89,42 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_port : int
-            Port number, uses the input node at this port.
-
-        to_port : int
-            Port number, uses the output node at this port.
-
+        from_node : finesse.components.node.Node
+            Node to trace from.
+        to_node : finesse.components.node.Node
+            Node to trace to.
+        model : finesse.model.Model
+            Reference to the model the space has been added to.
         direction : str
             Direction of ABCD matrix computation.
 
         Returns
         -------
-        The ABCD matrix (``np.matrix``) for this space object.
+        The ABCD matrix (``np.matrix`` object) for this space object.
         """
-        if from_port == to_port:
-            return np.matrix(
-                [
-                    [1.0, 0.0],
-                    [0.0, 1.0]
-                ]
-            )
+        # TODO: move common checks below into, e.g., a super().ABCD()
+        # function for Connector as they will be reused for (probably)
+        # all optical components
+        print(self.nodes.values())
+        if from_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with space {}".format(
+                from_node, self
+            )) 
+        if to_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with space {}".format(
+                to_node, self
+            ))
+        if from_node.is_input and to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
+        if not from_node.is_input and not to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
+        # TODO: add check preventing ABCD computation for "reflection" at a space
         return np.matrix(
             [
                 [1.0, self.L/self.nr],
                 [0.0, 1.0]
             ]
         )
-
 
     def _fill_matrix(self, sim):
         I = np.eye(len(sim.homs), dtype=np.complex128)

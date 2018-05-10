@@ -106,6 +106,8 @@ class Mirror(Connector):
             Node to trace from.
         to_node : finesse.components.node.Node
             Node to trace to.
+        model : finesse.components.model.Model
+            Reference to model the mirror has been added to.
         direction : str
             Direction of ABCD matrix computation.
 
