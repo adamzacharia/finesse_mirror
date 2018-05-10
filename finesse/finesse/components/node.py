@@ -62,3 +62,12 @@ class Node(object):
         Returns component this node belongs to
         """
         return self.__component()
+
+    def attached_space(self, model):
+        if self.__is_input: edges = model.network.in_edges(self)
+        else: edges = model.network.out_edges(self)
+        # TODO: find neater implementation - cannot just index edges
+        # as it is a EdgeDataView type object
+        for edge in edges:
+            edge_data = model.network.get_edge_data(*edge)
+        return edge_data['owner']()

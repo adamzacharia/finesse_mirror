@@ -195,7 +195,6 @@ epub_copyright = copyright
 # A list of files that should not be packed into the epub file.
 epub_exclude_files = ['search.html']
 
-
 # -- Extension configuration -------------------------------------------------
 
 # -- Options for intersphinx extension ---------------------------------------
@@ -212,7 +211,11 @@ todo_include_todos = True
 
 try:
     import numpydoc
-    print("Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__))
+    try:
+        print("Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__))
+    except AttributeError: # numpydoc.__version__ not defined in some old versions for some reason
+        print("Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
+        is outdated, please upgrade your numpydoc package.")
 except ImportError:
     print("Error: documentation build failed, numpydoc package not found. Install numpydoc\
     to build successfully.")

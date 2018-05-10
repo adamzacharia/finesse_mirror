@@ -76,7 +76,7 @@ class Mirror(Connector):
     def Rc(self, value):
         self.__rc = value
 
-    def ABCD(self, from_port, to_port, direction='x'):
+    def ABCD(self, from_node, to_node, model, direction='x'):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission,
         i.e. when ``from_port != to_port``, this is given by,
 
@@ -84,7 +84,7 @@ class Mirror(Connector):
             M_{t} = \begin{pmatrix}
                         1 & 0 \\
                         \frac{n_2 - n_1}{R_c} & 1
-                \end{pmatrix},
+                    \end{pmatrix},
 
         where :math:`n_2` and :math:`n_1` are the indices of refraction of the spaces
         connected to the mirror and :math:`R_c` is the radius of curvature of the mirror.
@@ -102,10 +102,10 @@ class Mirror(Connector):
 
         Parameters
         ----------
-        from_port : int
-            Port number, uses the input node at this port.
-        to_port : int
-            Port number, uses the output node at this port.
+        from_node : finesse.components.node.Node
+            Node to trace from.
+        to_node : finesse.components.node.Node
+            Node to trace to.
         direction : str
             Direction of ABCD matrix computation.
 
@@ -113,34 +113,41 @@ class Mirror(Connector):
         -------
         The ABCD matrix (``np.matrix`` object) for the mirror.
         """
-        raise NotImplementedError
-        #if from_port == to_port:
-        #    if from_port == 1:
-        #        nr = self.node('1i').component.nr
-        #    elif from_port == 2:
-        #        nr = self.node('2i').component.nr
-        #    else:
-        #        raise ValueError("Port number out of range.")
-        #    return np.matrix(
-        #        [
-        #            [1.0, 0.0],
-        #            [0.0 if not hasattr(self, '__rc') else -2*nr/self.__rc, 1.0]
-        #        ]
-        #    )
-        #if from_port == 1 and to_port == 2:
-        #    nr1 = self.node('1i').component.nr
-        #    nr2 = self.node('1o').component.nr
-        #elif from_port == 2 and to_port == 1:
-        #    nr1 = self.node('2i').component.nr
-        #    nr2 = self.node('2o').component.nr
-        #else:
-        #    raise ValueError("Port number out of range.")
-        #return np.matrix(
-        #    [
-        #        [1.0, 0.0],
-        #        [0.0 if not hasattr(self, '__rc') else (nr2 - nr1)/self.__rc, 1.0]
-        #    ]
-        #)
+        # TODO: replace Exception with more specifc, suitable error type
+        # FIXME: first two checks may not be best idea, what if from_node is
+        # output from component connected to the mirror and to_node is input
+        # to component connected to the mirror? or should we treat this separately
+        # within the beam tracing functions/module itself?
+        if from_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with mirror {}".format(
+                from_node, self
+            )) 
+        if to_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with mirror {}".format(
+                to_node, self
+            ))
+        if from_node.is_input and to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
+        if not from_node.is_input and not to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
+        if (from_node.name == '1i' and to_node.name == '1o' or
+                from_node.name == '2i' and to_node.name == '2o'): # reflection
+            nr = from_node.attached_space(model).nr
+            return np.matrix(
+                [
+                    [1.0, 0.0],
+                    [0.0 if not hasattr(self, 'Rc') else -2*nr/self.Rc, 1.0]
+                ]
+            )
+        # transmission
+        nr1 = from_node.attached_space(model).nr
+        nr2 = to_node.attached_space(model).nr
+        return np.matrix(
+            [
+                [1.0, 0.0],
+                [0.0 if not hasattr(self, 'Rc') else (nr2 - nr1)/self.Rc, 1.0]
+            ]
+        )
 
     def _on_build(self, sim):
         self.K11 = np.eye(len(sim.homs), dtype=np.complex128)

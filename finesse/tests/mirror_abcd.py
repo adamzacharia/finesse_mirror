@@ -1,4 +1,3 @@
-import finesse
 from finesse.components import Laser, Mirror
 from finesse import Model
 
@@ -6,10 +5,18 @@ ifo = Model()
 
 lsr = Laser('lsr')
 m1 = Mirror('m1')
-m1.Rc = 2.5
+m2 = Mirror('m2')
+m1.Rc = -2.5
+m2.Rc = 3.0
 
 ifo.add(lsr)
 ifo.add(m1)
+ifo.add(m2)
 ifo.connect(lsr, 1, m1, 1)
+ifo.connect(m1, 2, m2, 1)
 
-#print(m1.ABCD(1, 2))
+print(m1.ABCD(
+    from_node=m1.nodes['1o'],
+    to_node=m1.nodes['1o'],
+    model=ifo
+))
