@@ -5,8 +5,6 @@ from finesse.CMatrix import SubMatrixView
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
-
-
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -15,13 +13,13 @@ class Space(Connector):
 
     Parameters
     ----------
-    compA : finesse.components.Component
+    compA : finesse.components.general.Connector
         First component to connect (source).
 
     portA : int
         Index of `compA` port to connect from.
 
-    compB : finesse.components.Component
+    compB : finesse.components.general.Connector
         Second component to connect (target).
 
     portB : int
@@ -91,33 +89,22 @@ class Space(Connector):
         ----------
         from_node : finesse.components.node.Node
             Node to trace from.
+
         to_node : finesse.components.node.Node
             Node to trace to.
+
         model : finesse.model.Model
             Reference to the model the space has been added to.
+
         direction : str
             Direction of ABCD matrix computation.
 
         Returns
         -------
-        The ABCD matrix (``np.matrix`` object) for this space object.
+        np.matrix
+            The ABCD matrix for this space object.
         """
-        # TODO: move common checks below into, e.g., a super().ABCD()
-        # function for Connector as they will be reused for (probably)
-        # all optical components
-        print(self.nodes.values())
-        if from_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with space {}".format(
-                from_node, self
-            )) 
-        if to_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with space {}".format(
-                to_node, self
-            ))
-        if from_node.is_input and to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
-        if not from_node.is_input and not to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
+        super().ABCD(from_node, to_node)
         # TODO: add check preventing ABCD computation for "reflection" at a space
         return np.matrix(
             [

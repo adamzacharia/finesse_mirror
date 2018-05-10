@@ -1,7 +1,6 @@
 import numpy as np
 from .general import Connector
 
-
 class Mirror(Connector):
     def __init__(self, name, R=0.5, T=0.5, phi=0):
         super().__init__(name)
@@ -62,7 +61,8 @@ class Mirror(Connector):
 
         Returns
         -------
-        The radius of curvature, :math:`R_c`, of the mirror.
+        float
+            The radius of curvature, :math:`R_c`, of the mirror.
 
         Raises
         ------
@@ -77,8 +77,8 @@ class Mirror(Connector):
         self.__rc = value
 
     def ABCD(self, from_node, to_node, model, direction='x'):
-        r"""Computes and returns the ABCD matrix of the mirror. For transmission,
-        i.e. when ``from_port != to_port``, this is given by,
+        r"""Computes and returns the ABCD matrix of the mirror. For transmission
+        this is given by,
 
         .. math::
             M_{t} = \begin{pmatrix}
@@ -89,7 +89,7 @@ class Mirror(Connector):
         where :math:`n_2` and :math:`n_1` are the indices of refraction of the spaces
         connected to the mirror and :math:`R_c` is the radius of curvature of the mirror.
 
-        For reflection, i.e. when ``from_port == to_port``, this is given by,
+        For reflection this is given by,
 
         .. math::
             M_{r} = \begin{pmatrix}
@@ -113,25 +113,10 @@ class Mirror(Connector):
 
         Returns
         -------
-        The ABCD matrix (``np.matrix`` object) for the mirror.
+        np.matrix
+            The ABCD matrix for the mirror.
         """
-        # TODO: replace Exception with more specifc, suitable error type
-        # FIXME: first two checks may not be best idea, what if from_node is
-        # output from component connected to the mirror and to_node is input
-        # to component connected to the mirror? or should we treat this separately
-        # within the beam tracing functions/module itself?
-        if from_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with mirror {}".format(
-                from_node, self
-            )) 
-        if to_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with mirror {}".format(
-                to_node, self
-            ))
-        if from_node.is_input and to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
-        if not from_node.is_input and not to_node.is_input:
-            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
+        super().ABCD(from_node, to_node)
         if (from_node.name == '1i' and to_node.name == '1o' or
                 from_node.name == '2i' and to_node.name == '2o'): # reflection
             nr = from_node.attached_space(model).nr

@@ -25,6 +25,7 @@ if __doc__:
                     file_ext_rmvd
                 )
                 autodocs += '\n\n'
+        print(autodocs)
         return autodocs
 
     __doc__ = __doc__.format(autodocs=collect_submodules())

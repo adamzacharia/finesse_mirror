@@ -45,8 +45,8 @@ class FrequencyGenerator(object):
         frequency_out : finesse.Frequency
             Output frequency
         
-        Return
-        ------
+        Returns
+        -------
         bool
             True if frequencies couple at this element
         """
@@ -167,15 +167,16 @@ class Connector(ModelElement):
         else at this element. To test this is checks whether the output
         node of the port goes to anything. The input port is not relied
         upon as internal connections can also exist within the element.
-        
-        Return
-        ------
+
+        Returns
+        -------
         bool
-        
+            ``True`` if the port number specified is connected at this element.
+
         Raises
         ------
-        Exception raised if the element doesn't have the port number 
-        requested.
+        Exception
+            Raised if the element doesn't have the port number requested.
         """
         if portNumber in self.ports:
             return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
@@ -189,8 +190,8 @@ class Connector(ModelElement):
     @property
     def _registered_nodes(self):
         """
-        Return
-        ------
+        Returns
+        -------
         A copy of the Node objects
         """
         return copy(self.__nodes)
@@ -258,7 +259,7 @@ class Connector(ModelElement):
 
         Returns
         -------
-        Node
+        finesse.components.node.Node
             Node corresponding to specified name.
         """
         return self.__nodes[name]
@@ -318,3 +319,44 @@ class Connector(ModelElement):
             raise Exception("Node {} has not been registered at {}".format(From, self.name))
 
         self.__connections[name] = (self.node(from_node), self.node(to_node))
+
+    def ABCD(self, from_node, to_node):
+        """Performs common checks on `from_node` and `to_node`
+        before allowing an ABCD matrix computation to proceed.
+
+        Checks that `from_node` and `to_node` are contained within
+        the associated components' ``nodes.values()`` attribute. Also
+        checks that `from_node` and `to_node` are not both inputs or
+        both outputs.
+
+        Parameters
+        ----------
+        from_node : finesse.components.node.Node
+            Node to trace from.
+
+        to_node : finesse.components.node.Node
+            Node to trace to.
+
+        Raises
+        ------
+        Exception
+            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            or if `from_node` and `to_node` are both inputs or both outputs.
+        """
+        # TODO: replace Exception with more specifc, suitable error type
+        # FIXME: first two checks may not be best idea, what if from_node is
+        # output from component connected to the mirror and to_node is input
+        # to component connected to the mirror? or should we treat this separately
+        # within the beam tracing functions/module itself?
+        if from_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with mirror {}".format(
+                from_node, self
+            )) 
+        if to_node not in self.nodes.values():
+            raise Exception("Node {} is not associated with mirror {}".format(
+                to_node, self
+            ))
+        if from_node.is_input and to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both input nodes.")
+        if not from_node.is_input and not to_node.is_input:
+            raise Exception("Cannot compute ABCD matrix when from_node and to_node are both output nodes.")
