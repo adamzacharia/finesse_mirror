@@ -13,12 +13,19 @@ ifo.add(lsr)
 ifo.add(m1)
 ifo.add(m2)
 ifo.connect(lsr, 1, m1, 1)
-ifo.connect(m1, 2, m2, 1)
+ifo.connect(m1, 2, m2, 1, nr=1.4)
 
-print(m1.ABCD(
-    from_node=m1.nodes['1i'],
-    to_node=m1.nodes['1o'],
-))
+from pykat.optics.gaussian_beams import BeamParam
+qin = BeamParam(w0=5e-4, z=-1.0)
+trace = ifo.beam_trace(qin, lsr.nodes['1o'], m2.nodes['2o'])
+for key, value in trace.data.items():
+    print(key)
+    print(value)
+#trace.plot()
+#print(m1.ABCD(
+#    from_node=m1.nodes['2i'],
+#    to_node=m1.nodes['1o'],
+#))
 #print(m1.node('1i').attached_space(ifo).ABCD(
 #    from_node=lsr.node('1o'),
 #    to_node=m1.node('1i'),

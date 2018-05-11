@@ -154,8 +154,10 @@ class Mirror(Connector):
                 ]
             )
         # transmission
-        nr1 = from_node.attached_space(self._model).nr
-        nr2 = to_node.attached_space(self._model).nr
+        fn_space = from_node.attached_space(self._model)
+        tn_space = to_node.attached_space(self._model)
+        nr1 = 1.0 if fn_space is None else fn_space.nr
+        nr2 = 1.0 if tn_space is None else tn_space.nr
         return np.matrix(
             [
                 [1.0, 0.0],
