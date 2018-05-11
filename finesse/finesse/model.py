@@ -728,33 +728,54 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def beam_trace_test(self, q_in, from_node, to_node, direction='x'):
+    def beam_trace(self, q_in, from_node, to_node, direction='x'):
+        from .components import Nothing
         from .utilities import apply_ABCD
+
         paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
         nodes_comps_between = [(node, node.component) for path in paths_between for node in path]
         nodes_comps_spaces = []
+
+        trace_end = Nothing('end')
         for node, comp in nodes_comps_between:
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
                 attached_space = node.attached_space(self)
-                nodes_comps_spaces.append((node, attached_space))
+                if attached_space is None:
+                    nodes_comps_spaces.append((node, trace_end))
+                else:
+                    nodes_comps_spaces.append((node, attached_space))
+
         qs = [q_in]
         L = 0.0
         gouy = 0.0
         _gouys = [0.0]
         gouy_ref = None
+
         data = OrderedDict()
         data['components'] = [nc_pair[1] for nc_pair in nodes_comps_spaces]
         data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
+
         for i, (node, comp) in enumerate(nodes_comps_spaces):
-            if comp is not None and comp == nodes_comps_spaces[i+1][1]:
-                from_node = node
+            print("Node = {}".format(node))
+            print("Component = {}".format(comp))
+            from_node = node
+            if comp is not trace_end and comp == nodes_comps_spaces[i+1][1]:
                 to_node = nodes_comps_spaces[i+1][0]
                 Mabcd = comp.ABCD(from_node, to_node, direction=direction)
-            else: Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+            else:
+                if comp is trace_end:
+                    to_node = node
+                else:
+                    to_node = nodes_comps_spaces[i+1][0]
+                Mabcd = np.matrix([
+                    [1.0, 0.0],
+                    [0.0, 1.0]
+                ])
             from_node_nr = 1.0
             to_node_nr = 1.0
+
             if not isinstance(comp, Space):
                 fn_space = from_node.attached_space(self)
                 tn_space = to_node.attached_space(self)
@@ -765,15 +786,18 @@ class Model(object):
             else:
                 from_node_nr = comp.nr
                 to_node_nr = comp.nr
+
             qnew = apply_ABCD(
                 Mabcd,
                 qs[-1].q,
                 from_node_nr,
                 to_node_nr
             )
+
             if not Mabcd[1, 0]:
                 gouy = _gouys[-1]
                 gouy_ref = None
+
             if isinstance(comp, Space):
                 q = qs[-1]
                 z = np.linspace(0, comp.L, 1000)
@@ -784,12 +808,13 @@ class Model(object):
                 # reference from where it started
                 _gouys = gouy + np.rad2deg(q.gouy(z+q.z)) - gouy_ref
                 # update data dictionary
-                data[from_node] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[-1]}
+                data[from_node] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
                 data[to_node] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
                 L += comp.L
             else:
                 data[from_node] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
                 data[to_node] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
+
             qs.append(qnew)
             data[comp] = {
                 'qin' : qs[-1],
@@ -802,77 +827,6 @@ class Model(object):
             }
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L
-        trace = BeamTrace()  # constructs an empty BeamTrace object
-        trace.data = data
-        trace.q_in = q_in
-        trace.q_out = qnew
-        trace.Mabcd = Mabcd
-        return trace
-
-    def beam_trace(self, q_in, from_node, to_node, direction="x"):
-        from .utilities import apply_ABCD
-        # get a generator of the paths between from_node and to_node
-        paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
-        nodes_comps_between = [(node, node.component) for path in paths_between for node in path]
-        # TODO: at the moment qs is a list of pykat.optics.gaussian_beams.BeamParam objects
-        # -> will need to replace this with finesse BeamParam objects at some point
-        qs = [q_in] # array of beam parameters for each node
-        L = 0.0 # length traced so far
-        gouy = 0.0  # accumulated Gouy phase from previous
-        gouy_ref = None  # Gouy phase acculumates from this reference value
-        _gouys = [0.0]  # array of Gouy phases over a space
-        data = OrderedDict()
-        data['components'] = list({nc_pair[1] for nc_pair in nodes_comps_between})
-        data['nodes'] = list({nc_pair[0] for nc_pair in nodes_comps_between})
-        ncb_size = len(nodes_comps_between)
-        for i, (node, comp) in enumerate(nodes_comps_between):
-            if i < ncb_size - 1 and comp == nodes_comps_between[i+1][1]:
-                from_node = node
-                to_node = nodes_comps_between[i+1][0]
-                Mabcd = comp.ABCD(from_node, to_node, direction=direction)
-            else: Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
-            fn_space = from_node.attached_space(self)
-            tn_space = to_node.attached_space(self)
-            qnew = apply_ABCD(
-                Mabcd,
-                qs[-1].q,
-                1.0 if fn_space is None else fn_space.nr,
-                1.0 if tn_space is None else tn_space.nr
-            )
-            if not Mabcd[1, 0]:
-                gouy = _gouys[-1]
-                gouy_ref = None
-            # TODO: need to treat separation of components, spaces more cleverly
-            # -> will need to move into "intermediate" stage between two components
-            # when tn_space is not None to properly compute and assign data for spaces
-            if tn_space is not None:
-                q = qs[-1]
-                z = np.linspace(0, tn_space.L, 1000)
-                g = np.rad2deg(q.gouy(z+q.z))
-                # set new reference value
-                if gouy_ref is None: gouy_ref = g[0]
-                # to plot accumulated gouy phase need to use
-                # reference from where it started
-                _gouys = gouy + np.rad2deg(q.gouy(z+q.z)) - gouy_ref
-                # update data dictionary
-                data[from_node] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[-1]}
-                data[to_node] = {'q' : qnew, 'z' : L + tn_space.L, 'gouy' : _gouys[-1]}
-                L += tn_space.L
-            else:
-                data[from_node] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
-                data[to_node] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
-            qs.append(qnew)
-            data[comp] = {
-                'qin' : qs[-1],
-                'qout' : qnew,
-                'z' : L,
-                'gouy' : _gouys[-1],
-                'gouy_i' : gouy,
-                'gouy_ref' : gouy_ref,
-                'is_space' : isinstance(comp, Space)
-            }
-            #if tn_space is not None:
-            #    data[comp]['L'] = tn_space.L
         trace = BeamTrace()  # constructs an empty BeamTrace object
         trace.data = data
         trace.q_in = q_in

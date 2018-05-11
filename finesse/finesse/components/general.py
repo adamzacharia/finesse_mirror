@@ -348,13 +348,16 @@ class Connector(ModelElement):
             raise Exception("Node {} is not associated with component {}".format(
                 from_node, self
             ))
+
         if to_node not in self.nodes.values():
             raise Exception("Node {} is not associated with component {}".format(
                 to_node, self
             ))
+
         if from_node.is_input and to_node.is_input:
             raise Exception(("Cannot compute ABCD matrix when from_node "
                              "and to_node are both input nodes."))
+
         if not from_node.is_input and not to_node.is_input:
             raise Exception(("Cannot compute ABCD matrix when from_node "
                              "and to_node are both output nodes."))

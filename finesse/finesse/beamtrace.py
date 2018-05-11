@@ -123,7 +123,7 @@ class BeamTrace(object):
         w_max = 0
         g_max = 0
         gouy  = 0
-        for comp, (from_node, to_node) in zip(data['components'], data['nodes']):
+        for comp, (from_node) in zip(data['components'], data['nodes']):
             gouy = data[comp]['gouy_i']
             gouy_ref = data[comp]['gouy_ref']
             if data[comp]['is_space']:
@@ -143,10 +143,10 @@ class BeamTrace(object):
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
-                ax1.text(z, 0, comp+"\n", ha="center", va='bottom',zorder=100)
+                ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
             
                 ax2.scatter(z, 0, marker='x', color='k')
-                ax2.text(z, 0, comp+"\n", ha="center", va='bottom',zorder=100)
+                ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
         for _, z in markers:
             ax1.scatter(z, 0, marker='x', color='r')
             ax1.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
