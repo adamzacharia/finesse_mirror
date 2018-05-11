@@ -712,6 +712,70 @@ class Model(object):
         
         return SC, SS
 
+    def _nodes_comps_between(self, from_node, to_node):
+        paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
+        return [
+            (node, node.component)
+            for path in paths_between
+            for node in path
+        ]
+
+    def cavity_eigenmode(self, from_node, to_node):
+        from functools import reduce
+        # FIXME: produces strange output, should expect two solns
+        # with one complex conj of the other for simple cavity
+        nc_between = self._nodes_comps_between(from_node, to_node)
+        space_Mabcd = from_node.attached_space(self).ABCD(from_node, to_node)
+        m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node('2i'), from_node)
+        m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node('1o'))
+        round_trip_Mabcd = reduce(
+            np.dot, [space_Mabcd, m2_refl_Mabcd, space_Mabcd, m1_refl_Mabcd]
+        )
+        _C = round_trip_Mabcd[1, 0]
+        _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
+        _B = round_trip_Mabcd[0, 1]
+        _in_sqrt_term = _D_minus_A*_D_minus_A - 4*_C*_B
+        if _in_sqrt_term < 0.0: _sqrt_term = 1j*(-_in_sqrt_term)
+        else: _sqrt_term = np.sqrt(_in_sqrt_term)
+        return (-_D_minus_A + _sqrt_term)/(2*_C), (-_D_minus_A - _sqrt_term)/(2*_C)
+
+    def ABCD(self, from_node, to_node, direction='x'):
+        """Computes the ABCD matrix between two specified nodes.
+
+        Parameters
+        ----------
+        from_node : finesse.components.node.Node
+            Node to trace from.
+
+        to_node : finesse.components.node.Node
+            Node to trace to.
+
+        direction : str, optional
+            Direction of ABCD matrix computation, default is 'x'.
+
+        Returns
+        -------
+        np.matrix
+            The overall ABCD matrix between the two given nodes.
+        """
+        from functools import reduce
+        nc_between = self._nodes_comps_between(from_node, to_node)
+        size = len(nc_between)
+        matrices = np.empty(size, dtype=np.matrix)
+        # iterate over nodes and comps applying ABCD computation to each
+        for i, (node, comp) in enumerate(nc_between):
+            # FIXME: current result is not correct as it doesn't take
+            # round-trips inside cavities into account - need to identify
+            # cavities within nc_between and compute round-trip ABCD matrix
+            # before continuing onto components outside the cavity
+            if i < size - 1 and comp == nc_between[i+1][1]:
+                fn = nc_between[i+1][0]
+                tn = nc_between[i][0]
+                matrices[i] = comp.ABCD(fn, tn, direction=direction)
+            else:
+                matrices[i] = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+        return reduce(np.dot, matrices)
+
     def sub_model(self, from_node, to_node):
         if not self.__network.has_node(from_node):
             raise ValueError("Node {} is not in the model.".format(from_node))
@@ -729,11 +793,37 @@ class Model(object):
         return self.__network.subgraph(nodes_between_set)
 
     def beam_trace(self, q_in, from_node, to_node, direction='x'):
+        """Finds the nodes and components along the path `from_node`
+        to `to_node` and traces a beam through them. 
+
+        This method returns an object of type ``finesse.beamtrace.BeamTrace``
+        which contains a dictionary (`data`) consisting of the beam parameter,
+        lengths and Gouy phases at each node and component along the path traced.
+
+        Parameters
+        ----------
+        q_in : pykat.optics.gaussian_beams.BeamParam (to be changed)
+            Input beam parameter at `from_node`.
+
+        from_node : finesse.components.node.Node
+            Node to trace from.
+
+        to_node : finesse.components.node.Node
+            Node to trace to.
+
+        direction : str
+            Direction of ABCD matrix computation.
+
+        Returns
+        -------
+        finesse.beamtrace.BeamTrace
+            An object containing the data of the beam traced along
+            the given path.
+        """
         from .components import Nothing
         from .utilities import apply_ABCD
 
-        paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
-        nodes_comps_between = [(node, node.component) for path in paths_between for node in path]
+        nodes_comps_between = self._nodes_comps_between(from_node, to_node)
         nodes_comps_spaces = []
 
         trace_end = Nothing('end')
@@ -760,15 +850,15 @@ class Model(object):
         for i, (node, comp) in enumerate(nodes_comps_spaces):
             print("Node = {}".format(node))
             print("Component = {}".format(comp))
-            from_node = node
+            fn = node
             if comp is not trace_end and comp == nodes_comps_spaces[i+1][1]:
-                to_node = nodes_comps_spaces[i+1][0]
-                Mabcd = comp.ABCD(from_node, to_node, direction=direction)
+                tn = nodes_comps_spaces[i+1][0]
+                Mabcd = comp.ABCD(fn, tn, direction=direction)
             else:
                 if comp is trace_end:
-                    to_node = node
+                    tn = node
                 else:
-                    to_node = nodes_comps_spaces[i+1][0]
+                    tn = nodes_comps_spaces[i+1][0]
                 Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
@@ -777,8 +867,8 @@ class Model(object):
             to_node_nr = 1.0
 
             if not isinstance(comp, Space):
-                fn_space = from_node.attached_space(self)
-                tn_space = to_node.attached_space(self)
+                fn_space = fn.attached_space(self)
+                tn_space = tn.attached_space(self)
                 if fn_space is not None:
                     from_node_nr = fn_space.nr
                 if tn_space is not None:
@@ -808,12 +898,12 @@ class Model(object):
                 # reference from where it started
                 _gouys = gouy + np.rad2deg(q.gouy(z+q.z)) - gouy_ref
                 # update data dictionary
-                data[from_node] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
-                data[to_node] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
+                data[fn] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
+                data[tn] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
                 L += comp.L
             else:
-                data[from_node] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
-                data[to_node] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
+                data[fn] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
+                data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
 
             qs.append(qnew)
             data[comp] = {
