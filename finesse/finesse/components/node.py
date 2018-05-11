@@ -79,7 +79,7 @@ class Node(object):
         """
         if self.__is_input: edges = model.network.in_edges(self)
         else: edges = model.network.out_edges(self)
-        if not len(edges): return None
+        if not edges: return None
         # TODO: find neater implementation - cannot just index edges
         # as it is a EdgeDataView type object
         for edge in edges:

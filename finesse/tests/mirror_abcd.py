@@ -17,7 +17,7 @@ ifo.connect(m1, 2, m2, 1, nr=1.4)
 
 from pykat.optics.gaussian_beams import BeamParam
 qin = BeamParam(w0=5e-4, z=-1.0)
-trace = ifo.beam_trace(qin, lsr.nodes['1o'], m2.nodes['2o'])
+trace = ifo.beam_trace_test(qin, lsr.nodes['1o'], m2.nodes['2o'])
 for key, value in trace.data.items():
     print(key)
     print(value)
