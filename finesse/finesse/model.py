@@ -711,24 +711,43 @@ class Model(object):
             for node in path
         ]
 
+    def _nodes_comps_spaces_between(self, from_node, to_node):
+        from .components import Nothing
+        nc_between = self._nodes_comps_between(from_node, to_node)
+        nodes_comps_spaces = []
+        trace_end = Nothing('end')
+        for node, comp in nc_between:
+            if node.is_input:
+                nodes_comps_spaces.append((node, comp))
+            else:
+                attached_space = node.attached_space(self)
+                if attached_space is None:
+                    nodes_comps_spaces.append((node, trace_end))
+                else:
+                    nodes_comps_spaces.append((node, attached_space))
+        return nodes_comps_spaces
+
     def cavity_eigenmode(self, from_node, to_node):
         from functools import reduce
         # FIXME: produces strange output, should expect two solns
         # with one complex conj of the other for simple cavity
         nc_between = self._nodes_comps_between(from_node, to_node)
-        space_Mabcd = from_node.attached_space(self).ABCD(from_node, to_node)
+        space_Mabcd = from_node.attached_space().ABCD(from_node, to_node)
         m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node.n2i, from_node)
         m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node.n1o)
+        # compute M_{rt} = M_{space} * M_{refl,2} * M_{space} * M_{refl,1}
         round_trip_Mabcd = reduce(
             np.dot, [space_Mabcd, m2_refl_Mabcd, space_Mabcd, m1_refl_Mabcd]
         )
+
         _C = round_trip_Mabcd[1, 0]
         _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
         _B = round_trip_Mabcd[0, 1]
-        _in_sqrt_term = _D_minus_A*_D_minus_A - 4*_C*_B
-        if _in_sqrt_term < 0.0: _sqrt_term = 1j*(-_in_sqrt_term)
-        else: _sqrt_term = np.sqrt(_in_sqrt_term)
-        return (-_D_minus_A + _sqrt_term)/(2*_C), (-_D_minus_A - _sqrt_term)/(2*_C)
+        _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _B)
+        return (
+            (-_D_minus_A + _sqrt_term)/(2*_C),
+            (-_D_minus_A - _sqrt_term)/(2*_C)
+        )
 
     def ABCD(self, from_node, to_node, direction='x'):
         """Computes the ABCD matrix between two specified nodes.
@@ -842,11 +861,11 @@ class Model(object):
             print("Node = {}".format(node))
             print("Component = {}".format(comp))
             fn = node
-            if comp is not trace_end and comp == nodes_comps_spaces[i+1][1]:
+            if comp is not nodes_comps_spaces[-1][1] and comp == nodes_comps_spaces[i+1][1]:
                 tn = nodes_comps_spaces[i+1][0]
                 Mabcd = comp.ABCD(fn, tn, direction=direction)
             else:
-                if comp is trace_end:
+                if comp is nodes_comps_spaces[-1][1]:
                     tn = node
                 else:
                     tn = nodes_comps_spaces[i+1][0]
