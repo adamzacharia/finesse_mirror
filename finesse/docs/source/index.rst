@@ -3,41 +3,48 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-.. figure:: ../resources/gwoptics.png
-    :align: right
 
-Finesse
-*******
+.. toctree::
+    :maxdepth: 3
+    :name: main
 
-Overview
-========
+.. only:: not latex
 
-.. sidebar:: Documentation
+    .. include:: title.rst
 
-    :ref:`Contents <contents>`
-        complete overview of the documentation pages
+.. only:: latex
 
-    :ref:`Introduction <intro>`
-        an introduction to the key concepts and how to get started
+    Overview
+    ========
 
-    :ref:`API <api>`
-        detailed description of Finesse's API
+.. toctree::
+    :maxdepth: 2
+    :caption: Introduction
+    :name: sec-intro
 
-    :ref:`Index <genindex>`
-        index of terms in the API and broader documentation
+    introduction/index
 
-    :ref:`Search <search>`
-        search the documentation
+.. toctree::
+    :maxdepth: 1
+    :caption: Getting Started
+    :name: sec-start
 
-Finesse is a fast and easy to use Python-based interferometer simulation suite for designing
-and debugging laser interferometers. It uses frequency-domain optical modelling to build accurate
-quasi-static simulations of arbitrary interferometer configurations.
+    getting_started/index
 
-The package is built in an object-oriented design for ease of use when handling complex simulation
-tasks. This design allows Finesse to achieve:
+.. toctree::
+    :maxdepth: 1
+    :caption: Usage
+    :name: sec-usage
 
-- chained simulations,
-- advanced plotting of outputs,
-- automation of simulations,
-- the use of Jupyter notebooks to document simulation tasks,
-- and much more!
+    usage/index
+
+.. toctree::
+    :maxdepth: 1
+    :caption: API
+    :name: sec-api
+
+    api/index
+
+
+
+
