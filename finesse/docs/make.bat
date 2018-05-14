@@ -9,7 +9,7 @@ if "%SPHINXBUILD%" == "" (
 )
 set SOURCEDIR=source
 set BUILDDIR=build
-set SPHINXPROJ=PyFinesse
+set SPHINXPROJ=Finesse3
 
 if "%1" == "" goto help
 
