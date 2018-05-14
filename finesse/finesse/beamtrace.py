@@ -1,5 +1,4 @@
 import numpy as np
-import pykat
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
@@ -98,7 +97,7 @@ class BeamTrace(object):
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + np.rad2deg(q.gouy(_z + q.z)) - gouy_ref
-                w  = q.beamsize(_z + q.z)/pykat.SI[w_scale]
+                w  = q.beamsize(_z + q.z)/1e-3
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')
@@ -121,7 +120,7 @@ class BeamTrace(object):
         if w_scale is None:
             ax1.set_ylabel("Beam size [m]")
         else:
-            ax1.set_ylabel("Beam size [%sm]"%pykat.SIlabel[w_scale])
+            ax1.set_ylabel("Beam size [mm]")
         ax1.set_xlabel("Distance [m]")
         ax1.set_ylim(0, w_max)
         ax2.set_xlim(0, None)
@@ -132,7 +131,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return fig, np.array([ax1, ax2])
+        return fig, [ax1, ax2]
 
         @staticmethod
         def trace(model, q_in, from_node, to_node, direction='x'):

@@ -867,7 +867,7 @@ class Model(object):
                 except Exception: # next from_node not associated with current comp
                     Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
-                if comp is nodes_comps_spaces[-1][1]:
+                if comp is final_component:
                     tn = node
                 else:
                     tn = nodes_comps_spaces[i+1][0]
@@ -875,9 +875,9 @@ class Model(object):
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])
+
             from_node_nr = 1.0
             to_node_nr = 1.0
-
             if not isinstance(comp, Space):
                 fn_space = fn.attached_space()
                 tn_space = tn.attached_space()
