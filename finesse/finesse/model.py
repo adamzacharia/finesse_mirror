@@ -812,7 +812,7 @@ class Model(object):
 
         Parameters
         ----------
-        q_in : pykat.optics.gaussian_beams.BeamParam (to be changed)
+        q_in : finesse.BeamParam
             Input beam parameter at `from_node`.
 
         from_node : finesse.components.node.Node

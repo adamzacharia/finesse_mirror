@@ -7,12 +7,12 @@ def check_name(name):
     ----------
     name : str
         The name to check.
-    
+
     Returns
     -------
     name : str
         The name passed to this function if valid.
-    
+
     Raises
     ------
     Exception
@@ -23,7 +23,6 @@ def check_name(name):
     return name
 
 def apply_ABCD(Mabcd, q1, nr1, nr2):
-    # TODO: replace pykat BeamParam with finesse BeamParam object
     from finesse import BeamParam
     q1 = complex(q1)
     return BeamParam(
