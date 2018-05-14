@@ -24,7 +24,7 @@ def check_name(name):
 
 def apply_ABCD(Mabcd, q1, nr1, nr2):
     # TODO: replace pykat BeamParam with finesse BeamParam object
-    from pykat.optics.gaussian_beams import BeamParam
+    from finesse import BeamParam
     q1 = complex(q1)
     return BeamParam(
         nr=nr2,

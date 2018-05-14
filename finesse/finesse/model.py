@@ -858,8 +858,6 @@ class Model(object):
         data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
 
         for i, (node, comp) in enumerate(nodes_comps_spaces):
-            print("Node = {}".format(node))
-            print("Component = {}".format(comp))
             fn = node
             if comp is not nodes_comps_spaces[-1][1] and comp == nodes_comps_spaces[i+1][1]:
                 tn = nodes_comps_spaces[i+1][0]

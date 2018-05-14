@@ -166,7 +166,7 @@ class Mirror(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-            
+
         if direction == 'x':
             Rc = self.Rcx
         else:
@@ -174,29 +174,29 @@ class Mirror(Connector):
 
         if from_node.port == 2: # see opposite curvature
             Rc = -Rc
-            
+
         if from_node.port == to_node.port: # reflection
             nr = from_node.attached_space().nr
-            
+
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [0.0, -2*nr/Rc]
+                    [-2*nr/Rc, 1.0]
                 ]
             )
-        else: # transmission
-            fn_space = from_node.attached_space()
-            tn_space = to_node.attached_space()
-        
-            nr1 = 1.0 if fn_space is None else fn_space.nr
-            nr2 = 1.0 if tn_space is None else tn_space.nr
-        
-            return np.matrix(
-                [
-                    [1.0, 0.0],
-                    [0.0, (nr2 - nr1)/Rc]
-                ]
-            )
+        # transmission
+        fn_space = from_node.attached_space()
+        tn_space = to_node.attached_space()
+
+        nr1 = 1.0 if fn_space is None else fn_space.nr
+        nr2 = 1.0 if tn_space is None else tn_space.nr
+
+        return np.matrix(
+            [
+                [1.0, 0.0],
+                [(nr2 - nr1)/Rc, 1.0]
+            ]
+        )
 
     def _on_build(self, sim):
         self.K11 = np.eye(len(sim.homs), dtype=np.complex128)
