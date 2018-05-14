@@ -274,19 +274,13 @@ class Connector(ModelElement):
         
         Once the model knows which connections the element 
         will want, when it builds the matrix it will provide
-        this element with a SubMatrixView. This will be added
-        to the element under the name "_name", for example:
+        this element with a SubMatrixView. For example:
         
             self._register_node_coupling("a11", 1, 1)
         
-        will mean the attribute:
-            
-            self._a11
-        
-        will be added to this element once the matrix is built.
-        This will take the input of port 1 and connect it to
-        the output of port 1. For a Mirror component, this
-        would be a reflection.
+        this will take the input of port 1 and connect it to
+        the output of port 1 and will be referenced to as
+        'a11'. For a Mirror component, this would be a reflection.
         
         Parameters
         ----------
