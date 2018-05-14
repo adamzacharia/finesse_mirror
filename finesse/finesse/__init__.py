@@ -10,7 +10,7 @@ The tables below list the available classes and functions exposed by this module
 
 from .element import ModelElement
 from .model import Model
-
+from .gaussian import BeamParam
 
 if __doc__:
     def compile_toc(entries, section_marker='='):

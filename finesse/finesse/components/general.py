@@ -179,7 +179,7 @@ class Connector(ModelElement):
             Raised if the element doesn't have the port number requested.
         """
         if portNumber in self.ports:
-            return len(set(self._model.network.neighbors(self.nodes['%io' % portNumber ]))) > 0
+            return len(set(self._model.network.neighbors(self.nodes['n%io' % portNumber ]))) > 0
         else:
             raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
 
@@ -230,27 +230,25 @@ class Connector(ModelElement):
             raise Exception("Component has already been added to a model")
 
         assert(port_number > 0)
-
-        name = "%i" % port_number
-
         self.__ports.add(port_number)
 
-        if is_input:
-            name += 'i'
+        if node is None:
+            node = Node(self, port_number, is_input)
+            name = node.name
         else:
-            name += 'o'
-
+            if is_input:
+                name = "n%ii" % port_number
+            else:
+                name = "n%io" % port_number
+            
         if name in self.__nodes:
-            raise Exception("Node called {} already in component {}".format(self.name, name))
+            raise Exception("Node called {} already in component {}".format(node.name, self.name))
 
-        if node is not None:
-            self.__nodes[name] = node
-        else:
-            self.__nodes[name] = Node(self, name, is_input)
-
+        self.__nodes[name] = node
+        
     def node(self, name):
         """
-        Gets a node at this component by it's name.
+        Gets a node at this component by its name.
 
         Parameters
         ----------
@@ -309,17 +307,17 @@ class Connector(ModelElement):
             if from_port not in self.ports:
                 raise Exception("Port {} not valid at {} (Available {})".format(from_port, self.name, self.ports))
         
-        from_node = "%si" % from_port
-        to_node   = "%so" % to_port
+        from_node = "n%si" % from_port
+        to_node   = "n%so" % to_port
         
         if from_node not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(From, self.name))
+            raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
 
         if to_node not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(From, self.name))
+            raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
 
         self.__connections[name] = (self.node(from_node), self.node(to_node))
-
+    
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
         before allowing an ABCD matrix computation to proceed.

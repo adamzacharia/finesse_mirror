@@ -484,11 +484,11 @@ class Model(object):
 
             self.__components[obj] = len(self.__components)
 
-            if hasattr(obj, "_on_add"):
-                obj._on_add(self)
-
             # Tell component to associate itself with this model
             obj._set_model(self)
+
+            if hasattr(obj, "_on_add"):
+                obj._on_add(self)
 
             self._unfreeze()
 
@@ -648,15 +648,6 @@ class Model(object):
         pos = nx.spring_layout(self.network, weight="length")
         nx.draw(self.network, pos)
         plt.show()
-
-    def destroy(self):
-        """
-        Stops a simulation when in a built state. This will
-        reset a Model so that its structure can be changed. No
-        further calculations will be possible until it has been
-        rebuilt though.
-        """
-        raise NotImplemented
         
     def build(self):
         """
@@ -726,8 +717,8 @@ class Model(object):
         # with one complex conj of the other for simple cavity
         nc_between = self._nodes_comps_between(from_node, to_node)
         space_Mabcd = from_node.attached_space(self).ABCD(from_node, to_node)
-        m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node('2i'), from_node)
-        m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node('1o'))
+        m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node.n2i, from_node)
+        m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node.n1o)
         round_trip_Mabcd = reduce(
             np.dot, [space_Mabcd, m2_refl_Mabcd, space_Mabcd, m1_refl_Mabcd]
         )
@@ -792,7 +783,7 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def beam_trace(self, q_in, from_node, to_node, direction='x'):
+    def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
         to `to_node` and traces a beam through them. 
 
@@ -831,7 +822,7 @@ class Model(object):
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
-                attached_space = node.attached_space(self)
+                attached_space = node.attached_space()
                 if attached_space is None:
                     nodes_comps_spaces.append((node, trace_end))
                 else:
@@ -867,8 +858,8 @@ class Model(object):
             to_node_nr = 1.0
 
             if not isinstance(comp, Space):
-                fn_space = fn.attached_space(self)
-                tn_space = tn.attached_space(self)
+                fn_space = fn.attached_space()
+                tn_space = tn.attached_space()
                 if fn_space is not None:
                     from_node_nr = fn_space.nr
                 if tn_space is not None:
@@ -906,6 +897,7 @@ class Model(object):
                 data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
 
             qs.append(qnew)
+            
             data[comp] = {
                 'qin' : qs[-1],
                 'qout' : qnew,
@@ -915,11 +907,14 @@ class Model(object):
                 'gouy_ref' : gouy_ref,
                 'is_space' : isinstance(comp, Space)
             }
+            
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L
+                
         trace = BeamTrace()  # constructs an empty BeamTrace object
         trace.data = data
         trace.q_in = q_in
         trace.q_out = qnew
         trace.Mabcd = Mabcd
+        
         return trace

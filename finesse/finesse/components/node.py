@@ -1,6 +1,5 @@
 import weakref
 
-from finesse import ModelElement
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
@@ -20,14 +19,17 @@ class Nodes(Freezable):
     def __setitem__(self, key, value):
         self.__nodes[key] = value
         self._unfreeze()
-        setattr(self, "n" + key, value)
+        setattr(self, key, value)
         self._freeze()
+
+    def __iter__(self):
+        return iter(self.__nodes.values())
 
     def values(self):
         return self.__nodes.values()
 
 class Node(object):
-    def __init__(self, component, name, is_input):
+    def __init__(self, component, port, is_input):
         """
         Parameters
         ----------
@@ -39,15 +41,31 @@ class Node(object):
             True if the field at this node is going into the component
         """
         self.__component = weakref.ref(component)
-        self.__name = check_name(name)
+        self.__port = int(port)
         self.__is_input = is_input
+        self.__qx = None
+        self.__qy = None
 
+        name = "n%i" % self.port
+        
+        if is_input:
+            name += 'i'
+        else:
+            name += 'o'
+            
+        self.__name = name
+        
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
     @property
-    def name(self):
-        return self.__name
+    def name(self): return self.__name
+    
+    @property
+    def port(self): return self.__port
+
+    @property
+    def _model(self): return self.__component()._model
 
     @property
     def is_input(self):
@@ -63,7 +81,29 @@ class Node(object):
         """
         return self.__component()
 
-    def attached_space(self, model):
+    @property
+    def q(self):
+        if self.qx.q == self.qy.q:
+            return self.qx
+        else:
+            return (self.qx, self.qy)
+            
+    @q.setter
+    def q(self, value):
+        self.qx = value
+        self.qy = value
+        
+    @property
+    def qx(self): return self.__qx
+    @qx.setter
+    def qx(self, value): self.__qx.q = value
+    
+    @property
+    def qy(self): return self.__qy
+    @qy.setter
+    def qy(self, value): self.__qy.q = value
+
+    def attached_space(self):
         """Obtains a reference to the Space object attached to this
         node.
 
@@ -77,11 +117,16 @@ class Node(object):
         finesse.components.space.Space
             A reference to the Space object attached to this node.
         """
-        if self.__is_input: edges = model.network.in_edges(self)
-        else: edges = model.network.out_edges(self)
+        if self.__is_input:
+            edges = self._model.network.in_edges(self)
+        else:
+            edges = self._model.network.out_edges(self)
+            
         if not edges: return None
+        
         # TODO: find neater implementation - cannot just index edges
         # as it is a EdgeDataView type object
         for edge in edges:
-            edge_data = model.network.get_edge_data(*edge)
+            edge_data = self._model.network.get_edge_data(*edge)
+            
         return edge_data['owner']()

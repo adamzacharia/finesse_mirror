@@ -19,13 +19,24 @@ class Mirror(Connector):
 
     phi : float, optional
         Tuning of the mirror (in degrees), default is 0.0.
+    
+    Rc : float or container of two floats
+        The radius of curvature of the mirror. Astigmatic mirrors
+        can also be set with `(Rcx, Rcy)`. Default flat mirror
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0):
+    def __init__(self, name, R=0.5, T=0.5, phi=0, Rc=np.inf):
         super().__init__(name)
 
         self.R = R
         self.T = T
         self.phi = phi
+        
+        if hasattr(Rc, "__getitem__"):
+            self.Rcx = Rc[0]
+            self.Rcy = Rc[1]
+        else:
+            self.Rcx = Rc
+            self.Rcy = Rc
 
         # Here we register that fact this component will
         # want to have some nodes as well as
@@ -74,26 +85,37 @@ class Mirror(Connector):
 
     @property
     def Rc(self):
-        """Returns the radius of curvature of the mirror
-        in metres.
+        """
+        The radius of curvature of the mirror
+        in metres. If the mirror is astigmatic it returns
+        both curvatures.
 
         Returns
         -------
-        float
-            The radius of curvature, :math:`R_c`, of the mirror.
-
-        Raises
-        ------
-        AttributeException
-            If the radius of curvature of the mirror has not
-            been previously set.
+        float or tuple
+            if Rcx == Rcy, the radius of curvature, :math:`R_c` of the mirror.
+            if Rcx != Rcy, a tuple (:math:`R_cx`, :math:`R_cy`) of the mirror.
         """
-        return self.__rc
+        if self.__Rcx == self.__Rcy:
+            return self.__Rcx
+        else:
+            return (self.__Rcx, self.__Rcy)
 
     @Rc.setter
     def Rc(self, value):
-        self.__rc = value
+        self.__Rcx = value
+        self.__Rcy = value
 
+    @property
+    def Rcx(self): self.__Rcx = value
+    @Rcx.setter
+    def Rcx(self, value): self.__Rcx = value
+    
+    @property
+    def Rcy(self): self.__Rcy = value
+    @Rcy.setter
+    def Rcy(self, value): self.__Rcy = value
+        
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
         this is given by,
@@ -144,27 +166,37 @@ class Mirror(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        # reflection
-        if (from_node.name == '1i' and to_node.name == '1o' or
-                from_node.name == '2i' and to_node.name == '2o'):
-            nr = from_node.attached_space(self._model).nr
+            
+        if direction == 'x':
+            Rc = self.Rcx
+        else:
+            Rc = self.Rcy
+
+        if from_node.port == 2: # see opposite curvature
+            Rc = -Rc
+            
+        if from_node.port == to_node.port: # reflection
+            nr = from_node.attached_space().nr
+            
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [0.0 if not hasattr(self, 'Rc') else -2*nr/self.Rc, 1.0]
+                    [0.0, -2*nr/Rc]
                 ]
             )
-        # transmission
-        fn_space = from_node.attached_space(self._model)
-        tn_space = to_node.attached_space(self._model)
-        nr1 = 1.0 if fn_space is None else fn_space.nr
-        nr2 = 1.0 if tn_space is None else tn_space.nr
-        return np.matrix(
-            [
-                [1.0, 0.0],
-                [0.0 if not hasattr(self, 'Rc') else (nr2 - nr1)/self.Rc, 1.0]
-            ]
-        )
+        else: # transmission
+            fn_space = from_node.attached_space()
+            tn_space = to_node.attached_space()
+        
+            nr1 = 1.0 if fn_space is None else fn_space.nr
+            nr2 = 1.0 if tn_space is None else tn_space.nr
+        
+            return np.matrix(
+                [
+                    [1.0, 0.0],
+                    [0.0, (nr2 - nr1)/Rc]
+                ]
+            )
 
     def _on_build(self, sim):
         self.K11 = np.eye(len(sim.homs), dtype=np.complex128)

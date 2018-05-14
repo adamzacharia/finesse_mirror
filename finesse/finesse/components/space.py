@@ -47,10 +47,10 @@ class Space(Connector):
         self.nr = nr
         self.L  = L
 
-        FromA = "{}o".format(portA)
-        FromB = "{}o".format(portB)
-        ToA   = "{}i".format(portA)
-        ToB   = "{}i".format(portB)
+        FromA = "n{}o".format(portA)
+        FromB = "n{}o".format(portB)
+        ToA   = "n{}i".format(portA)
+        ToB   = "n{}i".format(portB)
 
         # This differs to how a component works.
         # A space doesn't own the Node, it just creates a reference to a node
@@ -110,6 +110,7 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
+        
         return np.matrix(
             [
                 [1.0, self.L/self.nr],

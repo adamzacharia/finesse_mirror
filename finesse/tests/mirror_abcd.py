@@ -1,13 +1,11 @@
 from finesse.components import Laser, Mirror
-from finesse import Model
+from finesse import Model, BeamParam
 
 ifo = Model()
 
 lsr = Laser('lsr')
-m1 = Mirror('m1')
-m2 = Mirror('m2')
-m1.Rc = -2.5
-m2.Rc = 2.5
+m1 = Mirror('m1', Rc=-2.5)
+m2 = Mirror('m2', Rc= 2.5)
 
 ifo.add(lsr)
 ifo.add(m1)
@@ -23,9 +21,9 @@ ifo.connect(m1, 2, m2, 1, L=1.0, nr=1.4)
 #    lsr.nodes['1o'],
 #    m2.nodes['2o']
 #))
-from pykat.optics.gaussian_beams import BeamParam
+
 qin = BeamParam(w0=5e-4, z=-1.0)
-trace = ifo.beam_trace(qin, lsr.nodes['1o'], m2.nodes['2o'])
+trace = ifo.beam_trace_path(qin, lsr.nodes.n1o, m2.nodes.n1i)
 #for key, value in trace.data.items():
 #    print(key)
 #    print(value)

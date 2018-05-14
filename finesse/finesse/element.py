@@ -30,4 +30,3 @@ class ModelElement(object):
             raise Exception("Model is already set for this element")
 
         self.__model = weakref.ref(model)
-              
