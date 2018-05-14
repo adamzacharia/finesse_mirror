@@ -126,19 +126,55 @@ htmlhelp_basename = 'Finesse3_doc'
 latex_elements = {
     # The paper size ('letterpaper' or 'a4paper').
     #
-    # 'papersize': 'letterpaper',
+    'papersize': 'a4paper',
 
     # The font size ('10pt', '11pt' or '12pt').
     #
-    # 'pointsize': '10pt',
+    'pointsize': '10pt',
 
     # Additional stuff for the LaTeX preamble.
     #
-    # 'preamble': '',
+    'preamble': """
+    """,
+
+    'maketitle' : """
+    \pagenumbering{Roman}
+    %%
+    % to avoid page 1 conflict with actual page 1
+    \begin{titlepage}
+    \centering
+    \vspace*{40mm}
+    %%
+    % * is used to give space from top
+    \textbf{\Huge {Sphinx format for Latex and HTML}}
+    \vspace{0mm}
+    \begin{figure}[!h]
+    \centering
+    \includegraphics[scale=0.3]{logo.jpg}
+    \end{figure}
+    \vspace{0mm}
+    \Large \textbf{{Meher Krishna Patel}}
+    \small Created on : Octorber, 2017
+    \vspace*{0mm}
+    \small  Last updated : \MonthYearFormat\today
+    %%
+    \vfill adds at the bottom
+    \vfill
+    \small \textit{More documents are freely available at }{\href{http://pythondsp.readthedocs.toc.html}{PythonDSP}}
+    \end{titlepage}
+    \clearpage
+    \pagenumbering{roman}
+    \tableofcontents
+    \listoffigures
+    \listoftables
+    \clearpage
+    \pagenumbering{arabic}
+    """
+    ,
 
     # Latex figure (float) alignment
     #
-    # 'figure_align': 'htbp',
+    'figure_align': 'htbp',
 }
 
 # Grouping the document tree into LaTeX files. List of tuples
