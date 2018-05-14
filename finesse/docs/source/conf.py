@@ -203,7 +203,7 @@ man_pages = [
 #  dir menu entry, description, category)
 texinfo_documents = [
     (master_doc, 'Finesse3', 'Finesse 3 Documentation',
-     authors, 'Finesse 3', 'New Python based developmebt of Finesse interferometer simulation.',
+     authors, 'Finesse 3', 'New Python based development of Finesse interferometer simulation.',
      'Miscellaneous'),
 ]
 
@@ -239,6 +239,10 @@ intersphinx_mapping = {'https://docs.python.org/': None}
 
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
+
+# -- Options for autodoc extension -------------------------------------------
+
+autoclass_content='both'
 
 # -- Options for numpydoc extension ------------------------------------------
 

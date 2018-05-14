@@ -31,27 +31,27 @@ class FrequencyGenerator(object):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
-        
+
         For example, a modulator would modulator frequencies when a field passes
-        through it. Or a suspended mirror would couple the upper and 
+        through it. Or a suspended mirror would couple the upper and
         lower sidebands on reflection due to radiation pressure effects.
-        
+
         Parameters
         ----------
         connection : str
             Name of the connection being queried
         frequency_in : finesse.Frequency
-            Input frequency 
+            Input frequency
         frequency_out : finesse.Frequency
             Output frequency
-        
+
         Returns
         -------
         bool
             True if frequencies couple at this element
         """
         return False
-        
+
     def _register_frequency(self, name, value, order=0):
         """ Register a frequency with the model when added.
 
@@ -200,22 +200,22 @@ class Connector(ModelElement):
     def _register_node(self, port_number, is_input, node=None):
         """
         Registers with a model that this element will want to use a node.
-        
+
         Each element is responsible for keeping a record of what nodes
-        it will want to use. When added to a Model, it will request 
+        it will want to use. When added to a Model, it will request
         from each element what nodes it wants to use and then include
-        it. 
-        
-        A Node represents fields travelling in one direction in a 
+        it.
+
+        A Node represents fields travelling in one direction in a
         model. A port is a pair of Nodes, one input and one ouput.
-        
+
         You can also register that you want to use an existing Node
         that has been created by another element. This allows this
         element to redefine what that node means to them. The primary
         use of this is for Space elements, which connect two other
-        Components together. In this case, what the input node for 
+        Components together. In this case, what the input node for
         the space is the output node of the components, and vice-versa.
-        
+
         Parameters
         ----------
         port_number : int (port_number > 0)
@@ -240,12 +240,12 @@ class Connector(ModelElement):
                 name = "n%ii" % port_number
             else:
                 name = "n%io" % port_number
-            
+
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(node.name, self.name))
 
         self.__nodes[name] = node
-        
+
     def node(self, name):
         """
         Gets a node at this component by its name.
@@ -266,28 +266,28 @@ class Connector(ModelElement):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
-        
+
         Each element is responsible for requesting connections
         to be made within a Model. In practice this means the
         model will allocate the required matrix elements for
         this element to fill in.
-        
-        Once the model knows which connections the element 
+
+        Once the model knows which connections the element
         will want, when it builds the matrix it will provide
         this element with a SubMatrixView. This will be added
         to the element under the name "_name", for example:
-        
+
             self._register_node_coupling("a11", 1, 1)
-        
+
         will mean the attribute:
-            
+
             self._a11
-        
+
         will be added to this element once the matrix is built.
         This will take the input of port 1 and connect it to
         the output of port 1. For a Mirror component, this
         would be a reflection.
-        
+
         Parameters
         ----------
         name : str
@@ -302,14 +302,14 @@ class Connector(ModelElement):
 
         if name in self.__connections:
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
-        
+
         for _ in [from_port, to_port]:
             if from_port not in self.ports:
                 raise Exception("Port {} not valid at {} (Available {})".format(from_port, self.name, self.ports))
-        
+
         from_node = "n%si" % from_port
         to_node   = "n%so" % to_port
-        
+
         if from_node not in self.__nodes:
             raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
 
@@ -317,7 +317,7 @@ class Connector(ModelElement):
             raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
 
         self.__connections[name] = (self.node(from_node), self.node(to_node))
-    
+
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
         before allowing an ABCD matrix computation to proceed.
