@@ -118,7 +118,7 @@ html_static_path = []
 # -- Options for HTMLHelp output ---------------------------------------------
 
 # Output file base name for HTML help builder.
-htmlhelp_basename = 'PyFinessedoc'
+htmlhelp_basename = 'Finesse3_doc'
 
 
 # -- Options for LaTeX output ------------------------------------------------
@@ -145,7 +145,7 @@ latex_elements = {
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (master_doc, 'PyFinesse.tex', 'PyFinesse Documentation',
+    (master_doc, 'Finesse3.tex', 'Finesse 3 Documentation',
      'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual'),
 ]
 
@@ -155,7 +155,7 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    (master_doc, 'pyfinesse', 'PyFinesse Documentation',
+    (master_doc, 'finesse3', 'Finesse 3 Documentation',
      authors, 1)
 ]
 
@@ -166,8 +166,8 @@ man_pages = [
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-    (master_doc, 'PyFinesse', 'PyFinesse Documentation',
-     authors, 'PyFinesse', 'One line description of project.',
+    (master_doc, 'Finesse3', 'Finesse 3 Documentation',
+     authors, 'Finesse 3', 'New Python based development of Finesse interferometer simulation.',
      'Miscellaneous'),
 ]
 
@@ -203,6 +203,10 @@ intersphinx_mapping = {'https://docs.python.org/': None}
 
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
+
+# -- Options for autodoc extension -------------------------------------------
+
+autoclass_content='both'
 
 # -- Options for numpydoc extension ------------------------------------------
 

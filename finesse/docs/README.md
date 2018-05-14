@@ -1,4 +1,4 @@
-# PyFinesse Documentation Files
+# Finesse3 Documentation Files
 
 These directories contain the reStuctured Text (reST) files (`.rst` extension) making
 up the documentation for the `finesse` package. The package `sphinx` is used for

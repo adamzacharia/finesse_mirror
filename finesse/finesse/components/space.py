@@ -10,32 +10,33 @@ class Space(Connector):
     A class representing a space between two components in the
     interferometer configuration, with a given length and index
     of refraction.
-
-    Parameters
-    ----------
-    compA : finesse.components.general.Connector
-        First component to connect (source).
-
-    portA : int
-        Index of `compA` port to connect from.
-
-    compB : finesse.components.general.Connector
-        Second component to connect (target).
-
-    portB : int
-        Index of `compB` port to connect to.
-
-    name : str
-        Name of newly created ``finesse.components.Space`` instance.
-
-    L : float, optional
-        Length of newly created ``finesse.components.Space`` instance, default is 0.0.
-
-    nr : float, optional
-        Index of refraction of newly created ``finesse.components.Space`` instance,
-        default is 1.
     """
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+        """
+        Parameters
+        ----------
+        compA : finesse.components.general.Connector
+            First component to connect (source).
+
+        portA : int
+            Index of `compA` port to connect from.
+
+        compB : finesse.components.general.Connector
+            Second component to connect (target).
+
+        portB : int
+            Index of `compB` port to connect to.
+
+        name : str
+            Name of newly created ``finesse.components.Space`` instance.
+
+        L : float, optional
+            Length of newly created ``finesse.components.Space`` instance, default is 0.0.
+
+        nr : float, optional
+            Index of refraction of newly created ``finesse.components.Space`` instance,
+            default is 1.
+        """
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
 
@@ -60,7 +61,7 @@ class Space(Connector):
         self._register_node(2, False, compB.node(ToB))
         self._register_node(2, True,  compB.node(FromB))
 
-        self._register_node_coupling("a12", 1, 2) 
+        self._register_node_coupling("a12", 1, 2)
         self._register_node_coupling("a21", 2, 1)
 
     @property
@@ -110,7 +111,7 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        
+
         return np.matrix(
             [
                 [1.0, self.L/self.nr],

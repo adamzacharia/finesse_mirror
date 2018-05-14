@@ -1,5 +1,4 @@
 import numpy as np
-import pykat
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
@@ -15,7 +14,7 @@ class BeamTrace(object):
 
         This code snippet would plot the properties of the beam trace
         throughout the entire configuration in ``ifo``.
-    
+
     Calling trace from a model
         Here ``ifo`` is of type ``finesse.Model``, ``q_in`` is of type
         ``finesse.optics.gaussian_beams.BeamParam`` and ``from_node``,
@@ -32,7 +31,7 @@ class BeamTrace(object):
             # end nodes of whole configuration in model for from_node and
             # to_node, respectively. May not be able to do this however as
             # will not work / not easy to implement for non-linear configurations
-            bt = model.beam_trace(
+            bt = model.beam_trace_path(
                 q_in,
                 from_node='default' if 'from_node' not in kwargs\
                     else kwargs['from_node'],
@@ -52,43 +51,6 @@ class BeamTrace(object):
             self.q_in = q_in
             self.q_out = kwargs['q_out']
             self.Mabcd = kwargs['Mabcd']
-    def print(self):
-        """Prints a table representation of the beam trace data to
-        ``stdout``. This includes the accumulated Gouy phases, beam
-        sizes and beam parameters at each traced node.
-        """
-        from tabulate import tabulate
-        comp_w = lambda comp: self.data[self.data['nodes'][self.data['components'].index(comp)][0]]['q'].w/1e-3
-        data =  [
-                    [
-                        _,
-                        int(self.data[_]['z']/1e-3),
-                        self.data[_]['gouy'],
-                        comp_w(_),
-                        self.data[_]['qout']
-                    ] for _ in self.data['components'] if not self.data[_]['is_space']
-                ]
-        first_node = self.data['nodes'][0][0]
-        data.insert(0,
-                        [
-                            first_node,
-                            0, # firstr point is always 0
-                            0, # firstr point is always 0
-                            self.data[first_node]['q'].w/1e-3,
-                            self.data[first_node]['q']
-                        ]   
-                    )
-        last_node = self.data['nodes'][-1][-1]
-        data.append([
-                        last_node,
-                        int(self.data[last_node]['z']/1e-3),
-                        self.data[last_node]['gouy'],
-                        self.data[last_node]['q'].w/1e-3,
-                        self.data[last_node]['q']
-                    ])
-        print(tabulate(data,
-                       ["Name", "z (mm)", "Acc. Gouy [deg]", "Beam size (mm)", "q"],
-                        tablefmt='psql'))
 
     def plot(self, filename=None, show=True, w_scale="milli", markers=[]):
         """Plots the beam size and Gouy phase as a function of distance
@@ -103,7 +65,7 @@ class BeamTrace(object):
 
         show : bool, optional
             Flag determining whether to show the figure, `True` by default.
-        
+
         w_scale : str, optional
             Distance scale for beam sizes, `"milli"` by default.
 
@@ -130,12 +92,12 @@ class BeamTrace(object):
                 L = data[comp]['L']
                 q = data[from_node]['q']
                 z = data[from_node]['z']
-                _z = np.linspace(0, L, 1000)                
+                _z = np.linspace(0, L, 1000)
                 g = np.rad2deg(q.gouy(_z+q.z))
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + np.rad2deg(q.gouy(_z + q.z)) - gouy_ref
-                w  = q.beamsize(_z + q.z)/pykat.SI[w_scale]
+                w  = q.beamsize(_z + q.z)/1e-3
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')
@@ -144,13 +106,13 @@ class BeamTrace(object):
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
                 ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
-            
+
                 ax2.scatter(z, 0, marker='x', color='k')
                 ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
         for _, z in markers:
             ax1.scatter(z, 0, marker='x', color='r')
             ax1.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
-    
+
             ax2.scatter(z, 0, marker='x', color='r')
             ax2.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
         ax1.grid(True, zorder=-10)
@@ -158,7 +120,7 @@ class BeamTrace(object):
         if w_scale is None:
             ax1.set_ylabel("Beam size [m]")
         else:
-            ax1.set_ylabel("Beam size [%sm]"%pykat.SIlabel[w_scale])
+            ax1.set_ylabel("Beam size [mm]")
         ax1.set_xlabel("Distance [m]")
         ax1.set_ylim(0, w_max)
         ax2.set_xlim(0, None)
@@ -169,7 +131,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return fig, np.array([ax1, ax2])
+        return fig, [ax1, ax2]
 
         @staticmethod
         def trace(model, q_in, from_node, to_node, direction='x'):
@@ -178,24 +140,24 @@ class BeamTrace(object):
 
             Parameters
             ----------
-            q_in : `pykat.optics.gaussian_beams.BeamParam`
+            q_in : finesse.BeamParam
 
                 Input beam parameter.
-            
+
             from_node : `str`
 
                 Node to begin trace from.
-            
+
             to_node : `str`
 
                 Node to end trace at.
-            
+
             direction : `str`
 
                 Either `x` or `y`.
-            
+
             Returns
             -------
             An object of type `BeamTrace` containing the data of the trace.
             """
-            return model.beam_trace(q_in, from_node, to_node, direction=direction)
+            return model.beam_trace_path(q_in, from_node, to_node, direction=direction)

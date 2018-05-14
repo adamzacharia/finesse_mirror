@@ -38,39 +38,39 @@ class Frequency(object):
     def order(self): return self.__order
 
 
-        
+
 @canFreeze
 class Simulation(object):
     """
     Simulation objects are the workhorse of Finesse. It uses the Model to build
     and fill the sparse matrix and is used as a reference for detectors to compute
     outputs to return to the user.
-    
+
     Notes
     -----
     Simulation objects cannot be copied and should never need to be. They are
     generated and operate on a Model object in a particular built state. Copying
     or trying to save/pickle these objects is not possible.
     """
-    
+
     def __init__(self, model, name):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
         self._to_update    = []
-        
+
     @property
     def model(self): return self.__model
-    
+
     @property
     def nodes(self): return self.__nodes
-    
+
     @property
     def homs(self): return self.__HOMs
-    
+
     @property
     def frequencies(self): return self.__frequencies
-    
+
     @property
     def name(self): return self.__name
 
@@ -79,13 +79,13 @@ class Simulation(object):
         """
         This returns a weak reference to the underlying Matrix object.
         References to the Matrix should not be kept.
-        
+
         Returns
         -------
         weakref : CMatrix
         """
         return weakref.ref(self.__M)
-    
+
     @property
     def num_equations(self):
         r"""
@@ -104,12 +104,12 @@ class Simulation(object):
             The number of equations describing the system.
         """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
-    
+
     def nindex(self, node):
         """
         Returns simulation unique index of this node. The index states where in the
         interferometer matrix this node appears.
-        
+
         Parameters
         ----------
         node : finesse.component.Node
@@ -120,7 +120,7 @@ class Simulation(object):
     def findex(self, node, freq):
         """
         Returns simulation unique index for a given frequency at this node
-        
+
         Parameters
         ----------
         node : finesse.component.Node
@@ -133,7 +133,7 @@ class Simulation(object):
     def field(self, node, freq, hom=0):
         """
         Returns simulation unique index of a field at a particular frequency index at this node
-        
+
         Parameters
         ----------
         node : finesse.component.Node
@@ -144,14 +144,14 @@ class Simulation(object):
             HOM index
         """
         return self.nindex(node) * (len(self.frequencies) * len(self.homs)) + freq * len(self.homs) + hom
-         
+
     def __getitem__(self, key):
         """
         Returns a dictionary of all the submatrices an element has requested for different connections
         it needs. The key is:
-        
+
             (element, connection_name, ifreq, ofreq)
-        
+
         element : finesse.component.Connector
             Is the object reference that created the requests
         connection_name : str
@@ -160,13 +160,13 @@ class Simulation(object):
             Incoming frequency
         ofreq : finesse.Frequency
             Outgoing frequency
-        
+
         Returns
         -------
         dict
         """
         return self.__submatrices[key]
-    
+
     def fill(self, fill_all=True):
         """
         """
@@ -174,30 +174,30 @@ class Simulation(object):
             todo = self.__edges
         else:
             todo = self._to_update
-        
+
         for owner in todo:
             owner._fill_matrix(self)
-            
+
     def fill_rhs(self):
         for fn in self.__fill_rhs:
             fn(self)
-                
+
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in the simulation.
-        
+
         This is where the matrix gets allocated and constructed. It will expect that the model
         structure does not change after this until it has been exitted.
         """
-        self.__M           = KLUMatrix(self.name)  
+        self.__M           = KLUMatrix(self.name)
         self.__frequencies = self.model.frequencies
         self.__HOMs        = self.model.homs
         self.__components  = self.model.components
         self.__nodes       = self.model.network.nodes
-        
+
         self.__submatrices = OrderedDict()
         self.__node_info   = OrderedDict()
-        
+
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
 
@@ -218,58 +218,58 @@ class Simulation(object):
         # use set for unique edges
         for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
             self.__edges.append(el())
-        
+
         # Store all the elements that might fill the RHS
         self.__fill_rhs = []
-        
+
         for el in self.__components:
             if hasattr(el, "_fill_rhs"):
                 self.__fill_rhs.append(el._fill_rhs)
-                
+
             if hasattr(el, "_on_build"):
                 el._on_build(self)
-        
+
         # Loop over every edge in the network which represents a bunch of connections
         # between frequencies and HOMs between two nodes
         for owner in self.__edges:
-            
+
             if owner not in _done:
                 couples_f = isinstance(owner, FrequencyGenerator)
-                
+
                 # For each connection this element wants...
                 for name in owner._registered_connections:
                     for i, ifreq in enumerate(self.frequencies.values()):
                         for j, ofreq in enumerate(self.frequencies.values()):
                             # For each input and output frequency check if our element wants to
-                            # couple them at this 
+                            # couple them at this
                             if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
                                 continue
                             elif not couples_f and ifreq != ofreq:
                                 # If it doesn't couple frequencies and the frequencies are
                                 # different then ignore
                                 continue
-                                
+
                             nio = owner._registered_connections[name] # (input, output)
 
                             # Get simulation unique indices for submatrix position
                             idx = self.findex(nio[0], i)
                             odx = self.findex(nio[1], j)
-                            
+
                             key = (owner, name, ifreq, ofreq)
                             smname = "{}__{}__{}__{}".format(owner.name, name, ifreq.name, ofreq.name)
-                            
+
                             # Then we get a view of the underlying matrix which
                             # we set the values with. Store one for each frequency
                             self.__submatrices[key] = SubMatrixView(self.M(), idx, odx, smname)
-                            
+
                 _done[owner] = True
 
         self.M().construct(Nhom)
-        
+
         self.M().factor()
-        
+
         return self
-        
+
     def __exit__(self, type_, value, traceback):
         self.__M           = None
         self.__frequencies = None
@@ -278,18 +278,18 @@ class Simulation(object):
         self.__nodes       = None
         self.__submatrices = None
         self.__node_info   = None
-        
+
     def print_matrix(self):
         self.__M.print_matrix()
 
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
-        
+
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
         self.out = self.M().solve()
-        
+
     def run(self):
         """
         Takes the following steps to compute an output:
@@ -297,9 +297,9 @@ class Simulation(object):
          * Fills the matrix
          * Fills the RHS vector
          * Solves
-        
+
         Result is saved in Simulation.out property.
-        
+
         Returns
         -------
         np.array : length num_equations
@@ -307,30 +307,30 @@ class Simulation(object):
         """
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
-        
+
         self.M().clear_rhs()
-        
+
         self.fill(fill_all=True)
         self.fill_rhs()
         self.M().refactor()
-        
+
         # -1 here because we compute the negative of the interferometer matrix.
         # Why? Because the -1 sign only gets applied once along the diagonal rather
         # than for every non-diagonal element. Which means equations are written
         # as they are in math.
         self.out = -1*self.M().solve()
-        
+
         return self.out
-        
+
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")
-        
+
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
-    
-    
-    
-    
+
+
+
+
 @canFreeze
 class Model(object):
     """
@@ -346,17 +346,17 @@ class Model(object):
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
-        
+
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
-        # use just renormalise and use 1, putting 
+        # use just renormalise and use 1, putting
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
         self._CLIGHT     = 299792458
 
         self._freeze()
 
-    
+
     @property
     def network(self):
         return self.__network
@@ -455,7 +455,7 @@ class Model(object):
 
             setattr(self.__spaces, obj.name, obj)
             self.__spaces._freeze()
-            
+
         elif isinstance(obj, ModelElement):
             if self.is_built:
                 raise Exception("Matrix has been built")
@@ -530,11 +530,11 @@ class Model(object):
         """Iterate through all components, adding frequencies to the model as
         necessary and informing the components.
         """
-        
+
         if self.is_built:
             # If the network is frozen
             warnings.warn("Check that this is working...")
-        
+
         # Iterate through sources first, then modulators
         # TODO: store these in lists when added, a la Finesse 2?
         for comp in self.__components:
@@ -589,8 +589,8 @@ class Model(object):
         Connects two elements via their nodes using the specified ports. This
         method adds a ``finesse.components.Space`` instance with the specified
         properties between the two.
-        
-        The element should inherit from the Connector class so that it 
+
+        The element should inherit from the Connector class so that it
         specifies the necessary interface for requesting and getting
         information about its nodes.
 
@@ -648,35 +648,35 @@ class Model(object):
         pos = nx.spring_layout(self.network, weight="length")
         nx.draw(self.network, pos)
         plt.show()
-        
+
     def build(self):
         """
-        Builds the Model. This is the first step required to run a 
+        Builds the Model. This is the first step required to run a
         simulation of the model. At this stage the layout and connections
         of the model must be finalised so that the underlying sparse matrix
         can be allocated and laid out. If this changes the model must be
-        rebuilt. 
-        
-        What this method returns are Simulation objects. These are the 
+        rebuilt.
+
+        What this method returns are Simulation objects. These are the
         matrix representation of the model which are used to generate
         numerical outputs. The Simulation and Model objects are linked
         together, changing the Model parameters will result in the
         Simulation objects using the new values when they are solved.
-        
+
         Returns
         -------
         Carrier, Signal : Simulation, Simulation
             Two Simulation objects can be returned. The signal simulation
-            is only returned if the Model is modelling signal or noise 
+            is only returned if the Model is modelling signal or noise
             features.
-        
+
         Raises
         ------
         Exception
             If the model is in a built state already. It must be destroyed
             first before it can be built again.
         """
-        
+
         if self.is_built:
             raise Exception("Model has already been built")
 
@@ -694,13 +694,13 @@ class Model(object):
         # Should produce the signal simulation object when we have those
         # frequencies computed
         SS = None # Simulation(self, "signal",  self.frequencies, self.homs)
-        
+
         # Store for referencing later
         self._unfreeze()
         self.__SC = SC
         self.__SS = SS
         self._freeze()
-        
+
         return SC, SS
 
     def _nodes_comps_between(self, from_node, to_node):
@@ -711,24 +711,43 @@ class Model(object):
             for node in path
         ]
 
+    def _nodes_comps_spaces_between(self, from_node, to_node):
+        from .components import Nothing
+        nc_between = self._nodes_comps_between(from_node, to_node)
+        nodes_comps_spaces = []
+        trace_end = Nothing('end')
+        for node, comp in nc_between:
+            if node.is_input:
+                nodes_comps_spaces.append((node, comp))
+            else:
+                attached_space = node.attached_space(self)
+                if attached_space is None:
+                    nodes_comps_spaces.append((node, trace_end))
+                else:
+                    nodes_comps_spaces.append((node, attached_space))
+        return nodes_comps_spaces
+
     def cavity_eigenmode(self, from_node, to_node):
         from functools import reduce
         # FIXME: produces strange output, should expect two solns
         # with one complex conj of the other for simple cavity
         nc_between = self._nodes_comps_between(from_node, to_node)
-        space_Mabcd = from_node.attached_space(self).ABCD(from_node, to_node)
+        space_Mabcd = from_node.attached_space().ABCD(from_node, to_node)
         m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node.n2i, from_node)
         m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node.n1o)
+        # compute M_{rt} = M_{space} * M_{refl,2} * M_{space} * M_{refl,1}
         round_trip_Mabcd = reduce(
             np.dot, [space_Mabcd, m2_refl_Mabcd, space_Mabcd, m1_refl_Mabcd]
         )
+
         _C = round_trip_Mabcd[1, 0]
         _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
         _B = round_trip_Mabcd[0, 1]
-        _in_sqrt_term = _D_minus_A*_D_minus_A - 4*_C*_B
-        if _in_sqrt_term < 0.0: _sqrt_term = 1j*(-_in_sqrt_term)
-        else: _sqrt_term = np.sqrt(_in_sqrt_term)
-        return (-_D_minus_A + _sqrt_term)/(2*_C), (-_D_minus_A - _sqrt_term)/(2*_C)
+        _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _B)
+        return (
+            (-_D_minus_A + _sqrt_term)/(2*_C),
+            (-_D_minus_A - _sqrt_term)/(2*_C)
+        )
 
     def ABCD(self, from_node, to_node, direction='x'):
         """Computes the ABCD matrix between two specified nodes.
@@ -785,7 +804,7 @@ class Model(object):
 
     def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
-        to `to_node` and traces a beam through them. 
+        to `to_node` and traces a beam through them.
 
         This method returns an object of type ``finesse.beamtrace.BeamTrace``
         which contains a dictionary (`data`) consisting of the beam parameter,
@@ -793,7 +812,7 @@ class Model(object):
 
         Parameters
         ----------
-        q_in : pykat.optics.gaussian_beams.BeamParam (to be changed)
+        q_in : finesse.BeamParam
             Input beam parameter at `from_node`.
 
         from_node : finesse.components.node.Node
@@ -827,6 +846,7 @@ class Model(object):
                     nodes_comps_spaces.append((node, trace_end))
                 else:
                     nodes_comps_spaces.append((node, attached_space))
+        final_component = nodes_comps_spaces[-1][1]
 
         qs = [q_in]
         L = 0.0
@@ -839,14 +859,15 @@ class Model(object):
         data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
 
         for i, (node, comp) in enumerate(nodes_comps_spaces):
-            print("Node = {}".format(node))
-            print("Component = {}".format(comp))
             fn = node
-            if comp is not trace_end and comp == nodes_comps_spaces[i+1][1]:
+            if comp is not final_component:
                 tn = nodes_comps_spaces[i+1][0]
-                Mabcd = comp.ABCD(fn, tn, direction=direction)
+                try:
+                    Mabcd = comp.ABCD(fn, tn, direction=direction)
+                except Exception: # next from_node not associated with current comp
+                    Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
-                if comp is trace_end:
+                if comp is final_component:
                     tn = node
                 else:
                     tn = nodes_comps_spaces[i+1][0]
@@ -854,9 +875,9 @@ class Model(object):
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])
+
             from_node_nr = 1.0
             to_node_nr = 1.0
-
             if not isinstance(comp, Space):
                 fn_space = fn.attached_space()
                 tn_space = tn.attached_space()
@@ -897,7 +918,7 @@ class Model(object):
                 data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
 
             qs.append(qnew)
-            
+
             data[comp] = {
                 'qin' : qs[-1],
                 'qout' : qnew,
@@ -907,14 +928,14 @@ class Model(object):
                 'gouy_ref' : gouy_ref,
                 'is_space' : isinstance(comp, Space)
             }
-            
+
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L
-                
+
         trace = BeamTrace()  # constructs an empty BeamTrace object
         trace.data = data
         trace.q_in = q_in
         trace.q_out = qnew
         trace.Mabcd = Mabcd
-        
+
         return trace
