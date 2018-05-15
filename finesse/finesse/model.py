@@ -858,24 +858,30 @@ class Model(object):
         data['components'] = [nc_pair[1] for nc_pair in nodes_comps_spaces]
         data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
 
+        print(nodes_comps_spaces)
         for i, (node, comp) in enumerate(nodes_comps_spaces):
             fn = node
+            print(f"from_node = {fn}")
+            print(f"component = {comp}")
             if comp is not final_component:
                 tn = nodes_comps_spaces[i+1][0]
+                print(f"\tto_node = {tn}")
                 try:
+                    print(f"\tapplying ABCD matrix at {comp}")
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
                 except Exception: # next from_node not associated with current comp
+                    print(f"applying identity ABCD matrix")
                     Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
-                if comp is final_component:
-                    tn = node
-                else:
-                    tn = nodes_comps_spaces[i+1][0]
+                tn = node if comp is final_component else nodes_comps_spaces[i+1][0]
+                print(f"\tto_node = {tn}")
+                print(f"\tapplying identity ABCD matrix")
                 Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])
 
+            print(f"\tMabcd = \n{Mabcd}")
             from_node_nr = 1.0
             to_node_nr = 1.0
             if not isinstance(comp, Space):
@@ -889,12 +895,18 @@ class Model(object):
                 from_node_nr = comp.nr
                 to_node_nr = comp.nr
 
+            print(f"\tfrom_node_nr = {from_node_nr}")
+            print(f"\tto_node_nr = {to_node_nr}")
+
             qnew = apply_ABCD(
                 Mabcd,
                 qs[-1].q,
                 from_node_nr,
                 to_node_nr
             )
+
+            print(f"\tqold = {qs[-1]}")
+            print(f"\tqnew = {qnew.q}")
 
             if not Mabcd[1, 0]:
                 gouy = _gouys[-1]
@@ -911,13 +923,11 @@ class Model(object):
                 _gouys = gouy + np.rad2deg(q.gouy(z+q.z)) - gouy_ref
                 # update data dictionary
                 data[fn] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
-                data[tn] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
+                #data[tn] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
                 L += comp.L
             else:
                 data[fn] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
-                data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
-
-            qs.append(qnew)
+                #data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
 
             data[comp] = {
                 'qin' : qs[-1],
@@ -928,6 +938,8 @@ class Model(object):
                 'gouy_ref' : gouy_ref,
                 'is_space' : isinstance(comp, Space)
             }
+
+            qs.append(qnew)
 
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L

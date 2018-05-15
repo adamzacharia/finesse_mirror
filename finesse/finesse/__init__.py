@@ -21,12 +21,12 @@ if __doc__:
             for obj in objs:
                 toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
         return toc
-    
+
 
     from finesse.beamtrace import BeamTrace
     from finesse.utilities import check_name
     from finesse.components import Node, Connector
-    
+
     toc = (
         ('Beam Tracing', (
             BeamTrace,
@@ -41,5 +41,5 @@ if __doc__:
             check_name,
         )),
     )
-    
+
     __doc__ = __doc__.format(toc=compile_toc(toc))
