@@ -14,12 +14,12 @@ def pykat_version_trace():
     attr itm Rc -2.5
     attr etm Rc 2.5
     """)
-    zs_p, ws_p, gs_p = base.beamTrace(
+    base.beamTrace(
         q_in=BeamParam(w0=5e-4, z=-1.0),
         from_node='n0',
         to_node='n4'
     ).plot(show=False, filename='pykat_trace.png')
-    return zs_p, ws_p, gs_p
+    #return zs_p, ws_p, gs_p
 
 def finesse3_version_trace():
     from finesse.components import Laser, Mirror
@@ -42,28 +42,30 @@ def finesse3_version_trace():
         from_node=lsr.nodes.n1o,
         to_node=etm.nodes.n1i
     )
-    zs_f, ws_f, gs_f = trace.plot(show=False, filename='finesse3_trace.png')
-    return zs_f, ws_f, gs_f
+    trace.plot(show=False, filename='finesse3_trace.png')
+    #return zs_f, ws_f, gs_f
 
 def main():
     import matplotlib.pyplot as plt
-    zs_p, ws_p, gs_p = pykat_version_trace()
-    zs_f, ws_f, gs_f = finesse3_version_trace()
-    fig, axes = plt.subplots(2, 1, sharex=True)
-    axes[0].plot(zs_p, ws_p, linestyle='-', color='r',
-                 label="Pykat beam tracing")
-    axes[0].plot(zs_f, ws_f, linestyle='--', color='r',
-                 label="Finesse3 beam tracing")
-    axes[1].plot(zs_p, gs_p, linestyle='-', color='b',
-                 label="Pykat beam tracing")
-    axes[1].plot(zs_f, gs_f, linestyle='--', color='b',
-                 label="Finesse3 beam tracing")
-    axes[1].set_xlabel('Distance [m]')
-    axes[0].set_ylabel('Beam size [mm]')
-    axes[1].set_ylabel('Gouy phase [deg]')
-    axes[0].legend()
-    axes[1].legend()
-    fig.savefig('pykat_finesse_beam_trace_comp.png')
+    pykat_version_trace()
+    finesse3_version_trace()
+    #zs_p, ws_p, gs_p = pykat_version_trace()
+    #zs_f, ws_f, gs_f = finesse3_version_trace()
+    #fig, axes = plt.subplots(2, 1, sharex=True)
+    #axes[0].plot(zs_p, ws_p, linestyle='-', color='r',
+    #             label="Pykat beam tracing")
+    #axes[0].plot(zs_f, ws_f, linestyle='--', color='r',
+    #             label="Finesse3 beam tracing")
+    #axes[1].plot(zs_p, gs_p, linestyle='-', color='b',
+    #             label="Pykat beam tracing")
+    #axes[1].plot(zs_f, gs_f, linestyle='--', color='b',
+    #             label="Finesse3 beam tracing")
+    #axes[1].set_xlabel('Distance [m]')
+    #axes[0].set_ylabel('Beam size [mm]')
+    #axes[1].set_ylabel('Gouy phase [deg]')
+    #axes[0].legend()
+    #axes[1].legend()
+    #fig.savefig('pykat_finesse_beam_trace_comp.png')
 
 if __name__ == '__main__':
     main()
