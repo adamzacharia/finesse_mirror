@@ -6,6 +6,13 @@ from Cython.Distutils import build_ext
 
 import numpy as np
 
+EXTRAS = {
+    'dev': ['sphinx',
+            'sphinx_rtd_theme',
+            'sphinxcontrib-bibtex',
+            'numpydoc']
+}
+
 EXT_MODULES = [
     Extension("CMatrix",
               sources=["finesse/cmatrix.pyx"],
@@ -19,7 +26,7 @@ EXT_MODULES = [
               extra_link_args=['-Wl,-rpath,./finesse/SuiteSparse/lib/'],
               language="c",
              ),
-    ]
+]
 
 for e in EXT_MODULES:
     e.cython_directives = {'embedsignature': True}
@@ -28,4 +35,5 @@ setup(
     name='finesse',
     ext_modules=EXT_MODULES,
     cmdclass={'build_ext': build_ext},
+    extras_require=EXTRAS
 )
