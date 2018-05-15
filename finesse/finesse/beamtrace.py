@@ -59,6 +59,9 @@ class BeamTrace(object):
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')
                 ax2.plot(z+_z, _g, c='r')
+                zs = z + _z
+                ws = w
+                gs = _g
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
@@ -89,7 +92,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return fig, [ax1, ax2]
+        return zs, ws, gs
 
         @staticmethod
         def trace(model, q_in, from_node, to_node, direction='x'):
