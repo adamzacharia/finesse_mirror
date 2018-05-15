@@ -113,13 +113,13 @@ depth) given by the *modulation index* :math:`m`. Assuming an input
 field
 
 .. math::
-    E_{\mathrm{in}}=E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)},
+    E_{\mathrm{in}}=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)},
 
 
 a sinusoidal phase modulation of the field can be described as
 
 .. math::
-    E=E_0~\exp\Bigl(\mathrm{i}\,(\omega_0 ,t + m \cos{\left(\Omega ,t\right)})\Bigr).
+    E=E_0~\exp\Bigl(\mathrm{i}\,(\omega_0\,t + m \cos{\left(\Omega\,t\right)})\Bigr).
 
 
 This equation can be expanded using the identity~\cite{Gradstein8511}
@@ -132,14 +132,14 @@ Using the identity [Gradstein-Ryshik, Vol. 2, No. 8.511]
 with *Bessel functions of the first kind* :math:`J_k(m)`. We can write
 
 .. math::
-    E=E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)}~\sum_{k=-\infty}^{\infty}\mathrm{i}\,^{\,k}~J_k(m)~\exp{\left(\mathrm{i}\, k \Omega,t\right)}.
+    E=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}~\sum_{k=-\infty}^{\infty}\mathrm{i}\,^{\,k}~J_k(m)~\exp{\left(\mathrm{i}\, k \Omega\,t\right)}.
 
 
 The field for :math:`k=0`, oscillating with the frequency of the input field
 :math:`\omega_0`, represents the carrier. The sidebands can be divided into
-*upper} (:math:`k>0`) and \emph{lower* (:math:`k<0`) sidebands. These
-sidebands are light fields that have been shifted in frequency by $k\,
-\Omega$. The upper and lower sidebands with the same absolute value of
+*upper* (:math:`k>0`) and *lower* (:math:`k<0`) sidebands. These
+sidebands are light fields that have been shifted in frequency by :math:`k\,
+\Omega`. The upper and lower sidebands with the same absolute value of
 :math:`k` are called a pair of sidebands of order
 :math:`k`. Equation~(\ref{eq:bessel0}) shows that the carrier is surrounded
 by an infinite number of sidebands.  However, for small modulation
@@ -158,10 +158,10 @@ In which case, only a few sidebands have to be taken into account. For
 
 .. math::
     \begin{array}{lcl}
-    E&=&E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)}\\
-    & & \times\Bigl(J_0(m)-\mathrm{i}\, J_{-1}(m)~\exp{\left(-\mathrm{i}\, \Omega,t\right)}+\mathrm{i}\, J_{1}(m)~\exp{\left(\mathrm{i}\,
-    \Omega,t\right)}\Bigr),
-    \end{array}}
+    E&=&E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}\\
+    & & \times\Bigl(J_0(m)-\mathrm{i}\, J_{-1}(m)~\exp{\left(-\mathrm{i}\, \Omega\,t\right)}+\mathrm{i}\, J_{1}(m)~\exp{\left(\mathrm{i}\,
+    \Omega\,t\right)}\Bigr),
+    \end{array}
 
 
 and with
@@ -173,8 +173,8 @@ and with
 we obtain
 
 .. math::
-    E=E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)}~\left(1+\mathrm{i}\,\frac{m}{2}\Bigl(\exp{\left(-\mathrm{i}\,
-    \Omega,t\right)}+\exp{\left(\mathrm{i}\, \Omega,t\right)}\Bigr)\right),
+    E=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}~\left(1+\mathrm{i}\,\frac{m}{2}\Bigl(\exp{\left(-\mathrm{i}\,
+    \Omega\,t\right)}+\exp{\left(\mathrm{i}\, \Omega\,t\right)}\Bigr)\right),
 
 
 as the first-order approximation in :math:`m`. In the above equation the
@@ -183,8 +183,8 @@ approximation is not the most intuitive. It is clearer if the
 approximation up to the second order in :math:`m` is given:
 
 .. math::
-    E=E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)}~\left(1-\frac{m^2}{4}+\mathrm{i}\,\frac{m}{2}\Bigl(\exp{\left(-\mathrm{i}\,
-    \Omega,t\right)}+\exp{\left(\mathrm{i}\, \Omega,t\right)}\Bigr)\right),
+    E=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}~\left(1-\frac{m^2}{4}+\mathrm{i}\,\frac{m}{2}\Bigl(\exp{\left(-\mathrm{i}\,
+    \Omega\,t\right)}+\exp{\left(\mathrm{i}\, \Omega\,t\right)}\Bigr)\right),
 
 
 which shows that power is transferred from the carrier to the sideband fields.
@@ -194,7 +194,7 @@ the highest order of Bessel function, which is to be used in the sum in
 Equation~(\ref{eq:bessel0}), i.e.~
 
 .. math::
-    E=E_0~\exp{\left(\mathrm{i}\,\omega_0 ,t\right)}~\sum_{k=-order}^{order}i^{\,k}~J_k(m)~\exp{\left(\mathrm{i}\, k \Omega,t\right)}.
+    E=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}~\sum_{k=-order}^{order}i^{\,k}~J_k(m)~\exp{\left(\mathrm{i}\, k \Omega\,t\right)}.
     \label{eq:bessel1}
 
 
@@ -207,21 +207,21 @@ effect~\cite{Heinzel99}. Following the same spirit as above we would
 assume a modulated frequency to be given by
 
 .. math::
-    \omega=\omega_0+m'\cos{\left(\Omega,t\right)},
+    \omega=\omega_0+m'\cos{\left(\Omega\,t\right)},
 
 
 and then we might be tempted to write
 
 .. math::
-    E=E_0~\mExB{\mathrm{i}\,(\omega_0 + m' \cos{\left(\Omega ,t\right)}),t},
+    E=E_0~\mExB{\mathrm{i}\,(\omega_0 + m' \cos{\left(\Omega\,t\right)})\,t},
 
 
 which would be wrong. The frequency of a wave is actually defined as
-$\omega/(2\pi)=f= d\varphi/dt$. Thus, to obtain the frequency given in
+:math:`\omega/(2\pi)=f= d\varphi/dt`. Thus, to obtain the frequency given in
 Equation~(\ref{eq:freqmod}), we need to have a phase of
 
 .. math::
-    \omega_0,t + \frac{m'}{\Omega} \mSin{\Omega ,t}.
+    \omega_0\,t + \frac{m'}{\Omega} \mSin{\Omega\,t}.
 
 
 For consistency with the notation for phase modulation, we define the
@@ -231,21 +231,21 @@ modulation index to be
     m=\frac{m'}{\Omega}=\frac{\Delta \omega}{\Omega},
 
 
-with $\Delta\omega$ as the frequency swing -- how *far* the frequency
-is shifted by the modulation -- and $\Omega$ the modulation frequency
+with :math:`\Delta\omega` as the frequency swing -- how *far* the frequency
+is shifted by the modulation -- and :math:`\Omega` the modulation frequency
 -- how *fast* the frequency is shifted. Thus, a sinusoidal
 frequency modulation can be written as
 
 .. math::
-    E=E_0\mEx{\mathrm{i}\,\varphi}=E_0~\mEx{\mathrm{i}\,\left(\omega_0,t + \frac{\Delta\omega}{\Omega} \cos{\left(\Omega ,t\right)}\right)},
+    E=E_0\mEx{\mathrm{i}\,\varphi}=E_0~\mEx{\mathrm{i}\,\left(\omega_0\,t + \frac{\Delta\omega}{\Omega} \cos{\left(\Omega\,t\right)}\right)},
 
 
 which is exactly the same expression as Equation~(\ref{eq:mod1}) for
 phase modulation. The practical difference is the typical size of the
 modulation index, with phase modulation having a modulation index of
-$m<10$, while for frequency modulation, typical numbers might be
-$m>10^4$. Thus, in the case of frequency modulation, the
-approximations for small $m$ are not valid. The series expansion using
+:math:`m<10`, while for frequency modulation, typical numbers might be
+:math:`m>10^4`. Thus, in the case of frequency modulation, the
+approximations for small :math:`m` are not valid. The series expansion using
 Bessel functions, as in Equation~(\ref{eq:bessel0}), can still be
 performed; however, very many terms of the resulting sum need to be
 taken into account.
@@ -258,7 +258,7 @@ Amplitude modulation
 In contrast to phase modulation, (sinusoidal) amplitude modulation
 always generates exactly two sidebands.  Furthermore, a natural
 maximum modulation index exists: the modulation index is defined to be
-one ($m=1$) when the amplitude is modulated between zero and the
+one (:math:`m=1`) when the amplitude is modulated between zero and the
 amplitude of the unmodulated field.
 
 If the amplitude modulation is performed by an active element, for
@@ -267,9 +267,9 @@ equation can be used to describe the output field:
 
 .. math::
     \begin{array}{lcl}
-    E&=&E_0~\mEx{\mathrm{i}\,\omega_0 ,t}~\Bigl(1+m\cos{\left(\Omega ,t\right)}\Bigr)\\
-    &=&E_0~\mEx{\mathrm{i}\,\omega_0 ,t}~\Bigl(1+\frac{m}{2}~\mEx{\mathrm{i}\, \Omega
-    ,t}+\frac{m}{2}~\mEx{-\mathrm{i}\, \Omega ,t}\Bigr).
+    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+m\cos{\left(\Omega\,t\right)}\Bigr)\\
+    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+\frac{m}{2}~\mEx{\mathrm{i}\, \Omega
+   \,t}+\frac{m}{2}~\mEx{-\mathrm{i}\, \Omega\,t}\Bigr).
     \end{array}
 
 
@@ -279,9 +279,9 @@ In these cases, the following equation is more useful:
 
 .. math::
     \begin{array}{lcl}
-    E&=&E_0~\mEx{\mathrm{i}\,\omega_0 ,t}~\left(1-\frac{m}{2}\Bigl(1-\cos{\left(\Omega
-    ,t\right)}\Bigr)\right)\\
-    &=&E_0~\mEx{\mathrm{i}\,\omega_0 ,t}~\Bigl(1-\frac{m}{2}+\frac{m}{4}~\mEx{\mathrm{i}\, \Omega
-    ,t}+\frac{m}{4}~\mEx{-\mathrm{i}\, \Omega ,t}\Bigr).
+    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\left(1-\frac{m}{2}\Bigl(1-\cos{\left(\Omega
+   \,t\right)}\Bigr)\right)\\
+    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1-\frac{m}{2}+\frac{m}{4}~\mEx{\mathrm{i}\, \Omega
+   \,t}+\frac{m}{4}~\mEx{-\mathrm{i}\, \Omega\,t}\Bigr).
     \end{array}
 
