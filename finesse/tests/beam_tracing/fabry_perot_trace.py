@@ -2,8 +2,8 @@ def pykat_version_trace():
     from pykat import finesse
     from pykat.optics.gaussian_beams import BeamParam
     base = finesse.kat()
-    base.noxaxis=True
-    base.verbose=False
+    base.noxaxis = True
+    base.verbose = False
     base.parse("""
     l lsr 1 0 n0
     s s1 0.2 n0 n1

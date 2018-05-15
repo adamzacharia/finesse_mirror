@@ -1,58 +1,16 @@
+from collections import OrderedDict
 import numpy as np
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
-    a Model. Can be used in a number of ways:
-
-    Trace construction with a model
-        Here ``ifo`` is of type ``finesse.Model`` and ``q_in`` is of
-        type ``finesse.optics.gaussian_beams.BeamParam``::
-
-            from finesse.beamtrace import BeamTrace
-            trace = BeamTrace(model=ifo, q_in=q_in)
-            trace.plot()
-
-        This code snippet would plot the properties of the beam trace
-        throughout the entire configuration in ``ifo``.
-
-    Calling trace from a model
-        Here ``ifo`` is of type ``finesse.Model``, ``q_in`` is of type
-        ``finesse.optics.gaussian_beams.BeamParam`` and ``from_node``,
-        ``to_node`` are ``finesse.components.Node`` objects::
-
-            ifo.beam_trace(q_in, from_node, to_node).plot()
-
-        This snippet would plot the properties of the beam trace in the
-        specified node range of the configuration in ``ifo``.
+    a Model. Calling `finesse.Model.beam_trace_path` produces an
+    object of this type, containing the data for the trace performed.
     """
-    def __init__(self, model=None, q_in=None, **kwargs):
-        if model is not None and q_in is not None:
-            # TODO: replace 'default' with determination of starting and
-            # end nodes of whole configuration in model for from_node and
-            # to_node, respectively. May not be able to do this however as
-            # will not work / not easy to implement for non-linear configurations
-            bt = model.beam_trace_path(
-                q_in,
-                from_node='default' if 'from_node' not in kwargs\
-                    else kwargs['from_node'],
-                to_node='default' if 'to_node' not in kwargs\
-                    else kwargs['to_node'],
-                direction='x' if 'direction' not in kwargs\
-                    else kwargs['direction']
-            )
-            self.data = bt.data
-            self.q_in = bt.q_in
-            self.q_out = bt.q_out
-            self.Mabcd = bt.Mabcd
-        elif (model is None and q_in is not None and 'q_out' in 'kwargs'
-                and 'Mabcd' in 'kwargs' and 'data' in 'kwargs'):
-            # TODO: replace ref-assign with copy-assign
-            self.data = kwargs['data']
-            self.q_in = q_in
-            self.q_out = kwargs['q_out']
-            self.Mabcd = kwargs['Mabcd']
+    def __init__(self):
+        self.data = OrderedDict()
+        self.Mabcd = np.matrix([])
 
-    def plot(self, filename=None, show=True, w_scale="milli", markers=[]):
+    def plot(self, filename=None, show=True, w_scale="milli", markers=None):
         """Plots the beam size and Gouy phase as a function of distance
         along the optical axis which the beam was traced through. The
         positions of components along the traced path are marked on the
@@ -75,7 +33,6 @@ class BeamTrace(object):
         Returns
         -------
         A tuple of the figure and a ``np.ndarray`` containing the two axis handles.
-        :param filename: Optional name of file for saving the figure to.
         """
         import matplotlib.pyplot as plt
         data = self.data
@@ -109,12 +66,13 @@ class BeamTrace(object):
 
                 ax2.scatter(z, 0, marker='x', color='k')
                 ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
-        for _, z in markers:
-            ax1.scatter(z, 0, marker='x', color='r')
-            ax1.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
+        if markers is not None:
+            for _, z in markers:
+                ax1.scatter(z, 0, marker='x', color='r')
+                ax1.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
 
-            ax2.scatter(z, 0, marker='x', color='r')
-            ax2.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
+                ax2.scatter(z, 0, marker='x', color='r')
+                ax2.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
         ax1.grid(True, zorder=-10)
         ax1.set_xlim(0, None)
         if w_scale is None:
@@ -141,19 +99,15 @@ class BeamTrace(object):
             Parameters
             ----------
             q_in : finesse.BeamParam
-
                 Input beam parameter.
 
-            from_node : `str`
-
+            from_node : finesse.components.node.Node
                 Node to begin trace from.
 
-            to_node : `str`
-
+            to_node : finesse.components.node.Node
                 Node to end trace at.
 
-            direction : `str`
-
+            direction : str
                 Either `x` or `y`.
 
             Returns
