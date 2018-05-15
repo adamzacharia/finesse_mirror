@@ -4,7 +4,35 @@ import numpy as np
 
 
 class Modulator(Connector, FrequencyGenerator):
+    """
+    A class representing a modulator optical component with associated
+    properties such as modulation frequency, index and order.
+    """
     def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of newly created `Modulator` instance.
+
+        f : float
+            Frequency of modulation (in Hz).
+
+        midx : float
+            Modulation index between 0-1.
+
+        order : int, optional
+            Maximum order of modulations to produce. Must be 1 for amplitude
+            modulation. Defaults to 1.
+
+        mod_type : str, optional
+            Modulation type, either 'am' (:ref:`amplitude
+            modulation<amp_mod>`) or 'pm' (:ref:`phase
+            modulation<phase_mod>`). Defaults to 'am'.
+
+        phase : float, optional
+            Relative phase of modulation (in degrees). Defaults to 0.
+        """
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 

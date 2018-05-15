@@ -40,6 +40,13 @@
 
 .. toctree::
     :maxdepth: 1
+    :caption: Manual
+    :name: sec-manual
+
+    manual/index
+
+.. toctree::
+    :maxdepth: 1
     :caption: API
     :name: sec-api
 

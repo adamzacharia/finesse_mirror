@@ -27,5 +27,5 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
     q1 = complex(q1)
     return BeamParam(
         nr=nr2,
-        q=nr2 * (Mabcd[0, 0] * q1/nr1 + Mabcd[0, 1]) / (Mabcd[1, 0] * q1/nr1 + Mabcd[1, 1])
+        q=nr2 * (Mabcd[0, 0] * q1/float(nr1) + Mabcd[0, 1]) / (Mabcd[1, 0] * q1/float(nr1) + Mabcd[1, 1])
     )
