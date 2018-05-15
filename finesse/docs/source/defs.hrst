@@ -5,3 +5,5 @@
    :format: html
 
 .. |Finesse| replace:: :raw-html:`<span style="font-variant: small-caps;">Finesse</span>`:raw-latex:`{\Finesse}`
+
+.. |GEO600| replace:: :raw-html:`GEO 600`:raw-latex:`{GEO\,600}`
