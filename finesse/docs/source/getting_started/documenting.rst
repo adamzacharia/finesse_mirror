@@ -72,3 +72,12 @@ To produce well formatted API documentation for Finesse, all module, class and f
 will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow
 the link for the style guide). If you installed Python through Anaconda then you should already
 have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to retrieve it.
+
+Building the Documentation
+--------------------------
+
+The documentation can be built using the Makefile provided within the ``docs`` directory. Run ``make``
+with no arguments to print a list of available output formats. The most common output format is HTML,
+which can be produced with the command ``make html``. Note that in order to compile the documentation
+certain extra dependencies are required. These are automatically installed when the project is
+installed in ``dev`` mode, e.g. using ``pip install -e .[dev]``.
