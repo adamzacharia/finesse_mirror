@@ -20,6 +20,7 @@ directory:
 - an up-to-date version of [Sphinx](http://www.sphinx-doc.org/en/master/),
 - the [Sphinx Read the Docs theme](http://sphinx-rtd-theme.readthedocs.io/en/latest/),
 - the [numpydoc extension](https://numpydoc.readthedocs.io/en/latest/install.html),
+- the [sphinxcontrib-bibtex extension](http://sphinxcontrib-bibtex.readthedocs.io/en/latest/index.html),
 - and all the requirements for building the `cython` extensions in the `finesse` package (see
 the README in the package root directory for information).
 

@@ -19,39 +19,26 @@
 
 .. toctree::
     :maxdepth: 2
-    :caption: Introduction
     :name: sec-intro
-
+ 
     introduction/index
 
 .. toctree::
     :maxdepth: 1
-    :caption: Getting Started
-    :name: sec-start
-
-    getting_started/index
-
-.. toctree::
-    :maxdepth: 1
-    :caption: Usage
     :name: sec-usage
 
+    getting_started/index
+    manual/index
     usage/index
 
 .. toctree::
     :maxdepth: 1
-    :caption: Manual
-    :name: sec-manual
-
-    manual/index
-
-.. toctree::
-    :maxdepth: 1
-    :caption: API
     :name: sec-api
 
     api/index
 
-
-
-
+.. toctree::
+    :maxdepth: 1
+    :name: sec-biblio
+   
+    zbiblio/index
