@@ -1,0 +1,7 @@
+.. role:: raw-latex(raw)
+   :format: latex
+
+.. role:: raw-html(raw)
+   :format: html
+
+.. |Finesse| replace:: :raw-html:`<span style="font-variant: small-caps;">Finesse</span>`:raw-latex:`{\Finesse}`

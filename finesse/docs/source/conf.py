@@ -56,6 +56,7 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
+    'sphinxcontrib.bibtex',
     'numpydoc',
 ]
 
@@ -191,7 +192,7 @@ latex_elements = {
 
     \\usepackage{finesse}
     %\\usepackage{natbib}
-    \\bibliographystyle{unsrt}
+    %\\bibliographystyle{unsrt}
 
     %\\graphicspath{{images/}}
     \\let \\IG \\includegraphics

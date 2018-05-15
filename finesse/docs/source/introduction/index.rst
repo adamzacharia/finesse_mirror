@@ -1,9 +1,12 @@
 .. _intro:
 
+.. include:: /defs.hrst
+
+
 Introduction to Finesse
 =======================
 
-Finesse is a simulation program for interferometers.  The user can build
+|Finesse| is a simulation program for interferometers.  The user can build
 any kind of virtual interferometer using the following components:
 
 - lasers, with user-defined power, wavelength and shape of the output beam;
@@ -18,7 +21,7 @@ at every point in the interferometer assuming a steady state.  To do so, the
 interferometer description is translated into a set of linear equations that
 are solved numerically. For convenience, a number of standard analyses can
 be performed automatically by the program, namely computing
-modulation-demodulation error signals and transfer functions.  Finesse can
+modulation-demodulation error signals and transfer functions.  |Finesse| can
 perform the analysis using plane waves or Hermite-Gauss modes. The latter allows
 computation of the effects of mode matching and misalignments. In addition,
 error signals for automatic alignment systems can be simulated.
@@ -27,7 +30,7 @@ error signals for automatic alignment systems can be simulated.
     :align: center
 
     A schematic diagram of a laser interferometer which can be
-    modelled using Finesse (in this case a Fabry-Perot cavity with a
+    modelled using |Finesse| (in this case a Fabry-Perot cavity with a
     Pound-Drever-Hall control scheme).
 
 
@@ -39,11 +42,11 @@ alignment).  Optional text output provides information about the optical setup
 like, for example, mode mismatch coefficients, eigenmodes of cavities and beam 
 sizes.
 
-Finesse provides a fast and versatile tool that has proven to be very
+|Finesse| provides a fast and versatile tool that has proven to be very
 useful during design and commissioning of interferometric gravitational wave
 detectors.  However, the program has been designed to allow the analysis of
 arbitrary, user-defined optical setups. In addition, it is easy to install
-and easy to use.  Therefore Finesse is very well suited to study basic
+and easy to use.  Therefore |Finesse| is very well suited to study basic
 optical properties, like, for example, the power enhancement in a resonating
 cavity or modulation-demodulation methods.
 
@@ -80,10 +83,9 @@ detecting gravitational waves.  Work on prototype interferometers has shown that
 optical system become very complex even though they are based on simple
 principles.  Consequently, computer programs have been developed to automate
 the computational part of the analysis.  To date, several programs for
-analysing optical systems are available to the gravitational wave community.
-... TODO fix this ~\cite{gwic}. 
+analysing optical systems are available to the gravitational wave community :cite:`gwic`. 
 
-The idea for Finesse was first raised in 1997, when (Andreas) was visiting
+The idea for |Finesse| was first raised in 1997, when (Andreas) was visiting
 the Max-Planck-Institute for Quantum Optics
 in Garching, to assist Gerhard Heinzel with his work on Dual Recycling at
 the 30 m prototype interferometer.  We were using optical simulations which
@@ -95,20 +97,16 @@ performance of Liso lead to the idea to use the same methods for an optical
 simulation. Gerhard Heinzel kindly allowed me to copy the Liso source code
 which saved me much time and trouble in the beginning.
 
-In the following years Finesse was continually developed during my work at
-the university in Hannover within the GEO project
+In the following years |Finesse| was continually developed during my work at
+the university in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
 
-... TODO fix this ~\cite{geo,GEO600:prop}.
+|Finesse| has been most frequently utilised during the commissioning of
+GEO, some of these simulation results have been published in 
+:cite:`amaldi03_lueck,amaldi03_malec,amaldi03_grote,amaldi03_freise`
+and in :cite:`phd.Freise`.  
 
-Finesse has been most frequently utilised during the commissioning of
-GEO, some of these simulation results have been published in xxx.
-
-... TODO fix this ~\cite{adf-amaldi5,hal,icm,hrg} and in~\cite{adf}.  
-
-More recently \Finesse has been used during the commissioning of Advanced LIGO.
-Finesse is now actively developed as an open source project and it is
-now widely used in many other projects; the Finesse
-home page lists more than (TODO) 60 documents citing it.
-
-... TODO fix this ~\cite{impact}.
+More recently |Finesse| has been used during the commissioning of Advanced LIGO.
+|Finesse| is now actively developed as an open source project and it is
+now widely used in many other projects; the |Finesse|
+home page lists more than 100 documents citing it :cite:`finesse_impact`.
 

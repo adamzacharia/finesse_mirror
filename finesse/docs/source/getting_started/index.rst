@@ -1,7 +1,7 @@
-.. _intro:
+.. _getting_started:
 
-An Introduction to Finesse
-==========================
+Getting Started 
+===============
 
 This section contains information regarding the key concepts of Finesse and
 how to use them to produce accurate frequency-domain models of any interferometer
