@@ -338,6 +338,9 @@ latex_documents = [
 
 # Setting imgmath image format to svg -----------------------
 imgmath_image_format = 'svg' 
+imgmath_use_preview = True # This has no effect yet for svgs
+#imgmath_font_size = 12  
+#imgmath_dvipng_args = ['-gamma', '1.5', '-D', '110', '-bg', 'Transparent']
 
 # -- add LaTeX and imgmath math macros ----------------------
 
