@@ -26,7 +26,7 @@ perform the analysis using plane waves or Hermite-Gauss modes. The latter allows
 computation of the effects of mode matching and misalignments. In addition,
 error signals for automatic alignment systems can be simulated.
 
-.. figure:: images/pound_drever_hall01.*
+.. figure:: /images/pound_drever_hall01.*
     :align: center
 
     A schematic diagram of a laser interferometer which can be
@@ -62,7 +62,7 @@ stability.  The properties of this new class of laser interferometers have
 been the subject of extensive research.
 
 
-.. figure:: images/geo600_birds_eye.jpg
+.. figure:: /images/geo600_birds_eye.jpg
     :align: center
 
     Bird's eye view of the |GEO600| gravitational wave detector
