@@ -23,7 +23,7 @@ SUITESPARSE_PATH="$DIR/finesse/SuiteSparse/lib"
 if [ -z "$LD_LIBRARY_PATH" ]; then
     # library path is empty; set path
     export LD_LIBRARY_PATH=$SUITESPARSE_PATH
-elif [ -d "$SUITESPARSE_PATH" ] && ! echo $LD_LIBRARY_PATH | grep -E -q "(^|:)$SUITESPARSE_PATH($|:)"; then
+elif [ -d "$SUITESPARSE_PATH" ] && ! echo "$LD_LIBRARY_PATH" | grep -E -q "(^|:)$SUITESPARSE_PATH($|:)"; then
     # path isn't already present; add path
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$SUITESPARSE_PATH
 fi;
