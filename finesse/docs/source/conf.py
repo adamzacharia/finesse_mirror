@@ -53,12 +53,13 @@ extensions = [
     'sphinx.ext.intersphinx',
     'sphinx.ext.todo',
     'sphinx.ext.coverage',
-    'sphinx.ext.mathjax',
+    'sphinx.ext.imgmath',
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
     'sphinxcontrib.bibtex',
     'numpydoc',
 ]
+#    'sphinx.ext.mathjax',
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
@@ -215,6 +216,8 @@ latex_elements = {
     %\\newmdenv[linecolor=blue,backgroundcolor=katbg,font=\\ttfamily\\small,innermargin =+0.5cm, outermargin =+0.5cm]{katbox}
     \\fvset{fontsize=\\small}
 
+    \\newcommand{\\Finesse}{\\textsc{Finesse}\\xspace}
+
     \\newcommand{\\loadkat}[1]{
     \\begin{katbox}
     %\\vspace{-20pt}
@@ -322,7 +325,8 @@ latex_elements = {
 
 # A list of file names, relative to the configuration directory, to copy to the build directory 
 # when building LaTeX output. This is useful to copy files that Sphinx doesn’t copy automatically,
-latex_additional_files = ['finesse.sty', 'images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
+#latex_additional_files = ['finesse.sty', 'images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
+latex_additional_files = ['images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
 
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title,
@@ -332,6 +336,23 @@ latex_documents = [
      'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual'),
 ]
 
+# Setting imgmath image format to svg -----------------------
+imgmath_image_format = 'svg' 
+
+# -- add LaTeX and imgmath math macros ----------------------
+
+file = open('math_macros.sty','r')
+
+try:
+    imgmath_latex_preamble  # check whether this is already defined
+except NameError:
+    imgmath_latex_preamble = ''
+
+for macro in file:
+    # used when building latex and pdf versions
+    latex_elements['preamble'] += macro + '\n'
+    # used when building html version
+    imgmath_latex_preamble += macro + '\n'
 
 # -- Options for manual page output ------------------------------------------
 

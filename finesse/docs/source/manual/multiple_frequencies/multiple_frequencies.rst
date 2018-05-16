@@ -3,28 +3,6 @@
 Light with Multiple Frequency Components
 ========================================
 
-.. math::
-    \newcommand{\I}{{\mathrm{i}\,}}
-    \newcommand{\myRe}[1]{{{\Re}\left\{ #1 \right\} }}
-    \newcommand{\myIm}[1]{{{\Im}\left\{{#1}\right\}}}
-    \newcommand{\mEx}[1]{\exp{\left(#1\right)}}
-    \newcommand{\mExB}[1]{\exp{\Bigl(#1\Bigr)}}
-    \newcommand{\mCosB}[1]{\cos{\Bigl(#1\Bigr)}}
-    \newcommand{\mCos}[1]{\cos{\left(#1\right)}}
-    \newcommand{\mSin}[1]{\sin{\left(#1\right)}}
-    \newcommand{\HG}{Hermite--Gauss\xspace}
-    \newcommand{\zr}{{z_{\mathrm{R}}}}
-    \newcommand{\w}{\omega}
-    \newcommand{\T}{{\,t}}
-    \newcommand{\WT}[1]{{\widetilde{#1}}}
-    \newcommand{\gw}{gravitational wave\xspace}
-    \newcommand{\Tun}{ \phi}
-    \newcommand{\sollgleich}{{\stackrel{!}{=}}}
-    \newcommand{\roc}{{R_{\mathrm{C}}}}
-    \newcommand{\M}[1]{{{\mathrm{TEM}}_{#1}}}
-    \newcommand{\SSm}[1]{\scriptscriptstyle\mathrm{#1}}
-    \newcommand{\OmMod}{{\Omega}}
-    \newcommand{\Finesse}{\textsc{Finesse}\xspace}
 
 So far we have considered the electromagnetic field to be
 monochromatic. This has allowed us to compute light-field amplitudes

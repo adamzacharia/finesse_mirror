@@ -26,7 +26,7 @@ perform the analysis using plane waves or Hermite-Gauss modes. The latter allows
 computation of the effects of mode matching and misalignments. In addition,
 error signals for automatic alignment systems can be simulated.
 
-.. figure:: images/pound_drever_hall01.*
+.. figure:: /images/pound_drever_hall01.*
     :align: center
 
     A schematic diagram of a laser interferometer which can be
@@ -56,21 +56,21 @@ Motivation and History
 The search for gravitational waves with interferometric detectors has led 
 to a new type of
 laser interferometer: new topologies are formed combining known
-interferometer types.  In addition, the search for \gws requires optical
+interferometer types.  In addition, the search for gravitational waves requires optical
 systems with a very long baseline, large circulating power and an enormous
 stability.  The properties of this new class of laser interferometers have
 been the subject of extensive research.
 
 
-.. figure:: images/geo600_birds_eye.jpg
+.. figure:: /images/geo600_birds_eye.jpg
     :align: center
 
-    Bird's eye view of the GEO\,600 gravitational wave detector
-    near Hannover, Germany. Image courtesy of Harald L\"uck, Albert 
-    Einstein Institute Hannover.}
+    Bird's eye view of the |GEO600| gravitational wave detector
+    near Hannover, Germany. Image courtesy of Harald Lück, Albert 
+    Einstein Institute Hannover.
 
 Several prototype interferometers have been built during the last few
-decades to investigate their performance in detecting \gws.
+decades to investigate their performance in detecting gravitational waves.
 The optical systems, Fabry-Perot cavities, a Michelson interferometer and combinations thereof are in
 principle simple and have been used in many fields of science for many
 decades.  The sensitivity required for the detection of the expected small
@@ -101,7 +101,7 @@ In the following years |Finesse| was continually developed during my work at
 the university in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
 
 |Finesse| has been most frequently utilised during the commissioning of
-GEO, some of these simulation results have been published in 
+|GEO600|, some of these simulation results have been published in 
 :cite:`amaldi03_lueck,amaldi03_malec,amaldi03_grote,amaldi03_freise`
 and in :cite:`phd.Freise`.  
 
