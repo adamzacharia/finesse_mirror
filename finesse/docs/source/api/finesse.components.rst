@@ -5,7 +5,7 @@ The ``components`` sub-module contains all the optical components including
 the general objects required to connect them and register node connections.
 
 Sub-Modules
-===========
+-----------
 
 Listed below are all the sub-modules within ``components`` with brief descriptions
 of what is contained in each.
