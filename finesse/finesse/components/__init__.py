@@ -2,8 +2,24 @@
 The ``components`` sub-module contains all the optical components including
 the general objects required to connect them and register node connections.
 
+Listed below are all the sub-modules within ``components`` with brief descriptions
+of what is contained in each.
+
+.. toctree::
+    :maxdepth: 1
+
+    components/finesse.components.general.rst
+    components/finesse.components.node.rst
+    components/finesse.components.space.rst
+    components/finesse.components.nothing.rst
+    components/finesse.components.laser.rst
+    components/finesse.components.mirror.rst
+    components/finesse.components.modulator.rst
+
+The tables below list the available classes and functions exposed by the ``components``
+sub-module of the Finesse package.
+
 {toc}
-{autodocs}
 """
 
 from .general import Connector, FrequencyGenerator
@@ -59,7 +75,6 @@ if __doc__:
     )
 
     __doc__ = __doc__.format(
-        toc=compile_toc(toc),
-        autodocs=collect_submodules()
+        toc=compile_toc(toc)
     )
     #__doc__ = __doc__.format(autodocs=collect_submodules())

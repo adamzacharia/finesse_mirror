@@ -1,0 +1,5 @@
+``finesse.components.node`` --- Objects for connecting components
+=================================================================
+
+.. automodule:: finesse.components.node
+    :members:

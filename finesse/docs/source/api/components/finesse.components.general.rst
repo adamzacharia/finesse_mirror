@@ -1,0 +1,5 @@
+``finesse.components.general`` --- Top-level, general components
+================================================================
+
+.. automodule:: finesse.components.general
+    :members:
