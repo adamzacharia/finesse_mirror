@@ -252,7 +252,7 @@ latex_elements = {
     {\\Large \\href{http://www.gwoptics.org/finesse}{www.gwoptics.org/finesse}}
 
     %\\vspace{5cm}
-    %\\includegraphics [viewport=50 25 300 150,clip,angle=0,scale=1] {logo} 
+    %\\includegraphics [viewport=50 25 300 150,clip,angle=0,scale=1] {logo}
     \\end{center}
     \\vfill
 
@@ -267,7 +267,7 @@ latex_elements = {
     \\thispagestyle{empty}
 
 
-    \\Finesse is a fast and easy to use Python-based interferometer simulation program. 
+    \\Finesse is a fast and easy to use Python-based interferometer simulation program.
     It uses frequency-domain optical modelling to build accurate
     quasi-static simulations of arbitrary interferometer configurations.
 
@@ -275,36 +275,36 @@ latex_elements = {
     automatically by the program, namely computing modulation-demodulation error
     signals, transfer functions, quantum-noise-limited sensitivities, and beam
     shapes. The optical system can be modelled using the plane-wave
-    approximation or Hermite-Gauss modes, allowing the computation of 
-    optical systems like telescopes or the effects of mode matching 
-    and mirror angular positions. 
+    approximation or Hermite-Gauss modes, allowing the computation of
+    optical systems like telescopes or the effects of mode matching
+    and mirror angular positions.
 
-    \\Finesse is based on an object-oriented design and provvides a large set of uttility 
-    function for ease of use when handling complex simulation tasks, for example: 
+    \\Finesse is based on an object-oriented design and provvides a large set of uttility
+    function for ease of use when handling complex simulation tasks, for example:
     chained simulations, advanced plotting of outputs, automation of simulations,
     the use of Jupyter notebooks to document simulation tasks, and much more!
 
     \\vspace*{\\fill}
-    \\Finesse, the accompanying documentation, and the example files 
+    \\Finesse, the accompanying documentation, and the example files
     have been written by:
     """
-    + authors_str + 
+    + authors_str +
     """
     %\\href{mailto:andreas.freise@googlemail.com}{andreas.freise@googlemail.com}
 
-    \\textsc{The software and documentation is provided as is without any warranty 
+    \\textsc{The software and documentation is provided as is without any warranty
     of any kind.}
     \\textsc{Copyright \\copyright\\ """
     + copyright + """}.
 
-    The source code for \\Finesse is available as open source under the 
+    The source code for \\Finesse is available as open source under the
     GNU General Public License version 3 as published by the Free Software Foundation.
 
     This manual and all \Finesse documentation and examples available from
     \\href{http://www.gwoptics.org/finesse}{\\nolinkurl{www.gwoptics.org/finesse}}
     and related pages are distributed under
-    a Creative Commons Attribution-Non\\-com\\-mercial-Share Alike License, 
-    see \\href{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}{\\nolinkurl{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}}. 
+    a Creative Commons Attribution-Non\\-com\\-mercial-Share Alike License,
+    see \\href{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}{\\nolinkurl{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}}.
 
     """ + ligo_dcc + """
 
@@ -323,7 +323,7 @@ latex_elements = {
     'figure_align': 'htbp',
 }
 
-# A list of file names, relative to the configuration directory, to copy to the build directory 
+# A list of file names, relative to the configuration directory, to copy to the build directory
 # when building LaTeX output. This is useful to copy files that Sphinx doesn’t copy automatically,
 #latex_additional_files = ['finesse.sty', 'images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
 latex_additional_files = ['images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
@@ -337,9 +337,9 @@ latex_documents = [
 ]
 
 # Setting imgmath image format to svg -----------------------
-imgmath_image_format = 'svg' 
+imgmath_image_format = 'svg'
 imgmath_use_preview = True # This has no effect yet for svgs
-#imgmath_font_size = 12  
+#imgmath_font_size = 12
 #imgmath_dvipng_args = ['-gamma', '1.5', '-D', '110', '-bg', 'Transparent']
 
 # -- add LaTeX and imgmath math macros ----------------------

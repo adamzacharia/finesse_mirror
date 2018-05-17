@@ -833,19 +833,10 @@ class Model(object):
         from .components import Nothing
         from .utilities import apply_ABCD
 
-        nodes_comps_between = self._nodes_comps_between(from_node, to_node)
-        nodes_comps_spaces = []
-
-        trace_end = Nothing('end')
-        for node, comp in nodes_comps_between:
-            if node.is_input:
-                nodes_comps_spaces.append((node, comp))
-            else:
-                attached_space = node.attached_space()
-                if attached_space is None:
-                    nodes_comps_spaces.append((node, trace_end))
-                else:
-                    nodes_comps_spaces.append((node, attached_space))
+        # retrieve an ordered list of all the nodes, components + spaces between
+        # the two given nodes, list is formatted as [(node, component), ...] where
+        # the node is the input to the component as component can be a Space
+        nodes_comps_spaces = self._nodes_comps_spaces_between(from_node, to_node)
         final_component = nodes_comps_spaces[-1][1]
 
         qs = [q_in]
