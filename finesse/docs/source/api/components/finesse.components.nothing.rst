@@ -1,3 +1,5 @@
+.. _components_nothing:
+
 ``finesse.components.nothing`` --- Object representing empty space
 ==================================================================
 

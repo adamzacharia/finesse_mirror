@@ -1,3 +1,7 @@
+"""
+Laser-type optical components for producing beams.
+"""
+
 import numpy as np
 
 from .general import Connector, FrequencyGenerator

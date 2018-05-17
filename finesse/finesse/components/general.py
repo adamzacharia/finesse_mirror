@@ -1,3 +1,8 @@
+"""
+Top-level objects which specific optical, and otherwise, components
+should inherit from.
+"""
+
 import numpy as np
 import weakref
 
@@ -275,9 +280,9 @@ class Connector(ModelElement):
         Once the model knows which connections the element
         will want, when it builds the matrix it will provide
         this element with a SubMatrixView. For example:
-        
+
             self._register_node_coupling("a11", 1, 1)
-        
+
         this will take the input of port 1 and connect it to
         the output of port 1 and will be referenced to as
         'a11'. For a Mirror component, this would be a reflection.

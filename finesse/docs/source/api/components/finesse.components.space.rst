@@ -1,3 +1,5 @@
+.. _components_space:
+
 ``finesse.components.space`` --- Space-type objects between components
 ======================================================================
 

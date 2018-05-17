@@ -1,3 +1,5 @@
+.. _components_node:
+
 ``finesse.components.node`` --- Objects for connecting components
 =================================================================
 

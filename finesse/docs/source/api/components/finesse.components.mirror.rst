@@ -1,3 +1,5 @@
+.. _components_mirror:
+
 ``finesse.components.mirror`` --- Mirror type optical components
 ================================================================
 

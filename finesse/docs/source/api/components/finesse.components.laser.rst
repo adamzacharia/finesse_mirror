@@ -1,3 +1,5 @@
+.. _components_laser:
+
 ``finesse.components.laser`` --- Laser type optical components
 ==============================================================
 

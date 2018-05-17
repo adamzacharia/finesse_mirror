@@ -1,3 +1,7 @@
+"""
+Space-type objects representing physical distances between components.
+"""
+
 import numpy as np
 
 from finesse.components import Connector

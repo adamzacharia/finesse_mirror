@@ -1,3 +1,7 @@
+"""
+Dielectric interface type components representing physical mirrors.
+"""
+
 from .general import Connector
 import numpy as np
 

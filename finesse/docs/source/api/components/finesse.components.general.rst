@@ -1,3 +1,5 @@
+.. _components_general:
+
 ``finesse.components.general`` --- Top-level, general components
 ================================================================
 

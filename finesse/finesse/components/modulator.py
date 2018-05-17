@@ -1,3 +1,7 @@
+"""
+Optical components performing modulation of beams.
+"""
+
 from .general import Connector, FrequencyGenerator
 from scipy.special import j0, jn
 import numpy as np

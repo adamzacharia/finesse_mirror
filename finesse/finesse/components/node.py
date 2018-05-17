@@ -1,3 +1,7 @@
+"""
+Objects for connecting and registering connections between components.
+"""
+
 import weakref
 
 from finesse.freeze import canFreeze, Freezable
@@ -113,13 +117,8 @@ class Node(object):
     def qy(self, value): self.__qy.q = value
 
     def attached_space(self):
-        """Obtains a reference to the Space object attached to this
-        node.
-
-        Parameters
-        ----------
-        model : :class:`finesse.model.Model`
-            Model object that this space has been created in.
+        """Obtains a reference to the :class:`finesse.components.Space`
+        object attached to this node.
 
         Returns
         -------
