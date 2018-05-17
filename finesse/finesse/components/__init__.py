@@ -23,7 +23,7 @@ sub-module of the Finesse package.
 """
 
 from .general import Connector, FrequencyGenerator
-from .node import Node
+from .node import Node, Nodes
 from .space import Space
 from .mirror import Mirror
 from .modulator import Modulator
@@ -55,10 +55,10 @@ if __doc__:
 
     toc = (
         ('General Components', (
-            FrequencyGenerator, Connector
+            FrequencyGenerator, Connector,
         )),
         ('Nodes', (
-            Node,
+            Node, Nodes,
         )),
         ('Lasers', (
             Laser,

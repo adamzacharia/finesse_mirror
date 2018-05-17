@@ -596,13 +596,13 @@ class Model(object):
 
         Parameters
         ----------
-        compA : finesse.components.Connector
+        compA : :class:`finesse.components.general.Connector`
             First component to connect (source).
 
         portA : int
             Index of `compA` port to connect from.
 
-        compB : finesse.components.Connector
+        compB : :class:`finesse.components.general.Connector`
             Second component to connect (target).
 
         portB : int
@@ -703,7 +703,16 @@ class Model(object):
 
         return SC, SS
 
+    def _node_exists_check(self, node):
+        # TODO: replace generic Exception with specific type, probably
+        # custom - e.g. NodeException
+        if not self.__network.has_node(node):
+            raise Exception("Node {} is not in the model.".format(node))
+
     def _nodes_comps_between(self, from_node, to_node):
+        self._node_exists_check(from_node)
+        self._node_exists_check(to_node)
+
         paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
         return [
             (node, node.component)
@@ -713,8 +722,10 @@ class Model(object):
 
     def _nodes_comps_spaces_between(self, from_node, to_node):
         from .components import Nothing
+
         nc_between = self._nodes_comps_between(from_node, to_node)
         nodes_comps_spaces = []
+
         trace_end = Nothing('end')
         for node, comp in nc_between:
             if node.is_input:
@@ -754,10 +765,10 @@ class Model(object):
 
         Parameters
         ----------
-        from_node : finesse.components.node.Node
+        from_node : :class:`finesse.components.node.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`finesse.components.node.Node`
             Node to trace to.
 
         direction : str, optional
@@ -787,11 +798,24 @@ class Model(object):
         return reduce(np.dot, matrices)
 
     def sub_model(self, from_node, to_node):
-        if not self.__network.has_node(from_node):
-            raise ValueError("Node {} is not in the model.".format(from_node))
+        """Obtains a subgraph of the complete configuration
+        graph between the two specified nodes.
 
-        if not self.__network.has_node(to_node):
-            raise ValueError("Node {} is not in the model.".format(to_node))
+        Parameters
+        ----------
+        from_node : :class:`finesse.components.node.Node`
+            Node to trace from.
+
+        to_node : :class:`finesse.components.node.Node`
+            Node to trace to.
+
+        Returns
+        -------
+        SubGraph View
+            A SubGraph view of the subgraph between `from_node` and `to_node`.
+        """
+        self._node_exists_check(from_node)
+        self._node_exists_check(to_node)
 
         nodes_between_set = {
             node
@@ -812,13 +836,13 @@ class Model(object):
 
         Parameters
         ----------
-        q_in : finesse.BeamParam
+        q_in : :class:`finesse.gaussian.BeamParam`
             Input beam parameter at `from_node`.
 
-        from_node : finesse.components.node.Node
+        from_node : :class:`finesse.components.node.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`finesse.components.node.Node`
             Node to trace to.
 
         direction : str
@@ -826,7 +850,7 @@ class Model(object):
 
         Returns
         -------
-        finesse.beamtrace.BeamTrace
+        trace : :class:`finesse.beamtrace.BeamTrace`
             An object containing the data of the beam traced along
             the given path.
         """

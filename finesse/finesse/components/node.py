@@ -29,11 +29,20 @@ class Nodes(Freezable):
         return self.__nodes.values()
 
 class Node(object):
+    """
+    An object representation of a specific port connection at a component.
+
+    A `Node` represents a connection point of a component and can only
+    be owned by a single component instance - with weak references stored
+    by the connected components. Nodes also have additional physical
+    properties such as the beam parameter (of type :class:`finesse.gaussian.BeamParam`)
+    at the nodes' position within the interferometer.
+    """
     def __init__(self, component, port, is_input):
         """
         Parameters
         ----------
-        component : finesse.components.Component
+        component : Sub-class of :class:`finesse.components.general.Connector`
             The component that this node belongs to
         name : str
             Name of this node
@@ -47,20 +56,20 @@ class Node(object):
         self.__qy = None
 
         name = "n%i" % self.port
-        
+
         if is_input:
             name += 'i'
         else:
             name += 'o'
-            
+
         self.__name = name
-        
+
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
     @property
     def name(self): return self.__name
-    
+
     @property
     def port(self): return self.__port
 
@@ -87,17 +96,17 @@ class Node(object):
             return self.qx
         else:
             return (self.qx, self.qy)
-            
+
     @q.setter
     def q(self, value):
         self.qx = value
         self.qy = value
-        
+
     @property
     def qx(self): return self.__qx
     @qx.setter
     def qx(self, value): self.__qx.q = value
-    
+
     @property
     def qy(self): return self.__qy
     @qy.setter
@@ -109,24 +118,24 @@ class Node(object):
 
         Parameters
         ----------
-        model : finesse.model.Model
+        model : :class:`finesse.model.Model`
             Model object that this space has been created in.
-        
+
         Returns
         -------
-        finesse.components.space.Space
+        space : :class:`finesse.components.space.Space`
             A reference to the Space object attached to this node.
         """
         if self.__is_input:
             edges = self._model.network.in_edges(self)
         else:
             edges = self._model.network.out_edges(self)
-            
+
         if not edges: return None
-        
+
         # TODO: find neater implementation - cannot just index edges
         # as it is a EdgeDataView type object
         for edge in edges:
             edge_data = self._model.network.get_edge_data(*edge)
-            
+
         return edge_data['owner']()
