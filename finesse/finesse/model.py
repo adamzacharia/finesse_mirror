@@ -720,7 +720,7 @@ class Model(object):
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
-                attached_space = node.attached_space(self)
+                attached_space = node.attached_space()
                 if attached_space is None:
                     nodes_comps_spaces.append((node, trace_end))
                 else:
