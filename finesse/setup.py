@@ -28,7 +28,7 @@ EXT_MODULES = [
                             np.get_include()],
               library_dirs=['./finesse/SuiteSparse/lib/'],
               # Stops numpy version warning, cython uses an older API on purpose
-              extra_compile_args=['-Wno-#warnings,-O3'],
+              extra_compile_args=['-Wno-#warnings', '-O3'],
               # uncomment if ImportError invoked when executing run.py
               extra_link_args=['-Wl,-rpath,./finesse/SuiteSparse/lib/'],
               language="c",
