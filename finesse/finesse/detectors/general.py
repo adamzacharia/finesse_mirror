@@ -5,6 +5,7 @@ Top-level objects which specific detectors should inherit from.
 import numpy as np
 import weakref
 
+from abc import ABC, abstractmethod
 from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
@@ -15,7 +16,7 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
 
-class Detector(ModelElement):
+class Detector(ABC, ModelElement):
     """
     Components that produce a numerical output should inherit this class. The
     simulation will then generate a dictionary of output values.
@@ -36,7 +37,7 @@ class Detector(ModelElement):
         is_input : bool
             Whether to read from the input or output at `port`.
         """
-        super().__init__(name)
+        ModelElement.__init__(self, name)
         try:
             if is_input:
                 self._node = comp.nodes["n{}i".format(port)]
@@ -46,6 +47,7 @@ class Detector(ModelElement):
             print("Component {} has no port {}".format(comp, port))
             raise
 
+    @abstractmethod
     def get_output(self, sim):
         """
         Calculates the output of the detector. Detectors should override this
@@ -61,4 +63,3 @@ class Detector(ModelElement):
         np.complex128
             The detector output.
         """
-        return 0
