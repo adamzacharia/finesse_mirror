@@ -14,29 +14,27 @@ from cython cimport view
 
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
-from libc.stdint cimport int64_t
 
 import array                # Python builtin module
 from cpython cimport array  # array.pxd / arrayarray.h
 
-#--------------------------------------------------------------------------------------------------------
-#--------------------------------------------------------------------------------------------------------
-# Declarations
-#--------------------------------------------------------------------------------------------------------
-#--------------------------------------------------------------------------------------------------------
-
 COMPLEX = np.complex128
-ctypedef np.complex128_t complex_t
-ctypedef np.npy_intp SIZE_t
 
+cdef sortkey(x):
+    return int(x[1])
+
+    
 cdef extern from "stdlib.h":
     void  free(void* ptr)
     void* malloc(size_t size)
     void* calloc(size_t nitems, size_t size)
     void* realloc(void* ptr, size_t size)
 
+
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
+    
+    ctypedef long SuiteSparse_long
 
     ctypedef struct klu_l_symbolic:
         pass
@@ -52,20 +50,20 @@ cdef extern from "klu.h":
         int status
 
     cdef int klu_l_defaults(klu_l_common* Common)
-    cdef klu_l_symbolic *klu_l_analyze(int64_t num_eqs,
-                                       int64_t *col_ptr,
-                                       int64_t *row_idx,
+    cdef klu_l_symbolic *klu_l_analyze(SuiteSparse_long num_eqs,
+                                       SuiteSparse_long *col_ptr,
+                                       SuiteSparse_long *row_idx,
                                        klu_l_common* Common)
 
-    cdef klu_l_numeric *klu_zl_factor(int64_t *col_ptr,
-                                      int64_t *row_idx,
+    cdef klu_l_numeric *klu_zl_factor(SuiteSparse_long *col_ptr,
+                                      SuiteSparse_long *row_idx,
                                       double *values,
                                       klu_l_symbolic *Symbolic,
                                       klu_l_common *Common)
 
 
-    cdef void        klu_zl_refactor(int64_t *col_ptr,
-                                     int64_t *row_idx,
+    cdef void        klu_zl_refactor(SuiteSparse_long *col_ptr,
+                                     SuiteSparse_long *row_idx,
                                      double *values,
                                      klu_l_symbolic *Symbolic,
                                      klu_l_numeric *Numeric,
@@ -77,34 +75,31 @@ cdef extern from "klu.h":
     cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
     cdef int klu_l_free_symbolic(klu_l_symbolic **Symbolic, klu_l_common *Common)
 
-    cdef long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, int64_t, int64_t, double *, klu_l_common *) ;
-    cdef long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, int64_t, int64_t, double *, int64_t, klu_l_common * ) ;
-#--------------------------------------------------------------------------------------------------------
-#--------------------------------------------------------------------------------------------------------
-# Definitions
-#--------------------------------------------------------------------------------------------------------
-#--------------------------------------------------------------------------------------------------------
+    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *) ;
+    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * ) ;
 
-cdef sortkey(x):
-    return int(x[1])
+
+ctypedef np.complex128_t complex_t
+ctypedef np.npy_intp SIZE_t
+
 
 cdef class CCSMatrix:
     cdef:
         unicode __name
         dict __indexes
 
-        int64_t num_eqs
+        SuiteSparse_long num_eqs
         int allocated
         int num_nodes
 
-        int64_t   __sub_matrix_size
-        int64_t   *row_idx
-        int64_t   *col_ptr
+        SuiteSparse_long   __sub_matrix_size
+        SuiteSparse_long   *row_idx
+        SuiteSparse_long   *col_ptr
         complex_t *values
         complex_t *rhs
         np.ndarray rhs_view
 
-        int64_t   __nnz
+        SuiteSparse_long   __nnz
         int[:, :] viewa
         dict sub_columns
         dict sub_column_starts
@@ -142,13 +137,13 @@ cdef class CCSMatrix:
         if self.values:  free(self.values)
         if self.rhs:     free(self.rhs)
 
-    cpdef add_diagonal_submatrix(self, int64_t _from, int64_t _to, unicode name):
+    cpdef add_diagonal_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to, unicode name):
         if _from not in self.sub_columns:
             self.sub_columns[_from] = list()
 
         self.sub_columns[_from].append(('d', _to, name))
 
-    cpdef add_submatrix(self, int64_t _from, int64_t _to, unicode name, callback):
+    cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to, unicode name, callback):
         if _from not in self.sub_columns:
             self.sub_columns[_from] = list()
 
@@ -164,13 +159,13 @@ cdef class CCSMatrix:
 
         self.__sub_matrix_size = submatrix_size
 
-        cdef int64_t i      = 0
-        cdef int64_t j      = 0
-        cdef int64_t cnnz   = 0
-        cdef int64_t crow   = 0
-        cdef int64_t ccol   = 0
-        cdef int64_t nsc    = len(self.sub_columns.keys()) # number of sub_columns
-        cdef int64_t nnz    = 0
+        cdef SuiteSparse_long i      = 0
+        cdef SuiteSparse_long j      = 0
+        cdef SuiteSparse_long cnnz   = 0
+        cdef SuiteSparse_long crow   = 0
+        cdef SuiteSparse_long ccol   = 0
+        cdef SuiteSparse_long nsc    = len(self.sub_columns.keys()) # number of sub_columns
+        cdef SuiteSparse_long nnz    = 0
 
         for i in range(nsc):
             # sort so that the the submatrices are in row order
@@ -188,8 +183,8 @@ cdef class CCSMatrix:
         # needs to include number of other equations too here later
         self.num_eqs = nsc * submatrix_size
 
-        self.col_ptr = <int64_t*>   malloc(sizeof(int64_t)   * (self.num_eqs + 1))
-        self.row_idx = <int64_t*>   malloc(sizeof(int64_t)   * nnz)
+        self.col_ptr = <SuiteSparse_long*>   malloc(sizeof(SuiteSparse_long)   * (self.num_eqs + 1))
+        self.row_idx = <SuiteSparse_long*>   malloc(sizeof(SuiteSparse_long)   * nnz)
         self.values  = <complex_t*> malloc(sizeof(complex_t) * nnz)
         self.rhs     = <complex_t*> malloc(sizeof(complex_t) * self.num_eqs)
 
@@ -202,7 +197,7 @@ cdef class CCSMatrix:
         self.sub_column_starts = {}
 
         for i in range(nsc): # For each subcolumn...
-            self.sub_column_starts[i] = <int64_t> cnnz
+            self.sub_column_starts[i] = <SuiteSparse_long> cnnz
 
             for j in range(submatrix_size): # then for each actual column in the submatrices
                 ccol = i*submatrix_size + j
@@ -235,13 +230,13 @@ cdef class CCSMatrix:
             cb._updateview_()
 
 
-    cpdef get_matrix(self, int64_t _from, int64_t _to):
+    cpdef get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to):
         cdef:
-            int64_t cdx = 0 # index where subcolumn starts in values array
-            int64_t rowcount = 0
+            SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
+            SuiteSparse_long rowcount = 0
 
             str _type = ""
-            int64_t sdx = 0 # actual row index where submatrix starts
+            SuiteSparse_long sdx = 0 # actual row index where submatrix starts
 
             complex_t[:] ptr
 
