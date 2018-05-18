@@ -13,5 +13,21 @@ details of the underlying methods used.
     finesse
     finesse.beamtrace.rst
     finesse.components.rst
+
+.. toctree::
+    :maxdepth: 1
+
+    components/finesse.components.general.rst
+    components/finesse.components.node.rst
+    components/finesse.components.space.rst
+    components/finesse.components.nothing.rst
+    components/finesse.components.laser.rst
+    components/finesse.components.mirror.rst
+    components/finesse.components.modulator.rst
+
+.. toctree::
+    :maxdepth: 1
+
+    finesse.gaussian.rst
     finesse.model.rst
     finesse.utilities.rst

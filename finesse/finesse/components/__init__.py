@@ -27,7 +27,7 @@ if __doc__:
                 autodocs += '\n\n'
         return autodocs
 
-    def compile_toc(entries, section_marker='='):
+    def compile_toc(entries, section_marker='-'):
         toc = ''
         for section, objs in entries:
             toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))

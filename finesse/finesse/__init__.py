@@ -13,7 +13,7 @@ from .model import Model
 from .gaussian import BeamParam
 
 if __doc__:
-    def compile_toc(entries, section_marker='='):
+    def compile_toc(entries, section_marker='-'):
         toc = ''
         for section, objs in entries:
             toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
@@ -33,6 +33,9 @@ if __doc__:
         )),
         ('Components', (
             Node, Connector,
+        )),
+        ('Gaussian Beams',(
+            BeamParam,
         )),
         ('Models', (
             Model,

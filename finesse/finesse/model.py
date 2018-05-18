@@ -830,19 +830,19 @@ class Model(object):
         """Finds the nodes and components along the path `from_node`
         to `to_node` and traces a beam through them.
 
-        This method returns an object of type ``finesse.beamtrace.BeamTrace``
-        which contains a dictionary (`data`) consisting of the beam parameter,
+        This method returns an object of type :class:`.BeamTrace` which
+        contains a dictionary (`data`) consisting of the beam parameter,
         lengths and Gouy phases at each node and component along the path traced.
 
         Parameters
         ----------
-        q_in : :class:`finesse.gaussian.BeamParam`
+        q_in : :class:`.BeamParam`
             Input beam parameter at `from_node`.
 
-        from_node : :class:`finesse.components.node.Node`
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : :class:`finesse.components.node.Node`
+        to_node : :class:`.Node`
             Node to trace to.
 
         direction : str
@@ -850,7 +850,7 @@ class Model(object):
 
         Returns
         -------
-        trace : :class:`finesse.beamtrace.BeamTrace`
+        trace : :class:`.BeamTrace`
             An object containing the data of the beam traced along
             the given path.
         """

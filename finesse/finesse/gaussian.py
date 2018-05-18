@@ -9,17 +9,17 @@ class BeamParam(object):
     functionality to determine beam parameters.
 
     Defaults to 1064e-9m for wavelength and refractive index 1
-    usage:
+    usage::
+
         q = BeamParam(w0=w0, z=z)
         q = BeamParam(z=z, zr=zr)
         q = BeamParam(w=w, rc=rc)
-        q = BeamParam(q=c)        # where c is a complex number
+        q = BeamParam(q=c) # where c is a complex number
 
-        or change default wavelength and refractive index with:
+    or change default wavelength and refractive index with::
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
     """
-
     def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
 
         self.__q = None
