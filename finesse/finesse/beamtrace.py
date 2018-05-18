@@ -32,7 +32,8 @@ class BeamTrace(object):
 
         Returns
         -------
-        A tuple of the figure and a ``np.ndarray`` containing the two axis handles.
+        fig, axes : Figure, np.ndarray
+            A tuple of the figure and a `np.ndarray` containing the two axis handles.
         """
         import matplotlib.pyplot as plt
         data = self.data
@@ -94,27 +95,28 @@ class BeamTrace(object):
         if show: plt.show()
         return zs, ws, gs
 
-        @staticmethod
-        def trace(model, q_in, from_node, to_node, direction='x'):
-            """Returns the trace of a beam in the given model in a
-            specified node range.
+    @staticmethod
+    def trace(model, q_in, from_node, to_node, direction='x'):
+        """Returns the trace of a beam in the given model in a
+        specified node range.
 
-            Parameters
-            ----------
-            q_in : finesse.BeamParam
-                Input beam parameter.
+        Parameters
+        ----------
+        q_in : :class:`.BeamParam`
+            Input beam parameter.
 
-            from_node : finesse.components.node.Node
-                Node to begin trace from.
+        from_node : :class:`.Node`
+            Node to begin trace from.
 
-            to_node : finesse.components.node.Node
-                Node to end trace at.
+        to_node : :class:`.Node`
+            Node to end trace at.
 
-            direction : str
-                Either `x` or `y`.
+        direction : str
+            Either `x` or `y`.
 
-            Returns
-            -------
-            An object of type `BeamTrace` containing the data of the trace.
-            """
-            return model.beam_trace_path(q_in, from_node, to_node, direction=direction)
+        Returns
+        -------
+        trace : :class:`.BeamTrace`
+            An object containing the data of the trace.
+        """
+        return model.beam_trace_path(q_in, from_node, to_node, direction=direction)

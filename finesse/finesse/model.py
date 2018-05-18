@@ -42,14 +42,14 @@ class Frequency(object):
 @canFreeze
 class Simulation(object):
     """
-    Simulation objects are the workhorse of Finesse. It uses the Model to build
+    Simulation objects are the workhorse of Finesse. It uses the :class:`.Model` to build
     and fill the sparse matrix and is used as a reference for detectors to compute
     outputs to return to the user.
 
     Notes
     -----
     Simulation objects cannot be copied and should never need to be. They are
-    generated and operate on a Model object in a particular built state. Copying
+    generated and operate on a :class:`.Model` object in a particular built state. Copying
     or trying to save/pickle these objects is not possible.
     """
 
@@ -112,36 +112,47 @@ class Simulation(object):
 
         Parameters
         ----------
-        node : finesse.component.Node
-            Node object to get the index of
+        node : :class:`.Node`
+            Node object to get the index of.
+
+        Returns
+        -------
+        index : int
+            Index of the `node`.
         """
         return self.__node_info[node][0]
 
     def findex(self, node, freq):
         """
-        Returns simulation unique index for a given frequency at this node
+        Returns simulation unique index for a given frequency at this node.
 
         Parameters
         ----------
-        node : finesse.component.Node
-            Node object to get the index of
+        node : :class:`.Node`
+            Node object to get the index of.
         freq : int
-            Frequency index
+            Frequency index.
+
+        Returns
+        -------
+        index : int
+            Index of the `node` for a given frequency.
         """
         return self.nindex(node) * len(self.frequencies) + freq
 
     def field(self, node, freq, hom=0):
         """
-        Returns simulation unique index of a field at a particular frequency index at this node
+        Returns simulation unique index of a field at a particular frequency
+        index at this node.
 
         Parameters
         ----------
-        node : finesse.component.Node
-            Node object to get the index of
+        node : :class:`.Node`
+            Node object to get the index of.
         freq : int
-            Frequency index
-        hom : int
-            HOM index
+            Frequency index.
+        hom : int, optional
+            Higher Order Mode index, defaults to zero.
         """
         return self.nindex(node) * (len(self.frequencies) * len(self.homs)) + freq * len(self.homs) + hom
 
@@ -394,7 +405,7 @@ class Model(object):
 
         Parameters
         ----------
-        obj : finesse.components.Frequency, finesse.element.ModelElement
+        obj : :class:`.Frequency` or sub-class of :class:`.ModelElement`
             The object to remove from the model.
 
         Raises
@@ -417,11 +428,11 @@ class Model(object):
 
     def add(self, obj):
         """Adds an element to the model - this can be a
-        `finesse.element.ModelElement` sub-class instance.
+        :class:`.ModelElement` sub-class instance.
 
         Parameters
         ----------
-        obj : finesse.element.ModelElement
+        obj : Sub-class of :class:`.ModelElement`
             The object to add to the model.
 
         Raises
@@ -596,26 +607,26 @@ class Model(object):
 
         Parameters
         ----------
-        compA : :class:`finesse.components.general.Connector`
+        compA : :class:`.Connector`
             First component to connect (source).
 
         portA : int
             Index of `compA` port to connect from.
 
-        compB : :class:`finesse.components.general.Connector`
+        compB : :class:`.Connector`
             Second component to connect (target).
 
         portB : int
             Index of `compB` port to connect to.
 
         name : str
-            Name of newly created ``finesse.components.Space`` instance.
+            Name of newly created :class:`.Space` instance.
 
         L : float
-            Length of newly created ``finesse.components.Space`` instance.
+            Length of newly created :class:`.Space` instance.
 
         nr : float
-            Index of refraction of newly created ``finesse.components.Space`` instance.
+            Index of refraction of newly created :class:`.Space` instance.
 
         Raises
         ------
@@ -665,7 +676,7 @@ class Model(object):
 
         Returns
         -------
-        Carrier, Signal : Simulation, Simulation
+        Carrier, Signal : :class:`.Simulation`, :class:`.Simulation`
             Two Simulation objects can be returned. The signal simulation
             is only returned if the Model is modelling signal or noise
             features.
@@ -765,10 +776,10 @@ class Model(object):
 
         Parameters
         ----------
-        from_node : :class:`finesse.components.node.Node`
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : :class:`finesse.components.node.Node`
+        to_node : :class:`.Node`
             Node to trace to.
 
         direction : str, optional
@@ -803,15 +814,15 @@ class Model(object):
 
         Parameters
         ----------
-        from_node : :class:`finesse.components.node.Node`
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : :class:`finesse.components.node.Node`
+        to_node : :class:`.Node`
             Node to trace to.
 
         Returns
         -------
-        SubGraph View
+        G : :class:`nx.graphviews.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         self._node_exists_check(from_node)

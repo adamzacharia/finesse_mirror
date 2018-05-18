@@ -5,11 +5,12 @@ class BeamParam(object):
     """
     Gaussian beam complex parameter.
 
-    BeamParam is effectively a complex number with extra
-    functionality to determine beam parameters.
+    `BeamParam` is effectively a complex number with extra
+    functionality to determine beam parameters. Defaults to
+    :math:`\lambda = 1064\,\mathrm{nm}` and :math:`n_r = 1`.
 
-    Defaults to 1064e-9m for wavelength and refractive index 1
-    usage::
+    The following are legal initialisation of a `BeamParam`
+    object::
 
         q = BeamParam(w0=w0, z=z)
         q = BeamParam(z=z, zr=zr)
@@ -21,7 +22,15 @@ class BeamParam(object):
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
     """
     def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
+        """
+        Parameters
+        ----------
+        wavelength : float, optional
+            Wavelength of the beam light, defaults to 1064 nm.
 
+        nr : float, optional
+            Refractive index, defaults to unity.
+        """
         self.__q = None
         self.__lambda = wavelength
         self.__nr = nr
@@ -183,14 +192,28 @@ class BeamParam(object):
 
     @staticmethod
     def overlap(q1, q2):
-        """
+        r"""
         Computes the projection from one beam parameter to another to give a measure of the
-        overlap between the two beam parameters.
+        overlap between the two beam parameters. The quantity computed is,
+
+        .. math::
+            \mathcal{O} = \frac{4|\Im{\{q_1\}}\,\Im{\{q_2\}}|}{|q_1^* - q_2|^2}.
 
         This function was provided by Paul Fulda and Antonio Perreca, which came originally
         from Chris Mueller.
 
-        Added on 20/4/2015
+        Parameters
+        ----------
+        q1 : :class:`.BeamParam`
+            First beam parameter.
+
+        q2 : :class:`.BeamParam`
+            Second beam parameter.
+
+        Returns
+        -------
+        overlap : float
+            The overlap between `q1` and `q2` as defined above.
         """
         return abs(4*q1.imag * q2.imag)/abs(q1.conjugate()-q2)**2
 
@@ -218,14 +241,15 @@ class BeamParam(object):
         M  - Mismatch factor (1-overlap) [0 -> 1]
         t  - Selection parameter [0 -> 2pi]
 
-        Example:
-        Plots the contours of mismatch for 0.1% and 1% from some initial q value.
+        Examples
+        --------
+        Plots the contours of mismatch for 0.1% and 1% from some initial q value::
 
-            import matplotlib.pyplot as plt
-            import pykat
             import numpy as np
+            import matplotlib.pyplot as plt
+            import finesse
 
-            qin = pykat.BeamParam(w0=1e-3, z=20)
+            qin = finesse.BeamParam(w0=1e-3, z=20)
             t = np.linspace(0, 2*np.pi, 100)
 
             # use vectorised functions to select a cerain property of the beam paramters
@@ -233,7 +257,7 @@ class BeamParam(object):
             vy  = np.vectorize(lambda q: q.w/1e-3)
 
             for mm in [1e-3, 2e-2]:
-                mmc = pykat.BeamParam.overlap_contour(qin, mm, t)
+                mmc = finesse.BeamParam.overlap_contour(qin, mm, t)
 
                 plt.text(vx(mmc[20]), vy(mmc[20]), "%1.1f%%" % ((mm*100)),alpha=0.5, fontsize=8)
                 l, = plt.plot(vx(mmc),     vy(mmc),     ls='--', alpha=0.2, zorder=-10, c='k')
