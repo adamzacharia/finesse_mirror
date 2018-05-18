@@ -1,3 +1,12 @@
+"""
+Testing CMatrix documentation.
+
+.. note::
+    Only classes/methods with declared with ``cpdef`` or ``def`` will
+    be documented - any class declared as ``cdef`` will not generate
+    documentation (even if it contains ``cpdef`` or ``def`` methods)!
+"""
+
 import numpy as np
 cimport numpy as np
 import cython
@@ -148,7 +157,7 @@ cdef class CCSMatrix:
 
     cpdef set_rhs(self, index, value):
         self.rhs_view[index] = value
-		
+
     cpdef construct(self, int submatrix_size):
         if submatrix_size < 1:
             raise Exception ("Sub-matrix size must be >= 1")
@@ -282,12 +291,12 @@ cdef class CCSMatrix:
                 ccol += 1
 
             print("    ({}, {}) = {}".format(ccol, self.row_idx[i], self.values[i]))
-            
+
     def print_rhs(self):
         print("")
         print("Vector {}: neqs={}".format(self.name, self.__nnz, self.num_eqs))
         print("    (row) = value")
-        
+
         for i in range(self.num_eqs):
             print("    ({}) = {}".format(i, self.rhs_view[i]))
 
@@ -410,15 +419,15 @@ cdef class KLUMatrix(CCSMatrix):
     def refactor(self):
         klu_zl_refactor(self.col_ptr,
                         self.row_idx,
-                         <double*>self.values, 
+                         <double*>self.values,
                          self.Symbolic,
                          self.Numeric,
                          &(self.Common))
-                         
+
         if self.Common.status != KLU_OK:
             raise Exception("An error occurred in KLU during refactor: STATUS={}".format(self.Common.status))
 
-                            
+
 
     cpdef solve(self, int transpose=False, conjugate=False):
         if transpose:
@@ -428,6 +437,6 @@ cdef class KLUMatrix(CCSMatrix):
 
         rtn = self.rhs_view.copy()
         rtn.flags.writeable = False
-        
+
         return rtn
 

@@ -9,7 +9,7 @@ The tables below list the available classes and functions exposed by this module
 """
 
 from .element import ModelElement
-from .model import Model
+from .model import Model, Simulation
 from .gaussian import BeamParam
 
 if __doc__:
@@ -38,7 +38,7 @@ if __doc__:
             BeamParam,
         )),
         ('Models', (
-            Model,
+            Model, Simulation,
         )),
         ('Utilities', (
             check_name,

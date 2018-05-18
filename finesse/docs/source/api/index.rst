@@ -12,6 +12,7 @@ details of the underlying methods used.
 
     finesse
     finesse.beamtrace.rst
+    finesse.cmatrix.rst
     finesse.components.rst
 
 .. toctree::

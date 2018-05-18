@@ -42,17 +42,20 @@ class Frequency(object):
 @canFreeze
 class Simulation(object):
     """
-    Simulation objects are the workhorse of Finesse. It uses the :class:`.Model` to build
-    and fill the sparse matrix and is used as a reference for detectors to compute
-    outputs to return to the user.
+    Simulation class for executing configuration models.
 
-    Notes
-    -----
-    Simulation objects cannot be copied and should never need to be. They are
-    generated and operate on a :class:`.Model` object in a particular built state. Copying
-    or trying to save/pickle these objects is not possible.
+    The `Simulation` class uses the :class:`.Model` to build
+    and fill the sparse matrix and is used as a reference for
+    detectors to compute outputs to return to the user.
+
+    .. note::
+        Instances of this class **cannot** be copied, they are generated
+        from and operate on a :class:`.Model` object in a particular
+        built state.
+
+    .. note::
+        The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-
     def __init__(self, model, name):
         self.__model       = model
         self.__name        = check_name(name)
@@ -345,7 +348,10 @@ class Simulation(object):
 @canFreeze
 class Model(object):
     """
-    Simulation class for handling and executing configuration models.
+    Optical configuration class for handling models of interferometers.
+
+    This class stores the interferometer configuration as a directed
+    graph and contains methods to interface with this data structure.
 
     .. note::
         The module :mod:`pickle` **cannot** be used on this class.
