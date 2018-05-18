@@ -9,6 +9,7 @@ from collections import OrderedDict
 from .beamtrace import BeamTrace
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import Connector, Space, FrequencyGenerator
+from .detectors import Detector
 from .freeze import canFreeze, Freezable
 from .utilities import check_name
 from .element import ModelElement
@@ -161,8 +162,8 @@ class Simulation(object):
 
     def __getitem__(self, key):
         """
-        Returns a dictionary of all the submatrices an element has requested for different connections
-        it needs. The key is:
+        Returns a dictionary of all the submatrices an element has requested
+        for different connections it needs. The key is:
 
             (element, connection_name, ifreq, ofreq)
 
@@ -198,15 +199,18 @@ class Simulation(object):
 
     def __enter__(self):
         """
-        When entered the Simulation object will create the matrix to be used in the simulation.
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
 
-        This is where the matrix gets allocated and constructed. It will expect that the model
-        structure does not change after this until it has been exitted.
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
         """
         self.__M           = KLUMatrix(self.name)
         self.__frequencies = self.model.frequencies
         self.__HOMs        = self.model.homs
         self.__components  = self.model.components
+        self.__detectors   = self.model.detectors
         self.__nodes       = self.model.network.nodes
 
         self.__submatrices = OrderedDict()
@@ -289,6 +293,7 @@ class Simulation(object):
         self.__frequencies = None
         self.__HOMs        = None
         self.__components  = None
+        self.__detectors  = None
         self.__nodes       = None
         self.__submatrices = None
         self.__node_info   = None
@@ -311,6 +316,7 @@ class Simulation(object):
          * Fills the matrix
          * Fills the RHS vector
          * Solves
+         * Fills the detector output list
 
         Result is saved in Simulation.out property.
 
@@ -333,7 +339,9 @@ class Simulation(object):
         # than for every non-diagonal element. Which means equations are written
         # as they are in math.
         self.out = -1*self.M().solve()
-
+        self.detector_out = {}
+        for detector in self.__detectors:
+            self.detector_out[detector.name] = detector.get_output(self)
         return self.out
 
     def __copy__(self):
@@ -360,6 +368,7 @@ class Model(object):
     def __init__(self):
         self.__network = nx.DiGraph()
         self.__components = OrderedDict()
+        self.__detectors = OrderedDict()
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
@@ -399,6 +408,10 @@ class Model(object):
         return tuple(self.__components.keys())
 
     @property
+    def detectors(self):
+        return tuple(self.__detectors.keys())
+
+    @property
     def is_built(self):
         """
         True if this Model has been built. When True the structure of
@@ -424,12 +437,15 @@ class Model(object):
             if self.is_built:
                 raise Exception("Matrix has been built")
 
-            if obj.name not in self.__components:
+            if obj.name in self.__components:
+                del (self.__components[obj])
+            elif obj.name in self.detectors:
+                del (self.__detectors[obj])
+            else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
                 )
 
-            del (self.__components[obj])
 
 
     def add(self, obj):
@@ -447,17 +463,15 @@ class Model(object):
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if isinstance(obj, Space):
-            if self.is_built:
-                raise Exception("Matrix has been built")
-
-            if obj._model == self:
-                raise Exception(
-                    "{} already thinks it is attached to this model".format(
-                        obj.name
-                    )
+        if self.is_built:
+            raise Exception("Matrix has been built")
+        if obj._model == self:
+            raise Exception(
+                "Element {} already thinks it is attached to this model".format(
+                    obj.name
                 )
-
+            )
+        if isinstance(obj, Space):
             # Tell component to associate itself with this model
             obj._set_model(self)
 
@@ -467,23 +481,39 @@ class Model(object):
 
             self.__spaces._unfreeze()
 
-            if hasattr(self, obj.name):
+            if hasattr(self.__spaces, obj.name):
                 raise Exception("Space name {} already added".format(obj.name))
 
             setattr(self.__spaces, obj.name, obj)
             self.__spaces._freeze()
 
-        elif isinstance(obj, ModelElement):
-            if self.is_built:
-                raise Exception("Matrix has been built")
-
-            if obj._model == self:
+        elif isinstance(obj, Detector):
+            # Tell component to associate itself with this model
+            if obj.name in self.__detectors:
                 raise Exception(
-                    "Element {} already thinks it is attached to this model".format(
+                    "Element with name {} already added to this model".format(
+                        obj.name
+                    )
+                )
+            self.__detectors[obj] = len(self.__detectors)
+
+            # Tell component to associate itself with this model
+            obj._set_model(self)
+
+            self._unfreeze()
+
+            if hasattr(self, obj.name):
+                raise Exception(
+                    "Not a valid component name. An attribute called {} already exists for the Model".format(
                         obj.name
                     )
                 )
 
+            setattr(self, obj.name, obj)
+
+            self._freeze()
+
+        elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
                 raise Exception(
                     "Element with name {} already added to this model".format(

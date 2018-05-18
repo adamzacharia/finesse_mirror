@@ -14,6 +14,7 @@ details of the underlying methods used.
     finesse.beamtrace.rst
     finesse.cmatrix.rst
     finesse.components.rst
+    finesse.detectors.rst
 
 .. toctree::
     :maxdepth: 1
@@ -25,6 +26,12 @@ details of the underlying methods used.
     components/finesse.components.laser.rst
     components/finesse.components.mirror.rst
     components/finesse.components.modulator.rst
+
+.. toctree::
+    :maxdepth: 1
+
+    detectors/finesse.detectors.general.rst
+    detectors/finesse.detectors.amplitude_detector.rst
 
 .. toctree::
     :maxdepth: 1

@@ -2,6 +2,7 @@ import pykat
 import numpy as np
 
 from finesse.components import Laser, Mirror
+from finesse.detectors import AmplitudeDetector
 from finesse.model import Model
 
 kat = pykat.finesse.kat()
@@ -20,28 +21,28 @@ ifo = Model()
 
 ifo.homs.append('00')
 
-l1 = Laser('l1',  P=kat.laser.P.value)
+l1 = Laser('l1', P=kat.laser.P.value)
 m1 = Mirror("m1", R=kat.m1.R.value, T=kat.m1.T.value)
 m2 = Mirror("m2", R=kat.m2.R.value, T=kat.m2.T.value)
+ad = AmplitudeDetector("ad", m1, 1, True, f=0)
 
 ifo.add(l1)
 ifo.add(m1)
 ifo.add(m2)
+ifo.add(ad)
 
 ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
 carrier, _ = ifo.build()
 
-with carrier:    
+with carrier:
     # Solve the carrier fields
     carrier.run()
-    
-    out = carrier.out/np.sqrt(2)
-    
+
+    out = carrier.detector_out["ad"]
 print("CMatrix:")
 print(out)
-
 
 # Pairs of (node_name, reverse_order)
 ad_nodes = [("laser", True), ("cavin", False), ("cav1", False),
@@ -52,8 +53,7 @@ for node, reverse in ad_nodes:
         kat.parse("""
                 ad ad{node}_{name} {freq} n{node}
                 ad ad{node}_{name}* {freq} n{node}*
-            """.format(node=node, freq=freq.f, name=name)
-        )
+            """.format(node=node, freq=freq.f, name=name))
         if reverse:
             ads.append("ad{node}_{name}".format(node=node, name=name))
         else:

@@ -2,14 +2,15 @@ import weakref
 
 from .utilities import check_name
 
+
 class ModelElement(object):
     def __init__(self, name):
         self.__model = None
         self.__name  = check_name(name)
-        
+
     @property
     def name(self): return self.__name
-    
+
     @property
     def _model(self):
         """
