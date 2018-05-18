@@ -92,9 +92,8 @@ class Mirror(Connector):
     @property
     def Rc(self):
         """
-        The radius of curvature of the mirror
-        in metres. If the mirror is astigmatic it returns
-        both curvatures.
+        The radius of curvature of the mirror in metres. If the mirror
+        is astigmatic it returns both curvatures.
 
         Returns
         -------
@@ -148,14 +147,11 @@ class Mirror(Connector):
 
         Parameters
         ----------
-        from_node : finesse.components.node.Node
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`.Node`
             Node to trace to.
-
-        model : finesse.components.model.Model
-            Reference to model the mirror has been added to.
 
         direction : str, optional
             Direction of ABCD matrix computation, default is 'x'.

@@ -7,7 +7,27 @@ import numpy as np
 from .general import Connector, FrequencyGenerator
 
 class Laser(Connector, FrequencyGenerator):
+    """
+    An object which produces a beam with associated
+    properties such as power and frequency.
+    """
     def __init__(self, name, P=1, f=0, phase=0):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of the laser instance.
+
+        P : float, optional
+            Power of the laser (in Watts), defaults to 1 W.
+
+        f : float, optional
+            Frequency-offset of the laser from the default (in Hz),
+            defaults to 0 Hz offset.
+
+        phase : float, optional
+            Phase-offset of the laser from the default, defaults to zero.
+        """
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 

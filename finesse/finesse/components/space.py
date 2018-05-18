@@ -19,27 +19,27 @@ class Space(Connector):
         """
         Parameters
         ----------
-        compA : finesse.components.general.Connector
+        compA : :class:`.Connector`
             First component to connect (source).
 
         portA : int
             Index of `compA` port to connect from.
 
-        compB : finesse.components.general.Connector
+        compB : :class:`.Connector`
             Second component to connect (target).
 
         portB : int
             Index of `compB` port to connect to.
 
         name : str
-            Name of newly created ``finesse.components.Space`` instance.
+            Name of newly created :class:`.Space` instance.
 
         L : float, optional
-            Length of newly created ``finesse.components.Space`` instance, default is 0.0.
+            Length of newly created :class:`.Space` instance, default is 0.0.
 
         nr : float, optional
-            Index of refraction of newly created ``finesse.components.Space`` instance,
-            default is 1.
+            Index of refraction of newly created :class:`.Space` instance,
+            default is unity.
         """
         if name is None:
             name = "s_{}_{}".format(compA.name, compB.name)
@@ -92,10 +92,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_node : finesse.components.node.Node
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`.Node`
             Node to trace to.
 
         direction : str, optional

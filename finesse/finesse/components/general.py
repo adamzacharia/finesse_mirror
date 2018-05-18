@@ -19,14 +19,12 @@ from finesse.utilities import check_name
 
 class FrequencyGenerator(object):
     """
-    Components that generate optical frequencies should inherit this.
-    It will allow the model to query the component to ask what frequencies
-    it wants to use.
+    The base class for components which generate optical frequencies.
 
-    Frequency generation comes in the form of either a laser or something
-    that modulates.
+    A component inheriting from this class will allow the model to query
+    the component to ask what frequencies it wants to use. Frequency generation
+    comes in the form of either a laser or something that modulates.
     """
-
     def __init__(self):
         super().__init__()
         self.__frequencies = OrderedDict()
@@ -45,9 +43,9 @@ class FrequencyGenerator(object):
         ----------
         connection : str
             Name of the connection being queried
-        frequency_in : finesse.Frequency
+        frequency_in : :class:`.Frequency`
             Input frequency
-        frequency_out : finesse.Frequency
+        frequency_out : :class:`.Frequency`
             Output frequency
 
         Returns
@@ -117,7 +115,7 @@ class FrequencyGenerator(object):
             raise Exception("{} never requested a frequency called {}".format(self, name))
 
     def getf(self, name):
-        """ Get the Frequency object that has been requested.
+        """Get the Frequency object that has been requested.
 
         Once the model has been built and the frequency list has
         been constructed the Frequency objects will be sent to
@@ -137,7 +135,8 @@ class FrequencyGenerator(object):
 
 class Connector(ModelElement):
     """
-    Components that connect nodes together should inherit this class.
+    The base class for any component which connects nodes together.
+
     Internally it stores the nodes and the connections associated with the
     component. During the matrix build this class will then ensure that
     the matrix elements for each coupling requested are allocated and
@@ -162,7 +161,12 @@ class Connector(ModelElement):
     @property
     def ports(self):
         """
-        Read-only tuple of the ports available at this object
+        Retrieves the ports available at the object.
+
+        Returns
+        -------
+        tuple
+            Read-only tuple of the ports available at this object.
         """
         return tuple(self.__ports)
 
@@ -176,7 +180,7 @@ class Connector(ModelElement):
         Returns
         -------
         bool
-            ``True`` if the port number specified is connected at this element.
+            True if the port number specified is connected at this element.
 
         Raises
         ------
@@ -195,9 +199,12 @@ class Connector(ModelElement):
     @property
     def _registered_nodes(self):
         """
+        Retrieves a copy of the nodes of the component.
+
         Returns
         -------
-        A copy of the Node objects
+        nodes_copy : :class:`.Nodes`
+            A copy of the node objects.
         """
         return copy(self.__nodes)
 
@@ -262,8 +269,8 @@ class Connector(ModelElement):
 
         Returns
         -------
-        finesse.components.node.Node
-            Node corresponding to specified name.
+        node : :class:`.Node`
+            Node corresponding to the specified `name`.
         """
         return self.__nodes[name]
 
@@ -328,10 +335,10 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : finesse.components.node.Node
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`.Node`
             Node to trace to.
 
         Raises
@@ -371,10 +378,10 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : finesse.components.node.Node
+        from_node : :class:`.Node`
             Node to trace from.
 
-        to_node : finesse.components.node.Node
+        to_node : :class:`.Node`
             Node to trace to.
 
         direction : str

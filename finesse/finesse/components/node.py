@@ -9,7 +9,8 @@ from finesse.utilities import check_name
 
 class Nodes(Freezable):
     """
-    This contains the nodes at a component.
+    A wrapper around a dictionary containing the nodes at
+    a component.
     """
     def __init__(self):
         self.__nodes = {}
@@ -117,12 +118,12 @@ class Node(object):
     def qy(self, value): self.__qy.q = value
 
     def attached_space(self):
-        """Obtains a reference to the :class:`finesse.components.Space`
+        """Obtains a reference to the :class:`.Space`
         object attached to this node.
 
         Returns
         -------
-        space : :class:`finesse.components.space.Space`
+        space : :class:`.Space`
             A reference to the Space object attached to this node.
         """
         if self.__is_input:
