@@ -1,7 +1,5 @@
 .. _intro:
-
 .. include:: /defs.hrst
-
 
 Introduction to Finesse
 =======================

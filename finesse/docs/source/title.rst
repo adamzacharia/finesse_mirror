@@ -1,7 +1,10 @@
+.. include:: /defs.hrst
+
 .. figure:: images/ascii_rider_finesse_3.png
     :align: center
 
-.. include:: /defs.hrst
+
+----
 
 .. note:: This is the documentation for |Finesse| 3, which is in a 
         pre-alpha stage of development. You can find the documentaton, executables and code
@@ -9,20 +12,6 @@
 
 Overview
 ========
-
-.. sidebar:: Documentation
-
-    :ref:`Introduction <intro>`
-        an introduction to the key concepts and how to get started
-
-    :ref:`API <api>`
-        detailed description of Finesse's API
-
-    :ref:`Index <genindex>`
-        index of terms in the API and broader documentation
-
-    :ref:`Search <search>`
-        search the documentation
 
 Finesse is a fast and easy to use Python-based interferometer simulation program. 
 It uses frequency-domain optical modelling to build accurate

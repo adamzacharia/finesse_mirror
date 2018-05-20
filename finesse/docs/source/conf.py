@@ -108,6 +108,7 @@ except ImportError:
 #
 html_theme_options = {
     'logo_only': True,
+     'collapse_navigation': False, # Collapse navigation (False makes it tree-like)
      }
 
 
@@ -156,16 +157,20 @@ latex_elements = {
     #
     'pointsize': '10pt',
 
+    # Fancy chapter titles
+    'fncychap' : '\usepackage[Bjornstrup]{fncychap}',
+
+    # remove extra empty pages for 'manual'
+    'extraclassoptions': 'openany,oneside',
+
     # Additional stuff for the LaTeX preamble.
     #
     'preamble': """
     \\usepackage{verbatim}
-    %\\usepackage{ae}
     \\usepackage{amsmath, amssymb}
     \\PassOptionsToPackage{dvipsnames,svgnames}{xcolor}
     \\usepackage{parskip}
     \\usepackage{xspace}
-    %\\usepackage{noitemsep}
     \\PassOptionsToPackage{german, english}{babel}
     \\usepackage{datetime}
     \\newdateformat{MY}{\\monthname[\\THEMONTH], \\THEYEAR}
@@ -184,24 +189,12 @@ latex_elements = {
     \\usepackage{float}
     \\usepackage{tabularx}
     \\usepackage{mdframed}
-    %\\DeclareGraphicsExtensions{.pdf}  % this command defined in graphicx
-    %\\pdfcompresslevel=9  % 0: no compression, 9: highest compression
-    %                     % or, set compress_level 9 in file pdftex.cfg
-
     %\\usepackage{makeidx}
     %\\makeindex
-
-    %\\usepackage{finesse}
-    %\\usepackage{natbib}
-    %\\bibliographystyle{unsrt}
-
-    %\\graphicspath{{images/}}
     \\let \\IG \\includegraphics
-
     \\newcommand{\katcode}[1]{{\\tt\\small #1}}
     \\newcommand{\\mFig}[1]{Figure~\\ref{#1}}
     \\newcommand{\\mfig}[1]{figure~\\ref{#1}}
-
     \\usepackage{fancyvrb}
     \\newcommand{\\tcr}{\\textcolor{red}}
     \\newcommand{\\tcb}{\\textcolor{blue}}
@@ -210,17 +203,14 @@ latex_elements = {
     %\\renewcommand{\\tcr}{}\\renewcommand{\\tcb}{}\\renewcommand{\\tcm}{}\\renewcommand{\\tcg}{}
 
     \\DefineVerbatimEnvironment{finesse}{Verbatim}{formatcom=\\small}
-
     \\definecolor{katbg}{rgb}{0.99,0.99,0.99}
     \\newmdenv[linecolor=blue,backgroundcolor=katbg,innermargin =+0.5cm, outermargin =+0.5cm]{katbox}
-    %\\newmdenv[linecolor=blue,backgroundcolor=katbg,font=\\ttfamily\\small,innermargin =+0.5cm, outermargin =+0.5cm]{katbox}
     \\fvset{fontsize=\\small}
 
     \\newcommand{\\Finesse}{\\textsc{Finesse}\\xspace}
 
     \\newcommand{\\loadkat}[1]{
     \\begin{katbox}
-    %\\vspace{-20pt}
     \\VerbatimInput{files/#1}
     \end{katbox}
     }
@@ -229,6 +219,7 @@ latex_elements = {
 
     % dummy counter, needed for correct page references inside the text
     \\newcounter{dummy}
+    \\setcounter{tocdepth}{1}
 
     % TODO: check and remove
     % switch on new stuff by using
@@ -240,7 +231,6 @@ latex_elements = {
     \\pagenumbering{Roman}
     \\begin{titlepage}
     \\pdfbookmark[1]{Title}{title}
-    %\\enlargethispage*{8.\\baselineskip}
 
     \\begin{center}
     \includegraphics [angle=0,scale=1] {ascii_rider_finesse_3}\\hspace{2mm}~
@@ -251,8 +241,6 @@ latex_elements = {
 
     {\\Large \\href{http://www.gwoptics.org/finesse}{www.gwoptics.org/finesse}}
 
-    %\\vspace{5cm}
-    %\\includegraphics [viewport=50 25 300 150,clip,angle=0,scale=1] {logo}
     \\end{center}
     \\vspace{3cm}
     {\\textbf{Note:} This is the documentation for \Finesse 3, which is in a 
@@ -261,8 +249,6 @@ latex_elements = {
 }
     \\vfill
 
-    %\\vspace{2cm}
-    %\\vfill
     \\begin{center}
     %\\thedate
     \\newcommand{\\mydate}{\\MY\\formatdate{1}{5}{2018}}
@@ -315,11 +301,6 @@ latex_elements = {
 
     \\thispagestyle{empty}
     \\clearpage
-    %\\pagenumbering{roman}
-    %\\tableofcontents
-    %\\listoffigures
-    %\\listoftables
-    %\\clearpage
     \\pagenumbering{arabic}
     """,
 
@@ -338,7 +319,7 @@ latex_additional_files = ['images/logo.pdf', 'images/ascii_rider_finesse_3.pdf']
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
     (master_doc, 'Finesse3.tex', 'Finesse 3 Documentation',
-     'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual'),
+     'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual', True),
 ]
 
 # Setting imgmath image format to svg -----------------------
