@@ -3,6 +3,7 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
+.. include:: /defs.hrst
 
 .. toctree::
     :maxdepth: 3
@@ -36,6 +37,12 @@
     :name: sec-api
 
     api/index
+
+.. toctree::
+    :maxdepth: 1
+    :name: sec-contrib
+   
+    backmatter/contributers
 
 .. toctree::
     :maxdepth: 1

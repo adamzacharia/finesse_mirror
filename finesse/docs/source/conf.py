@@ -191,7 +191,7 @@ latex_elements = {
     %\\usepackage{makeidx}
     %\\makeindex
 
-    \\usepackage{finesse}
+    %\\usepackage{finesse}
     %\\usepackage{natbib}
     %\\bibliographystyle{unsrt}
 
@@ -254,6 +254,11 @@ latex_elements = {
     %\\vspace{5cm}
     %\\includegraphics [viewport=50 25 300 150,clip,angle=0,scale=1] {logo}
     \\end{center}
+    \\vspace{3cm}
+    {\\textbf{Note:} This is the documentation for \Finesse 3, which is in a 
+    pre-alpha stage of development. You can find the documentaton, executables and code
+    for the stable \Finesse 2 at \url{http://www.gwoptics.org/finesse.}
+}
     \\vfill
 
     %\\vspace{2cm}
