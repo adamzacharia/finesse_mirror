@@ -4,6 +4,7 @@ import cmath
 import numpy as np
 import networkx as nx
 from finesse import ModelElement
+from .space import Space
 
 class Cavity(ModelElement):
     """
@@ -31,9 +32,9 @@ class Cavity(ModelElement):
         """
         super().__init__(name)
         if source_node.component != target_node.component:
-            raise Exception(("Source and target nodes must "
-                             "belong to the same component "
-                             "in a Cavity instance."))
+            raise Exception("Source and target nodes must "
+                            "belong to the same component "
+                            "in a Cavity instance.")
         self.__source = source_node
         self.__target = target_node
         self.__source_comp = source_node.component
@@ -51,6 +52,48 @@ class Cavity(ModelElement):
         return copy(self.__path)
 
     @property
+    def round_trip_length(self):
+        full_path = self.full_path_trace()
+
+        rt_L = 0.0
+        for from_node, to_comp in full_path:
+            if isinstance(to_comp, Space):
+                rt_L += to_comp.L
+        return 0.5*rt_L
+
+    def full_path_trace(self):
+        """Retrieves an ordered list of the cavity
+        path trace.
+
+        The list returned is formatted as `[(node, comp), ...]`
+        where `comp` can be a :class:`.Space` object and `node`
+        is an input to `comp`.
+
+        Returns
+        -------
+        list
+            Ordered list of the cavity path trace including nodes,
+            components and spaces in the path.
+        """
+        path_with_comps = [
+            (node, node.component)
+            for node in self.__path
+        ]
+
+        full_path = []
+        # retrieve ordered list of nodes with components
+        # and spaces in the path - formatted as [(node,
+        # comp), ...] where comp can be a Space and node
+        # is an input to comp
+        for node, comp in path_with_comps:
+            if node.is_input:
+                full_path.append((node, comp))
+            else:
+                attached_space = node.attached_space()
+                full_path.append((node, attached_space))
+        return full_path
+
+    @property
     def ABCD(self):
         """Computes and returns the round-trip ABCD matrix
         of the cavity.
@@ -60,27 +103,14 @@ class Cavity(ModelElement):
         round_trip_ABCD : :class:`np.matrix`
             The round-trip ABCD matrix.
         """
-        path_with_comps = [
-            (node, node.component)
-            for node in self.__path
-        ]
-        # retrieve ordered list of nodes with components
-        # and spaces in the path - formatted as [(node,
-        # comp), ...] where comp can be a Space and node
-        # is an input to comp
-        path_full = []
-        for node, comp in path_with_comps:
-            if node.is_input:
-                path_full.append((node, comp))
-            else:
-                attached_space = node.attached_space()
-                path_full.append((node, attached_space))
+        full_path = self.full_path_trace()
+
         matrices = []
-        for i, (from_node, to_comp) in enumerate(path_full):
+        for i, (from_node, to_comp) in enumerate(full_path):
             if to_comp == self.__source_comp and i:
-                to_node = path_full[0][0]
+                to_node = full_path[0][0]
             else:
-                to_node = path_full[i+1][0]
+                to_node = full_path[i+1][0]
             matrices.append(to_comp.ABCD(
                 from_node,
                 to_node
@@ -101,9 +131,11 @@ class Cavity(ModelElement):
             round_trip_Mabcd = self.__rt_ABCD
         else:
             round_trip_Mabcd = self.ABCD
+
         _C = round_trip_Mabcd[1, 0]
         _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
         _minus_B = -round_trip_Mabcd[0, 1]
+
         _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
         upper = (_D_minus_A + _sqrt_term)/(2*_C)
         lower = (_D_minus_A - _sqrt_term)/(2*_C)
