@@ -13,6 +13,7 @@ descriptions of what is contained in each.
 .. autosummary::
     finesse.detectors.general
     finesse.detectors.amplitude_detector
+    finesse.detectors.photodetector
 
 .. automodule:: finesse.detectors
     :members:

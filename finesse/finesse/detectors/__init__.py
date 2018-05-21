@@ -7,6 +7,7 @@ that can be used to probe to simulation at any point.
 
 from .general import Detector
 from .amplitude_detector import AmplitudeDetector
+from .photodetector import Photodetector
 
 if __doc__:
     def collect_submodules():
@@ -38,6 +39,7 @@ if __doc__:
         )),
         ('Detectors', (
             AmplitudeDetector,
+            Photodetector,
         )),
     )
 

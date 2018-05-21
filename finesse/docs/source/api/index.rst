@@ -33,6 +33,7 @@ details of the underlying methods used.
 
     detectors/finesse.detectors.general.rst
     detectors/finesse.detectors.amplitude_detector.rst
+    detectors/finesse.detectors.photodetector.rst
 
 .. toctree::
     :maxdepth: 1

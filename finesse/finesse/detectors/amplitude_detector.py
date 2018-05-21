@@ -16,7 +16,7 @@ class AmplitudeDetector(Detector):
         Parameters
         ----------
         name : str
-            Name of newly created `.Modulator` instance.
+            Name of newly created :class:`.AmplitudeDetector` instance.
 
         comp : :class:`finesse.components.general.Connector`
             Source component to connect to.

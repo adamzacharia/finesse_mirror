@@ -24,12 +24,10 @@ ifo.homs.append('00')
 l1 = Laser('l1', P=kat.laser.P.value)
 m1 = Mirror("m1", R=kat.m1.R.value, T=kat.m1.T.value)
 m2 = Mirror("m2", R=kat.m2.R.value, T=kat.m2.T.value)
-ad = AmplitudeDetector("ad", m1, 1, True, f=0)
 
 ifo.add(l1)
 ifo.add(m1)
 ifo.add(m2)
-ifo.add(ad)
 
 ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
@@ -40,7 +38,7 @@ with carrier:
     # Solve the carrier fields
     carrier.run()
 
-    out = carrier.detector_out["ad"]
+    out = carrier.out / np.sqrt(2)
 print("CMatrix:")
 print(out)
 
