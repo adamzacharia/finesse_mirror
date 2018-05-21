@@ -26,6 +26,7 @@ details of the underlying methods used.
     components/finesse.components.laser.rst
     components/finesse.components.mirror.rst
     components/finesse.components.modulator.rst
+    components/finesse.components.cavity.rst
 
 .. toctree::
     :maxdepth: 1

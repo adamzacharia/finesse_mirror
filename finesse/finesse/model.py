@@ -8,7 +8,7 @@ from collections import OrderedDict
 
 from .beamtrace import BeamTrace
 from .CMatrix import KLUMatrix, SubMatrixView
-from .components import Connector, Space, FrequencyGenerator
+from .components import Connector, Space, FrequencyGenerator, Cavity
 from .detectors import Detector
 from .freeze import canFreeze, Freezable
 from .utilities import check_name
@@ -367,6 +367,7 @@ class Model(object):
 
     def __init__(self):
         self.__network = nx.DiGraph()
+        self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__frequencies = OrderedDict()
@@ -511,6 +512,28 @@ class Model(object):
 
             setattr(self, obj.name, obj)
 
+            self._freeze()
+
+        elif isinstance(obj, Cavity):
+            if obj.name in self.__cavities:
+                raise Exception(
+                    "Cavity with name {} already added to this model".format(
+                        obj.name
+                    )
+                )
+
+            self.__cavities[obj] = len(self.__cavities)
+            obj._set_model(self)
+            obj.update()
+
+            self._unfreeze()
+            if hasattr(self, obj.name):
+                raise Exception(
+                    "Not a valid cavity name. An attribute called {} already exists for the Model".format(
+                        obj.name
+                    )
+                )
+            setattr(self, obj.name, obj)
             self._freeze()
 
         elif isinstance(obj, ModelElement):
@@ -785,28 +808,6 @@ class Model(object):
                     nodes_comps_spaces.append((node, attached_space))
         return nodes_comps_spaces
 
-    def cavity_eigenmode(self, from_node, to_node):
-        from functools import reduce
-        # FIXME: produces strange output, should expect two solns
-        # with one complex conj of the other for simple cavity
-        nc_between = self._nodes_comps_between(from_node, to_node)
-        space_Mabcd = from_node.attached_space().ABCD(from_node, to_node)
-        m1_refl_Mabcd = nc_between[0][1].ABCD(nc_between[0][1].node.n2i, from_node)
-        m2_refl_Mabcd = nc_between[-1][1].ABCD(to_node, nc_between[-1][1].node.n1o)
-        # compute M_{rt} = M_{space} * M_{refl,2} * M_{space} * M_{refl,1}
-        round_trip_Mabcd = reduce(
-            np.dot, [space_Mabcd, m2_refl_Mabcd, space_Mabcd, m1_refl_Mabcd]
-        )
-
-        _C = round_trip_Mabcd[1, 0]
-        _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
-        _B = round_trip_Mabcd[0, 1]
-        _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _B)
-        return (
-            (-_D_minus_A + _sqrt_term)/(2*_C),
-            (-_D_minus_A - _sqrt_term)/(2*_C)
-        )
-
     def ABCD(self, from_node, to_node, direction='x'):
         """Computes the ABCD matrix between two specified nodes.
 
@@ -873,6 +874,9 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def beam_trace(self, order=None):
+        raise NotImplementedError
+
     def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
         to `to_node` and traces a beam through them.
@@ -920,30 +924,21 @@ class Model(object):
         data['components'] = [nc_pair[1] for nc_pair in nodes_comps_spaces]
         data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
 
-        print(nodes_comps_spaces)
         for i, (node, comp) in enumerate(nodes_comps_spaces):
             fn = node
-            print("from_node = %s" % fn)
-            print("component = %s" % comp)
             if comp is not final_component:
                 tn = nodes_comps_spaces[i+1][0]
-                print("\tto_node = %s" % tn)
                 try:
-                    print("\tapplying ABCD matrix at %s" % comp)
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
                 except Exception: # next from_node not associated with current comp
-                    print("applying identity ABCD matrix")
                     Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
                 tn = node if comp is final_component else nodes_comps_spaces[i+1][0]
-                print("\tto_node = %s" % tn)
-                print("\tapplying identity ABCD matrix")
                 Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])
 
-            print("\tMabcd = \n%s" % Mabcd)
             from_node_nr = 1.0
             to_node_nr = 1.0
             if not isinstance(comp, Space):
@@ -957,18 +952,12 @@ class Model(object):
                 from_node_nr = comp.nr
                 to_node_nr = comp.nr
 
-            print("\tfrom_node_nr = %s" % from_node_nr)
-            print("\tto_node_nr = %s" % to_node_nr)
-
             qnew = apply_ABCD(
                 Mabcd,
                 qs[-1].q,
                 from_node_nr,
                 to_node_nr
             )
-
-            print("\tqold = %s" % qs[-1])
-            print("\tqnew = %s" % qnew.q)
 
             if not Mabcd[1, 0]:
                 gouy = _gouys[-1]

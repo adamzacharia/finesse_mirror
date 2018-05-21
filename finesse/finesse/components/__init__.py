@@ -12,6 +12,7 @@ from .mirror import Mirror
 from .modulator import Modulator
 from .laser import Laser
 from .nothing import Nothing
+from .cavity import Cavity
 
 if __doc__:
     def collect_submodules():
@@ -27,7 +28,7 @@ if __doc__:
                 autodocs += '\n\n'
         return autodocs
 
-    def compile_toc(entries, section_marker='-'):
+    def compile_toc(entries, section_marker='='):
         toc = ''
         for section, objs in entries:
             toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
@@ -55,6 +56,9 @@ if __doc__:
         ('Modulators', (
             Modulator,
         )),
+        ('Cavities', (
+            Cavity,
+        ))
     )
 
     __doc__ = __doc__.format(

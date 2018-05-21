@@ -18,6 +18,7 @@ of what is contained in each.
     finesse.components.laser
     finesse.components.mirror
     finesse.components.modulator
+    finesse.components.cavity
 
 .. automodule:: finesse.components
     :members:
