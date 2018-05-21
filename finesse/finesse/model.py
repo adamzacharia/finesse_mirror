@@ -982,14 +982,12 @@ class Model(object):
                 if gouy_ref is None: gouy_ref = g[0]
                 # to plot accumulated gouy phase need to use
                 # reference from where it started
-                _gouys = gouy + np.rad2deg(q.gouy(z+q.z)) - gouy_ref
+                _gouys = gouy + g - gouy_ref
                 # update data dictionary
                 data[fn] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
-                #data[tn] = {'q' : qnew, 'z' : L + comp.L, 'gouy' : _gouys[-1]}
                 L += comp.L
             else:
                 data[fn] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
-                #data[tn] = {'q' : qnew, 'L' : L, 'gouy' : _gouys[-1]}
 
             data[comp] = {
                 'qin' : qs[-1],

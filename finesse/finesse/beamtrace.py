@@ -54,15 +54,13 @@ class BeamTrace(object):
                 g = np.rad2deg(q.gouy(_z+q.z))
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
-                _g = gouy + np.rad2deg(q.gouy(_z + q.z)) - gouy_ref
-                w  = q.beamsize(_z + q.z)/1e-3
+                _g = gouy + g - gouy_ref
+                w  = q.beamsize(_z + q.z)
+                w /= 1e-3
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')
                 ax2.plot(z+_z, _g, c='r')
-                zs = z + _z
-                ws = w
-                gs = _g
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
@@ -93,7 +91,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return zs, ws, gs
+        return z + _z, w, _g
 
     @staticmethod
     def trace(model, q_in, from_node, to_node, direction='x'):

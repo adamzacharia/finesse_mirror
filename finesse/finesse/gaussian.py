@@ -96,7 +96,7 @@ class BeamParam(object):
         if z is None:
             z = self.z
         else:
-            z = np.array(z+self.z)
+            z = np.array(z)
 
         if wavelength is None:
             wavelength = self.wavelength
