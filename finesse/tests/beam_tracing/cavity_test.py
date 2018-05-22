@@ -15,6 +15,7 @@ def main():
     ifo.add(fpc)
     print(fpc.ABCD)
     print(fpc.eigenmode)
+    if fpc.is_stable: print(fpc.stability)
 
 if __name__ == "__main__":
     main()

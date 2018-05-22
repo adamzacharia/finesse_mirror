@@ -1,3 +1,8 @@
+"""
+Objects defining optical-cavities existing as "node-wrappers"
+around components inside a cavity.
+"""
+
 from copy import copy
 from functools import reduce
 import cmath
@@ -6,6 +11,11 @@ import networkx as nx
 from finesse import ModelElement
 from .space import Space
 
+# TODO: decide whether to store each cavity property as they
+# are computed for faster retrieval of these properties - at
+# the moment we are just storing the round-trip ABCD matrix but
+# we could store everything (e.g. set self.__length when
+# self.round_trip_length is first called)
 class Cavity(ModelElement):
     """
     A class representing a cavity-type object in an interferometer
@@ -39,6 +49,7 @@ class Cavity(ModelElement):
         self.__target = target_node
         self.__source_comp = source_node.component
         self.__rt_ABCD = None
+        self.__loss = 0.0
         self.__path = None
         if self._model is not None:
             self.__path = nx.shortest_path(
@@ -53,20 +64,48 @@ class Cavity(ModelElement):
 
     @property
     def round_trip_length(self):
+        """Returns the round-trip length of the cavity.
+
+        Returns
+        -------
+        float
+            The length of a single round-trip of the cavity.
+        """
         full_path = self.full_path_trace()
 
         rt_L = 0.0
         for from_node, to_comp in full_path:
             if isinstance(to_comp, Space):
                 rt_L += to_comp.L
-        return 0.5*rt_L
+        return rt_L
+
+    @property
+    def FSR(self):
+        return self._model._CLIGHT/self.round_trip_length
+
+    # TODO: implement method to compute self.__power
+    # TODO: compute self.__loss as 1.0 - self.__power
+
+    @property
+    def finesse(self):
+        _loss = np.sqrt(1.0 - self.__loss)
+        return 0.5*np.pi / np.arcsin(0.5*(1.0 - _loss) / np.sqrt(_loss))
+
+    @property
+    def FWHM(self):
+        return self.FSR/self.finesse
+
+    @property
+    def pole(self):
+        return 0.5*self.FWHM
 
     def full_path_trace(self):
         """Retrieves an ordered list of the cavity
         path trace.
 
         The list returned is formatted as `[(node, comp), ...]`
-        where `comp` can be a :class:`.Space` object and `node`
+        where `comp` can be a :class:`.Space` object or any sub-class
+        of :class:`.Connector` and `node` (which is of type :class:`.Node`)
         is an input to `comp`.
 
         Returns
@@ -107,7 +146,7 @@ class Cavity(ModelElement):
 
         matrices = []
         for i, (from_node, to_comp) in enumerate(full_path):
-            if to_comp == self.__source_comp and i:
+            if to_comp == self.__source_comp:
                 to_node = full_path[0][0]
             else:
                 to_node = full_path[i+1][0]
@@ -172,6 +211,18 @@ class Cavity(ModelElement):
         _D = round_trip_Mabcd[1, 1]
         _m = 0.5*(_A + _D)
         return 0.5*(1 + _m)
+
+    @property
+    def is_stable(self):
+        """Flag indicating whether the cavity is stable or not.
+
+        Returns
+        -------
+        bool
+            `True` if `0.0 <= self.stability <= 1.0`, `False` otherwise.
+        """
+        _g = self.stability
+        return not (_g < 0.0 or _g > 1.0)
 
     def update(self):
         self.__path = nx.shortest_path(
