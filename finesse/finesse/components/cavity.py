@@ -9,7 +9,9 @@ import cmath
 import numpy as np
 import networkx as nx
 from finesse import ModelElement
+from finesse.utilities import apply_ABCD
 from .space import Space
+from .beamsplitter import Beamsplitter
 from .mirror import Mirror
 
 # TODO: decide whether to store each cavity property as they
@@ -289,12 +291,18 @@ class Cavity(ModelElement):
             else:
                 to_node = full_path[i+1][0]
             if isinstance(to_comp, Mirror):
-                # reflection
-                if from_node.component == to_node.component:
+                if from_node.component == to_node.component: #reflection
                     cav_power *= to_comp.R
-                else:
+                else: # transmission
                     cav_power *= to_comp.T
-            # TODO: add case for beamsplitter when implemented
+            elif isinstance(to_comp, Beamsplitter):
+                if ((from_node.name == 'n1i' and to_node.name == 'n2o') or
+                    (from_node.name == 'n2i' and to_node.name == 'n1o') or
+                    (from_node.name == 'n3i' and to_node.name == 'n4o') or
+                    (from_node.name == 'n4i' and to_node.name == 'n3o')): # reflection
+                    cav_power *= to_comp.R
+                else: # transmission
+                    cav_power *= to_comp.T
         self.__power = cav_power
         self.__loss = 1.0 - cav_power
 
@@ -308,8 +316,12 @@ class Cavity(ModelElement):
     def _update_pole(self):
         self.__pole = 0.5*self.__FWHM
 
-    def _update_ABCD(self):
+    def _update_ABCD(self, set_qs=False):
         full_path = self.full_path_trace()
+
+        if set_qs:
+            if full_path[0][0].q is None:
+                raise Exception("Starting cavity node beam parameter not set!")
 
         matrices = []
         for i, (from_node, to_comp) in enumerate(full_path):
@@ -317,10 +329,36 @@ class Cavity(ModelElement):
                 to_node = full_path[0][0]
             else:
                 to_node = full_path[i+1][0]
-            matrices.append(to_comp.ABCD(
-                from_node,
-                to_node
-            ))
+            Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
+            Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
+            if set_qs:
+                fn_nr = 1.0
+                tn_nr = 1.0
+                if from_node.attached_space() is not None:
+                    fn_nr = from_node.attached_space().nr
+                if to_node.attached_space() is not None:
+                    tn_nr = to_node.attached_space().nr
+                if np.all(np.equal(Mabcd_x, Mabcd_y)):
+                    to_node.q = apply_ABCD(
+                        Mabcd_x,
+                        from_node.q,
+                        fn_nr,
+                        tn_nr)
+                else:
+                    to_node.qx = apply_ABCD(
+                        Mabcd_x,
+                        from_node.q,
+                        fn_nr,
+                        tn_nr
+                    )
+                    to_node.qy = apply_ABCD(
+                        Mabcd_y,
+                        from_node.q,
+                        fn_nr,
+                        tn_nr
+                    )
+            # FIXME: what about Mabcd_y? do we need these for rt ABCD matrix?
+            matrices.append(Mabcd_x)
         self.__rt_ABCD = reduce(np.dot, matrices)
 
     def _update_eigenmode(self):
@@ -357,7 +395,7 @@ class Cavity(ModelElement):
             self.__target
         )
         # update all the cavity parameters - order matters
-        self._update_ABCD()
+        self._update_ABCD(set_qs=True) # set all node q-values within path
         self._update_eigenmode()
         self._update_stability()
         self._update_round_trip_length()
@@ -366,4 +404,3 @@ class Cavity(ModelElement):
         self._update_FSR()
         self._update_FWHM()
         self._update_pole()
-        # TODO: set all node q values within path

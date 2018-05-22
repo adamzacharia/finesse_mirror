@@ -1,9 +1,13 @@
+"""
+Optical components representing physical beamsplitters.
+"""
+
 import numpy as np
 from .general import Connector
 
 class Beamsplitter(Connector):
     """
-    A class representing a beamsplitter optical components with
+    A class representing a beamsplitter optical component with
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """

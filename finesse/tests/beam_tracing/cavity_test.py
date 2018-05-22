@@ -1,5 +1,6 @@
 from finesse import Model
 from finesse.components import Laser, Mirror, Cavity
+from finesse import BeamParam
 
 def main():
     ifo = Model()
@@ -12,6 +13,7 @@ def main():
     ifo.connect(lsr, 1, itm, 1, L=0.2)
     ifo.connect(itm, 2, etm, 1, L=1.0)
     fpc = Cavity('fpc', itm.nodes.n2o, itm.nodes.n2i)
+    itm.nodes.n2o.q = BeamParam(q=(-0.5 + 1.2j))
     ifo.add(fpc)
     print("Round-trip ABCD matrix of cavity = \n{}".format(fpc.ABCD))
     print("Eigenmode of cavity = {}".format(fpc.eigenmode))
@@ -22,6 +24,7 @@ def main():
     print("Cavity finesse = {}".format(fpc.finesse))
     print("Cavity FSR = {} Hz".format(fpc.FSR))
     print("Cavity FWHM = {} Hz".format(fpc.FWHM))
+    print("q at node etm.n1i = {}".format(itm.nodes.n2i.q))
 
 if __name__ == "__main__":
     main()

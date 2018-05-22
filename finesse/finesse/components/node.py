@@ -97,6 +97,8 @@ class Node(object):
 
     @property
     def q(self):
+        if self.qx is None:
+            return None
         if self.qx.q == self.qy.q:
             return self.qx
         else:
@@ -110,12 +112,12 @@ class Node(object):
     @property
     def qx(self): return self.__qx
     @qx.setter
-    def qx(self, value): self.__qx.q = value
+    def qx(self, value): self.__qx = value
 
     @property
     def qy(self): return self.__qy
     @qy.setter
-    def qy(self, value): self.__qy.q = value
+    def qy(self, value): self.__qy = value
 
     def attached_space(self):
         """Obtains a reference to the :class:`.Space`
