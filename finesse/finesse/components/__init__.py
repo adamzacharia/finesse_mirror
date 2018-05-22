@@ -9,6 +9,7 @@ from .general import Connector, FrequencyGenerator
 from .node import Node, Nodes
 from .space import Space
 from .mirror import Mirror
+from .beamsplitter import Beamsplitter
 from .modulator import Modulator
 from .laser import Laser
 from .nothing import Nothing
@@ -49,6 +50,9 @@ if __doc__:
         )),
         ('Mirrors', (
             Mirror,
+        )),
+        ('Beamsplitters', (
+            Beamsplitter,
         )),
         ('Spaces', (
             Space, Nothing,

@@ -17,6 +17,7 @@ of what is contained in each.
     finesse.components.nothing
     finesse.components.laser
     finesse.components.mirror
+    finesse.components.beamsplitter
     finesse.components.modulator
     finesse.components.cavity
 

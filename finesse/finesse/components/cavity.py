@@ -10,6 +10,7 @@ import numpy as np
 import networkx as nx
 from finesse import ModelElement
 from .space import Space
+from .mirror import Mirror
 
 # TODO: decide whether to store each cavity property as they
 # are computed for faster retrieval of these properties - at
@@ -117,13 +118,26 @@ class Cavity(ModelElement):
         return self.__length
 
     @property
-    def loss(self):
-        """Returns the round-trip loss of the cavity.
+    def power(self):
+        """Returns the steady-state cavity power as a fraction
+        of the incoming power.
 
         Returns
         -------
         float
-            The loss for a single-round trip of the cavity.
+            The fractional intra-cavity power.
+        """
+        return self.__power
+
+    @property
+    def loss(self):
+        """Returns the round-trip loss of the cavity as a
+        fraction of the incoming power.
+
+        Returns
+        -------
+        float
+            The fractional loss for round-trip of the cavity.
         """
         return self.__loss
 
@@ -188,11 +202,26 @@ class Cavity(ModelElement):
 
     @property
     def pole(self):
+        r"""Returns the pole-frequency of the cavity.
+
+        This quantity is defined as,
+
+        .. math::
+            f_{\mathrm{pole}} = \frac{\mathrm{FWHM}}{2},
+
+        where :math:`\mathrm{FWHM}` is the full-width-half-maximum
+        of the cavity.
+
+        Returns
+        -------
+        float
+            The cavity pole-frequency.
+        """
         return self.__pole
 
     @property
     def eigenmode(self):
-        """Computes and returns the eigenmodes of the cavity.
+        """Returns the eigenmode of the cavity.
 
         .. note::
             The return value of this property is a complex number
@@ -230,6 +259,13 @@ class Cavity(ModelElement):
 
     @property
     def is_stable(self):
+        """Flag indicating whether the cavity is stable or not.
+
+        Returns
+        -------
+        bool
+            `True` if `0.0 <= self.stability <= 1.0`, `False` otherwise.
+        """
         return not (self.__stability < 0.0 or self.__stability > 1.0)
 
     def _update_round_trip_length(self):
@@ -244,8 +280,23 @@ class Cavity(ModelElement):
     def _update_FSR(self):
         self.__FSR = self._model._CLIGHT/self.__length
 
-    # TODO: implement method to compute self.__power
-    # TODO: compute self.__loss as 1.0 - self.__power
+    def _update_power(self):
+        cav_power = 1.0
+        full_path = self.full_path_trace()
+        for i, (from_node, to_comp) in enumerate(full_path):
+            if to_comp == self.__source_comp:
+                to_node = full_path[0][0]
+            else:
+                to_node = full_path[i+1][0]
+            if isinstance(to_comp, Mirror):
+                # reflection
+                if from_node.component == to_node.component:
+                    cav_power *= to_comp.R
+                else:
+                    cav_power *= to_comp.T
+            # TODO: add case for beamsplitter when implemented
+        self.__power = cav_power
+        self.__loss = 1.0 - cav_power
 
     def _update_finesse(self):
         _loss = np.sqrt(1.0 - self.__loss)
@@ -310,9 +361,9 @@ class Cavity(ModelElement):
         self._update_eigenmode()
         self._update_stability()
         self._update_round_trip_length()
-        # TODO: call method to update cavity loss
-        self.__loss = 0.0
+        self._update_power()
         self._update_finesse()
         self._update_FSR()
         self._update_FWHM()
         self._update_pole()
+        # TODO: set all node q values within path

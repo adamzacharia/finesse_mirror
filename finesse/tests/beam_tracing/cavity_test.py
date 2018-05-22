@@ -4,8 +4,8 @@ from finesse.components import Laser, Mirror, Cavity
 def main():
     ifo = Model()
     lsr = Laser('lsr')
-    itm = Mirror('itm', Rc=-2.5)
-    etm = Mirror('etm', Rc=2.5)
+    itm = Mirror('itm', R=0.99, T=0.01, Rc=-2.5)
+    etm = Mirror('etm', R=0.99, T=0.01, Rc=2.5)
     ifo.add(lsr)
     ifo.add(itm)
     ifo.add(etm)
@@ -13,9 +13,15 @@ def main():
     ifo.connect(itm, 2, etm, 1, L=1.0)
     fpc = Cavity('fpc', itm.nodes.n2o, itm.nodes.n2i)
     ifo.add(fpc)
-    print(fpc.ABCD)
-    print(fpc.eigenmode)
-    if fpc.is_stable: print(fpc.stability)
+    print("Round-trip ABCD matrix of cavity = \n{}".format(fpc.ABCD))
+    print("Eigenmode of cavity = {}".format(fpc.eigenmode))
+    if fpc.is_stable:
+        print("Cavity is stable with g = {}".format(fpc.stability))
+    print("Cavity power = {}".format(fpc.power))
+    print("Cavity loss = {}".format(fpc.loss))
+    print("Cavity finesse = {}".format(fpc.finesse))
+    print("Cavity FSR = {} Hz".format(fpc.FSR))
+    print("Cavity FWHM = {} Hz".format(fpc.FWHM))
 
 if __name__ == "__main__":
     main()
