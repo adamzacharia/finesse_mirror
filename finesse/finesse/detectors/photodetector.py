@@ -11,21 +11,15 @@ class Photodetector(Detector):
     A class representing a photodetector which calculates the laser power
     and phase at an output.
     """
-    def __init__(self, name, comp, port, is_input, freqs=None, phases=None):
+    def __init__(self, name, node, freqs=None, phases=None):
         """
         Parameters
         ----------
         name : str
             Name of newly created :class:`.Photodetector` instance.
 
-        comp : :class:`finesse.components.general.Connector`
-            Source component to connect to.
-
-        port : int
-            Index of `comp` port to read from.
-
-        is_input : bool
-            Whether to read from the input or output at `port`.
+        node : :class:`finesse.components.Node`
+            Node to read output from.
 
         freqs : [float], optional
             List of mixer demodulation frequencies (in Hz).
@@ -33,7 +27,7 @@ class Photodetector(Detector):
         phases : list[float], optional
             List of mixer demodulation phases (in Hz).
         """
-        Detector.__init__(self, name, comp, port, is_input)
+        Detector.__init__(self, name, node)
 
         self.freqs = freqs
         self.phases = phases

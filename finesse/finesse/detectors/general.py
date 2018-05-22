@@ -21,31 +21,18 @@ class Detector(ABC, ModelElement):
     Components that produce a numerical output should inherit this class. The
     simulation will then generate a dictionary of output values.
     """
-    def __init__(self, name, comp, port, is_input):
+    def __init__(self, name, node):
         """
         Parameters
         ----------
         name : str
             Name of newly created :class:`Detector` instance.
 
-        comp : :class:`finesse.components.general.Connector`
-            Source component to connect to.
-
-        port : int
-            Index of `comp` port to read from.
-
-        is_input : bool
-            Whether to read from the input or output at `port`.
+        node : :class:`finesse.components.Node`
+            Node to read output from.
         """
         ModelElement.__init__(self, name)
-        try:
-            if is_input:
-                self._node = comp.nodes["n{}i".format(port)]
-            else:
-                self._node = comp.nodes["n{}o".format(port)]
-        except KeyError:
-            print("Component {} has no port {}".format(comp, port))
-            raise
+        self._node = node
 
     @abstractmethod
     def get_output(self, sim):

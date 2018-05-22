@@ -11,21 +11,15 @@ class AmplitudeDetector(Detector):
     A class representing an amplitude detector which calculates the amplitude
     and phase of light fields at one frequency.
     """
-    def __init__(self, name, comp, port, is_input, f, n=0, m=0):
+    def __init__(self, name, node, f, n=0, m=0):
         """
         Parameters
         ----------
         name : str
             Name of newly created :class:`.AmplitudeDetector` instance.
 
-        comp : :class:`finesse.components.general.Connector`
-            Source component to connect to.
-
-        port : int
-            Index of `comp` port to read from.
-
-        is_input : bool
-            Whether to read from the input or output at `port`.
+        node : :class:`finesse.components.Node`
+            Node to read output from.
 
         f : float
             Frequency of light to detect (in Hz).
@@ -36,7 +30,7 @@ class AmplitudeDetector(Detector):
         m : int, optional
             TEM mode number in the y-direction. Defaults to 0.
         """
-        Detector.__init__(self, name, comp, port, is_input)
+        Detector.__init__(self, name, node)
 
         self.f = f
         self.n = n
