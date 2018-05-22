@@ -48,8 +48,6 @@ class Cavity(ModelElement):
         self.__source = source_node
         self.__target = target_node
         self.__source_comp = source_node.component
-        self.__rt_ABCD = None
-        self.__loss = 0.0
         self.__path = None
         if self._model is not None:
             self.__path = nx.shortest_path(
@@ -57,47 +55,6 @@ class Cavity(ModelElement):
                 self.__source,
                 self.__target
             )
-
-    @property
-    def path(self):
-        return copy(self.__path)
-
-    @property
-    def round_trip_length(self):
-        """Returns the round-trip length of the cavity.
-
-        Returns
-        -------
-        float
-            The length of a single round-trip of the cavity.
-        """
-        full_path = self.full_path_trace()
-
-        rt_L = 0.0
-        for from_node, to_comp in full_path:
-            if isinstance(to_comp, Space):
-                rt_L += to_comp.L
-        return rt_L
-
-    @property
-    def FSR(self):
-        return self._model._CLIGHT/self.round_trip_length
-
-    # TODO: implement method to compute self.__power
-    # TODO: compute self.__loss as 1.0 - self.__power
-
-    @property
-    def finesse(self):
-        _loss = np.sqrt(1.0 - self.__loss)
-        return 0.5*np.pi / np.arcsin(0.5*(1.0 - _loss) / np.sqrt(_loss))
-
-    @property
-    def FWHM(self):
-        return self.FSR/self.finesse
-
-    @property
-    def pole(self):
-        return 0.5*self.FWHM
 
     def full_path_trace(self):
         """Retrieves an ordered list of the cavity
@@ -133,8 +90,12 @@ class Cavity(ModelElement):
         return full_path
 
     @property
+    def path(self):
+        return copy(self.__path)
+
+    @property
     def ABCD(self):
-        """Computes and returns the round-trip ABCD matrix
+        """Returns the round-trip ABCD matrix
         of the cavity.
 
         Returns
@@ -142,46 +103,108 @@ class Cavity(ModelElement):
         round_trip_ABCD : :class:`np.matrix`
             The round-trip ABCD matrix.
         """
-        full_path = self.full_path_trace()
-
-        matrices = []
-        for i, (from_node, to_comp) in enumerate(full_path):
-            if to_comp == self.__source_comp:
-                to_node = full_path[0][0]
-            else:
-                to_node = full_path[i+1][0]
-            matrices.append(to_comp.ABCD(
-                from_node,
-                to_node
-            ))
-        self.__rt_ABCD = reduce(np.dot, matrices)
         return copy(self.__rt_ABCD)
+
+    @property
+    def round_trip_length(self):
+        """Returns the round-trip length of the cavity.
+
+        Returns
+        -------
+        float
+            The length of a single round-trip of the cavity.
+        """
+        return self.__length
+
+    @property
+    def loss(self):
+        """Returns the round-trip loss of the cavity.
+
+        Returns
+        -------
+        float
+            The loss for a single-round trip of the cavity.
+        """
+        return self.__loss
+
+    @property
+    def finesse(self):
+        r"""Returns the cavity finesse.
+
+        This quantity is defined as,
+
+        .. math::
+            \mathcal{F} = \frac{\pi}{2\arcsin{\left(
+                \frac{1 - \widetilde{l}}{2\sqrt{\widetilde{l}}}
+            \right)
+            }},
+
+        where :math:`\widetilde{l} = \sqrt{1 - l}` and :math:`l`
+        is the cavity loss.
+
+        Returns
+        -------
+        float
+            The finesse of the cavity.
+        """
+        return self.__finesse
+
+    @property
+    def FSR(self):
+        r"""Returns the free-spectral-range (FSR) of the cavity.
+
+        This quantity is defined as,
+
+        .. math::
+            \mathrm{FSR} = \frac{c}{L},
+
+        where :math:`c` is the speed of light and :math:`L` is the
+        length of the cavity.
+
+        Returns
+        -------
+        float
+            The FSR of the cavity.
+        """
+        return self.__FSR
+
+    @property
+    def FWHM(self):
+        r"""Returns the cavity full-width-half-maximum (FWHM).
+
+        This quantity is defined as,
+
+        .. math::
+            \mathrm{FWHM} = \frac{\mathrm{FSR}}{\mathcal{F}},
+
+        where :math:`\mathcal{F}` is the cavity finesse.
+
+        Returns
+        -------
+        float
+            The FWHM of the cavity.
+        """
+        return self.__FWHM
+
+    @property
+    def pole(self):
+        return self.__pole
 
     @property
     def eigenmode(self):
         """Computes and returns the eigenmodes of the cavity.
+
+        .. note::
+            The return value of this property is a complex number
+            which can be directly passed to a :class:`.BeamParam`
+            constructor to instantiate an object of this type.
 
         Returns
         -------
         complex
             The eigenmode of the cavity.
         """
-        if self.__rt_ABCD is not None:
-            round_trip_Mabcd = self.__rt_ABCD
-        else:
-            round_trip_Mabcd = self.ABCD
-
-        _C = round_trip_Mabcd[1, 0]
-        _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
-        _minus_B = -round_trip_Mabcd[0, 1]
-
-        _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
-        upper = (_D_minus_A + _sqrt_term)/(2*_C)
-        lower = (_D_minus_A - _sqrt_term)/(2*_C)
-        if np.imag(upper) > 0: return upper
-        if np.imag(lower) > 0: return lower
-        # TODO: what do if neither soln has Im{} > 0? just return None for now
-        return None
+        return self.__eigenmode
 
     @property
     def stability(self):
@@ -203,30 +226,93 @@ class Cavity(ModelElement):
         float
             The :math:`g`-factor of the cavity definining its stability.
         """
-        if self.__rt_ABCD is not None:
-            round_trip_Mabcd = self.__rt_ABCD
-        else:
-            round_trip_Mabcd = self.ABCD
-        _A = round_trip_Mabcd[0, 0]
-        _D = round_trip_Mabcd[1, 1]
-        _m = 0.5*(_A + _D)
-        return 0.5*(1 + _m)
+        return self.__stability
 
     @property
     def is_stable(self):
-        """Flag indicating whether the cavity is stable or not.
+        return not (self.__stability < 0.0 or self.__stability > 1.0)
 
-        Returns
-        -------
-        bool
-            `True` if `0.0 <= self.stability <= 1.0`, `False` otherwise.
-        """
-        _g = self.stability
-        return not (_g < 0.0 or _g > 1.0)
+    def _update_round_trip_length(self):
+        full_path = self.full_path_trace()
+
+        rt_L = 0.0
+        for from_node, to_comp in full_path:
+            if isinstance(to_comp, Space):
+                rt_L += to_comp.L
+        self.__length = rt_L
+
+    def _update_FSR(self):
+        self.__FSR = self._model._CLIGHT/self.__length
+
+    # TODO: implement method to compute self.__power
+    # TODO: compute self.__loss as 1.0 - self.__power
+
+    def _update_finesse(self):
+        _loss = np.sqrt(1.0 - self.__loss)
+        self.__finesse = 0.5*np.pi / np.arcsin(0.5*(1.0 - _loss) / np.sqrt(_loss))
+
+    def _update_FWHM(self):
+        self.__FWHM = self.__FSR/self.__finesse
+
+    def _update_pole(self):
+        self.__pole = 0.5*self.__FWHM
+
+    def _update_ABCD(self):
+        full_path = self.full_path_trace()
+
+        matrices = []
+        for i, (from_node, to_comp) in enumerate(full_path):
+            if to_comp == self.__source_comp:
+                to_node = full_path[0][0]
+            else:
+                to_node = full_path[i+1][0]
+            matrices.append(to_comp.ABCD(
+                from_node,
+                to_node
+            ))
+        self.__rt_ABCD = reduce(np.dot, matrices)
+
+    def _update_eigenmode(self):
+        round_trip_Mabcd = self.__rt_ABCD
+        _C = round_trip_Mabcd[1, 0]
+        _D_minus_A = round_trip_Mabcd[1, 1] - round_trip_Mabcd[0, 0]
+        _minus_B = -round_trip_Mabcd[0, 1]
+
+        _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
+        upper = (_D_minus_A + _sqrt_term)/(2*_C)
+        lower = (_D_minus_A - _sqrt_term)/(2*_C)
+        self.__eigenmode = None
+        if np.imag(upper) > 0: self.__eigenmode = upper
+        elif np.imag(lower) > 0: self.__eigenmode = lower
+        # TODO: what do if neither soln has Im{} > 0? just leave
+        # self.__eigenmode as None for now
+
+    def _update_stability(self):
+        _A = self.__rt_ABCD[0, 0]
+        _D = self.__rt_ABCD[1, 1]
+        _m = 0.5*(_A + _D)
+        self.__stability = 0.5*(1 + _m)
 
     def update(self):
+        """Performs a full update of this cavity instance, recomputing
+        the node path and all parameters.
+        """
+        # TODO: possibly add method like update_params which
+        # updates only the params passed in as an argument
+        # instead of needing to call this method which updates all
         self.__path = nx.shortest_path(
             self._model.network,
             self.__source,
             self.__target
         )
+        # update all the cavity parameters - order matters
+        self._update_ABCD()
+        self._update_eigenmode()
+        self._update_stability()
+        self._update_round_trip_length()
+        # TODO: call method to update cavity loss
+        self.__loss = 0.0
+        self._update_finesse()
+        self._update_FSR()
+        self._update_FWHM()
+        self._update_pole()
