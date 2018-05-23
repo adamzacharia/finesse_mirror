@@ -3,3 +3,4 @@
 
 .. automodule:: finesse.model
     :members:
+    :show-inheritance:

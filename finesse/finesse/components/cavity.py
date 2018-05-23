@@ -14,11 +14,6 @@ from .space import Space
 from .beamsplitter import Beamsplitter
 from .mirror import Mirror
 
-# TODO: decide whether to store each cavity property as they
-# are computed for faster retrieval of these properties - at
-# the moment we are just storing the round-trip ABCD matrix but
-# we could store everything (e.g. set self.__length when
-# self.round_trip_length is first called)
 class Cavity(ModelElement):
     """
     A class representing a cavity-type object in an interferometer

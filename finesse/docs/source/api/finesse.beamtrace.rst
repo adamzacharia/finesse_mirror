@@ -3,3 +3,4 @@
 
 .. automodule:: finesse.beamtrace
     :members:
+    :show-inheritance:

@@ -3,3 +3,4 @@
 
 .. automodule:: finesse.gaussian
     :members:
+    :show-inheritance:
