@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			// source code
+			"name": "Finesse Source Code",
+			"path": "./finesse/"
+		},
+		{
+			// docs
+			"name": "Documentation",
+			"path": "./docs/"
+		},
+		{
+			// tests
+			"name": "Tests",
+			"path": "./tests/"
+		}
+	],
+	"settings": {}
+}
