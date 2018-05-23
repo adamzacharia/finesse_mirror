@@ -824,7 +824,7 @@ class Model(object):
 
         Returns
         -------
-        np.matrix
+        out : :class:`numpy.matrix`
             The overall ABCD matrix between the two given nodes.
         """
         from functools import reduce
@@ -859,7 +859,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`nx.graphviews.SubDiGraph`
+        G : :class:`networkx.graphviews.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         self._node_exists_check(from_node)

@@ -59,8 +59,8 @@ class Cavity(ModelElement):
         path trace.
 
         The list returned is formatted as `[(node, comp), ...]`
-        where `comp` can be a :class:`.Space` object or any sub-class
-        of :class:`.Connector` and `node` (which is of type :class:`.Node`)
+        where `comp` can be any sub-class instance of :class:`.Connector`
+        (including :class:`.Space`) and `node` (which is of type :class:`.Node`)
         is an input to `comp`.
 
         Returns
@@ -98,7 +98,7 @@ class Cavity(ModelElement):
 
         Returns
         -------
-        round_trip_ABCD : :class:`np.matrix`
+        round_trip_ABCD : :class:`numpy.matrix`
             The round-trip ABCD matrix.
         """
         return copy(self.__rt_ABCD)

@@ -158,7 +158,7 @@ class Mirror(Connector):
 
         Returns
         -------
-        np.matrix
+        out : :class:`numpy.matrix`
             The ABCD matrix for the mirror.
 
         Raises

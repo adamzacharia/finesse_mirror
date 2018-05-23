@@ -32,8 +32,8 @@ class BeamTrace(object):
 
         Returns
         -------
-        fig, axes : Figure, np.ndarray
-            A tuple of the figure and a `np.ndarray` containing the two axis handles.
+        fig, axes : :class:`matplotlib.figure.Figure`, tuple of :class:`matplotlib.axis.Axis`
+            A tuple of the figure and another tuple containing the two axis handles.
         """
         import matplotlib.pyplot as plt
         data = self.data
@@ -42,7 +42,7 @@ class BeamTrace(object):
         ax2 = plt.subplot(212)
         w_max = 0
         g_max = 0
-        gouy  = 0
+        gouy = 0
         for comp, (from_node) in zip(data['components'], data['nodes']):
             gouy = data[comp]['gouy_i']
             gouy_ref = data[comp]['gouy_ref']
@@ -55,7 +55,8 @@ class BeamTrace(object):
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + g - gouy_ref
-                w  = q.beamsize(_z + q.z)
+                w = q.beamsize(_z + q.z)
+                # TODO: change this once we have a pykat-esque SI dict to reference
                 w /= 1e-3
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
@@ -64,17 +65,17 @@ class BeamTrace(object):
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
-                ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
+                ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom', zorder=100)
 
                 ax2.scatter(z, 0, marker='x', color='k')
-                ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom',zorder=100)
+                ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom', zorder=100)
         if markers is not None:
             for _, z in markers:
                 ax1.scatter(z, 0, marker='x', color='r')
-                ax1.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
+                ax1.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
 
                 ax2.scatter(z, 0, marker='x', color='r')
-                ax2.text(z, 0, _+"\n", ha="center", va='bottom',zorder=100)
+                ax2.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
         ax1.grid(True, zorder=-10)
         ax1.set_xlim(0, None)
         if w_scale is None:
@@ -91,7 +92,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return z + _z, w, _g
+        return fig, (ax1, ax2)
 
     @staticmethod
     def trace(model, q_in, from_node, to_node, direction='x'):

@@ -391,7 +391,7 @@ class Connector(ModelElement):
 
         Returns
         -------
-        np.matrix
+        out : :class:`numpy.matrix`
             The 2x2 identity matrix.
 
         Raises

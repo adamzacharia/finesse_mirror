@@ -105,7 +105,7 @@ class Space(Connector):
 
         Returns
         -------
-        np.matrix
+        out : :class:`numpy.matrix`
             The ABCD matrix for this space object.
 
         Raises
