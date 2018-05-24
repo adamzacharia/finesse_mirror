@@ -40,7 +40,7 @@ class Node(object):
     A `Node` represents a connection point of a component and can only
     be owned by a single component instance - with weak references stored
     by the connected components. Nodes also have additional physical
-    properties such as the beam parameter (of type :class:`finesse.gaussian.BeamParam`)
+    properties such as the beam parameter (of type :class:`.BeamParam`)
     at the nodes' position within the interferometer.
     """
     def __init__(self, component, port, is_input):
@@ -119,6 +119,7 @@ class Node(object):
     @qy.setter
     def qy(self, value): self.__qy = value
 
+    # TODO: make this a property?
     def attached_space(self):
         """Obtains a reference to the :class:`.Space`
         object attached to this node.
@@ -135,9 +136,7 @@ class Node(object):
 
         if not edges: return None
 
-        # TODO: find neater implementation - cannot just index edges
-        # as it is a EdgeDataView type object
-        for edge in edges:
-            edge_data = self._model.network.get_edge_data(*edge)
+        _edges = list(edges)
+        edge_data = self._model.network.get_edge_data(*(_edges[0]))
 
         return edge_data['owner']()

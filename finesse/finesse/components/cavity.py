@@ -194,6 +194,11 @@ class Cavity(ModelElement):
         -------
         float
             The FWHM of the cavity.
+
+        See Also
+        --------
+        Cavity.FSR : Free-spectral-range of a cavity.
+        Cavity.finesse : Finesse of a cavity.
         """
         return self.__FWHM
 
@@ -213,6 +218,10 @@ class Cavity(ModelElement):
         -------
         float
             The cavity pole-frequency.
+
+        See Also
+        --------
+        Cavity.FWHM : Full-width at half-maximum (FWHM) of a cavity.
         """
         return self.__pole
 

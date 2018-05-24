@@ -992,7 +992,7 @@ class Model(object):
                 except Exception: # next from_node not associated with current comp
                     Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
-                tn = node if comp is final_component else nodes_comps_spaces[i+1][0]
+                tn = node
                 Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
@@ -1003,10 +1003,8 @@ class Model(object):
             if not isinstance(comp, Space):
                 fn_space = fn.attached_space()
                 tn_space = tn.attached_space()
-                if fn_space is not None:
-                    from_node_nr = fn_space.nr
-                if tn_space is not None:
-                    to_node_nr = tn_space.nr
+                if fn_space is not None: from_node_nr = fn_space.nr
+                if tn_space is not None: to_node_nr = tn_space.nr
             else:
                 from_node_nr = comp.nr
                 to_node_nr = comp.nr
@@ -1052,7 +1050,7 @@ class Model(object):
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L
 
-        trace = BeamTrace()  # constructs an empty BeamTrace object
+        trace = BeamTrace()
         trace.data = data
         trace.q_in = q_in
         trace.q_out = qnew

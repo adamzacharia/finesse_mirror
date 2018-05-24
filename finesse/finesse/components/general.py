@@ -15,8 +15,6 @@ from finesse.CMatrix import SubMatrixView
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
-
-
 class FrequencyGenerator(object):
     """
     The base class for components which generate optical frequencies.
