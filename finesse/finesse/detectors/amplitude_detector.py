@@ -46,8 +46,8 @@ class AmplitudeDetector(Detector):
 
     def get_output(self, sim):
         # TODO: implement correct hom index once they're in
-        hom_idx = 0     # self._model.homs["{}{}".format(self.n, self.m)]
+        hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         for freq in sim.frequencies.values():
             if freq.f == self.f:
                 return (np.sqrt(self._model._EPSILON0_C / 2)
-                        * sim.out[sim.field(self._node, freq.index, hom_idx)])
+                        * sim.out[sim.field(self._node, freq.index, hom)])

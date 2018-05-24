@@ -70,7 +70,11 @@ for node, reverse in ad_nodes:
         else:
             ads.append("ad{node}_{name}".format(node=node, name=name))
 
-kat_out = kat.run()
+try:
+    kat_out = kat.run()
+except:
+    print(pykat.lastErrorKat)
+
 kat_out = kat_out[ads][:, 0]
 print("\nFinesse carriers:")
 print(kat_out[::5])
@@ -78,3 +82,4 @@ print(kat_out[::5])
 tol = 1e-10
 print("\nAll Close (all frequencies):")
 print(np.allclose(out, kat_out, tol, tol))
+
