@@ -1,5 +1,6 @@
-``finesse.beamtrace`` --- Finesse Beam Tracing Tools
-========================================================
+============================================
+``finesse.beamtrace`` --- Beam Tracing Tools
+============================================
 
 .. automodule:: finesse.beamtrace
     :members:

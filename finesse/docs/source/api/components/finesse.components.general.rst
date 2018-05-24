@@ -1,8 +1,8 @@
 .. _components_general:
 
-================================================================
-``finesse.components.general`` --- Top-level, general components
-================================================================
+===========================================================
+``finesse.components.general`` --- Base component interface
+===========================================================
 
 .. automodule:: finesse.components.general
     :members:

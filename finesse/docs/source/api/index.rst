@@ -1,5 +1,6 @@
 .. _api:
 
+=================
 API Documentation
 =================
 
@@ -13,6 +14,7 @@ details of the underlying methods used.
     finesse
     finesse.beamtrace.rst
     finesse.cmatrix.rst
+    finesse.element.rst
     finesse.gaussian.rst
     finesse.model.rst
     finesse.utilities.rst

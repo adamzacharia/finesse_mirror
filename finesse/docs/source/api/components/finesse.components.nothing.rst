@@ -1,8 +1,8 @@
 .. _components_nothing:
 
-==================================================================
-``finesse.components.nothing`` --- Object representing empty space
-==================================================================
+=================================================================
+``finesse.components.nothing`` --- Object representing null point
+=================================================================
 
 .. automodule:: finesse.components.nothing
     :members:
