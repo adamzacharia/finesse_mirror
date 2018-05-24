@@ -11,7 +11,7 @@ from .CMatrix import KLUMatrix, SubMatrixView
 from .components import Connector, Space, FrequencyGenerator, Cavity
 from .detectors import Detector
 from .freeze import canFreeze, Freezable
-from .utilities import check_name
+from .utilities import check_name, apply_ABCD
 from .element import ModelElement
 
 # Should inherit ModelElement
@@ -783,6 +783,16 @@ class Model(object):
         self._node_exists_check(from_node)
         self._node_exists_check(to_node)
 
+        if from_node.component == to_node.component:
+            comp = from_node.component
+            if from_node.is_input and not to_node.is_input:
+                return [
+                    (from_node, comp),
+                    (to_node, to_node.attached_space())
+                ]
+            else:
+                return []
+
         paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
         return [
             (node, node.component)
@@ -874,8 +884,60 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def __trace_step(self, current):
+        print("Current Node = {}".format(current))
+        successors = self.__network.successors(current)
+        successors_list = list(successors)
+        print("Next Nodes = {}".format(successors_list))
+        if not successors_list: return
+        for nxt in successors_list:
+            if nxt.q is not None: continue
+
+            stage = self._nodes_comps_spaces_between(current, nxt)
+            final_stage_comp = stage[-1][1]
+            print("\tstage = {}".format(stage))
+            for i, (from_node, to_comp) in enumerate(stage):
+                print("\t\tfrom_node = {}".format(from_node))
+                print("\t\tfrom_node.q = {}".format(from_node.q))
+                if to_comp == final_stage_comp: break
+
+                to_node = stage[i+1][0]
+                Mabcd = to_comp.ABCD(from_node, to_node)
+                curr_space = from_node.attached_space()
+                next_space = to_node.attached_space()
+                curr_nr = 1.0 if curr_space is None else curr_space.nr
+                next_nr = 1.0 if next_space is None else next_space.nr
+                to_node.q = apply_ABCD(Mabcd, from_node.q, curr_nr, next_nr)
+                print("\t\t\tto_node = {}".format(to_node))
+                print("\t\t\tsetting to_node.q = {}".format(to_node.q))
+
+            self.__trace_step(nxt)
+
     def beam_trace(self, order=None):
-        raise NotImplementedError
+        # do default trace -- iterate through all nodes
+        # and start with first one with q defined
+        if order is None:
+            is_a_q_defined = False
+            for node in self.__network.nodes:
+                if node.q is not None:
+                    is_a_q_defined = True
+                    # TODO: trace from this node
+                    self.__trace_step(node)
+                    break
+            if not is_a_q_defined:
+                raise Exception("At least one node in the "
+                                "network must have a q value "
+                                "defined to perform a trace.")
+
+        else:
+            # trace from each node in the order list using
+            # each entry in the list as the starting node
+            # for every trace
+            for node in order:
+                if node.q is None:
+                    raise Exception("Nodes in order list must "
+                                    "have defined q values.")
+                self.__trace_step(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
@@ -905,9 +967,6 @@ class Model(object):
             An object containing the data of the beam traced along
             the given path.
         """
-        from .components import Nothing
-        from .utilities import apply_ABCD
-
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
         # the node is the input to the component as component can be a Space
