@@ -869,7 +869,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`networkx.graphviews.SubDiGraph`
+        G : :class:`networkx.classes.graphviews.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         self._node_exists_check(from_node)
@@ -884,7 +884,7 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def __trace_step(self, current):
+    def __trace(self, current):
         print("Current Node = {}".format(current))
         successors = self.__network.successors(current)
         successors_list = list(successors)
@@ -911,21 +911,25 @@ class Model(object):
                 print("\t\t\tto_node = {}".format(to_node))
                 print("\t\t\tsetting to_node.q = {}".format(to_node.q))
 
-            self.__trace_step(nxt)
+            self.__trace(nxt)
 
     def beam_trace(self, order=None):
+        """Performs a beam trace setting all the q values
+        for nodes along the traced path.
+
+        Parameters
+        ----------
+        order : list, optional
+            List of nodes from which to start traces.
+        """
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
         if order is None:
-            is_a_q_defined = False
             for node in self.__network.nodes:
                 if node.q is not None:
-                    is_a_q_defined = True
-                    # TODO: trace from this node
-                    self.__trace_step(node)
-                    break
-            if not is_a_q_defined:
-                raise Exception("At least one node in the "
+                    self.__trace(node)
+                    return
+            raise Exception("At least one node in the "
                                 "network must have a q value "
                                 "defined to perform a trace.")
 
@@ -937,7 +941,7 @@ class Model(object):
                 if node.q is None:
                     raise Exception("Nodes in order list must "
                                     "have defined q values.")
-                self.__trace_step(node)
+                self.__trace(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
