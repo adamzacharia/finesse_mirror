@@ -15,6 +15,8 @@ Listed below are all the sub-modules within ``components`` with brief descriptio
 of what is contained in each.
 
 .. autosummary::
+    :toctree: components/
+
     finesse.components.beamsplitter
     finesse.components.cavity
     finesse.components.general

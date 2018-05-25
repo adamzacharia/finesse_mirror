@@ -1,5 +1,5 @@
 # Minimal makefile for Sphinx documentation
-#
+# TODO: refactor
 
 # You can set these variables from the command line.
 SPHINXOPTS    =
@@ -27,4 +27,5 @@ clean:
 # "make mode" option.  $(O) is meant as a shortcut for $(SPHINXOPTS).
 %: Makefile
 	$(MAKE) -C ../
+	./autogen.sh
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M $@ "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)

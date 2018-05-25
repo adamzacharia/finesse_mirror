@@ -5,5 +5,53 @@
 ===========================================================
 
 .. automodule:: finesse.components.cavity
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.cavity
+.. autoclass:: Cavity
+
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.ABCD
+    Cavity.FSR
+    Cavity.FWHM
+    Cavity.eigenmode
+    Cavity.finesse
+    Cavity.is_stable
+    Cavity.loss
+    Cavity.pole
+    Cavity.power
+    Cavity.round_trip_length
+    Cavity.stability
+
+Methods
+=======
+
+Constructing a cavity
+---------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.__init__
+
+Trace the cavity path
+---------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.full_path_trace
+
+Update parameters
+-----------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.update

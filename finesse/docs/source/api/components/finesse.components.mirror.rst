@@ -5,5 +5,27 @@
 ================================================================
 
 .. automodule:: finesse.components.mirror
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.mirror
+.. autoclass:: Mirror
+
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated/
+
+    Mirror.Rc
+
+Methods
+=======
+
+Beam parameter tracing
+----------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Mirror.ABCD

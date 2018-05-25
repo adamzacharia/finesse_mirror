@@ -5,5 +5,22 @@
 ==============================================================
 
 .. automodule:: finesse.components.laser
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.laser
+.. autoclass:: Laser
+
+Properties
+==========
+
+Methods
+=======
+
+Constructing a laser
+--------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Laser.__init__

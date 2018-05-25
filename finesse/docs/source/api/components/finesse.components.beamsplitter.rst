@@ -5,5 +5,27 @@
 =================================================================
 
 .. automodule:: finesse.components.beamsplitter
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.beamsplitter
+.. autoclass:: Beamsplitter
+
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated/
+
+    Beamsplitter.Rc
+
+Methods
+=======
+
+Beam parameter tracing
+----------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Beamsplitter.ABCD
