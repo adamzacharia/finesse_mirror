@@ -105,7 +105,7 @@ class Space(Connector):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The ABCD matrix for this space object.
 
         Raises
@@ -115,8 +115,7 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-
-        return np.matrix(
+        return np.array(
             [
                 [1.0, self.L/self.nr],
                 [0.0, 1.0]

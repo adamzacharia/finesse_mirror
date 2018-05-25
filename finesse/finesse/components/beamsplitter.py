@@ -6,6 +6,9 @@ from copy import deepcopy
 import numpy as np
 from .general import Connector
 
+# TODO: could possibly add another inheritance layer to components.general
+# (e.g. Dielectric) which both Mirror and Beamsplitter would inherit from
+# as they have a common interface for many properties
 class Beamsplitter(Connector):
     """
     A class representing a beamsplitter optical component with
@@ -208,7 +211,7 @@ class Beamsplitter(Connector):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The ABCD matrix for the beam splitter in the given `direction`.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -220,6 +223,7 @@ class Beamsplitter(Connector):
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
         Rc = self.Rcx if direction == 'x' else self.Rcy
+
         alpha1 = deepcopy(self.__alpha)
         # we get alpha2 from Snell's law
         alpha2 = np.arcsin((nr1/nr2)*np.sin(alpha1))
@@ -231,14 +235,14 @@ class Beamsplitter(Connector):
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
-                return np.matrix(
+                return np.array(
                     [
                         [1.0, 0.0],
                         [-2.0*nr/(Rc*np.cos(alpha)), 1.0]
                     ]
                 )
             # sagittal plane
-            return np.matrix(
+            return np.array(
                 [
                     [1.0, 0.0],
                     [-2.0*nr*np.cos(alpha)/Rc, 1.0]
@@ -251,21 +255,20 @@ class Beamsplitter(Connector):
         delta_n = (nr2*cos_alpha2 - nr1*cos_alpha1)/(cos_alpha1*cos_alpha2)
 
         if direction == 'x': # tangential plane
+            _A = cos_alpha2/cos_alpha1
+            _D = cos_alpha1/cos_alpha2
             if from_node.port == 2: # propagation direction reversed
-                _A = cos_alpha2/cos_alpha1
-                _D = cos_alpha1/cos_alpha2
-            else:
-                _A = cos_alpha1/cos_alpha2
-                _D = cos_alpha2/cos_alpha1
+                _A = _D
+                _D = _A
 
-            return np.matrix(
+            return np.array(
                 [
                     [_A, 0.0],
                     [delta_n/Rc, _D]
                 ]
             )
         # sagittal plane
-        return np.matrix(
+        return np.array(
             [1.0, 0.0],
             [delta_n/Rc, 1.0]
         )

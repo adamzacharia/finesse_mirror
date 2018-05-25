@@ -834,13 +834,13 @@ class Model(object):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The overall ABCD matrix between the two given nodes.
         """
         from functools import reduce
         nc_between = self._nodes_comps_between(from_node, to_node)
         size = len(nc_between)
-        matrices = np.empty(size, dtype=np.matrix)
+        matrices = np.empty(size, dtype=np.ndarray)
         # iterate over nodes and comps applying ABCD computation to each
         for i, (node, comp) in enumerate(nc_between):
             # FIXME: current result is not correct as it doesn't take
@@ -852,7 +852,7 @@ class Model(object):
                 tn = nc_between[i][0]
                 matrices[i] = comp.ABCD(fn, tn, direction=direction)
             else:
-                matrices[i] = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+                matrices[i] = np.array([[1.0, 0.0], [0.0, 1.0]])
         return reduce(np.dot, matrices)
 
     def sub_model(self, from_node, to_node):
@@ -994,10 +994,10 @@ class Model(object):
                 try:
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
                 except Exception: # next from_node not associated with current comp
-                    Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+                    Mabcd = np.array([[1.0, 0.0], [0.0, 1.0]])
             else:
                 tn = node
-                Mabcd = np.matrix([
+                Mabcd = np.array([
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])

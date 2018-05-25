@@ -158,7 +158,7 @@ class Mirror(Connector):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The ABCD matrix for the mirror.
 
         Raises
@@ -180,7 +180,7 @@ class Mirror(Connector):
         if from_node.port == to_node.port: # reflection
             nr = from_node.attached_space().nr
 
-            return np.matrix(
+            return np.array(
                 [
                     [1.0, 0.0],
                     [-2*nr/Rc, 1.0]
@@ -193,7 +193,7 @@ class Mirror(Connector):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
-        return np.matrix(
+        return np.array(
             [
                 [1.0, 0.0],
                 [(nr2 - nr1)/Rc, 1.0]

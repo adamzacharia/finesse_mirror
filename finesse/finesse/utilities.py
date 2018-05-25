@@ -39,7 +39,7 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
 
     Parameters
     ----------
-    Mabcd : :class:`numpy.matrix`
+    Mabcd : :class:`numpy.ndarray`
         The ABCD matrix with which to transform `q1`.
 
     q1 : :class:`.BeamParam`

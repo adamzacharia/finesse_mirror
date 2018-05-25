@@ -8,7 +8,7 @@ class BeamTrace(object):
     """
     def __init__(self):
         self.data = OrderedDict()
-        self.Mabcd = np.matrix([])
+        self.Mabcd = np.array([])
 
     def plot(self, filename=None, show=True, w_scale="milli", markers=None):
         """Plots the beam size and Gouy phase as a function of distance
