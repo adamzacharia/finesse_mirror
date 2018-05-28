@@ -2,8 +2,8 @@
 
 .. include:: /defs.hrst
 
-Contributers 
-============
+Contributers (the |Finesse| team)
+=================================
 
 Towards |Finesse| 3 (2018)
 --------------------------

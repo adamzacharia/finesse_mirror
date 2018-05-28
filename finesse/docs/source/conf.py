@@ -25,16 +25,16 @@ def reformat_authors(names):
 # -- Project information -----------------------------------------------------
 
 project = 'Finesse 3.0'
-authors = ['Andreas Freise', 'Daniel Brown', 'Philip Jones', 'Samuel Rowlinson', '...']
+authors = ['Andreas Freise', 'Daniel Brown', 'the Finesse team']
 authors_str = reformat_authors(authors)
-copyright = u'1999 to {} by {}'.format(datetime.datetime.now().year, ' {}.'.format(authors_str))
+copyright = u'1999 to {} by {}'.format(datetime.datetime.now().year, ' {}'.format(authors_str))
 ligo_dcc_no = 'LIGO-T1300431'
 ligo_dcc = 'This document has been assigned the LIGO DCC number: {}.'.format(ligo_dcc_no)
 
 # The short X.Y version
 version = '3.0'
 # The full version, including alpha/beta/rc tags
-release = 'alpha'
+release = '3.0-alpha'
 
 
 # -- General configuration ---------------------------------------------------
@@ -88,6 +88,10 @@ exclude_patterns = []
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'friendly'
 
+# If true, figures, tables and code-blocks are automatically numbered 
+# if they have a caption. The numref role is enabled. Obeyed so far 
+# only by HTML and LaTeX builders.
+numfig = True
 
 # -- Options for HTML output -------------------------------------------------
 
@@ -158,7 +162,7 @@ latex_elements = {
     'pointsize': '10pt',
 
     # Fancy chapter titles
-    'fncychap' : '\usepackage[Bjornstrup]{fncychap}',
+    'fncychap' : '\\usepackage[Bjornstrup]{fncychap}',
 
     # remove extra empty pages for 'manual'
     'extraclassoptions': 'openany,oneside',
@@ -233,7 +237,7 @@ latex_elements = {
     \\pdfbookmark[1]{Title}{title}
 
     \\begin{center}
-    \includegraphics [angle=0,scale=1] {ascii_rider_finesse_3}\\hspace{2mm}~
+    \\includegraphics [angle=0,scale=1] {ascii_rider_finesse_3}\\hspace{2mm}~
 
     {\\LARGE %{\\bf FINESSE 3.0} \\\\ \\vspace{1cm}Frequency domain INterferomEter Simulation SoftwarE}
     \\vspace{1.2cm}Frequency domain INterferomEter Simulation SoftwarE}
@@ -243,9 +247,9 @@ latex_elements = {
 
     \\end{center}
     \\vspace{3cm}
-    {\\textbf{Note:} This is the documentation for \Finesse 3, which is in a
+    {\\textbf{Note:} This is the documentation for \\Finesse 3, which is in a
     pre-alpha stage of development. You can find the documentaton, executables and code
-    for the stable \Finesse 2 at \url{http://www.gwoptics.org/finesse.}
+    for the stable \\Finesse 2 at \\url{http://www.gwoptics.org/finesse.}
 }
     \\vfill
 
@@ -280,7 +284,7 @@ latex_elements = {
     have been written by:
     """
     + authors_str +
-    """
+    """.
     %\\href{mailto:andreas.freise@googlemail.com}{andreas.freise@googlemail.com}
 
     \\textsc{The software and documentation is provided as is without any warranty
