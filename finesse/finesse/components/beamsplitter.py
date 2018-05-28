@@ -211,7 +211,7 @@ class Beamsplitter(Connector):
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
+        out : :class:`numpy.matrix`
             The ABCD matrix for the beam splitter in the given `direction`.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -235,14 +235,14 @@ class Beamsplitter(Connector):
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
-                return np.array(
+                return np.matrix(
                     [
                         [1.0, 0.0],
                         [-2.0*nr/(Rc*np.cos(alpha)), 1.0]
                     ]
                 )
             # sagittal plane
-            return np.array(
+            return np.matrix(
                 [
                     [1.0, 0.0],
                     [-2.0*nr*np.cos(alpha)/Rc, 1.0]
@@ -261,14 +261,14 @@ class Beamsplitter(Connector):
                 _A = _D
                 _D = _A
 
-            return np.array(
+            return np.matrix(
                 [
                     [_A, 0.0],
                     [delta_n/Rc, _D]
                 ]
             )
         # sagittal plane
-        return np.array(
+        return np.matrix(
             [1.0, 0.0],
             [delta_n/Rc, 1.0]
         )

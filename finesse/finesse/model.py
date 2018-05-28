@@ -1,3 +1,9 @@
+"""
+A sub-module containing the configuration container
+class :class:`.Model` which is used for building
+and manipulating interferometer systems.
+"""
+
 import numpy as np
 import networkx as nx
 import weakref
@@ -834,7 +840,7 @@ class Model(object):
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
+        out : :class:`numpy.matrix`
             The overall ABCD matrix between the two given nodes.
         """
         from functools import reduce
@@ -852,7 +858,7 @@ class Model(object):
                 tn = nc_between[i][0]
                 matrices[i] = comp.ABCD(fn, tn, direction=direction)
             else:
-                matrices[i] = np.array([[1.0, 0.0], [0.0, 1.0]])
+                matrices[i] = np.matrix([[1.0, 0.0], [0.0, 1.0]])
         return reduce(np.dot, matrices)
 
     def sub_model(self, from_node, to_node):
@@ -994,10 +1000,10 @@ class Model(object):
                 try:
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
                 except Exception: # next from_node not associated with current comp
-                    Mabcd = np.array([[1.0, 0.0], [0.0, 1.0]])
+                    Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
                 tn = node
-                Mabcd = np.array([
+                Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
                 ])

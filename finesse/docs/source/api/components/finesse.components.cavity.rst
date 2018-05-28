@@ -1,8 +1,8 @@
 .. _components_cavity:
 
-===========================================================
-``finesse.components.cavity`` --- Cavity component wrappers
-===========================================================
+=================================================
+``finesse.components.cavity`` --- Cavity wrappers
+=================================================
 
 .. automodule:: finesse.components.cavity
 

@@ -27,5 +27,5 @@ clean:
 # "make mode" option.  $(O) is meant as a shortcut for $(SPHINXOPTS).
 %: Makefile
 	$(MAKE) -C ../
-	./autogen.sh
+	bash ./autogen.sh
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M $@ "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)

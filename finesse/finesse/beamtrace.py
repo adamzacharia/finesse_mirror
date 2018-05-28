@@ -1,3 +1,8 @@
+"""
+Tools for tracing Gaussian beams through a Finesse :class:`.Model`
+instance.
+"""
+
 from collections import OrderedDict
 import numpy as np
 
@@ -8,7 +13,7 @@ class BeamTrace(object):
     """
     def __init__(self):
         self.data = OrderedDict()
-        self.Mabcd = np.array([])
+        self.Mabcd = np.matrix([])
 
     def plot(self, filename=None, show=True, w_scale="milli", markers=None):
         """Plots the beam size and Gouy phase as a function of distance

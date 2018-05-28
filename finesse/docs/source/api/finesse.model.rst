@@ -2,6 +2,8 @@
 ``finesse.model`` --- Configuration and Simulation Handlers
 ===========================================================
 
+.. automodule:: finesse.model
+
 Overview
 ========
 .. currentmodule:: finesse.model

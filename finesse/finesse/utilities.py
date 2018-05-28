@@ -1,3 +1,8 @@
+"""
+Useful common utility functions used throughout the
+Finesse package.
+"""
+
 import re
 
 def check_name(name):
@@ -39,7 +44,7 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
 
     Parameters
     ----------
-    Mabcd : :class:`numpy.ndarray`
+    Mabcd : :class:`numpy.matrix`
         The ABCD matrix with which to transform `q1`.
 
     q1 : :class:`.BeamParam`

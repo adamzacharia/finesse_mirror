@@ -389,7 +389,7 @@ class Connector(ModelElement):
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
+        out : :class:`numpy.matrix`
             The 2x2 identity matrix.
 
         Raises
@@ -399,7 +399,7 @@ class Connector(ModelElement):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        return np.array(
+        return np.matrix(
             [
                 [1.0, 0.0],
                 [0.0, 1.0]

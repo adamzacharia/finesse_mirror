@@ -1,6 +1,9 @@
 """
-The :mod:`finesse.detectors` sub-module contains various non-physical detectors
+The ``detectors`` sub-module contains various non-physical detectors
 that can be used to probe to simulation at any point.
+
+The tables below list the available classes and functions exposed by the ``detectors``
+sub-module of the Finesse package.
 
 {toc}
 """

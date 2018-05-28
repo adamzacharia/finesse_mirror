@@ -1,3 +1,7 @@
+"""
+Gaussian beam related tools and utilities.
+"""
+
 import math
 import numpy as np
 

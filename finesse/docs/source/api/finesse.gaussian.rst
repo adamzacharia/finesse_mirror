@@ -2,9 +2,12 @@
 ``finesse.gaussian`` --- Gaussian Beam Tools
 ============================================
 
+.. automodule:: finesse.gaussian
+
 Overview
 ========
-.. autoclass:: finesse.gaussian.BeamParam
+.. currentmodule:: finesse.gaussian
+.. autoclass:: BeamParam
 
 Methods
 =======
@@ -15,7 +18,7 @@ Constructing a beam parameter
 .. autosummary::
     :toctree: generated/
 
-    finesse.gaussian.BeamParam.__init__
+    BeamParam.__init__
 
 Mismatches and overlaps
 -----------------------
@@ -23,6 +26,6 @@ Mismatches and overlaps
 .. autosummary::
     :toctree: generated/
 
-    finesse.gaussian.BeamParam.mismatch
-    finesse.gaussian.BeamParam.overlap
-    finesse.gaussian.BeamParam.overlap_contour
+    BeamParam.mismatch
+    BeamParam.overlap
+    BeamParam.overlap_contour

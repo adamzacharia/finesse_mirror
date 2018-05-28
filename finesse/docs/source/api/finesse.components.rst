@@ -1,18 +1,14 @@
-========================================================================
-``finesse.components`` --- Optical, electrical and mechanical components
-========================================================================
+====================================================
+``finesse.components`` --- Interferometer components
+====================================================
 
-The ``components`` module contains all the component type of an interferometer
-configuration including the general objects required to connect them and register
-node connections. These include not only optical components such as mirrors
-and lasers but also electrical and mechanical component types found in physical
-interferometers.
+.. automodule:: finesse.components
+    :members:
 
-Sub-Modules
-===========
+--------
 
-Listed below are all the sub-modules within ``components`` with brief descriptions
-of what is contained in each.
+Listed below are all the sub-modules of the ``components`` module with
+a brief description of the contents of each.
 
 .. autosummary::
     :toctree: components/
@@ -26,6 +22,3 @@ of what is contained in each.
     finesse.components.node
     finesse.components.nothing
     finesse.components.space
-
-.. automodule:: finesse.components
-    :members:

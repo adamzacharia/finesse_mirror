@@ -1,3 +1,9 @@
+"""
+A sub-module containing the :class:`.ModelElement` class
+used as a base for any object type which is associated
+with a :class:`.Model` instance.
+"""
+
 import weakref
 
 from .utilities import check_name

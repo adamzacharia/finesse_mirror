@@ -98,7 +98,7 @@ class Cavity(ModelElement):
 
         Returns
         -------
-        round_trip_ABCD : :class:`numpy.ndarray`
+        round_trip_ABCD : :class:`numpy.matrix`
             The round-trip ABCD matrix.
         """
         return copy(self.__rt_ABCD)

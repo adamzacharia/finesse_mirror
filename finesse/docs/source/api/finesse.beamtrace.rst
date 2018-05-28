@@ -2,9 +2,12 @@
 ``finesse.beamtrace`` --- Beam Tracing Tools
 ============================================
 
+.. automodule:: finesse.beamtrace
+
 Overview
 ========
-.. autoclass:: finesse.beamtrace.BeamTrace
+.. currentmodule:: finesse.beamtrace
+.. autoclass:: BeamTrace
 
 Methods
 =======
@@ -15,7 +18,7 @@ Compute a model trace
 .. autosummary::
     :toctree: generated/
 
-    finesse.beamtrace.BeamTrace.trace
+    BeamTrace.trace
 
 Plotting the trace
 ------------------
@@ -23,4 +26,4 @@ Plotting the trace
 .. autosummary::
     :toctree: generated/
 
-    finesse.beamtrace.BeamTrace.plot
+    BeamTrace.plot
