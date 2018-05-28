@@ -24,8 +24,10 @@ Properties
     Cavity.finesse
     Cavity.is_stable
     Cavity.loss
+    Cavity.mode_separation
     Cavity.pole
     Cavity.power
+    Cavity.round_trip_gouy
     Cavity.round_trip_length
     Cavity.stability
 

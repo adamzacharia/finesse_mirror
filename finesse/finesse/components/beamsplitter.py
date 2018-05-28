@@ -253,7 +253,6 @@ class Beamsplitter(Connector):
         cos_alpha1 = np.cos(alpha1)
         cos_alpha2 = np.cos(alpha2)
         delta_n = (nr2*cos_alpha2 - nr1*cos_alpha1)/(cos_alpha1*cos_alpha2)
-
         if direction == 'x': # tangential plane
             _A = cos_alpha2/cos_alpha1
             _D = cos_alpha1/cos_alpha2
@@ -269,8 +268,10 @@ class Beamsplitter(Connector):
             )
         # sagittal plane
         return np.matrix(
-            [1.0, 0.0],
-            [delta_n/Rc, 1.0]
+            [
+                [1.0, 0.0],
+                [delta_n/Rc, 1.0]
+            ]
         )
 
     def _on_build(self, sim):

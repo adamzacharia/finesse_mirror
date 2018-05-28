@@ -10,6 +10,7 @@ import weakref
 import warnings
 
 from copy import copy
+from collections import Iterable
 from collections import OrderedDict
 
 from .beamtrace import BeamTrace
@@ -456,13 +457,13 @@ class Model(object):
 
 
     def add(self, obj):
-        """Adds an element to the model - this can be a
-        :class:`.ModelElement` sub-class instance.
+        """Adds an element (or sequence of elements) to the model - these can be
+        :class:`.ModelElement` sub-class instances.
 
         Parameters
         ----------
-        obj : Sub-class of :class:`.ModelElement`
-            The object to add to the model.
+        obj : Sub-class of :class:`.ModelElement` (or sequence of)
+            The object(s) to add to the model.
 
         Raises
         ------
@@ -470,6 +471,10 @@ class Model(object):
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
+        if isinstance(obj, Iterable):
+            for o in obj:
+                self.add(o)
+            return
         if self.is_built:
             raise Exception("Matrix has been built")
         if obj._model == self:

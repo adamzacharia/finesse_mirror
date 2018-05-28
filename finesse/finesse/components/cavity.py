@@ -115,6 +115,26 @@ class Cavity(ModelElement):
         return self.__length
 
     @property
+    def round_trip_gouy(self):
+        r"""Returns the accumulated round-trip Gouy phase.
+
+        This is given by,
+
+        .. math::
+            \psi_{\mathrm{rt}} = 2\,\arccos{\left( \mathrm{sgn}(B) \sqrt{g} \right)},
+
+        where :math:`B` is the corresponding element of the round-trip
+        ABCD matrix and :math:`g` is the cavity stability parameter
+        returned by :func:`.Cavity.stability`.
+
+        Returns
+        -------
+        float
+            The accumulated round-trip Gouy phase.
+        """
+        return self.__rt_gouy
+
+    @property
     def power(self):
         """Returns the steady-state cavity power as a fraction
         of the incoming power.
@@ -226,6 +246,29 @@ class Cavity(ModelElement):
         return self.__pole
 
     @property
+    def mode_separation(self):
+        r"""Returns the mode separation frequency of the cavity.
+
+        This is defined by,
+
+        .. math::
+            \delta f =
+                \begin{cases}
+                    \frac{\psi_{\mathrm{rt}}}{2\pi} \Delta f, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \Delta f, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                \end{cases}
+
+        where :math:`\psi_{\mathrm{rt}}` is the accumulated round-trip Gouy phase
+        and `\Delta f` is the FSR of the cavity.
+
+        Returns
+        -------
+        float
+            The cavity mode separation frequency.
+        """
+        return self.__mode_separation
+
+    @property
     def eigenmode(self):
         """Returns the eigenmode of the cavity.
 
@@ -283,6 +326,10 @@ class Cavity(ModelElement):
                 rt_L += to_comp.L
         self.__length = rt_L
 
+    def _update_round_trip_gouy(self):
+        _B = self.__rt_ABCD[0, 1]
+        self.__rt_gouy = 2.0 * np.arccos(np.sign(_B) * np.sqrt(self.__stability))
+
     def _update_FSR(self):
         self.__FSR = self._model._CLIGHT/self.__length
 
@@ -319,6 +366,12 @@ class Cavity(ModelElement):
 
     def _update_pole(self):
         self.__pole = 0.5*self.__FWHM
+
+    def _update_mode_separation(self):
+        if self.__rt_gouy > np.pi:
+            self.__mode_separation = (1.0 - 0.5*self.__rt_gouy/np.pi)*self.__FSR
+        else:
+            self.__mode_separation = self.__FSR*0.5*self.__rt_gouy/np.pi
 
     def _update_ABCD(self, set_qs=False):
         full_path = self.full_path_trace()
@@ -397,13 +450,16 @@ class Cavity(ModelElement):
             self.__source,
             self.__target
         )
-        # update all the cavity parameters - order matters
+        # update all the cavity parameters - order matters here as
+        # some parameters depend on others having been computed first
         self._update_ABCD(set_qs=True) # set all node q-values within path
         self._update_eigenmode()
         self._update_stability()
         self._update_round_trip_length()
+        self._update_round_trip_gouy()
         self._update_power()
         self._update_finesse()
         self._update_FSR()
         self._update_FWHM()
         self._update_pole()
+        self._update_mode_separation()
