@@ -2,7 +2,7 @@
 Testing CMatrix documentation.
 
 .. note::
-    Only classes/methods with declared with ``cpdef`` or ``def`` will
+    Only classes/methods declared with ``cpdef`` or ``def`` will
     be documented - any class declared as ``cdef`` will not generate
     documentation (even if it contains ``cpdef`` or ``def`` methods)!
 """
@@ -23,7 +23,6 @@ COMPLEX = np.complex128
 cdef sortkey(x):
     return int(x[1])
 
-    
 cdef extern from "stdlib.h":
     void  free(void* ptr)
     void* malloc(size_t size)
@@ -33,7 +32,7 @@ cdef extern from "stdlib.h":
 
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
-    
+
     ctypedef long SuiteSparse_long
 
     ctypedef struct klu_l_symbolic:

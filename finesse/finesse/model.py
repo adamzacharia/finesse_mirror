@@ -1,3 +1,9 @@
+"""
+A sub-module containing the configuration container
+class :class:`.Model` which is used for building
+and manipulating interferometer systems.
+"""
+
 import numpy as np
 import networkx as nx
 import weakref
@@ -11,7 +17,7 @@ from .CMatrix import KLUMatrix, SubMatrixView
 from .components import Connector, Space, FrequencyGenerator, Cavity
 from .detectors import Detector
 from .freeze import canFreeze, Freezable
-from .utilities import check_name
+from .utilities import check_name, apply_ABCD
 from .element import ModelElement
 
 # Should inherit ModelElement
@@ -783,6 +789,16 @@ class Model(object):
         self._node_exists_check(from_node)
         self._node_exists_check(to_node)
 
+        if from_node.component == to_node.component:
+            comp = from_node.component
+            if from_node.is_input and not to_node.is_input:
+                return [
+                    (from_node, comp),
+                    (to_node, to_node.attached_space())
+                ]
+            else:
+                return []
+
         paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
         return [
             (node, node.component)
@@ -830,7 +846,7 @@ class Model(object):
         from functools import reduce
         nc_between = self._nodes_comps_between(from_node, to_node)
         size = len(nc_between)
-        matrices = np.empty(size, dtype=np.matrix)
+        matrices = np.empty(size, dtype=np.ndarray)
         # iterate over nodes and comps applying ABCD computation to each
         for i, (node, comp) in enumerate(nc_between):
             # FIXME: current result is not correct as it doesn't take
@@ -859,7 +875,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`networkx.graphviews.SubDiGraph`
+        G : :class:`networkx.classes.graphviews.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         self._node_exists_check(from_node)
@@ -874,8 +890,64 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def __trace(self, current):
+        print("Current Node = {}".format(current))
+        successors = self.__network.successors(current)
+        successors_list = list(successors)
+        print("Next Nodes = {}".format(successors_list))
+        if not successors_list: return
+        for nxt in successors_list:
+            if nxt.q is not None: continue
+
+            stage = self._nodes_comps_spaces_between(current, nxt)
+            final_stage_comp = stage[-1][1]
+            print("\tstage = {}".format(stage))
+            for i, (from_node, to_comp) in enumerate(stage):
+                print("\t\tfrom_node = {}".format(from_node))
+                print("\t\tfrom_node.q = {}".format(from_node.q))
+                if to_comp == final_stage_comp: break
+
+                to_node = stage[i+1][0]
+                Mabcd = to_comp.ABCD(from_node, to_node)
+                curr_space = from_node.attached_space()
+                next_space = to_node.attached_space()
+                curr_nr = 1.0 if curr_space is None else curr_space.nr
+                next_nr = 1.0 if next_space is None else next_space.nr
+                to_node.q = apply_ABCD(Mabcd, from_node.q, curr_nr, next_nr)
+                print("\t\t\tto_node = {}".format(to_node))
+                print("\t\t\tsetting to_node.q = {}".format(to_node.q))
+
+            self.__trace(nxt)
+
     def beam_trace(self, order=None):
-        raise NotImplementedError
+        """Performs a beam trace setting all the q values
+        for nodes along the traced path.
+
+        Parameters
+        ----------
+        order : list, optional
+            List of nodes from which to start traces.
+        """
+        # do default trace -- iterate through all nodes
+        # and start with first one with q defined
+        if order is None:
+            for node in self.__network.nodes:
+                if node.q is not None:
+                    self.__trace(node)
+                    return
+            raise Exception("At least one node in the "
+                                "network must have a q value "
+                                "defined to perform a trace.")
+
+        else:
+            # trace from each node in the order list using
+            # each entry in the list as the starting node
+            # for every trace
+            for node in order:
+                if node.q is None:
+                    raise Exception("Nodes in order list must "
+                                    "have defined q values.")
+                self.__trace(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
         """Finds the nodes and components along the path `from_node`
@@ -905,9 +977,6 @@ class Model(object):
             An object containing the data of the beam traced along
             the given path.
         """
-        from .components import Nothing
-        from .utilities import apply_ABCD
-
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
         # the node is the input to the component as component can be a Space
@@ -933,7 +1002,7 @@ class Model(object):
                 except Exception: # next from_node not associated with current comp
                     Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
             else:
-                tn = node if comp is final_component else nodes_comps_spaces[i+1][0]
+                tn = node
                 Mabcd = np.matrix([
                     [1.0, 0.0],
                     [0.0, 1.0]
@@ -944,10 +1013,8 @@ class Model(object):
             if not isinstance(comp, Space):
                 fn_space = fn.attached_space()
                 tn_space = tn.attached_space()
-                if fn_space is not None:
-                    from_node_nr = fn_space.nr
-                if tn_space is not None:
-                    to_node_nr = tn_space.nr
+                if fn_space is not None: from_node_nr = fn_space.nr
+                if tn_space is not None: to_node_nr = tn_space.nr
             else:
                 from_node_nr = comp.nr
                 to_node_nr = comp.nr
@@ -993,7 +1060,7 @@ class Model(object):
             if isinstance(comp, Space):
                 data[comp]['L'] = comp.L
 
-        trace = BeamTrace()  # constructs an empty BeamTrace object
+        trace = BeamTrace()
         trace.data = data
         trace.q_in = q_in
         trace.q_out = qnew

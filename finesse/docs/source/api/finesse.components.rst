@@ -1,17 +1,18 @@
-=======================================================
-``finesse.components`` --- Optical and other components
-=======================================================
+====================================================
+``finesse.components`` --- Interferometer components
+====================================================
 
-The ``components`` sub-module contains all the optical components including
-the general objects required to connect them and register node connections.
+.. automodule:: finesse.components
+    :members:
 
-Sub-Modules
-===========
+--------
 
-Listed below are all the sub-modules within ``components`` with brief descriptions
-of what is contained in each.
+Listed below are all the sub-modules of the ``components`` module with
+a brief description of the contents of each.
 
 .. autosummary::
+    :toctree: components/
+
     finesse.components.beamsplitter
     finesse.components.cavity
     finesse.components.general
@@ -21,6 +22,3 @@ of what is contained in each.
     finesse.components.node
     finesse.components.nothing
     finesse.components.space
-
-.. automodule:: finesse.components
-    :members:

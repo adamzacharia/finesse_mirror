@@ -8,9 +8,11 @@ The tables below list the available classes and functions exposed by this module
 {toc}
 """
 
+# TODO: decide what is to be exposed by "import finesse"
+# - below seem fine so far but will want to add more
 from .element import ModelElement
-from .model import Model, Simulation
 from .gaussian import BeamParam
+from .model import Model, Simulation
 
 if __doc__:
     def compile_toc(entries, section_marker='='):
@@ -22,7 +24,10 @@ if __doc__:
                 toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
         return toc
 
-
+    # TODO: decide which of these, if any, are to be exposed
+    # by "import finesse" - remove the ones which aren't from
+    # the toc (anything not exposed by this module import should
+    # not appear in the toc below)
     from finesse.beamtrace import BeamTrace
     from finesse.utilities import check_name
     from finesse.components import Node, Connector
@@ -34,10 +39,13 @@ if __doc__:
         ('Components', (
             Node, Connector,
         )),
+        ('Element of a Model', (
+            ModelElement,
+        )),
         ('Gaussian Beams',(
             BeamParam,
         )),
-        ('Models', (
+        ('Configuration and Simulation Handlers', (
             Model, Simulation,
         )),
         ('Utilities', (

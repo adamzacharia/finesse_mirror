@@ -1,3 +1,8 @@
+"""
+Useful common utility functions used throughout the
+Finesse package.
+"""
+
 import re
 
 def check_name(name):
@@ -23,6 +28,40 @@ def check_name(name):
     return name
 
 def apply_ABCD(Mabcd, q1, nr1, nr2):
+    r"""Applies an ABCD matrix to the beam parameter `q1`.
+
+    Uses a source medium index of refraction `nr1` and
+    a target medium index of refraction `nr2` when computing
+    the new beam parameter.
+
+    The value of the new beam parameter returned is given by,
+
+    .. math::
+        q = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q1}{n_{r_1}} + D},
+
+    where :math:`A`, :math:`B`, :math:`C`, :math:`D` are the
+    corresponding elements of the ABCD matrix `Mabcd`.
+
+    Parameters
+    ----------
+    Mabcd : :class:`numpy.matrix`
+        The ABCD matrix with which to transform `q1`.
+
+    q1 : :class:`.BeamParam`
+        The input beam parameter.
+
+    nr1 : float
+        Index of refraction of source medium.
+
+    nr2 : float
+        Index of refraction of target medium.
+
+    Returns
+    -------
+    out : :class:`.BeamParam`
+        A new beam parameter object equal to the transformation
+        of `q1` with `Mabcd`.
+    """
     from finesse import BeamParam
     q1 = complex(q1)
     return BeamParam(

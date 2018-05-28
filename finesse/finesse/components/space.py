@@ -115,7 +115,6 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-
         return np.matrix(
             [
                 [1.0, self.L/self.nr],

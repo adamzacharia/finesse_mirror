@@ -194,6 +194,11 @@ class Cavity(ModelElement):
         -------
         float
             The FWHM of the cavity.
+
+        See Also
+        --------
+        Cavity.FSR : Free-spectral-range of a cavity.
+        Cavity.finesse : Finesse of a cavity.
         """
         return self.__FWHM
 
@@ -213,6 +218,10 @@ class Cavity(ModelElement):
         -------
         float
             The cavity pole-frequency.
+
+        See Also
+        --------
+        Cavity.FWHM : Full-width at half-maximum (FWHM) of a cavity.
         """
         return self.__pole
 
@@ -326,32 +335,31 @@ class Cavity(ModelElement):
                 to_node = full_path[i+1][0]
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
             Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
-            if set_qs:
-                fn_nr = 1.0
-                tn_nr = 1.0
-                if from_node.attached_space() is not None:
-                    fn_nr = from_node.attached_space().nr
-                if to_node.attached_space() is not None:
-                    tn_nr = to_node.attached_space().nr
-                if np.all(np.equal(Mabcd_x, Mabcd_y)):
-                    to_node.q = apply_ABCD(
-                        Mabcd_x,
-                        from_node.q,
-                        fn_nr,
-                        tn_nr)
-                else:
-                    to_node.qx = apply_ABCD(
-                        Mabcd_x,
-                        from_node.q,
-                        fn_nr,
-                        tn_nr
-                    )
-                    to_node.qy = apply_ABCD(
-                        Mabcd_y,
-                        from_node.q,
-                        fn_nr,
-                        tn_nr
-                    )
+            if not set_qs: continue
+            # set the q values for each node in the cavity
+            from_space = from_node.attached_space()
+            to_space = to_node.attached_space()
+            fn_nr = 1.0 if from_space is None else from_space.nr
+            tn_nr = 1.0 if to_space is None else to_space.nr
+            if np.all(np.equal(Mabcd_x, Mabcd_y)):
+                to_node.q = apply_ABCD(
+                    Mabcd_x,
+                    from_node.q,
+                    fn_nr,
+                    tn_nr)
+            else:
+                to_node.qx = apply_ABCD(
+                    Mabcd_x,
+                    from_node.q,
+                    fn_nr,
+                    tn_nr
+                )
+                to_node.qy = apply_ABCD(
+                    Mabcd_y,
+                    from_node.q,
+                    fn_nr,
+                    tn_nr
+                )
             # FIXME: what about Mabcd_y? do we need these for rt ABCD matrix?
             matrices.append(Mabcd_x)
         self.__rt_ABCD = reduce(np.dot, matrices)

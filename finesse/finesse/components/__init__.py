@@ -1,4 +1,11 @@
 """
+The ``components`` module contains all the component type of an interferometer
+configuration including the general objects required to connect them and register
+node connections.
+
+These include not only optical components such as mirrors and lasers but also electrical
+and mechanical component types found in physical interferometers.
+
 The tables below list the available classes and functions exposed by the ``components``
 sub-module of the Finesse package.
 
@@ -16,7 +23,7 @@ from .nothing import Nothing
 from .cavity import Cavity
 
 if __doc__:
-    def compile_toc(entries, section_marker='='):
+    def compile_toc(entries, section_marker='-'):
         toc = ''
         for section, objs in entries:
             toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))

@@ -1,3 +1,8 @@
+"""
+Tools for tracing Gaussian beams through a Finesse :class:`.Model`
+instance.
+"""
+
 from collections import OrderedDict
 import numpy as np
 

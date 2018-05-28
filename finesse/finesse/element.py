@@ -1,10 +1,25 @@
+"""
+A sub-module containing the :class:`.ModelElement` class
+used as a base for any object type which is associated
+with a :class:`.Model` instance.
+"""
+
 import weakref
 
 from .utilities import check_name
 
-
 class ModelElement(object):
+    """
+    The base class for any object which can be an element
+    of a :class:`.Model`.
+    """
     def __init__(self, name):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of newly created sub-instance of `ModelElement`.
+        """
         self.__model = None
         self.__name  = check_name(name)
 
@@ -23,9 +38,22 @@ class ModelElement(object):
 
     def _set_model(self, model):
         """
-        Not user-callable
+        A :class:`.Model` instance calls this to associate itself
+        with the element.
 
-        Model calls this to associate itself with the element
+        .. note::
+            This method should never be called by the user, it should
+            only be called internally by the :class:`.Model` class.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to associate with this element.
+
+        Raises
+        ------
+        Exception
+            If the model is already set for this element.
         """
         if self.__model is not None:
             raise Exception("Model is already set for this element")

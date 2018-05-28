@@ -1,6 +1,29 @@
-``finesse.beamtrace`` --- Finesse Beam Tracing Tools
-========================================================
+============================================
+``finesse.beamtrace`` --- Beam Tracing Tools
+============================================
 
 .. automodule:: finesse.beamtrace
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.beamtrace
+.. autoclass:: BeamTrace
+
+Methods
+=======
+
+Compute a model trace
+---------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamTrace.trace
+
+Plotting the trace
+------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamTrace.plot
