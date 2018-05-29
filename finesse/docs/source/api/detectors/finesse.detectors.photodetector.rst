@@ -5,5 +5,19 @@
 ==================================================================================
 
 .. automodule:: finesse.detectors.photodetector
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.detectors.photodetector
+.. autoclass:: Photodetector
+
+Methods
+=======
+
+Constructing a photo-detector
+-----------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Photodetector.__init__

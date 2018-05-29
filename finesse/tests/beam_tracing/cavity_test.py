@@ -29,9 +29,9 @@ def fabry_perot():
 def triangular():
     ifo = Model()
     lsr = Laser('lsr')
-    input_coupler = Beamsplitter('ic1', Rc=-4.0)
-    output_coupler = Beamsplitter('oc1', Rc=4.0)
-    high_reflector = Beamsplitter('hr1', alpha=45.0, Rc=-2.75)
+    input_coupler = Beamsplitter('ic1')
+    output_coupler = Beamsplitter('oc1')
+    high_reflector = Beamsplitter('hr1', alpha=45.0, Rc=-4.0)
     ifo.add([lsr, input_coupler, output_coupler, high_reflector])
     ifo.connect(lsr, 1, input_coupler, 1, L=0.2)
     ifo.connect(input_coupler, 3, output_coupler, 3, L=1.0)

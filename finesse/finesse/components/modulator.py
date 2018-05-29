@@ -14,6 +14,8 @@ class Modulator(Connector, FrequencyGenerator):
     """
     def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
         """
+        Constructs a new `Modulator` with the specified properties.
+
         Parameters
         ----------
         name : str
@@ -74,6 +76,13 @@ class Modulator(Connector, FrequencyGenerator):
 
     @property
     def f(self):
+        """Frequency of modulation (in Hz).
+
+        Returns
+        -------
+        float
+            The modulation frequency.
+        """
         return self.__f
 
     @f.setter
@@ -82,6 +91,14 @@ class Modulator(Connector, FrequencyGenerator):
 
     @property
     def order(self):
+        """The maximum order of modulations produced by
+        the modulator.
+
+        Returns
+        -------
+        int
+            The maximum modulation order.
+        """
         return self.__order
 
     @order.setter
@@ -90,6 +107,13 @@ class Modulator(Connector, FrequencyGenerator):
 
     @property
     def phase(self):
+        """The relative phase of modulation (in degrees).
+
+        Returns
+        -------
+        float
+            Relative modulation phase of the modulator.
+        """
         return self.__phase
 
     @phase.setter

@@ -15,6 +15,8 @@ class ModelElement(object):
     """
     def __init__(self, name):
         """
+        Constructs a new `ModelElement` instance.
+
         Parameters
         ----------
         name : str
@@ -24,7 +26,15 @@ class ModelElement(object):
         self.__name  = check_name(name)
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        """Name of the element.
+
+        Returns
+        -------
+        str
+            The name of the element.
+        """
+        return self.__name
 
     @property
     def _model(self):

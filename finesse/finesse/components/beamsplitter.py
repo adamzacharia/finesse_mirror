@@ -17,6 +17,9 @@ class Beamsplitter(Connector):
     """
     def __init__(self, name, R=0.5, T=0.5, phi=0, alpha=0, Rc=np.inf):
         """
+        Constructs a new `Beamsplitter` instance with
+        the specified properties.
+
         Parameters
         ----------
         name : str

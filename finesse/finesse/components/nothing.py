@@ -21,6 +21,8 @@ class Nothing(Connector):
     """
     def __init__(self, name):
         """
+        Constructs a new instance of `Nothing`.
+
         Parameters
         ----------
         name : str

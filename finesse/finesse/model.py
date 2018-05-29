@@ -45,8 +45,7 @@ class Frequency(object):
     @property
     def order(self): return self.__order
 
-
-
+# TODO: are we moving this to another file (i.e. simulation.py)?
 @canFreeze
 class Simulation(object):
     """
@@ -393,18 +392,53 @@ class Model(object):
 
     @property
     def network(self):
+        """Retrieves the directed graph object containing
+        the optical configuration.
+
+        The `network` stores :class:`.Node` instances as nodes and
+        :class:`.Space` instances as edges, where the former has
+        access to its associated component via :func:`.Node.component`.
+
+        Returns
+        -------
+        G : :class:`networkx.DiGraph`
+            The directed graph object containing the configuration.
+        """
         return self.__network
 
     @property
     def homs(self):
+        """Returns a list of the Higher-Order Modes [HOMs] included
+        in the model.
+
+        Returns
+        -------
+        list
+            List of all HOMs included.
+        """
         return self.__homs
 
     @property
     def Nhoms(self):
+        """Obtains the number of HOMs included in the model.
+
+        Returns
+        -------
+        int
+            Number of HOMs.
+        """
         return len(self.__homs)
 
     @property
     def frequencies(self):
+        """Returns an :class:`collections.OrderedDict` containing
+        the frequencies stored in the model.
+
+        Returns
+        -------
+        freqs : :class:`collections.OrderedDict`
+            Ordered dictionary of frequencies in the model.
+        """
         return self.__frequencies
 
     @property
@@ -422,8 +456,15 @@ class Model(object):
     @property
     def is_built(self):
         """
-        True if this Model has been built. When True the structure of
-        the underlying matrix should not be changed.
+        Flag indicating whether the model has been built.
+
+        When this evaluates to `True`, the structure of the underlying matrix
+        should not be changed.
+
+        Returns
+        -------
+        bool
+            `True` if the model has been built, `False` otherwise.
         """
         return nx.is_frozen(self.network)
 
@@ -453,8 +494,6 @@ class Model(object):
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
                 )
-
-
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -880,7 +919,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`networkx.classes.graphviews.SubDiGraph`
+        G : :class:`networkx.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         self._node_exists_check(from_node)

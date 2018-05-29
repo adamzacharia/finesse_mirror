@@ -22,6 +22,25 @@ def fabry_perot_test():
     )
     trace.plot(show=False, filename='fabry_perot_trace.png')
 
+def triangular():
+    ifo = Model()
+    lsr = Laser('lsr')
+    input_coupler = Beamsplitter('ic1')
+    output_coupler = Beamsplitter('oc1')
+    high_reflector = Beamsplitter('hr1', alpha=45.0, Rc=-4.0)
+    ifo.add([lsr, input_coupler, output_coupler, high_reflector])
+    ifo.connect(lsr, 1, input_coupler, 1, L=0.2)
+    ifo.connect(input_coupler, 3, output_coupler, 3, L=1.0)
+    ifo.connect(output_coupler, 4, high_reflector, 2, L=1.0)
+    ifo.connect(high_reflector, 1, input_coupler, 4, L=1.0)
+    q_in = BeamParam(w0=5e-4, z=-1.0)
+    trace = ifo.beam_trace_path(
+        q_in=q_in,
+        from_node=lsr.nodes.n1o,
+        to_node=input_coupler.nodes.n4i
+    )
+    trace.plot(show=False, filename='triangular_trace.png')
+
 def michelson_test():
     ifo = Model()
     lsr = Laser('lsr')
@@ -57,4 +76,5 @@ def michelson_test():
 
 if __name__ == '__main__':
     fabry_perot_test()
+    triangular()
     michelson_test()

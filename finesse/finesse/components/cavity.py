@@ -270,7 +270,7 @@ class Cavity(ModelElement):
                 \end{cases}
 
         where :math:`\psi_{\mathrm{rt}}` is the accumulated round-trip Gouy phase
-        and `\Delta f` is the FSR of the cavity.
+        and :math:`\Delta f` is the FSR of the cavity.
 
         Returns
         -------

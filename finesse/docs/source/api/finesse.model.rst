@@ -9,6 +9,18 @@ Overview
 .. currentmodule:: finesse.model
 .. autoclass:: Model
 
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.frequencies
+    Model.homs
+    Model.is_built
+    Model.network
+    Model.Nhoms
+
 Methods
 =======
 
@@ -41,6 +53,8 @@ Building and updating
 
 Tracing beams
 -------------
+
+See also: :mod:`finesse.beamtrace`
 
 .. autosummary::
     :toctree: generated/

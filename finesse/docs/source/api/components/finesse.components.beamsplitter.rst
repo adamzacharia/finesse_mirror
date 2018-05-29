@@ -22,6 +22,14 @@ Properties
 Methods
 =======
 
+Constructing a beam splitter
+----------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Beamsplitter.__init__
+
 Beam parameter tracing
 ----------------------
 

@@ -5,5 +5,19 @@
 =================================================================
 
 .. automodule:: finesse.components.nothing
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.nothing
+.. autoclass:: Nothing
+
+Methods
+=======
+
+Constructing a null point
+-------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Nothing.__init__
