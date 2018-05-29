@@ -13,12 +13,15 @@ class Photodetector(Detector):
     """
     def __init__(self, name, node, freqs=None, phases=None):
         """
+        Constructs a new `PhotoDetector` instance with the specified
+        properties.
+
         Parameters
         ----------
         name : str
             Name of newly created :class:`.Photodetector` instance.
 
-        node : :class:`finesse.components.Node`
+        node : :class:`.Node`
             Node to read output from.
 
         freqs : [float], optional

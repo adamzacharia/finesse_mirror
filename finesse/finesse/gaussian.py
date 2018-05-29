@@ -13,7 +13,7 @@ class BeamParam(object):
     functionality to determine beam parameters. Defaults to
     :math:`\lambda = 1064\,\mathrm{nm}` and :math:`n_r = 1`.
 
-    The following are legal initialisation of a `BeamParam`
+    The following are legal initialisations of a `BeamParam`
     object::
 
         q = BeamParam(w0=w0, z=z)
@@ -27,6 +27,8 @@ class BeamParam(object):
     """
     def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
         """
+        Constructs a new `BeamParam` instance with the specified properties.
+
         Parameters
         ----------
         wavelength : float, optional
@@ -65,7 +67,16 @@ class BeamParam(object):
             raise Exception("Incorrect usage for gauss_param constructor")
 
     @property
-    def wavelength(self): return self.__lambda
+    def wavelength(self):
+        """Returns the wavelength of the beam.
+
+        Returns
+        -------
+        float
+            The beam wavelength.
+        """
+        return self.__lambda
+
     @wavelength.setter
     def wavelength(self,value): self.__lambda = value
 
@@ -73,20 +84,56 @@ class BeamParam(object):
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (self.__class__.__name__, self.w0, self.w, self.z, hex(id(self)))
 
     @property
-    def nr(self): return self.__nr
+    def nr(self):
+        """Retrieves the refractive index associated with
+        the `BeamParam`.
+
+        Returns
+        -------
+        float
+            Refractive index.
+        """
+        return self.__nr
 
     @property
-    def q(self): return self.__q
+    def q(self):
+        """Obtains the complex beam parameter value (:math:`q`).
+
+        Returns
+        -------
+        complex
+            The complex beam parameter.
+        """
+        return self.__q
 
     @property
     def z(self):
+        """Returns the relative distance to the waist of
+        the beam (in metres).
+
+        Returns
+        -------
+        float
+            The relative distance to the waist.
+        """
         return self.__q.real
+
     @z.setter
     def z(self, value):
         self.__q = complex(1j*self.__q.imag + float(value))
 
     @property
-    def zr(self): return self.__q.imag
+    def zr(self):
+        """Returns the Rayleigh range (:math:`z_R`) of the
+        beam (in metres).
+
+        Returns
+        -------
+        float
+            The beam Rayleigh range.
+        """
+        return self.__q.imag
+
     @zr.setter
     def zr(self, value):
         self.__q = complex(self.__q.real + 1j*float(value))
@@ -96,7 +143,29 @@ class BeamParam(object):
         return np.abs(self.__q)* np.sqrt(self.__lambda / (self.__nr * math.pi * self.__q.imag))
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
+        """Computes the beam-size at a specified distance from/to
+        the beam waist position.
 
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to waist-position.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to the stored value.
+
+        nr : float, optional
+            Refractive index to use, defaults to the stored value.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults to the stored value.
+
+        Returns
+        -------
+        float
+            The beamsize of the beam using the specified properties.
+        """
         if z is None:
             z = self.z
         else:
@@ -122,6 +191,29 @@ class BeamParam(object):
         return np.abs(q)*np.sqrt(wavelength / (nr * math.pi * q.imag))
 
     def gouy(self, z=None, wavelength=None, nr=None, w0=None):
+        """Computes the Gouy-phase at a specified distance from/to
+        the beam waist position.
+
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to waist-position.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to the stored value.
+
+        nr : float, optional
+            Refractive index to use, defaults to the stored value.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults to the stored value.
+
+        Returns
+        -------
+        float
+            The accumulated Gouy phase using the specified properties.
+        """
         if z is None:
             z = self.z
         else:

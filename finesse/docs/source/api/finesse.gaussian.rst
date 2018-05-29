@@ -9,6 +9,19 @@ Overview
 .. currentmodule:: finesse.gaussian
 .. autoclass:: BeamParam
 
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamParam.nr
+    BeamParam.q
+    BeamParam.w
+    BeamParam.wavelength
+    BeamParam.z
+    BeamParam.zr
+
 Methods
 =======
 
@@ -19,6 +32,15 @@ Constructing a beam parameter
     :toctree: generated/
 
     BeamParam.__init__
+
+Arbritary beam properties
+-------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamParam.beamsize
+    BeamParam.gouy
 
 Mismatches and overlaps
 -----------------------

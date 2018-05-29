@@ -88,8 +88,8 @@ exclude_patterns = []
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'friendly'
 
-# If true, figures, tables and code-blocks are automatically numbered 
-# if they have a caption. The numref role is enabled. Obeyed so far 
+# If true, figures, tables and code-blocks are automatically numbered
+# if they have a caption. The numref role is enabled. Obeyed so far
 # only by HTML and LaTeX builders.
 numfig = True
 
@@ -115,9 +115,17 @@ html_theme_options = {
      'collapse_navigation': False, # Collapse navigation (False makes it tree-like)
      }
 
+# explicitly include __init__ method in documentation
+# -> alternative to autoclass_content='both' below which
+#    produced duplicate autosummaries in some cases
+def skip(app, what, name, obj, skip, options):
+    if name == '__init__':
+        return False
+    return skip
 
 def setup(app):
     app.add_stylesheet('theme_overrides.css')
+    app.connect("autodoc-skip-member", skip)
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
@@ -409,7 +417,7 @@ todo_include_todos = True
 
 # -- Options for autodoc extension -------------------------------------------
 
-autoclass_content='both'
+#autoclass_content='both'
 
 # -- Options for numpydoc extension ------------------------------------------
 

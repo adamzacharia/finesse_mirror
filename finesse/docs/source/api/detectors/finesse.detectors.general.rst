@@ -5,5 +5,27 @@
 ==============================================================
 
 .. automodule:: finesse.detectors.general
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.detectors.general
+.. autoclass:: Detector
+
+Methods
+=======
+
+Constructing a detector
+-----------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Detector.__init__
+
+Computing the output
+--------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Detector.get_output

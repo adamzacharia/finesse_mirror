@@ -5,5 +5,35 @@
 ==========================================================================================
 
 .. automodule:: finesse.detectors.amplitude_detector
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.detectors.amplitude_detector
+.. autoclass:: AmplitudeDetector
+
+Properties
+==========
+
+.. autosummary::
+    :toctree: generated
+
+    AmplitudeDetector.f
+
+Methods
+=======
+
+Constructing an amplitude detector
+----------------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    AmplitudeDetector.__init__
+
+Computing the output
+--------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    AmplitudeDetector.get_output

@@ -26,6 +26,9 @@ class Cavity(ModelElement):
     """
     def __init__(self, name, source_node, target_node):
         """
+        Constructs a new `Cavity` instance around the specified
+        nodes.
+
         Parameters
         ----------
         name : str
@@ -89,6 +92,14 @@ class Cavity(ModelElement):
 
     @property
     def path(self):
+        """Retrieves a copy of the node path
+        of the cavity.
+
+        Returns
+        -------
+        path : list
+            The cavity node path.
+        """
         return copy(self.__path)
 
     @property
@@ -386,9 +397,12 @@ class Cavity(ModelElement):
                 to_node = full_path[0][0]
             else:
                 to_node = full_path[i+1][0]
+
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
             Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
+
             if not set_qs: continue
+
             # set the q values for each node in the cavity
             from_space = from_node.attached_space()
             to_space = to_node.attached_space()
@@ -442,9 +456,6 @@ class Cavity(ModelElement):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters.
         """
-        # TODO: possibly add method like update_params which
-        # updates only the params passed in as an argument
-        # instead of needing to call this method which updates all
         self.__path = nx.shortest_path(
             self._model.network,
             self.__source,

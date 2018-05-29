@@ -26,7 +26,8 @@ if __doc__:
     def compile_toc(entries, section_marker='-'):
         toc = ''
         for section, objs in entries:
-            toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
+            #toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
+            toc += '\n\n.. rubric:: {}\n\n'.format(section)
             toc += '.. autosummary::\n\n'
             for obj in objs:
                 toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)

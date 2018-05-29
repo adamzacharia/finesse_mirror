@@ -15,7 +15,6 @@ from finesse.CMatrix import SubMatrixView
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
-
 class Detector(ABC, ModelElement):
     """
     Components that produce a numerical output should inherit this class. The
@@ -23,12 +22,15 @@ class Detector(ABC, ModelElement):
     """
     def __init__(self, name, node):
         """
+        Constructs a new `Detector` instance (only called by sub-class
+        constructors).
+
         Parameters
         ----------
         name : str
             Name of newly created :class:`Detector` instance.
 
-        node : :class:`finesse.components.Node`
+        node : :class:`.Node`
             Node to read output from.
         """
         ModelElement.__init__(self, name)
@@ -42,7 +44,7 @@ class Detector(ABC, ModelElement):
 
         Parameters
         ----------
-        sim : :class:`finesse.model.Simulation`
+        sim : :class:`.Simulation`
             The simulation to probe.
 
         Returns

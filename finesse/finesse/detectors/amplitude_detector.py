@@ -13,12 +13,15 @@ class AmplitudeDetector(Detector):
     """
     def __init__(self, name, node, f, n=0, m=0):
         """
+        Constructs a new `AmplitudeDetector` instance with the
+        specified properties.
+
         Parameters
         ----------
         name : str
             Name of newly created :class:`.AmplitudeDetector` instance.
 
-        node : :class:`finesse.components.Node`
+        node : :class:`.Node`
             Node to read output from.
 
         f : float
@@ -38,6 +41,13 @@ class AmplitudeDetector(Detector):
 
     @property
     def f(self):
+        """Returns the detectable frequency of the amplitude detector.
+
+        Returns
+        -------
+        float
+            The detectable frequency.
+        """
         return self.__f
 
     @f.setter
@@ -45,6 +55,18 @@ class AmplitudeDetector(Detector):
         self.__f = float(value)
 
     def get_output(self, sim):
+        """Computes the output of the amplitude detector.
+
+        Parameters
+        ----------
+        sim : :class:`.Simulation`
+            The simulation object to probe.
+
+        Returns
+        -------
+        np.complex128
+            The output of this `AmplitudeDetector`.
+        """
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         for freq in sim.frequencies.values():
