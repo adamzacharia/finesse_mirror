@@ -1,0 +1,182 @@
+"""
+Optical components performing modulation of beams.
+"""
+
+from .general import Connector, FrequencyGenerator
+from scipy.special import j0, jn
+import numpy as np
+
+
+class Modulator(Connector, FrequencyGenerator):
+    """
+    A class representing a modulator optical component with associated
+    properties such as modulation frequency, index and order.
+    """
+    def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
+        """
+        Constructs a new `Modulator` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of newly created `Modulator` instance.
+
+        f : float
+            Frequency of modulation (in Hz).
+
+        midx : float
+            Modulation index between 0-1.
+
+        order : int, optional
+            Maximum order of modulations to produce. Must be 1 for amplitude
+            modulation. Defaults to 1.
+
+        mod_type : str, optional
+            Modulation type, either 'am' (:ref:`amplitude
+            modulation<amp_mod>`) or 'pm' (:ref:`phase
+            modulation<phase_mod>`). Defaults to 'am'.
+
+        phase : float, optional
+            Relative phase of modulation (in degrees). Defaults to 0.
+        """
+        Connector.__init__(self, name)
+        FrequencyGenerator.__init__(self)
+
+        if mod_type == "am" and order > 1:
+            raise Exception("Amplitude modulation can only have order 1")
+        self.f = f
+        self.frequency_couplings = None
+        self.midx = midx
+        self.order = order
+        self.mod_type = mod_type
+        self.phase = phase
+
+        # Here we register that fact this component will
+        # want to have some nodes as well
+        # the couplings between them
+        self._register_node(1, True)
+        self._register_node(1, False)
+        self._register_node(2, True)
+        self._register_node(2, False)
+
+        self._register_node_coupling("a12", 1, 2)
+        self._register_node_coupling("a21", 2, 1)
+
+    def _couples_frequency(self, connection, f_in, f_out):
+        df = f_in.f - f_out.f
+        order = df / self.f
+        # TODO: Does this work for non-integer frequencies?
+        if order.is_integer():
+            return True
+        return False
+
+    def _on_add(self, model):
+        for order in range(1, self.order + 1):
+            self._register_frequency(self.name + str(order), self.f * order,
+                                     order)
+
+    @property
+    def f(self):
+        """Frequency of modulation (in Hz).
+
+        Returns
+        -------
+        float
+            The modulation frequency.
+        """
+        return self.__f
+
+    @f.setter
+    def f(self, value):
+        self.__f = float(value)
+
+    @property
+    def order(self):
+        """The maximum order of modulations produced by
+        the modulator.
+
+        Returns
+        -------
+        int
+            The maximum modulation order.
+        """
+        return self.__order
+
+    @order.setter
+    def order(self, value):
+        self.__order = int(value)
+
+    @property
+    def phase(self):
+<<<<<<< Updated upstream
+        """The relative phase of modulation (in degrees).
+
+        Returns
+        -------
+        float
+            Relative modulation phase of the modulator.
+        """
+        return self.__phase
+=======
+        return np.rad2deg(self.__phase)
+>>>>>>> Stashed changes
+
+    @phase.setter
+    def phase(self, value):
+        self.__phase = np.deg2rad(value)
+
+    def _on_build(self, sim):
+        self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
+
+    def _fill_matrix(self, sim):
+        # TODO: Take phase into account
+        for freq1 in sim.frequencies.values():
+            if self.mod_type == "am":
+                np.multiply(
+                    (1 - self.midx / 2),
+                    self.__I,
+                    out=sim[(self, 'a12', freq1, freq1)][:])
+                np.multiply(
+                    (1 - self.midx / 2),
+                    self.__I,
+                    out=sim[(self, 'a21', freq1, freq1)][:])
+            elif self.mod_type == "pm":
+                np.multiply(
+                    j0(self.midx),
+                    self.__I,
+                    out=sim[(self, 'a12', freq1, freq1)][:])
+                np.multiply(
+                    j0(self.midx),
+                    self.__I,
+                    out=sim[(self, 'a21', freq1, freq1)][:])
+
+            for freq2 in sim.frequencies.values():
+                df = freq1.f - freq2.f
+                order = df / self.f
+                # TODO: Does this work for non-integer frequencies?
+                if not order.is_integer():
+                    continue
+                if self.mod_type == "am":
+                    if order != 1 and order != -1:
+                        continue
+                    np.multiply(
+                        (self.midx / 4) * np.exp(1j * self.__phase * order),
+                        self.__I,
+                        out=sim[(self, 'a12', freq1, freq2)][:])
+                    np.multiply(
+                        (self.midx / 4) * np.exp(1j * self.__phase * order),
+                        self.__I,
+                        out=sim[(self, 'a21', freq1, freq2)][:])
+                elif self.mod_type == "pm":
+                    # TODO: Why is this (-1)**order needed?
+                    # TODO: Why np.exp(-1j)? Original source seems to have +1j
+                    np.multiply(
+                        (-1)**order * jn(order, self.midx)
+                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
+                        self.__I,
+                        out=sim[(self, 'a12', freq1, freq2)][:])
+                    np.multiply(
+                        (-1)**order * jn(order, self.midx)
+                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
+                        self.__I,
+                        out=sim[(self, 'a21', freq1, freq2)][:])

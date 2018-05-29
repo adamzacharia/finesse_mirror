@@ -16,6 +16,7 @@ a brief description of the contents of each.
     finesse.components.beamsplitter
     finesse.components.cavity
     finesse.components.general
+    finesse.components.isolator
     finesse.components.laser
     finesse.components.mirror
     finesse.components.modulator

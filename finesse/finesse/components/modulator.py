@@ -49,6 +49,7 @@ class Modulator(Connector, FrequencyGenerator):
         self.midx = midx
         self.order = order
         self.mod_type = mod_type
+        self.phase = phase
 
         # Here we register that fact this component will
         # want to have some nodes as well
@@ -114,16 +115,17 @@ class Modulator(Connector, FrequencyGenerator):
         float
             Relative modulation phase of the modulator.
         """
-        return self.__phase
+        np.rad2deg(self.__phase)
 
     @phase.setter
     def phase(self, value):
-        self.__phase = value
+        self.__phase = np.deg2rad(value)
 
     def _on_build(self, sim):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
+        # TODO: Test phases
         for freq1 in sim.frequencies.values():
             if self.mod_type == "am":
                 np.multiply(
@@ -151,22 +153,26 @@ class Modulator(Connector, FrequencyGenerator):
                 if not order.is_integer():
                     continue
                 if self.mod_type == "am":
-                    if order != 1:
+                    if order != 1 and order != -1:
                         continue
                     np.multiply(
-                        self.midx / 4,
+                        (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
                         out=sim[(self, 'a12', freq1, freq2)][:])
                     np.multiply(
-                        self.midx / 4,
+                        (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
                         out=sim[(self, 'a21', freq1, freq2)][:])
                 elif self.mod_type == "pm":
+                    # TODO: Why is this (-1)**order needed?
+                    # TODO: Why np.exp(-1j)? Original source seems to have +1j
                     np.multiply(
-                        1j**order * jn(order, self.midx),
+                        (-1)**order * jn(order, self.midx)
+                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
                         out=sim[(self, 'a12', freq1, freq2)][:])
                     np.multiply(
-                        1j**order * jn(order, self.midx),
+                        (-1)**order * jn(order, self.midx)
+                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
                         out=sim[(self, 'a21', freq1, freq2)][:])

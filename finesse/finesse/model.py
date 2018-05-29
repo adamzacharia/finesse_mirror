@@ -651,9 +651,9 @@ class Model(object):
         necessary and informing the components.
         """
 
-        if self.is_built:
+        #if self.is_built:
             # If the network is frozen
-            warnings.warn("Check that this is working...")
+            # warnings.warn("Check that this is working...")
 
         # Iterate through sources first, then modulators
         # TODO: store these in lists when added, a la Finesse 2?

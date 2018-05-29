@@ -5,8 +5,7 @@ default:
 clean:
 	rm -f ./finesse/*.so
 	rm -f ./finesse/components/*.so
-	rm -f ./finesse/*.so
-	rm -f ./finesse/components/*.so
+	rm -f ./finesse/detectors/*.so
 
 realclean: clean
 	cd ./finesse/SuiteSparse; make clean
