@@ -32,4 +32,5 @@
     :name: sec-back
 
     backmatter/contributers   
+    backmatter/todo
     zbiblio/index

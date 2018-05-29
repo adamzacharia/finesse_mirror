@@ -14,3 +14,5 @@ configuration you are considering.
     key_concepts
     simple_example
     documenting
+    changes
+    

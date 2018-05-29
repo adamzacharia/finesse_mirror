@@ -65,6 +65,16 @@ contained within the ``finesse.model`` sub-module of the finesse package and par
 produce nicely formatted documentation from them. The `:members:` option specified tells Sphinx
 to document the classes contained within this sub-module as well as their member functions.
 
+Comments and Todo items
+-----------------------
+The :rst:`.. todo::` directive will add a highlighted todo item in the manual, these should be used 
+only as placeholders for larger sections, such as  :rst:`.. todo:: This section is missing` for a missing 
+section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
+:rst:`.. Todo: fix this later`.
+
+.. Todo test
+
+
 Writing Sphinx Compatible Docstrings
 ------------------------------------
 

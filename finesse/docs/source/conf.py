@@ -57,6 +57,7 @@ extensions = [
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
     'sphinxcontrib.bibtex',
+    'sphinx.ext.todo',
     'numpydoc',
 ]
 #    'sphinx.ext.mathjax',
@@ -92,6 +93,12 @@ pygments_style = 'friendly'
 # if they have a caption. The numref role is enabled. Obeyed so far
 # only by HTML and LaTeX builders.
 numfig = True
+
+
+# If this is True, todo and todolist produce output **in the manual**,
+todo_include_todos = True
+# show all todo items as warning on compile?
+todo_emit_warnings = False
 
 # -- Options for HTML output -------------------------------------------------
 
