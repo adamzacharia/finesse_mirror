@@ -4,9 +4,11 @@ DOCAPI_PATH="$DIR/source/api"
 
 for FILE in "$DOCAPI_PATH"/*; do
     if [ -d "${FILE}" ]; then
-        if [ "${FILE}" != "generated" ]; then
+        if [ "${FILE}" != "${DOCAPI_PATH}/generated" ]; then
             for entry in "${FILE}"/*; do
-                sphinx-autogen "${entry}"
+                if [ "${entry}" != "${FILE}/generated" ]; then
+                    sphinx-autogen "${entry}"
+                fi
             done
         fi
     fi

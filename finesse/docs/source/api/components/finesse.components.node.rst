@@ -5,5 +5,30 @@
 =================================================================
 
 .. automodule:: finesse.components.node
-    :members:
-    :show-inheritance:
+.. currentmodule:: finesse.components.node
+
+Classes
+=======
+
+.. autoclass:: Node
+.. autoclass:: Nodes
+
+``Node`` Properties
+===================
+
+.. autosummary::
+    :toctree: generated/
+
+    Node.component
+    Node.is_input
+
+``Node`` Methods
+================
+
+Associated spaces
+-----------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Node.attached_space

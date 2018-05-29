@@ -5,5 +5,19 @@
 ======================================================================
 
 .. automodule:: finesse.components.space
-    :members:
-    :show-inheritance:
+
+Overview
+========
+.. currentmodule:: finesse.components.space
+.. autoclass:: Space
+
+Methods
+=======
+
+Beam parameter tracing
+----------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Space.ABCD
