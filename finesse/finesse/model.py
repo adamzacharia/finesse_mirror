@@ -18,7 +18,7 @@ from .CMatrix import KLUMatrix, SubMatrixView
 from .components import Connector, Space, FrequencyGenerator, Cavity
 from .detectors import Detector
 from .freeze import canFreeze, Freezable
-from .utilities import check_name, apply_ABCD
+from .utilities import check_name, apply_ABCD, pairwise
 from .element import ModelElement
 
 # Should inherit ModelElement
@@ -44,6 +44,7 @@ class Frequency(object):
 
     @property
     def order(self): return self.__order
+
 
 # TODO: are we moving this to another file (i.e. simulation.py)?
 @canFreeze
@@ -703,6 +704,58 @@ class Model(object):
                     comp._on_response(name, True, weakref.ref(f))
                     self.__frequencies[fname] = f
 
+    def chain(self, *args):
+        """
+        Utilitiy function for connecting multiple connectable objects in
+        a sequential list together. Between each item the connection details
+        can be specfied. This function also adds the elements to the model.
+        
+        TODO: No logic on what to do at beamsplitters or anything yet...
+        
+        Examples
+        --------        
+        Make a quick 
+        ```
+        ifo.chain(Laser('l1'),
+                  Mirror('m1'),
+                  1,
+                  Mirror('m2'))
+        ```
+        Or more specific about connection parameters
+        ```
+        ifo.chain(Laser('l1'),
+                  Mirror('AR'),
+                  {'L':1e-2, 'nr':1.45},
+                  Mirror('HR'))
+        ```
+        
+        """
+        import numbers
+        
+        connectors = []
+        connections = []
+        was_prev_connector = None
+        
+        for item in args:
+            if isinstance(item, Connector):
+                if was_prev_connector:
+                    connections.append({})
+                    
+                connectors.append(item)
+                was_prev_connector = True
+                self.add(item)
+            elif isinstance(item, numbers.Number):
+                connections.append({'L':item})
+                was_prev_connector = False
+            else:
+                connections.append(item)
+                was_prev_connector = False
+            
+        for (a, b), conn in zip(pairwise(connectors), connections):
+            if len(a.nodes) == 2:
+                self.connect(a, 1, b, 1, **conn)
+            elif len(a.nodes) == 4:
+                self.connect(a, 2, b, 1, **conn)
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """

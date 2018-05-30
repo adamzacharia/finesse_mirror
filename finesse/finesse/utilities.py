@@ -4,6 +4,7 @@ Finesse package.
 """
 
 import re
+from itertools import tee
 
 def check_name(name):
     """Checks the validity of a component or node name.
@@ -26,6 +27,15 @@ def check_name(name):
     if not re.compile("^[a-zA-Z0-9_]*$").match(name):
         raise Exception("Name `{}` is not valid. Alphanumeric and underscores only".format(name))
     return name
+
+def pairwise(iterable):
+    """
+    Iterates through each pair in a iterable
+    """
+    a, b = tee(iterable)
+    next(b, None)
+    return zip(a, b)
+
 
 def apply_ABCD(Mabcd, q1, nr1, nr2):
     r"""Applies an ABCD matrix to the beam parameter `q1`.

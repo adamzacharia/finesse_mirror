@@ -27,6 +27,9 @@ class Nodes(Freezable):
         setattr(self, key, value)
         self._freeze()
 
+    def __len__(self):
+        return len(self.__nodes)
+        
     def __iter__(self):
         return iter(self.__nodes.values())
 
