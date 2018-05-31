@@ -14,10 +14,26 @@ Overview
 Properties
 ==========
 
+Inherited
+---------
+
+.. currentmodule:: finesse.components.general
 .. autosummary::
     :toctree: generated/
 
-    Beamsplitter.Rc
+    Surface.phi
+    Surface.R
+    Surface.Rc
+    Surface.T
+
+Owned
+-----
+
+.. currentmodule:: finesse.components.beamsplitter
+.. autosummary::
+    :toctree: generated/
+
+    Beamsplitter.alpha
 
 Methods
 =======

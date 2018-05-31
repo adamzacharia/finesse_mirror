@@ -533,7 +533,7 @@ class Cavity(ModelElement):
 
         self.__eigenmode_y = None
         if np.imag(upper_y) > 0.0: self.__eigenmode_y = upper_y
-        elif np.imag(lower_y) >  0.0: self.__eigenmode_y = lower_y
+        elif np.imag(lower_y) > 0.0: self.__eigenmode_y = lower_y
 
     def _update_stability(self):
         rt_ABCD_x = self.ABCDx

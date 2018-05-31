@@ -14,13 +14,22 @@ Overview
 Properties
 ==========
 
+Inherited
+---------
+
+.. currentmodule:: finesse.components.general
 .. autosummary::
     :toctree: generated/
 
-    Mirror.Rc
+    Surface.phi
+    Surface.R
+    Surface.Rc
+    Surface.T
 
 Methods
 =======
+
+.. currentmodule:: finesse.components.mirror
 
 Beam parameter tracing
 ----------------------

@@ -405,3 +405,167 @@ class Connector(ModelElement):
                 [0.0, 1.0]
             ]
         )
+
+# TODO: possibly make abstract to prevent instantiation of just a Surface
+class Surface(Connector):
+    """
+    An optical surface interface providing an object with common properties
+    for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
+    """
+    def __init__(self, name, R, T, phi, Rc=np.inf):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of newly created `Mirror` instance.
+
+        R : float, optional
+            Reflectivity of the mirror, default is 0.5.
+
+        T : float, optional
+            Transmittance of the mirror, default is 0.5.
+
+        phi : float, optional
+            Tuning of the mirror (in degrees), default is 0.0.
+
+        Rc : float or container of two floats
+            The radius of curvature of the mirror (in metres), default
+            is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
+            be set with `(Rcx, Rcy)`.
+        """
+        super().__init__(name)
+
+        self.R = R
+        self.T = T
+        self.phi = phi
+        self.Rc = Rc
+
+    @property
+    def R(self):
+        """The reflectivity of the surface.
+
+        Returns
+        -------
+        float
+            The surface reflectivity.
+        """
+        return self._r * self._r
+
+    @R.setter
+    def R(self, value):
+        """Sets the reflectivity of the surface.
+
+        Parameters
+        ----------
+        value : float
+            The reflectivity to set.
+        """
+        self._r = np.sqrt(value)
+
+    @property
+    def T(self):
+        """The transmissivity of the surface.
+
+        Returns
+        -------
+        float
+            The surface transmissivity.
+        """
+        return self._t * self._t
+
+    @T.setter
+    def T(self, value):
+        """Sets the transmissivity of the surface.
+
+        Parameters
+        ----------
+        value : float
+            The transmissivity to set.
+        """
+        self._t = np.sqrt(value)
+        self._it = 1j * self._t
+
+    @property
+    def phi(self):
+        """The microscopic tuning of the surface.
+
+        Returns
+        -------
+        float
+            The surface tuning.
+        """
+        return self._phi
+
+    @phi.setter
+    def phi(self, value):
+        """Sets the microscopic tuning of the surface.
+
+        Parameters
+        ----------
+        value : float
+            The tuning to set.
+        """
+        self._phi = value
+
+    @property
+    def Rc(self):
+        """The radius of curvature of the mirror in metres. If the
+        mirror is astigmatic it returns both curvatures.
+
+        Returns
+        -------
+        float or tuple
+            If the tangential and sagittal plane curvature are equal
+            then the singular radius of curvature value is returned,
+            otherwise a tuple of the (tangential, sagittal) radii of
+            curvature is returned.
+        """
+        if self._Rcx == self._Rcy:
+            return self._Rcx
+        return (self._Rcx, self._Rcy)
+
+    @Rc.setter
+    def Rc(self, value):
+        """Sets the radius of curvature of the mirror. If a two-tuple
+        is passed then it sets the radii of curvature for each direction.
+
+        Parameters
+        ----------
+        value : float
+            The radius (or radii) of curvature to set.
+
+        Examples
+        --------
+        The following sets the radii of curvature of an object `obj`, which
+        is a sub-instance of `Surface`, in both directions to 2.5 m:
+
+        >>> obj.Rc = 2.5
+
+        Whilst this would set the radius of curvature in the x-direction (tangential
+        plane) to 2.5 and the radius of curvature in the y-direction (sagittal plane)
+        to 2.7:
+
+        >>> obj.Rc = (2.5, 2.7)
+        """
+        if hasattr(value, "__getitem__"):
+            self._Rcx = value[0]
+            self._Rcy = value[1]
+        else:
+            self._Rcx = value
+            self._Rcy = value
+
+    @property
+    def Rcx(self):
+        return self._Rcx
+
+    @Rcx.setter
+    def Rcx(self, value):
+        self._Rcx = value
+
+    @property
+    def Rcy(self):
+        return self._Rcy
+
+    @Rcy.setter
+    def Rcy(self, value):
+        self._Rcy = value

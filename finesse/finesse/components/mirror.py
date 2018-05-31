@@ -2,16 +2,18 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from .general import Connector
+from .general import Surface
 import numpy as np
 
-class Mirror(Connector):
+class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
     def __init__(self, name, R=0.5, T=0.5, phi=0, Rc=np.inf):
         """
+        Constructs a new `Mirror` instance with the specified properties.
+
         Parameters
         ----------
         name : str
@@ -31,18 +33,7 @@ class Mirror(Connector):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `(Rcx, Rcy)`.
         """
-        super().__init__(name)
-
-        self.R = R
-        self.T = T
-        self.phi = phi
-
-        if hasattr(Rc, "__getitem__"):
-            self.Rcx = Rc[0]
-            self.Rcy = Rc[1]
-        else:
-            self.Rcx = Rc
-            self.Rcy = Rc
+        super().__init__(name, R, T, phi, Rc)
 
         # Here we register that fact this component will
         # want to have some nodes as well as
@@ -58,68 +49,17 @@ class Mirror(Connector):
         self._register_node_coupling("a21", 2, 1)
 
     @property
-    def R(self):
-        return self.__r**2
-
-    @R.setter
-    def R(self, value):
-        self.__r = np.sqrt(value)
-
-    @property
-    def T(self):
-        return self.__t**2
-
-    @T.setter
-    def T(self, value):
-        self.__t = np.sqrt(value)
-        self.__it = 1j * self.__t
-
-    @property
-    def L(self):
-        return 1 - self.__r**2 - self.__t**2
-
-    @property
     def phi(self):
-        return self.__phi
+        return self._phi
 
     @phi.setter
     def phi(self, value):
-        self.__phi = value
-        rad_phi = np.deg2rad(self.__phi)
+        #super().phi = value
+        self._phi = value
+        rad_phi = np.deg2rad(self._phi)
         self.__tuning = np.exp(2j * rad_phi)
         self.__ctuning = self.__tuning.conj()
 
-    @property
-    def Rc(self):
-        """
-        The radius of curvature of the mirror in metres. If the mirror
-        is astigmatic it returns both curvatures.
-
-        Returns
-        -------
-        float or tuple
-            if Rcx == Rcy, the radius of curvature, :math:`R_c` of the mirror.
-            if Rcx != Rcy, a tuple (:math:`R_cx`, :math:`R_cy`) of the mirror.
-        """
-        if self.__Rcx == self.__Rcy:
-            return self.__Rcx
-        else:
-            return (self.__Rcx, self.__Rcy)
-
-    @Rc.setter
-    def Rc(self, value):
-        self.__Rcx = value
-        self.__Rcy = value
-
-    @property
-    def Rcx(self): return self.__Rcx
-    @Rcx.setter
-    def Rcx(self, value): self.__Rcx = value
-
-    @property
-    def Rcy(self): return self.__Rcy
-    @Rcy.setter
-    def Rcy(self, value): self.__Rcy = value
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
@@ -208,7 +148,7 @@ class Mirror(Connector):
 
     def _fill_matrix(self, sim):
         for freq in sim.frequencies.values():
-            np.multiply(self.__r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])
-            np.multiply(self.__r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
-            np.multiply(self.__it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
-            np.multiply(self.__it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
+            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])
+            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
+            np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
+            np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])

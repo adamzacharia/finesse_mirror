@@ -12,6 +12,7 @@ Classes
 
 .. autoclass:: Connector
 .. autoclass:: FrequencyGenerator
+.. autoclass:: Surface
 
 ``Connector`` Properties
 ========================
@@ -51,3 +52,14 @@ Frequency retrieval
     :toctree: generated/
 
     FrequencyGenerator.getf
+
+``Surface`` Properties
+======================
+
+.. autosummary::
+    :toctree: generated/
+
+    Surface.phi
+    Surface.R
+    Surface.Rc
+    Surface.T

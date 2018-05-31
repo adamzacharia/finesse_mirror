@@ -4,12 +4,9 @@ Optical components representing physical beamsplitters.
 
 from copy import deepcopy
 import numpy as np
-from .general import Connector
+from .general import Surface
 
-# TODO: could possibly add another inheritance layer to components.general
-# (e.g. Dielectric) which both Mirror and Beamsplitter would inherit from
-# as they have a common interface for many properties
-class Beamsplitter(Connector):
+class Beamsplitter(Surface):
     """
     A class representing a beamsplitter optical component with
     associated properties such as reflectivity, tuning and
@@ -37,19 +34,8 @@ class Beamsplitter(Connector):
         alpha : float, optional
             Angle of incidence of the beamsplitter (in degrees), default is 0.0.
         """
-        super().__init__(name)
-
-        self.R = R
-        self.T = T
         self.alpha = alpha
-        self.phi = phi
-
-        if hasattr(Rc, "__getitem__"):
-            self.Rcx = Rc[0]
-            self.Rcy = Rc[1]
-        else:
-            self.Rcx = Rc
-            self.Rcy = Rc
+        super().__init__(name, R, T, phi, Rc)
 
         self._register_node(1, True)
         self._register_node(1, False)
@@ -72,24 +58,14 @@ class Beamsplitter(Connector):
         self._register_node_coupling('a42', 4, 2)
 
     @property
-    def R(self):
-        return self.__r*self.__r
-
-    @R.setter
-    def R(self, value):
-        self.__r = np.sqrt(value)
-
-    @property
-    def T(self):
-        return self.__t*self.__t
-
-    @T.setter
-    def T(self, value):
-        self.__t = np.sqrt(value)
-        self.__it = 1j * self.__t
-
-    @property
     def alpha(self):
+        """The angle of incidence of the beamsplitter (in degrees).
+
+        Returns
+        -------
+        float
+            The beamsplitters' angle of incidence.
+        """
         return self.__alpha
 
     @alpha.setter
@@ -99,46 +75,15 @@ class Beamsplitter(Connector):
 
     @property
     def phi(self):
-        return self.__phi
+        return self._phi
 
     @phi.setter
     def phi(self, value):
-        self.__phi = value
-        rad_phi = np.deg2rad(self.__phi)
+        self._phi = value
+        rad_phi = np.deg2rad(self._phi)
         self.__tuning = np.exp(2j * rad_phi * self.__cos_alpha)
         self.__ctuning = self.__tuning.conj()
 
-    @property
-    def Rc(self):
-        """
-        The radius of curvature of the mirror in metres. If the mirror
-        is astigmatic it returns both curvatures.
-
-        Returns
-        -------
-        float or tuple
-            if Rcx == Rcy, the radius of curvature, :math:`R_c` of the mirror.
-            if Rcx != Rcy, a tuple (:math:`R_cx`, :math:`R_cy`) of the mirror.
-        """
-        if self.__Rcx == self.__Rcy:
-            return self.__Rcx
-        else:
-            return (self.__Rcx, self.__Rcy)
-
-    @Rc.setter
-    def Rc(self, value):
-        self.__Rcx = value
-        self.__Rcy = value
-
-    @property
-    def Rcx(self): return self.__Rcx
-    @Rcx.setter
-    def Rcx(self, value): self.__Rcx = value
-
-    @property
-    def Rcy(self): return self.__Rcy
-    @Rcy.setter
-    def Rcy(self, value): self.__Rcy = value
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the beam splitter in
@@ -291,56 +236,56 @@ class Beamsplitter(Connector):
     def _fill_matrix(self, sim):
         for freq in sim.frequencies.values():
             np.multiply(
-                self.__r * self.__tuning,
+                self._r * self.__tuning,
                 self.K12,
                 out=sim[
                     (self, 'a12', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__r * self.__tuning,
+                self._r * self.__tuning,
                 self.K21,
                 out=sim[
                     (self, 'a21', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__r * self.__ctuning,
+                self._r * self.__ctuning,
                 self.K34,
                 out=sim[
                     (self, 'a34', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__r * self.__ctuning,
+                self._r * self.__ctuning,
                 self.K43,
                 out=sim[
                     (self, 'a43', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__it,
+                self._it,
                 self.K13,
                 out=sim[
                     (self, 'a13', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__it,
+                self._it,
                 self.K24,
                 out=sim[
                     (self, 'a24', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__it,
+                self._it,
                 self.K31,
                 out=sim[
                     (self, 'a31', freq, freq)
                 ][:]
             )
             np.multiply(
-                self.__it,
+                self._it,
                 self.K42,
                 out=sim[
                     (self, 'a42', freq, freq)
