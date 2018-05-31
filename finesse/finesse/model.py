@@ -709,12 +709,12 @@ class Model(object):
         Utilitiy function for connecting multiple connectable objects in
         a sequential list together. Between each item the connection details
         can be specfied. This function also adds the elements to the model.
-        
+
         TODO: No logic on what to do at beamsplitters or anything yet...
-        
+
         Examples
-        --------        
-        Make a quick 
+        --------
+        Make a quick
         ```
         ifo.chain(Laser('l1'),
                   Mirror('m1'),
@@ -728,19 +728,19 @@ class Model(object):
                   {'L':1e-2, 'nr':1.45},
                   Mirror('HR'))
         ```
-        
+
         """
         import numbers
-        
+
         connectors = []
         connections = []
         was_prev_connector = None
-        
+
         for item in args:
             if isinstance(item, Connector):
                 if was_prev_connector:
                     connections.append({})
-                    
+
                 connectors.append(item)
                 was_prev_connector = True
                 self.add(item)
@@ -750,7 +750,7 @@ class Model(object):
             else:
                 connections.append(item)
                 was_prev_connector = False
-            
+
         for (a, b), conn in zip(pairwise(connectors), connections):
             if len(a.nodes) == 2:
                 self.connect(a, 1, b, 1, **conn)
@@ -1005,12 +1005,20 @@ class Model(object):
                 if to_comp == final_stage_comp: break
 
                 to_node = stage[i+1][0]
-                Mabcd = to_comp.ABCD(from_node, to_node)
+                Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
+                Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
+
                 curr_space = from_node.attached_space()
                 next_space = to_node.attached_space()
                 curr_nr = 1.0 if curr_space is None else curr_space.nr
                 next_nr = 1.0 if next_space is None else next_space.nr
-                to_node.q = apply_ABCD(Mabcd, from_node.q, curr_nr, next_nr)
+
+                if np.all(np.equal(Mabcd_x, Mabcd_y)):
+                    to_node.q = apply_ABCD(Mabcd_x, from_node.q, curr_nr, next_nr)
+                else:
+                    to_node.qx = apply_ABCD(Mabcd_x, from_node.q, curr_nr, next_nr)
+                    to_node.qy = apply_ABCD(Mabcd_y, from_node.q, curr_nr, next_nr)
+
                 print("\t\t\tto_node = {}".format(to_node))
                 print("\t\t\tsetting to_node.q = {}".format(to_node.q))
 
@@ -1033,8 +1041,8 @@ class Model(object):
                     self.__trace(node)
                     return
             raise Exception("At least one node in the "
-                                "network must have a q value "
-                                "defined to perform a trace.")
+                            "network must have a q value "
+                            "defined to perform a trace.")
 
         else:
             # trace from each node in the order list using
@@ -1085,6 +1093,7 @@ class Model(object):
         gouy = 0.0
         _gouys = [0.0]
         gouy_ref = None
+        identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
 
         data = OrderedDict()
         data['components'] = [nc_pair[1] for nc_pair in nodes_comps_spaces]
@@ -1097,13 +1106,10 @@ class Model(object):
                 try:
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
                 except Exception: # next from_node not associated with current comp
-                    Mabcd = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+                    Mabcd = copy(identity)
             else:
                 tn = node
-                Mabcd = np.matrix([
-                    [1.0, 0.0],
-                    [0.0, 1.0]
-                ])
+                Mabcd = copy(identity)
 
             from_node_nr = 1.0
             to_node_nr = 1.0
