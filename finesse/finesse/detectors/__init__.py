@@ -2,6 +2,15 @@
 The ``detectors`` sub-module contains various non-physical detectors
 that can be used to probe to simulation at any point.
 
+Listed below are all the sub-modules within ``detectors`` with brief
+descriptions of what is contained in each.
+
+.. autosummary::
+    :toctree: detectors/
+    {contents}
+
+--------
+
 The tables below list the available classes and functions exposed by the ``detectors``
 sub-module of the Finesse package.
 
@@ -13,10 +22,18 @@ from .amplitude_detector import AmplitudeDetector
 from .photodetector import Photodetector
 
 if __doc__:
-    def compile_toc(entries, section_marker='='):
+    def collect_submodules():
+        import os
+        import finesse
+        autodocs = ''
+        for file in os.listdir(finesse.__file__.replace('__init__.py', 'detectors/')):
+            if file.endswith('.py') and file != '__init__.py':
+                autodocs += '\n\tfinesse.detectors.{}'.format(file.split('.')[0])
+        return autodocs
+
+    def compile_toc(entries):
         toc = ''
         for section, objs in entries:
-            #toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
             toc += '\n\n.. rubric:: {}\n\n'.format(section)
             toc += '.. autosummary::\n\n'
             for obj in objs:
@@ -34,5 +51,6 @@ if __doc__:
     )
 
     __doc__ = __doc__.format(
+        contents=collect_submodules(),
         toc=compile_toc(toc),
     )

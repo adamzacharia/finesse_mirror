@@ -429,10 +429,10 @@ class Cavity(ModelElement):
                 else: # transmission
                     cav_power *= to_comp.T
             elif isinstance(to_comp, Beamsplitter):
-                if ((from_node.name == 'n1i' and to_node.name == 'n2o') or
-                    (from_node.name == 'n2i' and to_node.name == 'n1o') or
-                    (from_node.name == 'n3i' and to_node.name == 'n4o') or
-                    (from_node.name == 'n4i' and to_node.name == 'n3o')): # reflection
+                if ((from_node.port == 1 and to_node.port == 2) or
+                    (from_node.port == 2 and to_node.port == 1) or
+                    (from_node.port == 3 and to_node.port == 4) or
+                    (from_node.port == 4 and to_node.port == 3)): # reflection
                     cav_power *= to_comp.R
                 else: # transmission
                     cav_power *= to_comp.T
@@ -511,29 +511,25 @@ class Cavity(ModelElement):
         round_trip_Mabcd_x = self.ABCDx
         round_trip_Mabcd_y = self.ABCDy
 
-        _C_x = round_trip_Mabcd_x[1, 0]
-        _D_minus_A_x = round_trip_Mabcd_x[1, 1] - round_trip_Mabcd_x[0, 0]
-        _minus_B_x = -round_trip_Mabcd_x[0, 1]
+        matrices = [round_trip_Mabcd_x, round_trip_Mabcd_y]
 
-        _C_y = round_trip_Mabcd_y[1, 0]
-        _D_minus_A_y = round_trip_Mabcd_y[1, 1] - round_trip_Mabcd_y[0, 0]
-        _minus_B_y = -round_trip_Mabcd_y[0, 1]
+        for i, rt in enumerate(matrices):
+            _C = rt[1, 0]
+            _D_minus_A = rt[1, 1] - rt[0, 0]
+            _minus_B = -rt[0, 1]
 
-        _sqrt_term_x = cmath.sqrt(_D_minus_A_x * _D_minus_A_x - 4 * _C_x * _minus_B_x)
-        upper_x = 0.5*(_D_minus_A_x + _sqrt_term_x)/_C_x
-        lower_x = 0.5*(_D_minus_A_x - _sqrt_term_x)/_C_x
+            _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
+            upper = 0.5*(_D_minus_A + _sqrt_term)/_C
+            lower = 0.5*(_D_minus_A - _sqrt_term)/_C
 
-        _sqrt_term_y = cmath.sqrt(_D_minus_A_y * _D_minus_A_y - 4 * _C_y * _minus_B_y)
-        upper_y = 0.5*(_D_minus_A_y + _sqrt_term_y)/_C_y
-        lower_y = 0.5*(_D_minus_A_y - _sqrt_term_y)/_C_y
-
-        self.__eigenmode_x = None
-        if np.imag(upper_x) > 0: self.__eigenmode_x = upper_x
-        elif np.imag(lower_x) > 0: self.__eigenmode_x = lower_x
-
-        self.__eigenmode_y = None
-        if np.imag(upper_y) > 0.0: self.__eigenmode_y = upper_y
-        elif np.imag(lower_y) > 0.0: self.__eigenmode_y = lower_y
+            if not i:
+                self.__eigenmode_x = None
+                if np.imag(upper) > 0.0: self.__eigenmode_x = upper
+                elif np.imag(lower) > 0.0: self.__eigenmode_x = lower
+            else:
+                self.__eigenmode_y = None
+                if np.imag(upper) > 0.0: self.__eigenmode_y = upper
+                elif np.imag(lower) > 0.0: self.__eigenmode_y = lower
 
     def _update_stability(self):
         rt_ABCD_x = self.ABCDx

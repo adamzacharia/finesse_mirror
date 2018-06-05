@@ -4,7 +4,7 @@ from finesse.components import Laser, Mirror, Beamsplitter
 def main():
     ifo = Model()
     lsr = Laser('lsr')
-    bsp = Beamsplitter('bsp')
+    bsp = Beamsplitter('bsp', Rc=-3.0)
     itm = Mirror('itm', Rc=-2.5)
     etm = Mirror('etm', Rc=2.5)
     ifo.add(lsr)

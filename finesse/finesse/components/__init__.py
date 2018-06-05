@@ -6,6 +6,15 @@ node connections.
 These include not only optical components such as mirrors and lasers but also electrical
 and mechanical component types found in physical interferometers.
 
+Listed below are all the sub-modules of the ``components`` module with
+a brief description of the contents of each.
+
+.. autosummary::
+    :toctree: components/
+    {contents}
+
+--------
+
 The tables below list the available classes and functions exposed by the ``components``
 sub-module of the Finesse package.
 
@@ -24,10 +33,19 @@ from .nothing import Nothing
 from .cavity import Cavity
 
 if __doc__:
-    def compile_toc(entries, section_marker='-'):
+    def collect_submodules():
+        import os
+        import finesse
+        #autodocs = '.. autosummary::\n\n\t:toctree: components/'
+        autodocs = ''
+        for file in os.listdir(finesse.__file__.replace('__init__.py', 'components/')):
+            if file.endswith('.py') and file != '__init__.py':
+                autodocs += '\n\tfinesse.components.{}'.format(file.split('.')[0])
+        return autodocs
+
+    def compile_toc(entries):
         toc = ''
         for section, objs in entries:
-            #toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
             toc += '\n\n.. rubric:: {}\n\n'.format(section)
             toc += '.. autosummary::\n\n'
             for obj in objs:
@@ -62,5 +80,6 @@ if __doc__:
     )
 
     __doc__ = __doc__.format(
+        contents=collect_submodules(),
         toc=compile_toc(toc)
     )
