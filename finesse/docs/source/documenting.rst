@@ -5,7 +5,7 @@ Contributing to the Documentation
 
 Here we will describe the procedure through which to contribute to these Finesse
 documentation pages and guidelines for conventions and styles to use. The documentation
-is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text 
+is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text
 <http://docutils.sourceforge.net/rst.html>`_ (reST) for formatting and markdown support.
 
 Structure of the Project
@@ -16,7 +16,7 @@ The directory structure of the project is shown in the figure below. Each direct
 The sub-directories of the documentation each contain an ``index.rst`` file which links the
 relevant pages to that section of the documentation.
 
-.. figure:: ../../resources/dir_structure.png
+.. figure:: ../resources/dir_structure.png
     :align: center
 
 In order to expand a section of the documentation with another page, you must link your new
@@ -38,7 +38,6 @@ file for the :ref:`An Introduction to Finesse <intro>` section of the documentat
         installation
         key_concepts
         simple_example
-        documenting
 
 The starting line (`.. _intro:`) defines a cross-reference label for the file so that
 other reST files within the documentation can link to the introduction index page using
@@ -67,8 +66,8 @@ to document the classes contained within this sub-module as well as their member
 
 Comments and Todo items
 -----------------------
-The :rst:`.. todo::` directive will add a highlighted todo item in the manual, these should be used 
-only as placeholders for larger sections, such as  :rst:`.. todo:: This section is missing` for a missing 
+The :rst:`.. todo::` directive will add a highlighted todo item in the manual, these should be used
+only as placeholders for larger sections, such as  :rst:`.. todo:: This section is missing` for a missing
 section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
 :rst:`.. Todo: fix this later`.
 

@@ -1,6 +1,6 @@
 .. _getting_started:
 
-Getting Started 
+Getting Started
 ===============
 
 This section contains information regarding the key concepts of Finesse and
@@ -13,6 +13,4 @@ configuration you are considering.
     installation
     key_concepts
     simple_example
-    documenting
     changes
-    

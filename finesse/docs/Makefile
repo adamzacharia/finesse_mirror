@@ -5,7 +5,6 @@
 SPHINXOPTS    = -n
 PAPER         =
 SPHINXBUILD   = sphinx-build
-APIDOC 		  = sphinx-apidoc
 SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
@@ -24,9 +23,6 @@ help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
 .PHONY: help Makefile
-
-apidoc:
-	@$(APIDOC) -M $(PKGDIR) -o $(SOURCEDIR)
 
 clean:
 	-rm -rf $(BUILDDIR)/* ./html
@@ -56,3 +52,10 @@ latex: sourcecode autogendoc
 latexpdf: sourcecode autogendoc
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
+
+man: sourcecode autogendoc
+	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	@echo
+	@echo "Build finished. The manual pages are in $(BUILDDIR)/man"
+
+# TODO: add more targets for different doc formats
