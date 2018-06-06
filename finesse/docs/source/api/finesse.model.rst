@@ -4,13 +4,15 @@
 
 .. automodule:: finesse.model
 
-Overview
-========
+Classes
+=======
 .. currentmodule:: finesse.model
-.. autoclass:: Model
 
-Properties
-==========
+.. autoclass:: Model
+.. autoclass:: Simulation
+
+``Model`` Properties
+====================
 
 .. autosummary::
     :toctree: generated/
@@ -21,8 +23,8 @@ Properties
     Model.network
     Model.Nhoms
 
-Methods
-=======
+``Model`` Methods
+=================
 
 Adding and removing objects
 ---------------------------
@@ -70,3 +72,34 @@ Creating sub-models
     :toctree: generated/
 
     Model.sub_model
+
+``Simulation`` Properties
+=========================
+
+.. autosummary::
+    :toctree: generated/
+
+    Simulation.M
+    Simulation.num_equations
+
+
+``Simulation`` Methods
+======================
+
+Indices
+-------
+
+.. autosummary::
+    :toctree: generated/
+
+    Simulation.findex
+    Simulation.field
+    Simulation.nindex
+
+Executing
+---------
+
+.. autosummary::
+    :toctree: generated/
+
+    Simulation.run

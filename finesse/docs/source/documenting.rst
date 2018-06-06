@@ -38,6 +38,7 @@ file for the :ref:`An Introduction to Finesse <intro>` section of the documentat
         installation
         key_concepts
         simple_example
+        changes
 
 The starting line (`.. _intro:`) defines a cross-reference label for the file so that
 other reST files within the documentation can link to the introduction index page using
@@ -66,10 +67,10 @@ to document the classes contained within this sub-module as well as their member
 
 Comments and Todo items
 -----------------------
-The :rst:`.. todo::` directive will add a highlighted todo item in the manual, these should be used
-only as placeholders for larger sections, such as  :rst:`.. todo:: This section is missing` for a missing
+The `.. todo::` directive will add a highlighted todo item in the manual, these should be used
+only as placeholders for larger sections, such as  `.. todo:: This section is missing` for a missing
 section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
-:rst:`.. Todo: fix this later`.
+`.. Todo: fix this later`.
 
 .. Todo test
 
@@ -81,6 +82,26 @@ To produce well formatted API documentation for Finesse, all module, class and f
 will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow
 the link for the style guide). If you installed Python through Anaconda then you should already
 have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to retrieve it.
+
+.. note::
+
+    There is currently no directly supported method for documenting properties in numpydoc, instead
+    you should use the Sphinx formatting syntax in the docstrings for a class property. This involves
+    using docstrings only for the "getter" and passing the tags `:getter:` and `:setter` to document
+    both. An example is shown below for the tuning (:math:`\phi`) property of the class :class:`.Surface`::
+
+        @property
+        def phi(self):
+            """The microscopic tuning of the surface.
+
+            :getter: Returns the surface tuning.
+            :setter: Sets the surface tuning.
+            """
+            return self._phi
+
+        @phi.setter
+        def phi(self, value):
+            self._phi = value
 
 Building the Documentation
 --------------------------
