@@ -19,16 +19,6 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Node.attached_space
     Node.component
     Node.is_input
-
-``Node`` Methods
-================
-
-Associated spaces
------------------
-
-.. autosummary::
-    :toctree: generated/
-
-    Node.attached_space

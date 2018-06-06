@@ -118,7 +118,7 @@ class Mirror(Surface):
             Rc = -Rc
 
         if from_node.port == to_node.port: # reflection
-            nr = from_node.attached_space().nr
+            nr = from_node.attached_space.nr
 
             return np.matrix(
                 [
@@ -127,8 +127,8 @@ class Mirror(Surface):
                 ]
             )
         # transmission
-        fn_space = from_node.attached_space()
-        tn_space = to_node.attached_space()
+        fn_space = from_node.attached_space
+        tn_space = to_node.attached_space
 
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr

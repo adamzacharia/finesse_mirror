@@ -444,44 +444,26 @@ class Surface(Connector):
     def R(self):
         """The reflectivity of the surface.
 
-        Returns
-        -------
-        float
-            The surface reflectivity.
+        :getter: Returns the surface reflectivity.
+        :setter: Sets the surface transmissivity.
         """
         return self._r * self._r
 
     @R.setter
     def R(self, value):
-        """Sets the reflectivity of the surface.
-
-        Parameters
-        ----------
-        value : float
-            The reflectivity to set.
-        """
         self._r = np.sqrt(value)
 
     @property
     def T(self):
         """The transmissivity of the surface.
 
-        Returns
-        -------
-        float
-            The surface transmissivity.
+        :getter: Returns the surface transmissivity.
+        :setter: Sets the surface transmissivity.
         """
         return self._t * self._t
 
     @T.setter
     def T(self, value):
-        """Sets the transmissivity of the surface.
-
-        Parameters
-        ----------
-        value : float
-            The transmissivity to set.
-        """
         self._t = np.sqrt(value)
         self._it = 1j * self._t
 
@@ -489,50 +471,25 @@ class Surface(Connector):
     def phi(self):
         """The microscopic tuning of the surface.
 
-        Returns
-        -------
-        float
-            The surface tuning.
+        :getter: Returns the surface tuning.
+        :setter: Sets the surface tuning.
         """
         return self._phi
 
     @phi.setter
     def phi(self, value):
-        """Sets the microscopic tuning of the surface.
-
-        Parameters
-        ----------
-        value : float
-            The tuning to set.
-        """
         self._phi = value
 
     @property
     def Rc(self):
         """The radius of curvature of the mirror in metres. If the
-        mirror is astigmatic it returns both curvatures.
+        mirror is astigmatic this is a tuple of the tangential and
+        sagittal radii of curvature.
 
-        Returns
-        -------
-        float or tuple
-            If the tangential and sagittal plane curvature are equal
-            then the singular radius of curvature value is returned,
-            otherwise a tuple of the (tangential, sagittal) radii of
-            curvature is returned.
-        """
-        if self._Rcx == self._Rcy:
-            return self._Rcx
-        return (self._Rcx, self._Rcy)
+        :getter: Returns the radius of curvature of the mirror in metres (a
+                 tuple of values if the mirror is astigmatic).
 
-    @Rc.setter
-    def Rc(self, value):
-        """Sets the radius of curvature of the mirror. If a two-tuple
-        is passed then it sets the radii of curvature for each direction.
-
-        Parameters
-        ----------
-        value : float
-            The radius (or radii) of curvature to set.
+        :setter: Sets the radius of curvature.
 
         Examples
         --------
@@ -547,6 +504,12 @@ class Surface(Connector):
 
         >>> obj.Rc = (2.5, 2.7)
         """
+        if self._Rcx == self._Rcy:
+            return self._Rcx
+        return (self._Rcx, self._Rcy)
+
+    @Rc.setter
+    def Rc(self, value):
         if hasattr(value, "__getitem__"):
             self._Rcx = value[0]
             self._Rcy = value[1]

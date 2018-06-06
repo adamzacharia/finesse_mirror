@@ -31,6 +31,6 @@
     :maxdepth: 1
     :name: sec-back
 
-    backmatter/contributers   
+    backmatter/contributors
     backmatter/todo
     zbiblio/index

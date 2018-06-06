@@ -398,7 +398,7 @@ class Model(object):
 
         The `network` stores :class:`.Node` instances as nodes and
         :class:`.Space` instances as edges, where the former has
-        access to its associated component via :func:`.Node.component`.
+        access to its associated component via :attr:`.Node.component`.
 
         Returns
         -------
@@ -891,7 +891,7 @@ class Model(object):
             if from_node.is_input and not to_node.is_input:
                 return [
                     (from_node, comp),
-                    (to_node, to_node.attached_space())
+                    (to_node, to_node.attached_space)
                 ]
             else:
                 return []
@@ -914,7 +914,7 @@ class Model(object):
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
-                attached_space = node.attached_space()
+                attached_space = node.attached_space
                 if attached_space is None:
                     nodes_comps_spaces.append((node, trace_end))
                 else:
@@ -1008,8 +1008,8 @@ class Model(object):
                 Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
                 Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
 
-                curr_space = from_node.attached_space()
-                next_space = to_node.attached_space()
+                curr_space = from_node.attached_space
+                next_space = to_node.attached_space
                 curr_nr = 1.0 if curr_space is None else curr_space.nr
                 next_nr = 1.0 if next_space is None else next_space.nr
 
@@ -1084,7 +1084,7 @@ class Model(object):
         """
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
-        # the node is the input to the component as component can be a Space
+        # the node is the input to the component and component can be a Space
         nodes_comps_spaces = self._nodes_comps_spaces_between(from_node, to_node)
         final_component = nodes_comps_spaces[-1][1]
 
@@ -1114,8 +1114,8 @@ class Model(object):
             from_node_nr = 1.0
             to_node_nr = 1.0
             if not isinstance(comp, Space):
-                fn_space = fn.attached_space()
-                tn_space = tn.attached_space()
+                fn_space = fn.attached_space
+                tn_space = tn.attached_space
                 if fn_space is not None: from_node_nr = fn_space.nr
                 if tn_space is not None: to_node_nr = tn_space.nr
             else:

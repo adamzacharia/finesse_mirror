@@ -29,7 +29,7 @@ class Nodes(Freezable):
 
     def __len__(self):
         return len(self.__nodes)
-        
+
     def __iter__(self):
         return iter(self.__nodes.values())
 
@@ -47,13 +47,16 @@ class Node(object):
     at the nodes' position within the interferometer.
     """
     def __init__(self, component, port, is_input):
-        """
+        """Constructs a new instance of `Node` with the specified properties.
+
         Parameters
         ----------
         component : Sub-class of :class:`finesse.components.general.Connector`
             The component that this node belongs to
+
         name : str
             Name of this node
+
         is_input : bool
             True if the field at this node is going into the component
         """
@@ -86,15 +89,19 @@ class Node(object):
 
     @property
     def is_input(self):
-        """
-        True if the field at this node goes into self.component.
+        """Flag indicating whether this node is an input to
+        the associated component.
+
+        :getter: Returns `True` if the field at this node
+                 goes into `self.component` (read-only).
         """
         return self.__is_input
 
     @property
     def component(self):
-        """
-        Returns component this node belongs to
+        """The component which has ownership of this node.
+
+        :getter: Returns the component that this node belongs to (read-only).
         """
         return self.__component()
 
@@ -104,13 +111,16 @@ class Node(object):
             return None
         if self.qx.q == self.qy.q:
             return self.qx
-        else:
-            return (self.qx, self.qy)
+        return (self.qx, self.qy)
 
     @q.setter
     def q(self, value):
-        self.qx = value
-        self.qy = value
+        if hasattr(value, '__getitem__'):
+            self.qx = value[0]
+            self.qy = value[1]
+        else:
+            self.qx = value
+            self.qy = value
 
     @property
     def qx(self): return self.__qx
@@ -122,15 +132,13 @@ class Node(object):
     @qy.setter
     def qy(self, value): self.__qy = value
 
-    # TODO: make this a property?
+    @property
     def attached_space(self):
-        """Obtains a reference to the :class:`.Space`
+        """A reference to the :class:`.Space`
         object attached to this node.
 
-        Returns
-        -------
-        space : :class:`.Space`
-            A reference to the Space object attached to this node.
+        :getter: Returns a reference to the :class:`.Space`
+                 object attached to the node (read-only).
         """
         if self.__is_input:
             edges = self._model.network.in_edges(self)

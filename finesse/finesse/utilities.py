@@ -58,7 +58,7 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
         The ABCD matrix with which to transform `q1`.
 
     q1 : :class:`.BeamParam`
-        The input beam parameter.
+        The input beam parameter (or tuple of).
 
     nr1 : float
         Index of refraction of source medium.
@@ -73,6 +73,22 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
         of `q1` with `Mabcd`.
     """
     from finesse import BeamParam
+    if hasattr(q1, '__getitem__'):
+        q1x = complex(q1[0])
+        q1y = complex(q1[1])
+
+        bpx = BeamParam(
+            nr=nr2,
+            q=nr2 * (Mabcd[0, 0] * q1x/float(nr1) + Mabcd[0, 1])\
+              / (Mabcd[1, 0] * q1x/float(nr1) + Mabcd[1, 1])
+        )
+        bpy = BeamParam(
+            nr=nr2,
+            q=nr2 * (Mabcd[0, 0] * q1y/float(nr1) + Mabcd[0, 1])\
+              / (Mabcd[1, 0] * q1y/float(nr1) + Mabcd[1, 1])
+        )
+        return bpx, bpy
+
     q1 = complex(q1)
     return BeamParam(
         nr=nr2,

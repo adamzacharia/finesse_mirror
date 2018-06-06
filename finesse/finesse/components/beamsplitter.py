@@ -164,8 +164,8 @@ class Beamsplitter(Surface):
         """
         self._ABCD_prechecks(from_node, to_node)
 
-        fn_space = from_node.attached_space()
-        tn_space = to_node.attached_space()
+        fn_space = from_node.attached_space
+        tn_space = to_node.attached_space
 
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
