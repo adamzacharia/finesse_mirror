@@ -15,9 +15,9 @@ def compare_plot(zs, ws_f, gs_f, ws_p, gs_p):
     axes[1, 0].plot(zs, gs_p, linestyle='--', color='b',
                     label=r'Pykat trace')
 
-    axes[0, 1].plot(zs, (ws_p - ws_f)/ws_p)
+    axes[0, 1].plot(zs, (ws_f - ws_p)/ws_p)
     axes[0, 1].set_ylabel('beamsize relative error')
-    axes[1, 1].plot(zs, (gs_p - gs_f)/gs_p)
+    axes[1, 1].plot(zs, (gs_f - gs_p)/gs_p)
     axes[1, 1].set_ylabel('gouy phase relative error')
 
     axes[0, 0].legend()
@@ -37,7 +37,7 @@ def finesse_fabry_perot():
     ifo.add([lsr, itm, etm])
     ifo.connect(lsr, 1, itm, 1, L=0.2)
     ifo.connect(itm, 2, etm, 1, L=1.0)
-    return ifo, [lsr, itm, etm]
+    return ifo
 
 def pykat_fabry_perot():
     base = pykat.finesse.kat()
@@ -70,7 +70,7 @@ def finesse_michelson():
     ifo.connect(bsp, 3, itmx, 1, L=0.4)
     ifo.connect(itmy, 2, etmy, 1, L=1.0)
     ifo.connect(itmx, 2, etmx, 1, L=1.0)
-    return ifo, comps
+    return ifo
 
 def pykat_michelson():
     base = pykat.finesse.kat()
@@ -101,16 +101,16 @@ def pykat_michelson():
 def finesse_triangular():
     ifo = Model()
     lsr = Laser('lsr')
-    input_coupler = Beamsplitter('ic1')
-    output_coupler = Beamsplitter('oc1')
-    high_reflector = Beamsplitter('hr1', alpha=45.0, Rc=-4.0)
+    input_coupler = Beamsplitter('ic')
+    output_coupler = Beamsplitter('oc')
+    high_reflector = Beamsplitter('hr', alpha=45.0, Rc=-4.0)
     comps = [lsr, input_coupler, output_coupler, high_reflector]
     ifo.add(comps)
     ifo.connect(lsr, 1, input_coupler, 1, L=0.2)
     ifo.connect(input_coupler, 3, output_coupler, 3, L=1.0)
     ifo.connect(output_coupler, 4, high_reflector, 2, L=1.0)
     ifo.connect(high_reflector, 1, input_coupler, 4, L=1.0)
-    return ifo, comps
+    return ifo
 
 def pykat_triangular():
     base = pykat.finesse.kat()
@@ -135,13 +135,13 @@ def pykat_triangular():
 
 def fabry_perot_test():
     ### finesse 3
-    fp_finesse, comps = finesse_fabry_perot()
+    fp_finesse = finesse_fabry_perot()
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace = fp_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=comps[0].nodes.n1o,
-        to_node=comps[2].nodes.n1i
-    )
+        from_node=fp_finesse.lsr.nodes.n1o,
+        to_node=fp_finesse.etm.nodes.n1i
+    )[0]
     zs, ws, gs = trace.plot(show=False)
     ### pykat
     fp_pykat = pykat_fabry_perot()
@@ -153,37 +153,37 @@ def fabry_perot_test():
 
 def triangular():
     ### finesse 3
-    t_finesse, comps = finesse_triangular()
+    t_finesse = finesse_triangular()
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace = t_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=comps[0].nodes.n1o,
-        to_node=comps[1].nodes.n4i
-    )
+        from_node=t_finesse.lsr.nodes.n1o,
+        to_node=t_finesse.ic.nodes.n4i
+    )[0]
     zs, ws, gs = trace.plot(show=False, filename='triangular.png')
     ### pykat
     t_pykat = pykat_triangular()
     q_in_ = gb.BeamParam(w0=5e-4, z=-1.0)
-    #zs_, ws_, gs_ = t_pykat.beamTrace(q_in_, 'n0', 'nic4').plot()
+    zs_, ws_, gs_ = t_pykat.beamTrace(q_in_, 'n0', 'nic4').plot()
     ### compare
-    fig = compare_plot(zs, ws, gs, ws, gs)[0]
+    fig = compare_plot(zs, ws, gs, ws_, gs_)[0]
     fig.savefig('pykat_finesse_tri_test.png')
 
 def michelson_test():
     ### finesse 3
-    m_finesse, comps = finesse_michelson()
+    m_finesse = finesse_michelson()
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace_lsr_to_etmx = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=comps[0].nodes.n1o,
-        to_node=comps[3].nodes.n1i
-    )
+        from_node=m_finesse.lsr.nodes.n1o,
+        to_node=m_finesse.etmx.nodes.n1i
+    )[0]
     zsx, wsx, gsx = trace_lsr_to_etmx.plot(show=False)
     trace_lsr_to_etmy = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=comps[0].nodes.n1o,
-        to_node=comps[5].nodes.n1i
-    )
+        from_node=m_finesse.lsr.nodes.n1o,
+        to_node=m_finesse.etmy.nodes.n1i
+    )[0]
     zsy, wsy, gsy = trace_lsr_to_etmy.plot(show=False)
     ### pykat
     m_pykat = pykat_michelson()

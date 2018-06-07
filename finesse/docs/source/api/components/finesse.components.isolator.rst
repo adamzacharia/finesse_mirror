@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.isolator
 .. autoclass:: Isolator
+    :show-inheritance:
 
 Properties
 ==========

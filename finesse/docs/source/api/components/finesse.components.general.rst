@@ -11,8 +11,11 @@ Classes
 =======
 
 .. autoclass:: Connector
+    :show-inheritance:
 .. autoclass:: FrequencyGenerator
+    :show-inheritance:
 .. autoclass:: Surface
+    :show-inheritance:
 
 ``Connector`` Properties
 ========================

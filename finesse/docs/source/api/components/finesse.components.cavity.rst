@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.cavity
 .. autoclass:: Cavity
+    :show-inheritance:
 
 Properties
 ==========

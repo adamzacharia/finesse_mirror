@@ -11,7 +11,9 @@ Classes
 =======
 
 .. autoclass:: Node
+    :show-inheritance:
 .. autoclass:: Nodes
+    :show-inheritance:
 
 ``Node`` Properties
 ===================

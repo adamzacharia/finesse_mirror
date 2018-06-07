@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.detectors.general
 .. autoclass:: Detector
+    :show-inheritance:
 
 Methods
 =======

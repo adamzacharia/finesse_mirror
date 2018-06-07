@@ -17,11 +17,14 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Model.components
+    Model.detectors
     Model.frequencies
     Model.homs
     Model.is_built
     Model.network
     Model.Nhoms
+    Model.spaces
 
 ``Model`` Methods
 =================
@@ -41,6 +44,7 @@ Connecting components
 .. autosummary::
     :toctree: generated/
 
+    Model.chain
     Model.connect
 
 Building and updating
@@ -52,6 +56,15 @@ Building and updating
     Model.is_built
     Model.build
     Model.update_frequencies
+
+Finding paths
+-------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.nodes_comps_between
+    Model.nodes_comps_spaces_between
 
 Tracing beams
 -------------

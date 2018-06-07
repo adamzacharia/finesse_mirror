@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.beamsplitter
 .. autoclass:: Beamsplitter
+    :show-inheritance:
 
 Properties
 ==========

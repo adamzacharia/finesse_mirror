@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.modulator
 .. autoclass:: Modulator
+    :show-inheritance:
 
 Properties
 ==========

@@ -394,65 +394,66 @@ class Model(object):
 
     @property
     def network(self):
-        """Retrieves the directed graph object containing
-        the optical configuration.
+        """The directed graph object containing the optical
+        configuration as a :class:`networkx.DiGraph` instance.
 
         The `network` stores :class:`.Node` instances as nodes and
         :class:`.Space` instances as edges, where the former has
         access to its associated component via :attr:`.Node.component`.
 
-        Returns
-        -------
-        G : :class:`networkx.DiGraph`
-            The directed graph object containing the configuration.
+        :getter: Returns the directed graph object containing the configuration
+                 (read-only).
         """
         return self.__network
 
     @property
     def homs(self):
-        """Returns a list of the Higher-Order Modes [HOMs] included
-        in the model.
+        """A list of higher-order modes (HOMs) included in the model.
 
-        Returns
-        -------
-        list
-            List of all HOMs included.
+        :getter: Returns a list of the HOMs in the model (read-only).
         """
         return self.__homs
 
     @property
     def Nhoms(self):
-        """Obtains the number of HOMs included in the model.
+        """Number of higher-order modes (HOMs) included in the model.
 
-        Returns
-        -------
-        int
-            Number of HOMs.
+        :getter: Returns the number of HOMs in the model (read-only).
         """
         return len(self.__homs)
 
     @property
     def frequencies(self):
-        """Returns an :class:`collections.OrderedDict` containing
-        the frequencies stored in the model.
+        """The frequencies stored in the model as a :class:`collections.OrderedDict`
+        instance.
 
-        Returns
-        -------
-        freqs : :class:`collections.OrderedDict`
-            Ordered dictionary of frequencies in the model.
+        :getter: Returns an ordered dictionary of the model frequencies (read-only).
         """
         return self.__frequencies
 
     @property
     def spaces(self):
+        """The spaces stored in the model as a :class:`collections.OrderedDict`
+        instance.
+
+        :getter: Returns an ordered dictionary of the spaces in the model (read-only).
+        """
         return self.__spaces
 
     @property
     def components(self):
+        """The components stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the components in the model (read-only).
+        """
         return tuple(self.__components.keys())
 
     @property
     def detectors(self):
+        """The detectors stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the detectors in the model (read-only).
+        """
         return tuple(self.__detectors.keys())
 
     @property
@@ -501,6 +502,10 @@ class Model(object):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
 
+        When the object is added, an attribute defined by `obj.name` is set within
+        the model allowing access to the object just added via `model.obj_name` where
+        `obj_name = obj.name`.
+
         Parameters
         ----------
         obj : Sub-class of :class:`.ModelElement` (or sequence of)
@@ -538,6 +543,11 @@ class Model(object):
                 raise Exception("Space name {} already added".format(obj.name))
 
             setattr(self.__spaces, obj.name, obj)
+
+            # TODO: we could add setattr(self, obj.name, obj)
+            # here too so that user can access a space instance
+            # via the name they gave it in Model.connect
+
             self.__spaces._freeze()
 
         elif isinstance(obj, Detector):
@@ -707,7 +717,7 @@ class Model(object):
 
     def chain(self, *args):
         """
-        Utilitiy function for connecting multiple connectable objects in
+        Utility function for connecting multiple connectable objects in
         a sequential list together. Between each item the connection details
         can be specfied. This function also adds the elements to the model.
 
@@ -715,21 +725,19 @@ class Model(object):
 
         Examples
         --------
-        Make a quick
-        ```
-        ifo.chain(Laser('l1'),
-                  Mirror('m1'),
-                  1,
-                  Mirror('m2'))
-        ```
-        Or more specific about connection parameters
-        ```
-        ifo.chain(Laser('l1'),
-                  Mirror('AR'),
-                  {'L':1e-2, 'nr':1.45},
-                  Mirror('HR'))
-        ```
+        Make a quick linear, two-mirror cavity::
 
+            ifo.chain(Laser('l1'),
+                      Mirror('m1'),
+                      1,
+                      Mirror('m2'))
+
+        Or be more specific about connection parameters::
+
+            ifo.chain(Laser('l1'),
+                      Mirror('AR'),
+                      {'L' : 1e-2, 'nr' : 1.45},
+                      Mirror('HR'))
         """
         import numbers
 
@@ -877,13 +885,35 @@ class Model(object):
 
         return SC, SS
 
-    def _node_exists_check(self, node):
+    def __node_exists_check(self, node):
         if not self.__network.has_node(node):
             raise NodeException("Node {} is not in the model".format(node), node)
 
-    def _nodes_comps_between(self, from_node, to_node):
-        self._node_exists_check(from_node)
-        self._node_exists_check(to_node)
+    def nodes_comps_between(self, from_node, to_node):
+        """Retrieves an ordered list of the path trace between the
+        specified nodes, excluding any spaces.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        Returns
+        -------
+        out : list
+            A list of the nodes and components between `from_node` and `to_node`
+            in order.
+
+        Raises
+        ------
+        e : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
+        """
+        self.__node_exists_check(from_node)
+        self.__node_exists_check(to_node)
 
         if from_node.component == to_node.component:
             comp = from_node.component
@@ -902,10 +932,36 @@ class Model(object):
             for node in path
         ]
 
-    def _nodes_comps_spaces_between(self, from_node, to_node):
+    def nodes_comps_spaces_between(self, from_node, to_node):
+        """Retrieves an ordered list of the path trace betwwen the
+        specified nodes, including any spaces.
+
+        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
+        instance of :class:`.Connector` (including :class:`.Space`) and `node` is an input
+        to `to_comp`.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        Returns
+        -------
+        out : list
+            A list of the nodes and components (including spaces) between `from_node`
+            and `to_node` in order.
+
+        Raises
+        ------
+        e : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
+        """
         from .components import Nothing
 
-        nc_between = self._nodes_comps_between(from_node, to_node)
+        nc_between = self.nodes_comps_between(from_node, to_node)
         nodes_comps_spaces = []
 
         trace_end = Nothing('end')
@@ -940,7 +996,7 @@ class Model(object):
             The overall ABCD matrix between the two given nodes.
         """
         from functools import reduce
-        nc_between = self._nodes_comps_between(from_node, to_node)
+        nc_between = self.nodes_comps_between(from_node, to_node)
         size = len(nc_between)
         matrices = np.empty(size, dtype=np.ndarray)
         # iterate over nodes and comps applying ABCD computation to each
@@ -974,8 +1030,8 @@ class Model(object):
         G : :class:`networkx.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
-        self._node_exists_check(from_node)
-        self._node_exists_check(to_node)
+        self.__node_exists_check(from_node)
+        self.__node_exists_check(to_node)
 
         nodes_between_set = {
             node
@@ -995,7 +1051,7 @@ class Model(object):
         for nxt in successors_list:
             if nxt.q is not None: continue
 
-            stage = self._nodes_comps_spaces_between(current, nxt)
+            stage = self.nodes_comps_spaces_between(current, nxt)
             print("\tstage = {}".format(stage))
 
             from_node = stage[0][0]
@@ -1050,7 +1106,7 @@ class Model(object):
                                     "have defined q values.")
                 self.__trace(node)
 
-    def beam_trace_path(self, q_in, from_node, to_node, direction='x'):
+    def beam_trace_path(self, q_in, from_node, to_node, direction=None):
         """Finds the nodes and components along the path `from_node`
         to `to_node` and traces a beam through them.
 
@@ -1069,19 +1125,33 @@ class Model(object):
         to_node : :class:`.Node`
             Node to trace to.
 
-        direction : str
-            Direction of ABCD matrix computation.
+        direction : str, optional
+            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
+            to `None` which performs a beam trace path for both directions 'x' and 'y'.
 
         Returns
         -------
-        trace : :class:`.BeamTrace`
+        trace : :class:`.BeamTrace` (or two-element tuple of)
             An object containing the data of the beam traced along
-            the given path.
+            the given path. If `direction = None` then a two-element
+            tuple of :class:`.BeamTrace` instances is returned, the
+            first element containing the 'x' direction trace and the
+            second element containing the 'y' direction trace.
+
+        Raises
+        ------
+        e : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
         """
+        if direction is None:
+            trace_x = self.beam_trace_path(q_in, from_node, to_node, direction='x')
+            trace_y = self.beam_trace_path(q_in, from_node, to_node, direction='y')
+            return trace_x, trace_y
+
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
         # the node is the input to the component and component can be a Space
-        nodes_comps_spaces = self._nodes_comps_spaces_between(from_node, to_node)
+        nodes_comps_spaces = self.nodes_comps_spaces_between(from_node, to_node)
         final_component = nodes_comps_spaces[-1][1]
 
         qs = [q_in]

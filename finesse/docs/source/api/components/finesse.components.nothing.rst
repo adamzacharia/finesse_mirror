@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.nothing
 .. autoclass:: Nothing
+    :show-inheritance:
 
 Methods
 =======

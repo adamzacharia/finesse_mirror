@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.mirror
 .. autoclass:: Mirror
+    :show-inheritance:
 
 Properties
 ==========

@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.detectors.amplitude_detector
 .. autoclass:: AmplitudeDetector
+    :show-inheritance:
 
 Properties
 ==========

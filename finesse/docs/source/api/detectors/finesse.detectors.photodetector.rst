@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.detectors.photodetector
 .. autoclass:: Photodetector
+    :show-inheritance:
 
 Methods
 =======

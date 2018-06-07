@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.laser
 .. autoclass:: Laser
+    :show-inheritance:
 
 Properties
 ==========

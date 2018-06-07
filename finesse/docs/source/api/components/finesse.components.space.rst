@@ -10,6 +10,7 @@ Overview
 ========
 .. currentmodule:: finesse.components.space
 .. autoclass:: Space
+    :show-inheritance:
 
 Methods
 =======
