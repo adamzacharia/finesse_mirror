@@ -1,6 +1,3 @@
-# Minimal makefile for Sphinx documentation
-# TODO: refactor
-
 # You can set these variables from the command line.
 SPHINXOPTS    = -n
 PAPER         =
@@ -18,23 +15,17 @@ PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 
-# Put it first so that "make" without argument is like "make help".
+# make sure this is first so "make" = "make help"
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help Makefile
+.PHONY: help clean html latex latexpdf man
 
 clean:
 	-rm -rf $(BUILDDIR)/* ./html
 
 autogendoc: $(PKGDIR) $(SRCDIRS) $(SRCFILES)
 	bash ./autogen.sh
-
-# Catch-all target: route all unknown targets to Sphinx using the new
-# "make mode" option.  $(O) is meant as a shortcut for $(SPHINXOPTS).
-#%: Makefile
-#	$(MAKE) -C ../
-#	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M $@ "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
 sourcecode:
 	$(MAKE) -C ../

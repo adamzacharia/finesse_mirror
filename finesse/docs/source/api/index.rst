@@ -17,6 +17,7 @@ details of the underlying methods used.
     finesse.CMatrix
     finesse.detectors
     finesse.element
+    finesse.exceptions
     finesse.gaussian
     finesse.model
     finesse.utilities

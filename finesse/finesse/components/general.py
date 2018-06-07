@@ -12,6 +12,7 @@ from scipy.special import jn
 from finesse import ModelElement
 from finesse.components.node import Nodes, Node
 from finesse.CMatrix import SubMatrixView
+from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
@@ -345,24 +346,31 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes.values()``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        # TODO: replace Exception with more specifc, suitable error type
         if from_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with component {}".format(
-                from_node, self
-            ))
+            raise NodeException(
+                "Node {} is not associated with component {}".format(from_node, self),
+                from_node
+            )
 
         if to_node not in self.nodes.values():
-            raise Exception("Node {} is not associated with component {}".format(
-                to_node, self
-            ))
+            raise NodeException(
+                "Node {} is not associated with component {}".format(to_node, self),
+                to_node
+            )
 
         if from_node.is_input and to_node.is_input:
-            raise Exception(("Cannot compute ABCD matrix when from_node "
-                             "and to_node are both input nodes."))
+            raise NodeException(
+                "Cannot compute ABCD matrix when from_node"
+                "and to_node are both input nodes.",
+                [from_node, to_node]
+            )
 
         if not from_node.is_input and not to_node.is_input:
-            raise Exception(("Cannot compute ABCD matrix when from_node "
-                             "and to_node are both output nodes."))
+            raise NodeException(
+                "Cannot compute ABCD matrix when from_node"
+                "and to_node are both output nodes.",
+                [from_node, to_node]
+            )
         # TODO: need to either correct Node.attached_space or add check here
         # to prevent case of, e.g., from_node = 2o, to_node = 1i which returns
         # the same as from_node = 2i, to_node = 1o but makes no physical sense
@@ -394,7 +402,7 @@ class Connector(ModelElement):
 
         Raises
         ------
-        Exception
+        err : :class:`.NodeException`
             If either `from_node` or `to_node` are not in ``self.nodes.values()``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """

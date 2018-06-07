@@ -4,10 +4,10 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
-import numpy as np
 import networkx as nx
-import weakref
+import numpy as np
 import warnings
+import weakref
 
 from copy import copy
 from collections import Iterable
@@ -17,9 +17,10 @@ from .beamtrace import BeamTrace
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import Connector, Space, FrequencyGenerator, Cavity
 from .detectors import Detector
+from .element import ModelElement
+from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .utilities import check_name, apply_ABCD, pairwise
-from .element import ModelElement
 
 # Should inherit ModelElement
 @canFreeze
@@ -877,10 +878,9 @@ class Model(object):
         return SC, SS
 
     def _node_exists_check(self, node):
-        # TODO: replace generic Exception with specific type, probably
-        # custom - e.g. NodeException
         if not self.__network.has_node(node):
-            raise Exception("Node {} is not in the model.".format(node))
+            raise NodeException("Node {} is not in the model".format(node), node)
+            #raise Exception("Node {} is not in the model.".format(node))
 
     def _nodes_comps_between(self, from_node, to_node):
         self._node_exists_check(from_node)
@@ -997,31 +997,28 @@ class Model(object):
             if nxt.q is not None: continue
 
             stage = self._nodes_comps_spaces_between(current, nxt)
-            final_stage_comp = stage[-1][1]
             print("\tstage = {}".format(stage))
-            for i, (from_node, to_comp) in enumerate(stage):
-                print("\t\tfrom_node = {}".format(from_node))
-                print("\t\tfrom_node.q = {}".format(from_node.q))
-                if to_comp == final_stage_comp: break
 
-                to_node = stage[i+1][0]
-                Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
-                Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
+            from_node = stage[0][0]
+            to_comp = stage[0][1]
+            to_node = stage[1][0]
+            print("\t\tfrom_node = {}".format(from_node))
+            print("\t\tfrom_node.q = {}".format(from_node.q))
+            Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
+            Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
 
-                curr_space = from_node.attached_space
-                next_space = to_node.attached_space
-                curr_nr = 1.0 if curr_space is None else curr_space.nr
-                next_nr = 1.0 if next_space is None else next_space.nr
+            from_space = from_node.attached_space
+            next_space = to_node.attached_space
+            from_nr = 1.0 if from_space is None else from_space.nr
+            next_nr = 1.0 if next_space is None else next_space.nr
 
-                if np.all(np.equal(Mabcd_x, Mabcd_y)):
-                    to_node.q = apply_ABCD(Mabcd_x, from_node.q, curr_nr, next_nr)
-                else:
-                    to_node.qx = apply_ABCD(Mabcd_x, from_node.q, curr_nr, next_nr)
-                    to_node.qy = apply_ABCD(Mabcd_y, from_node.q, curr_nr, next_nr)
-
-                print("\t\t\tto_node = {}".format(to_node))
-                print("\t\t\tsetting to_node.q = {}".format(to_node.q))
-
+            if np.all(np.equal(Mabcd_x, Mabcd_y)):
+                to_node.q = apply_ABCD(Mabcd_x, from_node.q, from_nr, next_nr)
+            else:
+                to_node.qx = apply_ABCD(Mabcd_x, from_node.qx, from_nr, next_nr)
+                to_node.qy = apply_ABCD(Mabcd_y, from_node.qy, from_nr, next_nr)
+            print("\t\t\tto_node = {}".format(to_node))
+            print("\t\t\tsetting to_node.q = {}".format(to_node.q))
             self.__trace(nxt)
 
     def beam_trace(self, order=None):

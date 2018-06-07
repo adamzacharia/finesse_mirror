@@ -87,7 +87,7 @@ have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`
 
     There is currently no directly supported method for documenting properties in numpydoc, instead
     you should use the Sphinx formatting syntax in the docstrings for a class property. This involves
-    using docstrings only for the "getter" and passing the tags `:getter:` and `:setter` to document
+    using docstrings only for the "getter" and passing the tags `:getter:` and `:setter:` to document
     both. An example is shown below for the tuning (:math:`\phi`) property of the class :class:`.Surface`::
 
         @property
@@ -102,6 +102,8 @@ have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`
         @phi.setter
         def phi(self, value):
             self._phi = value
+
+    The above docstrings result in the :attr:`.Surface.phi` documentation page.
 
 Building the Documentation
 --------------------------
