@@ -1,5 +1,6 @@
 .. _documenting:
 
+=================================
 Contributing to the Documentation
 =================================
 
@@ -9,7 +10,7 @@ is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text
 <http://docutils.sourceforge.net/rst.html>`_ (reST) for formatting and markdown support.
 
 Structure of the Project
-------------------------
+========================
 
 The directory structure of the project is shown in the figure below. Each directory within
 ``finesse/docs/source/`` contains the documentation files which these pages are built from.
@@ -48,7 +49,7 @@ link a new reST file for a different topic within the introduction then you woul
 the name of this file to the toctree directive list.
 
 Auto-documenting the Code
--------------------------
+=========================
 
 Sphinx allows you to keep the detailed documentation pages separate from the actual API
 documentation through the use of auto-documenting directives. An example of this within these
@@ -66,7 +67,7 @@ produce nicely formatted documentation from them. The `:members:` option specifi
 to document the classes contained within this sub-module as well as their member functions.
 
 Comments and Todo items
------------------------
+=======================
 The `.. todo::` directive will add a highlighted todo item in the manual, these should be used
 only as placeholders for larger sections, such as  `.. todo:: This section is missing` for a missing
 section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
@@ -76,7 +77,7 @@ section. For internal todo items such as 'fix this later' a simple comment can b
 
 
 Writing Sphinx Compatible Docstrings
-------------------------------------
+====================================
 
 To produce well formatted API documentation for Finesse, all module, class and function docstrings
 will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow
@@ -105,8 +106,103 @@ have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`
 
     The above docstrings result in the :attr:`.Surface.phi` documentation page.
 
+Linking to internal and external module objects
+-----------------------------------------------
+
+Sphinx enables you to cross-reference modules, classes, functions and attributes both
+internal to the project and external to it. To cross-reference an internal object (or
+attribute, method etc.) simply use the following directives:
+
+- `:mod:\`.internal_module_name\`` to create a link to an internal module,
+- `:class:\`.internal_class_name\`` to create a link to an internal class,
+- `:func:\`.internal_function_name\`` to create a link to an internal function or
+  `:meth:\`.internal_class_name.internal_function_name\`` to create a link to an
+  internal class method,
+- `:attr:\`.internal_class_name.internal_attribute_name\`` to create a link to an
+  internal class attribute.
+
+An example of this is shown below for the :meth:`.Model.nodes_comps_spaces_between` method::
+
+    def nodes_comps_spaces_between(self, from_node, to_node):
+        """Retrieves an ordered list of the path trace betwwen the
+        specified nodes, including any spaces.
+
+        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
+        instance of :class:`.Connector` (including :class:`.Space`) and `node` is an input
+        to `to_comp`.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        Returns
+        -------
+        out : list
+            A list of the nodes and components (including spaces) between `from_node`
+            and `to_node` in order.
+
+        Raises
+        ------
+        e : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
+        """
+        from .components import Nothing
+
+        nc_between = self.nodes_comps_between(from_node, to_node)
+        nodes_comps_spaces = []
+
+        trace_end = Nothing('end')
+        for node, comp in nc_between:
+            if node.is_input:
+                nodes_comps_spaces.append((node, comp))
+            else:
+                attached_space = node.attached_space
+                if attached_space is None:
+                    nodes_comps_spaces.append((node, trace_end))
+                else:
+                    nodes_comps_spaces.append((node, attached_space))
+        return nodes_comps_spaces
+
+Linking to objects in external modules is just as simple but requires a change to the ``conf.py`` file
+in the ``finesse/docs/source`` directory if you want to have links to a module not already defined in
+the ``intersphinx_mapping`` variable in this file. For details on how to specify new targets in this
+variable see the `intersphinx documentation <http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
+
+Once the necessary target is included in ``intersphinx_mapping``, then you can create links to external
+modules' documentation as before using the directive syntax shown in the bulleted list above. An example
+follows for the :attr:`.Model.network` attribute which creates a link to the :class:`.networkx.DiGraph`
+class::
+
+    @property
+    def network(self):
+        """The directed graph object containing the optical
+        configuration as a :class:`networkx.DiGraph` instance.
+
+        The `network` stores :class:`.Node` instances as nodes and
+        :class:`.Space` instances as edges, where the former has
+        access to its associated component via :attr:`.Node.component`.
+
+        :getter: Returns the directed graph object containing the configuration
+                 (read-only).
+        """
+        return self.__network
+
+Documenting cython extensions
+-----------------------------
+
+Module, class, method and attribute docstrings work almost identically in Cython files (``.pyx`` extension)
+to pure Python files. There are a few important exceptions to note however:
+
+- only classes/methods declared with ``cpdef`` of ``def`` will be documented,
+- any class or method declared as ``cdef`` will **not** generate documentation (if a class is declared
+  as ``cdef`` but contains ``cpdef`` or ``def`` methods then these will also **not** be documented).
+
 Building the Documentation
---------------------------
+==========================
 
 The documentation can be built using the Makefile provided within the ``docs`` directory. Run ``make``
 with no arguments to print a list of available output formats. The most common output format is HTML,
