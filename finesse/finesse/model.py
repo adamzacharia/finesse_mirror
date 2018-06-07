@@ -880,7 +880,6 @@ class Model(object):
     def _node_exists_check(self, node):
         if not self.__network.has_node(node):
             raise NodeException("Node {} is not in the model".format(node), node)
-            #raise Exception("Node {} is not in the model.".format(node))
 
     def _nodes_comps_between(self, from_node, to_node):
         self._node_exists_check(from_node)
@@ -1102,7 +1101,7 @@ class Model(object):
                 tn = nodes_comps_spaces[i+1][0]
                 try:
                     Mabcd = comp.ABCD(fn, tn, direction=direction)
-                except Exception: # next from_node not associated with current comp
+                except NodeException: # next from_node not associated with current comp
                     Mabcd = copy(identity)
             else:
                 tn = node

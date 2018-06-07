@@ -97,7 +97,7 @@ class BeamTrace(object):
         plt.tight_layout()
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
-        return fig, (ax1, ax2)
+        return z + _z, w, _g
 
     @staticmethod
     def trace(model, q_in, from_node, to_node, direction='x'):

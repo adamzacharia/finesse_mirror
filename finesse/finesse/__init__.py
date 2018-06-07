@@ -3,6 +3,14 @@ The ``finesse`` module collects the most commonly used classes and functions of
 Finesse into a single namespace for convenience. Access to the full packages'
 components can be obtained through directly importing the relevant sub-modules.
 
+Listed below are all the modules of the Finesse package with a brief description
+of each.
+
+.. autosummary::
+    {contents}
+
+--------
+
 The tables below list the available classes and functions exposed by this module.
 
 {toc}
@@ -15,6 +23,23 @@ from .gaussian import BeamParam
 from .model import Model, Simulation
 
 if __doc__:
+    def collect_submodules():
+        import os
+        #import finesse
+        autodocs = ''
+        submod_list = []
+        for file in os.listdir(__file__.replace('__init__.py', '')):
+            if file.endswith('.py') and file != '__init__.py':
+                submod_list.append(file.split('.')[0])
+            elif not '.' in file and (file != 'SuiteSparse' or file != '__pycache__'):
+                if '__init__.py' in os.listdir(__file__.replace('__init__.py', file+'/')):
+                    submod_list.append(file)
+        # alphabetically sort sub-module list
+        submod_list.sort()
+        for submod in submod_list:
+            autodocs += '\n\tfinesse.{}'.format(submod)
+        return autodocs
+
     def compile_toc(entries, section_marker='='):
         toc = ''
         for section, objs in entries:
@@ -42,7 +67,7 @@ if __doc__:
         ('Element of a Model', (
             ModelElement,
         )),
-        ('Gaussian Beams',(
+        ('Gaussian Beams', (
             BeamParam,
         )),
         ('Configuration and Simulation Handlers', (
@@ -53,4 +78,7 @@ if __doc__:
         )),
     )
 
-    __doc__ = __doc__.format(toc=compile_toc(toc))
+    __doc__ = __doc__.format(
+        contents=collect_submodules(),
+        toc=compile_toc(toc)
+    )
