@@ -52,19 +52,70 @@ Auto-documenting the Code
 =========================
 
 Sphinx allows you to keep the detailed documentation pages separate from the actual API
-documentation through the use of auto-documenting directives. An example of this within these
-pages is the ``finesse.model.rst`` file in ``docs/source/api/``::
+documentation through the use of auto-documenting directives. The style of auto-documenting
+that we are using for Finesse is shown below::
 
-    ``finesse.model`` --- Simulation handler for Finesse
-    ========================================================
+    ==============================================
+    ``finesse.module`` -- Brief module description
+    ==============================================
 
-    .. automodule:: finesse.model
-        :members:
+    .. automodule:: finesse.module
 
-In this file we have the directive `.. automodule:: finesse.model` which grabs the docstrings
-contained within the ``finesse.model`` sub-module of the finesse package and parses them to
-produce nicely formatted documentation from them. The `:members:` option specified tells Sphinx
-to document the classes contained within this sub-module as well as their member functions.
+    Overview
+    ========
+    .. currentmodule:: finesse.module
+
+    .. autoclass:: ClassOfModule
+
+    ``ClassOfModule`` Properties
+    ----------------------------
+
+    .. autosummary::
+        :toctree: generated/
+
+        ClassOfModule.property1
+        ClassOfModule.property2
+
+    ``ClassOfModule`` Methods
+    -------------------------
+
+    Topic X
+    -------
+
+    .. autosummary::
+        :toctree: generated/
+
+        ClassOfModule.method_related_to_topic_x
+        ClassOfModule.another_related_x_method
+
+    Topic Y
+    -------
+
+    .. autosummary::
+        :toctree: generated/
+
+        ClassOfModule.method_related_to_topic_y
+        ClassOfModule.another_related_y_method
+
+The sequence of directives used are explained here,
+
+- First we have the `.. automodule:: finesse.module` directive which grabs the docstrings
+  of the module of Finesse called "module" (i.e. the docstrings at the top of the module
+  file).
+- Next we document a class contained within "module" called ``ClassOfModule`` by using
+  the `.. autoclass::ClassOfModule` - this just parses the dosctrings of the class itself
+  and not the member functions or attributes.
+- Then we get the documentation for the properties of ``ClassOfModule`` (if any) using
+  the `.. autosummary..` directive to produce a table which links to the page containing
+  the full documentation for each property as well as displaying a brief summary of the
+  propety description.
+- Finally we do the same for any methods we want to document within ``ClassOfModule``.
+
+Note that the `:toctree: generated/` argument within the `.. autosummary::` directive is
+used to notify ``sphinx-autogen`` (which is run recursively though the API documentation
+directories when making the documentation) that the property and method documentation
+reST pages should be written to a directory called ``generated/`` from the directory
+that the ``finesse.module.rst`` file (i.e. the example above) is in.
 
 Comments and Todo items
 =======================
@@ -74,7 +125,6 @@ section. For internal todo items such as 'fix this later' a simple comment can b
 `.. Todo: fix this later`.
 
 .. Todo test
-
 
 Writing Sphinx Compatible Docstrings
 ====================================
