@@ -370,9 +370,8 @@ class Model(object):
     graph and contains methods to interface with this data structure.
 
     .. note::
-        The module :mod:`pickle` **cannot** be used on this class.
+        The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-
     def __init__(self):
         self.__network = nx.DiGraph()
         self.__cavities = OrderedDict()
@@ -390,7 +389,6 @@ class Model(object):
         self._CLIGHT     = 299792458
 
         self._freeze()
-
 
     @property
     def network(self):
@@ -457,6 +455,14 @@ class Model(object):
         return tuple(self.__detectors.keys())
 
     @property
+    def cavities(self):
+        """The cavities stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the cavities in the model (read-only).
+        """
+        return tuple(self.__detectors.keys())
+
+    @property
     def is_built(self):
         """
         Flag indicating whether the model has been built.
@@ -493,6 +499,8 @@ class Model(object):
                 del (self.__components[obj])
             elif obj.name in self.detectors:
                 del (self.__detectors[obj])
+            elif obj.name in self.__cavities:
+                del (self.__cavities[obj])
             else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
@@ -912,8 +920,10 @@ class Model(object):
         e : :class:`.NodeException`
             If either of `from_node`, `to_node` are not contained within the model.
         """
-        self.__node_exists_check(from_node)
-        self.__node_exists_check(to_node)
+        try:
+            self.__node_exists_check(from_node)
+            self.__node_exists_check(to_node)
+        except NodeException: raise
 
         if from_node.component == to_node.component:
             comp = from_node.component
@@ -961,7 +971,8 @@ class Model(object):
         """
         from .components import Nothing
 
-        nc_between = self.nodes_comps_between(from_node, to_node)
+        try: nc_between = self.nodes_comps_between(from_node, to_node)
+        except NodeException: raise
         nodes_comps_spaces = []
 
         trace_end = Nothing('end')
@@ -1030,8 +1041,10 @@ class Model(object):
         G : :class:`networkx.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
-        self.__node_exists_check(from_node)
-        self.__node_exists_check(to_node)
+        try:
+            self.__node_exists_check(from_node)
+            self.__node_exists_check(to_node)
+        except NodeException: raise
 
         nodes_between_set = {
             node
@@ -1076,35 +1089,38 @@ class Model(object):
             print("\t\t\tsetting to_node.q = {}".format(to_node.q))
             self.__trace(nxt)
 
-    def beam_trace(self, order=None):
+    def beam_trace(self, cavs=None):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
         Parameters
         ----------
-        order : list, optional
-            List of nodes from which to start traces.
+        cavs : list, optional
+            List of cavities to perform contained tracess on, overwriting
+            q values at nodes performed by the general trace. This can be
+            a list of cavity names or cavity objects stored by the model.
         """
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
-        if order is None:
-            for node in self.__network.nodes:
-                if node.q is not None:
-                    self.__trace(node)
-                    return
+        is_q_defined = False
+        for node in self.__network.nodes:
+            if node.q is not None:
+                self.__trace(node)
+                is_q_defined = True
+        if not is_q_defined:
             raise Exception("At least one node in the "
                             "network must have a q value "
                             "defined to perform a trace.")
-
-        else:
-            # trace from each node in the order list using
-            # each entry in the list as the starting node
-            # for every trace
-            for node in order:
-                if node.q is None:
-                    raise Exception("Nodes in order list must "
-                                    "have defined q values.")
-                self.__trace(node)
+        # overwrite node qs inside any specified cavities by performing
+        # separate, contained traces on these cavities
+        if cavs is not None:
+            for cav in cavs:
+                if isinstance(cav, str): self.cav._update_ABCD(set_qs=True)
+                elif isinstance(cav, Cavity):
+                    try:
+                        self.__cavities[cav]
+                        cav._update_ABCD(set_qs=True)
+                    except KeyError: raise
 
     def beam_trace_path(self, q_in, from_node, to_node, direction=None):
         """Finds the nodes and components along the path `from_node`
@@ -1151,7 +1167,8 @@ class Model(object):
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
         # the node is the input to the component and component can be a Space
-        nodes_comps_spaces = self.nodes_comps_spaces_between(from_node, to_node)
+        try: nodes_comps_spaces = self.nodes_comps_spaces_between(from_node, to_node)
+        except NodeException: raise
         final_component = nodes_comps_spaces[-1][1]
 
         qs = [q_in]

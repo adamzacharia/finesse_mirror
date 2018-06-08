@@ -17,6 +17,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Model.cavities
     Model.components
     Model.detectors
     Model.frequencies

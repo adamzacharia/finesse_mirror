@@ -371,9 +371,6 @@ class Connector(ModelElement):
                 "and to_node are both output nodes.",
                 [from_node, to_node]
             )
-        # TODO: need to either correct Node.attached_space or add check here
-        # to prevent case of, e.g., from_node = 2o, to_node = 1i which returns
-        # the same as from_node = 2i, to_node = 1o but makes no physical sense
 
     def ABCD(self, from_node, to_node, direction='x'):
         """ABCD matrix computation for a generic component, simply returns
@@ -527,6 +524,12 @@ class Surface(Connector):
 
     @property
     def Rcx(self):
+        """Radius of curvature of the mirror for the tangential
+        plane in metres.
+
+        :getter: Returns the tangential plane radius of curvature.
+        :setter: Sets the tangential plane radius of curvature.
+        """
         return self._Rcx
 
     @Rcx.setter
@@ -535,6 +538,12 @@ class Surface(Connector):
 
     @property
     def Rcy(self):
+        """Radius of curvature of the mirror for the sagittal
+        plane in metres.
+
+        :getter: Returns the sagittal plane radius of curvature.
+        :setter: Sets the sagittal plane radius of curvature.
+        """
         return self._Rcy
 
     @Rcy.setter

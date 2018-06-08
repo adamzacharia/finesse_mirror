@@ -65,4 +65,6 @@ Frequency retrieval
     Surface.phi
     Surface.R
     Surface.Rc
+    Surface.Rcx
+    Surface.Rcy
     Surface.T
