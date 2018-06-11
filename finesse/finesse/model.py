@@ -897,7 +897,7 @@ class Model(object):
         if not self.__network.has_node(node):
             raise NodeException("Node {} is not in the model".format(node), node)
 
-    def nodes_comps_between(self, from_node, to_node):
+    def path(self, from_node, to_node):
         """Retrieves an ordered list of the path trace between the
         specified nodes, excluding any spaces.
 
@@ -942,7 +942,7 @@ class Model(object):
             for node in path
         ]
 
-    def nodes_comps_spaces_between(self, from_node, to_node):
+    def full_path(self, from_node, to_node):
         """Retrieves an ordered list of the path trace betwwen the
         specified nodes, including any spaces.
 
@@ -971,7 +971,7 @@ class Model(object):
         """
         from .components import Nothing
 
-        try: nc_between = self.nodes_comps_between(from_node, to_node)
+        try: nc_between = self.path(from_node, to_node)
         except NodeException: raise
         nodes_comps_spaces = []
 
@@ -1007,7 +1007,7 @@ class Model(object):
             The overall ABCD matrix between the two given nodes.
         """
         from functools import reduce
-        nc_between = self.nodes_comps_between(from_node, to_node)
+        nc_between = self.path(from_node, to_node)
         size = len(nc_between)
         matrices = np.empty(size, dtype=np.ndarray)
         # iterate over nodes and comps applying ABCD computation to each
@@ -1064,7 +1064,7 @@ class Model(object):
         for nxt in successors_list:
             if nxt.q is not None: continue
 
-            stage = self.nodes_comps_spaces_between(current, nxt)
+            stage = self.full_path(current, nxt)
             print("\tstage = {}".format(stage))
 
             from_node = stage[0][0]
@@ -1115,7 +1115,8 @@ class Model(object):
         # separate, contained traces on these cavities
         if cavs is not None:
             for cav in cavs:
-                if isinstance(cav, str): self.cav._update_ABCD(set_qs=True)
+                if isinstance(cav, str):
+                    getattr(self, cav)._update_ABCD(set_qs=True)
                 elif isinstance(cav, Cavity):
                     try:
                         self.__cavities[cav]
@@ -1167,7 +1168,7 @@ class Model(object):
         # retrieve an ordered list of all the nodes, components + spaces between
         # the two given nodes, list is formatted as [(node, component), ...] where
         # the node is the input to the component and component can be a Space
-        try: nodes_comps_spaces = self.nodes_comps_spaces_between(from_node, to_node)
+        try: nodes_comps_spaces = self.full_path(from_node, to_node)
         except NodeException: raise
         final_component = nodes_comps_spaces[-1][1]
 

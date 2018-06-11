@@ -1,4 +1,34 @@
+"""
+Tools for making an arbitrary Finesse object freezable.
+"""
+
 def canFreeze(cls):
+    """
+    A function to be used as a decorator for classes which should have
+    the ability to be frozen and unfrozen.
+
+    Parameters
+    ----------
+    cls : object
+        Class to make freezable, should never be called directly as
+        this function is to be used as a decorator.
+
+    Returns
+    -------
+    cls : object
+        The class with frozen attributes set.
+
+    Examples
+    --------
+    To make a custom object in Finesse frozen simply use this
+    function as a decorator to the class definition::
+
+        from finesse.freeze import canFreeze
+
+        @canFreeze
+        class FinesseObject(object):
+            ...
+    """
 
     def _freeze(self): self.__dict__["____FROZEN____"] = True
     def _unfreeze(self): self.__dict__["____FROZEN____"] = False
@@ -23,5 +53,10 @@ def canFreeze(cls):
 
 @canFreeze
 class Freezable(object):
+    """
+    An object which can be frozen and unfrozen, it is frozen
+    upon construction.
+    """
     def __init__(self):
+        """Constructs a new instance of `Freezable` and freezes it."""
         self._freeze()

@@ -17,6 +17,8 @@ Classes
 .. autoclass:: Surface
     :show-inheritance:
 
+--------
+
 ``Connector`` Properties
 ========================
 
@@ -45,6 +47,8 @@ Nodes and connections
     Connector.is_connected
     Connector.node
 
+--------
+
 ``FrequencyGenerator`` Methods
 ==============================
 
@@ -55,6 +59,8 @@ Frequency retrieval
     :toctree: generated/
 
     FrequencyGenerator.getf
+
+--------
 
 ``Surface`` Properties
 ======================

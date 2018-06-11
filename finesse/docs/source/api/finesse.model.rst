@@ -11,6 +11,8 @@ Classes
 .. autoclass:: Model
 .. autoclass:: Simulation
 
+--------
+
 ``Model`` Properties
 ====================
 
@@ -64,8 +66,8 @@ Finding paths
 .. autosummary::
     :toctree: generated/
 
-    Model.nodes_comps_between
-    Model.nodes_comps_spaces_between
+    Model.path
+    Model.full_path
 
 Tracing beams
 -------------
@@ -87,6 +89,8 @@ Creating sub-models
 
     Model.sub_model
 
+--------
+
 ``Simulation`` Properties
 =========================
 
@@ -95,7 +99,6 @@ Creating sub-models
 
     Simulation.M
     Simulation.num_equations
-
 
 ``Simulation`` Methods
 ======================
