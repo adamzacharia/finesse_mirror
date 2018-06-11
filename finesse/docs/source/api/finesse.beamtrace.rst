@@ -12,6 +12,14 @@ Overview
 Methods
 =======
 
+Constructing a beamtrace
+------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamTrace.__init__
+
 Compute a model trace
 ---------------------
 

@@ -10,8 +10,10 @@ class BeamParam(object):
     Gaussian beam complex parameter.
 
     `BeamParam` is effectively a complex number with extra
-    functionality to determine beam parameters. Defaults to
-    :math:`\lambda = 1064\,\mathrm{nm}` and :math:`n_r = 1`.
+    functionality to determine beam parameters. The wavelength
+    of light and index of refraction of the medium default to
+    :math:`\lambda = 1064\,\mathrm{nm}` and :math:`n_r = 1`,
+    respectively.
 
     The following are legal initialisations of a `BeamParam`
     object::
@@ -21,7 +23,8 @@ class BeamParam(object):
         q = BeamParam(w=w, rc=rc)
         q = BeamParam(q=c) # where c is a complex number
 
-    or change default wavelength and refractive index with::
+    The default wavelength and refractive index values can also be
+    changed with (for example)::
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
     """
@@ -68,12 +71,10 @@ class BeamParam(object):
 
     @property
     def wavelength(self):
-        """Returns the wavelength of the beam.
+        """The wavelength of the beam (in metres).
 
-        Returns
-        -------
-        float
-            The beam wavelength.
+        :getter: Returns the wavelength of the beam.
+        :setter: Sets the wavelength of the beam.
         """
         return self.__lambda
 
@@ -85,36 +86,30 @@ class BeamParam(object):
 
     @property
     def nr(self):
-        """Retrieves the refractive index associated with
+        """The refractive index associated with
         the `BeamParam`.
 
-        Returns
-        -------
-        float
-            Refractive index.
+        :getter: Returns the index of refraction.
+        :setter: Sets the index of refraction.
         """
         return self.__nr
 
     @property
     def q(self):
-        """Obtains the complex beam parameter value (:math:`q`).
+        """The complex beam parameter value (:math:`q`).
 
-        Returns
-        -------
-        complex
-            The complex beam parameter.
+        :getter: Returns the complex beam parameter value.
+        :setter: Sets the complex beam parameter value.
         """
         return self.__q
 
     @property
     def z(self):
-        """Returns the relative distance to the waist of
+        """The relative distance to the waist of
         the beam (in metres).
 
-        Returns
-        -------
-        float
-            The relative distance to the waist.
+        :getter: Returns the relative distance to the waist.
+        :setter: Sets the relative distance to the waist.
         """
         return self.__q.real
 
@@ -124,13 +119,11 @@ class BeamParam(object):
 
     @property
     def zr(self):
-        """Returns the Rayleigh range (:math:`z_R`) of the
+        """The Rayleigh range (:math:`z_R`) of the
         beam (in metres).
 
-        Returns
-        -------
-        float
-            The beam Rayleigh range.
+        :getter: Returns the Rayleigh range.
+        :setter: Sets the Rayleigh range.
         """
         return self.__q.imag
 
@@ -244,6 +237,11 @@ class BeamParam(object):
 
     @property
     def w0(self):
+        """The waist-size of the beam (in metres).
+
+        :getter: Returns the beam waist-size.
+        :setter: Sets the beam waist-size.
+        """
         return np.sqrt(self.__q.imag * self.__lambda / (self.__nr * math.pi))
     @w0.setter
     def w0(self,value ):
@@ -378,6 +376,13 @@ class BeamParam(object):
 
 
     def conjugate(self):
+        """Computes and returns the complex conjugate of the beam parameter.
+
+        Returns
+        -------
+        q_conj : :class:`.BeamParam`
+            The complex conjugate of this `BeamParam` instance.
+        """
         return BeamParam(self.__lambda, self.__nr, self.__q.conjugate())
 
     def __abs__(self):

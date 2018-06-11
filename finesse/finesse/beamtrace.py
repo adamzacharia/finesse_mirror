@@ -8,10 +8,17 @@ import numpy as np
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
-    a Model. Calling `finesse.Model.beam_trace_path` produces an
+    a Model. Calling :meth:`.Model.beam_trace_path` produces an
     object of this type, containing the data for the trace performed.
     """
     def __init__(self):
+        """Constructs a new, empty instance of `BeamTrace`.
+
+        .. note::
+            Construction of a `BeamTrace` instance happens in :meth:`.Model.beam_trace_path`
+            where this object is also modified with the trace performed. Initialisation of
+            `BeamTrace` objects should not typically be called directly.
+        """
         self.data = OrderedDict()
         self.Mabcd = np.matrix([])
 

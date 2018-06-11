@@ -17,7 +17,7 @@ Properties
 
     BeamParam.nr
     BeamParam.q
-    BeamParam.w
+    BeamParam.w0
     BeamParam.wavelength
     BeamParam.z
     BeamParam.zr
@@ -40,6 +40,7 @@ Arbritary beam properties
     :toctree: generated/
 
     BeamParam.beamsize
+    BeamParam.conjugate
     BeamParam.gouy
 
 Mismatches and overlaps
