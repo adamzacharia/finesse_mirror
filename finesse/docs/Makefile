@@ -23,6 +23,7 @@ help:
 
 clean:
 	-rm -rf $(BUILDDIR)/* ./html
+	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
 
 autogendoc: $(PKGDIR) $(SRCDIRS) $(SRCFILES)
 	bash ./autogen.sh

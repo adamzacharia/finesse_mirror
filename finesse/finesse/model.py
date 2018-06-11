@@ -1038,7 +1038,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`networkx.SubDiGraph`
+        G : :class:`networkx.graphviews.SubDiGraph`
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         try:
