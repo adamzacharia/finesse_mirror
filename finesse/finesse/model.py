@@ -373,6 +373,7 @@ class Model(object):
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self):
+        """Constructs a new, empty `Model` instance."""
         self.__network = nx.DiGraph()
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
@@ -833,6 +834,8 @@ class Model(object):
         self.add(s)
 
     def plot_graph(self):
+        """Plots the configuration with nodes positioned using the
+        Fruchterman-Reingold force-directed algorithm."""
         import matplotlib.pyplot as plt
 
         pos = nx.spring_layout(self.network, weight="length")
@@ -1107,6 +1110,7 @@ class Model(object):
             if node.q is not None:
                 self.__trace(node)
                 is_q_defined = True
+                break
         if not is_q_defined:
             raise Exception("At least one node in the "
                             "network must have a q value "

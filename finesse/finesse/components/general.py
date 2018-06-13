@@ -6,6 +6,7 @@ should inherit from.
 import numpy as np
 import weakref
 
+from abc import ABC
 from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
@@ -411,10 +412,9 @@ class Connector(ModelElement):
             ]
         )
 
-# TODO: possibly make abstract to prevent instantiation of just a Surface
-class Surface(Connector):
+class Surface(ABC, Connector):
     """
-    An optical surface interface providing an object with common properties
+    An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
     def __init__(self, name, R, T, phi, Rc=np.inf):

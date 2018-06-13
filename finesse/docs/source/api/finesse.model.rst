@@ -32,6 +32,14 @@ Classes
 ``Model`` Methods
 =================
 
+Constructing a model
+--------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.__init__
+
 Adding and removing objects
 ---------------------------
 
@@ -88,6 +96,14 @@ Creating sub-models
     :toctree: generated/
 
     Model.sub_model
+
+Plotting the configuration
+--------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.plot_graph
 
 --------
 
