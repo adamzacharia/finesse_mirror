@@ -358,9 +358,6 @@ class Simulation(object):
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
 
-
-
-
 @canFreeze
 class Model(object):
     """

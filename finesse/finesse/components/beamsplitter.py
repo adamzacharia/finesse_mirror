@@ -61,17 +61,15 @@ class Beamsplitter(Surface):
     def alpha(self):
         """The angle of incidence of the beamsplitter (in degrees).
 
-        Returns
-        -------
-        float
-            The beamsplitters' angle of incidence.
+        :getter: Returns the beamsplitters' angle of incidence.
+        :setter: Sets the angle of incidence of the beamsplitter.
         """
         return self.__alpha
 
     @alpha.setter
     def alpha(self, value):
         self.__alpha = value
-        self.__cos_alpha = np.cos(value)
+        self.__cos_alpha = np.cos(np.deg2rad(value))
 
     @property
     def phi(self):

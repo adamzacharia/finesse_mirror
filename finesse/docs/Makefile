@@ -43,11 +43,24 @@ latex: sourcecode autogendoc
 
 latexpdf: sourcecode autogendoc
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	@echo
+	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
+	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
 
 man: sourcecode autogendoc
 	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
-	@echo "Build finished. The manual pages are in $(BUILDDIR)/man"
+	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
+
+epub: sourcecode autogendoc
+	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
+	@echo
+	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
+
+text: sourcecode autogendoc
+	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
+	@echo
+	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
 # TODO: add more targets for different doc formats

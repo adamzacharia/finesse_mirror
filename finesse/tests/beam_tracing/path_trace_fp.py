@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import finesse.plotting as fplt
 from finesse import Model
 from finesse.components import Laser, Mirror
 from finesse.gaussian import BeamParam
@@ -57,6 +58,7 @@ def pykat_fabry_perot(L1, L2, Rc1, Rc2):
     return base
 
 def main():
+    #fplt.use('default')
     L1 = 0.2
     L2 = 1.0
     Rc1 = -2.5

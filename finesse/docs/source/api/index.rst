@@ -21,4 +21,5 @@ details of the underlying methods used.
     finesse.freeze
     finesse.gaussian
     finesse.model
+    finesse.plotting
     finesse.utilities
