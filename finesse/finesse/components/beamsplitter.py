@@ -69,7 +69,7 @@ class Beamsplitter(Surface):
     @alpha.setter
     def alpha(self, value):
         self.__alpha = value
-        self.__cos_alpha = np.cos(np.deg2rad(value))
+        self.__cos_alpha = np.cos(np.radians(value))
 
     @property
     def phi(self):
@@ -78,7 +78,7 @@ class Beamsplitter(Surface):
     @phi.setter
     def phi(self, value):
         self._phi = value
-        rad_phi = np.deg2rad(self._phi)
+        rad_phi = np.radians(self._phi)
         self.__tuning = np.exp(2j * rad_phi * self.__cos_alpha)
         self.__ctuning = self.__tuning.conj()
 

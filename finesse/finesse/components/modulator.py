@@ -119,7 +119,7 @@ class Modulator(Connector, FrequencyGenerator):
 
     @phase.setter
     def phase(self, value):
-        self.__phase = np.deg2rad(value)
+        self.__phase = np.radians(value)
 
     def _on_build(self, sim):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)

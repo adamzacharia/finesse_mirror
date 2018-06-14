@@ -69,3 +69,6 @@ class ModelElement(object):
             raise Exception("Model is already set for this element")
 
         self.__model = weakref.ref(model)
+
+    def _reset_model(self, new_model):
+        self.__model = weakref.ref(new_model)

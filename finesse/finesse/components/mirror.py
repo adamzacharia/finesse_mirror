@@ -56,7 +56,7 @@ class Mirror(Surface):
     def phi(self, value):
         #super().phi = value
         self._phi = value
-        rad_phi = np.deg2rad(self._phi)
+        rad_phi = np.radians(self._phi)
         self.__tuning = np.exp(2j * rad_phi)
         self.__ctuning = self.__tuning.conj()
 

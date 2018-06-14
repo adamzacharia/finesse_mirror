@@ -378,6 +378,8 @@ class Model(object):
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
+        # FIXME: don't like this, need alternative
+        self.__space_list = []
 
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
@@ -435,6 +437,10 @@ class Model(object):
         :getter: Returns an ordered dictionary of the spaces in the model (read-only).
         """
         return self.__spaces
+
+    @property
+    def _spaces(self):
+        return self.__space_list
 
     @property
     def components(self):
@@ -550,6 +556,8 @@ class Model(object):
 
             setattr(self.__spaces, obj.name, obj)
 
+            self.__space_list.append(obj)
+
             # TODO: we could add setattr(self, obj.name, obj)
             # here too so that user can access a space instance
             # via the name they gave it in Model.connect
@@ -663,6 +671,108 @@ class Model(object):
 
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
 
+    # TODO: add overloaded + operator to perform a merge between two model instances
+    # returning a third instance which is the merged object - but should not invalidate
+    # the two objects being merged.
+    def merge(self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1):
+        """Merges the model `other` with this model using a connection
+        at the specified ports.
+
+        .. note::
+
+            Upon completion of this method call the `Model` instance `other` will
+            be invalidated. All components and nodes within `other` will be associated
+            with **only** this model.
+
+        Parameters
+        ----------
+        other : :class:`.Model`
+            A model configuration to merge into this model instance.
+
+        from_comp : Sub-class of :class:`.Connector`
+            The component to start a connection from.
+
+        from_port : int
+            Port of `from_comp` to initiate the connection from.
+
+        to_comp : Sub-class of :class:`.Connector`
+            The component to bridge the connection to.
+
+        to_port : int
+            Port of `to_comp` to bridge the connection to.
+
+        name : str
+            Name of connecting :class:`.Space` instance.
+
+        L : float
+            Length of the connecting space.
+
+        nr : float
+            Index of refraction of the connecting space.
+        """
+        self._unfreeze()
+        # combine HOMs
+        self.__homs += other.homs
+
+        # combine cavities
+        for cav in other.cavities:
+            if not cav.name in self.__cavities:
+                self.__cavities[cav] = len(self.__cavities)
+            cav._reset_model(self)
+            cav.update()
+            if not hasattr(self, cav.name):
+                setattr(self, cav.name, cav)
+
+        # combine components
+        for comp in other.components:
+            if not comp.name in self.__components:
+                self.__components[comp] = len(self.__components)
+
+                for node in comp._registered_nodes.values():
+                    try: self.__add_node(node, comp)
+                    except Exception: pass
+
+                for connection in comp._registered_connections:
+                    from_node, to_node = comp._registered_connections[connection]
+                    try: self.__add_connection(connection, from_node, to_node, comp)
+                    except Exception: pass
+
+            comp._reset_model(self)
+            if hasattr(comp, "_on_add"): comp._on_add(self)
+            if not hasattr(self, comp.name):
+                setattr(self, comp.name, comp)
+
+        # combine detectors
+        for det in other.detectors:
+
+            if not det.name in self.__detectors:
+                self.__detectors[det] = len(self.__detectors)
+
+            det._reset_model(self)
+            if not hasattr(self, det.name):
+                setattr(self, det.name, det)
+
+        # combine spaces
+        self.__spaces._unfreeze()
+        for space in other._spaces:
+            space._reset_model(self)
+
+            for connection in space._registered_connections:
+                from_node, to_node = space._registered_connections[connection]
+                try: self.__add_connection(connection, from_node, to_node, space)
+                except Exception: pass
+
+            if not hasattr(self, space.name):
+                setattr(self.__spaces, space.name, space)
+                self.__space_list.append(space)
+        self.__spaces._freeze()
+
+        # join graphs
+        self.__network = nx.compose(self.__network, other.network)
+
+        # connect the configurations at the specified ports
+        self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
+        self._freeze()
 
     def update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as

@@ -77,6 +77,14 @@ Finding paths
     Model.path
     Model.full_path
 
+Merging models
+--------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.merge
+
 Tracing beams
 -------------
 
