@@ -51,7 +51,7 @@ an API documentation and above all a readable source code.
 |Finesse| 1 and 2 (2011-2017)
 -----------------------------
 
-At the University of Birmingham Andreas Freise encourgaged
+At the University of Birmingham Andreas Freise encouraged
 several members of his research group to start a new phase of
 development, testing and using |Finesse|. Daniel Brown became lead
 programmer and provided a large number of bug fixes and new

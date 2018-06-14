@@ -36,9 +36,9 @@ Literally every parameter of the interferometer description can be tuned
 during the simulation. The typical output is a plot of a photodetector
 signal as a function of one or two  parameters of the interferometer
 (e.g. arm length, mirror reflectivity, modulation frequency, mirror
-alignment).  Optional text output provides information about the optical setup 
-like, for example, mode mismatch coefficients, eigenmodes of cavities and beam 
-sizes.
+alignment).  Optional text output provides information about the optical setup
+including, but not limited to, mode mismatch coefficients, eigenmodes of cavities
+and beam sizes.
 
 |Finesse| provides a fast and versatile tool that has proven to be very
 useful during design and commissioning of interferometric gravitational wave
@@ -51,7 +51,7 @@ cavity or modulation-demodulation methods.
 Motivation and History
 **********************
 
-The search for gravitational waves with interferometric detectors has led 
+The search for gravitational waves with interferometric detectors has led
 to a new type of
 laser interferometer: new topologies are formed combining known
 interferometer types.  In addition, the search for gravitational waves requires optical
@@ -64,7 +64,7 @@ been the subject of extensive research.
     :align: center
 
     Bird's eye view of the |GEO600| gravitational wave detector
-    near Hannover, Germany. Image courtesy of Harald Lück, Albert 
+    near Hannover, Germany. Image courtesy of Harald Lück, Albert
     Einstein Institute Hannover.
 
 Several prototype interferometers have been built during the last few
@@ -81,7 +81,7 @@ detecting gravitational waves.  Work on prototype interferometers has shown that
 optical system become very complex even though they are based on simple
 principles.  Consequently, computer programs have been developed to automate
 the computational part of the analysis.  To date, several programs for
-analysing optical systems are available to the gravitational wave community :cite:`gwic`. 
+analysing optical systems are available to the gravitational wave community :cite:`gwic`.
 
 The idea for |Finesse| was first raised in 1997, when (Andreas) was visiting
 the Max-Planck-Institute for Quantum Optics
@@ -99,9 +99,9 @@ In the following years |Finesse| was continually developed during my work at
 the university in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
 
 |Finesse| has been most frequently utilised during the commissioning of
-|GEO600|, some of these simulation results have been published in 
+|GEO600|, some of these simulation results have been published in
 :cite:`amaldi03_lueck,amaldi03_malec,amaldi03_grote,amaldi03_freise`
-and in :cite:`phd.Freise`.  
+and in :cite:`phd.Freise`.
 
 More recently |Finesse| has been used during the commissioning of Advanced LIGO.
 |Finesse| is now actively developed as an open source project and it is

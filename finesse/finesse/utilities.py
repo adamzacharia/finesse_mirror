@@ -29,13 +29,22 @@ def check_name(name):
     return name
 
 def pairwise(iterable):
-    """
-    Iterates through each pair in a iterable
+    """Iterates through each pair in a iterable.
+
+    Parameters
+    ----------
+    iterable : Sub-class of :class:`.collections._collections_abc.Iterable`
+        An iterable object.
+
+    Returns
+    -------
+    zip
+        A zip object whose `.next()` method returns a tuple where the i-th
+        element comes from the i-th iterable argument.
     """
     a, b = tee(iterable)
     next(b, None)
     return zip(a, b)
-
 
 def apply_ABCD(Mabcd, q1, nr1, nr2):
     r"""Applies an ABCD matrix to the beam parameter `q1`.
