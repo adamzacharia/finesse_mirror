@@ -1,5 +1,5 @@
 ==========================================
-``finesse.element`` --- Element of a Model
+``finesse.element`` --- Element of a model
 ==========================================
 
 .. automodule:: finesse.element

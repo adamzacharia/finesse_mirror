@@ -57,7 +57,7 @@ class Cavity(ModelElement):
                 self.__target
             )
 
-    def full_path_trace(self):
+    def full_path(self):
         """Retrieves an ordered list of the cavity
         path trace.
 
@@ -77,18 +77,18 @@ class Cavity(ModelElement):
             for node in self.__path
         ]
 
-        full_path = []
+        full = []
         # retrieve ordered list of nodes with components
         # and spaces in the path - formatted as [(node,
         # comp), ...] where comp can be a Space and node
         # is an input to comp
         for node, comp in path_with_comps:
             if node.is_input:
-                full_path.append((node, comp))
+                full.append((node, comp))
             else:
                 attached_space = node.attached_space
-                full_path.append((node, attached_space))
-        return full_path
+                full.append((node, attached_space))
+        return full
 
     @property
     def path(self):
@@ -358,10 +358,10 @@ class Cavity(ModelElement):
                     or self.__stability_y < 0.0 or self.__stability_y > 1.0)
 
     def _update_round_trip_length(self):
-        full_path = self.full_path_trace()
+        full = self.full_path()
 
         rt_L = 0.0
-        for from_node, to_comp in full_path:
+        for from_node, to_comp in full:
             if isinstance(to_comp, Space):
                 rt_L += to_comp.L
         self.__length = rt_L
@@ -377,12 +377,12 @@ class Cavity(ModelElement):
 
     def _update_power(self):
         cav_power = 1.0
-        full_path = self.full_path_trace()
-        for i, (from_node, to_comp) in enumerate(full_path):
+        full = self.full_path()
+        for i, (from_node, to_comp) in enumerate(full):
             if to_comp == self.__source_comp:
-                to_node = full_path[0][0]
+                to_node = full[0][0]
             else:
-                to_node = full_path[i+1][0]
+                to_node = full[i+1][0]
             if isinstance(to_comp, Mirror):
                 if from_node.component == to_node.component: #reflection
                     cav_power *= to_comp.R
@@ -419,49 +419,20 @@ class Cavity(ModelElement):
         else:
             self.__mode_separation_y = self.__FSR*0.5*self.__rt_gouy_y/np.pi
 
-    def _update_ABCD(self, set_qs=False):
-        full_path = self.full_path_trace()
-
-        if set_qs and full_path[0][0].q is None:
-            raise Exception("Starting cavity node beam parameter not set!")
+    def _update_ABCD(self):
+        full = self.full_path()
 
         matrices_x = []
         matrices_y = []
-        for i, (from_node, to_comp) in enumerate(full_path):
+        for i, (from_node, to_comp) in enumerate(full):
             if to_comp == self.__source_comp:
-                to_node = full_path[0][0]
+                to_node = full[0][0]
             else:
-                to_node = full_path[i+1][0]
+                to_node = full[i+1][0]
 
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
             Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
 
-            if not set_qs: continue
-
-            # set the q values for each node in the cavity
-            from_space = from_node.attached_space
-            to_space = to_node.attached_space
-            fn_nr = 1.0 if from_space is None else from_space.nr
-            tn_nr = 1.0 if to_space is None else to_space.nr
-            if np.all(np.equal(Mabcd_x, Mabcd_y)):
-                to_node.q = apply_ABCD(
-                    Mabcd_x,
-                    from_node.q,
-                    fn_nr,
-                    tn_nr)
-            else:
-                to_node.qx = apply_ABCD(
-                    Mabcd_x,
-                    from_node.qx,
-                    fn_nr,
-                    tn_nr
-                )
-                to_node.qy = apply_ABCD(
-                    Mabcd_y,
-                    from_node.qy,
-                    fn_nr,
-                    tn_nr
-                )
             matrices_x.append(Mabcd_x)
             matrices_y.append(Mabcd_y)
         self.__rt_ABCD_x = reduce(np.dot, matrices_x)
@@ -501,7 +472,12 @@ class Cavity(ModelElement):
             else:
                 self.__stability_y = 0.5*(1 + _m)
 
-    def update(self):
+    def _trace(self):
+        self._model._trace_path(
+            self.__source, self.__target
+        )
+
+    def update(self, do_beam_trace=True):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters.
         """
@@ -512,7 +488,8 @@ class Cavity(ModelElement):
         )
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
-        self._update_ABCD(set_qs=True) # set all node q-values within path
+        if do_beam_trace: self._trace()
+        self._update_ABCD() # set all node q-values within path
         self._update_eigenmode()
         self._update_stability()
         self._update_round_trip_length()

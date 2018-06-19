@@ -1,5 +1,5 @@
 ============================================
-``finesse.gaussian`` --- Gaussian Beam Tools
+``finesse.gaussian`` --- Gaussian beam tools
 ============================================
 
 .. automodule:: finesse.gaussian

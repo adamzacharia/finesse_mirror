@@ -1,5 +1,5 @@
 =====================================
-``finesse.CMatrix`` --- Cython Matrix
+``finesse.CMatrix`` --- Cython matrix
 =====================================
 
 .. automodule:: finesse.CMatrix

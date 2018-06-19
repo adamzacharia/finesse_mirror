@@ -600,7 +600,12 @@ class Model(object):
 
             self.__cavities[obj] = len(self.__cavities)
             obj._set_model(self)
-            obj.update()
+            # model trace not yet performed, so skip trying to do a trace on the
+            # cavity itself as previous q values required for the trace are not
+            # yet computed - TODO: could make this a bit more intelligent by detecting
+            # whether the starting node of the cavity has a q value computed and
+            # perform the trace if so
+            obj.update(do_beam_trace=False)
 
             self._unfreeze()
             if hasattr(self, obj.name):
@@ -840,7 +845,7 @@ class Model(object):
         TODO: No logic on what to do at beamsplitters or anything yet...
 
         Examples
-        --------        
+        --------
         Make a quick 1m cavity
         ```
         l1, m1, m2 = ifo.chain(Laser('l1'),
@@ -855,7 +860,7 @@ class Model(object):
                   {'L':1e-2, 'nr':1.45},
                   Mirror('HR'))
         ```
-        
+
         Returns
         -------
         Tuple of components added
@@ -886,7 +891,7 @@ class Model(object):
                 self.connect(a, 1, b, 1, **conn)
             elif len(a.nodes) == 4:
                 self.connect(a, 2, b, 1, **conn)
-                
+
         return connectors
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
@@ -1042,21 +1047,10 @@ class Model(object):
             self.__node_exists_check(to_node)
         except NodeException: raise
 
-        if from_node.component == to_node.component:
-            comp = from_node.component
-            if from_node.is_input and not to_node.is_input:
-                return [
-                    (from_node, comp),
-                    (to_node, to_node.attached_space)
-                ]
-            else:
-                return []
-
-        paths_between = nx.all_simple_paths(self.__network, from_node, to_node)
+        path_between = nx.shortest_path(self.__network, from_node, to_node)
         return [
             (node, node.component)
-            for path in paths_between
-            for node in path
+            for node in path_between
         ]
 
     def full_path(self, from_node, to_node):
@@ -1172,6 +1166,153 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def _trace_path(self, from_node, to_node, q_in=None, datax=None, datay=None):
+        try: path = self.full_path(from_node, to_node)
+        except NodeException: raise
+
+        final_component = path[-1][1]
+        identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+
+        if q_in is not None:
+            qs_x = [q_in]
+            qs_y = [q_in]
+            L = 0.0
+            gouy_x = 0.0
+            gouy_y = 0.0
+            _gouys_x = [0.0]
+            _gouys_y = [0.0]
+            gouy_ref_x = None
+            gouy_ref_y = None
+
+            if datax is not None:
+                datax['nodes'] = [pair[0] for pair in path]
+                datax['components'] = [pair[1] for pair in path]
+            if datay is not None:
+                datax['nodes'] = [pair[0] for pair in path]
+                datax['components'] = [pair[1] for pair in path]
+
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp is not final_component:
+                next_node = path[i+1][0]
+                try:
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                except NodeException:
+                    Mabcd_x = copy(identity)
+                    Mabcd_y = copy(identity)
+            else:
+                next_node = curr_node
+                Mabcd_x = copy(identity)
+                Mabcd_y = copy(identity)
+
+            curr_node_nr = 1.0
+            next_node_nr = 1.0
+            if not isinstance(to_comp, Space):
+                curr_space = curr_node.attached_space
+                next_space = next_node.attached_space
+
+                if curr_space is not None: curr_node_nr = curr_space.nr
+                if next_space is not None: next_node_nr = next_space.nr
+            else:
+                curr_node_nr = to_comp.nr
+                next_node_nr = to_comp.nr
+
+            if q_in is not None:
+                qx_new = apply_ABCD(
+                    Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr
+                )
+                qy_new = apply_ABCD(
+                    Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr
+                )
+            else:
+                next_node.qx = apply_ABCD(
+                    Mabcd_x, curr_node.qx, curr_node_nr, next_node_nr
+                )
+                next_node.qy = apply_ABCD(
+                    Mabcd_y, curr_node.qy, curr_node_nr, next_node_nr
+                )
+
+            if q_in is not None:
+                if not Mabcd_x[1, 0]:
+                    gouy_x = _gouys_x[-1]
+                    gouy_ref_x = None
+                if not Mabcd_y[1, 0]:
+                    gouy_y = _gouys_y[-1]
+                    gouy_ref_y = None
+
+                if isinstance(to_comp, Space):
+                    qx = qs_x[-1]
+                    qy = qs_y[-1]
+                    z = np.linspace(0, to_comp.L, 1000)
+                    gx = np.degrees(qx.gouy(z + qx.z))
+                    gy = np.degrees(qy.gouy(z + qy.z))
+
+                    if gouy_ref_x is None: gouy_ref_x = gx[0]
+                    if gouy_ref_y is None: gouy_ref_y = gy[0]
+
+                    _gouys_x = gouy_x + gx - gouy_ref_x
+                    _gouys_y = gouy_y + gy - gouy_ref_y
+
+                    if datax is not None:
+                        datax[curr_node] = {'q' : qs_x[-1], 'z' : L, 'gouy' : _gouys_x[0]}
+                    if datay is not None:
+                        datay[curr_node] = {'q' : qs_y[-1], 'z' : L, 'gouy' : _gouys_y[0]}
+
+                    L += to_comp.L
+                else:
+                    if datax is not None:
+                        datax[curr_node] = {'q' : qs_x[-1], 'L' : L, 'gouy' : _gouys_x[-1]}
+                    if datay is not None:
+                        datay[curr_node] = {'q' : qs_y[-1], 'L' : L, 'gouy' : _gouys_y[-1]}
+
+                if datax is not None:
+                    datax[to_comp] = {
+                        'qin' : qs_x[-1],
+                        'qout' : qx_new,
+                        'z' : L,
+                        'gouy' : _gouys_x[-1],
+                        'gouy_i' : gouy_x,
+                        'gouy_ref' : gouy_ref_x,
+                        'is_space': isinstance(to_comp, Space)
+                    }
+                if datay is not None:
+                    datay[to_comp] = {
+                        'qin' : qs_y[-1],
+                        'qout' : qy_new,
+                        'z' : L,
+                        'gouy' : _gouys_y[-1],
+                        'gouy_i' : gouy_y,
+                        'gouy_ref' : gouy_ref_y,
+                        'is_space' : isinstance(to_comp, Space)
+                    }
+
+                qs_x.append(qx_new)
+                qs_y.append(qy_new)
+
+                if isinstance(to_comp, Space):
+                    if datax is not None: datax[to_comp]['L'] = to_comp.L
+                    if datay is not None: datay[to_comp]['L'] = to_comp.L
+
+        if q_in is not None:
+            if datax is not None:
+                trace_x = BeamTrace()
+                trace_x.data = datax
+                trace_x.q_in = q_in
+                trace_x.q_out = qx_new
+                trace_x.Mabcd = Mabcd_x
+
+            if datay is not None:
+                trace_y = BeamTrace()
+                trace_y.data = datay
+                trace_y.q_in = q_in
+                trace_y.q_out = qy_new
+                trace_y.Mabcd = Mabcd_y
+
+            if datax is not None and datay is not None:
+                return trace_x, trace_y
+            if datax is not None: return trace_x
+            return trace_y
+
     def __trace(self, current):
         print("Current Node = {}".format(current))
         successors = self.__network.successors(current)
@@ -1180,30 +1321,7 @@ class Model(object):
         if not successors_list: return
         for nxt in successors_list:
             if nxt.q is not None: continue
-
-            stage = self.full_path(current, nxt)
-            print("\tstage = {}".format(stage))
-
-            from_node = stage[0][0]
-            to_comp = stage[0][1]
-            to_node = stage[1][0]
-            print("\t\tfrom_node = {}".format(from_node))
-            print("\t\tfrom_node.q = {}".format(from_node.q))
-            Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
-            Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
-
-            from_space = from_node.attached_space
-            next_space = to_node.attached_space
-            from_nr = 1.0 if from_space is None else from_space.nr
-            next_nr = 1.0 if next_space is None else next_space.nr
-
-            if np.all(np.equal(Mabcd_x, Mabcd_y)):
-                to_node.q = apply_ABCD(Mabcd_x, from_node.q, from_nr, next_nr)
-            else:
-                to_node.qx = apply_ABCD(Mabcd_x, from_node.qx, from_nr, next_nr)
-                to_node.qy = apply_ABCD(Mabcd_y, from_node.qy, from_nr, next_nr)
-            print("\t\t\tto_node = {}".format(to_node))
-            print("\t\t\tsetting to_node.q = {}".format(to_node.q))
+            self._trace_path(current, nxt)
             self.__trace(nxt)
 
     def beam_trace(self, cavs=None):
@@ -1213,7 +1331,7 @@ class Model(object):
         Parameters
         ----------
         cavs : list, optional
-            List of cavities to perform contained tracess on, overwriting
+            List of cavities to perform contained traces on, overwriting
             q values at nodes performed by the general trace. This can be
             a list of cavity names or cavity objects stored by the model.
         """
@@ -1229,6 +1347,13 @@ class Model(object):
             raise Exception("At least one node in the "
                             "network must have a q value "
                             "defined to perform a trace.")
+        # TODO: maybe just perform all cavity traces (on all Cavity
+        # instances within self.__cavities) here by default and then
+        # the cavs parameter could specify "priority" cavities which
+        # take q overwriting precedence over previously written values
+        # performed by the general, recursive trace as well as the
+        # separate cavity traces above
+
         # overwrite node qs inside any specified cavities by performing
         # separate, contained traces on these cavities
         if cavs is not None:
@@ -1238,7 +1363,7 @@ class Model(object):
                 elif isinstance(cav, Cavity):
                     try:
                         self.__cavities[cav]
-                        cav._update_ABCD(set_qs=True)
+                        cav._trace()
                     except KeyError: raise
 
     def beam_trace_path(self, q_in, from_node, to_node, direction=None):
@@ -1279,96 +1404,14 @@ class Model(object):
             If either of `from_node`, `to_node` are not contained within the model.
         """
         if direction is None:
-            trace_x = self.beam_trace_path(q_in, from_node, to_node, direction='x')
-            trace_y = self.beam_trace_path(q_in, from_node, to_node, direction='y')
-            return trace_x, trace_y
+            datax = OrderedDict()
+            datay = OrderedDict()
+        elif direction == 'x':
+            datax = OrderedDict()
+            datay = None
+        elif direction == 'y':
+            datax = None
+            datay = OrderedDict()
+        else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        # retrieve an ordered list of all the nodes, components + spaces between
-        # the two given nodes, list is formatted as [(node, component), ...] where
-        # the node is the input to the component and component can be a Space
-        try: nodes_comps_spaces = self.full_path(from_node, to_node)
-        except NodeException: raise
-        final_component = nodes_comps_spaces[-1][1]
-
-        qs = [q_in]
-        L = 0.0
-        gouy = 0.0
-        _gouys = [0.0]
-        gouy_ref = None
-        identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
-
-        data = OrderedDict()
-        data['components'] = [nc_pair[1] for nc_pair in nodes_comps_spaces]
-        data['nodes'] = [nc_pair[0] for nc_pair in nodes_comps_spaces]
-
-        for i, (node, comp) in enumerate(nodes_comps_spaces):
-            fn = node
-            if comp is not final_component:
-                tn = nodes_comps_spaces[i+1][0]
-                try:
-                    Mabcd = comp.ABCD(fn, tn, direction=direction)
-                except NodeException: # next from_node not associated with current comp
-                    Mabcd = copy(identity)
-            else:
-                tn = node
-                Mabcd = copy(identity)
-
-            from_node_nr = 1.0
-            to_node_nr = 1.0
-            if not isinstance(comp, Space):
-                fn_space = fn.attached_space
-                tn_space = tn.attached_space
-                if fn_space is not None: from_node_nr = fn_space.nr
-                if tn_space is not None: to_node_nr = tn_space.nr
-            else:
-                from_node_nr = comp.nr
-                to_node_nr = comp.nr
-
-            qnew = apply_ABCD(
-                Mabcd,
-                qs[-1].q,
-                from_node_nr,
-                to_node_nr
-            )
-
-            if not Mabcd[1, 0]:
-                gouy = _gouys[-1]
-                gouy_ref = None
-
-            if isinstance(comp, Space):
-                q = qs[-1]
-                z = np.linspace(0, comp.L, 1000)
-                g = np.rad2deg(q.gouy(z+q.z))
-                # set new reference value
-                if gouy_ref is None: gouy_ref = g[0]
-                # to plot accumulated gouy phase need to use
-                # reference from where it started
-                _gouys = gouy + g - gouy_ref
-                # update data dictionary
-                data[fn] = {'q' : qs[-1], 'z' : L, 'gouy' : _gouys[0]}
-                L += comp.L
-            else:
-                data[fn] = {'q' : qs[-1], 'L' : L, 'gouy' : _gouys[-1]}
-
-            data[comp] = {
-                'qin' : qs[-1],
-                'qout' : qnew,
-                'z' : L,
-                'gouy' : _gouys[-1],
-                'gouy_i' : gouy,
-                'gouy_ref' : gouy_ref,
-                'is_space' : isinstance(comp, Space)
-            }
-
-            qs.append(qnew)
-
-            if isinstance(comp, Space):
-                data[comp]['L'] = comp.L
-
-        trace = BeamTrace()
-        trace.data = data
-        trace.q_in = q_in
-        trace.q_out = qnew
-        trace.Mabcd = Mabcd
-
-        return trace
+        return self._trace_path(from_node, to_node, q_in=q_in, datax=datax, datay=datay)

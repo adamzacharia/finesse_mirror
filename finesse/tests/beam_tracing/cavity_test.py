@@ -15,6 +15,7 @@ def fabry_perot():
     fpc = Cavity('fpc', itm.nodes.n2o, itm.nodes.n2i)
     itm.nodes.n2o.q = BeamParam(q=(-0.5 + 1.2j))
     ifo.add(fpc)
+    print("Cavity path = {}".format(fpc.full_path()))
     print("Round-trip ABCD matrix of cavity = \n{}".format(fpc.ABCD))
     print("Eigenmode of cavity = {}".format(fpc.eigenmode))
     if fpc.is_stable:
@@ -40,6 +41,7 @@ def triangular():
     imc = Cavity('imc', input_coupler.nodes.n3o, input_coupler.nodes.n4i)
     input_coupler.nodes.n3o.q = BeamParam(q=(-0.5 + 1.2j))
     ifo.add(imc)
+    print("Cavity path = {}".format(imc.full_path()))
     print("Round-trip ABCD matrix of cavity = \n{}".format(imc.ABCD))
     print("Eigenmode of cavity = {}".format(imc.eigenmode))
     if imc.is_stable:
