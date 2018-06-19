@@ -840,20 +840,25 @@ class Model(object):
         TODO: No logic on what to do at beamsplitters or anything yet...
 
         Examples
-        --------
-        Make a quick linear, two-mirror cavity::
-
-            ifo.chain(Laser('l1'),
-                      Mirror('m1'),
-                      1,
-                      Mirror('m2'))
-
-        Or be more specific about connection parameters::
-
-            ifo.chain(Laser('l1'),
-                      Mirror('AR'),
-                      {'L' : 1e-2, 'nr' : 1.45},
-                      Mirror('HR'))
+        --------        
+        Make a quick 1m cavity
+        ```
+        l1, m1, m2 = ifo.chain(Laser('l1'),
+                               Mirror('m1'),
+                               1,
+                               Mirror('m2'))
+        ```
+        Or more specific about connection parameters
+        ```
+        ifo.chain(Laser('l1'),
+                  Mirror('AR'),
+                  {'L':1e-2, 'nr':1.45},
+                  Mirror('HR'))
+        ```
+        
+        Returns
+        -------
+        Tuple of components added
         """
         import numbers
 
@@ -881,6 +886,8 @@ class Model(object):
                 self.connect(a, 1, b, 1, **conn)
             elif len(a.nodes) == 4:
                 self.connect(a, 2, b, 1, **conn)
+                
+        return connectors
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
