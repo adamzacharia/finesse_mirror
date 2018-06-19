@@ -30,7 +30,9 @@ Properties
     Cavity.power
     Cavity.round_trip_gouy
     Cavity.round_trip_length
+    Cavity.source
     Cavity.stability
+    Cavity.target
 
 Methods
 =======
@@ -49,7 +51,7 @@ Trace the cavity path
 .. autosummary::
     :toctree: generated/
 
-    Cavity.full_path_trace
+    Cavity.full_path
 
 Update parameters
 -----------------

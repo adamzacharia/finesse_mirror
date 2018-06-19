@@ -91,6 +91,22 @@ class Cavity(ModelElement):
         return full
 
     @property
+    def source(self):
+        """Starting node of the cavity.
+
+        :getter: Returns the cavity starting node (read-only).
+        """
+        return self.__source
+
+    @property
+    def target(self):
+        """Ending node of the cavity.
+
+        :getter: Returns the cavity ending node (read-only).
+        """
+        return self.__target
+
+    @property
     def path(self):
         """The node path of the cavity.
 
