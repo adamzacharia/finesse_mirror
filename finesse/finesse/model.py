@@ -378,8 +378,6 @@ class Model(object):
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
-        # FIXME: don't like this, need alternative
-        self.__space_list = []
 
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
@@ -437,10 +435,6 @@ class Model(object):
         :getter: Returns an ordered dictionary of the spaces in the model (read-only).
         """
         return self.__spaces
-
-    @property
-    def _spaces(self):
-        return self.__space_list
 
     @property
     def components(self):
@@ -543,7 +537,10 @@ class Model(object):
             )
         if isinstance(obj, Space):
             # Tell component to associate itself with this model
-            obj._set_model(self)
+            if obj._model is None:
+                obj._set_model(self)
+            else:
+                obj._reset_model(self)
 
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
@@ -555,8 +552,6 @@ class Model(object):
                 raise Exception("Space name {} already added".format(obj.name))
 
             setattr(self.__spaces, obj.name, obj)
-
-            self.__space_list.append(obj)
 
             # TODO: we could add setattr(self, obj.name, obj)
             # here too so that user can access a space instance
@@ -575,7 +570,10 @@ class Model(object):
             self.__detectors[obj] = len(self.__detectors)
 
             # Tell component to associate itself with this model
-            obj._set_model(self)
+            if obj._model is None:
+                obj._set_model(self)
+            else:
+                obj._reset_model(self)
 
             self._unfreeze()
 
@@ -599,7 +597,10 @@ class Model(object):
                 )
 
             self.__cavities[obj] = len(self.__cavities)
-            obj._set_model(self)
+            if obj._model is None:
+                obj._set_model(self)
+            else:
+                obj._reset_model(self)
             # model trace not yet performed, so skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed - TODO: could make this a bit more intelligent by detecting
@@ -636,7 +637,10 @@ class Model(object):
             self.__components[obj] = len(self.__components)
 
             # Tell component to associate itself with this model
-            obj._set_model(self)
+            if obj._model is None:
+                obj._set_model(self)
+            else:
+                obj._reset_model(self)
 
             if hasattr(obj, "_on_add"):
                 obj._on_add(self)
@@ -716,66 +720,23 @@ class Model(object):
             Index of refraction of the connecting space.
         """
         self._unfreeze()
-        # combine HOMs
         self.__homs += other.homs
+
+        # combine components/detectors
+        for node in list(other.network.nodes):
+            try: self.add(node.component)
+            except Exception: continue
+        # combine spaces
+        for edge in list(other.network.edges):
+            try: self.add(edge.attached_space)
+            except Exception: continue
 
         # combine cavities
         for cav in other.cavities:
-            if not cav.name in self.__cavities:
-                self.__cavities[cav] = len(self.__cavities)
-            cav._reset_model(self)
-            cav.update()
-            if not hasattr(self, cav.name):
-                setattr(self, cav.name, cav)
+            self.add(cav)
 
-        # combine components
-        for comp in other.components:
-            if not comp.name in self.__components:
-                self.__components[comp] = len(self.__components)
-
-                for node in comp._registered_nodes.values():
-                    try: self.__add_node(node, comp)
-                    except Exception: pass
-
-                for connection in comp._registered_connections:
-                    from_node, to_node = comp._registered_connections[connection]
-                    try: self.__add_connection(connection, from_node, to_node, comp)
-                    except Exception: pass
-
-            comp._reset_model(self)
-            if hasattr(comp, "_on_add"): comp._on_add(self)
-            if not hasattr(self, comp.name):
-                setattr(self, comp.name, comp)
-
-        # combine detectors
-        for det in other.detectors:
-
-            if not det.name in self.__detectors:
-                self.__detectors[det] = len(self.__detectors)
-
-            det._reset_model(self)
-            if not hasattr(self, det.name):
-                setattr(self, det.name, det)
-
-        # combine spaces
-        self.__spaces._unfreeze()
-        for space in other._spaces:
-            space._reset_model(self)
-
-            for connection in space._registered_connections:
-                from_node, to_node = space._registered_connections[connection]
-                try: self.__add_connection(connection, from_node, to_node, space)
-                except Exception: pass
-
-            if not hasattr(self, space.name):
-                setattr(self.__spaces, space.name, space)
-                self.__space_list.append(space)
-        self.__spaces._freeze()
-
-        # join graphs
         self.__network = nx.compose(self.__network, other.network)
 
-        # connect the configurations at the specified ports
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
