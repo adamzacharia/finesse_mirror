@@ -4,10 +4,15 @@
 
 .. automodule:: finesse.utilities
 
-Functions
-=========
+Classes
+=======
 
 .. currentmodule:: finesse.utilities
+
+.. autoclass:: SI
+
+Functions
+=========
 
 Beam Parameter Manipulation
 ---------------------------

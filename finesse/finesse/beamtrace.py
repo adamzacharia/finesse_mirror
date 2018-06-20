@@ -5,6 +5,7 @@ instance.
 
 from collections import OrderedDict
 import numpy as np
+from .utilities import SI, SI_MAP
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
@@ -22,7 +23,7 @@ class BeamTrace(object):
         self.data = OrderedDict()
         self.Mabcd = np.matrix([])
 
-    def plot(self, filename=None, show=True, w_scale="milli", markers=None):
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
         along the optical axis which the beam was traced through. The
         positions of components along the traced path are marked on the
@@ -36,8 +37,8 @@ class BeamTrace(object):
         show : bool, optional
             Flag determining whether to show the figure, `True` by default.
 
-        w_scale : str, optional
-            Distance scale for beam sizes, `"milli"` by default.
+        w_scale : :class:`.SI`, optional
+            Distance scale for beam sizes, `SI.MILLI` by default.
 
         markers : list, optional
             Optional list of markers to place on the figure.
@@ -67,9 +68,7 @@ class BeamTrace(object):
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + g - gouy_ref
-                w = q.beamsize(_z + q.z)
-                # TODO: change this once we have a pykat-esque SI dict to reference
-                w /= 1e-3
+                w = q.beamsize(_z + q.z)/SI_MAP[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')

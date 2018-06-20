@@ -3,8 +3,57 @@ Useful common utility functions used throughout the
 Finesse package.
 """
 
+from enum import Enum
 import re
 from itertools import tee
+
+class SI(Enum):
+    """Enum defining common SI unit constant names. Look-up
+    the corresponding values with the `finesse.utilities.SI_MAP`
+    dictionary.
+
+    Examples
+    --------
+    To get the constant for `SI.MILLI` simply look-up:
+
+    >>> SI_MAP[SI.MILLI]
+    1e-3
+    """
+    YOCTO = 0
+    ZEPTO = 1
+    ATTO = 2
+    FEMTO = 3
+    PICO = 4
+    NANO = 5
+    MICRO = 6
+    MILLI = 7
+    CENTI = 8
+    DECI = 9
+    NONE = 10
+    KILO = 11
+    MEGA = 12
+    GIGA = 13
+    TERA = 14
+    PETA = 15
+
+SI_MAP = {
+    SI.YOCTO : 1E-24,
+    SI.ZEPTO : 1E-21,
+    SI.ATTO : 1E-18,
+    SI.FEMTO : 1E-15,
+    SI.PICO : 1E-12,
+    SI.NANO : 1E-9,
+    SI.MICRO : 1E-6,
+    SI.MILLI : 1E-3,
+    SI.CENTI : 1E-2,
+    SI.DECI : 1E-1,
+    SI.NONE : 1.0,
+    SI.KILO : 1E3,
+    SI.MEGA : 1E6,
+    SI.GIGA : 1E9,
+    SI.TERA : 1E12,
+    SI.PETA : 1E15
+}
 
 def check_name(name):
     """Checks the validity of a component or node name.
@@ -33,7 +82,7 @@ def pairwise(iterable):
 
     Parameters
     ----------
-    iterable : Sub-class of :class:`.collections._collections_abc.Iterable`
+    iterable : Sub-class of :class:`.Iterable`
         An iterable object.
 
     Returns

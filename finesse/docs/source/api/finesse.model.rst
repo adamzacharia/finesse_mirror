@@ -8,8 +8,33 @@ Classes
 =======
 .. currentmodule:: finesse.model
 
+.. autoclass:: Frequency
 .. autoclass:: Model
 .. autoclass:: Simulation
+
+--------
+
+``Frequency`` Properties
+========================
+
+.. autosummary::
+    :toctree: generated/
+
+    Frequency.f
+    Frequency.index
+    Frequency.name
+    Frequency.order
+
+``Frequency`` Methods
+=====================
+
+Constructing a frequency object
+-------------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    Frequency.__init__
 
 --------
 

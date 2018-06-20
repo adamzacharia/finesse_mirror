@@ -25,7 +25,28 @@ from .utilities import check_name, apply_ABCD, pairwise
 # Should inherit ModelElement
 @canFreeze
 class Frequency(object):
+    """An object representation of a frequency "bin" with
+    a specific index and value.
+    """
     def __init__(self, name, f=0, order=0, index=None):
+        """Constructs a new instance of `Frequency` with the
+        specified values.
+
+        Parameters
+        ----------
+        name : str
+            Name of the frequency.
+
+        f : float, optional
+            The frequency offset value [in Hz] from the default
+            frequency value, defaults to zero offset.
+
+        order : int, optional
+            The order of the frequency, defaults to zero.
+
+        index : int, optional
+            Index of the frequency, defaults to `None`.
+        """
         self._unfreeze()
         self.__name = check_name(name)
         self.__f = f
@@ -35,16 +56,36 @@ class Frequency(object):
         self._freeze()
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        """Name of the frequency object.
+
+        :getter: Returns the name of the frequency (read-only).
+        """
+        return self.__name
 
     @property
-    def index(self): return self.__index
+    def index(self):
+        """Index of the frequency object.
+
+        :getter: Returns the frequency object index (read-only).
+        """
+        return self.__index
 
     @property
-    def f(self): return self.__f
+    def f(self):
+        """Frequency-offset value of the frequency object.
+
+        :getter: Returns the frequency-offset value (read-only).
+        """
+        return self.__f
 
     @property
-    def order(self): return self.__order
+    def order(self):
+        """Order of the frequency object.
+
+        :getter: Returns the order of the frequency (read-only).
+        """
+        return self.__order
 
 
 # TODO: are we moving this to another file (i.e. simulation.py)?
@@ -807,24 +848,24 @@ class Model(object):
 
         Examples
         --------
-        Make a quick 1m cavity
-        ```
-        l1, m1, m2 = ifo.chain(Laser('l1'),
-                               Mirror('m1'),
-                               1,
-                               Mirror('m2'))
-        ```
-        Or more specific about connection parameters
-        ```
-        ifo.chain(Laser('l1'),
-                  Mirror('AR'),
-                  {'L':1e-2, 'nr':1.45},
-                  Mirror('HR'))
-        ```
+        Make a quick 1m cavity::
+
+            l1, m1, m2 = ifo.chain(Laser('l1'),
+                                   Mirror('m1'),
+                                   1,
+                                   Mirror('m2'))
+
+        Or more specific about connection parameters::
+
+            ifo.chain(Laser('l1'),
+                      Mirror('AR'),
+                      {'L':1e-2, 'nr':1.45},
+                      Mirror('HR'))
 
         Returns
         -------
-        Tuple of components added
+        tuple
+            A tuple containing the objects added.
         """
         import numbers
 
@@ -1000,15 +1041,20 @@ class Model(object):
 
         Raises
         ------
-        e : :class:`.NodeException`
+        e1 : :class:`.NodeException`
             If either of `from_node`, `to_node` are not contained within the model.
+
+        e2 : :obj:`networkx.NetworkXNoPath`
+            If no path can be found between `from_node` and `to_node`.
         """
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
         except NodeException: raise
 
-        path_between = nx.shortest_path(self.__network, from_node, to_node)
+        try:
+            path_between = nx.shortest_path(self.__network, from_node, to_node)
+        except nx.exception.NetworkXNoPath: raise
         return [
             (node, node.component)
             for node in path_between
@@ -1038,13 +1084,16 @@ class Model(object):
 
         Raises
         ------
-        e : :class:`.NodeException`
+        e1 : :class:`.NodeException`
             If either of `from_node`, `to_node` are not contained within the model.
+
+        e2 : :class:`networkx.NetworkXNoPath`
+            If no path can be found between `from_node` and `to_node`.
         """
         from .components import Nothing
 
         try: nc_between = self.path(from_node, to_node)
-        except NodeException: raise
+        except (NodeException, nx.exception.NetworkXNoPath): raise
         nodes_comps_spaces = []
 
         trace_end = Nothing('end')
@@ -1110,7 +1159,7 @@ class Model(object):
 
         Returns
         -------
-        G : :class:`networkx.graphviews.SubDiGraph`
+        G : ``networkx.graphviews.SubDiGraph``
             A SubGraph view of the subgraph between `from_node` and `to_node`.
         """
         try:
@@ -1129,7 +1178,7 @@ class Model(object):
 
     def _trace_path(self, from_node, to_node, q_in=None, datax=None, datay=None):
         try: path = self.full_path(from_node, to_node)
-        except NodeException: raise
+        except (NodeException, nx.exception.NetworkXNoPath): raise
 
         final_component = path[-1][1]
         identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
