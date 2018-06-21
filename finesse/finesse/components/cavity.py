@@ -492,6 +492,23 @@ class Cavity(ModelElement):
         self._model._trace_path(
             self.__source, self.__target
         )
+        # need extra step for final reflection at source
+        Mabcd_x = self.__source_comp.ABCD(
+            self.__target, self.__source, direction='x'
+        )
+        Mabcd_y = self.__source_comp.ABCD(
+            self.__target, self.__source, direction='y'
+        )
+        self.__source.qx = apply_ABCD(
+            Mabcd_x, self.__target.qx,
+            self.__source.attached_space.nr,
+            self.__source.attached_space.nr
+        )
+        self.__source.qy = apply_ABCD(
+            Mabcd_y, self.__target.qy,
+            self.__source.attached_space.nr,
+            self.__source.attached_space.nr
+        )
 
     def update(self, do_beam_trace=True):
         """Performs a full update of this cavity instance, recomputing

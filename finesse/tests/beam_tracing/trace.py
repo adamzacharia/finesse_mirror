@@ -17,6 +17,8 @@ def main():
     ifo.add(Cavity('fpc', itm.nodes.n2o, itm.nodes.n2i))
     lsr.nodes.n1o.q = BeamParam(q=(-1.0 + 1.2j))
     ifo.beam_trace(cavs=[ifo.fpc])
+    for node in ifo.network:
+        print("{}.q = {}".format(node, node.q))
 
 if __name__ == '__main__':
     main()

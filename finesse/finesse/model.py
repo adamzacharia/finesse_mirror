@@ -1324,12 +1324,9 @@ class Model(object):
             return trace_y
 
     def __trace(self, current):
-        print("Current Node = {}".format(current))
-        successors = self.__network.successors(current)
-        successors_list = list(successors)
-        print("Next Nodes = {}".format(successors_list))
-        if not successors_list: return
-        for nxt in successors_list:
+        successors = list(self.__network.successors(current))
+        if not successors: return
+        for nxt in successors:
             if nxt.q is not None: continue
             self._trace_path(current, nxt)
             self.__trace(nxt)
@@ -1410,9 +1407,14 @@ class Model(object):
 
         Raises
         ------
-        e : :class:`.NodeException`
+        e1 : :class:`.NodeException`
             If either of `from_node`, `to_node` are not contained within the model.
+
+        e2 : :class:`networkx.NetworkXNoPath`
+            If no path can be found between `from_node` and `to_node`.
         """
+        if q_in is None:
+            raise ValueError("Argument q_in must not be None.")
         if direction is None:
             datax = OrderedDict()
             datay = OrderedDict()

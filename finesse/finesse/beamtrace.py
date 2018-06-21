@@ -5,7 +5,7 @@ instance.
 
 from collections import OrderedDict
 import numpy as np
-from .utilities import SI, SI_MAP
+from .utilities import SI, SI_VALUE, SI_LABEL
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from
@@ -56,7 +56,7 @@ class BeamTrace(object):
         w_max = 0
         g_max = 0
         gouy = 0
-        for comp, (from_node) in zip(data['components'], data['nodes']):
+        for comp, from_node in zip(data['components'], data['nodes']):
             gouy = data[comp]['gouy_i']
             gouy_ref = data[comp]['gouy_ref']
             if data[comp]['is_space']:
@@ -68,7 +68,7 @@ class BeamTrace(object):
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + g - gouy_ref
-                w = q.beamsize(_z + q.z)/SI_MAP[w_scale]
+                w = q.beamsize(_z + q.z)/SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
                 ax1.plot(z+_z, w, c='r')
@@ -92,7 +92,7 @@ class BeamTrace(object):
         if w_scale is None:
             ax1.set_ylabel("Beam size [m]")
         else:
-            ax1.set_ylabel("Beam size [mm]")
+            ax1.set_ylabel("Beam size [{}m]".format(SI_LABEL[w_scale]))
         ax1.set_xlabel("Distance [m]")
         ax1.set_ylim(0, w_max)
         ax2.set_xlim(0, None)

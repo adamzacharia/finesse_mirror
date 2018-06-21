@@ -36,7 +36,7 @@ class SI(Enum):
     TERA = 14
     PETA = 15
 
-SI_MAP = {
+SI_VALUE = {
     SI.YOCTO : 1E-24,
     SI.ZEPTO : 1E-21,
     SI.ATTO : 1E-18,
@@ -53,6 +53,24 @@ SI_MAP = {
     SI.GIGA : 1E9,
     SI.TERA : 1E12,
     SI.PETA : 1E15
+}
+
+SI_LABEL = {
+    SI.YOCTO : 'y',
+    SI.ZEPTO : 'z',
+    SI.ATTO : 'a',
+    SI.FEMTO : 'f',
+    SI.PICO : 'p',
+    SI.NANO : 'n',
+    SI.MICRO : 'u',
+    SI.MILLI : 'm',
+    SI.CENTI : 'c',
+    SI.DECI : 'd',
+    SI.KILO : 'k',
+    SI.MEGA : 'M',
+    SI.GIGA : 'G',
+    SI.TERA : 'T',
+    SI.PETA : 'P'
 }
 
 def check_name(name):
