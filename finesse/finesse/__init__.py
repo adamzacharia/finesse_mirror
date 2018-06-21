@@ -1,17 +1,15 @@
 """
 The ``finesse`` module collects the most commonly used classes and functions of
 Finesse into a single namespace for convenience. Access to the full packages'
-components can be obtained through directly importing the relevant sub-modules.
-
-Listed below are all the modules of the Finesse package with a brief description
-of each.
+components can be obtained through directly importing the relevant sub-modules which
+are listed in the table below.
 
 .. autosummary::
     {contents}
 
 --------
 
-The tables below list the available classes and functions exposed by this module.
+The sections below detail the available classes and functions exposed by this module.
 
 {toc}
 """
@@ -40,10 +38,11 @@ if __doc__:
             autodocs += '\n\tfinesse.{}'.format(submod)
         return autodocs
 
-    def compile_toc(entries, section_marker='='):
+    def compile_toc(entries):
         toc = ''
         for section, objs in entries:
-            toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
+            toc += '\n\n.. rubric:: {}\n\n'.format(section)
+            #toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
             toc += '.. autosummary::\n\n'
             for obj in objs:
                 toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)

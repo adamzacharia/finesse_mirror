@@ -23,16 +23,14 @@ Properties
 Methods
 =======
 
-Constructing an amplitude detector
-----------------------------------
+.. rubric:: Constructing an amplitude detector
 
 .. autosummary::
     :toctree: generated/
 
     AmplitudeDetector.__init__
 
-Computing the output
---------------------
+.. rubric:: Computing the output
 
 .. autosummary::
     :toctree: generated/

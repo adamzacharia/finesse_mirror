@@ -18,8 +18,7 @@ Properties
 Methods
 =======
 
-Constructing an isolator
-------------------------
+.. rubric:: Constructing an isolator
 
 .. autosummary::
     :toctree: generated/

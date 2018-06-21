@@ -12,24 +12,21 @@ Overview
 Methods
 =======
 
-Constructing a beamtrace
-------------------------
+.. rubric:: Constructing a beamtrace
 
 .. autosummary::
     :toctree: generated/
 
     BeamTrace.__init__
 
-Compute a model trace
----------------------
+.. rubric:: Compute a model trace
 
 .. autosummary::
     :toctree: generated/
 
     BeamTrace.trace
 
-Plotting the trace
-------------------
+.. rubric:: Plotting the trace
 
 .. autosummary::
     :toctree: generated/

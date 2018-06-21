@@ -15,8 +15,7 @@ Overview
 Methods
 =======
 
-Constructing a null point
--------------------------
+.. rubric:: Constructing a null point
 
 .. autosummary::
     :toctree: generated/

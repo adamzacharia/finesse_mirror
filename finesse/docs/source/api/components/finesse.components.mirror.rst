@@ -15,8 +15,7 @@ Overview
 Properties
 ==========
 
-Inherited
----------
+.. rubric:: Inherited
 
 .. currentmodule:: finesse.components.general
 .. autosummary::
@@ -32,8 +31,7 @@ Methods
 
 .. currentmodule:: finesse.components.mirror
 
-Beam parameter tracing
-----------------------
+.. rubric:: Beam parameter tracing
 
 .. autosummary::
     :toctree: generated/

@@ -15,8 +15,7 @@ Overview
 Methods
 =======
 
-Constructing a photo-detector
------------------------------
+.. rubric:: Constructing a photo-detector
 
 .. autosummary::
     :toctree: generated/

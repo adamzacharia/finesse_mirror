@@ -8,8 +8,7 @@ Functions
 =========
 .. currentmodule:: finesse.plotting
 
-Setting the plotting style
---------------------------
+.. rubric:: Setting the plotting style
 
 .. autosummary::
     :toctree: generated/

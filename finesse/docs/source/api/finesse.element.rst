@@ -20,8 +20,7 @@ Properties
 Methods
 =======
 
-Constructing a model element
-----------------------------
+.. rubric:: Constructing a model element
 
 .. autosummary::
     :toctree: generated/

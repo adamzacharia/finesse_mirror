@@ -22,8 +22,7 @@ Classes
 ``Freezable`` Methods
 =====================
 
-Constructing a freezable instance
----------------------------------
+.. rubric:: Constructing a freezable instance
 
 .. autosummary::
     :toctree: generated/

@@ -15,8 +15,7 @@ Overview
 Properties
 ==========
 
-Inherited
----------
+.. rubric:: Inherited
 
 .. currentmodule:: finesse.components.general
 .. autosummary::
@@ -27,8 +26,7 @@ Inherited
     Surface.Rc
     Surface.T
 
-Owned
------
+.. rubric:: Owned
 
 .. currentmodule:: finesse.components.beamsplitter
 .. autosummary::
@@ -39,16 +37,14 @@ Owned
 Methods
 =======
 
-Constructing a beam splitter
-----------------------------
+.. rubric:: Constructing a beam splitter
 
 .. autosummary::
     :toctree: generated/
 
     Beamsplitter.__init__
 
-Beam parameter tracing
-----------------------
+.. rubric:: Beam parameter tracing
 
 .. autosummary::
     :toctree: generated/

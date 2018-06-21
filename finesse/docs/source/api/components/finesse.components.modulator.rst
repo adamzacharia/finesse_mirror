@@ -25,8 +25,7 @@ Properties
 Methods
 =======
 
-Constructing a modulator
-------------------------
+.. rubric:: Constructing a modulator
 
 .. autosummary::
     :toctree: generated/

@@ -15,8 +15,7 @@ Overview
 Methods
 =======
 
-Beam parameter tracing
-----------------------
+.. rubric:: Beam parameter tracing
 
 .. autosummary::
     :toctree: generated/

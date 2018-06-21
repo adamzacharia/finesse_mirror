@@ -14,16 +14,14 @@ Classes
 Functions
 =========
 
-Beam Parameter Manipulation
----------------------------
+.. rubric:: Beam Parameter Manipulation
 
 .. autosummary::
     :toctree: generated/
 
     apply_ABCD
 
-Miscellaneous
--------------
+.. rubric:: Miscellaneous
 
 .. autosummary::
     :toctree: generated/

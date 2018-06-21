@@ -58,10 +58,16 @@ if __doc__:
 
     toc = (
         ('Base Components', (
-            FrequencyGenerator, Connector,
+            Connector, FrequencyGenerator,
         )),
-        ('Nodes', (
-            Node, Nodes,
+        ('Beamsplitters', (
+            Beamsplitter,
+        )),
+        ('Cavities', (
+            Cavity,
+        )),
+        ('Isolators', (
+            Isolator,
         )),
         ('Lasers', (
             Laser,
@@ -69,18 +75,15 @@ if __doc__:
         ('Mirrors', (
             Mirror,
         )),
-        ('Beamsplitters', (
-            Beamsplitter,
+        ('Modulators', (
+            Modulator,
+        )),
+        ('Nodes', (
+            Node, Nodes,
         )),
         ('Spaces', (
             Space, Nothing,
         )),
-        ('Modulators', (
-            Modulator,
-        )),
-        ('Cavities', (
-            Cavity,
-        ))
     )
 
     __doc__ = __doc__.format(

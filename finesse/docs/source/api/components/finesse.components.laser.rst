@@ -18,8 +18,7 @@ Properties
 Methods
 =======
 
-Constructing a laser
---------------------
+.. rubric:: Constructing a laser
 
 .. autosummary::
     :toctree: generated/

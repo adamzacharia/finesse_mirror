@@ -20,8 +20,7 @@ Properties
 Methods
 =======
 
-Constructing a node exception
------------------------------
+.. rubric:: Constructing a node exception
 
 .. autosummary::
     :toctree: generated/

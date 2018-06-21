@@ -25,16 +25,14 @@ Properties
 Methods
 =======
 
-Constructing a beam parameter
------------------------------
+.. rubric:: Constructing a beam parameter
 
 .. autosummary::
     :toctree: generated/
 
     BeamParam.__init__
 
-Arbritary beam properties
--------------------------
+.. rubric:: Arbritary beam properties
 
 .. autosummary::
     :toctree: generated/
@@ -43,8 +41,7 @@ Arbritary beam properties
     BeamParam.conjugate
     BeamParam.gouy
 
-Mismatches and overlaps
------------------------
+.. rubric:: Mismatches and overlaps
 
 .. autosummary::
     :toctree: generated/

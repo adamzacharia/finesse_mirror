@@ -30,16 +30,14 @@ Classes
 ``Connector`` Methods
 =====================
 
-Beam parameter tracing
-----------------------
+.. rubric:: Beam parameter tracing
 
 .. autosummary::
     :toctree: generated/
 
     Connector.ABCD
 
-Nodes and connections
----------------------
+.. rubric:: Nodes and connections
 
 .. autosummary::
     :toctree: generated/
@@ -52,8 +50,7 @@ Nodes and connections
 ``FrequencyGenerator`` Methods
 ==============================
 
-Frequency retrieval
--------------------
+.. rubric:: Frequency retrieval
 
 .. autosummary::
     :toctree: generated/

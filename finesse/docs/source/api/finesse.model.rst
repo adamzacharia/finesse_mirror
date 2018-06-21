@@ -28,8 +28,7 @@ Classes
 ``Frequency`` Methods
 =====================
 
-Constructing a frequency object
--------------------------------
+.. rubric:: Constructing a frequency object
 
 .. autosummary::
     :toctree: generated/
@@ -57,16 +56,14 @@ Constructing a frequency object
 ``Model`` Methods
 =================
 
-Constructing a model
---------------------
+.. rubric:: Constructing a model
 
 .. autosummary::
     :toctree: generated/
 
     Model.__init__
 
-Adding and removing objects
----------------------------
+.. rubric:: Adding and removing objects
 
 .. autosummary::
     :toctree: generated/
@@ -74,8 +71,7 @@ Adding and removing objects
     Model.add
     Model.remove
 
-Connecting components
----------------------
+.. rubric:: Connecting components
 
 .. autosummary::
     :toctree: generated/
@@ -83,8 +79,7 @@ Connecting components
     Model.chain
     Model.connect
 
-Building and updating
----------------------
+.. rubric:: Building and updating
 
 .. autosummary::
     :toctree: generated/
@@ -93,8 +88,7 @@ Building and updating
     Model.build
     Model.update_frequencies
 
-Finding paths
--------------
+.. rubric:: Finding paths
 
 .. autosummary::
     :toctree: generated/
@@ -102,16 +96,14 @@ Finding paths
     Model.path
     Model.full_path
 
-Merging models
---------------
+.. rubric:: Merging models
 
 .. autosummary::
     :toctree: generated/
 
     Model.merge
 
-Tracing beams
--------------
+.. rubric:: Tracing beams
 
 See also: :mod:`finesse.beamtrace`
 
@@ -122,16 +114,14 @@ See also: :mod:`finesse.beamtrace`
     Model.beam_trace
     Model.beam_trace_path
 
-Creating sub-models
--------------------
+.. rubric:: Creating sub-models
 
 .. autosummary::
     :toctree: generated/
 
     Model.sub_model
 
-Plotting the configuration
---------------------------
+.. rubric:: Plotting the configuration
 
 .. autosummary::
     :toctree: generated/
@@ -152,8 +142,7 @@ Plotting the configuration
 ``Simulation`` Methods
 ======================
 
-Indices
--------
+.. rubric:: Indices
 
 .. autosummary::
     :toctree: generated/
@@ -162,8 +151,7 @@ Indices
     Simulation.field
     Simulation.nindex
 
-Executing
----------
+.. rubric:: Executing
 
 .. autosummary::
     :toctree: generated/

@@ -37,24 +37,21 @@ Properties
 Methods
 =======
 
-Constructing a cavity
----------------------
+.. rubric:: Constructing a cavity
 
 .. autosummary::
     :toctree: generated/
 
     Cavity.__init__
 
-Trace the cavity path
----------------------
+.. rubric:: Trace the cavity path
 
 .. autosummary::
     :toctree: generated/
 
     Cavity.full_path
 
-Update parameters
------------------
+.. rubric:: Update parameters
 
 .. autosummary::
     :toctree: generated/

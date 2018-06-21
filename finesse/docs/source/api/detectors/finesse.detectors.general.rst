@@ -15,16 +15,14 @@ Overview
 Methods
 =======
 
-Constructing a detector
------------------------
+.. rubric:: Constructing a detector
 
 .. autosummary::
     :toctree: generated/
 
     Detector.__init__
 
-Computing the output
---------------------
+.. rubric:: Computing the output
 
 .. autosummary::
     :toctree: generated/
