@@ -107,6 +107,15 @@ class Node(object):
 
     @property
     def q(self):
+        """Beam parameter value at this node.
+
+        :getter: Returns the beam parameter at this node. If the beam
+                 parameters in the tangential and sagittal planes are
+                 different then it returns a tuple of the two parameters.
+        :setter: Sets the beam parameter at this node. If the argument
+                 provided is a 2-tuple then the parameter is set astigmatically
+                 for the node.
+        """
         if self.qx is None:
             return None
         if self.qx.q == self.qy.q:
@@ -123,12 +132,28 @@ class Node(object):
             self.qy = value
 
     @property
-    def qx(self): return self.__qx
+    def qx(self):
+        """Beam parameter value in the tangential plane.
+
+        :getter: Returns the beam parameter at the node in the
+                 tangential plane.
+        :setter: Sets the beam parameter at the node in the
+                 tangential plane.
+        """
+        return self.__qx
     @qx.setter
     def qx(self, value): self.__qx = value
 
     @property
-    def qy(self): return self.__qy
+    def qy(self):
+        """Beam parameter value in the sagittal plane.
+
+        :getter: Returns the beam parameter at the node in the
+                 sagittal plane.
+        :setter: Sets the beam parameter at the node in the
+                 sagittal plane.
+        """
+        return self.__qy
     @qy.setter
     def qy(self, value): self.__qy = value
 

@@ -24,3 +24,6 @@ Classes
     Node.attached_space
     Node.component
     Node.is_input
+    Node.q
+    Node.qx
+    Node.qy

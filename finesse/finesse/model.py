@@ -642,12 +642,13 @@ class Model(object):
                 obj._set_model(self)
             else:
                 obj._reset_model(self)
-            # model trace not yet performed, so skip trying to do a trace on the
+            # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
-            # yet computed - TODO: could make this a bit more intelligent by detecting
-            # whether the starting node of the cavity has a q value computed and
-            # perform the trace if so
-            obj.update(do_beam_trace=False)
+            # yet computed
+            if obj.source.q is not None:
+                obj.update(do_beam_trace=True)
+            else:
+                obj.update(do_beam_trace=False)
 
             self._unfreeze()
             if hasattr(self, obj.name):
