@@ -32,7 +32,7 @@ ifo.add(m2)
 ifo.connect(l1, 1, m1, 1)
 ifo.connect(m1, 2, m2, 1)
 
-carrier, _ = ifo.build()
+carrier = ifo.build()
 
 with carrier:
     # Solve the carrier fields

@@ -25,7 +25,7 @@ for j, n in enumerate(N):
     ifo.connect(l1, 1, m1, 1)
     ifo.connect(m1, 2, m2, 1)
 
-    carrier, _ = ifo.build()
+    carrier = ifo.build()
 
     xaxis = np.linspace(-90, 270, int(n))
     out   = np.zeros_like(xaxis, dtype=np.complex128)
