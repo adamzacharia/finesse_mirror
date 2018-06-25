@@ -9,7 +9,7 @@ N = np.logspace(0, 4, 5)
 times = np.zeros_like(N)
 
 for j, n in enumerate(N):
-    
+
     ifo = Model()
 
     ifo.homs.append('00')
@@ -25,24 +25,24 @@ for j, n in enumerate(N):
     ifo.connect(l1, 1, m1, 1)
     ifo.connect(m1, 2, m2, 1)
 
-    carrier, _ = ifo.build()
+    carrier = ifo.build()
 
     xaxis = np.linspace(-90, 270, int(n))
     out   = np.zeros_like(xaxis, dtype=np.complex128)
-        
+
     start = timer()
-    
+
     with carrier:
         carrier.fill(fill_all=True)
         carrier._to_update.append(m1)
-        
+
         idx_field = carrier.field(m1.nodes.n2o, 0, 0)
-    
+
         for i, ifo.m1.phi in enumerate(xaxis):
             carrier.run()
             out[i] = carrier.out[idx_field]/np.sqrt(2)
             pass
-            
+
     end = timer()
     times[j] = end-start
     print(n, end-start)
@@ -58,4 +58,4 @@ for j, n in enumerate(N):
 #
 # plt.tight_layout()
 # plt.show()
-    
+
