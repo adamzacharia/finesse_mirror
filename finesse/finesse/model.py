@@ -22,13 +22,13 @@ from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .utilities import check_name, apply_ABCD, pairwise
 
-# Should inherit ModelElement
+
 @canFreeze
 class Frequency(object):
     """An object representation of a frequency "bin" with
     a specific index and value.
     """
-    def __init__(self, name, f=0, order=0, index=None):
+    def __init__(self, name, f=0, order=0, index=None, carrier=None):
         """Constructs a new instance of `Frequency` with the
         specified values.
 
@@ -53,8 +53,15 @@ class Frequency(object):
         self.__order = order
         self.__index = index
         self.__isTuned = False
+        self.__carrier = weakref.ref(carrier) if carrier is not None else None
         self._freeze()
 
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
+
+    @property
+    def carrier(self): return self.__carrier() if self.__carrier is not None else None
+    
     @property
     def name(self):
         """Name of the frequency object.
@@ -88,7 +95,6 @@ class Frequency(object):
         return self.__order
 
 
-# TODO: are we moving this to another file (i.e. simulation.py)?
 @canFreeze
 class Simulation(object):
     """
@@ -106,11 +112,15 @@ class Simulation(object):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    def __init__(self, model, name):
+    def __init__(self, model, name, is_audio=False):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
         self._to_update    = []
+        self.__audio_freq  = bool(is_audio)         
+
+    @property
+    def is_audio(self): return self.__audio_freq
 
     @property
     def model(self): return self.__model
@@ -242,7 +252,7 @@ class Simulation(object):
         for owner in todo:
             owner._fill_matrix(self)
 
-    def fill_rhs(self):
+    def fill_rhs(self, carriers=None):
         for fn in self.__fill_rhs:
             fn(self)
 
@@ -256,20 +266,36 @@ class Simulation(object):
         exited.
         """
         self.__M           = KLUMatrix(self.name)
-        self.__frequencies = self.model.frequencies
         self.__HOMs        = self.model.homs
         self.__components  = self.model.components
         self.__detectors   = self.model.detectors
         self.__nodes       = self.model.network.nodes
-
         self.__submatrices = OrderedDict()
         self.__node_info   = OrderedDict()
 
+        # Make sure we have all the right frequencies before we build everything
+        # TODO: This should be here but it creates new frequency objects and replaces
+        # those before it even though it's the "same" frequency bin.
+        # self.model.update_frequencies()
+        
+        # If making an audio matrix we make the upper and lower 
+        # around each of the frequencies in the model
+        if not self.is_audio:
+            self.__frequencies = self.model.frequencies
+        else:
+            self.__frequencies = OrderedDict()
+            
+            N = 0
+            
+            for freq in self.model.frequencies.values():
+                upper = Frequency(freq.name+"_u", f=freq, order=1,  index=N,   carrier=freq)
+                lower = Frequency(freq.name+"_l", f=freq, order=-1, index=N+1, carrier=freq)
+                self.__frequencies[upper.name] = upper
+                self.__frequencies[lower.name] = lower
+                N += 2
+        
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
-
-        assert(Nf > 0)
-        assert(Nhom > 0)
 
         for i, n in enumerate(self.nodes):
             self.__node_info[n] = (i, Nf, Nhom)
@@ -330,22 +356,15 @@ class Simulation(object):
                             self.__submatrices[key] = SubMatrixView(self.M(), idx, odx, smname)
 
                 _done[owner] = True
-
+        
         self.M().construct(Nhom)
-
         self.M().factor()
 
         return self
 
     def __exit__(self, type_, value, traceback):
         self.__M           = None
-        self.__frequencies = None
-        self.__HOMs        = None
-        self.__components  = None
-        self.__detectors  = None
-        self.__nodes       = None
         self.__submatrices = None
-        self.__node_info   = None
 
     def print_matrix(self):
         self.__M.print_matrix()
@@ -358,7 +377,7 @@ class Simulation(object):
         # of the system, so inverse that here...
         self.out = self.M().solve()
 
-    def run(self):
+    def run(self, carriers=None):
         """
         Takes the following steps to compute an output:
          * Clears the RHS vector
@@ -369,18 +388,23 @@ class Simulation(object):
 
         Result is saved in Simulation.out property.
 
+        Parameters
+        ----------
+        carriers : :class:`Simulation`
+            If running an audio sideband simulation then the carrier fields
+            must be supplied.
+        
         Returns
         -------
-        np.array : length num_equations
+        np.array : length, num_equations
             Returns the solved RHS vector
         """
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
         self.M().clear_rhs()
-
         self.fill(fill_all=True)
-        self.fill_rhs()
+        self.fill_rhs(carriers)
         self.M().refactor()
 
         # -1 here because we compute the negative of the interferometer matrix.
@@ -389,8 +413,10 @@ class Simulation(object):
         # as they are in math.
         self.out = -1*self.M().solve()
         self.detector_out = {}
+        
         for detector in self.__detectors:
             self.detector_out[detector.name] = detector.get_output(self)
+            
         return self.out
 
     def __copy__(self):
@@ -398,6 +424,7 @@ class Simulation(object):
 
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
+
 
 @canFreeze
 class Model(object):
@@ -419,7 +446,8 @@ class Model(object):
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
-
+        self.__fsig = None
+        
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting
@@ -515,6 +543,12 @@ class Model(object):
             `True` if the model has been built, `False` otherwise.
         """
         return nx.is_frozen(self.network)
+
+    @property
+    def fsig(self): return self.__fsig
+    
+    @fsig.setter
+    def fsig(self, value): self.__fsig = value
 
     def remove(self, obj):
         """Removes an object from the model.
@@ -997,26 +1031,13 @@ class Model(object):
 
         nx.freeze(self.network)
 
+        # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
         self.update_frequencies()
-
-        Nf = len(self.__frequencies)
-        Nhom = len(self.__homs)
-
-        assert(Nf > 0)
-        assert(Nhom > 0)
-
-        SC = Simulation(self, "carrier")
-        # Should produce the signal simulation object when we have those
-        # frequencies computed
-        SS = None # Simulation(self, "signal",  self.frequencies, self.homs)
-
-        # Store for referencing later
-        self._unfreeze()
-        self.__SC = SC
-        self.__SS = SS
-        self._freeze()
-
-        return SC, SS
+        
+        if self.fsig is not None:
+            return Simulation(self, "carrier"), Simulation(self, "signal", True)
+        else:
+            return Simulation(self, "carrier")
 
     def __node_exists_check(self, node):
         if not self.__network.has_node(node):

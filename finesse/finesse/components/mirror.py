@@ -4,6 +4,7 @@ Dielectric interface type components representing physical mirrors.
 
 from .general import Surface
 import numpy as np
+import sympy as sy
 
 class Mirror(Surface):
     """
@@ -145,7 +146,7 @@ class Mirror(Surface):
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
-
+        
     def _fill_matrix(self, sim):
         for freq in sim.frequencies.values():
             np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])

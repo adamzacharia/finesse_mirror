@@ -5,7 +5,7 @@ from timeit import default_timer as timer
 from finesse.components import Laser, Mirror
 from finesse.model import Model
 
-N = np.logspace(0, 5, 6)
+N = np.logspace(0, 4, 5)
 times = np.zeros_like(N)
 
 for j, n in enumerate(N):
