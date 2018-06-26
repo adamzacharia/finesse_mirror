@@ -12,7 +12,7 @@ kat.parse("""
     s s1 0 nlaser ncavin
     m m1 0.9 0.1 0 ncavin ncav1
     s s2 0 ncav1 ncav2
-    m m2 1 0 0 ncav2 ncavout
+    m m2 0.99 0.01 0 ncav2 ncavout
     noxaxis
     yaxis lin abs:deg
 """)

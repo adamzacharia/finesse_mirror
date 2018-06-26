@@ -924,10 +924,15 @@ class Model(object):
                 was_prev_connector = False
 
         for (a, b), conn in zip(pairwise(connectors), connections):
+            # TODO: check only optical nodes
             if len(a.nodes) == 2:
                 self.connect(a, 1, b, 1, **conn)
             elif len(a.nodes) == 4:
                 self.connect(a, 2, b, 1, **conn)
+            elif len(a.nodes) == 8:
+                self.connect(a, 2, b, 1, **conn)
+            else:
+                raise Exception((a, len(a.nodes)))
 
         return connectors
 
