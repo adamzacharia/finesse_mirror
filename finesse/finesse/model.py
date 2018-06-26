@@ -19,6 +19,7 @@ from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
+from .gaussian import BeamParam
 from .utilities import check_name, apply_ABCD, pairwise
 
 @canFreeze
@@ -345,10 +346,7 @@ class Model(object):
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
-            if obj.source.q is not None:
-                obj.update(do_beam_trace=True)
-            else:
-                obj.update(do_beam_trace=False)
+            obj.update()
 
             self._unfreeze()
             if hasattr(self, obj.name):
@@ -1020,47 +1018,32 @@ class Model(object):
             self._trace_path(current, nxt)
             self.__trace(nxt)
 
-    def beam_trace(self, cavs=None):
+    def beam_trace(self):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
-        Parameters
+        Exceptions
         ----------
-        cavs : list, optional
-            List of cavities to perform contained traces on, overwriting
-            q values at nodes performed by the general trace. This can be
-            a list of cavity names or cavity objects stored by the model.
+        Exception
+            If there are no nodes in the configuration with
+            a q-value defined.
         """
-        # do default trace -- iterate through all nodes
-        # and start with first one with q defined
-        is_q_defined = False
-        for node in self.__network.nodes:
-            if node.q is not None:
-                self.__trace(node)
-                is_q_defined = True
-                break
-        if not is_q_defined:
+        # do cavity traces first, setting the source node of
+        # each cavity to its eigenmode
+        for cav in self.__cavities.keys():
+            cav.update()
+            cav.source.q = cav.eigenmode
+
+        if not any(node.q is not None for node in self.__network.nodes):
             raise Exception("At least one node in the "
                             "network must have a q value "
                             "defined to perform a trace.")
-        # TODO: maybe just perform all cavity traces (on all Cavity
-        # instances within self.__cavities) here by default and then
-        # the cavs parameter could specify "priority" cavities which
-        # take q overwriting precedence over previously written values
-        # performed by the general, recursive trace as well as the
-        # separate cavity traces above
 
-        # overwrite node qs inside any specified cavities by performing
-        # separate, contained traces on these cavities
-        if cavs is not None:
-            for cav in cavs:
-                if isinstance(cav, str):
-                    getattr(self, cav)._update_ABCD(set_qs=True)
-                elif isinstance(cav, Cavity):
-                    try:
-                        self.__cavities[cav]
-                        cav._trace()
-                    except KeyError: raise
+        # do default trace -- iterate through all nodes
+        # and start with first one with q defined
+        for node in self.__network.nodes:
+            if node.q is not None:
+                self.__trace(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, direction=None):
         """Finds the nodes and components along the path `from_node`

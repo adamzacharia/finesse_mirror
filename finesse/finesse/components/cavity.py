@@ -8,7 +8,8 @@ from functools import reduce
 import cmath
 import numpy as np
 import networkx as nx
-from finesse import ModelElement
+from finesse.element import ModelElement
+from finesse.gaussian import BeamParam
 from finesse.utilities import apply_ABCD
 from .space import Space
 from .beamsplitter import Beamsplitter
@@ -308,8 +309,11 @@ class Cavity(ModelElement):
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
         if self.__eigenmode_x == self.__eigenmode_y:
-            return self.__eigenmode_x
-        return (self.__eigenmode_x, self.__eigenmode_y)
+            return BeamParam(q=self.__eigenmode_x)
+        return (
+            BeamParam(q=self.__eigenmode_x),
+            BeamParam(q=self.__eigenmode_y)
+        )
 
     @property
     def eigenmode_x(self):
@@ -322,7 +326,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
-        return self.__eigenmode_x
+        return BeamParam(q=self.__eigenmode_x)
 
     @property
     def eigenmode_y(self):
@@ -335,7 +339,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
-        return self.__eigenmode_y
+        return BeamParam(q=self.__eigenmode_y)
 
     @property
     def stability(self):
@@ -488,7 +492,14 @@ class Cavity(ModelElement):
             else:
                 self.__stability_y = 0.5*(1 + _m)
 
-    def _trace(self):
+    def trace(self):
+        """Traces the beam through the cavity, setting
+        the q-values at each node.
+
+        This method uses the tracing functionality provided by
+        :class:`.Model` with an extra step for computing the
+        back-reflection from target to source.
+        """
         self._model._trace_path(
             self.__source, self.__target
         )
@@ -510,10 +521,9 @@ class Cavity(ModelElement):
             self.__source.attached_space.nr
         )
 
-    def update(self, do_beam_trace=True):
+    def update(self):
         """Performs a full update of this cavity instance, recomputing
-        the node path and all parameters.
-        """
+        the node path and all parameters."""
         self.__path = nx.shortest_path(
             self._model.network,
             self.__source,
@@ -521,7 +531,6 @@ class Cavity(ModelElement):
         )
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
-        if do_beam_trace: self._trace()
         self._update_ABCD() # set all node q-values within path
         self._update_eigenmode()
         self._update_stability()
