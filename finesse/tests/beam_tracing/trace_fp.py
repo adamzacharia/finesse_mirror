@@ -1,5 +1,5 @@
 from finesse import Model, BeamParam
-from finesse.components import Cavity, Laser, Mirror, Beamsplitter
+from finesse.components import Cavity, Laser, Mirror
 
 model = Model()
 model.chain(

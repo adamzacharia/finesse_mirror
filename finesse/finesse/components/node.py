@@ -5,6 +5,7 @@ Objects for connecting and registering connections between components.
 import weakref
 
 from finesse.freeze import canFreeze, Freezable
+from finesse.gaussian import BeamParam
 from finesse.utilities import check_name
 
 class Nodes(Freezable):
@@ -105,6 +106,16 @@ class Node(object):
         """
         return self.__component()
 
+    def __q_set_check(self, value):
+        if isinstance(value, complex):
+            return BeamParam(q=value)
+        if isinstance(value, BeamParam):
+            return value
+        raise TypeError(
+            "The type of qx must be either "
+            "finesse.gaussian.BeamParam or complex."
+        )
+
     @property
     def q(self):
         """Beam parameter value at this node.
@@ -125,11 +136,15 @@ class Node(object):
     @q.setter
     def q(self, value):
         if hasattr(value, '__getitem__'):
-            self.qx = value[0]
-            self.qy = value[1]
+            try:
+                self.qx = value[0]
+                self.qy = value[1]
+            except TypeError: raise
         else:
-            self.qx = value
-            self.qy = value
+            try:
+                self.qx = value
+                self.qy = value
+            except TypeError: raise
 
     @property
     def qx(self):
@@ -142,7 +157,9 @@ class Node(object):
         """
         return self.__qx
     @qx.setter
-    def qx(self, value): self.__qx = value
+    def qx(self, value):
+        try: self.__qx = self.__q_set_check(value)
+        except TypeError: raise
 
     @property
     def qy(self):
@@ -155,7 +172,9 @@ class Node(object):
         """
         return self.__qy
     @qy.setter
-    def qy(self, value): self.__qy = value
+    def qy(self, value):
+        try: self.__qy = self.__q_set_check(value)
+        except TypeError: raise
 
     @property
     def attached_space(self):
