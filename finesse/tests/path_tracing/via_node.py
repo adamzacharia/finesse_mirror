@@ -1,5 +1,5 @@
 from finesse import Model
-from finesse.components import Laser, Mirror
+from finesse.components import Beamsplitter, Laser, Mirror
 
 def fabry_perot():
     model = Model()
@@ -9,12 +9,41 @@ def fabry_perot():
         2.0,
         Mirror('etm')
     )
+    via = model.itm.nodes.n2i
+    print("Fabry-Perot path with via_node = {}"
+          .format(via))
     print(
         model.full_path(
             model.lsr.nodes.n1o,
             model.etm.nodes.n2o,
-            via_node=model.itm.nodes.n2i
+            via_node=via
+        )
+    )
+
+def dodgy_michelson():
+    ifo = Model()
+    ifo.add([
+        Laser('lsr'),
+        Beamsplitter('bsp'),
+        Mirror('mx'),
+        Mirror('my'),
+        Mirror('mback')
+    ])
+    ifo.connect(ifo.lsr, 1, ifo.bsp, 1, L=0.5)
+    ifo.connect(ifo.bsp, 3, ifo.mx, 1, L=1.0)
+    ifo.connect(ifo.bsp, 2, ifo.my, 1, L=1.0)
+    ifo.connect(ifo.bsp, 4, ifo.mback, 1, L=0.2)
+    via = [ifo.bsp.nodes.n2o, ifo.mback.nodes.n1o]
+    print("Dodgy-Michelson path with via_node = {}"
+          .format(via))
+    print(
+        ifo.full_path(
+            ifo.lsr.nodes.n1o,
+            ifo.my.nodes.n2o,
+            via_node=via
         )
     )
 
 fabry_perot()
+print("\n-----------------------\n")
+dodgy_michelson()

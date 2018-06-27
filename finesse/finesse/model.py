@@ -720,8 +720,8 @@ class Model(object):
         to_node : :class:`.Node`
             Node to trace to.
 
-        via_node : :class:`.Node`
-            Node to traverse via in the path.
+        via_node : :class:`.Node` (or sequence of)
+            Node(s) to traverse via in the path.
 
         Returns
         -------
@@ -750,7 +750,38 @@ class Model(object):
                 (node, node.component)
                 for node in path_between
             ]
-        try: # via_node specified
+        if hasattr(via_node, '__getitem__'):
+            try:
+                paths = [
+                    nx.shortest_path(
+                        self.__network, from_node, via_node[0]
+                    )
+                ]
+                # find intermediate paths
+                for i, node in enumerate(via_node[:-1]):
+                    paths.append(
+                        nx.shortest_path(
+                            self.__network, node, via_node[i+1]
+                        )
+                    )
+                paths.append(
+                    nx.shortest_path(
+                        self.__network, via_node[-1], to_node
+                    )
+                )
+            except nx.exception.NetworkXNoPath: raise
+
+            path_between = [
+                (node, node.component) for node in paths[0]
+            ]
+
+            for path in paths[1:]:
+                path_between += [
+                    (node, node.component) for node in path
+                ][1:] # don't want to repeat via node
+            return path_between
+
+        try: # singular via_node
             first_path = nx.shortest_path(
                 self.__network, from_node, via_node
             )
@@ -758,12 +789,12 @@ class Model(object):
                 self.__network, via_node, to_node
             )
         except nx.exception.NetworkXNoPath: raise
-        path_between = [
+
+        return [
             (node, node.component) for node in first_path
         ] + [
             (node, node.component) for node in second_path
         ][1:] # don't want to repeat via node
-        return path_between
 
     def full_path(self, from_node, to_node, via_node=None):
         """Retrieves an ordered list of the path trace betwwen the
@@ -781,8 +812,8 @@ class Model(object):
         to_node : :class:`.Node`
             Node to trace to.
 
-        via_node : :class:`.Node`
-            Node to traverse via in the path.
+        via_node : :class:`.Node` (or sequence of)
+            Node(s) to traverse via in the path.
 
         Returns
         -------
@@ -797,6 +828,63 @@ class Model(object):
 
         e2 : :class:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
+
+        Examples
+        --------
+        The following shows the path of a 2m long Fabry-Perot cavity::
+
+            model = Model()
+            model.chain(
+                Laser('lsr'), 1.0,
+                Mirror('itm'),
+                2.0,
+                Mirror('etm')
+            )
+
+            path = model.full_path(
+                model.lsr.nodes.n1o,
+                model.etm.nodes.n2o
+            )
+
+        Here the variable `path`, when printed, would look something like::
+
+            [(<Node lsr.n1o>, <'s_lsr_itm' (Space)>),
+             (<Node itm.n1i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n2o>, <'end' (Nothing)>)]
+
+        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
+        example above we can specify that the path should trace through the node `n2i`
+        of the `itm` mirror component::
+
+            model = Model()
+            model.chain(
+                Laser('lsr'), 1.0,
+                Mirror('itm'),
+                2.0,
+                Mirror('etm')
+            )
+
+            path = model.full_path(
+                model.lsr.nodes.n1o,
+                model.etm.nodes.n2o,
+                via_node=model.itm.nodes.n2i
+            )
+
+        This would then yield::
+
+            [(<Node lsr.n1o>, <'s_lsr_itm' (Space)>),
+             (<Node itm.n1i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n1o>, <'s_itm_etm' (Space)>),
+             (<Node itm.n2i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n2o>, <'end' (Nothing)>)]
+
+        i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
         from .components import Nothing
 
@@ -1045,8 +1133,8 @@ class Model(object):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
-        Exceptions
-        ----------
+        Raises
+        ------
         Exception
             If there are no nodes in the configuration with
             a q-value defined.
@@ -1087,8 +1175,8 @@ class Model(object):
         to_node : :class:`.Node`
             Node to trace to.
 
-        via_node : :class:`.Node`
-            Node to trace via in the path.
+        via_node : :class:`.Node` (or sequence of)
+            Node(s) to traverse via in the path.
 
         direction : str, optional
             Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
