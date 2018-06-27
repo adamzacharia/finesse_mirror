@@ -708,7 +708,7 @@ class Model(object):
         if not self.__network.has_node(node):
             raise NodeException("Node {} is not in the model".format(node), node)
 
-    def path(self, from_node, to_node):
+    def path(self, from_node, to_node, via_node=None):
         """Retrieves an ordered list of the path trace between the
         specified nodes, excluding any spaces.
 
@@ -719,6 +719,9 @@ class Model(object):
 
         to_node : :class:`.Node`
             Node to trace to.
+
+        via_node : :class:`.Node`
+            Node to traverse via in the path.
 
         Returns
         -------
@@ -739,15 +742,30 @@ class Model(object):
             self.__node_exists_check(to_node)
         except NodeException: raise
 
-        try:
-            path_between = nx.shortest_path(self.__network, from_node, to_node)
+        if via_node is None:
+            try:
+                path_between = nx.shortest_path(self.__network, from_node, to_node)
+            except nx.exception.NetworkXNoPath: raise
+            return [
+                (node, node.component)
+                for node in path_between
+            ]
+        try: # via_node specified
+            first_path = nx.shortest_path(
+                self.__network, from_node, via_node
+            )
+            second_path = nx.shortest_path(
+                self.__network, via_node, to_node
+            )
         except nx.exception.NetworkXNoPath: raise
-        return [
-            (node, node.component)
-            for node in path_between
-        ]
+        path_between = [
+            (node, node.component) for node in first_path
+        ] + [
+            (node, node.component) for node in second_path
+        ][1:] # don't want to repeat via node
+        return path_between
 
-    def full_path(self, from_node, to_node):
+    def full_path(self, from_node, to_node, via_node=None):
         """Retrieves an ordered list of the path trace betwwen the
         specified nodes, including any spaces.
 
@@ -762,6 +780,9 @@ class Model(object):
 
         to_node : :class:`.Node`
             Node to trace to.
+
+        via_node : :class:`.Node`
+            Node to traverse via in the path.
 
         Returns
         -------
@@ -779,7 +800,7 @@ class Model(object):
         """
         from .components import Nothing
 
-        try: nc_between = self.path(from_node, to_node)
+        try: nc_between = self.path(from_node, to_node, via_node=via_node)
         except (NodeException, nx.exception.NetworkXNoPath): raise
         nodes_comps_spaces = []
 
@@ -863,8 +884,10 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def _trace_path(self, from_node, to_node, q_in=None, datax=None, datay=None):
-        try: path = self.full_path(from_node, to_node)
+    def _trace_path(
+        self, from_node, to_node, via_node=None, q_in=None, datax=None, datay=None
+    ):
+        try: path = self.full_path(from_node, to_node, via_node=via_node)
         except (NodeException, nx.exception.NetworkXNoPath): raise
 
         final_component = path[-1][1]
@@ -1045,7 +1068,7 @@ class Model(object):
             if node.q is not None:
                 self.__trace(node)
 
-    def beam_trace_path(self, q_in, from_node, to_node, direction=None):
+    def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Finds the nodes and components along the path `from_node`
         to `to_node` and traces a beam through them.
 
@@ -1063,6 +1086,9 @@ class Model(object):
 
         to_node : :class:`.Node`
             Node to trace to.
+
+        via_node : :class:`.Node`
+            Node to trace via in the path.
 
         direction : str, optional
             Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
