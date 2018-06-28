@@ -18,7 +18,8 @@ The sections below detail the available classes and functions exposed by this mo
 # - below seem fine so far but will want to add more
 from .element import ModelElement
 from .gaussian import BeamParam
-from .model import Model, Simulation
+from .model import Model
+from .simulation import Simulation
 
 if __doc__:
     def collect_submodules():

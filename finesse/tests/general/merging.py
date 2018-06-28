@@ -30,5 +30,4 @@ print("Path from lsr->etmx = \n{}".format(ifo.full_path(lsr.nodes.n1o, etmx.node
 print("Path from lsr->etmy = \n{}".format(ifo.full_path(lsr.nodes.n1o, etmy.nodes.n2o)))
 
 ifo.homs.append('00')
-sim, _ = ifo.build()
-
+carrier = ifo.build()

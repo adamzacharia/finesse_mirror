@@ -22,4 +22,5 @@ details of the underlying methods used.
     finesse.gaussian
     finesse.model
     finesse.plotting
+    finesse.simulation
     finesse.utilities

@@ -10,7 +10,6 @@ Classes
 
 .. autoclass:: Frequency
 .. autoclass:: Model
-.. autoclass:: Simulation
 
 --------
 
@@ -127,33 +126,3 @@ See also: :mod:`finesse.beamtrace`
     :toctree: generated/
 
     Model.plot_graph
-
---------
-
-``Simulation`` Properties
-=========================
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.M
-    Simulation.num_equations
-
-``Simulation`` Methods
-======================
-
-.. rubric:: Indices
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.findex
-    Simulation.field
-    Simulation.nindex
-
-.. rubric:: Executing
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.run

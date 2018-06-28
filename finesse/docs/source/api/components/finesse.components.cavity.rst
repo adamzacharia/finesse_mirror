@@ -50,6 +50,7 @@ Methods
     :toctree: generated/
 
     Cavity.full_path
+    Cavity.trace
 
 .. rubric:: Update parameters
 
