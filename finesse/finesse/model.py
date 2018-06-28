@@ -556,17 +556,17 @@ class Model(object):
 
         Or more specific about connection parameters by providing a dictionary.
         This dictionary is passed to the Model.connect method as kwargs so see
-        there for which options you can specify. For optical connections we can 
+        there for which options you can specify. For optical connections we can
         set lengths and refractive index of the space::
 
             ifo.chain(Laser('l1'),
                       Mirror('AR'),
                       {'L':1e-2, 'nr':1.45},
                       Mirror('HR'))
-        
+
         The starting point of the chain can be specfied for more complicated
         setups like a Michelson::
-        
+
             ifo = Model()
             ifo.chain(Laser('lsr'), Beamsplitter('bs'))
 
@@ -607,19 +607,19 @@ class Model(object):
         connectors = []
         connections = []
         was_prev_connector = False
-        
+
         if start is not None:
             if start not in self.components:
                 raise Exception("Component %s is not in this model" % start)
-                
+
             if port is None:
                 raise Exception("Port keyword argument must also be"
                                 "provided if specifying a start for"
                                 "the chain.")
-            
+
             connectors.append(start)
             was_prev_connector = True
-            
+
         for i, item in enumerate(args):
             if isinstance(item, Connector):
                 if was_prev_connector:
@@ -633,21 +633,21 @@ class Model(object):
                 self.add(item)
             elif isinstance(item, numbers.Number):
                 connections.append({'L':item})
-                
+
                 if i == 0 and start is not None:
                     connections[-1]['port'] = int(port)
-                    
+
                 was_prev_connector = False
             else:
                 connections.append(item)
                 was_prev_connector = False
 
         pairs = list(pairwise(connectors))
-        
+
         # There should always be an equal number of connections
         # for each pair of components, otherwise we are missing something...
         assert(len(pairs) == len(connections))
-        
+
         for (a, b), conn in zip(pairs, connections):
             if 'port' in conn:
                 port = conn['port']
@@ -661,7 +661,7 @@ class Model(object):
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
-                
+
             self.connect(a, port, b, 1, **conn)
 
         # Don't return the starting point the user specified
@@ -972,11 +972,7 @@ class Model(object):
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
-                attached_space = node.attached_space
-                if attached_space is None:
-                    nodes_comps_spaces.append((node, trace_end))
-                else:
-                    nodes_comps_spaces.append((node, attached_space))
+                nodes_comps_spaces.append((node, node.attached_space))
         return nodes_comps_spaces
 
     def ABCD(self, from_node, to_node, direction='x'):
@@ -1114,6 +1110,17 @@ class Model(object):
                 next_node.qy = apply_ABCD(
                     Mabcd_y, curr_node.qy, curr_node_nr, next_node_nr
                 )
+                # set opposite direction node qs to minus conjugate
+                port = next_node.port
+                opp_node = getattr(
+                    next_node.component.nodes,
+                    'n{}{}'.format(
+                        port,
+                        'o' if next_node.is_input else 'i'
+                    )
+                )
+                opp_node.qx = -next_node.qx.conjugate()
+                opp_node.qy = -next_node.qy.conjugate()
 
             if q_in is not None:
                 if not Mabcd_x[1, 0]:
