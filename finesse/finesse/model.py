@@ -537,68 +537,138 @@ class Model(object):
                     comp._on_response(name, True, weakref.ref(f))
                     self.__frequencies[fname] = f
 
-    def chain(self, *args):
+    def chain(self, *args, start=None, port=None):
         """
         Utility function for connecting multiple connectable objects in
         a sequential list together. Between each item the connection details
-        can be specfied. This function also adds the elements to the model.
-
-        TODO: No logic on what to do at beamsplitters or anything yet...
+        can be specfied, such as length or refractive inde. This function
+        also adds the elements to the model and returns those as a tuple
+        to for the user to store if required.
 
         Examples
         --------
-        Make a quick 1m cavity::
+        Make a quick 1m cavity and store the added components into variables::
 
             l1, m1, m2 = ifo.chain(Laser('l1'),
                                    Mirror('m1'),
                                    1,
                                    Mirror('m2'))
 
-        Or more specific about connection parameters::
+        Or more specific about connection parameters by providing a dictionary.
+        This dictionary is passed to the Model.connect method as kwargs so see
+        there for which options you can specify. For optical connections we can 
+        set lengths and refractive index of the space::
 
             ifo.chain(Laser('l1'),
                       Mirror('AR'),
                       {'L':1e-2, 'nr':1.45},
                       Mirror('HR'))
+        
+        The starting point of the chain can be specfied for more complicated
+        setups like a Michelson::
+        
+            ifo = Model()
+            ifo.chain(Laser('lsr'), Beamsplitter('bs'))
+
+            ifo.chain(
+                1,
+                Mirror('itmy'),
+                1,
+                Mirror('etmy'),
+                start=ifo.bs,
+                port=2,
+            )
+
+            ifo.chain(
+                1,
+                Mirror('itmx'),
+                1,
+                Mirror('etmx'),
+                start=ifo.bs,
+                port=3,
+            )
+
+        Parameters
+        ----------
+        start: component, optional
+            This is the component to start the chain from. If None, then a completely new
+            chain of components is generated.
+        port: int, optional (required if `start` defined)
+            The port number at the `start` component provided to start the chain from. This must
+            be a free unconnected port at the `start` component or an exception will be thrown.
 
         Returns
         -------
         tuple
-            A tuple containing the objects added.
+            A tuple containing the objects added. The `start` component is never returned.
         """
         import numbers
 
         connectors = []
         connections = []
-        was_prev_connector = None
-
-        for item in args:
+        was_prev_connector = False
+        
+        if start is not None:
+            if start not in self.components:
+                raise Exception("Component %s is not in this model" % start)
+                
+            if port is None:
+                raise Exception("Port keyword argument must also be"
+                                "provided if specifying a start for"
+                                "the chain.")
+            
+            connectors.append(start)
+            was_prev_connector = True
+            
+        for i, item in enumerate(args):
             if isinstance(item, Connector):
                 if was_prev_connector:
-                    connections.append({})
+                    if i == 0 and start is not None:
+                        connections.append({'port':int(port)})
+                    else:
+                        connections.append({})
 
                 connectors.append(item)
                 was_prev_connector = True
                 self.add(item)
             elif isinstance(item, numbers.Number):
                 connections.append({'L':item})
+                
+                if i == 0 and start is not None:
+                    connections[-1]['port'] = int(port)
+                    
                 was_prev_connector = False
             else:
                 connections.append(item)
                 was_prev_connector = False
 
-        for (a, b), conn in zip(pairwise(connectors), connections):
-            # TODO: check only optical nodes
-            if len(a.nodes) == 2:
-                self.connect(a, 1, b, 1, **conn)
-            elif len(a.nodes) == 4:
-                self.connect(a, 2, b, 1, **conn)
-            elif len(a.nodes) == 8:
-                self.connect(a, 2, b, 1, **conn)
+        pairs = list(pairwise(connectors))
+        
+        # There should always be an equal number of connections
+        # for each pair of components, otherwise we are missing something...
+        assert(len(pairs) == len(connections))
+        
+        for (a, b), conn in zip(pairs, connections):
+            if 'port' in conn:
+                port = conn['port']
+                del conn['port']
             else:
-                raise Exception((a, len(a.nodes)))
+                if len(a.nodes) == 2:
+                    port = 1
+                elif len(a.nodes) == 4:
+                    port = 2
+                elif len(a.nodes) > 4:
+                    break
+                else:
+                    raise Exception("Unhandled: " + str(a, len(a.nodes)))
+                
+            self.connect(a, port, b, 1, **conn)
 
-        return connectors
+        # Don't return the starting point the user specified
+        if start is None:
+            return connectors
+        else:
+            return connectors[1:]
 
     def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
