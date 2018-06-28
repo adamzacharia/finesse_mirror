@@ -44,6 +44,38 @@ def dodgy_michelson():
         )
     )
 
+
+def michelson():
+
+    ifo = Model()
+    ifo.chain(Laser('lsr'), Beamsplitter('bs'))
+    # Y ARM
+    ifo.chain(
+       Mirror('itmy'),
+       1,
+       Mirror('etmy'),
+       start=ifo.bs, port=2,
+    )
+    # X ARM
+    ifo.chain(
+       Mirror('itmx'),
+       1,
+       Mirror('etmx'),
+       start=ifo.bs, port=3,
+    )
+    # Dark port
+    ifo.chain(
+       1,
+       Mirror('srm'),
+       start=ifo.bs, port=4,
+    )
+    
+    via  = [ifo.itmx.nodes.n1o]
+    path = ifo.full_path(ifo.lsr.nodes.n1o, ifo.srm.nodes.n2o, via_node=via)
+    for _ in path: print(_)
+    
 fabry_perot()
 print("\n-----------------------\n")
 dodgy_michelson()
+print("\n-----------------------\n")
+michelson()
