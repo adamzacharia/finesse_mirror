@@ -40,7 +40,13 @@ class Simulation(object):
     def is_audio(self): return self.__audio_freq
 
     @property
-    def model(self): return self.__model
+    def model(self):
+        """A reference to the underlying :class:`.Model` instance.
+
+        :getter: Returns a reference to the :class:`.Model` instance
+                 used by this simulation (read-only).
+        """
+        return self.__model
 
     @property
     def nodes(self): return self.__nodes
@@ -52,24 +58,30 @@ class Simulation(object):
     def frequencies(self): return self.__frequencies
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        """Name of the simulation.
+
+        :getter: Returns the name of the simulation (read-only).
+        """
+        return self.__name
 
     @property
     def M(self):
         """
-        This returns a weak reference to the underlying Matrix object.
-        References to the Matrix should not be kept.
+        A weak reference to the underlying Matrix object.
 
-        Returns
-        -------
-        weakref : CMatrix
+        .. note::
+
+            References to the Matrix should not be kept.
+
+        :getter: Returns a weak reference to the underlying matrix (read-only).
         """
         return weakref.ref(self.__M)
 
     @property
     def num_equations(self):
         r"""
-        Returns the number of equations the configuration consists of, given by,
+        The number of equations the configuration consists of, given by,
 
         .. math::
             n_{\mathrm{eq}} = n_{\mathrm{nodes}} n_{\mathrm{freq}} n_{\mathrm{HOM}},
@@ -78,10 +90,7 @@ class Simulation(object):
         :math:`n_{\mathrm{freq}}` is the number of frequencies and
         :math:`n_{\mathrm{HOM}}` is the number of higher-order modes.
 
-        Returns
-        -------
-        int
-            The number of equations describing the system.
+        :getter: Returns the numbers of equations describing the system (read-only).
         """
         return len(self.network.nodes) * len(self.__frequencies) * len(self.__homs)
 
@@ -295,7 +304,8 @@ class Simulation(object):
         self.out = self.M().solve()
 
     def run(self, carriers=None):
-        """
+        """Executes the simulation.
+
         Takes the following steps to compute an output:
          * Clears the RHS vector
          * Fills the matrix
@@ -303,7 +313,7 @@ class Simulation(object):
          * Solves
          * Fills the detector output list
 
-        Result is saved in Simulation.out property.
+        Result is saved in `Simulation.out` property.
 
         Parameters
         ----------
@@ -313,8 +323,8 @@ class Simulation(object):
 
         Returns
         -------
-        np.array : length, num_equations
-            Returns the solved RHS vector
+        out : :class:`numpy.ndarray`
+            The solved RHS vector.
         """
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")

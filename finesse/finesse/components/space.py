@@ -17,6 +17,14 @@ class Space(Connector):
     """
     def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
         """
+        Constructs a new instance of `Space` with the specified properties.
+
+        .. note::
+
+            Construction of `Space` instances should not be done directly,
+            they are generated automatically when calling :meth:`.Model.connect`
+            or :meth:`.Model.chain`.
+
         Parameters
         ----------
         compA : :class:`.Connector`
@@ -69,14 +77,30 @@ class Space(Connector):
         self._register_node_coupling("a21", 2, 1)
 
     @property
-    def L(self): return self.__L
+    def L(self):
+        """Length of the space (in metres).
+
+        :getter: Returns the length of the space.
+        :setter: Sets the length of the space.
+        """
+        return self.__L
+
     @L.setter
     def L(self, value): self.__L = value
 
     @property
-    def nr(self): return self.__nr
+    def nr(self):
+        """
+        Index of refraction of the space.
+
+        :getter: Returns the refractive index of the space.
+        :setter: Sets the refractive index of the space.
+        """
+        return self.__nr
+
     @nr.setter
     def nr(self, value): self.__nr = value
+
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space component. This is
         given by,

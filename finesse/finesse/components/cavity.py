@@ -372,7 +372,7 @@ class Cavity(ModelElement):
         """Flag indicating whether the cavity is stable or not.
 
         :getter: Returns `True` if `0.0 <= self.stability <= 1.0 <= 1.0`,
-                 `False` otherwise.
+                 `False` otherwise (for both tangential, sagittal planes).
         """
         return not (self.__stability_x < 0.0 or self.__stability_x > 1.0
                     or self.__stability_y < 0.0 or self.__stability_y > 1.0)

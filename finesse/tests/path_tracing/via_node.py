@@ -69,11 +69,11 @@ def michelson():
        Mirror('srm'),
        start=ifo.bs, port=4,
     )
-    
+
     via  = [ifo.itmx.nodes.n1o]
     path = ifo.full_path(ifo.lsr.nodes.n1o, ifo.srm.nodes.n2o, via_node=via)
     for _ in path: print(_)
-    
+
 fabry_perot()
 print("\n-----------------------\n")
 dodgy_michelson()

@@ -17,6 +17,8 @@ Properties
     :toctree: generated/
 
     Simulation.M
+    Simulation.model
+    Simulation.name
     Simulation.num_equations
 
 Methods

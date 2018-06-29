@@ -29,7 +29,7 @@ class Mirror(Surface):
         phi : float, optional
             Tuning of the mirror (in degrees), default is 0.0.
 
-        Rc : float or container of two floats
+        Rc : float or container of two floats, optional
             The radius of curvature of the mirror (in metres), default
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `(Rcx, Rcy)`.
@@ -146,7 +146,7 @@ class Mirror(Surface):
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
-        
+
     def _fill_matrix(self, sim):
         for freq in sim.frequencies.values():
             np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])

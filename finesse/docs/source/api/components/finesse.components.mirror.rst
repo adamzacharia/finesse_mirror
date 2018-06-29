@@ -31,6 +31,13 @@ Methods
 
 .. currentmodule:: finesse.components.mirror
 
+.. rubric:: Constructing a mirror
+
+.. autosummary::
+    :toctree: generated
+
+    Mirror.__init__
+
 .. rubric:: Beam parameter tracing
 
 .. autosummary::

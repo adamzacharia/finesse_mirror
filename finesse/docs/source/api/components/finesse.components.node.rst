@@ -24,6 +24,18 @@ Classes
     Node.attached_space
     Node.component
     Node.is_input
+    Node.name
+    Node.port
     Node.q
     Node.qx
     Node.qy
+
+``Node`` Methods
+================
+
+..rubric:: Constructing a node
+
+.. autosummary::
+    :toctree: generated/
+
+    Node.__init__

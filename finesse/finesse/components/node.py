@@ -80,10 +80,21 @@ class Node(object):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        """Name of the node object.
+
+        :getter: Returns the name of the node (read-only).
+        """
+        return self.__name
 
     @property
-    def port(self): return self.__port
+    def port(self):
+        """Port number of the node defining the connection point
+        on the owning component.
+
+        :getter: Returns the node's port number.
+        """
+        return self.__port
 
     @property
     def _model(self): return self.__component()._model

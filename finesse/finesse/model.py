@@ -133,6 +133,10 @@ class Model(object):
         :class:`.Space` instances as edges, where the former has
         access to its associated component via :attr:`.Node.component`.
 
+        See the :mod:`networkx` documentation for further details and
+        a reference to the data structures and algorithms within this
+        module.
+
         :getter: Returns the directed graph object containing the configuration
                  (read-only).
         """
@@ -787,6 +791,10 @@ class Model(object):
         """Retrieves an ordered list of the path trace between the
         specified nodes, excluding any spaces.
 
+        The list is formatted as `[(node, comp_owner)]` where `comp_owner` can be
+        any sub-class instance of :class:`.Connector` (except for :class:`.Space`)
+        and `node` belongs to `comp_owner`.
+
         Parameters
         ----------
         from_node : :class:`.Node`
@@ -811,6 +819,63 @@ class Model(object):
 
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
+
+        Examples
+        --------
+        The following shows the path of a 2m long Fabry-Perot cavity::
+
+            model = Model()
+            model.chain(
+                Laser('lsr'), 1.0,
+                Mirror('itm'),
+                2.0,
+                Mirror('etm')
+            )
+
+            path = model.path(
+                model.lsr.nodes.n1o,
+                model.etm.nodes.n2o
+            )
+
+        Here the variable `path`, when printed, would look something like::
+
+            [(<Node lsr.n1o>, <'lsr' (Laser)>),
+             (<Node itm.n1i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'itm' (Mirror)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n2o>, <'etm' (Mirror)>)]
+
+        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
+        example above we can specify that the path should trace through the node `n2i`
+        of the `itm` mirror component::
+
+            model = Model()
+            model.chain(
+                Laser('lsr'), 1.0,
+                Mirror('itm'),
+                2.0,
+                Mirror('etm')
+            )
+
+            path = model.path(
+                model.lsr.nodes.n1o,
+                model.etm.nodes.n2o,
+                via_node=model.itm.nodes.n2i
+            )
+
+        This would then yield::
+
+            [(<Node lsr.n1o>, <'lsr' (Laser)>),
+             (<Node itm.n1i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'itm' (Mirror)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n1o>, <'etm' (Mirror)>),
+             (<Node itm.n2i>, <'itm' (Mirror)>),
+             (<Node itm.n2o>, <'itm' (Mirror)>),
+             (<Node etm.n1i>, <'etm' (Mirror)>),
+             (<Node etm.n2o>, <'etm' (Mirror)>)]
+
+        i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
         try:
             self.__node_exists_check(from_node)
@@ -872,7 +937,7 @@ class Model(object):
         ][1:] # don't want to repeat via node
 
     def full_path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered list of the path trace betwwen the
+        """Retrieves an ordered list of the path trace between the
         specified nodes, including any spaces.
 
         The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
@@ -906,7 +971,7 @@ class Model(object):
 
         Examples
         --------
-        The following shows the path of a 2m long Fabry-Perot cavity::
+        The following shows the full path of a 2m long Fabry-Perot cavity::
 
             model = Model()
             model.chain(
@@ -1052,7 +1117,7 @@ class Model(object):
         final_component = path[-1][1]
         identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
 
-        if q_in is not None:
+        if q_in is not None: # doing beam_trace_path so record data
             qs_x = [q_in]
             qs_y = [q_in]
             L = 0.0
@@ -1076,7 +1141,7 @@ class Model(object):
                 try:
                     Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                     Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException:
+                except NodeException: # curr_node/next_node not directly associated with to_comp
                     Mabcd_x = copy(identity)
                     Mabcd_y = copy(identity)
             else:
@@ -1096,14 +1161,14 @@ class Model(object):
                 curr_node_nr = to_comp.nr
                 next_node_nr = to_comp.nr
 
-            if q_in is not None:
+            if q_in is not None: # doing beam_trace_path
                 qx_new = apply_ABCD(
                     Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr
                 )
                 qy_new = apply_ABCD(
                     Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr
                 )
-            else:
+            else: # doing beam_trace, so set q values of nodes
                 next_node.qx = apply_ABCD(
                     Mabcd_x, curr_node.qx, curr_node_nr, next_node_nr
                 )
@@ -1122,7 +1187,7 @@ class Model(object):
                 opp_node.qx = -next_node.qx.conjugate()
                 opp_node.qy = -next_node.qy.conjugate()
 
-            if q_in is not None:
+            if q_in is not None: # doing beam_trace_path, record data
                 if not Mabcd_x[1, 0]:
                     gouy_x = _gouys_x[-1]
                     gouy_ref_x = None
@@ -1183,7 +1248,7 @@ class Model(object):
                     if datax is not None: datax[to_comp]['L'] = to_comp.L
                     if datay is not None: datay[to_comp]['L'] = to_comp.L
 
-        if q_in is not None:
+        if q_in is not None: # doing beam_trace_path, return BeamTrace objects
             if datax is not None:
                 trace_x = BeamTrace()
                 trace_x.data = datax
@@ -1215,6 +1280,10 @@ class Model(object):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
+        Computes eigenmodes for all cavities within the model first,
+        then recurses through the whole configuration tracing the beam
+        by applying ABCD matrices at each component.
+
         Raises
         ------
         Exception
@@ -1228,9 +1297,9 @@ class Model(object):
             cav.source.q = cav.eigenmode
 
         if not any(node.q is not None for node in self.__network.nodes):
-            raise Exception("At least one node in the "
-                            "network must have a q value "
-                            "defined to perform a trace.")
+            raise NodeException("At least one node in the "
+                                "network must have a q value "
+                                "defined to perform a trace.")
 
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
