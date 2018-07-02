@@ -51,45 +51,43 @@ class Cavity(ModelElement):
         self.__target = target_node
         self.__source_comp = source_node.component
         self.__path = None
-        if self._model is not None:
-            self.__path = nx.shortest_path(
-                self._model.network,
-                self.__source,
-                self.__target
-            )
+        self.__full_path = None
 
-    def full_path(self):
-        """Retrieves an ordered list of the cavity
-        path trace.
+    @property
+    def path(self):
+        """Retrieves an ordered list of the cavity path trace, excluding
+        :class:`.Space` components.
 
-        The list returned is formatted as `[(node, comp), ...]`
-        where `comp` can be any sub-class instance of :class:`.Connector`
-        (including :class:`.Space`) and `node` (which is of type :class:`.Node`)
-        is an input to `comp`.
+        The list returned is formatted as `[(node, comp_owner), ...]` where
+        `comp_owner` can be any sub-class instance of :class:`.Space` (except
+        for :class:`.Space`) and `node` belongs to `comp_owner`.
 
-        Returns
-        -------
-        list
-            Ordered list of the cavity path trace including nodes,
-            components and spaces in the path.
+        :getter: Returns the path of the cavity.
+
+        See Also
+        --------
+        Model.path : Retrieves an ordered list of the path trace between two
+                     specified nodes, excluding the spaces in the path.
         """
-        path_with_comps = [
-            (node, node.component)
-            for node in self.__path
-        ]
+        return self.__path
 
-        full = []
-        # retrieve ordered list of nodes with components
-        # and spaces in the path - formatted as [(node,
-        # comp), ...] where comp can be a Space and node
-        # is an input to comp
-        for node, comp in path_with_comps:
-            if node.is_input:
-                full.append((node, comp))
-            else:
-                attached_space = node.attached_space
-                full.append((node, attached_space))
-        return full
+    @property
+    def full_path(self):
+        """Retrieves an ordered list of the cavity path trace, including
+        :class:`.Space` components.
+
+        The list returned is formatted as `[(node, to_comp), ...]` where `comp`
+        can be any sub-class instance of :class:`.Connector` and `node` is an
+        input to `to_comp`.
+
+        :getter: Returns the full path of the cavity.
+
+        See Also
+        --------
+        Model.full_path : Retrieves an ordered list of the path trace between two
+                          specified nodes, including the spaces in the path.
+        """
+        return self.__full_path
 
     @property
     def source(self):
@@ -106,14 +104,6 @@ class Cavity(ModelElement):
         :getter: Returns the cavity ending node (read-only).
         """
         return self.__target
-
-    @property
-    def path(self):
-        """The node path of the cavity.
-
-        :getter: Returns a copy of the cavity node path (read-only).
-        """
-        return copy(self.__path)
 
     @property
     def ABCD(self):
@@ -378,10 +368,8 @@ class Cavity(ModelElement):
                     or self.__stability_y < 0.0 or self.__stability_y > 1.0)
 
     def _update_round_trip_length(self):
-        full = self.full_path()
-
         rt_L = 0.0
-        for from_node, to_comp in full:
+        for from_node, to_comp in self.__full_path:
             if isinstance(to_comp, Space):
                 rt_L += to_comp.L
         self.__length = rt_L
@@ -397,12 +385,11 @@ class Cavity(ModelElement):
 
     def _update_power(self):
         cav_power = 1.0
-        full = self.full_path()
-        for i, (from_node, to_comp) in enumerate(full):
+        for i, (from_node, to_comp) in enumerate(self.__full_path):
             if to_comp == self.__source_comp:
-                to_node = full[0][0]
+                to_node = self.__full_path[0][0]
             else:
-                to_node = full[i+1][0]
+                to_node = self.__full_path[i+1][0]
             if isinstance(to_comp, Mirror):
                 if from_node.component == to_node.component: #reflection
                     cav_power *= to_comp.R
@@ -440,15 +427,13 @@ class Cavity(ModelElement):
             self.__mode_separation_y = self.__FSR*0.5*self.__rt_gouy_y/np.pi
 
     def _update_ABCD(self):
-        full = self.full_path()
-
         matrices_x = []
         matrices_y = []
-        for i, (from_node, to_comp) in enumerate(full):
+        for i, (from_node, to_comp) in enumerate(self.__full_path):
             if to_comp == self.__source_comp:
-                to_node = full[0][0]
+                to_node = self.__full_path[0][0]
             else:
-                to_node = full[i+1][0]
+                to_node = self.__full_path[i+1][0]
 
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
             Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
@@ -524,11 +509,10 @@ class Cavity(ModelElement):
     def update(self):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters."""
-        self.__path = nx.shortest_path(
-            self._model.network,
-            self.__source,
-            self.__target
-        )
+        if self.__path is None:
+            self.__path = self._model.path(self.source, self.target)
+        if self.__full_path is None:
+            self.__full_path = self._model.full_path(self.source, self.target)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD() # set all node q-values within path

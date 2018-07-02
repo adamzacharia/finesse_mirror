@@ -15,7 +15,7 @@ def fabry_perot():
     fpc = Cavity('fpc', itm.nodes.n2o, itm.nodes.n2i)
     itm.nodes.n2o.q = BeamParam(q=(-0.5 + 1.2j))
     ifo.add(fpc)
-    print("Cavity path = {}".format(fpc.full_path()))
+    print("Cavity path = {}".format(fpc.full_path))
     print("Round-trip ABCD matrix of cavity = \n{}".format(fpc.ABCD))
     print("Eigenmode of cavity = {}".format(fpc.eigenmode))
     if fpc.is_stable:
@@ -25,7 +25,6 @@ def fabry_perot():
     print("Cavity finesse = {}".format(fpc.finesse))
     print("Cavity FSR = {} Hz".format(fpc.FSR))
     print("Cavity FWHM = {} Hz".format(fpc.FWHM))
-    print("q at node etm.n1i = {}".format(itm.nodes.n2i.q))
 
 def triangular():
     ifo = Model()
@@ -41,7 +40,7 @@ def triangular():
     imc = Cavity('imc', input_coupler.nodes.n3o, input_coupler.nodes.n4i)
     input_coupler.nodes.n3o.q = BeamParam(q=(-0.5 + 1.2j))
     ifo.add(imc)
-    print("Cavity path = {}".format(imc.full_path()))
+    print("Cavity path = {}".format(imc.full_path))
     print("Round-trip ABCD matrix of cavity = \n{}".format(imc.ABCD))
     print("Eigenmode of cavity = {}".format(imc.eigenmode))
     if imc.is_stable:
@@ -51,16 +50,15 @@ def triangular():
     print("Cavity finesse = {}".format(imc.finesse))
     print("Cavity FSR = {} Hz".format(imc.FSR))
     print("Cavity FWHM = {} Hz".format(imc.FWHM))
-    print("q at node etm.n1i = {}".format(input_coupler.nodes.n4i.q))
 
 def main():
     print("Running Fabry-Perot cavity tests")
     print("--------------------------------")
     fabry_perot()
-    print("--------------------------------")
-    print("Running triangular cavity tests")
-    print("-------------------------------")
-    triangular()
+    #print("--------------------------------")
+    #print("Running triangular cavity tests")
+    #print("-------------------------------")
+    #triangular()
 
 if __name__ == "__main__":
     main()

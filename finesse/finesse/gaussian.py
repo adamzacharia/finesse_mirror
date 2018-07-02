@@ -233,6 +233,19 @@ class BeamParam(object):
 
     @property
     def divergence(self):
+        r"""Divergence of the beam.
+
+        The divergence is defined as,
+
+        .. math::
+
+            d = \frac{\lambda}{w_0 \pi},
+
+        where :math:`\lambda` is the wavelength and :math:`w_0`
+        is the waist size of the beam.
+
+        :getter: Returns the beam divergence.
+        """
         return self.wavelength/ (self.w0 * np.pi)
 
     @property

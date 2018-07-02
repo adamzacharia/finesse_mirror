@@ -559,7 +559,7 @@ class Model(object):
                                    Mirror('m2'))
 
         Or more specific about connection parameters by providing a dictionary.
-        This dictionary is passed to the Model.connect method as kwargs so see
+        This dictionary is passed to the :meth:`Model.connect` method as kwargs so see
         there for which options you can specify. For optical connections we can
         set lengths and refractive index of the space::
 
@@ -890,51 +890,38 @@ class Model(object):
                 (node, node.component)
                 for node in path_between
             ]
-        if hasattr(via_node, '__getitem__'):
-            try:
-                paths = [
-                    nx.shortest_path(
-                        self.__network, from_node, via_node[0]
-                    )
-                ]
-                # find intermediate paths
-                for i, node in enumerate(via_node[:-1]):
-                    paths.append(
-                        nx.shortest_path(
-                            self.__network, node, via_node[i+1]
-                        )
-                    )
+
+        if not hasattr(via_node, '__getitem__'): via_node = [via_node]
+
+        try:
+            paths = [
+                nx.shortest_path(
+                    self.__network, from_node, via_node[0]
+                )
+            ]
+            # find intermediate paths
+            for i, node in enumerate(via_node[:-1]):
                 paths.append(
                     nx.shortest_path(
-                        self.__network, via_node[-1], to_node
+                        self.__network, node, via_node[i+1]
                     )
                 )
-            except nx.exception.NetworkXNoPath: raise
-
-            path_between = [
-                (node, node.component) for node in paths[0]
-            ]
-
-            for path in paths[1:]:
-                path_between += [
-                    (node, node.component) for node in path
-                ][1:] # don't want to repeat via node
-            return path_between
-
-        try: # singular via_node
-            first_path = nx.shortest_path(
-                self.__network, from_node, via_node
-            )
-            second_path = nx.shortest_path(
-                self.__network, via_node, to_node
+            paths.append(
+                nx.shortest_path(
+                    self.__network, via_node[-1], to_node
+                )
             )
         except nx.exception.NetworkXNoPath: raise
 
-        return [
-            (node, node.component) for node in first_path
-        ] + [
-            (node, node.component) for node in second_path
-        ][1:] # don't want to repeat via node
+        path_between = [
+            (node, node.component) for node in paths[0]
+        ]
+
+        for path in paths[1:]:
+            path_between += [
+                (node, node.component) for node in path
+            ][1:] # don't want to repeat via node
+        return path_between
 
     def full_path(self, from_node, to_node, via_node=None):
         """Retrieves an ordered list of the path trace between the

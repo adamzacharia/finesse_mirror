@@ -15,6 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
+    BeamParam.divergence
     BeamParam.nr
     BeamParam.q
     BeamParam.w0
