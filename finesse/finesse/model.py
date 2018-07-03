@@ -15,6 +15,7 @@ from collections import OrderedDict
 
 from .beamtrace import BeamTrace
 from .components import Connector, Space, FrequencyGenerator, Cavity
+from .components.node import QSetMode
 from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
@@ -1156,11 +1157,17 @@ class Model(object):
                     Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr
                 )
             else: # doing beam_trace, so set q values of nodes
-                next_node.qx = apply_ABCD(
-                    Mabcd_x, curr_node.qx, curr_node_nr, next_node_nr
+                next_node.qx = (
+                    apply_ABCD(
+                        Mabcd_x, curr_node.qx, curr_node_nr, next_node_nr
+                    ),
+                    QSetMode.AUTO
                 )
-                next_node.qy = apply_ABCD(
-                    Mabcd_y, curr_node.qy, curr_node_nr, next_node_nr
+                next_node.qy = (
+                    apply_ABCD(
+                        Mabcd_y, curr_node.qy, curr_node_nr, next_node_nr
+                    ),
+                    QSetMode.AUTO
                 )
                 # set opposite direction node qs to minus conjugate
                 port = next_node.port
@@ -1171,8 +1178,14 @@ class Model(object):
                         'o' if next_node.is_input else 'i'
                     )
                 )
-                opp_node.qx = -next_node.qx.conjugate()
-                opp_node.qy = -next_node.qy.conjugate()
+                opp_node.qx = (
+                    -next_node.qx.conjugate(),
+                    QSetMode.AUTO
+                )
+                opp_node.qy = (
+                    -next_node.qy.conjugate(),
+                    QSetMode.AUTO
+                )
 
             if q_in is not None: # doing beam_trace_path, record data
                 if not Mabcd_x[1, 0]:
@@ -1281,7 +1294,8 @@ class Model(object):
         # each cavity to its eigenmode
         for cav in self.__cavities.keys():
             cav.update()
-            cav.source.q = cav.eigenmode
+            cav.source.qx = (cav.eigenmode_x, QSetMode.AUTO)
+            cav.source.qy = (cav.eigenmode_y, QSetMode.AUTO)
 
         if not any(node.q is not None for node in self.__network.nodes):
             raise NodeException("At least one node in the "

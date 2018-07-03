@@ -2,11 +2,20 @@
 Objects for connecting and registering connections between components.
 """
 
+import enum
 import weakref
 
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.utilities import check_name
+
+class QSetMode(enum.Enum):
+    """
+    Enum describing how the q (beam-parameter) value
+    of a :class:`.Node` instance has been set.
+    """
+    USER = 0
+    AUTO = 1
 
 class Nodes(Freezable):
     """
@@ -64,8 +73,8 @@ class Node(object):
         self.__component = weakref.ref(component)
         self.__port = int(port)
         self.__is_input = is_input
-        self.__qx = None
-        self.__qy = None
+        self.__qx = (None, None)
+        self.__qy = (None, None)
 
         name = "n%i" % self.port
 
@@ -146,12 +155,12 @@ class Node(object):
 
     @q.setter
     def q(self, value):
-        if hasattr(value, '__getitem__'):
+        if hasattr(value, '__getitem__'): # both qx and qy specified
             try:
                 self.qx = value[0]
                 self.qy = value[1]
             except TypeError: raise
-        else:
+        else: # only one q specified
             try:
                 self.qx = value
                 self.qy = value
@@ -166,11 +175,17 @@ class Node(object):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        return self.__qx
+        return self.__qx[0]
     @qx.setter
     def qx(self, value):
-        try: self.__qx = self.__q_set_check(value)
-        except TypeError: raise
+        # case: node.qx = (qx, QSetMode.FOO)
+        if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
+            try: self.__qx = (self.__q_set_check(value[0]), value[1])
+            except TypeError: raise
+        # case: node.qx = qx
+        else:
+            try: self.__qx = (self.__q_set_check(value), QSetMode.USER)
+            except TypeError: raise
 
     @property
     def qy(self):
@@ -181,11 +196,17 @@ class Node(object):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        return self.__qy
+        return self.__qy[0]
     @qy.setter
     def qy(self, value):
-        try: self.__qy = self.__q_set_check(value)
-        except TypeError: raise
+        # case: node.qy = (qy, QSetMode.FOO)
+        if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
+            try: self.__qy = (self.__q_set_check(value[0]), value[1])
+            except TypeError: raise
+        # case: node.qy = qy
+        else:
+            try: self.__qy = (self.__q_set_check(value), QSetMode.USER)
+            except TypeError: raise
 
     @property
     def attached_space(self):

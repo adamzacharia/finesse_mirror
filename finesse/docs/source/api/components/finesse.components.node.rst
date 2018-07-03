@@ -10,6 +10,8 @@
 Classes
 =======
 
+.. autoclass:: QSetMode
+    :show-inheritance:
 .. autoclass:: Node
     :show-inheritance:
 .. autoclass:: Nodes
