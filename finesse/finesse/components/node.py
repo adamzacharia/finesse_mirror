@@ -167,6 +167,24 @@ class Node(object):
             except TypeError: raise
 
     @property
+    def qx_mode(self):
+        """The set-mode of the nodes' `qx` value.
+
+        :getter: Returns the `qx` set-mode (read-only), the
+                 type of the return value is :class:`.QSetMode`.
+        """
+        return self.__qx[1]
+
+    @property
+    def qy_mode(self):
+        """The set-mode of the nodes' `qy` value.
+
+        :getter: Returns the `qy` set-mode (read-only), the
+                 type of the return value is :class:`.QSetMode`.
+        """
+        return self.__qy[1]
+
+    @property
     def qx(self):
         """Beam parameter value in the tangential plane.
 

@@ -31,11 +31,13 @@ Classes
     Node.q
     Node.qx
     Node.qy
+    Node.qx_mode
+    Node.qy_mode
 
 ``Node`` Methods
 ================
 
-..rubric:: Constructing a node
+.. rubric:: Constructing a node
 
 .. autosummary::
     :toctree: generated/
