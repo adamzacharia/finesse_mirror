@@ -66,7 +66,7 @@ class Cavity(ModelElement):
 
         See Also
         --------
-        Model.path : Retrieves an ordered list of the path trace between two
+        finesse.model.Model.path : Retrieves an ordered list of the path trace between two
                      specified nodes, excluding the spaces in the path.
         """
         return self.__path
@@ -84,7 +84,7 @@ class Cavity(ModelElement):
 
         See Also
         --------
-        Model.full_path : Retrieves an ordered list of the path trace between two
+        finesse.model.Model.full_path : Retrieves an ordered list of the path trace between two
                           specified nodes, including the spaces in the path.
         """
         return self.__full_path

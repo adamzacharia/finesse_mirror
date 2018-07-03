@@ -23,9 +23,11 @@ Properties
     Cavity.FWHM
     Cavity.eigenmode
     Cavity.finesse
+    Cavity.full_path
     Cavity.is_stable
     Cavity.loss
     Cavity.mode_separation
+    Cavity.path
     Cavity.pole
     Cavity.power
     Cavity.round_trip_gouy
@@ -44,12 +46,11 @@ Methods
 
     Cavity.__init__
 
-.. rubric:: Trace the cavity path
+.. rubric:: Trace the beam
 
 .. autosummary::
     :toctree: generated/
 
-    Cavity.full_path
     Cavity.trace
 
 .. rubric:: Update parameters

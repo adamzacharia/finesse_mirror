@@ -262,6 +262,10 @@ class BeamParam(object):
 
     @property
     def Rc(self):
+        """Radius of curvature of the beam (in metres).
+
+        :getter: Returns the beams' radius of curvature.
+        """
         def __rc(z, zr):
             if z != 0:
                 return z * (1 + (zr/z)**2)
@@ -273,6 +277,27 @@ class BeamParam(object):
         return v(self.z, self.zr)
 
     def curvature(self, z=None, wavelength=None, nr=None, w0=None):
+        """Curvature of the beam as a function of the optical
+        axis distance.
+
+        Parameters
+        ----------
+        z : array like, optional
+            Optical axis distance, defaults to ``self.z``.
+
+        wavelength : float, optional
+            Beam wavelength, defaults to ``self.wavelength``.
+
+        nr : float, optional
+            Index of refraction, defaults to ``self.nr``.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults to ``self.w0``.
+
+        Returns
+        -------
+        Curvature of the beam.
+        """
         if z is None:
             z = self.z
         else:

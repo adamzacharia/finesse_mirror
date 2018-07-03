@@ -18,6 +18,7 @@ Properties
     BeamParam.divergence
     BeamParam.nr
     BeamParam.q
+    BeamParam.Rc
     BeamParam.w0
     BeamParam.wavelength
     BeamParam.z
@@ -40,6 +41,7 @@ Methods
 
     BeamParam.beamsize
     BeamParam.conjugate
+    BeamParam.curvature
     BeamParam.gouy
 
 .. rubric:: Mismatches and overlaps
