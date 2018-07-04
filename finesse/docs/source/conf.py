@@ -156,6 +156,7 @@ html_logo = 'images/finesse_logo.png'
 # Output file base name for HTML help builder.
 htmlhelp_basename = 'Finesse3_doc'
 
+# don't show links to page sources
 html_show_sourcelink = False
 
 # -- Options for LaTeX output ------------------------------------------------

@@ -23,6 +23,7 @@ class Nodes(Freezable):
     a component.
     """
     def __init__(self):
+        """Constructs a new, empty instance of `Nodes`."""
         self.__nodes = {}
 
     def __contains__(self, key):
@@ -44,6 +45,9 @@ class Nodes(Freezable):
         return iter(self.__nodes.values())
 
     def values(self):
+        """Retrieves a list of all the :class:`.Node` instances
+        stored within this object.
+        """
         return self.__nodes.values()
 
 class Node(object):
@@ -135,6 +139,18 @@ class Node(object):
             "The type of qx must be either "
             "finesse.gaussian.BeamParam or complex."
         )
+
+    @property
+    def q_mode(self):
+        """The set-mode(s) of the nodes' `q` value.
+
+        :getter: Returns the `q` set-mode (read-only). If the set-modes
+        for the tangential and sagittal planes are different then it
+        returns a tuple of the modes for each of these parameters.
+        """
+        if self.__qx[1] == self.__qy[1]:
+            return self.__qx[1]
+        return (self.__qx[1], self.__qy[1])
 
     @property
     def q(self):

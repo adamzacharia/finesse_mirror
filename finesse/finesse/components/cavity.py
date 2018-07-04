@@ -358,6 +358,44 @@ class Cavity(ModelElement):
         return (self.__stability_x, self.__stability_y)
 
     @property
+    def stability_x(self):
+        r"""The stability of the cavity in the tagential plane given by
+        the :math:`g`-factor:
+
+        .. math::
+            g_x = \frac{A_x + D_x + 2}{4},
+
+        where :math:`A_x` and :math:`D_x` are the relevant entries of the
+        cavity round-trip ABCD matrix in the tangential plane. The cavity
+        is stable in this plane if the following condition is satisfied:
+
+        .. math::
+            0 \leq g_x \leq 1.
+
+        :getter: Returns the cavity stability in the tangential plane (read-only).
+        """
+        return self.__stability_x
+
+    @property
+    def stability_y(self):
+        r"""The stability of the cavity in the sagittal plane given by
+        the :math:`g`-factor:
+
+        .. math::
+            g_y = \frac{A_y + D_y + 2}{4},
+
+        where :math:`A_y` and :math:`D_y` are the relevant entries of the
+        cavity round-trip ABCD matrix in the sagittal plane. The cavity
+        is stable in this plane if the following condition is satisfied:
+
+        .. math::
+            0 \leq g_y \leq 1.
+
+        :getter: Returns the cavity stability in the sagittal plane (read-only).
+        """
+        return self.__stability_y
+
+    @property
     def is_stable(self):
         """Flag indicating whether the cavity is stable or not.
 

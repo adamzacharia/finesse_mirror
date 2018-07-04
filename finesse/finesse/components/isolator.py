@@ -44,10 +44,8 @@ class Isolator(Connector):
     def S(self):
         """Power suppression factor (in dB).
 
-        Returns
-        -------
-        float
-            The suppression factor.
+        :getter: Returns the power suppression factor.
+        :setter: Sets the power suppression factor.
         """
         return self.__S
 

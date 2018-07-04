@@ -13,6 +13,8 @@ class Laser(Connector, FrequencyGenerator):
     """
     def __init__(self, name, P=1, f=0, phase=0):
         """
+        Constructs a new `Laser` instance with the specified properties.
+
         Parameters
         ----------
         name : str
@@ -40,17 +42,35 @@ class Laser(Connector, FrequencyGenerator):
         self.__phase = phase
 
     @property
-    def P(self): return self.__P
+    def P(self):
+        """The power of the laser (in Watts).
+
+        :getter: Returns the laser power.
+        :setter: Sets the laser power.
+        """
+        return self.__P
     @P.setter
     def P(self, value): self.__P = value
 
     @property
-    def phase(self): return self.__phase
+    def phase(self):
+        """The phase of the laser.
+
+        :getter: Returns the laser phase.
+        :setter: Sets the laser phase.
+        """
+        return self.__phase
     @phase.setter
     def phase(self, value): self.__phase = value
 
     @property
-    def f(self): return self.__f.f
+    def f(self):
+        """The frequency-offset of the laser (in Hz).
+
+        :getter: Returns the laser frequency-offset.
+        :setter: Sets the laser frequency-offset.
+        """
+        return self.__f.f
     @f.setter
     def f(self, value): self.__f.f = value
 
@@ -60,16 +80,10 @@ class Laser(Connector, FrequencyGenerator):
     def _fill_rhs(self, sim):
         if not sim.is_audio:
             # Normal laser injection
-            Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase) 
-            
+            Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
+
             for i, hom in enumerate(sim.homs):
                 sim.M().set_rhs(sim.field(self.nodes.n1o, self.__f.index, i), Ein)
         else:
             # Now inject sidebands if there is something generating a signal here...
             pass
-            
-            
-            
-            
-            
-            

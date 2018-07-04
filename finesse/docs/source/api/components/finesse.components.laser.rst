@@ -1,8 +1,8 @@
 .. _components_laser:
 
-==============================================================
-``finesse.components.laser`` --- Laser type optical components
-==============================================================
+=================================================
+``finesse.components.laser`` --- Laser components
+=================================================
 
 .. automodule:: finesse.components.laser
 
@@ -14,6 +14,13 @@ Overview
 
 Properties
 ==========
+
+.. autosummary::
+    :toctree: generated/
+
+    Laser.f
+    Laser.P
+    Laser.phase
 
 Methods
 =======

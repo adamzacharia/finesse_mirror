@@ -15,6 +15,11 @@ Overview
 Properties
 ==========
 
+.. autosummary::
+    :toctree: generated/
+
+    Isolator.S
+
 Methods
 =======
 

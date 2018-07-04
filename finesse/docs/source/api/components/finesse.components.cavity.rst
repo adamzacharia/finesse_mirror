@@ -15,26 +15,58 @@ Overview
 Properties
 ==========
 
+.. rubric:: Paths and nodes
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.full_path
+    Cavity.path
+    Cavity.source
+    Cavity.target
+
+.. rubric:: Round-trip ABCD matrices
+
 .. autosummary::
     :toctree: generated/
 
     Cavity.ABCD
+    Cavity.ABCDx
+    Cavity.ABCDy
+
+.. rubric:: Eigenmodes
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.eigenmode
+    Cavity.eigenmode_x
+    Cavity.eigenmode_y
+
+.. rubric:: Stability factors
+
+.. autosummary::
+    :toctree: generated/
+
+    Cavity.is_stable
+    Cavity.stability
+    Cavity.stability_x
+    Cavity.stability_y
+
+.. rubric:: Physical properties
+
+.. autosummary::
+    :toctree: generated/
+
     Cavity.FSR
     Cavity.FWHM
-    Cavity.eigenmode
     Cavity.finesse
-    Cavity.full_path
-    Cavity.is_stable
     Cavity.loss
     Cavity.mode_separation
-    Cavity.path
     Cavity.pole
     Cavity.power
     Cavity.round_trip_gouy
     Cavity.round_trip_length
-    Cavity.source
-    Cavity.stability
-    Cavity.target
 
 Methods
 =======
