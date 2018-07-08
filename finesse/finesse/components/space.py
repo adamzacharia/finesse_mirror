@@ -68,10 +68,10 @@ class Space(Connector):
         # This differs to how a component works.
         # A space doesn't own the Node, it just creates a reference to a node
         # already created by a component
-        self._register_node(1, False, compA.node(ToA))
-        self._register_node(1, True,  compA.node(FromA))
-        self._register_node(2, False, compB.node(ToB))
-        self._register_node(2, True,  compB.node(FromB))
+        self._register_opt_node_out(1, compA.node(ToA))
+        self._register_opt_node_in (1, compA.node(FromA))
+        self._register_opt_node_out(2, compB.node(ToB))
+        self._register_opt_node_in (2, compB.node(FromB))
 
         self._register_node_coupling("a12", 1, 2)
         self._register_node_coupling("a21", 2, 1)

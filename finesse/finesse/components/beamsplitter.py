@@ -37,14 +37,14 @@ class Beamsplitter(Surface):
         self.alpha = alpha
         super().__init__(name, R, T, phi, Rc)
 
-        self._register_node(1, True)
-        self._register_node(1, False)
-        self._register_node(2, True)
-        self._register_node(2, False)
-        self._register_node(3, True)
-        self._register_node(3, False)
-        self._register_node(4, True)
-        self._register_node(4, False)
+        self._register_opt_node_in (1)
+        self._register_opt_node_out(1)
+        self._register_opt_node_in (2)
+        self._register_opt_node_out(2)
+        self._register_opt_node_in (3)
+        self._register_opt_node_out(3)
+        self._register_opt_node_in (4)
+        self._register_opt_node_out(4)
 
         # reflections
         self._register_node_coupling('a12', 1, 2)

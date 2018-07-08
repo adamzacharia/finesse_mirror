@@ -11,7 +11,7 @@ from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import Nodes, Node
+from finesse.components.node import Nodes, OpticalNode
 from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
@@ -207,18 +207,15 @@ class Connector(ModelElement):
             A copy of the node objects.
         """
         return copy(self.__nodes)
-
-
-    def _register_node(self, port_number, is_input, node=None):
+        
+    def __register_opt_node(self, port_number, is_input, optical_node=None):
         """
-        Registers with a model that this element will want to use a node.
-
         Each element is responsible for keeping a record of what nodes
         it will want to use. When added to a Model, it will request
         from each element what nodes it wants to use and then include
         it.
 
-        A Node represents fields travelling in one direction in a
+        An OpticalNode represents fields travelling in one direction in a
         model. A port is a pair of Nodes, one input and one ouput.
 
         You can also register that you want to use an existing Node
@@ -234,9 +231,10 @@ class Connector(ModelElement):
             Port number this node is associated with.
         is_input : bool
             True if this is an input node to this element
-        node : Node (optional)
+        optical_node : Node (optional)
             Rather than create a new Node, use one already connected
-            to another element
+            to another element as a reference. Typically only used
+            for space components.
         """
         if self._model is not None:
             raise Exception("Component has already been added to a model")
@@ -244,9 +242,9 @@ class Connector(ModelElement):
         assert(port_number > 0)
         self.__ports.add(port_number)
 
-        if node is None:
-            node = Node(self, port_number, is_input)
-            name = node.name
+        if optical_node is None:
+            optical_node = OpticalNode(self, port_number, is_input)
+            name = optical_node.name
         else:
             if is_input:
                 name = "n%ii" % port_number
@@ -256,8 +254,25 @@ class Connector(ModelElement):
         if name in self.__nodes:
             raise Exception("Node called {} already in component {}".format(node.name, self.name))
 
-        self.__nodes[name] = node
+        self.__nodes[name] = optical_node
 
+    def _register_opt_node_in(self, port_number, optical_node=None):
+        """
+        Registers with a model that this element will want to use an
+        optical input node.
+        """
+        self.__register_opt_node(port_number, True, optical_node=optical_node)
+    
+    def _register_opt_node_out(self, port_number, optical_node=None):
+        """
+        Registers with a model that this element will want to use an
+        optical output node.
+        """
+        self.__register_opt_node(port_number, False, optical_node=optical_node)
+    
+    _register_opt_node_in.__doc__  += __register_opt_node.__doc__
+    _register_opt_node_out.__doc__ += __register_opt_node.__doc__
+    
     def node(self, name):
         """
         Gets a node at this component by its name.

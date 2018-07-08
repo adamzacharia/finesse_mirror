@@ -33,8 +33,8 @@ class Laser(Connector, FrequencyGenerator):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
-        self._register_node(1, True)
-        self._register_node(1, False)
+        self._register_opt_node_in(1)
+        self._register_opt_node_out(1)
 
         self._register_frequency(name + "_carrier", f)
 

@@ -54,10 +54,10 @@ class Modulator(Connector, FrequencyGenerator):
         # Here we register that fact this component will
         # want to have some nodes as well
         # the couplings between them
-        self._register_node(1, True)
-        self._register_node(1, False)
-        self._register_node(2, True)
-        self._register_node(2, False)
+        self._register_opt_node_in (1)
+        self._register_opt_node_out(1)
+        self._register_opt_node_in (2)
+        self._register_opt_node_out(2)
 
         self._register_node_coupling("a12", 1, 2)
         self._register_node_coupling("a21", 2, 1)

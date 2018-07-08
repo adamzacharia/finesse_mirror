@@ -39,10 +39,13 @@ class Mirror(Surface):
         # Here we register that fact this component will
         # want to have some nodes as well as
         # the couplings between them
-        self._register_node(1, True)
-        self._register_node(1, False)
-        self._register_node(2, True)
-        self._register_node(2, False)
+        
+        # input and output optical fields at port 1 (Front face)
+        self._register_opt_node_in (1)
+        self._register_opt_node_out(1)
+        # input and output optical fields at port 2 (Back face)
+        self._register_opt_node_in (2)
+        self._register_opt_node_out(2)
 
         self._register_node_coupling("a11", 1, 1)
         self._register_node_coupling("a22", 2, 2)
