@@ -8,9 +8,11 @@ import networkx as nx
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
+from .components.node import NodeType
 from .freeze import canFreeze, Freezable
 from .model import Frequency
 from .utilities import check_name
+
 
 @canFreeze
 class Simulation(object):
@@ -127,9 +129,9 @@ class Simulation(object):
         index : int
             Index of the `node` for a given frequency.
         """
-        return self.nindex(node) * len(self.frequencies) + freq
+        return self.__node_info[node][2] + freq
 
-    def field(self, node, freq, hom=0):
+    def field(self, node, freq=0, hom=0):
         """
         Returns simulation unique index of a field at a particular frequency
         index at this node.
@@ -143,7 +145,9 @@ class Simulation(object):
         hom : int, optional
             Higher Order Mode index, defaults to zero.
         """
-        return self.nindex(node) * (len(self.frequencies) * len(self.homs)) + freq * len(self.homs) + hom
+        Nf = self.__node_info[node][3]
+        Nh = self.__node_info[node][4]
+        return self.__node_info[node][0] + (Nf * Nh) + freq * Nh + hom
 
     def __getitem__(self, key):
         """
@@ -195,10 +199,16 @@ class Simulation(object):
         self.__HOMs        = self.model.homs
         self.__components  = self.model.components
         self.__detectors   = self.model.detectors
-        self.__nodes       = self.model.network.nodes
         self.__submatrices = OrderedDict()
         self.__node_info   = OrderedDict()
 
+        if not self.is_audio:
+            # For now we just get all the optical nodes to simulate in the DC matrix
+            self.__nodes = nx.get_node_attributes(self.model.network, 'optical').keys()
+        else:
+            # For audio matrix we solve all types
+            self.__nodes = self.model.network.nodes
+        
         # Make sure we have all the right frequencies before we build everything
         # TODO: This should be here but it creates new frequency objects and replaces
         # those before it even though it's the "same" frequency bin.
@@ -222,13 +232,30 @@ class Simulation(object):
 
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
-
+        
+        assert(Nhom > 0)
+        assert(Nf > 0)
+        
+        s_rhs_idx = 0
+        s_f_idx = 0
+        
         for i, n in enumerate(self.nodes):
-            self.__node_info[n] = (i, Nf, Nhom)
-
-            # Add in the diagonal elements of the matrix
-            for freq in range(Nf):
-                self.M().add_diagonal_submatrix(self.findex(n, freq), self.findex(n, freq), u"I")
+            if n.type is NodeType.OPTICAL:
+                self.__node_info[n] = (i, s_rhs_idx, s_f_idx, Nf, Nhom)
+                # Add in the diagonal elements of the matrix
+                for freq in range(Nf):
+                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
+                    
+                s_rhs_idx += Nf * Nhom
+                s_f_idx   += Nf
+            elif n.type is NodeType.MECHANICAL:
+                self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
+                # Should mechanical motions have multiple frequencies?
+                self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
+                s_rhs_idx += 1
+                s_f_idx   += 1
+            else:
+                raise Exception("Not handled")
 
         _done = {}
 
@@ -283,8 +310,8 @@ class Simulation(object):
 
                 _done[owner] = True
 
-        self.M().construct(Nhom)
-        self.M().factor()
+        self.__M.construct()
+        self.__M.factor()
 
         return self
 

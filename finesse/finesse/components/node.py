@@ -86,10 +86,15 @@ class Node(object):
         """
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
-
+        self.__type = node_type
+        
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
+    @property
+    def type(self):
+        return self.__type
+        
     @property
     def name(self):
         """Name of the node object.
@@ -128,6 +133,28 @@ class Node(object):
         edge_data = self._model.network.get_edge_data(*(_edges[0]))
 
         return edge_data['owner']()
+
+
+class MechanicalNode(Node):
+    """
+    An object representation of a specific mechanical degree of freedom of a
+    component.
+    """
+    def __init__(self, name, component):
+        """Constructs a new instance of `MechanicalNode` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of the mechanical motion
+        
+        component : Sub-class of :class:`finesse.components.general.Connector`
+            The component that this node belongs to
+        """
+        super().__init__(name, component, NodeType.MECHANICAL)    
+
+    def __repr__(self):
+        return "<MechanicalNode {}.{}>".format(self.component.name, self.name)
 
 
 class OpticalNode(Node):

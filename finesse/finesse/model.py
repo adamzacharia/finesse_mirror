@@ -15,13 +15,14 @@ from collections import OrderedDict
 
 from .beamtrace import BeamTrace
 from .components import Connector, Space, FrequencyGenerator, Cavity
-from .components.node import QSetMode
+from .components.node import QSetMode, NodeType
 from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .gaussian import BeamParam
 from .utilities import check_name, apply_ABCD, pairwise
+
 
 @canFreeze
 class Frequency(object):
@@ -93,6 +94,7 @@ class Frequency(object):
         :getter: Returns the order of the frequency (read-only).
         """
         return self.__order
+
 
 @canFreeze
 class Model(object):
@@ -412,6 +414,15 @@ class Model(object):
 
         if not self.network.has_node(node):
             self.network.add_node(node, owner=weakref.ref(owner))
+            
+            if node.type == NodeType.OPTICAL:
+                self.network.node[node]['optical'] = True
+            elif node.type == NodeType.MECHANICAL:
+                self.network.node[node]['mechanical'] = True
+            elif node.type == NodeType.ELECTRICAL:
+                self.network.node[node]['electrical'] = True
+            else:
+                raise Exception("Type unhandled")
         else:
             raise Exception("Node {} already added".format(node))
 

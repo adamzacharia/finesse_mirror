@@ -47,6 +47,8 @@ class Mirror(Surface):
         self._register_opt_node_in (2)
         self._register_opt_node_out(2)
 
+        self._register_mech_node("z")
+
         self._register_node_coupling("a11", 1, 1)
         self._register_node_coupling("a22", 2, 2)
         self._register_node_coupling("a12", 1, 2)

@@ -20,9 +20,6 @@ from cpython cimport array  # array.pxd / arrayarray.h
 
 COMPLEX = np.complex128
 
-cdef sortkey(x):
-    return int(x[1])
-
 cdef extern from "stdlib.h":
     void  free(void* ptr)
     void* malloc(size_t size)
@@ -77,12 +74,30 @@ cdef extern from "klu.h":
     cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *) ;
     cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * ) ;
 
-
+cdef sortkey(x):
+    return int(x.to)
+    
 ctypedef np.complex128_t complex_t
 ctypedef np.npy_intp SIZE_t
 
+class _Column(object):
+    def __init__(self, size, index, name):
+        assert(size>0)
+        self.size = size
+        self.index = index
+        self.name = name
+        self.submatrices = []
 
-cdef class CCSMatrix:
+        
+class _SubMatrix(object):
+    def __init__(self, type_, size, to, name):
+        assert(size>0)
+        self.to = to
+        self.type = type_
+        self.name = name
+        self.size = size
+        
+cdef class CCSMatrix(object):
     cdef:
         unicode __name
         dict __indexes
@@ -91,7 +106,6 @@ cdef class CCSMatrix:
         int allocated
         int num_nodes
 
-        SuiteSparse_long   __sub_matrix_size
         SuiteSparse_long   *row_idx
         SuiteSparse_long   *col_ptr
         complex_t *values
@@ -101,7 +115,6 @@ cdef class CCSMatrix:
         SuiteSparse_long   __nnz
         int[:, :] viewa
         dict sub_columns
-        dict sub_column_starts
         list __callbacks
         object __weakref__
 
@@ -118,14 +131,10 @@ cdef class CCSMatrix:
         self.col_ptr = NULL
         self.row_idx = NULL
         self.__nnz  = 0
-        self.__sub_matrix_size = -1
         self.__callbacks = []
 
     @property
     def indexes(self): return self.__indexes
-
-    @property
-    def sub_matrix_size(self): return self.__sub_matrix_size
 
     @property
     def name(self): return self.__name
@@ -136,98 +145,141 @@ cdef class CCSMatrix:
         if self.values:  free(self.values)
         if self.rhs:     free(self.rhs)
 
-    cpdef add_diagonal_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to, unicode name):
+    cpdef add_diagonal_elements(self, SuiteSparse_long Neqs, SuiteSparse_long index, unicode name):
+        """
+        Adds a submatrix to the matrix along its diagonal. This defines what equations exist
+        in the matrix, the submatrix values cannot be changed after this, they are always `1`
+        Before other submatrices can be added to the matrix the diagonal must be specfied and
+        how many equations it represents.
+    
+        Parameters
+        ----------
+        Neqs : Py_ssize_t
+            Number of equations this submatrix represents
+        _index : long
+            Subcolumn index
+        name : unicode
+            Name used to indentify this coupling in the matrix for debugging
+        """
+        if index in self.sub_columns:
+            raise Exception("Diagonal elements already specified at index {}".format(index))
+        
+        self.sub_columns[index] = _Column(Neqs, index, name)
+        self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, index, name))
+        
+    cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
+                        unicode name, callback=None, type_='m'):
+        """
+        Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
+        dependency of the equations this submatrix represents, i.e. the equations in submatrix
+        `_to` depends on the values in `-from`. Therefore `_from` is the subcolumn index and `_to`
+        is the subrow index.
+    
+        Parameters
+        ----------
+        _from : long
+            Subcolumn index
+        _to : long
+            Subcolumn index
+        name : unicode
+            Name used to indentify this coupling in the matrix for debugging
+        callback : function()
+            A callback function that will be called once the matrix has been constructed
+        type_ : char (optional)
+            Either 'm' for a full submatrix or 'd' for a diagonal element only submatrix
+        """
         if _from not in self.sub_columns:
-            self.sub_columns[_from] = list()
+            raise Exception("Must add a diagonal submatrix at index {} first for this subcolumn".format(_from))
+        if _to   not in self.sub_columns:
+            raise Exception("Must add a diagonal submatrix at index {} first for this subcolumn".format(_to))
 
-        self.sub_columns[_from].append(('d', _to, name))
+        _to_size = self.sub_columns[_from].size
 
-    cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to, unicode name, callback):
-        if _from not in self.sub_columns:
-            self.sub_columns[_from] = list()
-
-        self.sub_columns[_from].append(('m', _to, name))
-        self.__callbacks.append(callback)
-
+        self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _to_size, _to, name))
+        
+        if callback: self.__callbacks.append(callback)
+        
     cpdef set_rhs(self, index, value):
         self.rhs_view[index] = value
 
-    cpdef construct(self, int submatrix_size):
-        if submatrix_size < 1:
-            raise Exception ("Sub-matrix size must be >= 1")
-
-        self.__sub_matrix_size = submatrix_size
+    cpdef construct(self):
+        """
+        Constructing the matrix involves taking the metadata submatrix positions
+        throughout the matrix and allocating the memory and building the various
+        CCS matrix structures. After this the matrix can be populated and sovled.
+        """
 
         cdef SuiteSparse_long i      = 0
         cdef SuiteSparse_long j      = 0
-        cdef SuiteSparse_long cnnz   = 0
-        cdef SuiteSparse_long crow   = 0
-        cdef SuiteSparse_long ccol   = 0
-        cdef SuiteSparse_long nsc    = len(self.sub_columns.keys()) # number of sub_columns
+        cdef SuiteSparse_long cnnz   = 0 # current element number
+        cdef SuiteSparse_long crow   = 0 # current row
+        cdef SuiteSparse_long ccol   = 0 # current column in a submatrix
+        cdef SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
         cdef SuiteSparse_long nnz    = 0
 
-        for i in range(nsc):
+        self.num_eqs = 0
+        
+        for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
-            self.sub_columns[i].sort(key=sortkey)
-
-            for sm in self.sub_columns[i]:
+            col.submatrices.sort(key=sortkey)
+            assert(col.size > 0)
+            self.num_eqs += col.size
+            
+            for sm in col.submatrices:
                 # count how many elements per column...
-                if sm[0] == 'm': # matrix
-                    nnz += submatrix_size * submatrix_size
-                elif sm[0] == 'd': # diagonal
-                    nnz += submatrix_size
-                elif sm[0] == 'e': # equation?
-                    nnz += 0
+                if sm.type == 'm': # matrix
+                    nnz += self.sub_columns[sm.to].size * col.size
+                elif sm.type == 'd': # diagonal
+                    nnz += col.size
+                else:
+                    raise Exception("Unhandled")
 
-        # needs to include number of other equations too here later
-        self.num_eqs = nsc * submatrix_size
-
-        self.col_ptr = <SuiteSparse_long*>   malloc(sizeof(SuiteSparse_long)   * (self.num_eqs + 1))
-        self.row_idx = <SuiteSparse_long*>   malloc(sizeof(SuiteSparse_long)   * nnz)
-        self.values  = <complex_t*> malloc(sizeof(complex_t) * nnz)
-        self.rhs     = <complex_t*> malloc(sizeof(complex_t) * self.num_eqs)
-
+        assert(self.num_eqs > 0)
+        
+        self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
+        self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
+        self.values   = <complex_t*>        malloc(sizeof(complex_t)        * nnz)
+        self.rhs      = <complex_t*>        malloc(sizeof(complex_t)        * self.num_eqs)
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
 
-        cnnz = 0 # current element number
-        ccol = 0 # current column in a submatrix
-        crow = 0 # current row
-
-        self.sub_column_starts = {}
-
-        for i in range(nsc): # For each subcolumn...
-            self.sub_column_starts[i] = <SuiteSparse_long> cnnz
-
-            for j in range(submatrix_size): # then for each actual column in the submatrices
-                ccol = i*submatrix_size + j
-                self.col_ptr[ccol] = cnnz # set the starting location of the column in the pointer vector
-
-                for sm in self.sub_columns[i]: # select each submatrix...
-                    crow = sm[1] * submatrix_size # get actual starting row index of a submatrix
-
+        for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
+            col.start = cnnz
+            
+            for j in range(col.size): # then for each actual column in the subcolum
+                # set the starting location of the column in the pointer vector
+                self.col_ptr[ccol] = cnnz 
+                
+                for sm in col.submatrices: # select each submatrix...
+                    crow = sm.to
+                    
                     # then set the elements in the column for...
-                    if sm[0] == 'm': # a matrix
-                        for k in range(submatrix_size):
+                    if sm.type == 'm': # a matrix
+                        for k in range(sm.size):
                             self.row_idx[cnnz+k] = crow + k
+                            # Set a default position, real=col, imag=row, helps with debugging
                             self.values[cnnz+k] = complex(ccol, crow+k)
-
-                        cnnz += submatrix_size
-
-                    elif sm[0] == 'd': # a diagonal
+                            
+                        # keep track of how many nnz we have actually done...
+                        cnnz += sm.size
+                    elif sm.type == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
                         # set all diagonals to be -I, saves setting the main diagonal later anyway
                         # any component diagonals will be overwritten by the components
                         self.values[cnnz] = complex(-1,0)
                         cnnz += 1
-                    elif sm[0] == 'e': # a equation?
-                        cnnz += 0
+                    else:
+                        raise Exception("Unhandled")
+
+                    crow += 1
+                    
+                # increment to the next column
+                ccol += 1
 
         self.col_ptr[self.num_eqs] = cnnz
         self.__nnz = cnnz
 
         for cb in self.__callbacks:
             cb._updateview_()
-
 
     cpdef get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to):
         cdef:
@@ -238,44 +290,43 @@ cdef class CCSMatrix:
             SuiteSparse_long sdx = 0 # actual row index where submatrix starts
 
             complex_t[:] ptr
+        
+        # actual index in sparse format where this subcolumn starts
+        cdx = self.sub_columns[_from].start
+        
+        # Loop over each submatrix in the subcolumn
+        for _ in self.sub_columns[_from].submatrices:
+            if _.to == _to:
+                _type = _.type
+                sdx   = rowcount
 
-        cdx = self.sub_column_starts[_from] # actual index in sparse format where this subcolumn starts
-
-        for _ in self.sub_columns[_from] :
-            if _[1] == _to:
-                _type = _[0]
-                sdx = rowcount
-
-            if _[0] == "d":
+            if _.type == "d":
                 rowcount += 1
-            elif _[0] == "m":
-                rowcount += self.sub_matrix_size
+            elif _.type == "m":
+                rowcount += _.size
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
-
+                
+        size = self.sub_columns[_from].size
         # get a memoryview of the entire subcolumn
-        ptr = <complex_t[:(rowcount*self.sub_matrix_size)]>(self.values + cdx)
+        ptr = <complex_t[:(rowcount*size)]>(self.values + cdx)
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
-        arr = np.asarray(ptr).reshape(self.sub_matrix_size, rowcount).T
+        arr = np.asarray(ptr).reshape(size, rowcount).T
 
         # now we return a numpy view of just the part of the matrix requested
         if _type == "d":
             return arr[sdx, :]
         elif _type == "m":
-            return arr[sdx:(sdx+self.sub_matrix_size), :]
+            return arr[sdx:(sdx+size), :]
         else:
             raise Exception("Submatrix connecting {} -> {} does not exist".format(_from, _to))
-
 
     @property
     def num_equations(self):
         return self.num_eqs
 
     def print_matrix(self):
-        #for n in self.sub_columns:
-        #   print(self.sub_columns[n])
-
         print("")
         print("Matrix {}: nnz={} neqs={}".format(self.name, self.__nnz, self.num_eqs))
         print("    (col, row) = value")
@@ -335,10 +386,6 @@ cdef class SubMatrixView:
             raise NotImplemented()
 
 
-
-
-
-
 cdef class MatrixViewDiagonal:
     """
     This class represents a diagonal only sub-matrix view of a sparse matrix. This allows
@@ -363,25 +410,21 @@ cdef class MatrixViewDiagonal:
         raise NotImplemented()
 
 
-
-
-
-
 cdef class KLUMatrix(CCSMatrix):
     cdef klu_l_common Common
     cdef klu_l_numeric* Numeric
     cdef klu_l_symbolic* Symbolic
 
     def __cinit__(self, unicode name, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0):
-        self.Symbolic = NULL;
-        self.Numeric  = NULL;
+        self.Symbolic = NULL
+        self.Numeric  = NULL
 
-        klu_l_defaults(&self.Common);
+        klu_l_defaults(&self.Common)
 
-        self.Common.ordering = klu_ordering;
-        self.Common.scale    = klu_scale;
-        self.Common.btf      = klu_btf;
-        self.Common.maxwork  = klu_maxwork;
+        self.Common.ordering = klu_ordering
+        self.Common.scale    = klu_scale
+        self.Common.btf      = klu_btf
+        self.Common.maxwork  = klu_maxwork
 
     def __dealloc__(self):
         if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)

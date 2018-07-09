@@ -11,7 +11,7 @@ from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import Nodes, OpticalNode
+from finesse.components.node import Nodes, OpticalNode, MechanicalNode
 from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
@@ -207,6 +207,39 @@ class Connector(ModelElement):
             A copy of the node objects.
         """
         return copy(self.__nodes)
+    
+    def _register_mech_node(self, name, mech_node=None):
+        """
+        Each element is responsible for keeping a record of what nodes
+        it will want to use. When added to a Model, it will request
+        from each element what nodes it wants to use and then include
+        it.
+
+        An MechanicalNode represents a mechanical degree of freedom of the
+        component. A port is a pair of Nodes, one input and one ouput.
+
+        Parameters
+        ----------
+        name : str
+            Name of mechanical motion
+        
+        mech_node : MechanicalNode (optional)
+            Rather than create a new Node, use one already connected
+            to another element as a reference. Typically only used
+            for connections.
+        """
+        if self._model is not None:
+            raise Exception("Component has already been added to a model")
+
+        if mech_node is None:
+            mech_node = MechanicalNode(check_name(name), self)
+            
+        name = mech_node.name 
+
+        if name in self.__nodes:
+            raise Exception("MechanicalNode called {} already added to component {}".format(mech_node.name, self.name))
+
+        self.__nodes[name] = mech_node
         
     def __register_opt_node(self, port_number, is_input, optical_node=None):
         """
@@ -252,7 +285,7 @@ class Connector(ModelElement):
                 name = "n%io" % port_number
 
         if name in self.__nodes:
-            raise Exception("Node called {} already in component {}".format(node.name, self.name))
+            raise Exception("Node called {} already in component {}".format(optical_node.name, self.name))
 
         self.__nodes[name] = optical_node
 
