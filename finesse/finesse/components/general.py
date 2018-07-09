@@ -11,7 +11,7 @@ from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import Nodes, OpticalNode, MechanicalNode
+from finesse.components.node import NodeType, Nodes, OpticalNode, MechanicalNode
 from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
@@ -156,7 +156,37 @@ class Connector(ModelElement):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
     @property
-    def nodes(self): return self.__nodes
+    def nodes(self):
+        """The nodes stored by the connector, this includes all node types
+        (optical, electrical and mechanical).
+
+        :getter: Returns the stored nodes as a :class:`.Nodes` instance (read-only).
+        """
+        return self.__nodes
+
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored by the connector.
+
+        :getter: Returns a list of the stored optical nodes.
+        """
+        return [node for node in self.__nodes if node.type == NodeType.OPTICAL]
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored by the connector.
+
+        :getter: Returns a list of the stored mechanical nodes (read-only).
+        """
+        return [node for node in self.__nodes if node.type == NodeType.MECHANICAL]
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored by the connector.
+
+        :getter: Returns a list of the stored electric nodes (read-only).
+        """
+        return [node for node in self.__nodes if node.type == NodeType.ELECTRICAL]
 
     @property
     def ports(self):
@@ -207,7 +237,7 @@ class Connector(ModelElement):
             A copy of the node objects.
         """
         return copy(self.__nodes)
-    
+
     def _register_mech_node(self, name, mech_node=None):
         """
         Each element is responsible for keeping a record of what nodes
@@ -222,7 +252,7 @@ class Connector(ModelElement):
         ----------
         name : str
             Name of mechanical motion
-        
+
         mech_node : MechanicalNode (optional)
             Rather than create a new Node, use one already connected
             to another element as a reference. Typically only used
@@ -233,14 +263,14 @@ class Connector(ModelElement):
 
         if mech_node is None:
             mech_node = MechanicalNode(check_name(name), self)
-            
-        name = mech_node.name 
+
+        name = mech_node.name
 
         if name in self.__nodes:
             raise Exception("MechanicalNode called {} already added to component {}".format(mech_node.name, self.name))
 
         self.__nodes[name] = mech_node
-        
+
     def __register_opt_node(self, port_number, is_input, optical_node=None):
         """
         Each element is responsible for keeping a record of what nodes
@@ -295,17 +325,17 @@ class Connector(ModelElement):
         optical input node.
         """
         self.__register_opt_node(port_number, True, optical_node=optical_node)
-    
+
     def _register_opt_node_out(self, port_number, optical_node=None):
         """
         Registers with a model that this element will want to use an
         optical output node.
         """
         self.__register_opt_node(port_number, False, optical_node=optical_node)
-    
+
     _register_opt_node_in.__doc__  += __register_opt_node.__doc__
     _register_opt_node_out.__doc__ += __register_opt_node.__doc__
-    
+
     def node(self, name):
         """
         Gets a node at this component by its name.

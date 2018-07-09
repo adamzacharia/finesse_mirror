@@ -414,7 +414,7 @@ class Model(object):
 
         if not self.network.has_node(node):
             self.network.add_node(node, owner=weakref.ref(owner))
-            
+
             if node.type == NodeType.OPTICAL:
                 self.network.node[node]['optical'] = True
             elif node.type == NodeType.MECHANICAL:
@@ -669,11 +669,11 @@ class Model(object):
                 port = conn['port']
                 del conn['port']
             else:
-                if len(a.nodes) == 2:
+                if len(a.optical_nodes) == 2:
                     port = 1
-                elif len(a.nodes) == 4:
+                elif len(a.optical_nodes) == 4:
                     port = 2
-                elif len(a.nodes) > 4:
+                elif len(a.optical_nodes) > 4:
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
@@ -1316,7 +1316,7 @@ class Model(object):
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
         for node in self.__network.nodes:
-            if node.q is not None:
+            if node.type == NodeType.OPTICAL and node.q is not None:
                 self.__trace(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

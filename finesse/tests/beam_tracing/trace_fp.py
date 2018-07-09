@@ -1,5 +1,6 @@
 from finesse import Model, BeamParam
 from finesse.components import Cavity, Laser, Mirror
+from finesse.components.node import NodeType
 
 model = Model()
 model.chain(
@@ -14,4 +15,5 @@ model.lsr.nodes.n1o.q = BeamParam(q=(-1.0 + 0.8j))
 model.beam_trace()
 
 for node in model.network:
-    print("{}.q = {}".format(node, node.q))
+    if node.type == NodeType.OPTICAL:
+        print("{}.q = {}".format(node, node.q))

@@ -25,6 +25,10 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Connector.electrical_nodes
+    Connector.mechanical_nodes
+    Connector.nodes
+    Connector.optical_nodes
     Connector.ports
 
 ``Connector`` Methods
