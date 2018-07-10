@@ -145,6 +145,33 @@ class Model(object):
         """
         return self.__network
 
+    def __nodes_of(self, node_type):
+        return [node for node in self.__network.nodes if node.type == node_type]
+
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored in the model.
+
+        :getter: Returns a list of all the optical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.OPTICAL)
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored in the model.
+
+        :getter: Returns a list of all the mechanical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.MECHANICAL)
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored in the model.
+
+        :getter: Returns a list of all the electrical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.ELECTRICAL)
+
     @property
     def homs(self):
         """A list of higher-order modes (HOMs) included in the model.
@@ -201,7 +228,7 @@ class Model(object):
 
         :getter: Returns a tuple of the cavities in the model (read-only).
         """
-        return tuple(self.__detectors.keys())
+        return tuple(self.__cavities.keys())
 
     @property
     def is_built(self):
@@ -1325,15 +1352,15 @@ class Model(object):
 
         _cavity_loop(self.__cavities.keys())
 
-        if not any(node.q is not None for node in self.__network.nodes):
+        if not any(node.q is not None for node in self.optical_nodes):
             raise NodeException("At least one node in the "
                                 "network must have a q value "
                                 "defined to perform a trace.")
 
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
-        for node in self.__network.nodes:
-            if node.type == NodeType.OPTICAL and node.q is not None:
+        for node in self.optical_nodes:
+            if node.q is not None:
                 self.__trace(node)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

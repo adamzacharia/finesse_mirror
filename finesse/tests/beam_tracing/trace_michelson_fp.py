@@ -1,6 +1,5 @@
 from finesse import Model
 from finesse.components import Beamsplitter, Cavity, Laser, Mirror
-from finesse.components.node import NodeType
 from finesse.gaussian import BeamParam
 
 ifo = Model()
@@ -26,6 +25,5 @@ ifo.add(Cavity('fpcy', ifo.itmy.nodes.n2o, ifo.itmy.nodes.n2i))
 ifo.lsr.nodes.n1o.q = BeamParam(q=(-1.2 + 1.4j))
 ifo.beam_trace()
 
-for node in ifo.network:
-    if node.type == NodeType.OPTICAL:
-        print("{}.q = {}".format(node, node.q))
+for node in ifo.optical_nodes:
+    print("{}.q = {}".format(node, node.q))

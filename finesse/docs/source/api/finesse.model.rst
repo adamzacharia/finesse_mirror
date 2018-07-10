@@ -39,18 +39,53 @@ Classes
 ``Model`` Properties
 ====================
 
+.. rubric:: Directed graph accessors
+
+Attributes for retrieving properties related to the directed graph stored
+in the model. These include a reference to the graph object itself (see
+:attr:`Model.network`) as well as fields storing the different :class:`.NodeType`
+node instances contained within this graph (e.g. :attr:`Model.optical_nodes`).
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.electrical_nodes
+    Model.mechanical_nodes
+    Model.network
+    Model.optical_nodes
+
+.. rubric:: Stored components, detectors and probes
+
+Fields for accessing the various components that a model consists of.
+
 .. autosummary::
     :toctree: generated/
 
     Model.cavities
     Model.components
     Model.detectors
+    Model.spaces
+
+.. rubric:: Physical properties
+
+Properties related to the physical state of the model, including higher-order-mode
+content and the frequencies present.
+
+.. autosummary::
+    :toctree: generated/
+
     Model.frequencies
     Model.homs
-    Model.is_built
-    Model.network
     Model.Nhoms
-    Model.spaces
+
+.. rubric:: State of the model
+
+Use these attributes to check a model's state.
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.is_built
 
 ``Model`` Methods
 =================

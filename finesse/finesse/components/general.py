@@ -164,13 +164,16 @@ class Connector(ModelElement):
         """
         return self.__nodes
 
+    def __nodes_of(self, node_type):
+        return [node for node in self.__nodes if node.type == node_type]
+
     @property
     def optical_nodes(self):
         """The optical nodes stored by the connector.
 
         :getter: Returns a list of the stored optical nodes.
         """
-        return [node for node in self.__nodes if node.type == NodeType.OPTICAL]
+        return self.__nodes_of(NodeType.OPTICAL)
 
     @property
     def mechanical_nodes(self):
@@ -178,7 +181,7 @@ class Connector(ModelElement):
 
         :getter: Returns a list of the stored mechanical nodes (read-only).
         """
-        return [node for node in self.__nodes if node.type == NodeType.MECHANICAL]
+        return self.__nodes_of(NodeType.MECHANICAL)
 
     @property
     def electrical_nodes(self):
@@ -186,7 +189,7 @@ class Connector(ModelElement):
 
         :getter: Returns a list of the stored electric nodes (read-only).
         """
-        return [node for node in self.__nodes if node.type == NodeType.ELECTRICAL]
+        return self.__nodes_of(NodeType.ELECTRICAL)
 
     @property
     def ports(self):
