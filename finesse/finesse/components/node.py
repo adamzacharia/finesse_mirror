@@ -93,6 +93,10 @@ class Node(object):
 
     @property
     def type(self):
+        """:class:`.NodeType` of the node object.
+
+        :getter: Returns the node-type of the node (read-only).
+        """
         return self.__type
 
     @property

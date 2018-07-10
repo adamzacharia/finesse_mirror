@@ -32,6 +32,7 @@ Classes
     Node.attached_space
     Node.component
     Node.name
+    Node.type
 
 ``Node`` Methods
 ================
