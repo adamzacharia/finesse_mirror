@@ -40,6 +40,7 @@ with carrier:
 
     out = carrier.out / np.sqrt(2)
     
+    carrier.print_matrix()
 print("CMatrix:")
 print(out)
 
@@ -71,3 +72,5 @@ print(kat_out)
 tol = 1e-10
 print("\nAll Close:")
 print(np.allclose(out, kat_out, tol, tol))
+
+print(abs(out-kat_out))

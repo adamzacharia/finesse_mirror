@@ -147,7 +147,7 @@ class Simulation(object):
         """
         Nf = self.__node_info[node][3]
         Nh = self.__node_info[node][4]
-        return self.__node_info[node][0] + (Nf * Nh) + freq * Nh + hom
+        return self.__node_info[node][0] + freq * Nh + hom
 
     def __getitem__(self, key):
         """
