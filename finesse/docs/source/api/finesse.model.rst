@@ -99,6 +99,8 @@ Use these attributes to check a model's state.
 
 .. rubric:: Adding and removing objects
 
+Member functions for modifying the contents of the model configuration.
+
 .. autosummary::
     :toctree: generated/
 
@@ -107,6 +109,9 @@ Use these attributes to check a model's state.
 
 .. rubric:: Connecting components
 
+Methods to connect components in the configuration together, these functions
+are responsible for creating the :class:`.Space` instances in the model.
+
 .. autosummary::
     :toctree: generated/
 
@@ -114,6 +119,9 @@ Use these attributes to check a model's state.
     Model.connect
 
 .. rubric:: Building and updating
+
+Use these methods to add the necessary frequencies to the model and finalise
+the configuration through the build process.
 
 .. autosummary::
     :toctree: generated/
@@ -124,6 +132,8 @@ Use these attributes to check a model's state.
 
 .. rubric:: Finding paths
 
+Path-finding algorithms operating on the model's directed graph object.
+
 .. autosummary::
     :toctree: generated/
 
@@ -132,12 +142,16 @@ Use these attributes to check a model's state.
 
 .. rubric:: Merging models
 
+Functions for merging several models together.
+
 .. autosummary::
     :toctree: generated/
 
     Model.merge
 
 .. rubric:: Tracing beams
+
+Methods for tracing a beam through the model configuration.
 
 See also: :mod:`finesse.beamtrace`
 
@@ -149,6 +163,8 @@ See also: :mod:`finesse.beamtrace`
     Model.beam_trace_path
 
 .. rubric:: Creating sub-models
+
+Constructing sub-model views on sections of the model configuration.
 
 .. autosummary::
     :toctree: generated/

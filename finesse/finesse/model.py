@@ -1209,11 +1209,10 @@ class Model(object):
                     QSetMode.AUTO
                 )
                 # set opposite direction node qs to minus conjugate
-                port = next_node.port
                 opp_node = getattr(
                     next_node.component.nodes,
                     'n{}{}'.format(
-                        port,
+                        next_node.port,
                         'o' if next_node.is_input else 'i'
                     )
                 )

@@ -429,15 +429,15 @@ class Cavity(ModelElement):
             else:
                 to_node = self.__full_path[i+1][0]
             if isinstance(to_comp, Mirror):
-                if from_node.component == to_node.component: #reflection
+                if from_node.attached_space == to_node.attached_space: #reflection
                     cav_power *= to_comp.R
                 else: # transmission
                     cav_power *= to_comp.T
             elif isinstance(to_comp, Beamsplitter):
                 if ((from_node.port == 1 and to_node.port == 2) or
-                    (from_node.port == 2 and to_node.port == 1) or
-                    (from_node.port == 3 and to_node.port == 4) or
-                    (from_node.port == 4 and to_node.port == 3)): # reflection
+                        (from_node.port == 2 and to_node.port == 1) or
+                        (from_node.port == 3 and to_node.port == 4) or
+                        (from_node.port == 4 and to_node.port == 3)): # reflection
                     cav_power *= to_comp.R
                 else: # transmission
                     cav_power *= to_comp.T
@@ -468,6 +468,7 @@ class Cavity(ModelElement):
         matrices_x = []
         matrices_y = []
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
+
         for i, (from_node, to_comp) in enumerate(self.__full_path):
             if to_comp == self.__source_comp:
                 to_node = self.__full_path[0][0]
@@ -478,8 +479,15 @@ class Cavity(ModelElement):
 
             # co-ordinate system transformation on reflection due
             # to rotation around vertical axis (inversion)
-            if from_node.attached_space == to_node.attached_space:
-                Mabcd_x = reflection_transform*Mabcd_x
+            if isinstance(to_comp, Mirror):
+                if from_node.attached_space == to_node.attached_space:
+                    Mabcd_x = reflection_transform*Mabcd_x
+            elif isinstance(to_comp, Beamsplitter):
+                if ((from_node.port == 1 and to_node.port == 2) or
+                        (from_node.port == 2 and to_node.port == 1) or
+                        (from_node.port == 3 and to_node.port == 4) or
+                        (from_node.port == 4 and to_node.port == 3)):
+                    Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(from_node, to_node, direction='y')
 
