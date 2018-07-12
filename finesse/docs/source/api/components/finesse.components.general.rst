@@ -34,6 +34,13 @@ Classes
 ``Connector`` Methods
 =====================
 
+.. rubric:: Constructing a connector
+
+.. autosummary::
+    :toctree: generated/
+
+    Connector.__init__
+
 .. rubric:: Beam parameter tracing
 
 .. autosummary::
@@ -53,6 +60,13 @@ Classes
 
 ``FrequencyGenerator`` Methods
 ==============================
+
+.. rubric Constructing a frequency generator
+
+.. autosummary::
+    :toctree: generated/
+
+    FrequencyGenerator.__init__
 
 .. rubric:: Frequency retrieval
 

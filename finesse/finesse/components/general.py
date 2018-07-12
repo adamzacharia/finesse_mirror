@@ -26,6 +26,7 @@ class FrequencyGenerator(object):
     comes in the form of either a laser or something that modulates.
     """
     def __init__(self):
+        """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
         self.__frequencies = OrderedDict()
         self.__requested_frequencies = OrderedDict()
@@ -146,6 +147,13 @@ class Connector(ModelElement):
     to define the connections it wants to use.
     """
     def __init__(self, name):
+        """Constructs a new `Connector` instance with the specified `name`.
+
+        Parameters
+        ----------
+        name : str
+            Name of the new `Connector` instance.
+        """
         super().__init__(name)
 
         self.__nodes = Nodes()
