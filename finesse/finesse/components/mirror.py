@@ -127,7 +127,7 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if from_node.port == 2: # see opposite curvature
+        if from_node.port == 2 and Rc > 0.0: # see opposite curvature
             Rc = -Rc
 
         if from_node.port == to_node.port: # reflection

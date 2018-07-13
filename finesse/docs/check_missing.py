@@ -9,7 +9,7 @@ import os
 import finesse
 
 def classes_methods_in(file):
-    classes = [] # holds tuples of (streampos, class name)
+    classes = [] # holds tuples of (streampos, class name, is_abstract)
     classes_w_methods = {}
     with open(file) as f:
         line = f.readline()
@@ -21,8 +21,8 @@ def classes_methods_in(file):
                 in_mod_docstrings = False
             # don't consider any "class" string found in docstrings
             if line.startswith("class") and not in_mod_docstrings:
-                class_name = (line.split(' ')[1]).split('(')[0]
-                classes.append((f.tell(), class_name))
+                name_base = (line.split(' ')[1]).split('(')
+                classes.append((f.tell(), name_base[0], "ABC" in name_base[1]))
             line = f.readline()
         for i, tup in enumerate(classes):
             f.seek(tup[0])
@@ -34,8 +34,9 @@ def classes_methods_in(file):
                 # only grab methods within one level of indentation (class methods)
                 if stripped.startswith("def") and len(cline) - len(stripped) == 4:
                     meth_name = (stripped.split(' ')[1]).split('(')[0]
-                    # grab only public methods
-                    if not meth_name.startswith('_') or meth_name == "__init__":
+                    # grab only public methods - don't add __init__ if class is abstract
+                    if (not meth_name.startswith('_') or
+                            (meth_name == "__init__" and not tup[2])):
                         classes_w_methods[tup[1]].add(meth_name)
     return classes_w_methods
 

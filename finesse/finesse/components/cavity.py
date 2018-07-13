@@ -332,6 +332,28 @@ class Cavity(ModelElement):
         return BeamParam(q=self.__eigenmode_y)
 
     @property
+    def resolution(self):
+        r"""The resolution of the cavity.
+
+        Cavity resolution, :math:`S`, is defined by,
+
+        .. math::
+            S =
+                \begin{cases}
+                    \frac{\psi_{\mathrm{rt}}}{2\pi} \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                \end{cases}
+
+        where :math:`\psi_{\mathrm{rt}}` is the round-trip Gouy phase and :math:`\mathcal{F}` is the
+        cavity finesse.
+
+        :getter: Returns the cavity's resolution (read-only).
+        """
+        if self.__resolution_x == self.__resolution_y:
+            return self.__resolution_x
+        return (self.__resolution_x, self.__resolution_y)
+
+    @property
     def stability(self):
         r"""The stability of the cavity given by
         the :math:`g`-factor:
@@ -464,6 +486,16 @@ class Cavity(ModelElement):
         else:
             self.__mode_separation_y = self.__FSR*0.5*self.__rt_gouy_y/np.pi
 
+    def _update_resolution(self):
+        if self.__rt_gouy_x > np.pi:
+            self.__resolution_x = (1.0 - 0.5*self.__rt_gouy_x/np.pi)*self.__finesse
+        else:
+            self.__resolution_x = self.__finesse*0.5*self.__rt_gouy_x/np.pi
+        if self.__rt_gouy_y > np.pi:
+            self.__resolution_y = (1.0 - 0.5*self.__rt_gouy_y/np.pi)*self.__finesse
+        else:
+            self.__resolution_y = self.__finesse*0.5*self.__rt_gouy_y/np.pi
+
     def _update_ABCD(self):
         matrices_x = []
         matrices_y = []
@@ -580,3 +612,4 @@ class Cavity(ModelElement):
         self._update_FWHM()
         self._update_pole()
         self._update_mode_separation()
+        self._update_resolution()

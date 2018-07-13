@@ -24,7 +24,7 @@ def main():
     ifo.add(itm)
     ifo.add(etm)
     ifo.connect(lsr, 1, itm, 1, L=0.2)
-    ifo.connect(itm, 2, etm, 1, L=1.0, nr=1.1)
+    ifo.connect(itm, 2, etm, 1, L=1.0)
     # compute ABCD matrices
     itm_ABCD_trns, itm_ABCD_refl = compute_itm_ABCDs(itm)
     etm_ABCD_trns, etm_ABCD_refl = compute_etm_ABCDs(etm)
