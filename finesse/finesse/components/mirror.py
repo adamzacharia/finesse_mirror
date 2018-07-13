@@ -39,7 +39,7 @@ class Mirror(Surface):
         # Here we register that fact this component will
         # want to have some nodes as well as
         # the couplings between them
-        
+
         # input and output optical fields at port 1 (Front face)
         self._register_opt_node_in (1)
         self._register_opt_node_out(1)
@@ -56,6 +56,13 @@ class Mirror(Surface):
 
     @property
     def phi(self):
+        r"""The microscopic tuning of the mirror (in degrees).
+
+        Also stores :math:`\exp{(2\phi i)}` for convenience.
+
+        :getter: Returns the mirror tuning.
+        :setter: Sets the mirror tuning.
+        """
         return self._phi
 
     @phi.setter

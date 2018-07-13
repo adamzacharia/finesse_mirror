@@ -21,3 +21,10 @@ Methods
     :toctree: generated/
 
     Photodetector.__init__
+
+.. rubric:: Obtaining the output
+
+.. autosummary::
+    :toctree: generated/
+
+    Photodetector.get_output

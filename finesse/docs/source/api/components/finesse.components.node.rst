@@ -29,7 +29,6 @@ Classes
 .. autosummary::
     :toctree: generated/
 
-    Node.attached_space
     Node.component
     Node.name
     Node.type
@@ -83,6 +82,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    OpticalNode.attached_space
     OpticalNode.is_input
     OpticalNode.port
     OpticalNode.q

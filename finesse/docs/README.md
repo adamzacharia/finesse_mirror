@@ -24,6 +24,12 @@ directory:
 - and all the requirements for building the `cython` extensions in the `finesse` package (see
 the README in the package root directory for information).
 
+### Finding missing class method documentation
+
+This directory contains a script `check_missing.py` which, when run, will show you which
+class methods are currently missing from the `source/api` documentation files and so need
+to be added.
+
 ## Writing `numpydoc` docstrings
 
 To produce well formatted API documentation for Finesse, all module, class and function

@@ -73,6 +73,13 @@ class Beamsplitter(Surface):
 
     @property
     def phi(self):
+        r"""The microscopic tuning of the beam splitter (in degrees).
+
+        Also stores :math:`\exp{(2\phi i \cos{\alpha})}` for convenience.
+
+        :getter: Returns the beam splitter tuning.
+        :setter: Sets the beam splitter tuning.
+        """
         return self._phi
 
     @phi.setter

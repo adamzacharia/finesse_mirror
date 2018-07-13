@@ -483,14 +483,30 @@ class BeamParam(object):
         return complex(q) == self.__q
 
     @property
-    def real(self): return self.__q.real
+    def real(self):
+        """The real part of the complex beam parameter, equal to
+        the relative distance to the beam waist (in metres).
+
+        :getter: Returns the real part of the beam parameter.
+        :setter: Sets the real part of the beam parameter.
+        """
+        return self.__q.real
     @real.setter
     def real(self, value): self.__q.real = value
 
     @property
-    def imag(self): return self.__q.imag
+    def imag(self):
+        """The imaginary part of the complex beam parameter, equal
+        to the Rayleigh range :math:`z_R` of the beam (in metres).
+
+        :getter: Returns the imaginary part of the beam parameter.
+        :setter: Sets the imaginary part of the beam parameter.
+        """
+        return self.__q.imag
     @imag.setter
     def imag(self, value): self.__q.imag = value
 
     def reverse(self):
+        """Reverses the direction of the beam parameter by setting
+        `q.real = - q.real`."""
         self.__q = -1.0 * self.__q.real + 1j * self.__q.imag

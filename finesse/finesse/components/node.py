@@ -118,27 +118,6 @@ class Node(object):
         """
         return self.__component()
 
-    @property
-    def attached_space(self):
-        """A reference to the :class:`.Space`
-        object attached to this node.
-
-        :getter: Returns a reference to the :class:`.Space`
-                 object attached to the node (read-only).
-        """
-        if self.__is_input:
-            edges = self._model.network.in_edges(self)
-        else:
-            edges = self._model.network.out_edges(self)
-
-        if not edges: return None
-
-        _edges = list(edges)
-        edge_data = self._model.network.get_edge_data(*(_edges[0]))
-
-        return edge_data['owner']()
-
-
 class MechanicalNode(Node):
     """
     An object representation of a specific mechanical degree of freedom of a

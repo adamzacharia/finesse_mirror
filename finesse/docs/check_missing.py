@@ -24,15 +24,11 @@ def classes_methods_in(file):
                 class_name = (line.split(' ')[1]).split('(')[0]
                 classes.append((f.tell(), class_name))
             line = f.readline()
-        f.seek(0)
-        final_class_pos = classes[-1][0]
         for i, tup in enumerate(classes):
             f.seek(tup[0])
             classes_w_methods[tup[1]] = set()
-            if tup[0] == final_class_pos:
-                allclass = f.read()
-            else:
-                allclass = f.read(classes[i+1][0] - tup[0])
+            if tup[0] == classes[-1][0]: allclass = f.read()
+            else: allclass = f.read(classes[i+1][0] - tup[0])
             for cline in list(iter(allclass.splitlines())):
                 stripped = cline.lstrip()
                 # only grab methods within one level of indentation (class methods)
@@ -59,22 +55,28 @@ def check_doc_file(file, cmap):
     return all_documented
 
 def check():
+    def __do(src_file, doc_file):
+        cm = classes_methods_in(src_file)
+        if not check_doc_file(doc_file, cm): print('\n')
+
     for file in os.listdir(finesse.__file__.replace("__init__.py", '')):
         if file.endswith(".py") and file != "__init__.py":
-            classes_methods = classes_methods_in(
-                os.path.abspath(finesse.__file__.replace("__init__.py", file))
+            __do(
+                os.path.abspath(finesse.__file__.replace("__init__.py", file)),
+                os.path.abspath("source/api/finesse." + file.split('.')[0] + ".rst")
             )
-            docfile = os.path.abspath("source/api/finesse."+file.split('.')[0]+".rst")
-            if not check_doc_file(docfile, classes_methods): print("\n")
-        elif not '.' in file and (file != "SuiteSparse" or file != "__pycache__"): # sub-module
+        elif not '.' in file and file != "SuiteSparse" and file != "__pycache__": # sub-module
             for sub_file in os.listdir(finesse.__file__.replace("__init__.py", file+'/')):
                 if sub_file.endswith(".py") and sub_file != "__init__.py":
-                    classes_methods_ = classes_methods_in(
-                        os.path.abspath(finesse.__file__.replace("__init__.py", file+'/'+sub_file))
+                    __do(
+                        os.path.abspath(
+                            finesse.__file__.replace("__init__.py", file + '/' + sub_file)
+                        ),
+                        os.path.abspath(
+                            "source/api/{0}/finesse.{0}.{1}.rst".format(
+                                file, sub_file.split('.')[0]
+                            )
+                        )
                     )
-                    docfile_ = os.path.abspath(
-                        "source/api/"+file+"/finesse."+file+'.'+sub_file.split('.')[0]+".rst"
-                    )
-                    if not check_doc_file(docfile_, classes_methods_): print("\n")
 
 check()
