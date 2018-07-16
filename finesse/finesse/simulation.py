@@ -51,7 +51,12 @@ class Simulation(object):
         return self.__model
 
     @property
-    def nodes(self): return self.__nodes
+    def nodes(self):
+        """The nodes of the underlying model.
+
+        :getter: Returns a list of the simulation's nodes (read-only).
+        """
+        return self.__nodes
 
     @property
     def homs(self): return self.__HOMs
@@ -172,8 +177,6 @@ class Simulation(object):
         return self.__submatrices[key]
 
     def fill(self, fill_all=True):
-        """
-        """
         if fill_all:
             todo = self.__edges
         else:
@@ -208,7 +211,7 @@ class Simulation(object):
         else:
             # For audio matrix we solve all types
             self.__nodes = self.model.network.nodes
-        
+
         # Make sure we have all the right frequencies before we build everything
         # TODO: This should be here but it creates new frequency objects and replaces
         # those before it even though it's the "same" frequency bin.
@@ -232,20 +235,20 @@ class Simulation(object):
 
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
-        
+
         assert(Nhom > 0)
         assert(Nf > 0)
-        
+
         s_rhs_idx = 0
         s_f_idx = 0
-        
+
         for i, n in enumerate(self.nodes):
             if n.type is NodeType.OPTICAL:
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
                     self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
-                    
+
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
             elif n.type is NodeType.MECHANICAL:

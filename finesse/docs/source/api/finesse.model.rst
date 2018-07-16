@@ -19,6 +19,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Frequency.carrier
     Frequency.f
     Frequency.index
     Frequency.name
@@ -75,6 +76,7 @@ content and the frequencies present.
     :toctree: generated/
 
     Model.frequencies
+    Model.fsig
     Model.homs
     Model.Nhoms
 

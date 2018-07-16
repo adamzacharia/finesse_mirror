@@ -61,7 +61,13 @@ class Frequency(object):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
     @property
-    def carrier(self): return self.__carrier() if self.__carrier is not None else None
+    def carrier(self):
+        """The carrier frequency.
+
+        :getter: Returns the carrier frequency if it exists, otherwise `None`
+                 (read-only).
+        """
+        return self.__carrier() if self.__carrier is not None else None
 
     @property
     def name(self):
@@ -246,7 +252,12 @@ class Model(object):
         return nx.is_frozen(self.network)
 
     @property
-    def fsig(self): return self.__fsig
+    def fsig(self):
+        """Signal frequency of the model.
+
+        :getter: Returns the model's signal frequency (read-only).
+        """
+        return self.__fsig
 
     @fsig.setter
     def fsig(self, value): self.__fsig = value

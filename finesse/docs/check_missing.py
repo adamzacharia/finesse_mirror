@@ -29,7 +29,8 @@ def classes_methods_in(file):
             classes_w_methods[tup[1]] = set()
             if tup[0] == classes[-1][0]: allclass = f.read()
             else: allclass = f.read(classes[i+1][0] - tup[0])
-            for cline in list(iter(allclass.splitlines())):
+            classes_splitlines = list(iter(allclass.splitlines()))
+            for j, cline in enumerate(classes_splitlines):
                 stripped = cline.lstrip()
                 # only grab methods within one level of indentation (class methods)
                 if stripped.startswith("def") and len(cline) - len(stripped) == 4:
@@ -37,7 +38,14 @@ def classes_methods_in(file):
                     # grab only public methods - don't add __init__ if class is abstract
                     if (not meth_name.startswith('_') or
                             (meth_name == "__init__" and not tup[2])):
-                        classes_w_methods[tup[1]].add(meth_name)
+                        # does the method have docstrings
+                        if (classes_splitlines[j+1].lstrip().startswith("\"\"\"") or
+                                classes_splitlines[j+1].lstrip().startswith("r\"\"\"")):
+                            classes_w_methods[tup[1]].add((meth_name, True))
+                        else:
+                            # protect against class properties being added twice
+                            if not (meth_name, True) in classes_w_methods[tup[1]]:
+                                classes_w_methods[tup[1]].add((meth_name, False))
     return classes_w_methods
 
 def check_doc_file(file, cmap):
@@ -47,12 +55,32 @@ def check_doc_file(file, cmap):
         # over the lines in the file instead
         all_docfile = f.read()
         for class_name, class_methods in cmap.items():
-            for method in class_methods:
+            for tup in class_methods:
+                method = tup[0]
+                has_docstrings = tup[1]
                 if not class_name + "." + method in all_docfile:
-                    print(
-                        "{}.{} not documented in file: {}".format(class_name, method, file)
-                    )
+                    if not has_docstrings:
+                        print(
+                            "\x1b[0;31;40m" +
+                            "{}.{} not documented in file: {}"
+                            .format(class_name, method, file) +
+                            "\x1b[0m"
+                        )
+                    else:
+                        print(
+                            "{}.{} not documented in file: {}"
+                            .format(class_name, method, file)
+                        )
                     all_documented = False
+                else:
+                    if not has_docstrings:
+                        print(
+                            "\x1b[0;33;40m" +
+                            "{}.{} included in documentation but has no docstrings"
+                            .format(class_name, method) +
+                            "\x1b[0m"
+                        )
+                        all_documented = False
     return all_documented
 
 def check():
@@ -80,4 +108,11 @@ def check():
                         )
                     )
 
+print("Class-methods highlighted in red do not have docstrings and are "
+      "not included in their associated documentation file.\n")
+print("Class-methods highlighted in yellow do not have dosctrings but are "
+      "included in the documentation.\n")
+print("Class-methods highlighted in white have docstrings but are not "
+      "included in their associated documentation file.\n")
+print("-------------------------------------------------\n")
 check()
