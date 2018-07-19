@@ -108,11 +108,13 @@ def check():
                         )
                     )
 
-print("Class-methods highlighted in red do not have docstrings and are "
+print("Key")
+print("---")
+print("\tClass-methods highlighted in red do not have docstrings and are "
       "not included in their associated documentation file.\n")
-print("Class-methods highlighted in yellow do not have dosctrings but are "
+print("\tClass-methods highlighted in yellow do not have dosctrings but are "
       "included in the documentation.\n")
-print("Class-methods highlighted in white have docstrings but are not "
+print("\tClass-methods highlighted in white have docstrings but are not "
       "included in their associated documentation file.\n")
 print("-------------------------------------------------\n")
 check()
