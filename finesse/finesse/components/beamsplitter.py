@@ -177,7 +177,7 @@ class Beamsplitter(Surface):
 
         Rc = self.Rcx if direction == 'x' else self.Rcy
 
-        alpha1 = deepcopy(self.__alpha)
+        alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
         alpha2 = np.arcsin((nr1/nr2)*np.sin(alpha1))
 
