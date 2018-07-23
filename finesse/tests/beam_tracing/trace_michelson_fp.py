@@ -25,5 +25,5 @@ ifo.add(Cavity('fpcy', ifo.itmy.nodes.n2o, ifo.itmy.nodes.n2i))
 ifo.lsr.nodes.n1o.q = BeamParam(q=(-1.2 + 1.4j))
 ifo.beam_trace()
 
-for node in ifo.network:
+for node in ifo.optical_nodes:
     print("{}.q = {}".format(node, node.q))

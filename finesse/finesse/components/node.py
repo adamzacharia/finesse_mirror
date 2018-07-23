@@ -16,8 +16,8 @@ class QSetMode(enum.Enum):
     """
     USER = 0
     AUTO = 1
-    
-    
+
+
 class NodeType(enum.Enum):
     """
     Enum describing the physical connection type of a :class:`.Node`
@@ -25,8 +25,8 @@ class NodeType(enum.Enum):
     OPTICAL = 0
     ELECTRICAL = 1
     MECHANICAL = 2
-    
-    
+
+
 class Nodes(Freezable):
     """
     A wrapper around a dictionary containing the nodes at
@@ -77,7 +77,7 @@ class Node(object):
         ----------
         name : str
             Name of this node
-        
+
         component : Sub-class of :class:`finesse.components.general.Connector`
             The component that this node belongs to
 
@@ -87,14 +87,18 @@ class Node(object):
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
         self.__type = node_type
-        
+
     def __repr__(self):
         return "<Node {}.{}>".format(self.component.name, self.name)
 
     @property
     def type(self):
+        """:class:`.NodeType` of the node object.
+
+        :getter: Returns the node-type of the node (read-only).
+        """
         return self.__type
-        
+
     @property
     def name(self):
         """Name of the node object.
@@ -114,27 +118,6 @@ class Node(object):
         """
         return self.__component()
 
-    @property
-    def attached_space(self):
-        """A reference to the :class:`.Space`
-        object attached to this node.
-
-        :getter: Returns a reference to the :class:`.Space`
-                 object attached to the node (read-only).
-        """
-        if self.__is_input:
-            edges = self._model.network.in_edges(self)
-        else:
-            edges = self._model.network.out_edges(self)
-
-        if not edges: return None
-
-        _edges = list(edges)
-        edge_data = self._model.network.get_edge_data(*(_edges[0]))
-
-        return edge_data['owner']()
-
-
 class MechanicalNode(Node):
     """
     An object representation of a specific mechanical degree of freedom of a
@@ -147,11 +130,11 @@ class MechanicalNode(Node):
         ----------
         name : str
             Name of the mechanical motion
-        
+
         component : Sub-class of :class:`finesse.components.general.Connector`
             The component that this node belongs to
         """
-        super().__init__(name, component, NodeType.MECHANICAL)    
+        super().__init__(name, component, NodeType.MECHANICAL)
 
     def __repr__(self):
         return "<MechanicalNode {}.{}>".format(self.component.name, self.name)
@@ -165,7 +148,7 @@ class OpticalNode(Node):
     at the nodes' position within the interferometer.
     """
     def __init__(self, component, port, is_input):
-        """Constructs a new instance of `Node` with the specified properties.
+        """Constructs a new instance of `OpticalNode` with the specified properties.
 
         Parameters
         ----------
@@ -174,25 +157,25 @@ class OpticalNode(Node):
 
         port : int
             Optical port number, port > 0
-        
+
         is_input : bool
             True if the field at this node is going into the component
         """
-        
+
         assert(port > 0)
         self.__port = int(port)
         self.__is_input = is_input
-        
+
         name = "n%i" % self.port
 
         if is_input:
             name += 'i'
         else:
             name += 'o'
-            
-        super().__init__(name, component, NodeType.OPTICAL)    
-        
-        
+
+        super().__init__(name, component, NodeType.OPTICAL)
+
+
         self.__qx = (None, None)
         self.__qy = (None, None)
 
@@ -218,7 +201,7 @@ class OpticalNode(Node):
                  goes into `self.component` (read-only).
         """
         return self.__is_input
-        
+
     def __q_set_check(self, value):
         if isinstance(value, complex):
             return BeamParam(q=value)
@@ -234,8 +217,8 @@ class OpticalNode(Node):
         """The set-mode(s) of the nodes' `q` value.
 
         :getter: Returns the `q` set-mode (read-only). If the set-modes
-        for the tangential and sagittal planes are different then it
-        returns a tuple of the modes for each of these parameters.
+                 for the tangential and sagittal planes are different then it
+                 returns a tuple of the modes for each of these parameters.
         """
         if self.__qx[1] == self.__qy[1]:
             return self.__qx[1]
@@ -299,7 +282,7 @@ class OpticalNode(Node):
                  tangential plane.
         """
         return self.__qx[0]
-        
+
     @qx.setter
     def qx(self, value):
         # case: node.qx = (qx, QSetMode.FOO)
@@ -321,7 +304,7 @@ class OpticalNode(Node):
                  sagittal plane.
         """
         return self.__qy[0]
-        
+
     @qy.setter
     def qy(self, value):
         # case: node.qy = (qy, QSetMode.FOO)

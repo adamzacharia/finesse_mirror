@@ -21,15 +21,20 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Surface.phi
     Surface.R
     Surface.Rc
     Surface.T
 
-Methods
-=======
+.. rubric:: Owned
 
 .. currentmodule:: finesse.components.mirror
+.. autosummary::
+    :toctree: generated/
+
+    Mirror.phi
+
+Methods
+=======
 
 .. rubric:: Constructing a mirror
 

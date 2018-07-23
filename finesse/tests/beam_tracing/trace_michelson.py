@@ -13,5 +13,5 @@ ifo.connect(ifo.bsp, 2, ifo.my, 1, L=1.0)
 ifo.lsr.nodes.n1o.q = BeamParam(q=(-1.2 + 1.4j))
 ifo.beam_trace()
 
-for node in ifo.network:
+for node in ifo.optical_nodes:
     print("{}.q = {}".format(node, node.q))

@@ -30,7 +30,7 @@ if __doc__:
         for file in os.listdir(__file__.replace('__init__.py', '')):
             if file.endswith('.py') and file != '__init__.py':
                 submod_list.append(file.split('.')[0])
-            elif not '.' in file and (file != 'SuiteSparse' or file != '__pycache__'):
+            elif not '.' in file and file != 'SuiteSparse' and file != '__pycache__':
                 if '__init__.py' in os.listdir(__file__.replace('__init__.py', file+'/')):
                     submod_list.append(file)
         # alphabetically sort sub-module list

@@ -1,0 +1,120 @@
+"""
+Script to check for missing class method documentation in
+the source/api documentation files.
+
+Author: Samuel Rowlinson
+"""
+
+import os
+import finesse
+
+def classes_methods_in(file):
+    classes = [] # holds tuples of (streampos, class name, is_abstract)
+    classes_w_methods = {}
+    with open(file) as f:
+        line = f.readline()
+        in_mod_docstrings = False
+        while line:
+            if line.startswith("\"\"\"") and not in_mod_docstrings:
+                in_mod_docstrings = True
+            elif line.startswith("\"\"\"") and in_mod_docstrings:
+                in_mod_docstrings = False
+            # don't consider any "class" string found in docstrings
+            if line.startswith("class") and not in_mod_docstrings:
+                name_base = (line.split(' ')[1]).split('(')
+                classes.append((f.tell(), name_base[0], "ABC" in name_base[1]))
+            line = f.readline()
+        for i, tup in enumerate(classes):
+            f.seek(tup[0])
+            classes_w_methods[tup[1]] = set()
+            if tup[0] == classes[-1][0]: allclass = f.read()
+            else: allclass = f.read(classes[i+1][0] - tup[0])
+            classes_splitlines = list(iter(allclass.splitlines()))
+            for j, cline in enumerate(classes_splitlines):
+                stripped = cline.lstrip()
+                # only grab methods within one level of indentation (class methods)
+                if stripped.startswith("def") and len(cline) - len(stripped) == 4:
+                    meth_name = (stripped.split(' ')[1]).split('(')[0]
+                    # grab only public methods - don't add __init__ if class is abstract
+                    if (not meth_name.startswith('_') or
+                            (meth_name == "__init__" and not tup[2])):
+                        # does the method have docstrings
+                        if (classes_splitlines[j+1].lstrip().startswith("\"\"\"") or
+                                classes_splitlines[j+1].lstrip().startswith("r\"\"\"")):
+                            classes_w_methods[tup[1]].add((meth_name, True))
+                        else:
+                            # protect against class properties being added twice
+                            if not (meth_name, True) in classes_w_methods[tup[1]]:
+                                classes_w_methods[tup[1]].add((meth_name, False))
+    return classes_w_methods
+
+def check_doc_file(file, cmap):
+    all_documented = True
+    with open(file) as f:
+        # if documentation files get too long then replace with looping
+        # over the lines in the file instead
+        all_docfile = f.read()
+        for class_name, class_methods in cmap.items():
+            for tup in class_methods:
+                method = tup[0]
+                has_docstrings = tup[1]
+                if not class_name + "." + method in all_docfile:
+                    if not has_docstrings:
+                        print(
+                            "\x1b[0;31;40m" +
+                            "{}.{} not documented in file: {}"
+                            .format(class_name, method, file) +
+                            "\x1b[0m"
+                        )
+                    else:
+                        print(
+                            "{}.{} not documented in file: {}"
+                            .format(class_name, method, file)
+                        )
+                    all_documented = False
+                else:
+                    if not has_docstrings:
+                        print(
+                            "\x1b[0;33;40m" +
+                            "{}.{} included in documentation but has no docstrings"
+                            .format(class_name, method) +
+                            "\x1b[0m"
+                        )
+                        all_documented = False
+    return all_documented
+
+def check():
+    def __do(src_file, doc_file):
+        cm = classes_methods_in(src_file)
+        if not check_doc_file(doc_file, cm): print('\n')
+
+    for file in os.listdir(finesse.__file__.replace("__init__.py", '')):
+        if file.endswith(".py") and file != "__init__.py":
+            __do(
+                os.path.abspath(finesse.__file__.replace("__init__.py", file)),
+                os.path.abspath("source/api/finesse." + file.split('.')[0] + ".rst")
+            )
+        elif not '.' in file and file != "SuiteSparse" and file != "__pycache__": # sub-module
+            for sub_file in os.listdir(finesse.__file__.replace("__init__.py", file+'/')):
+                if sub_file.endswith(".py") and sub_file != "__init__.py":
+                    __do(
+                        os.path.abspath(
+                            finesse.__file__.replace("__init__.py", file + '/' + sub_file)
+                        ),
+                        os.path.abspath(
+                            "source/api/{0}/finesse.{0}.{1}.rst".format(
+                                file, sub_file.split('.')[0]
+                            )
+                        )
+                    )
+
+print("Key")
+print("---")
+print("\tClass-methods highlighted in red do not have docstrings and are "
+      "not included in their associated documentation file.\n")
+print("\tClass-methods highlighted in yellow do not have dosctrings but are "
+      "included in the documentation.\n")
+print("\tClass-methods highlighted in white have docstrings but are not "
+      "included in their associated documentation file.\n")
+print("-------------------------------------------------\n")
+check()

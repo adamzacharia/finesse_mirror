@@ -19,6 +19,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Frequency.carrier
     Frequency.f
     Frequency.index
     Frequency.name
@@ -39,18 +40,54 @@ Classes
 ``Model`` Properties
 ====================
 
+.. rubric:: Directed graph accessors
+
+Attributes for retrieving properties related to the directed graph stored
+in the model. These include a reference to the graph object itself (see
+:attr:`Model.network`) as well as fields storing the different :class:`.NodeType`
+node instances contained within this graph (e.g. :attr:`Model.optical_nodes`).
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.electrical_nodes
+    Model.mechanical_nodes
+    Model.network
+    Model.optical_nodes
+
+.. rubric:: Stored components, detectors and probes
+
+Fields for accessing the various components that a model consists of.
+
 .. autosummary::
     :toctree: generated/
 
     Model.cavities
     Model.components
     Model.detectors
-    Model.frequencies
-    Model.homs
-    Model.is_built
-    Model.network
-    Model.Nhoms
     Model.spaces
+
+.. rubric:: Physical properties
+
+Properties related to the physical state of the model, including higher-order-mode
+content and the frequencies present.
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.frequencies
+    Model.fsig
+    Model.homs
+    Model.Nhoms
+
+.. rubric:: State of the model
+
+Use these attributes to check a model's state.
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.is_built
 
 ``Model`` Methods
 =================
@@ -64,6 +101,8 @@ Classes
 
 .. rubric:: Adding and removing objects
 
+Member functions for modifying the contents of the model configuration.
+
 .. autosummary::
     :toctree: generated/
 
@@ -72,6 +111,9 @@ Classes
 
 .. rubric:: Connecting components
 
+Methods to connect components in the configuration together, these functions
+are responsible for creating the :class:`.Space` instances in the model.
+
 .. autosummary::
     :toctree: generated/
 
@@ -79,6 +121,9 @@ Classes
     Model.connect
 
 .. rubric:: Building and updating
+
+Use these methods to add the necessary frequencies to the model and finalise
+the configuration through the build process.
 
 .. autosummary::
     :toctree: generated/
@@ -89,6 +134,8 @@ Classes
 
 .. rubric:: Finding paths
 
+Path-finding algorithms operating on the model's directed graph object.
+
 .. autosummary::
     :toctree: generated/
 
@@ -97,12 +144,16 @@ Classes
 
 .. rubric:: Merging models
 
+Functions for merging several models together.
+
 .. autosummary::
     :toctree: generated/
 
     Model.merge
 
 .. rubric:: Tracing beams
+
+Methods for tracing a beam through the model configuration.
 
 See also: :mod:`finesse.beamtrace`
 
@@ -114,6 +165,8 @@ See also: :mod:`finesse.beamtrace`
     Model.beam_trace_path
 
 .. rubric:: Creating sub-models
+
+Constructing sub-model views on sections of the model configuration.
 
 .. autosummary::
     :toctree: generated/

@@ -16,9 +16,11 @@ Properties
     :toctree: generated/
 
     BeamParam.divergence
+    BeamParam.imag
     BeamParam.nr
     BeamParam.q
     BeamParam.Rc
+    BeamParam.real
     BeamParam.w0
     BeamParam.wavelength
     BeamParam.z
@@ -52,3 +54,10 @@ Methods
     BeamParam.mismatch
     BeamParam.overlap
     BeamParam.overlap_contour
+
+.. rubric:: Modifying the beam parameter
+
+.. autosummary::
+    :toctree: generated/
+
+    BeamParam.reverse

@@ -61,7 +61,13 @@ class Frequency(object):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
     @property
-    def carrier(self): return self.__carrier() if self.__carrier is not None else None
+    def carrier(self):
+        """The carrier frequency.
+
+        :getter: Returns the carrier frequency if it exists, otherwise `None`
+                 (read-only).
+        """
+        return self.__carrier() if self.__carrier is not None else None
 
     @property
     def name(self):
@@ -145,6 +151,33 @@ class Model(object):
         """
         return self.__network
 
+    def __nodes_of(self, node_type):
+        return [node for node in self.__network.nodes if node.type == node_type]
+
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored in the model.
+
+        :getter: Returns a list of all the optical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.OPTICAL)
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored in the model.
+
+        :getter: Returns a list of all the mechanical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.MECHANICAL)
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored in the model.
+
+        :getter: Returns a list of all the electrical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.ELECTRICAL)
+
     @property
     def homs(self):
         """A list of higher-order modes (HOMs) included in the model.
@@ -201,7 +234,7 @@ class Model(object):
 
         :getter: Returns a tuple of the cavities in the model (read-only).
         """
-        return tuple(self.__detectors.keys())
+        return tuple(self.__cavities.keys())
 
     @property
     def is_built(self):
@@ -219,7 +252,12 @@ class Model(object):
         return nx.is_frozen(self.network)
 
     @property
-    def fsig(self): return self.__fsig
+    def fsig(self):
+        """Signal frequency of the model.
+
+        :getter: Returns the model's signal frequency (read-only).
+        """
+        return self.__fsig
 
     @fsig.setter
     def fsig(self, value): self.__fsig = value
@@ -414,7 +452,7 @@ class Model(object):
 
         if not self.network.has_node(node):
             self.network.add_node(node, owner=weakref.ref(owner))
-            
+
             if node.type == NodeType.OPTICAL:
                 self.network.node[node]['optical'] = True
             elif node.type == NodeType.MECHANICAL:
@@ -483,9 +521,10 @@ class Model(object):
             try: self.add(node.component)
             except Exception: continue
         # combine spaces
-        for edge in list(other.network.edges):
-            try: self.add(edge.attached_space)
-            except Exception: continue
+        for edge_tuple in list(other.network.edges):
+            for edge in edge_tuple:
+                try: self.add(edge.attached_space)
+                except Exception: continue
 
         # combine cavities
         for cav in other.cavities:
@@ -669,11 +708,11 @@ class Model(object):
                 port = conn['port']
                 del conn['port']
             else:
-                if len(a.nodes) == 2:
+                if len(a.optical_nodes) == 2:
                     port = 1
-                elif len(a.nodes) == 4:
+                elif len(a.optical_nodes) == 4:
                     port = 2
-                elif len(a.nodes) > 4:
+                elif len(a.optical_nodes) > 4:
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
@@ -851,11 +890,11 @@ class Model(object):
 
         Here the variable `path`, when printed, would look something like::
 
-            [(<Node lsr.n1o>, <'lsr' (Laser)>),
-             (<Node itm.n1i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'itm' (Mirror)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n2o>, <'etm' (Mirror)>)]
+            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
+             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
 
         We can also specify a `via_node` (or sequence of via nodes), e.g. using the
         example above we can specify that the path should trace through the node `n2i`
@@ -877,15 +916,15 @@ class Model(object):
 
         This would then yield::
 
-            [(<Node lsr.n1o>, <'lsr' (Laser)>),
-             (<Node itm.n1i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'itm' (Mirror)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n1o>, <'etm' (Mirror)>),
-             (<Node itm.n2i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'itm' (Mirror)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n2o>, <'etm' (Mirror)>)]
+            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
+             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n1o>, <'etm' (Mirror)>),
+             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
 
         i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
@@ -987,11 +1026,11 @@ class Model(object):
 
         Here the variable `path`, when printed, would look something like::
 
-            [(<Node lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<Node itm.n1i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n2o>, <'end' (Nothing)>)]
+            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
+             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
 
         We can also specify a `via_node` (or sequence of via nodes), e.g. using the
         example above we can specify that the path should trace through the node `n2i`
@@ -1013,15 +1052,15 @@ class Model(object):
 
         This would then yield::
 
-            [(<Node lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<Node itm.n1i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n1o>, <'s_itm_etm' (Space)>),
-             (<Node itm.n2i>, <'itm' (Mirror)>),
-             (<Node itm.n2o>, <'s_itm_etm' (Space)>),
-             (<Node etm.n1i>, <'etm' (Mirror)>),
-             (<Node etm.n2o>, <'end' (Nothing)>)]
+            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
+             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n1o>, <'s_itm_etm' (Space)>),
+             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
+             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
+             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
+             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
 
         i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
@@ -1108,7 +1147,7 @@ class Model(object):
         return self.__network.subgraph(nodes_between_set)
 
     def _trace_path(
-        self, from_node, to_node, via_node=None, q_in=None, datax=None, datay=None
+            self, from_node, to_node, via_node=None, q_in=None, datax=None, datay=None
     ):
         try: path = self.full_path(from_node, to_node, via_node=via_node)
         except (NodeException, nx.exception.NetworkXNoPath): raise
@@ -1181,11 +1220,10 @@ class Model(object):
                     QSetMode.AUTO
                 )
                 # set opposite direction node qs to minus conjugate
-                port = next_node.port
                 opp_node = getattr(
                     next_node.component.nodes,
                     'n{}{}'.format(
-                        port,
+                        next_node.port,
                         'o' if next_node.is_input else 'i'
                     )
                 )
@@ -1283,11 +1321,11 @@ class Model(object):
         successors = list(self.__network.successors(current))
         if not successors: return
         for nxt in successors:
-            if nxt.q is not None: continue
+            if nxt.q is not None or nxt.q_mode == QSetMode.USER: continue
             self._trace_path(current, nxt)
             self.__trace(nxt)
 
-    def beam_trace(self):
+    def beam_trace(self, order=None):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
@@ -1295,27 +1333,43 @@ class Model(object):
         then recurses through the whole configuration tracing the beam
         by applying ABCD matrices at each component.
 
+        Parameters
+        ----------
+        order : array like, optional
+            A list of cavity instances on which to perform traces
+            first (items appearing earlier in this sequence take
+            precendence over later instances). Defaults to `None`.
+
         Raises
         ------
         Exception
             If there are no nodes in the configuration with
             a q-value defined.
         """
+        def _cavity_loop(container):
+            for cav in container:
+                cav.update()
+                if cav.source.qx_mode != QSetMode.USER:
+                    cav.source.qx = (cav.eigenmode_x, QSetMode.AUTO)
+                if cav.source.qy_mode != QSetMode.USER:
+                    cav.source.qy = (cav.eigenmode_y, QSetMode.AUTO)
+
         # do cavity traces first, setting the source node of
         # each cavity to its eigenmode
-        for cav in self.__cavities.keys():
-            cav.update()
-            cav.source.qx = (cav.eigenmode_x, QSetMode.AUTO)
-            cav.source.qy = (cav.eigenmode_y, QSetMode.AUTO)
+        if order is not None:
+            if not hasattr(order, '__getitem__'): order = [order]
+            _cavity_loop(order)
 
-        if not any(node.q is not None for node in self.__network.nodes):
+        _cavity_loop(self.__cavities.keys())
+
+        if not any(node.q is not None for node in self.optical_nodes):
             raise NodeException("At least one node in the "
                                 "network must have a q value "
                                 "defined to perform a trace.")
 
         # do default trace -- iterate through all nodes
         # and start with first one with q defined
-        for node in self.__network.nodes:
+        for node in self.optical_nodes:
             if node.q is not None:
                 self.__trace(node)
 

@@ -13,5 +13,5 @@ model.add(Cavity('fpc', model.itm.nodes.n2o, model.itm.nodes.n2i))
 model.lsr.nodes.n1o.q = BeamParam(q=(-1.0 + 0.8j))
 model.beam_trace()
 
-for node in model.network:
+for node in model.optical_nodes:
     print("{}.q = {}".format(node, node.q))

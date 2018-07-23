@@ -21,7 +21,6 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Surface.phi
     Surface.R
     Surface.Rc
     Surface.T
@@ -33,6 +32,7 @@ Properties
     :toctree: generated/
 
     Beamsplitter.alpha
+    Beamsplitter.phi
 
 Methods
 =======

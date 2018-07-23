@@ -73,6 +73,13 @@ class Beamsplitter(Surface):
 
     @property
     def phi(self):
+        r"""The microscopic tuning of the beam splitter (in degrees).
+
+        Also stores :math:`\exp{(2\phi i \cos{\alpha})}` for convenience.
+
+        :getter: Returns the beam splitter tuning.
+        :setter: Sets the beam splitter tuning.
+        """
         return self._phi
 
     @phi.setter
@@ -179,7 +186,7 @@ class Beamsplitter(Surface):
             (from_node.port == 3 and to_node.port == 4) or
             (from_node.port == 4 and to_node.port == 3)): # reflection
             nr = nr1
-            if from_node.port == 3 or from_node.port == 4:
+            if from_node.port == 3 or from_node.port == 4 and Rc > 0.0:
                 Rc = -Rc
                 alpha = -alpha2
             else: alpha = alpha1

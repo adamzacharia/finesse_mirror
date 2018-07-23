@@ -65,6 +65,7 @@ Properties
     Cavity.mode_separation
     Cavity.pole
     Cavity.power
+    Cavity.resolution
     Cavity.round_trip_gouy
     Cavity.round_trip_length
 
