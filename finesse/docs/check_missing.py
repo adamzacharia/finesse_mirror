@@ -35,17 +35,18 @@ def classes_methods_in(file):
                 # only grab methods within one level of indentation (class methods)
                 if stripped.startswith("def") and len(cline) - len(stripped) == 4:
                     meth_name = (stripped.split(' ')[1]).split('(')[0]
+                    is_property = classes_splitlines[j-1].lstrip().startswith("@property")
                     # grab only public methods - don't add __init__ if class is abstract
                     if (not meth_name.startswith('_') or
                             (meth_name == "__init__" and not tup[2])):
                         # does the method have docstrings
                         if (classes_splitlines[j+1].lstrip().startswith("\"\"\"") or
                                 classes_splitlines[j+1].lstrip().startswith("r\"\"\"")):
-                            classes_w_methods[tup[1]].add((meth_name, True))
+                            classes_w_methods[tup[1]].add((meth_name, True, is_property))
                         else:
                             # protect against class properties being added twice
-                            if not (meth_name, True) in classes_w_methods[tup[1]]:
-                                classes_w_methods[tup[1]].add((meth_name, False))
+                            if not (meth_name, True, True) in classes_w_methods[tup[1]]:
+                                classes_w_methods[tup[1]].add((meth_name, False, is_property))
     return classes_w_methods
 
 def check_doc_file(file, cmap):
@@ -58,26 +59,27 @@ def check_doc_file(file, cmap):
             for tup in class_methods:
                 method = tup[0]
                 has_docstrings = tup[1]
+                pre = "Property" if tup[2] else "Method"
                 if not class_name + "." + method in all_docfile:
                     if not has_docstrings:
                         print(
                             "\x1b[0;31;40m" +
-                            "{}.{} not documented in file: {}"
-                            .format(class_name, method, file) +
+                            "{} {}.{} not documented in file: {}"
+                            .format(pre, class_name, method, file) +
                             "\x1b[0m"
                         )
                     else:
                         print(
-                            "{}.{} not documented in file: {}"
-                            .format(class_name, method, file)
+                            "{} {}.{} not documented in file: {}"
+                            .format(pre, class_name, method, file)
                         )
                     all_documented = False
                 else:
                     if not has_docstrings:
                         print(
                             "\x1b[0;33;40m" +
-                            "{}.{} included in documentation but has no docstrings"
-                            .format(class_name, method) +
+                            "{} {}.{} included in documentation but has no docstrings"
+                            .format(pre, class_name, method) +
                             "\x1b[0m"
                         )
                         all_documented = False
