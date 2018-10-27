@@ -4,7 +4,6 @@ Dielectric interface type components representing physical mirrors.
 
 from .general import Surface
 import numpy as np
-import sympy as sy
 
 class Mirror(Surface):
     """
