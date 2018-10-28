@@ -104,8 +104,8 @@ class KatParser(metaclass=abc.ABCMeta):
         raise KatParserError("illegal character '{char}'".format(char=t.value[0]),
                              self.lexer.lineno, pos)
 
-    # Detect new lines (all states).
-    def t_ANY_newline(self, t):
+    # Detect new lines (initial state).
+    def t_INITIAL_newline(self, t):
         r'\n+'
         self.lexer.lineno += len(t.value)
         self._previous_newline_position = t.lexer.lexpos
@@ -113,8 +113,16 @@ class KatParser(metaclass=abc.ABCMeta):
         t.type = "NEWLINE"
         return t
 
-    # Detect end of file (all states).
-    def t_ANY_eof(self, t):
+    # Detect new lines (component state).
+    # This is identical to t_INITIAL_newline, except it also pops out of the component state.
+    def t_component_newline(self, t):
+        r'\n+'
+        # Pop out of component state.
+        t.lexer.pop_state()
+        return self.t_INITIAL_newline(t)
+
+    # Detect end of file (initial state).
+    def t_INITIAL_eof(self, t):
         if self._eof:
             # EOF token already thrown, so finish.
             return None
@@ -125,12 +133,19 @@ class KatParser(metaclass=abc.ABCMeta):
         t.type = "EOF"
         return t
 
+    # Detect end of file (component state).
+    # This is identical to t_INITIAL_eof, except it also pops out of the component state.
+    def t_component_eof(self, t):
+        # Pop out of component state.
+        t.lexer.pop_state()
+        return self.t_INITIAL_eof(t)
+
     # Component types (initial state).
-    def t_STRING(self, t):
+    def t_INITIAL_STRING(self, t):
         r'[a-zA-Z_][a-zA-Z0-9_]*'
         t.type = self.reserved.get(t.value.lower())
         # Begin component parameter parsing state.
-        t.lexer.begin("component")
+        t.lexer.push_state("component")
         return t
 
     # Component strings, i.e. any word that doesn't begin with a number (component state).

@@ -135,3 +135,36 @@ class PhotoDetectorTestCase(KatParserTestCase):
                               "f4": "400", "phase4": "45",
                               "f5": "500", "phase5": "22.5",
                               "node": "n1"})
+
+
+class MultilineTestCase(KatParserTestCase):
+    def test_multiline(self):
+        self.reset()
+        self.parser.parse("""
+            l l1 1 0 0 n1
+            s s1 1 n1 n2
+            m m1 1 0 0 n2 n3
+        """)
+        self.assertDictEqual(self.parser.lasers[0],
+                             {"name": "l1", "P": "1", "f": "0", "phase": "0", "node": "n1"})
+        self.assertDictEqual(self.parser.spaces[0],
+                             {"name": "s1", "L": "1", "n": None, "node1": "n1", "node2": "n2"})
+        self.assertDictEqual(self.parser.mirrors[0],
+                             {"name": "m1", "R": "1", "T": "0",
+                              "phi": "0", "node1": "n2", "node2": "n3"})
+
+    def test_multiline_split(self):
+        """Test with two calls to parser"""
+        self.reset()
+        self.parser.parse("""
+            l l1 1 0 0 n1
+            s s1 1 n1 n2
+        """)
+        self.parser.parse("m m1 1 0 0 n2 n3")
+        self.assertDictEqual(self.parser.lasers[0],
+                             {"name": "l1", "P": "1", "f": "0", "phase": "0", "node": "n1"})
+        self.assertDictEqual(self.parser.spaces[0],
+                             {"name": "s1", "L": "1", "n": None, "node1": "n1", "node2": "n2"})
+        self.assertDictEqual(self.parser.mirrors[0],
+                             {"name": "m1", "R": "1", "T": "0",
+                              "phi": "0", "node1": "n2", "node2": "n3"})
