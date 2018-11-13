@@ -88,38 +88,38 @@ def check_doc_file(file, cmap):
                         all_documented = False
     return all_documented
 
-def check():
-    def __do(src_file, doc_file):
-        cm = classes_methods_in(src_file)
-        if not check_doc_file(doc_file, cm): print('\n')
+def check_single(src_file, doc_file):
+    cm = classes_methods_in(src_file)
+    if not check_doc_file(doc_file, cm): print('\n')
 
-    for file in os.listdir(finesse.__file__.replace("__init__.py", '')):
-        if file.endswith(".py") and file != "__init__.py":
-            __do(
-                os.path.abspath(finesse.__file__.replace("__init__.py", file)),
-                os.path.abspath("source/api/finesse." + file.split('.')[0] + ".rst")
+def recurse_check(file, pre_path=""):
+    if file.endswith(".py") and file != "__init__.py":
+        check_single(
+            os.path.abspath(finesse.__file__.replace("__init__.py", pre_path + file)),
+            os.path.abspath(
+                "source/api{0}finesse.{1}{2}.rst".format(
+                    '/' + pre_path if pre_path else '/',
+                    pre_path.split('/')[0] + '.' if pre_path else '',
+                    file.split('.')[0]
+                )
             )
-        elif not '.' in file and file != "SuiteSparse" and file != "__pycache__": # sub-module
-            for sub_file in os.listdir(finesse.__file__.replace("__init__.py", file+'/')):
-                if sub_file.endswith(".py") and sub_file != "__init__.py":
-                    __do(
-                        os.path.abspath(
-                            finesse.__file__.replace("__init__.py", file + '/' + sub_file)
-                        ),
-                        os.path.abspath(
-                            "source/api/{0}/finesse.{0}.{1}.rst".format(
-                                file, sub_file.split('.')[0]
-                            )
-                        )
-                    )
+        )
+    elif not '.' in file and not file.startswith('_') and file != "SuiteSparse":
+        for sub_file in os.listdir(finesse.__file__.replace("__init__.py", file + '/')):
+            recurse_check(sub_file, pre_path + file + '/')
+
+def check_all():
+    for file in os.listdir(finesse.__file__.replace("__init__.py", '')):
+        recurse_check(file)
 
 print("Key")
 print("---")
+print("\tLines highlighted \x1b[0;30;41min this style\x1b[0m indicate a non-existent documentation file.")
 print("\tClass-methods highlighted in \x1b[0;31;40mred\x1b[0m do not have docstrings and are "
       "not included in their associated documentation file.")
-print("\tClass-methods highlighted in \x1b[0;33;40myellow\x1b[0m do not have dosctrings but are "
+print("\tClass-methods highlighted in \x1b[0;33;40myellow\x1b[0m do not have docstrings but are "
       "included in the documentation.")
 print("\tClass-methods highlighted in white have docstrings but are not "
       "included in their associated documentation file.\n")
 print("-------------------------------------------------\n")
-check()
+check_all()
