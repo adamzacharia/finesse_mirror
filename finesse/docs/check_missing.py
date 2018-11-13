@@ -51,6 +51,9 @@ def classes_methods_in(file):
 
 def check_doc_file(file, cmap):
     all_documented = True
+    if not os.path.isfile(file):
+        print("\x1b[0;30;41mNo documentation file: {} present\x1b[0m".format(file))
+        return False
     with open(file) as f:
         # if documentation files get too long then replace with looping
         # over the lines in the file instead
@@ -112,10 +115,10 @@ def check():
 
 print("Key")
 print("---")
-print("\tClass-methods highlighted in red do not have docstrings and are "
-      "not included in their associated documentation file.\n")
-print("\tClass-methods highlighted in yellow do not have dosctrings but are "
-      "included in the documentation.\n")
+print("\tClass-methods highlighted in \x1b[0;31;40mred\x1b[0m do not have docstrings and are "
+      "not included in their associated documentation file.")
+print("\tClass-methods highlighted in \x1b[0;33;40myellow\x1b[0m do not have dosctrings but are "
+      "included in the documentation.")
 print("\tClass-methods highlighted in white have docstrings but are not "
       "included in their associated documentation file.\n")
 print("-------------------------------------------------\n")
