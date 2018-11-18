@@ -14,7 +14,7 @@ from collections import Iterable
 from collections import OrderedDict
 
 from .beamtrace import BeamTrace
-from .components import Connector, Space, FrequencyGenerator, Cavity
+from .components import Port, Connector, Space, FrequencyGenerator, Cavity
 from .components.node import QSetMode, NodeType
 from .detectors import Detector
 from .element import ModelElement
@@ -262,6 +262,7 @@ class Model(object):
     @fsig.setter
     def fsig(self, value): self.__fsig = value
 
+
     def remove(self, obj):
         """Removes an object from the model.
 
@@ -276,20 +277,25 @@ class Model(object):
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
-        if isinstance(obj, ModelElement):
-            if self.is_built:
-                raise Exception("Matrix has been built")
+        
+        raise NotImplemented()
+        """
+        This isn't working properly yet, it just removes objects from a dictionary
+        not all the graph, informing any connected components it has been removed, etc.
+        """
+        # if isinstance(obj, ModelElement):
+        #     if self.is_built:
+        #         raise Exception("Matrix has been built")
+        #
+        #     if obj.name in self.__components:
+        #         del (self.__components[obj])
+        #     elif obj.name in self.detectors:
+        #         del (self.__detectors[obj])
+        #     elif obj.name in self.__cavities:
+        #         del (self.__cavities[obj])
+        #     else:
+        #         raise Exception("Element with name {} not in this model".format(obj.name))
 
-            if obj.name in self.__components:
-                del (self.__components[obj])
-            elif obj.name in self.detectors:
-                del (self.__detectors[obj])
-            elif obj.name in self.__cavities:
-                del (self.__cavities[obj])
-            else:
-                raise Exception(
-                    "Element with name {} not in this model".format(obj.name)
-                )
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -311,142 +317,97 @@ class Model(object):
             been added to the model or `obj` is not of a valid type.
         """
         if isinstance(obj, Iterable):
-            for o in obj:
-                self.add(o)
+            for o in obj: self.add(o)
             return
+            
         if self.is_built:
             raise Exception("Matrix has been built")
-        if obj._model == self:
-            raise Exception(
-                "Element {} already thinks it is attached to this model".format(
-                    obj.name
-                )
-            )
+            
+        if obj._model is not None:
+            raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
+            
         if isinstance(obj, Space):
-            # Tell component to associate itself with this model
-            if obj._model is None:
-                obj._set_model(self)
-            else:
-                obj._reset_model(self)
-
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-                self.__add_connection(_, From, To, obj)
+                self.__add_connection_to_graph(_, From, To, obj)
 
+            obj._set_model(self)                
             self.__spaces._unfreeze()
-
+            
             if hasattr(self.__spaces, obj.name):
                 raise Exception("Space name {} already added".format(obj.name))
-
+                
             setattr(self.__spaces, obj.name, obj)
-
             # TODO: we could add setattr(self, obj.name, obj)
             # here too so that user can access a space instance
             # via the name they gave it in Model.connect
-
             self.__spaces._freeze()
 
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
-                raise Exception(
-                    "Element with name {} already added to this model".format(
-                        obj.name
-                    )
-                )
+                raise Exception( "Element with name {} already added to this model".format( obj.name ))
+                
             self.__detectors[obj] = len(self.__detectors)
-
-            # Tell component to associate itself with this model
-            if obj._model is None:
-                obj._set_model(self)
-            else:
-                obj._reset_model(self)
-
+            obj._set_model(self)
             self._unfreeze()
-
+            
             if hasattr(self, obj.name):
-                raise Exception(
-                    "Not a valid component name. An attribute called {} already exists for the Model".format(
-                        obj.name
-                    )
-                )
+                raise Exception("Not a valid component name. An attribute"
+                                "called {} already exists for the Model".format( obj.name ))
 
             setattr(self, obj.name, obj)
-
             self._freeze()
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
-                raise Exception(
-                    "Cavity with name {} already added to this model".format(
-                        obj.name
-                    )
-                )
+                raise Exception("Cavity with name {} already added to this model".format(obj.name))
 
             self.__cavities[obj] = len(self.__cavities)
-            if obj._model is None:
-                obj._set_model(self)
-            else:
-                obj._reset_model(self)
+            obj._set_model(self)                
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
             obj.update()
-
             self._unfreeze()
+            
             if hasattr(self, obj.name):
-                raise Exception(
-                    "Not a valid cavity name. An attribute called {} already exists for the Model".format(
-                        obj.name
-                    )
-                )
+                raise Exception("Not a valid cavity name. An attribute"
+                                "called {} already exists for the Model".format(obj.name))
+                
             setattr(self, obj.name, obj)
             self._freeze()
 
         elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
-                raise Exception(
-                    "Element with name {} already added to this model".format(
-                        obj.name
-                    )
-                )
+                raise Exception("Element with name {} already added to this model".format(obj.name))
 
-            for _ in obj._registered_nodes.values():
-                self.__add_node(_, obj)
+            for _ in obj.nodes():
+                self.__add_node_to_graph(_, obj)
 
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-
-                self.__add_connection(_, From, To, obj)
+                self.__add_connection_to_graph(_, From, To, obj)
 
             self.__components[obj] = len(self.__components)
 
-            # Tell component to associate itself with this model
-            if obj._model is None:
-                obj._set_model(self)
-            else:
-                obj._reset_model(self)
-
-            if hasattr(obj, "_on_add"):
-                obj._on_add(self)
-
+            obj._set_model(self)
+            
+            if hasattr(obj, "_on_add"): obj._on_add(self)
+            
             self._unfreeze()
-
+            
             if hasattr(self, obj.name):
-                raise Exception(
-                    "Not a valid component name. An attribute called {} already exists for the Model".format(
-                        obj.name
-                    )
-                )
+                raise Exception("Not a valid component name. An attribute"
+                                "called {} already exists for the Model".format(obj.name))
 
             setattr(self, obj.name, obj)
-
             self._freeze()
-
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
-    def __add_node(self, node, owner):
+
+    def __add_node_to_graph(self, node, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
@@ -464,7 +425,8 @@ class Model(object):
         else:
             raise Exception("Node {} already added".format(node))
 
-    def __add_connection(self, name, From, To, owner):
+
+    def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
@@ -473,6 +435,7 @@ class Model(object):
                 raise Exception("Node {} hasn't been added".format(_))
 
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
+
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
@@ -534,6 +497,7 @@ class Model(object):
 
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
+
 
     def update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as
@@ -725,7 +689,8 @@ class Model(object):
         else:
             return connectors[1:]
 
-    def connect(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+
+    def connect(self, A, B, name=None, L=0, nr=1):
         """
         Connects two elements via their nodes using the specified ports. This
         method adds a ``finesse.components.Space`` instance with the specified
@@ -767,21 +732,39 @@ class Model(object):
             component(s).
         """
         if self.is_built:
-            raise Exception("Matrix has already been built, you must finish the simulation before altering its layout.")
+            raise Exception("Matrix has already been built, you must finish"
+                            "the simulation before altering its layout.")
+        ports = [None, None]
+        
+        # Aim here is to try and be smart and accept some more user friendly
+        # inputs rather than always specifying the port name.
+        for i, obj in enumerate([A, B]):
+            if isinstance(obj, Port): # User gave us a port so just use that
+                ports[i] = obj
+            elif isinstance(obj, ModelElement):
+                Np = len(A.ports)
+                if Np == 1:
+                    ports[i] = obj.ports[0]
+                elif Np > 1:
+                    for p in obj.ports:
+                        if not p.is_connected:
+                            ports[i] = p
+                            break
+                            
+                    if ports[i] is None:
+                        raise Exception("No unconnected ports left at {}".format(obj.name))
+                else:
+                    raise Exception("Model element {} has no ports".format(obj.name))
+            else:
+                raise Exception("Don't know how to handle object of type {}".format(obj.__class__))
 
-        for comp, port in [(compA, portA), (compB, portB)]:
-            if comp not in self.__components:
-                raise Exception("{} is not in this model".format(comp))
-
-            if comp.is_connected(port):
-                raise Exception("Port {} is already connected at {}".format(port, comp))
-
-            if port not in comp.ports:
-                raise Exception("Port {} is not a valid option at component {} (Available: {})".format(port, comp, comp.ports))
-
-        s = Space(compA, portA, compB, portB, name=name, L=L, nr=nr)
+        assert(ports[0]._model == ports[1]._model)  
+        assert(ports[0].type   == ports[1].type)
+        
+        s = Space(*ports, name=name, L=L, nr=nr)
 
         self.add(s)
+
 
     def plot_graph(self):
         """Plots the configuration with nodes positioned using the
@@ -791,6 +774,7 @@ class Model(object):
         pos = nx.spring_layout(self.network, weight="length")
         nx.draw(self.network, pos)
         plt.show()
+
 
     def build(self):
         """

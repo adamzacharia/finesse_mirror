@@ -243,7 +243,9 @@ class Simulation(object):
         s_f_idx = 0
 
         for i, n in enumerate(self.nodes):
+            # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
+                #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
@@ -251,7 +253,9 @@ class Simulation(object):
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
+                
             elif n.type is NodeType.MECHANICAL:
+                #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
                 self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
@@ -261,7 +265,7 @@ class Simulation(object):
                 raise Exception("Not handled")
 
         _done = {}
-
+        print(self.__frequencies)
         # Store all the edges we'll need to loop over and call fill on
         self.__edges = []
         # use set for unique edges

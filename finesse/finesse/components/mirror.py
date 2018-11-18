@@ -37,22 +37,39 @@ class Mirror(Surface):
         super().__init__(name, R, T, phi, Rc)
 
         # Here we register that fact this component will
-        # want to have some nodes as well as
+        # want to have some ports and nodes as well as
         # the couplings between them
-
+        self._register_port('n1', 'optical') # front
+        self._register_port('n2', 'optical') # back
+        
         # input and output optical fields at port 1 (Front face)
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
+        self._register_opt_node("a1i", self.n1, "input")
+        self._register_opt_node("a1o", self.n1, "output")
         # input and output optical fields at port 2 (Back face)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
+        self._register_opt_node("a2i", self.n2, "input")
+        self._register_opt_node("a2o", self.n2, "output")
+        
+        # Optic to optic couplings
+        self._register_node_coupling("a1i->a1o", self.n1.i, self.n1.o)
+        self._register_node_coupling("a2i->a2o", self.n2.i, self.n2.o)
+        self._register_node_coupling("a1i->a2o", self.n1.i, self.n2.o)
+        self._register_node_coupling("a2i->a1o", self.n2.i, self.n1.o)
 
-        self._register_mech_node("z")
-
-        self._register_node_coupling("a11", 1, 1)
-        self._register_node_coupling("a22", 2, 2)
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        # Mirror motion couplings   
+        self._register_port('mech', 'mechanical') # axial motion
+        self._register_mech_node("z", self.ports.motions)
+        # At some future point...
+        #self._register_mech_node("yaw", self.ports.motion)
+        #self._register_mech_node("pitch", self.ports.motion)
+        
+        # Optic to motion couplings
+        self._register_node_coupling("a1i->z", self.n1.i, self.mech.z)
+        self._register_node_coupling("a2i->z", self.n2.i, self.mech.z)
+        self._register_node_coupling("a1o->z", self.n1.o, self.mech.z)
+        self._register_node_coupling("a2o->z", self.n2.o, self.mech.z)
+        # motion to optic coupling: phase coupling on reflection
+        self._register_node_coupling("z->a1o", self.mech.z, self.n1.o)
+        self._register_node_coupling("z->a2o", self.mech.z, self.n2.o)
 
     @property
     def phi(self):
@@ -165,3 +182,5 @@ class Mirror(Surface):
             np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
             np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
             np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
+            
+            np.multiply(self._it, self.K21, out=sim[(self, 'z', freq, freq)][:])

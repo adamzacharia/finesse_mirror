@@ -21,4 +21,6 @@ with carrier, signal:
     # Then solve the audio sidebands
     signal.run(carrier)
     
+print(carrier.out)
 print(len(signal.out))
+print(signal.out)

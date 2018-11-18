@@ -4,7 +4,7 @@ Space-type objects representing physical distances between components.
 
 import numpy as np
 
-from finesse.components import Connector
+from finesse.components import Connector, NodeType
 from finesse.CMatrix import SubMatrixView
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
@@ -15,7 +15,7 @@ class Space(Connector):
     interferometer configuration, with a given length and index
     of refraction.
     """
-    def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+    def __init__(self, portA, portB, name=None, L=0, nr=1):
         """
         Constructs a new instance of `Space` with the specified properties.
 
@@ -27,17 +27,11 @@ class Space(Connector):
 
         Parameters
         ----------
-        compA : :class:`.Connector`
-            First component to connect (source).
+        portA : :class:`finesse.components.Port`
+            Port to connect 
 
-        portA : int
-            Index of `compA` port to connect from.
-
-        compB : :class:`.Connector`
-            Second component to connect (target).
-
-        portB : int
-            Index of `compB` port to connect to.
+        portB : :class:`finesse.components.Port`
+            Port to connect
 
         name : str
             Name of newly created :class:`.Space` instance.
@@ -49,32 +43,39 @@ class Space(Connector):
             Index of refraction of newly created :class:`.Space` instance,
             default is unity.
         """
+        if portA.type != NodeType.OPTICAL:
+            raise Exception("PortA argument is not an optical port")
+        if portB.type != NodeType.OPTICAL:
+            raise Exception("PortB argument is not an optical port")
+        
+        compA = portA.component.name
+        compB = portB.component.name
+        
         if name is None:
-            name = "s_{}_{}".format(compA.name, compB.name)
+            name = "{}_{}__{}_{}".format(compA, portA.name, compB, portB.name)
 
         super().__init__(name)
-
-        portA = int(portA)
-        portB = int(portB)
 
         self.nr = nr
         self.L  = L
 
-        FromA = "n{}o".format(portA)
-        FromB = "n{}o".format(portB)
-        ToA   = "n{}i".format(portA)
-        ToB   = "n{}i".format(portB)
+        FromA = portA.o
+        FromB = portB.o
+        ToA   = portA.i
+        ToB   = portB.i
+        
+        self._add_port('n1', NodeType.OPTICAL)
+        self._add_port('n2', NodeType.OPTICAL)
+        # From the Space's perspective the input and output
+        # nodes are swapped around for it's ports
+        self.n1._add_node('i', None, portA.o)
+        self.n1._add_node('o', None, portA.i)
+        self.n2._add_node('i', None, portB.o)
+        self.n2._add_node('o', None, portB.i)
+        
+        self._register_node_coupling("n1->n2", self.n1.i, self.n2.o)
+        self._register_node_coupling("n2->n1", self.n2.i, self.n1.o)
 
-        # This differs to how a component works.
-        # A space doesn't own the Node, it just creates a reference to a node
-        # already created by a component
-        self._register_opt_node_out(1, compA.node(ToA))
-        self._register_opt_node_in (1, compA.node(FromA))
-        self._register_opt_node_out(2, compB.node(ToB))
-        self._register_opt_node_in (2, compB.node(FromB))
-
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
 
     @property
     def L(self):

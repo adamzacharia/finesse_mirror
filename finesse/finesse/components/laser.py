@@ -5,6 +5,7 @@ Laser-type optical components for producing beams.
 import numpy as np
 
 from .general import Connector, FrequencyGenerator
+from .node import NodeType, NodeDirection
 
 class Laser(Connector, FrequencyGenerator):
     """
@@ -33,10 +34,11 @@ class Laser(Connector, FrequencyGenerator):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
-        self._register_opt_node_in(1)
-        self._register_opt_node_out(1)
-
-        self._register_frequency(name + "_carrier", f)
+        self._add_port('n1', NodeType.OPTICAL)
+        self.n1._add_node("i",  NodeDirection.INPUT)
+        self.n1._add_node("o",  NodeDirection.OUTPUT)
+        
+        self._register_frequency(self.name + "_carrier", f)
 
         self.__P = P
         self.__phase = phase
