@@ -25,7 +25,7 @@ class Cavity(ModelElement):
     as setting all the node :class:`.BeamParam` instances along the
     path.
     """
-    def __init__(self, name, source_node, target_node):
+    def __init__(self, name, source_node, target_node, via_node=None):
         """
         Constructs a new `Cavity` instance around the specified
         nodes.
@@ -49,6 +49,7 @@ class Cavity(ModelElement):
                             "in a Cavity instance.")
         self.__source = source_node
         self.__target = target_node
+        self.__via = via_node
         self.__source_comp = source_node.component
         self.__path = None
         self.__full_path = None
@@ -596,9 +597,9 @@ class Cavity(ModelElement):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters."""
         if self.__path is None:
-            self.__path = self._model.path(self.source, self.target)
+            self.__path = self._model.path(self.source, self.target, self.__via)
         if self.__full_path is None:
-            self.__full_path = self._model.full_path(self.source, self.target)
+            self.__full_path = self._model.full_path(self.source, self.target, self.__via)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD() # set all node q-values within path

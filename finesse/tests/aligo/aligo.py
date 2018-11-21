@@ -1,5 +1,5 @@
 import numpy as np
-from finesse.components import Beamsplitter, Laser, Lens, Mirror, Modulator
+from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror, Modulator
 from finesse.gaussian import BeamParam
 from finesse.model import Model
 
@@ -14,8 +14,6 @@ def define_components():
 
     mod1 = Modulator("mod1", f1, 0.18, mod_type="pm")
     mod2 = Modulator("mod2", f2, 0.18, mod_type="pm")
-
-    # TODO: add modulators
 
     # IMC block
     MC1 = Beamsplitter("MC1", T=6e-3, L=0.0, alpha=44.59)
@@ -138,20 +136,37 @@ def setup_spaces(model):
     model.connect(model.OMC_CM1, 2, model.OMC_CM2, 1, name="lCM1_CM2", L=0.2815)
     model.connect(model.OMC_CM2, 2, model.OMC_IC, 4, name="lCM2_IC", L=0.2842)
 
-ifo = Model()
-ifo.homs.append("00")
-ifo.add(define_components())
-setup_spaces(ifo)
+def add_cavities(model):
+    # TODO: debugging -- only cavIMC and cavOMC give eigenmodes, all other
+    #       cavities here yield None. In case of XARM (and probably the others
+    #       too), the upper/lower variables in Cavity._update_eigenmode both
+    #       have Im() = 0 -- something going wrong with computations here, or
+    #       maybe have a typo or something in configuration parameters
+    #model.add(Cavity("cavIMC", model.MC1.nodes.n3o, model.MC1.nodes.n4i))
+    model.add(Cavity("cavXARM", model.ITMX.nodes.n2o, model.ITMX.nodes.n2i))
+    #model.add(Cavity("cavYARM", model.ITMY.nodes.n2o, model.ITMY.nodes.n2i))
+    #model.add(Cavity("cavSRX", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMX.nodes.n1i))
+    #model.add(Cavity("cavSRY", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMY.nodes.n1i))
+    #model.add(Cavity("cavPRX", model.PRM.nodes.n2o, model.PRM.nodes.n2i, model.ITMX.nodes.n1i))
+    #model.add(Cavity("cavPRY", model.PRM.nodes.n2o, model.PRM.nodes.n2i, model.ITMY.nodes.n1i))
+    #model.add(Cavity("cavOMC", model.OMC_IC.nodes.n3o, model.OMC_IC.nodes.n4i))
 
-#path = ifo.full_path(ifo.L0.nodes.n1o, ifo.SRMAR.nodes.n2o)
-#for _ in path: print(_)
+def make_aligo():
+    ifo = Model()
+    ifo.homs.append("00")
+    ifo.add(define_components())
+    setup_spaces(ifo)
+    add_cavities(ifo)
+    return ifo
 
-trace_ETMY_PRM = ifo.beam_trace_path(
-    q_in=BeamParam(w0=50e-3, z=-1900),
-    from_node=ifo.BS.nodes.n1o,
-    to_node=ifo.PRM.nodes.n2i
-)[0]
+aligo_ifo = make_aligo()
+
+# TODO: want to trace eigenmode of YARM down to PRM, uncomment following
+#       once eigenmode computation problems above are sorted out
+#trace_ETMY_PRM = aligo_ifo.beam_trace_path(
+#    q_in=aligo_ifo.cavYARM.eigenmode,
+#    from_node=aligo_ifo.ITMY.nodes.n1o,
+#    to_node=aligo_ifo.PRM.nodes.n2i
+#)[0]
+#trace_ETMY_PRM.print()
 #trace_ETMY_PRM.plot(show=True)
-for key, value in trace_ETMY_PRM.data.items():
-    print(key)
-    print(value)

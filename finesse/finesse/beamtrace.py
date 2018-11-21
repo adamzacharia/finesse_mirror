@@ -3,8 +3,10 @@ Tools for tracing Gaussian beams through a Finesse :class:`.Model`
 instance.
 """
 
+from copy import deepcopy
 from collections import OrderedDict
 import numpy as np
+from .components import Connector, Node
 from .utilities import SI, SI_VALUE, SI_LABEL
 
 class BeamTrace(object):
@@ -18,10 +20,24 @@ class BeamTrace(object):
         .. note::
             Construction of a `BeamTrace` instance happens in :meth:`.Model.beam_trace_path`
             where this object is also modified with the trace performed. Initialisation of
-            `BeamTrace` objects should not typically be called directly.
+            `BeamTrace` objects should not typically happen directly.
         """
         self.data = OrderedDict()
         self.Mabcd = np.matrix([])
+
+    def print(self):
+        # TODO: improve implementation, use tabulate module to print a nice table
+        #       showing qs, gouys (and more, e.g. beam sizes) for each node/comp
+        data = deepcopy(self.data)
+        data.pop("nodes")
+        data.pop("components")
+
+        print("Trace results")
+        print("-------------")
+        for key, value in data.items():
+            print(key)
+            for k, v in value.items():
+                print("\t{} : {}".format(k, v))
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
