@@ -10,7 +10,7 @@ class Mirror(Surface):
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0, Rc=np.inf):
+    def __init__(self, name, **kwargs):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -33,11 +33,29 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `(Rcx, Rcy)`.
         """
-        super().__init__(name, R, T, phi, Rc)
+        # TODO: move argument handling for Beamsplitter and Mirror
+        #       to Surface.__init__
+        R = 0.5
+        T = 0.5
+        phi = 0.0
+        Rc = np.inf
 
-        # Here we register that fact this component will
-        # want to have some nodes as well as
-        # the couplings between them
+        # handling reflectivity / transmissivity / loss args
+        if 'R' in kwargs and 'T' in kwargs:
+            R = kwargs['R']
+            T = kwargs['T']
+        elif 'R' in kwargs and 'L' in kwargs:
+            R = kwargs['R']
+            T = 1.0 - kwargs['L'] - R
+        elif 'T' in kwargs and 'L' in kwargs:
+            T = kwargs['T']
+            R = 1.0 - kwargs['L'] - T
+
+        # handling other args
+        if "phi" in kwargs: phi = kwargs["phi"]
+        if "rc" in kwargs: Rc = kwargs["rc"]
+
+        super().__init__(name, R, T, phi, Rc)
 
         # input and output optical fields at port 1 (Front face)
         self._register_opt_node_in (1)
