@@ -97,6 +97,13 @@ class PhotoDetectorTestCase(KatParserTestCase):
                              {"name": "pd1",
                               "f1": "100", "phase1": "0",
                               "node": "n1"})
+        # With 1 demodulation and no phase.
+        self.reset()
+        self.parser.parse("pd1 pd1 100 n1")
+        self.assertDictEqual(self.parser.photo_detectors[0],
+                             {"name": "pd1",
+                              "f1": "100",
+                              "node": "n1"})
         # With 2 demodulations.
         self.reset()
         self.parser.parse("pd2 pd1 100 0 200 180 n1")
@@ -104,6 +111,14 @@ class PhotoDetectorTestCase(KatParserTestCase):
                              {"name": "pd1",
                               "f1": "100", "phase1": "0",
                               "f2": "200", "phase2": "180",
+                              "node": "n1"})
+        # With 2 demodulations and no phase.
+        self.reset()
+        self.parser.parse("pd2 pd1 100 0 200 n1")
+        self.assertDictEqual(self.parser.photo_detectors[0],
+                             {"name": "pd1",
+                              "f1": "100", "phase1": "0",
+                              "f2": "200",
                               "node": "n1"})
         # With 3 demodulations.
         self.reset()
@@ -113,6 +128,15 @@ class PhotoDetectorTestCase(KatParserTestCase):
                               "f1": "100", "phase1": "0",
                               "f2": "200", "phase2": "180",
                               "f3": "300", "phase3": "90",
+                              "node": "n1"})
+        # With 3 demodulations and no phase.
+        self.reset()
+        self.parser.parse("pd3 pd1 100 0 200 180 300 n1")
+        self.assertDictEqual(self.parser.photo_detectors[0],
+                             {"name": "pd1",
+                              "f1": "100", "phase1": "0",
+                              "f2": "200", "phase2": "180",
+                              "f3": "300",
                               "node": "n1"})
         # With 4 demodulations.
         self.reset()
@@ -124,6 +148,16 @@ class PhotoDetectorTestCase(KatParserTestCase):
                               "f3": "300", "phase3": "90",
                               "f4": "400", "phase4": "45",
                               "node": "n1"})
+        # With 4 demodulations and no phase.
+        self.reset()
+        self.parser.parse("pd4 pd1 100 0 200 180 300 90 400 n1")
+        self.assertDictEqual(self.parser.photo_detectors[0],
+                             {"name": "pd1",
+                              "f1": "100", "phase1": "0",
+                              "f2": "200", "phase2": "180",
+                              "f3": "300", "phase3": "90",
+                              "f4": "400",
+                              "node": "n1"})
         # With 5 demodulations.
         self.reset()
         self.parser.parse("pd5 pd1 100 0 200 180 300 90 400 45 500 22.5 n1")
@@ -134,6 +168,17 @@ class PhotoDetectorTestCase(KatParserTestCase):
                               "f3": "300", "phase3": "90",
                               "f4": "400", "phase4": "45",
                               "f5": "500", "phase5": "22.5",
+                              "node": "n1"})
+        # With 5 demodulations and no phase.
+        self.reset()
+        self.parser.parse("pd5 pd1 100 0 200 180 300 90 400 45 500 n1")
+        self.assertDictEqual(self.parser.photo_detectors[0],
+                             {"name": "pd1",
+                              "f1": "100", "phase1": "0",
+                              "f2": "200", "phase2": "180",
+                              "f3": "300", "phase3": "90",
+                              "f4": "400", "phase4": "45",
+                              "f5": "500",
                               "node": "n1"})
 
 

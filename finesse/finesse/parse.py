@@ -4,6 +4,7 @@ Kat file parser.
 
 import abc
 import logging
+import re
 from ply import lex, yacc
 
 LOGGER = logging.getLogger(__name__)
@@ -28,13 +29,7 @@ class KatParser(metaclass=abc.ABCMeta):
         "m1": "MIRROR",
         "m2": "MIRROR",
         "ad": "AMPLITUDE_DETECTOR",
-        "pd": "PHOTO_DETECTOR_0",
-        "pd0": "PHOTO_DETECTOR_0",
-        "pd1": "PHOTO_DETECTOR_1",
-        "pd2": "PHOTO_DETECTOR_2",
-        "pd3": "PHOTO_DETECTOR_3",
-        "pd4": "PHOTO_DETECTOR_4",
-        "pd5": "PHOTO_DETECTOR_5"
+        r"pd[0-9]*": "PHOTO_DETECTOR",
     }
 
     # Top level tokens.
@@ -143,7 +138,9 @@ class KatParser(metaclass=abc.ABCMeta):
     # Component types (initial state).
     def t_INITIAL_STRING(self, t):
         r'[a-zA-Z_][a-zA-Z0-9_]*'
-        t.type = self.reserved.get(t.value.lower())
+        for k, v in self.reserved.items():
+            if re.match(k, t.value.lower()):
+                t.type = v
         # Begin component parameter parsing state.
         t.lexer.push_state("component")
         return t
@@ -189,6 +186,21 @@ class KatParser(metaclass=abc.ABCMeta):
         '''instruction_list : instruction
                             | instruction_list instruction'''
         pass
+
+    # List of one or more numbers
+    def p_number_list(self, p):
+        '''number_list : NUMBER
+                       | number_list NUMBER'''
+        try:
+            try:
+                p[0] = p[1]
+                p[0].append(p[2])
+            except AttributeError:
+                # We don't already have a list, so create one
+                p[0] = [p[1], p[2]]
+        except IndexError:
+            # There is only one number
+            p[0] = [p[1]]
 
     # Empty instruction, e.g. a blank line or the end of the file.
     def p_empty_instruction(self, p):
@@ -255,36 +267,17 @@ class KatParser(metaclass=abc.ABCMeta):
         self.amplitude_detectors.append(dict(zip(params, values)))
 
     def p_photo_detector(self, p):
-        '''instruction : PHOTO_DETECTOR_0 STRING STRING end
-                       | PHOTO_DETECTOR_1 STRING NUMBER NUMBER STRING end
-                       | PHOTO_DETECTOR_2 STRING NUMBER NUMBER NUMBER NUMBER STRING end
-                       | PHOTO_DETECTOR_3 STRING NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER STRING end
-                       | PHOTO_DETECTOR_4 STRING NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER STRING end
-                       | PHOTO_DETECTOR_5 STRING NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER NUMBER STRING end'''
+        '''instruction : PHOTO_DETECTOR STRING STRING end
+                       | PHOTO_DETECTOR STRING number_list STRING end'''
         # Parameters shared by all photodetectors.
         params = ["name", "node"]
         values = p[2:-1]
 
-        if len(values) > 2:
-            # At least 1 demodulation.
-            params.insert(1, "f1")
-            params.insert(2, "phase1")
-        if len(values) > 4:
-            # At least 2 demodulations.
-            params.insert(3, "f2")
-            params.insert(4, "phase2")
-        if len(values) > 6:
-            # At least 3 demodulations.
-            params.insert(5, "f3")
-            params.insert(6, "phase3")
-        if len(values) > 8:
-            # At least 4 demodulations.
-            params.insert(7, "f4")
-            params.insert(8, "phase4")
-        if len(values) > 10:
-            # 5 demodulations.
-            params.insert(9, "f5")
-            params.insert(10, "phase5")
+        ps = ["f{}", "phase{}"]
+        if len(values) == 3:
+            for n, val in enumerate(values[1]):
+                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+            values = [values[0], *values[1], values[2]]
 
         self.photo_detectors.append(dict(zip(params, values)))
 
