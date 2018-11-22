@@ -1,4 +1,7 @@
 import numpy as np
+import pykat
+from pykat import finesse
+import pykat.ifo.aligo as aligo
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror, Modulator
 from finesse.gaussian import BeamParam
 from finesse.model import Model
@@ -7,6 +10,8 @@ def define_components():
     Mloss = 37.5e-6
     f1 = 9099471
     f2 = 45497355
+    TLY_f = 34.5e3
+    TLX_f = 34.5e3
 
     # Laser block
     L0 = Laser("L0", 125)
@@ -42,7 +47,7 @@ def define_components():
     BSAR2 = Beamsplitter("BSAR2", R=50e-6, L=0.0, alpha=29.195)
 
     # YARM
-    ITMY_lens = Lens("ITMY_lens", f=np.inf)
+    ITMY_lens = Lens("ITMY_lens", f=TLY_f)
 
     ITMYAR = Mirror("ITMYAR", R=0.0, L=20e-6)
     ITMY = Mirror("ITMY", T=0.014, L=Mloss, rc=-1934.0)
@@ -51,7 +56,7 @@ def define_components():
     ETMYAR = Mirror("ETMYAR", R=0.0, L=500e-6)
 
     # XARM
-    ITMX_lens = Lens("ITMX_lens", f=np.inf)
+    ITMX_lens = Lens("ITMX_lens", f=TLX_f)
 
     ITMXAR = Mirror("ITMXAR", R=0.0, L=20e-6)
     ITMX = Mirror("ITMX", T=0.014, L=Mloss, rc=-1934.0)
@@ -170,3 +175,15 @@ aligo_ifo = make_aligo()
 #)[0]
 #trace_ETMY_PRM.print()
 #trace_ETMY_PRM.plot(show=True)
+
+def pykat_make_aligo():
+    base = aligo.make_kat()
+    bt = base.beamTrace(
+        base.cavYARM.trace_to_node(base.ITMY.nITMYs2)[0],
+        base.ITMY.nITMYs2,
+        base.PRM.nPRM2,
+        direction='x'
+    )
+    bt.print()
+
+pykat_make_aligo()

@@ -300,10 +300,10 @@ class Cavity(ModelElement):
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
         if self.__eigenmode_x == self.__eigenmode_y:
-            return BeamParam(q=self.__eigenmode_x)
+            return self.eigenmode_x
         return (
-            BeamParam(q=self.__eigenmode_x),
-            BeamParam(q=self.__eigenmode_y)
+            self.eigenmode_x,
+            self.eigenmode_y
         )
 
     @property
@@ -317,7 +317,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
-        return BeamParam(q=self.__eigenmode_x)
+        return None if self.__eigenmode_x is None else BeamParam(q=self.__eigenmode_x)
 
     @property
     def eigenmode_y(self):
@@ -330,7 +330,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
-        return BeamParam(q=self.__eigenmode_y)
+        return None if self.__eigenmode_y is None else BeamParam(q=self.__eigenmode_y)
 
     @property
     def resolution(self):
@@ -501,13 +501,13 @@ class Cavity(ModelElement):
         matrices_x = []
         matrices_y = []
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
-
+        print("Updating round-trip ABCD")
         for i, (from_node, to_comp) in enumerate(self.__full_path):
             if to_comp == self.__source_comp:
                 to_node = self.__full_path[0][0]
             else:
                 to_node = self.__full_path[i+1][0]
-
+            print("applying ABCD at {} from node {} to node {}".format(to_comp, from_node, to_node))
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
 
             # co-ordinate system transformation on reflection due
