@@ -43,8 +43,8 @@ class Nothing(Connector):
         self.n2._add_node("i", NodeDirection.INPUT)
         self.n2._add_node("o", NodeDirection.OUTPUT)
         # Optic to optic couplings
-        self._register_node_coupling("a1i->a2o", self.n1.i, self.n2.o)
-        self._register_node_coupling("a2i->a1o", self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
     def _fill_matrix(self, M):
         for freq in range(len(self._model.frequencies)):

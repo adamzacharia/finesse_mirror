@@ -76,13 +76,13 @@ class Mirror(Surface):
         self.mech._add_node("z")
         
         # Optic to motion couplings
-        self._register_node_coupling("a1i->z", self.n1.i, self.mech.z)
-        self._register_node_coupling("a2i->z", self.n2.i, self.mech.z)
-        self._register_node_coupling("a1o->z", self.n1.o, self.mech.z)
-        self._register_node_coupling("a2o->z", self.n2.o, self.mech.z)
+        self._register_node_coupling(self.n1.i, self.mech.z)
+        self._register_node_coupling(self.n2.i, self.mech.z)
+        self._register_node_coupling(self.n1.o, self.mech.z)
+        self._register_node_coupling(self.n2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
-        self._register_node_coupling("z->a1o", self.mech.z, self.n1.o)
-        self._register_node_coupling("z->a2o", self.mech.z, self.n2.o)
+        self._register_node_coupling(self.mech.z, self.n1.o)
+        self._register_node_coupling(self.mech.z, self.n2.o)
 
 
     @property

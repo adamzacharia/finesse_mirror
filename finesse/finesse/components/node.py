@@ -76,7 +76,18 @@ class Port(Freezable):
         self._freeze()
 
     def _add_node(self, name, direction=None, node=None):
-            
+        """
+        Adds a new node to this port. Once called the new node
+        can be access with:
+        
+            obj.port.name
+        
+        Parameters
+        ----------
+        name : str
+            Name of the new node
+        
+        """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
         
@@ -186,13 +197,21 @@ class Node(object):
         self.__name = check_name(name)
         self.__type = node_type
         self.__direction = direction
+        self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
 
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
         if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
         if self.__type == NodeType.ELECTRICAL: cls = "ElectricalNode"
         
-        return "<{} {}.{}.{}>".format(cls, self.component.name, self.port.name, self.name)
+        return "<{} {}>".format(cls, self.full_name)
+
+    @property
+    def full_name(self):
+        """
+        :getter: Returns a full name of the node: {component name}.{port name}.{node name}
+        """
+        return self.__full_name
 
     @property
     def type(self):

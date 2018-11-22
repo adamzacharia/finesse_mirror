@@ -73,8 +73,8 @@ class Space(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
         
-        self._register_node_coupling("n1->n2", self.n1.i, self.n2.o)
-        self._register_node_coupling("n2->n1", self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
 
     @property
