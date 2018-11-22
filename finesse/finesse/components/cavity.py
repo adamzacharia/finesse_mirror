@@ -25,7 +25,7 @@ class Cavity(ModelElement):
     as setting all the node :class:`.BeamParam` instances along the
     path.
     """
-    def __init__(self, name, source_node, target_node):
+    def __init__(self, name, source_node, target_node, via_node=None):
         """
         Constructs a new `Cavity` instance around the specified
         nodes.
@@ -49,6 +49,7 @@ class Cavity(ModelElement):
                             "in a Cavity instance.")
         self.__source = source_node
         self.__target = target_node
+        self.__via = via_node
         self.__source_comp = source_node.component
         self.__path = None
         self.__full_path = None
@@ -299,10 +300,10 @@ class Cavity(ModelElement):
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
         if self.__eigenmode_x == self.__eigenmode_y:
-            return BeamParam(q=self.__eigenmode_x)
+            return self.eigenmode_x
         return (
-            BeamParam(q=self.__eigenmode_x),
-            BeamParam(q=self.__eigenmode_y)
+            self.eigenmode_x,
+            self.eigenmode_y
         )
 
     @property
@@ -316,7 +317,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
-        return BeamParam(q=self.__eigenmode_x)
+        return None if self.__eigenmode_x is None else BeamParam(q=self.__eigenmode_x)
 
     @property
     def eigenmode_y(self):
@@ -329,7 +330,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
-        return BeamParam(q=self.__eigenmode_y)
+        return None if self.__eigenmode_y is None else BeamParam(q=self.__eigenmode_y)
 
     @property
     def resolution(self):
@@ -500,13 +501,13 @@ class Cavity(ModelElement):
         matrices_x = []
         matrices_y = []
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
-
+        print("Updating round-trip ABCD")
         for i, (from_node, to_comp) in enumerate(self.__full_path):
             if to_comp == self.__source_comp:
                 to_node = self.__full_path[0][0]
             else:
                 to_node = self.__full_path[i+1][0]
-
+            print("applying ABCD at {} from node {} to node {}".format(to_comp, from_node, to_node))
             Mabcd_x = to_comp.ABCD(from_node, to_node, direction='x')
 
             # co-ordinate system transformation on reflection due
@@ -596,9 +597,9 @@ class Cavity(ModelElement):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters."""
         if self.__path is None:
-            self.__path = self._model.path(self.source, self.target)
+            self.__path = self._model.path(self.source, self.target, self.__via)
         if self.__full_path is None:
-            self.__full_path = self._model.full_path(self.source, self.target)
+            self.__full_path = self._model.full_path(self.source, self.target, self.__via)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD() # set all node q-values within path

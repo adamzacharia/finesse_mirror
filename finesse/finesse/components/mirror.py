@@ -4,14 +4,13 @@ Dielectric interface type components representing physical mirrors.
 
 from .general import Surface
 import numpy as np
-import sympy as sy
 
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0, Rc=np.inf):
+    def __init__(self, name, **kwargs):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -34,14 +33,30 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `(Rcx, Rcy)`.
         """
+        # TODO: move argument handling for Beamsplitter and Mirror
+        #       to Surface.__init__
+        R = 0.5
+        T = 0.5
+        phi = 0.0
+        Rc = np.inf
+
+        # handling reflectivity / transmissivity / loss args
+        if 'R' in kwargs and 'T' in kwargs:
+            R = kwargs['R']
+            T = kwargs['T']
+        elif 'R' in kwargs and 'L' in kwargs:
+            R = kwargs['R']
+            T = 1.0 - kwargs['L'] - R
+        elif 'T' in kwargs and 'L' in kwargs:
+            T = kwargs['T']
+            R = 1.0 - kwargs['L'] - T
+
+        # handling other args
+        if "phi" in kwargs: phi = kwargs["phi"]
+        if "rc" in kwargs: Rc = kwargs["rc"]
+
         super().__init__(name, R, T, phi, Rc)
 
-        # Here we register that fact this component will
-        # want to have some ports and nodes as well as
-        # the couplings between them
-        self._register_port('n1', 'optical') # front
-        self._register_port('n2', 'optical') # back
-        
         # input and output optical fields at port 1 (Front face)
         self._register_opt_node("a1i", self.n1, "input")
         self._register_opt_node("a1o", self.n1, "output")
