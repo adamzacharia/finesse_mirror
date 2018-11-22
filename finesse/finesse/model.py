@@ -382,7 +382,7 @@ class Model(object):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
 
-            for _ in obj.nodes():
+            for _ in obj.nodes:
                 self.__add_node_to_graph(_, obj)
 
             for _ in obj._registered_connections:

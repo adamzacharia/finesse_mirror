@@ -258,15 +258,16 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
+    @property
     def nodes(self):
         """
         All the nodes of all the ports at this component. Order is likely to
-        be the order in which the ports and nodes were added, but this is not
+        be the order in which the ports and nodes were created, but this is not
         guaranteed.
 
         Returns
         -------
-        nodes : tuple[:class:`.Nodes`]
+        nodes : tuple(:class:`.Node`)
         """
         nodes = []
         
