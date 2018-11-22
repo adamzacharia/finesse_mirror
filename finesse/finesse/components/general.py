@@ -203,29 +203,6 @@ class Connector(ModelElement):
         """
         return tuple(self.__ports.values())
 
-    def is_connected(self, portNumber):
-        """
-        Returns true if the port number specified is connected to anything
-        else at this element. To test this is checks whether the output
-        node of the port goes to anything. The input port is not relied
-        upon as internal connections can also exist within the element.
-
-        Returns
-        -------
-        bool
-            True if the port number specified is connected at this element.
-
-        Raises
-        ------
-        Exception
-            Raised if the element doesn't have the port number requested.
-        """
-        raise NotImplemented()
-        if portNumber in self.ports:
-            return len(set(self._model.network.neighbors(self.nodes['n%io' % portNumber ]))) > 0
-        else:
-            raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
-
     def _add_port(self, name, type):
         """
         Creates either an electrical, mechanical, or optical port for this component.
@@ -272,7 +249,7 @@ class Connector(ModelElement):
         nodes = []
         
         for port in self.__ports.values():
-            nodes.extend(port.nodes())
+            nodes.extend(port.nodes)
             
         return tuple(nodes)
     

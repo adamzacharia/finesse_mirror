@@ -692,27 +692,20 @@ class Model(object):
 
     def connect(self, A, B, name=None, L=0, nr=1):
         """
-        Connects two elements via their nodes using the specified ports. This
-        method adds a ``finesse.components.Space`` instance with the specified
-        properties between the two.
-
-        The element should inherit from the Connector class so that it
-        specifies the necessary interface for requesting and getting
-        information about its nodes.
+        Connects two ports in a model together. The ports should be of the same
+        type, e.g. both optical ports.
+        
+        This method will also accept components from the user, in such cases it
+        will loop through the ports and use the first one in `.ports` that is
+        currently unconnected.
 
         Parameters
         ----------
-        compA : :class:`.Connector`
-            First component to connect (source).
-
-        portA : int
+        A : :class:`.Connector` or :class:`.Port`
             Index of `compA` port to connect from.
 
-        compB : :class:`.Connector`
+        B : :class:`.Connector` or :class:`.Port`
             Second component to connect (target).
-
-        portB : int
-            Index of `compB` port to connect to.
 
         name : str
             Name of newly created :class:`.Space` instance.

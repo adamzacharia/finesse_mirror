@@ -18,6 +18,8 @@ print(ifo.spaces.s1.nodes)
 print(l1.n1.i)
 print(ifo.spaces.s1.n1.i)
 
+print(ifo.l1.n1.i.attached_space)
+
 assert(l1.n1.o == ifo.spaces.s1.n1.i)
 assert(l1.n1.i == ifo.spaces.s1.n1.o)
 

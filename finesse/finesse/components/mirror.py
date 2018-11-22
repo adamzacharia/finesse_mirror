@@ -2,7 +2,7 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from .general import Surface
+from .general import Surface, NodeType, NodeDirection
 import numpy as np
 
 class Mirror(Surface):
@@ -57,12 +57,13 @@ class Mirror(Surface):
 
         super().__init__(name, R, T, phi, Rc)
 
-        # input and output optical fields at port 1 (Front face)
-        self._register_opt_node("a1i", self.n1, "input")
-        self._register_opt_node("a1o", self.n1, "output")
-        # input and output optical fields at port 2 (Back face)
-        self._register_opt_node("a2i", self.n2, "input")
-        self._register_opt_node("a2o", self.n2, "output")
+        self._add_port('n1', NodeType.OPTICAL)
+        self.n1._add_node("i",  NodeDirection.INPUT)
+        self.n1._add_node("o",  NodeDirection.OUTPUT)
+        
+        self._add_port('n2', NodeType.OPTICAL)
+        self.n2._add_node("i",  NodeDirection.INPUT)
+        self.n2._add_node("o",  NodeDirection.OUTPUT)
         
         # Optic to optic couplings
         self._register_node_coupling("a1i->a1o", self.n1.i, self.n1.o)
@@ -71,11 +72,8 @@ class Mirror(Surface):
         self._register_node_coupling("a2i->a1o", self.n2.i, self.n1.o)
 
         # Mirror motion couplings   
-        self._register_port('mech', 'mechanical') # axial motion
-        self._register_mech_node("z", self.ports.motions)
-        # At some future point...
-        #self._register_mech_node("yaw", self.ports.motion)
-        #self._register_mech_node("pitch", self.ports.motion)
+        self._add_port('mech', NodeType.MECHANICAL)
+        self.mech._add_node("z")
         
         # Optic to motion couplings
         self._register_node_coupling("a1i->z", self.n1.i, self.mech.z)
@@ -85,6 +83,7 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("z->a1o", self.mech.z, self.n1.o)
         self._register_node_coupling("z->a2o", self.mech.z, self.n2.o)
+
 
     @property
     def phi(self):

@@ -4,6 +4,7 @@ Objects for connecting and registering connections between components.
 
 import enum
 import weakref
+import finesse
 
 from collections import OrderedDict
 
@@ -32,10 +33,18 @@ class NodeType(enum.Enum):
 class NodeDirection(enum.Enum):
     """
     Enum describing the direction that information at a :class:`.Node`
-    flows. For example, optical beams travel in a particular direction,
-    either in or out of a component. Whereas mechanical information flows
-    both ways, mechanical motion can affect the optical field, and optical
-    fields can affect the motion.
+    flows.
+    
+    This is largely a description to help understand how external information
+    flows in and out of a component. Inside a component all nodes will
+    couple to one another in more complex ways.
+
+    Input nodes are those going into a component, whereas output
+    describe those leaving. For example incident and reflected light fields.
+
+    Bidrectional takes information either direction. For example a mechanical
+    degree of freedom, external forces can be applied to it, or 
+    its motion can be coupled to some external system.
     """
     INPUT = 0
     OUTPUT = 1
@@ -66,14 +75,18 @@ class Port(Freezable):
         self.__nodes = OrderedDict()
         self._freeze()
 
-    def _add_node(self, name, direction, node=None):
+    def _add_node(self, name, direction=None, node=None):
             
         if name in self.__nodes:
             raise Exception("Node already added to this component")
         
         if node is None:
             if self.__type == NodeType.OPTICAL:
+                if direction is None:
+                    raise Exception("Node direction must be specified for optical nodes")
                 node = OpticalNode(name, self, direction)
+            elif self.__type == NodeType.MECHANICAL:
+                node = MechanicalNode(name, self)
             else:
                 raise Exception("Unexpected node type")
         
@@ -117,7 +130,30 @@ class Port(Freezable):
         :getter: Returns the component that this port belongs to (read-only).
         """
         return self.__component()
+    
+    @property
+    def is_connected(self):
+        """
+        :Getter: Returns true if this port is attached to another component
+        """
+        return self.attached_to is not None
+    
+    @property
+    def attached_to(self):
+        """
+        :getter: Returns the component this port is attached to, or returns None
+        """
+        if self.type == NodeType.OPTICAL:
+            spaces = [_.attached_space for _ in self.nodes]
+            if all([spaces[0] == _ for _ in spaces]):
+                return spaces[0]
+            else:
+                raise Exception("Nodes are somehow connected to different "
+                                "spaces which should not happen")
+        else:
+            raise NotImplemented()
         
+    @property
     def nodes(self):
         return tuple(self.__nodes.values())
         
@@ -165,6 +201,25 @@ class Node(object):
         :getter: Returns the node-type of the node (read-only).
         """
         return self.__type
+        
+    @property
+    def direction(self):
+        """
+        :class:`.NodeDirection` of this node. This is largely a
+        description to help understand how external information flow
+        in and out of a component. Inside a component all nodes will
+        couple to one another in more complex ways.
+        
+        Input nodes are those going into a component, whereas output
+        describe those leaving. For example incident and reflected light fields.
+        
+        Bidrectional takes information either direction. For example a mechanical
+        degree of freedom, external forces can be applied to it, or 
+        its motion can be coupled to some external system.
+
+        :getter: Returns the directionality of the node (read-only).
+        """
+        return self.__direction
         
     @property
     def port(self):
@@ -246,7 +301,7 @@ class OpticalNode(Node):
         :getter: Returns `True` if the field at this node
                  goes into `self.component` (read-only).
         """
-        return self.direction == NodeType.INPUT
+        return self.direction == NodeDirection.INPUT
 
     def __q_set_check(self, value):
         if isinstance(value, complex):
@@ -370,14 +425,16 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
-        if self.__is_input:
+        if self.is_input:
             edges = self._model.network.in_edges(self)
         else:
             edges = self._model.network.out_edges(self)
 
-        if not edges: return None
-
-        _edges = list(edges)
-        edge_data = self._model.network.get_edge_data(*(_edges[0]))
-
-        return edge_data['owner']()
+        for edge in edges:
+            edge_data = self._model.network.get_edge_data(*edge)
+            owner = edge_data['owner']()
+            
+            if isinstance(owner, finesse.components.Space):
+                return owner
+                
+        return None
