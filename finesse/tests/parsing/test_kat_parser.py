@@ -64,6 +64,71 @@ class MirrorTestCase(KatParserTestCase):
                               "phi": "0", "node1": "n1", "node2": "n2"})
 
 
+class BeamSplitterTestCase(KatParserTestCase):
+    def test_beam_splitter(self):
+        # R / T.
+        self.reset()
+        self.parser.parse("bs bs1 0.99 0.01 0 45 n1 n2 n3 n4")
+        self.assertDictEqual(self.parser.beam_splitters[0],
+                             {"name": "bs1", "R": "0.99", "T": "0.01",
+                              "phi": "0", "alpha": "45",
+                              "node1": "n1", "node2": "n2",
+                              "node3": "n3", "node4": "n4"})
+        # T / Loss.
+        self.reset()
+        self.parser.parse("bs1 bs1 0.01 0 0 45 n1 n2 n3 n4")
+        self.assertDictEqual(self.parser.beam_splitters[0],
+                             {"name": "bs1", "T": "0.01", "Loss": "0",
+                              "phi": "0", "alpha": "45",
+                              "node1": "n1", "node2": "n2",
+                              "node3": "n3", "node4": "n4"})
+        # R / Loss.
+        self.reset()
+        self.parser.parse("bs2 bs1 0.99 0 0 45 n1 n2 n3 n4")
+        self.assertDictEqual(self.parser.beam_splitters[0],
+                             {"name": "bs1", "R": "0.99", "Loss": "0",
+                              "phi": "0", "alpha": "45",
+                              "node1": "n1", "node2": "n2",
+                              "node3": "n3", "node4": "n4"})
+
+
+class DirectionalBeamSplitterTestCase(KatParserTestCase):
+    def test_directional_beam_splitter(self):
+        self.reset()
+        self.parser.parse("dbs dbs1 n1 n2 n3 n4")
+        self.assertDictEqual(self.parser.directional_beam_splitters[0],
+                             {"name": "dbs1",
+                              "node1": "n1", "node2": "n2",
+                              "node3": "n3", "node4": "n4"})
+
+
+class ModulatorTestCase(KatParserTestCase):
+    def test_modulator(self):
+        # No phase
+        self.reset()
+        self.parser.parse("mod EOM 100 0.1 3 am n1 n2")
+        self.assertDictEqual(self.parser.modulators[0],
+                             {"name": "EOM", "f": "100", "midx": "0.1",
+                              "order": "3", "type": "am", "phase": None,
+                              "node1": "n1", "node2": "n2"})
+        # With phase
+        self.reset()
+        self.parser.parse("mod EOM 100 0.1 3 am 10 n1 n2")
+        self.assertDictEqual(self.parser.modulators[0],
+                             {"name": "EOM", "f": "100", "midx": "0.1",
+                              "order": "3", "type": "am", "phase": "10",
+                              "node1": "n1", "node2": "n2"})
+
+
+class LensTestCase(KatParserTestCase):
+    def test_lens(self):
+        self.reset()
+        self.parser.parse("lens lens1 1 n1 n2")
+        self.assertDictEqual(self.parser.lenses[0],
+                             {"name": "lens1", "f": "1",
+                              "node1": "n1", "node2": "n2"})
+
+
 class AmplitudeDetectorTestCase(KatParserTestCase):
     def test_amplitude_detector(self):
         # With mode numbers.
@@ -120,66 +185,16 @@ class PhotoDetectorTestCase(KatParserTestCase):
                               "f1": "100", "phase1": "0",
                               "f2": "200",
                               "node": "n1"})
-        # With 3 demodulations.
+
+
+class CavityTestCase(KatParserTestCase):
+    def test_cavity(self):
         self.reset()
-        self.parser.parse("pd3 pd1 100 0 200 180 300 90 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300", "phase3": "90",
-                              "node": "n1"})
-        # With 3 demodulations and no phase.
-        self.reset()
-        self.parser.parse("pd3 pd1 100 0 200 180 300 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300",
-                              "node": "n1"})
-        # With 4 demodulations.
-        self.reset()
-        self.parser.parse("pd4 pd1 100 0 200 180 300 90 400 45 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300", "phase3": "90",
-                              "f4": "400", "phase4": "45",
-                              "node": "n1"})
-        # With 4 demodulations and no phase.
-        self.reset()
-        self.parser.parse("pd4 pd1 100 0 200 180 300 90 400 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300", "phase3": "90",
-                              "f4": "400",
-                              "node": "n1"})
-        # With 5 demodulations.
-        self.reset()
-        self.parser.parse("pd5 pd1 100 0 200 180 300 90 400 45 500 22.5 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300", "phase3": "90",
-                              "f4": "400", "phase4": "45",
-                              "f5": "500", "phase5": "22.5",
-                              "node": "n1"})
-        # With 5 demodulations and no phase.
-        self.reset()
-        self.parser.parse("pd5 pd1 100 0 200 180 300 90 400 45 500 n1")
-        self.assertDictEqual(self.parser.photo_detectors[0],
-                             {"name": "pd1",
-                              "f1": "100", "phase1": "0",
-                              "f2": "200", "phase2": "180",
-                              "f3": "300", "phase3": "90",
-                              "f4": "400", "phase4": "45",
-                              "f5": "500",
-                              "node": "n1"})
+        self.parser.parse("cav cav1 m1 n2 m2 n3")
+        self.assertDictEqual(self.parser.cavities[0],
+                             {"name": "cav1",
+                              "component1": "m1", "node1": "n2",
+                              "component2": "m2", "node2": "n3"})
 
 
 class MultilineTestCase(KatParserTestCase):
@@ -213,3 +228,91 @@ class MultilineTestCase(KatParserTestCase):
         self.assertDictEqual(self.parser.mirrors[0],
                              {"name": "m1", "R": "1", "T": "0",
                               "phi": "0", "node1": "n2", "node2": "n3"})
+
+
+class ConstantTestCase(KatParserTestCase):
+    def test_constant(self):
+        self.reset()
+        self.parser.parse("""
+            const power 100
+            const name srm
+        """)
+        self.assertDictEqual(self.parser.constants,
+                             {"power": "100", "name": "srm"})
+
+
+class AttributeTestCase(KatParserTestCase):
+    def test_attribute(self):
+        self.reset()
+        self.parser.parse("""
+            attr m1 Rcx 10 Rcy 9
+        """)
+        self.assertDictEqual(self.parser.attributes,
+                             {"m1": [("Rcx", "10"), ("Rcy", "9")]})
+
+
+class VariableTestCase(KatParserTestCase):
+    def test_constant(self):
+        self.reset()
+        self.parser.parse("""
+            set power l1 P
+        """)
+        self.assertDictEqual(self.parser.variables,
+                             {"power": ("l1", "P")})
+
+
+class FunctionTestCase(KatParserTestCase):
+    def test_function(self):
+        self.reset()
+        self.parser.parse("""
+            func f = ($x - 2) * 4
+            func g = ln($x+3) / (8 * $y)
+        """)
+        self.assertDictEqual(self.parser.functions,
+                             {"f": "($x - 2) * 4",
+                              "g": "ln($x+3) / (8 * $y)"})
+
+
+class LockTestCase(KatParserTestCase):
+    def test_lock(self):
+        self.reset()
+        self.parser.parse("""
+            lock loki $DARM_err 10 1n
+            lock* thor $mx1 -3 3u
+        """)
+        self.assertDictEqual(self.parser.locks[0],
+                             {"name": "loki", "variable": "$DARM_err",
+                              "gain": "10", "accuracy": "1n",
+                              "starred": False})
+        self.assertDictEqual(self.parser.locks[1],
+                             {"name": "thor", "variable": "$mx1",
+                              "gain": "-3", "accuracy": "3u",
+                              "starred": True})
+
+
+class PutTestCase(KatParserTestCase):
+    def test_put(self):
+        self.reset()
+        self.parser.parse("""
+            put l1 P $x1
+            put* m1 phi $mx1
+        """)
+        self.assertDictEqual(self.parser.puts[0],
+                             {"component": "l1", "parameter": "P",
+                              "variable": "$x1", "starred": False})
+        self.assertDictEqual(self.parser.puts[1],
+                             {"component": "m1", "parameter": "phi",
+                              "variable": "$mx1", "starred": True})
+
+
+class NumberTestCase(KatParserTestCase):
+    def test_number(self):
+        test_cases = ["1", "31.425", "-1", "-64.132", "3e5", "5.3e6", "-5e7",
+                      "3.1e2", "4p", "5.3u", "6m", "7k", "8.5M", "4.1G",
+                      "9.999T", "+inf"]
+        for case in test_cases:
+            self.reset()
+            self.parser.parse("lens lens1 {} n1 n2".format(case))
+            self.assertDictEqual(self.parser.lenses[0],
+                                 {"name": "lens1", "f": case,
+                                  "node1": "n1", "node2": "n2"})

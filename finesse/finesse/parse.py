@@ -4,10 +4,13 @@ Kat file parser.
 
 import abc
 import logging
+import math
 import re
+import string
 from ply import lex, yacc
 
 LOGGER = logging.getLogger(__name__)
+
 
 
 class KatParser(metaclass=abc.ABCMeta):
@@ -21,36 +24,52 @@ class KatParser(metaclass=abc.ABCMeta):
         ("component", "inclusive"),
     )
 
-    # Component type tokens.
+    # Command type tokens.
     reserved = {
-        "l": "LASER",
-        "s": "SPACE",
-        "m": "MIRROR",
-        "m1": "MIRROR",
-        "m2": "MIRROR",
-        "ad": "AMPLITUDE_DETECTOR",
+        r"l": "LASER",
+        r"s": "SPACE",
+        r"m[1-2]?": "MIRROR",
+        r"bs[1-2]?": "BEAM_SPLITTER",
+        r"dbs": "DIRECTIONAL_BEAM_SPLITTER",
+        r"mod": "MODULATOR",
+        r"lens": "LENS",
+        r"ad": "AMPLITUDE_DETECTOR",
         r"pd[0-9]*": "PHOTO_DETECTOR",
+        r"cav": "CAVITY",
+        r"const": "CONSTANT",
+        r"attr": "ATTRIBUTE",
+        r"set": "VARIABLE",
+        r"func": "FUNCTION",
+        r"lock\*?": "LOCK",
+        r"put\*?": "PUT",
+        r"noplot": "NOPLOT"
     }
 
     # Top level tokens.
     tokens = [
-        "STRING", # strings in component definitions
-        "NUMBER", # numbers in component definitions
+        "STRING",  # strings in component definitions
+        "NUMBER",  # numbers in component definitions
+        "FUNCTIONSTRING",  # string for user-defined functions
         "NEWLINE",
         "EOF"
     ]
 
     # Add component type tokens.
-    tokens += set(reserved.values()) # use set to get unique values
+    tokens += set(reserved.values())  # use set to get unique values
 
     # Ignore spaces and tabs.
     t_ignore = ' \t'
 
     # Ignore comments.
-    t_ignore_COMMENT = r'\#.*'
+    # TODO:phil: Treating FTblocks as comments for now
+    t_ignore_COMMENT = r'(\#|\%).*'
 
     # Number token including scientific notation, float, or +/- inf (all states).
-    t_ANY_NUMBER = r'-?(inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?)'
+    # Alternatively, any string starting with $
+    t_ANY_NUMBER = r'[+-]?((inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?)|(\$[a-zA-Z0-9_]+))'
+
+    # Any character that isn't an equals sign or newline
+    t_ANY_FUNCTIONSTRING = r"=[^=\n]+"
 
     def __init__(self):
         self._previous_newline_position = None
@@ -58,8 +77,21 @@ class KatParser(metaclass=abc.ABCMeta):
         self.lasers = []
         self.spaces = []
         self.mirrors = []
+        self.beam_splitters = []
+        self.directional_beam_splitters = []
+        self.modulators = []
+        self.lenses = []
         self.amplitude_detectors = []
         self.photo_detectors = []
+        self.cavities = []
+        # Non-component commands
+        self.constants = {}
+        self.attributes = {}
+        self.variables = {}
+        self.functions = {}
+        self.locks = []
+        self.puts = []
+        self.noplots = []
         # Lexer and parser.
         self.lexer = lex.lex(module=self, errorlog=LOGGER)
         self.parser = yacc.yacc(module=self, errorlog=LOGGER)
@@ -137,7 +169,7 @@ class KatParser(metaclass=abc.ABCMeta):
 
     # Component types (initial state).
     def t_INITIAL_STRING(self, t):
-        r'[a-zA-Z_][a-zA-Z0-9_]*'
+        r'[a-zA-Z_][a-zA-Z0-9_]*\**'
         for k, v in self.reserved.items():
             if re.match(k, t.value.lower()):
                 t.type = v
@@ -147,7 +179,7 @@ class KatParser(metaclass=abc.ABCMeta):
 
     # Component strings, i.e. any word that doesn't begin with a number (component state).
     def t_component_STRING(self, t):
-        r'[a-zA-Z_][a-zA-Z0-9_]*'
+        r'[a-zA-Z_][a-zA-Z0-9_]*\*?'
         t.type = "STRING"
         return t
 
@@ -172,8 +204,8 @@ class KatParser(metaclass=abc.ABCMeta):
                 # error message thrown by production
                 message = str(p)
 
-                # productions always end with newlines, so errors in productions are on previous
-                # lines
+                # productions always end with newlines,
+                # so errors in productions are on previous lines
                 if lineno is not None:
                     lineno -= 1
         else:
@@ -187,21 +219,6 @@ class KatParser(metaclass=abc.ABCMeta):
                             | instruction_list instruction'''
         pass
 
-    # List of one or more numbers
-    def p_number_list(self, p):
-        '''number_list : NUMBER
-                       | number_list NUMBER'''
-        try:
-            try:
-                p[0] = p[1]
-                p[0].append(p[2])
-            except AttributeError:
-                # We don't already have a list, so create one
-                p[0] = [p[1], p[2]]
-        except IndexError:
-            # There is only one number
-            p[0] = [p[1]]
-
     # Empty instruction, e.g. a blank line or the end of the file.
     def p_empty_instruction(self, p):
         '''instruction : end'''
@@ -212,6 +229,26 @@ class KatParser(metaclass=abc.ABCMeta):
         '''end : NEWLINE
                | EOF'''
         pass
+
+    # List of one or more numbers
+    def p_number_list(self, p):
+        '''number_list : NUMBER
+                       | number_list NUMBER'''
+        if len(p) == 3:
+            p[0] = p[1]
+            p[0].append(p[2])
+        else:
+            p[0] = [p[1]]
+
+    # List of attribute-value pairs
+    def p_attribute_list(self, p):
+        '''attribute_list : STRING NUMBER
+                          | attribute_list STRING NUMBER'''
+        if len(p) == 4:
+            p[0] = p[1]
+            p[0].append((p[2], p[3]))
+        else:
+            p[0] = [(p[1], p[2])]
 
     def p_laser(self, p):
         '''instruction : LASER STRING NUMBER NUMBER STRING end
@@ -253,6 +290,47 @@ class KatParser(metaclass=abc.ABCMeta):
 
         self.mirrors.append(dict(zip(params, values)))
 
+    def p_beam_splitter(self, p):
+        '''instruction : BEAM_SPLITTER STRING NUMBER NUMBER NUMBER NUMBER STRING STRING STRING STRING end'''
+        params = ["name", "R", "T", "phi", "alpha", "node1", "node2", "node3", "node4"]
+        values = p[2:-1]
+
+        if p[1] == "bs1":
+            # T / Loss.
+            params[1] = "T"
+            params[2] = "Loss"
+        elif p[1] == "bs2":
+            # R / Loss.
+            params[1] = "R"
+            params[2] = "Loss"
+
+        self.beam_splitters.append(dict(zip(params, values)))
+
+    def p_directional_beam_splitter(self, p):
+        '''instruction : DIRECTIONAL_BEAM_SPLITTER STRING STRING STRING STRING STRING end'''
+        params = ["name", "node1", "node2", "node3", "node4"]
+        values = p[2:-1]
+
+        self.directional_beam_splitters.append(dict(zip(params, values)))
+
+    def p_modulator(self, p):
+        '''instruction : MODULATOR STRING NUMBER NUMBER NUMBER STRING STRING STRING end
+                       | MODULATOR STRING NUMBER NUMBER NUMBER STRING NUMBER STRING STRING end'''
+        params = ["name", "f", "midx", "order", "type", "phase", "node1", "node2"]
+        values = p[2:-1]
+
+        if len(values) == 7:
+            values.insert(5, None)
+
+        self.modulators.append(dict(zip(params, values)))
+
+    def p_lens(self, p):
+        '''instruction : LENS STRING NUMBER STRING STRING end'''
+        params = ["name", "f", "node1", "node2"]
+        values = p[2:-1]
+
+        self.lenses.append(dict(zip(params, values)))
+
     def p_amplitude_detector(self, p):
         '''instruction : AMPLITUDE_DETECTOR STRING NUMBER NUMBER NUMBER STRING end
                        | AMPLITUDE_DETECTOR STRING NUMBER STRING end'''
@@ -275,11 +353,77 @@ class KatParser(metaclass=abc.ABCMeta):
 
         ps = ["f{}", "phase{}"]
         if len(values) == 3:
-            for n, val in enumerate(values[1]):
+            for n in range(len(values[1])):
                 params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
             values = [values[0], *values[1], values[2]]
 
         self.photo_detectors.append(dict(zip(params, values)))
+
+    def p_cavity(self, p):
+        '''instruction : CAVITY STRING STRING STRING STRING STRING end'''
+        params = ["name", "component1", "node1", "component2", "node2"]
+        values = p[2:-1]
+
+        self.cavities.append(dict(zip(params, values)))
+
+    def p_constant(self, p):
+        '''instruction : CONSTANT STRING NUMBER end
+                       | CONSTANT STRING STRING end'''
+        name = p[2]
+        val = p[3]
+
+        self.constants[name] = val
+
+    def p_attribute(self, p):
+        '''instruction : ATTRIBUTE STRING attribute_list end'''
+        comp = p[2]
+        attrs = p[3]
+
+        self.attributes[comp] = attrs
+
+    def p_variable(self, p):
+        '''instruction : VARIABLE STRING STRING STRING end'''
+        name = p[2]
+        parameter = (p[3], p[4])
+
+        self.variables[name] = parameter
+
+    def p_function(self, p):
+        '''instruction : FUNCTION STRING FUNCTIONSTRING end'''
+        name = p[2]
+        function_string = p[3]
+
+        # Trim the starting "=" from the function string, and any whitespace
+        self.functions[name] = function_string[1:].strip(string.whitespace)
+
+    def p_lock(self, p):
+        '''instruction : LOCK STRING NUMBER NUMBER NUMBER end'''
+        params = ["name", "variable", "gain", "accuracy", "starred"]
+        values = p[2:-1]
+
+        if p[1].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+        self.locks.append(dict(zip(params, values)))
+
+    def p_put(self, p):
+        '''instruction : PUT STRING STRING NUMBER end'''
+        params = ["component", "parameter", "variable", "starred"]
+        values = p[2:-1]
+
+        if p[1].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+        self.puts.append(dict(zip(params, values)))
+
+    def p_noplot(self, p):
+        '''instruction : NOPLOT STRING end'''
+        params = ["output"]
+        values = p[2:-1]
+
+        self.noplots.append(dict(zip(params, values)))
 
 
 class KatParserError(ValueError):
