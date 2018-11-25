@@ -3,11 +3,279 @@ Tools for tracing Gaussian beams through a Finesse :class:`.Model`
 instance.
 """
 
+import enum
 from copy import deepcopy
 from collections import OrderedDict
+from functools import reduce
+import networkx as nx
 import numpy as np
-from .components import Connector, Node
-from .utilities import SI, SI_VALUE, SI_LABEL
+from .components import Connector, Node, Space, Mirror, Beamsplitter
+from .components.node import QSetMode
+from .exceptions import NodeException
+from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD
+
+class TraceType(enum.Enum):
+    """
+    """
+    SIMULATION = 0
+    UTILITY = 1
+    ABCD = 3
+    RT_ABCD = 2
+    CAVPOWER = 4
+
+class Tracer(object):
+    def __init__(self, model=None):
+        self.out = {} # holds nodes as keys and (qx, qy, QSetMode) as values
+        self.__model = model
+        self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+
+    def run(self, trace_type, **kwargs):
+        if not isinstance(trace_type, TraceType):
+            raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
+
+        if (trace_type == TraceType.SIMULATION or
+                trace_type == TraceType.UTILITY or
+                    trace_type == TraceType.ABCD):
+            from_node = kwargs["from_node"]
+            to_node = kwargs["to_node"]
+            try: via_node = kwargs["via_node"]
+            except KeyError: via_node = None
+
+            try: path = self.__model.full_path(from_node, to_node, via_node=via_node)
+            except (NodeException, nx.exception.NetworkXNoPath): raise
+
+            if trace_type == TraceType.SIMULATION:
+                self.__run_simtrace(path)
+
+            elif trace_type == TraceType.UTILITY:
+                q_in = kwargs["q_in"]
+                try: datax = kwargs["datax"]
+                except KeyError: datax = None
+                try: datay = kwargs["datay"]
+                except KeyError: datay = None
+                if datax is None and datay is None:
+                    raise ValueError("datax and datay args cannot both be None "
+                                     "when performing a TraceType.UTILITY trace")
+                return self.__run_utiltrace(path, q_in, datax, datay)
+
+            # TODO: implement __run_abcd(path)
+            elif trace_type == TraceType.ABCD:
+                pass
+
+        elif trace_type == TraceType.RT_ABCD:
+            path = kwargs["cavity_path"]
+            return self.__run_rtabcd(path)
+
+    def __run_rtabcd(self, path):
+        matrices_x = []
+        matrices_y = []
+        reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
+
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp == path[-1][1]:
+                next_node = path[0][0]
+            else:
+                next_node = path[i+1][0]
+
+            Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+
+            # co-ordinate system transformation on reflection due
+            # to rotation around vertical axis (inversion)
+            if isinstance(to_comp, Mirror):
+                if curr_node.attached_space == next_node.attached_space:
+                    Mabcd_x = reflection_transform*Mabcd_x
+            elif isinstance(to_comp, Beamsplitter):
+                if ((curr_node.port == 1 and next_node.port == 2) or
+                        (curr_node.port == 2 and next_node.port == 1) or
+                        (curr_node.port == 3 and next_node.port == 4) or
+                        (curr_node.port == 4 and next_node.port == 3)):
+                    Mabcd_x = reflection_transform*Mabcd_x
+
+            Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+
+            matrices_x.append(Mabcd_x)
+            matrices_y.append(Mabcd_y)
+
+        return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
+
+
+    def __run_simtrace(self, path):
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp != path[-1][1]:
+                next_node = path[i+1][0]
+                try:
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                except NodeException:
+                    Mabcd_x = self.__identity
+                    Mabcd_y = self.__identity
+            else:
+                next_node = curr_node
+                Mabcd_x = self.__identity
+                Mabcd_y = self.__identity
+
+            curr_node_nr = 1.0
+            next_node_nr = 1.0
+            if not isinstance(to_comp, Space):
+                curr_space = curr_node.attached_space
+                next_space = next_node.attached_space
+
+                if curr_space is not None: curr_node_nr = curr_space.nr
+                if next_space is not None: next_node_nr = next_space.nr
+            else:
+                curr_node_nr = to_comp.nr
+                next_node_nr = to_comp.nr
+
+            if (not next_node in self.out.keys() or
+                self.out[next_node][2] == QSetMode.AUTO or
+                self.out[next_node][0] is None or self.out[next_node][1] is None):
+                self.out[next_node] = (
+                    apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr),
+                    apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr),
+                    QSetMode.AUTO
+                )
+                # TODO: set opposite direction node q to minus conjugate
+                ##opp_node = getattr(
+                ##    next_node.component.nodes,
+                ##    'n{}{}'.format(
+                ##        next_node.port,
+                ##        'o' if next_node.is_input else 'i'
+                ##    )
+                ##)
+                ##opp_node.qx = (
+                ##    -next_node.qx.conjugate(),
+                ##    QSetMode.AUTO
+                ##)
+                ##opp_node.qy = (
+                ##    -next_node.qy.conjugate(),
+                ##    QSetMode.AUTO
+                ##)
+
+    def __run_utiltrace(self, path, q_in, datax, datay):
+        qs_x = [q_in]
+        qs_y = [q_in]
+        L = 0.0
+        gouy_x = 0.0
+        gouy_y = 0.0
+        _gouys_x = [0.0]
+        _gouys_y = [0.0]
+        gouy_ref_x = None
+        gouy_ref_y = None
+
+        if datax is not None:
+            datax['nodes'] = [pair[0] for pair in path]
+            datax['components'] = [pair[1] for pair in path]
+        if datay is not None:
+            datax['nodes'] = [pair[0] for pair in path]
+            datax['components'] = [pair[1] for pair in path]
+
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp != path[-1][1]:
+                next_node = path[i+1][0]
+                try:
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                except NodeException:
+                    Mabcd_x = self.__identity
+                    Mabcd_y = self.__identity
+            else:
+                next_node = curr_node
+                Mabcd_x = self.__identity
+                Mabcd_y = self.__identity
+
+            curr_node_nr = 1.0
+            next_node_nr = 1.0
+            if not isinstance(to_comp, Space):
+                curr_space = curr_node.attached_space
+                next_space = next_node.attached_space
+
+                if curr_space is not None: curr_node_nr = curr_space.nr
+                if next_space is not None: next_node_nr = next_space.nr
+            else:
+                curr_node_nr = to_comp.nr
+                next_node_nr = to_comp.nr
+
+            qx_new = apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr)
+            qy_new = apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr)
+
+            if not Mabcd_x[1, 0]:
+                gouy_x = _gouys_x[-1]
+                gouy_ref_x = None
+            if not Mabcd_y[1, 0]:
+                gouy_y = _gouys_y[-1]
+                gouy_ref_y = None
+
+            if isinstance(to_comp, Space):
+                qx = qs_x[-1]
+                qy = qs_y[-1]
+                z = np.linspace(0, to_comp.L, 1000)
+                gx = np.degrees(qx.gouy(z + qx.z))
+                gy = np.degrees(qy.gouy(z + qy.z))
+
+                if gouy_ref_x is None: gouy_ref_x = gx[0]
+                if gouy_ref_y is None: gouy_ref_y = gy[0]
+
+                _gouys_x = gouy_x + gx - gouy_ref_x
+                _gouys_y = gouy_y + gy - gouy_ref_y
+
+                if datax is not None:
+                    datax[curr_node] = {'q' : qs_x[-1], 'z' : L, 'gouy' : _gouys_x[0]}
+                if datay is not None:
+                    datay[curr_node] = {'q' : qs_y[-1], 'z' : L, 'gouy' : _gouys_y[0]}
+
+                L += to_comp.L
+            else:
+                if datax is not None:
+                    datax[curr_node] = {'q' : qs_x[-1], 'L' : L, 'gouy' : _gouys_x[-1]}
+                if datay is not None:
+                    datay[curr_node] = {'q' : qs_y[-1], 'L' : L, 'gouy' : _gouys_y[-1]}
+
+            if datax is not None:
+                datax[to_comp] = {
+                    'qin' : qs_x[-1],
+                    'qout' : qx_new,
+                    'z' : L,
+                    'gouy' : _gouys_x[-1],
+                    'gouy_i' : gouy_x,
+                    'gouy_ref' : gouy_ref_x,
+                    'is_space': isinstance(to_comp, Space)
+                }
+            if datay is not None:
+                datay[to_comp] = {
+                    'qin' : qs_y[-1],
+                    'qout' : qy_new,
+                    'z' : L,
+                    'gouy' : _gouys_y[-1],
+                    'gouy_i' : gouy_y,
+                    'gouy_ref' : gouy_ref_y,
+                    'is_space' : isinstance(to_comp, Space)
+                }
+
+            qs_x.append(qx_new)
+            qs_y.append(qy_new)
+
+            if isinstance(to_comp, Space):
+                if datax is not None: datax[to_comp]['L'] = to_comp.L
+                if datay is not None: datay[to_comp]['L'] = to_comp.L
+
+        if datax is not None:
+            trace_x = BeamTrace()
+            trace_x.data = datax
+            trace_x.q_in = q_in
+            trace_x.q_out = qx_new
+            trace_x.Mabcd = Mabcd_x
+
+        if datay is not None:
+            trace_y = BeamTrace()
+            trace_y.data = datay
+            trace_y.q_in = q_in
+            trace_y.q_out = qy_new
+            trace_y.Mabcd = Mabcd_y
+
+        if datax is not None and datay is not None:
+            return trace_x, trace_y
+        if datax is not None: return trace_x
+        return trace_y
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from

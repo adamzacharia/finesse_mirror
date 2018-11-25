@@ -208,24 +208,24 @@ class Connector(ModelElement):
         Creates either an electrical, mechanical, or optical port for this component.
         Each port can then have multiple different nodes associated with - each node
         being an equation to solve for in the linear system.
-        
+
         For example, the input and output optical field at one part of a component
         would be one port, i.e. reflection from one side of a mirror.
-        
+
         The port is added to the component object directly to be referenced at a later
         time when the users is connecting components or definining couplings in a component.
         """
         check_name(name)
-        
+
         if name in self.ports:
             raise Exception("Port %s already exists for this object" % name)
-            
+
         if hasattr(self, name):
             raise Exception("Port name %s already exists as an attribute in of this object" % name)
-        
+
         p = Port(name, self, type)
         self.__ports[name] = p
-        
+
         #self._unfreeze()
         assert(not hasattr(self, name))
         setattr(self, name, p)
@@ -247,10 +247,10 @@ class Connector(ModelElement):
         nodes : tuple(:class:`.Node`)
         """
         nodes = []
-        
+
         for port in self.__ports.values():
             nodes.extend(port.nodes)
-            
+
         return tuple(nodes)
 
 
@@ -281,15 +281,15 @@ class Connector(ModelElement):
         to_port : int
             Port number, uses the output node at this port
         """
-        
+
         name = "{}->{}".format(from_node.full_name, to_node.full_name)
-        
+
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
         if name in self.__connections:
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
-        
+
         if from_node.port.name not in self.__ports:
             raise Exception("Node {}.{} is not available at component `{}`".format(from_node.port.name, from_node.name, self.name))
 
@@ -322,13 +322,13 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes.values()``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if from_node not in self.nodes.values():
+        if from_node not in self.nodes:
             raise NodeException(
                 "Node {} is not associated with component {}".format(from_node, self),
                 from_node
             )
 
-        if to_node not in self.nodes.values():
+        if to_node not in self.nodes:
             raise NodeException(
                 "Node {} is not associated with component {}".format(to_node, self),
                 to_node
@@ -392,7 +392,7 @@ class Surface(ABC, Connector):
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
-    def __init__(self, name, R, T, phi, Rc=np.inf):
+    def __init__(self, name, R, T, L, phi, Rc):
         """
         Parameters
         ----------
@@ -415,8 +415,22 @@ class Surface(ABC, Connector):
         """
         super().__init__(name)
 
-        self.R = R
-        self.T = T
+        if R is None and T is None and L is None:
+            self.R = 0.5
+            self.T = 0.5
+        elif R is not None and T is not None:
+            self.R = R
+            self.T = T
+        elif R is not None and L is not None:
+            self.R = R
+            self.T = 1.0 - L - R
+        elif T is not None and L is not None:
+            self.T = T
+            self.R = 1.0 - L - T
+        else:
+            raise ValueError("Incorrect combination of R, T, L values. You must "
+                             "specify one of: R and T, R and L or T and L.")
+
         self.phi = phi
         self.Rc = Rc
 

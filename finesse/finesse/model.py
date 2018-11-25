@@ -13,7 +13,7 @@ from copy import copy
 from collections import Iterable
 from collections import OrderedDict
 
-from .beamtrace import BeamTrace
+from .beamtrace import BeamTrace, TraceType, Tracer
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity
 from .components.node import QSetMode, NodeType
 from .detectors import Detector
@@ -277,7 +277,7 @@ class Model(object):
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
-        
+
         raise NotImplemented()
         """
         This isn't working properly yet, it just removes objects from a dictionary
@@ -319,24 +319,24 @@ class Model(object):
         if isinstance(obj, Iterable):
             for o in obj: self.add(o)
             return
-            
+
         if self.is_built:
             raise Exception("Matrix has been built")
-            
+
         if obj._model is not None:
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
-            
+
         if isinstance(obj, Space):
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
                 self.__add_connection_to_graph(_, From, To, obj)
 
-            obj._set_model(self)                
+            obj._set_model(self)
             self.__spaces._unfreeze()
-            
+
             if hasattr(self.__spaces, obj.name):
                 raise Exception("Space name {} already added".format(obj.name))
-                
+
             setattr(self.__spaces, obj.name, obj)
             # TODO: we could add setattr(self, obj.name, obj)
             # here too so that user can access a space instance
@@ -347,11 +347,11 @@ class Model(object):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
-                
+
             self.__detectors[obj] = len(self.__detectors)
             obj._set_model(self)
             self._unfreeze()
-            
+
             if hasattr(self, obj.name):
                 raise Exception("Not a valid component name. An attribute"
                                 "called {} already exists for the Model".format( obj.name ))
@@ -364,17 +364,17 @@ class Model(object):
                 raise Exception("Cavity with name {} already added to this model".format(obj.name))
 
             self.__cavities[obj] = len(self.__cavities)
-            obj._set_model(self)                
+            obj._set_model(self)
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
             obj.update()
             self._unfreeze()
-            
+
             if hasattr(self, obj.name):
                 raise Exception("Not a valid cavity name. An attribute"
                                 "called {} already exists for the Model".format(obj.name))
-                
+
             setattr(self, obj.name, obj)
             self._freeze()
 
@@ -392,11 +392,11 @@ class Model(object):
             self.__components[obj] = len(self.__components)
 
             obj._set_model(self)
-            
+
             if hasattr(obj, "_on_add"): obj._on_add(self)
-            
+
             self._unfreeze()
-            
+
             if hasattr(self, obj.name):
                 raise Exception("Not a valid component name. An attribute"
                                 "called {} already exists for the Model".format(obj.name))
@@ -694,7 +694,7 @@ class Model(object):
         """
         Connects two ports in a model together. The ports should be of the same
         type, e.g. both optical ports.
-        
+
         This method will also accept components from the user, in such cases it
         will loop through the ports and use the first one in `.ports` that is
         currently unconnected.
@@ -728,7 +728,7 @@ class Model(object):
             raise Exception("Matrix has already been built, you must finish"
                             "the simulation before altering its layout.")
         ports = [None, None]
-        
+
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
         for i, obj in enumerate([A, B]):
@@ -743,7 +743,7 @@ class Model(object):
                         if not p.is_connected:
                             ports[i] = p
                             break
-                            
+
                     if ports[i] is None:
                         raise Exception("No unconnected ports left at {}".format(obj.name))
                 else:
@@ -751,9 +751,9 @@ class Model(object):
             else:
                 raise Exception("Don't know how to handle object of type {}".format(obj.__class__))
 
-        assert(ports[0]._model == ports[1]._model)  
+        assert(ports[0]._model == ports[1]._model)
         assert(ports[0].type   == ports[1].type)
-        
+
         s = Space(*ports, name=name, L=L, nr=nr)
 
         self.add(s)
@@ -1123,184 +1123,12 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def _trace_path(
-            self, from_node, to_node, via_node=None, q_in=None, datax=None, datay=None
-    ):
-        try: path = self.full_path(from_node, to_node, via_node=via_node)
-        except (NodeException, nx.exception.NetworkXNoPath): raise
-
-        final_component = path[-1][1]
-        identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
-
-        if q_in is not None: # doing beam_trace_path so record data
-            qs_x = [q_in]
-            qs_y = [q_in]
-            L = 0.0
-            gouy_x = 0.0
-            gouy_y = 0.0
-            _gouys_x = [0.0]
-            _gouys_y = [0.0]
-            gouy_ref_x = None
-            gouy_ref_y = None
-
-            if datax is not None:
-                datax['nodes'] = [pair[0] for pair in path]
-                datax['components'] = [pair[1] for pair in path]
-            if datay is not None:
-                datax['nodes'] = [pair[0] for pair in path]
-                datax['components'] = [pair[1] for pair in path]
-
-        for i, (curr_node, to_comp) in enumerate(path):
-            if to_comp is not final_component:
-                next_node = path[i+1][0]
-                try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException: # curr_node/next_node not directly associated with to_comp
-                    Mabcd_x = copy(identity)
-                    Mabcd_y = copy(identity)
-            else:
-                next_node = curr_node
-                Mabcd_x = copy(identity)
-                Mabcd_y = copy(identity)
-
-            curr_node_nr = 1.0
-            next_node_nr = 1.0
-            if not isinstance(to_comp, Space):
-                curr_space = curr_node.attached_space
-                next_space = next_node.attached_space
-
-                if curr_space is not None: curr_node_nr = curr_space.nr
-                if next_space is not None: next_node_nr = next_space.nr
-            else:
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
-
-            if q_in is not None: # doing beam_trace_path
-                qx_new = apply_ABCD(
-                    Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr
-                )
-                qy_new = apply_ABCD(
-                    Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr
-                )
-            else: # doing beam_trace, so set q values of nodes
-                next_node.qx = (
-                    apply_ABCD(
-                        Mabcd_x, curr_node.qx, curr_node_nr, next_node_nr
-                    ),
-                    QSetMode.AUTO
-                )
-                next_node.qy = (
-                    apply_ABCD(
-                        Mabcd_y, curr_node.qy, curr_node_nr, next_node_nr
-                    ),
-                    QSetMode.AUTO
-                )
-                # set opposite direction node qs to minus conjugate
-                opp_node = getattr(
-                    next_node.component.nodes,
-                    'n{}{}'.format(
-                        next_node.port,
-                        'o' if next_node.is_input else 'i'
-                    )
-                )
-                opp_node.qx = (
-                    -next_node.qx.conjugate(),
-                    QSetMode.AUTO
-                )
-                opp_node.qy = (
-                    -next_node.qy.conjugate(),
-                    QSetMode.AUTO
-                )
-
-            if q_in is not None: # doing beam_trace_path, record data
-                if not Mabcd_x[1, 0]:
-                    gouy_x = _gouys_x[-1]
-                    gouy_ref_x = None
-                if not Mabcd_y[1, 0]:
-                    gouy_y = _gouys_y[-1]
-                    gouy_ref_y = None
-
-                if isinstance(to_comp, Space):
-                    qx = qs_x[-1]
-                    qy = qs_y[-1]
-                    z = np.linspace(0, to_comp.L, 1000)
-                    gx = np.degrees(qx.gouy(z + qx.z))
-                    gy = np.degrees(qy.gouy(z + qy.z))
-
-                    if gouy_ref_x is None: gouy_ref_x = gx[0]
-                    if gouy_ref_y is None: gouy_ref_y = gy[0]
-
-                    _gouys_x = gouy_x + gx - gouy_ref_x
-                    _gouys_y = gouy_y + gy - gouy_ref_y
-
-                    if datax is not None:
-                        datax[curr_node] = {'q' : qs_x[-1], 'z' : L, 'gouy' : _gouys_x[0]}
-                    if datay is not None:
-                        datay[curr_node] = {'q' : qs_y[-1], 'z' : L, 'gouy' : _gouys_y[0]}
-
-                    L += to_comp.L
-                else:
-                    if datax is not None:
-                        datax[curr_node] = {'q' : qs_x[-1], 'L' : L, 'gouy' : _gouys_x[-1]}
-                    if datay is not None:
-                        datay[curr_node] = {'q' : qs_y[-1], 'L' : L, 'gouy' : _gouys_y[-1]}
-
-                if datax is not None:
-                    datax[to_comp] = {
-                        'qin' : qs_x[-1],
-                        'qout' : qx_new,
-                        'z' : L,
-                        'gouy' : _gouys_x[-1],
-                        'gouy_i' : gouy_x,
-                        'gouy_ref' : gouy_ref_x,
-                        'is_space': isinstance(to_comp, Space)
-                    }
-                if datay is not None:
-                    datay[to_comp] = {
-                        'qin' : qs_y[-1],
-                        'qout' : qy_new,
-                        'z' : L,
-                        'gouy' : _gouys_y[-1],
-                        'gouy_i' : gouy_y,
-                        'gouy_ref' : gouy_ref_y,
-                        'is_space' : isinstance(to_comp, Space)
-                    }
-
-                qs_x.append(qx_new)
-                qs_y.append(qy_new)
-
-                if isinstance(to_comp, Space):
-                    if datax is not None: datax[to_comp]['L'] = to_comp.L
-                    if datay is not None: datay[to_comp]['L'] = to_comp.L
-
-        if q_in is not None: # doing beam_trace_path, return BeamTrace objects
-            if datax is not None:
-                trace_x = BeamTrace()
-                trace_x.data = datax
-                trace_x.q_in = q_in
-                trace_x.q_out = qx_new
-                trace_x.Mabcd = Mabcd_x
-
-            if datay is not None:
-                trace_y = BeamTrace()
-                trace_y.data = datay
-                trace_y.q_in = q_in
-                trace_y.q_out = qy_new
-                trace_y.Mabcd = Mabcd_y
-
-            if datax is not None and datay is not None:
-                return trace_x, trace_y
-            if datax is not None: return trace_x
-            return trace_y
-
-    def __trace(self, current):
+    def __trace(self, current, tracer):
         successors = list(self.__network.successors(current))
         if not successors: return
         for nxt in successors:
-            if nxt.q is not None or nxt.q_mode == QSetMode.USER: continue
-            self._trace_path(current, nxt)
-            self.__trace(nxt)
+            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt)
+            self.__trace(nxt, tracer)
 
     def beam_trace(self, order=None):
         """Performs a beam trace setting all the q values
@@ -1323,32 +1151,35 @@ class Model(object):
             If there are no nodes in the configuration with
             a q-value defined.
         """
-        def _cavity_loop(container):
-            for cav in container:
-                cav.update()
-                if cav.source.qx_mode != QSetMode.USER:
-                    cav.source.qx = (cav.eigenmode_x, QSetMode.AUTO)
-                if cav.source.qy_mode != QSetMode.USER:
-                    cav.source.qy = (cav.eigenmode_y, QSetMode.AUTO)
+        # TODO: add gauss opt arg to Tracer constructor which grabs any user
+        # defined q values and sets Tracer.out accordingly -- to do this I
+        # need to make it such that when the user does model.comp.node.q = {}
+        # then the model is told that this comp.node has a gauss command set
+        # such that we build up a list of gauss command nodes in the Model
+        # and pass these to Tracer constructor here
+        tracer = Tracer(self)
 
-        # do cavity traces first, setting the source node of
-        # each cavity to its eigenmode
+        for cav in self.__cavities.keys():
+            cav.update()
+            tracer.out[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
+
+        # TODO: when doing tracing, need to add a check to see if a node we are tracing
+        # to is part of another Cavity - and stop tracing in that direction if so
         if order is not None:
             if not hasattr(order, '__getitem__'): order = [order]
-            _cavity_loop(order)
 
-        _cavity_loop(self.__cavities.keys())
+            for cav in order:
+                self.__trace_test(cav.source, tracer)
 
-        if not any(node.q is not None for node in self.optical_nodes):
-            raise NodeException("At least one node in the "
-                                "network must have a q value "
-                                "defined to perform a trace.")
+        else:
+            if len(self.__cavities):
+                for cav in self.__cavities.keys():
+                    self.__trace_test(cav.source, tracer)
+            else:
+                for node in tracer.out.keys():
+                    self.__trace_test(node, tracer)
 
-        # do default trace -- iterate through all nodes
-        # and start with first one with q defined
-        for node in self.optical_nodes:
-            if node.q is not None:
-                self.__trace(node)
+        return tracer
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Finds the nodes and components along the path `from_node`
@@ -1406,4 +1237,6 @@ class Model(object):
             datay = OrderedDict()
         else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        return self._trace_path(from_node, to_node, q_in=q_in, datax=datax, datay=datay)
+        tracer = Tracer(self)
+        return tracer.run(TraceType.UTILITY, from_node=from_node, to_node=to_node,
+                   via_node=via_node, q_in=q_in, datax=datax, datay=datay)

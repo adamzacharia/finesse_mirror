@@ -12,7 +12,7 @@ class Beamsplitter(Surface):
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """
-    def __init__(self, name, **kwargs):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, alpha=0.0, Rc=np.inf):
         """
         Constructs a new `Beamsplitter` instance with
         the specified properties.
@@ -22,32 +22,8 @@ class Beamsplitter(Surface):
         name : str
             Name of newly created `Beamsplitter` instance.
         """
-        # TODO: move argument handling for Beamsplitter and Mirror
-        #       to Surface.__init__
-        R = 0.5
-        T = 0.5
-        phi = 0.0
-        alpha = 0.0
-        Rc = np.inf
-
-        # handling reflectivity / transmissivity / loss args
-        if 'R' in kwargs and 'T' in kwargs:
-            R = kwargs['R']
-            T = kwargs['T']
-        elif 'R' in kwargs and 'L' in kwargs:
-            R = kwargs['R']
-            T = 1.0 - kwargs['L'] - R
-        elif 'T' in kwargs and 'L' in kwargs:
-            T = kwargs['T']
-            R = 1.0 - kwargs['L'] - T
-
-        # handling other args
-        if "phi" in kwargs: phi = kwargs["phi"]
-        if "alpha" in kwargs: alpha = kwargs["alpha"]
-        if "rc" in kwargs: Rc = kwargs["rc"]
-
         self.alpha = alpha
-        super().__init__(name, R, T, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc)
 
         self._register_opt_node_in(1)
         self._register_opt_node_out(1)

@@ -10,7 +10,7 @@ class Mirror(Surface):
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, **kwargs):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -33,48 +33,26 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `(Rcx, Rcy)`.
         """
-        # TODO: move argument handling for Beamsplitter and Mirror
-        #       to Surface.__init__
-        R = 0.5
-        T = 0.5
-        phi = 0.0
-        Rc = np.inf
-
-        # handling reflectivity / transmissivity / loss args
-        if 'R' in kwargs and 'T' in kwargs:
-            R = kwargs['R']
-            T = kwargs['T']
-        elif 'R' in kwargs and 'L' in kwargs:
-            R = kwargs['R']
-            T = 1.0 - kwargs['L'] - R
-        elif 'T' in kwargs and 'L' in kwargs:
-            T = kwargs['T']
-            R = 1.0 - kwargs['L'] - T
-
-        # handling other args
-        if "phi" in kwargs: phi = kwargs["phi"]
-        if "rc" in kwargs: Rc = kwargs["rc"]
-
-        super().__init__(name, R, T, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc)
 
         self._add_port('n1', NodeType.OPTICAL)
         self.n1._add_node("i",  NodeDirection.INPUT)
         self.n1._add_node("o",  NodeDirection.OUTPUT)
-        
+
         self._add_port('n2', NodeType.OPTICAL)
         self.n2._add_node("i",  NodeDirection.INPUT)
         self.n2._add_node("o",  NodeDirection.OUTPUT)
-        
-        # Optic to optic couplings
-        self._register_node_coupling("a1i->a1o", self.n1.i, self.n1.o)
-        self._register_node_coupling("a2i->a2o", self.n2.i, self.n2.o)
-        self._register_node_coupling("a1i->a2o", self.n1.i, self.n2.o)
-        self._register_node_coupling("a2i->a1o", self.n2.i, self.n1.o)
 
-        # Mirror motion couplings   
+        # Optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n1.o)
+        self._register_node_coupling(self.n2.i, self.n2.o)
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
+
+        # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
         self.mech._add_node("z")
-        
+
         # Optic to motion couplings
         self._register_node_coupling(self.n1.i, self.mech.z)
         self._register_node_coupling(self.n2.i, self.mech.z)
@@ -196,5 +174,5 @@ class Mirror(Surface):
             np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
             np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
             np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
-            
+
             np.multiply(self._it, self.K21, out=sim[(self, 'z', freq, freq)][:])
