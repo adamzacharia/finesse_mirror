@@ -28,13 +28,13 @@ class NodeType(enum.Enum):
     OPTICAL = 0
     ELECTRICAL = 1
     MECHANICAL = 2
-    
-    
+
+
 class NodeDirection(enum.Enum):
     """
     Enum describing the direction that information at a :class:`.Node`
     flows.
-    
+
     This is largely a description to help understand how external information
     flows in and out of a component. Inside a component all nodes will
     couple to one another in more complex ways.
@@ -43,7 +43,7 @@ class NodeDirection(enum.Enum):
     describe those leaving. For example incident and reflected light fields.
 
     Bidrectional takes information either direction. For example a mechanical
-    degree of freedom, external forces can be applied to it, or 
+    degree of freedom, external forces can be applied to it, or
     its motion can be coupled to some external system.
     """
     INPUT = 0
@@ -79,18 +79,18 @@ class Port(Freezable):
         """
         Adds a new node to this port. Once called the new node
         can be access with:
-        
+
             obj.port.name
-        
+
         Parameters
         ----------
         name : str
             Name of the new node
-        
+
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
-        
+
         if node is None:
             if self.__type == NodeType.OPTICAL:
                 if direction is None:
@@ -100,18 +100,18 @@ class Port(Freezable):
                 node = MechanicalNode(name, self)
             else:
                 raise Exception("Unexpected node type")
-        
+
         assert(node is not None)
-        
+
         if node.type != self.type:
             raise Exception("Node and port type must be the same")
-            
+
         self.__nodes[name] = node
         self._unfreeze()
         assert(not hasattr(self, name))
         setattr(self, name, node)
         self._freeze()
-        
+
     def __repr__(self):
         return "<Port {}.{}>".format(self.component.name, self.name)
 
@@ -141,14 +141,14 @@ class Port(Freezable):
         :getter: Returns the component that this port belongs to (read-only).
         """
         return self.__component()
-    
+
     @property
     def is_connected(self):
         """
         :Getter: Returns true if this port is attached to another component
         """
         return self.attached_to is not None
-    
+
     @property
     def attached_to(self):
         """
@@ -163,12 +163,12 @@ class Port(Freezable):
                                 "spaces which should not happen")
         else:
             raise NotImplemented()
-        
+
     @property
     def nodes(self):
         return tuple(self.__nodes.values())
-        
-        
+
+
 class Node(object):
     """
     An object representation of a specific connection at a component. Mathematically
@@ -203,7 +203,7 @@ class Node(object):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
         if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
         if self.__type == NodeType.ELECTRICAL: cls = "ElectricalNode"
-        
+
         return "<{} {}>".format(cls, self.full_name)
 
     @property
@@ -220,7 +220,7 @@ class Node(object):
         :getter: Returns the node-type of the node (read-only).
         """
         return self.__type
-        
+
     @property
     def direction(self):
         """
@@ -228,18 +228,18 @@ class Node(object):
         description to help understand how external information flow
         in and out of a component. Inside a component all nodes will
         couple to one another in more complex ways.
-        
+
         Input nodes are those going into a component, whereas output
         describe those leaving. For example incident and reflected light fields.
-        
+
         Bidrectional takes information either direction. For example a mechanical
-        degree of freedom, external forces can be applied to it, or 
+        degree of freedom, external forces can be applied to it, or
         its motion can be coupled to some external system.
 
         :getter: Returns the directionality of the node (read-only).
         """
         return self.__direction
-        
+
     @property
     def port(self):
         """:class:`.Port` this node is attached to.
@@ -310,8 +310,8 @@ class OpticalNode(Node):
 
         self.__qx = (None, None)
         self.__qy = (None, None)
-        
-        
+
+
     @property
     def is_input(self):
         """Flag indicating whether this node is an input to
@@ -407,11 +407,15 @@ class OpticalNode(Node):
     def qx(self, value):
         # case: node.qx = (qx, QSetMode.FOO)
         if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try: self.__qx = (self.__q_set_check(value[0]), value[1])
+            try:
+                self.__qx = (self.__q_set_check(value[0]), value[1])
+                self._model.set_node_beamparam(self, value, direction='x')
             except TypeError: raise
         # case: node.qx = qx
         else:
-            try: self.__qx = (self.__q_set_check(value), QSetMode.USER)
+            try:
+                self.__qx = (self.__q_set_check(value), QSetMode.USER)
+                self._model.set_node_beamparam(self, value, direction='x')
             except TypeError: raise
 
     @property
@@ -429,11 +433,15 @@ class OpticalNode(Node):
     def qy(self, value):
         # case: node.qy = (qy, QSetMode.FOO)
         if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try: self.__qy = (self.__q_set_check(value[0]), value[1])
+            try:
+                self.__qy = (self.__q_set_check(value[0]), value[1])
+                self._model.set_node_beamparam(self, value, direction='y')
             except TypeError: raise
         # case: node.qy = qy
         else:
-            try: self.__qy = (self.__q_set_check(value), QSetMode.USER)
+            try:
+                self.__qy = (self.__q_set_check(value), QSetMode.USER)
+                self._model.set_node_beamparam(self, value, direction='y')
             except TypeError: raise
 
     @property
@@ -452,8 +460,8 @@ class OpticalNode(Node):
         for edge in edges:
             edge_data = self._model.network.get_edge_data(*edge)
             owner = edge_data['owner']()
-            
+
             if isinstance(owner, finesse.components.Space):
                 return owner
-                
+
         return None

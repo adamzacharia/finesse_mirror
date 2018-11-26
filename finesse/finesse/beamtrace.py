@@ -24,10 +24,16 @@ class TraceType(enum.Enum):
     CAVPOWER = 4
 
 class Tracer(object):
-    def __init__(self, model=None):
+    def __init__(self, model=None, gauss=None):
         self.out = {} # holds nodes as keys and (qx, qy, QSetMode) as values
         self.__model = model
         self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+
+        if gauss is not None:
+            if not isinstance(gauss, dict):
+                raise TypeError("gauss arg must be of type dict")
+            for node, qtuple in gauss.items():
+                self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
 
     def run(self, trace_type, **kwargs):
         if not isinstance(trace_type, TraceType):

@@ -123,6 +123,7 @@ class Model(object):
         self.__homs = []
         self.__spaces = Freezable()
         self.__fsig = None
+        self.__gauss_commands = {}
 
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
@@ -1123,6 +1124,23 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def set_node_beamparam(self, node, q, direction=None):
+        if not self.__network.has_node(node):
+            raise NodeException("Specified node does not exist within the model", node)
+
+        if hasattr(q, "__getitem__") and not isinstance(q, complex):
+            self.__gauss_commands[node] = (q[0], q[1])
+        else:
+            if direction is None:
+                raise ValueError("direction arg must not be None when setting the beam "
+                                 "parameter for a node in a given plane.")
+            if direction == "both":
+                self.__gauss_commands[node] = (q, q)
+            elif direction == 'x':
+                self.__gauss_commands[node] = (q, None)
+            elif direction == 'y':
+                self.__gauss_commands[node] = (None, q)
+
     def __trace(self, current, tracer):
         successors = list(self.__network.successors(current))
         if not successors: return
@@ -1157,7 +1175,7 @@ class Model(object):
         # then the model is told that this comp.node has a gauss command set
         # such that we build up a list of gauss command nodes in the Model
         # and pass these to Tracer constructor here
-        tracer = Tracer(self)
+        tracer = Tracer(model=self, gauss=self.__gauss_commands)
 
         for cav in self.__cavities.keys():
             cav.update()
@@ -1169,15 +1187,15 @@ class Model(object):
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__trace_test(cav.source, tracer)
+                self.__trace(cav.source, tracer)
 
         else:
             if len(self.__cavities):
                 for cav in self.__cavities.keys():
-                    self.__trace_test(cav.source, tracer)
+                    self.__trace(cav.source, tracer)
             else:
                 for node in tracer.out.keys():
-                    self.__trace_test(node, tracer)
+                    self.__trace(node, tracer)
 
         return tracer
 
