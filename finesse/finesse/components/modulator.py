@@ -2,7 +2,7 @@
 Optical components performing modulation of beams.
 """
 
-from .general import Connector, FrequencyGenerator
+from .general import Connector, FrequencyGenerator, NodeDirection, NodeType
 from scipy.special import j0, jn
 import numpy as np
 
@@ -51,16 +51,17 @@ class Modulator(Connector, FrequencyGenerator):
         self.mod_type = mod_type
         self.phase = phase
 
-        # Here we register that fact this component will
-        # want to have some nodes as well
-        # the couplings between them
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
+
+        # optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
     def _couples_frequency(self, connection, f_in, f_out):
         df = f_in.f - f_out.f

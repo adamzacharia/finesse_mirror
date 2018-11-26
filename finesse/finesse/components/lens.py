@@ -1,5 +1,5 @@
 import numpy as np
-from .general import Connector
+from .general import Connector, NodeDirection, NodeType
 
 class Lens(Connector):
     """
@@ -22,17 +22,17 @@ class Lens(Connector):
 
         self.f = f
 
-        self._register_opt_node_in(1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in(2)
-        self._register_opt_node_out(2)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        self._register_mech_node('z')
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
 
-        self._register_node_coupling("a11", 1, 1)
-        self._register_node_coupling("a22", 2, 2)
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        # optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
     @property
     def f(self):
@@ -92,7 +92,5 @@ class Lens(Connector):
 
     def _fill_matrix(self, sim):
         for freq in sim.frequencies.values():
-            sim[(self, "a12", freq, freq)][:] = self.__I
-            sim[(self, "a22", freq, freq)][:] = self.__I
             sim[(self, "a12", freq, freq)][:] = self.__I
             sim[(self, "a21", freq, freq)][:] = self.__I
