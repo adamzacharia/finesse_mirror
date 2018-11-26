@@ -309,7 +309,7 @@ class NumberTestCase(KatParserTestCase):
     def test_number(self):
         test_cases = ["1", "31.425", "-1", "-64.132", "3e5", "5.3e6", "-5e7",
                       "3.1e2", "4p", "5.3u", "6m", "7k", "8.5M", "4.1G",
-                      "9.999T", "+inf"]
+                      "9.999T", "inf"]
         for case in test_cases:
             self.reset()
             self.parser.parse("lens lens1 {} n1 n2".format(case))

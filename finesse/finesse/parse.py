@@ -64,11 +64,11 @@ class KatParser(metaclass=abc.ABCMeta):
     # TODO:phil: Treating FTblocks as comments for now
     t_ignore_COMMENT = r'(\#|\%).*'
 
-    # Number token including scientific notation, float, or +/- inf (all states).
-    # Alternatively, any string starting with $
+    # Number token including scientific notation, float,
+    # or +/- inf (all states). Alternatively, any string starting with $
     t_ANY_NUMBER = r'[+-]?((inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?)|(\$[a-zA-Z0-9_]+))'
 
-    # Any character that isn't an equals sign or newline
+    # All allowed characters after an equals sign
     t_ANY_FUNCTIONSTRING = r"=[^=\n]+"
 
     def __init__(self):
@@ -105,9 +105,6 @@ class KatParser(metaclass=abc.ABCMeta):
         if path is not None:
             if text is not None:
                 raise ValueError("cannot specify both text and a file to parse")
-
-            if not os.path.isfile(path):
-                raise FileNotFoundError("cannot read '{path}'".format(path=path))
 
             with open(path, "r") as obj:
                 text = obj.read()
@@ -180,7 +177,10 @@ class KatParser(metaclass=abc.ABCMeta):
     # Component strings, i.e. any word that doesn't begin with a number (component state).
     def t_component_STRING(self, t):
         r'[a-zA-Z_][a-zA-Z0-9_]*\*?'
-        t.type = "STRING"
+        if (t.value == "inf"):
+            t.type = "NUMBER"
+        else:
+            t.type = "STRING"
         return t
 
     def p_error(self, p):
@@ -394,7 +394,7 @@ class KatParser(metaclass=abc.ABCMeta):
         function_string = p[3]
 
         # Trim the starting "=" from the function string, and any whitespace
-        self.functions[name] = function_string[1:].strip(string.whitespace)
+        self.functions[name] = function_string[1:].strip()
 
     def p_lock(self, p):
         '''instruction : LOCK STRING NUMBER NUMBER NUMBER end'''
