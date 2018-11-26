@@ -4,11 +4,10 @@ around components inside a cavity.
 """
 
 from copy import copy
-from functools import reduce
 import cmath
+
 import numpy as np
-import networkx as nx
-from finesse.beamtrace import Tracer, TraceType
+
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
 from finesse.utilities import apply_ABCD
@@ -445,30 +444,13 @@ class Cavity(ModelElement):
     def _update_FSR(self):
         self.__FSR = self._model._CLIGHT/self.__length
 
-
-    # TODO: move defn to Tracer.__run_cavpower(path)
     def _update_power(self):
-        cav_power = 1.0
-        for i, (from_node, to_comp) in enumerate(self.__full_path):
-            if to_comp == self.__source_comp:
-                to_node = self.__full_path[0][0]
-            else:
-                to_node = self.__full_path[i+1][0]
-            if isinstance(to_comp, Mirror):
-                if from_node.attached_space == to_node.attached_space: #reflection
-                    cav_power *= to_comp.R
-                else: # transmission
-                    cav_power *= to_comp.T
-            elif isinstance(to_comp, Beamsplitter):
-                if ((from_node.port == 1 and to_node.port == 2) or
-                        (from_node.port == 2 and to_node.port == 1) or
-                        (from_node.port == 3 and to_node.port == 4) or
-                        (from_node.port == 4 and to_node.port == 3)): # reflection
-                    cav_power *= to_comp.R
-                else: # transmission
-                    cav_power *= to_comp.T
-        self.__power = cav_power
-        self.__loss = 1.0 - cav_power
+        from finesse.beamtrace import TraceType, Tracer
+
+        tracer = Tracer(self._model)
+        power = tracer.run(TraceType.CAVPOWER, cavity_path=self.__full_path)
+        self.__power = power
+        self.__loss = 1.0 - power
 
     def _update_finesse(self):
         _loss = np.sqrt(1.0 - self.__loss)
@@ -501,6 +483,8 @@ class Cavity(ModelElement):
             self.__resolution_y = self.__finesse*0.5*self.__rt_gouy_y/np.pi
 
     def _update_ABCD(self):
+        from finesse.beamtrace import TraceType, Tracer
+
         tracer = Tracer(self._model)
         self.__rt_ABCD_x, self.__rt_ABCD_y = tracer.run(
             TraceType.RT_ABCD, cavity_path=self.__full_path
@@ -540,35 +524,6 @@ class Cavity(ModelElement):
             else:
                 self.__stability_y = 0.5*(1 + _m)
 
-    def trace(self):
-        """Traces the beam through the cavity, setting
-        the q-values at each node.
-
-        This method uses the tracing functionality provided by
-        :class:`.Model` with an extra step for computing the
-        back-reflection from target to source.
-        """
-        self._model._trace_path(
-            self.__source, self.__target
-        )
-        # need extra step for final reflection at source
-        Mabcd_x = self.__source_comp.ABCD(
-            self.__target, self.__source, direction='x'
-        )
-        Mabcd_y = self.__source_comp.ABCD(
-            self.__target, self.__source, direction='y'
-        )
-        self.__source.qx = apply_ABCD(
-            Mabcd_x, self.__target.qx,
-            self.__source.attached_space.nr,
-            self.__source.attached_space.nr
-        )
-        self.__source.qy = apply_ABCD(
-            Mabcd_y, self.__target.qy,
-            self.__source.attached_space.nr,
-            self.__source.attached_space.nr
-        )
-
     def update(self):
         """Performs a full update of this cavity instance, recomputing
         the node path and all parameters."""
@@ -578,7 +533,7 @@ class Cavity(ModelElement):
             self.__full_path = self._model.full_path(self.source, self.target, self.__via)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
-        self._update_ABCD() # set all node q-values within path
+        self._update_ABCD()
         self._update_eigenmode()
         self._update_stability()
         self._update_round_trip_length()

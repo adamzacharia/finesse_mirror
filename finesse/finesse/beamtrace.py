@@ -9,13 +9,14 @@ from collections import OrderedDict
 from functools import reduce
 import networkx as nx
 import numpy as np
-from .components import Connector, Node, Space, Mirror, Beamsplitter
+from .components import Beamsplitter, Mirror, Space
 from .components.node import QSetMode
 from .exceptions import NodeException
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD
 
 class TraceType(enum.Enum):
-    """
+    """Enum determining the type of tracing algorithm
+    to be run by a :class:`.Tracer` object.
     """
     SIMULATION = 0
     UTILITY = 1
@@ -24,7 +25,27 @@ class TraceType(enum.Enum):
     CAVPOWER = 4
 
 class Tracer(object):
-    def __init__(self, model=None, gauss=None):
+    """
+    An object handling any type of tracing to be performed on a model
+    or components of a model. This includes the beam tracing required
+    for HOM simulations and utility beam traces with custom input beam
+    parameters; as well as computations such as round-trip ABCD matrices
+    for :class:`.Cavity` objects.
+    """
+    def __init__(self, model, gauss=None):
+        """Constructs a new instance of `Tracer` with the specified properties.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+
+            The model to be associated with the tracer.
+
+        gauss : dict
+
+            Dictionary of nodes [keys] and (qx, qy) tuples [values]
+            containing user set "gauss commands".
+        """
         self.out = {} # holds nodes as keys and (qx, qy, QSetMode) as values
         self.__model = model
         self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
@@ -41,7 +62,7 @@ class Tracer(object):
 
         if (trace_type == TraceType.SIMULATION or
                 trace_type == TraceType.UTILITY or
-                    trace_type == TraceType.ABCD):
+                trace_type == TraceType.ABCD):
             from_node = kwargs["from_node"]
             to_node = kwargs["to_node"]
             try: via_node = kwargs["via_node"]
@@ -68,9 +89,13 @@ class Tracer(object):
             elif trace_type == TraceType.ABCD:
                 pass
 
-        elif trace_type == TraceType.RT_ABCD:
+        elif (trace_type == TraceType.RT_ABCD or
+                  trace_type == TraceType.CAVPOWER):
             path = kwargs["cavity_path"]
-            return self.__run_rtabcd(path)
+            if trace_type == TraceType.RT_ABCD:
+                return self.__run_rtabcd(path)
+            if trace_type == TraceType.CAVPOWER:
+                return self.__run_cavpower(path)
 
     def __run_rtabcd(self, path):
         matrices_x = []
@@ -104,6 +129,27 @@ class Tracer(object):
 
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
+    def __run_cavpower(self, path):
+        cav_power = 1.0
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp == path[-1][1]:
+                next_node = path[0][0]
+            else:
+                next_node = path[i+1][0]
+            if isinstance(to_comp, Mirror):
+                if curr_node.attached_space == next_node.attached_space: #reflection
+                    cav_power *= to_comp.R
+                else: # transmission
+                    cav_power *= to_comp.T
+            elif isinstance(to_comp, Beamsplitter):
+                if ((curr_node.port == 1 and next_node.port == 2) or
+                        (curr_node.port == 2 and next_node.port == 1) or
+                        (curr_node.port == 3 and next_node.port == 4) or
+                        (curr_node.port == 4 and next_node.port == 3)): # reflection
+                    cav_power *= to_comp.R
+                else: # transmission
+                    cav_power *= to_comp.T
+        return cav_power
 
     def __run_simtrace(self, path):
         for i, (curr_node, to_comp) in enumerate(path):
