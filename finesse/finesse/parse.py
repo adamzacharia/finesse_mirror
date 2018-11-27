@@ -4,13 +4,11 @@ Kat file parser.
 
 import abc
 import logging
-import math
 import re
-import string
 from ply import lex, yacc
+from collections import OrderedDict
 
 LOGGER = logging.getLogger(__name__)
-
 
 
 class KatParser(metaclass=abc.ABCMeta):
@@ -19,8 +17,8 @@ class KatParser(metaclass=abc.ABCMeta):
     # Additional states.
     # Note: avoid underscores in state names.
     states = (
-        # Component state, required so that component names can be the same as types, e.g. "m1".
-        # In this case, STRING token matching is overridden.
+        # Component state, required so that component names can be the same as
+        # types, e.g. "m1". In this case, STRING token matching is overridden.
         ("component", "inclusive"),
     )
 
@@ -42,7 +40,9 @@ class KatParser(metaclass=abc.ABCMeta):
         r"func": "FUNCTION",
         r"lock\*?": "LOCK",
         r"put\*?": "PUT",
-        r"noplot": "NOPLOT"
+        r"noplot": "NOPLOT",
+        r"FTblock": "FTBLOCK_START",
+        r"FTend": "FTBLOCK_END"
     }
 
     # Top level tokens.
@@ -50,6 +50,7 @@ class KatParser(metaclass=abc.ABCMeta):
         "STRING",  # strings in component definitions
         "NUMBER",  # numbers in component definitions
         "FUNCTIONSTRING",  # string for user-defined functions
+        "FTBLOCK",
         "NEWLINE",
         "EOF"
     ]
@@ -61,42 +62,44 @@ class KatParser(metaclass=abc.ABCMeta):
     t_ignore = ' \t'
 
     # Ignore comments.
-    # TODO:phil: Treating FTblocks as comments for now
-    t_ignore_COMMENT = r'(\#|\%).*'
+    t_ignore_COMMENT = r'\#.*'
 
-    # Number token including scientific notation, float,
-    # or +/- inf (all states). Alternatively, any string starting with $
-    t_ANY_NUMBER = r'[+-]?((inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?)|(\$[a-zA-Z0-9_]+))'
+    # FTblock starting comment
+    t_ANY_FTBLOCK = r'%%%'
 
     # All allowed characters after an equals sign
     t_ANY_FUNCTIONSTRING = r"=[^=\n]+"
 
     def __init__(self):
         self._previous_newline_position = None
-        # Default simulation components.
-        self.lasers = []
-        self.spaces = []
-        self.mirrors = []
-        self.beam_splitters = []
-        self.directional_beam_splitters = []
-        self.modulators = []
-        self.lenses = []
-        self.amplitude_detectors = []
-        self.photo_detectors = []
-        self.cavities = []
-        # Non-component commands
-        self.constants = {}
-        self.attributes = {}
-        self.variables = {}
-        self.functions = {}
-        self.locks = []
-        self.puts = []
-        self.noplots = []
         # Lexer and parser.
         self.lexer = lex.lex(module=self, errorlog=LOGGER)
         self.parser = yacc.yacc(module=self, errorlog=LOGGER)
         # Flag for when end of file has been reached.
-        self._eof = False
+        self.reset()
+
+    def _default_components(self):
+        return {
+                # Default simulation components.
+                "lasers": [],
+                "spaces": [],
+                "mirrors": [],
+                "beam_splitters": [],
+                "directional_beam_splitters": [],
+                "modulators": [],
+                "lenses": [],
+                "amplitude_detectors": [],
+                "photo_detectors": [],
+                "cavities": [],
+                # Non-component commands
+                "constants": {},
+                "attributes": {},
+                "variables": {},
+                "functions": {},
+                "locks": [],
+                "puts": [],
+                "noplots": [],
+                }
 
     def parse(self, text=None, path=None):
         if text is None and path is None:
@@ -109,16 +112,20 @@ class KatParser(metaclass=abc.ABCMeta):
             with open(path, "r") as obj:
                 text = obj.read()
 
-        if self._eof:
-            # Reset end of file.
-            self._eof = False
-
-        # Reset lexer.
+        # Reset the lexer.
+        # TODO:phil: do we want to reset the e.g. lineno here, or treat
+        # multiple files as one when calling parse() multiple times?
         self.lexer.lineno = 1
+        self.lexer.ftblock = None
         self._previous_newline_position = 0
-        self.lexer.begin("INITIAL") # initial state
+        self.lexer.begin("INITIAL")  # initial state
+        self._eof = False
 
         self.parser.parse(text, lexer=self.lexer)
+
+    def reset(self):
+        self.blocks = OrderedDict()
+        self.blocks[None] = self._default_components()
 
     # Token error handling.
     def t_error(self, t):
@@ -138,7 +145,8 @@ class KatParser(metaclass=abc.ABCMeta):
         return t
 
     # Detect new lines (component state).
-    # This is identical to t_INITIAL_newline, except it also pops out of the component state.
+    # This is identical to t_INITIAL_newline,
+    # except it also pops out of the component state.
     def t_component_newline(self, t):
         r'\n+'
         # Pop out of component state.
@@ -150,6 +158,9 @@ class KatParser(metaclass=abc.ABCMeta):
         if self._eof:
             # EOF token already thrown, so finish.
             return None
+        if t.lexer.ftblock is not None:
+            # TODO:phil: throw a warning that there's an unterminated FTblock
+            pass
         self._eof = True
         # EOF acts like a newline.
         self.lexer.lineno += 1
@@ -158,7 +169,8 @@ class KatParser(metaclass=abc.ABCMeta):
         return t
 
     # Detect end of file (component state).
-    # This is identical to t_INITIAL_eof, except it also pops out of the component state.
+    # This is identical to t_INITIAL_eof,
+    # except it also pops out of the component state.
     def t_component_eof(self, t):
         # Pop out of component state.
         t.lexer.pop_state()
@@ -174,13 +186,33 @@ class KatParser(metaclass=abc.ABCMeta):
         t.lexer.push_state("component")
         return t
 
-    # Component strings, i.e. any word that doesn't begin with a number (component state).
+    # Component strings, i.e. any word that doesn't begin with a number
+    # (component state).
     def t_component_STRING(self, t):
         r'[a-zA-Z_][a-zA-Z0-9_]*\*?'
         if (t.value == "inf"):
             t.type = "NUMBER"
+            t.value = float(t.value)
         else:
             t.type = "STRING"
+        return t
+
+    # Number token including scientific notation, float,
+    # or +/- inf (all states). Alternatively, any string starting with $
+    def t_ANY_NUMBER(self, t):
+        r'[+-]?((inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?)|(\$[a-zA-Z0-9_]+))'
+        if (t.value.startswith("$")):
+            return t
+        if (re.match(".*[pnumkMGT]$", t.value)):
+            t.value = t.value.replace("p", "e-12")
+            t.value = t.value.replace("n", "e-9")
+            t.value = t.value.replace("u", "e-6")
+            t.value = t.value.replace("m", "e-3")
+            t.value = t.value.replace("k", "e3")
+            t.value = t.value.replace("M", "e6")
+            t.value = t.value.replace("G", "e9")
+            t.value = t.value.replace("T", "e12")
+        t.value = float(t.value)
         return t
 
     def p_error(self, p):
@@ -199,7 +231,7 @@ class KatParser(metaclass=abc.ABCMeta):
                     # compensate for mistaken newlines
                     lineno -= p.value.count("\n")
                 else:
-                    message = "'%s'" % p.value
+                    message = str(p)  # "'%s'" % p.value
             else:
                 # error message thrown by production
                 message = str(p)
@@ -213,7 +245,8 @@ class KatParser(metaclass=abc.ABCMeta):
 
         raise KatParserError(message, line=lineno, pos=self.lexer.lexpos)
 
-    # Top level instruction list. This is the final rule reached in a successful parse.
+    # Top level instruction list.
+    # This is the final rule reached in a successful parse.
     def p_instruction_list(self, p):
         '''instruction_list : instruction
                             | instruction_list instruction'''
@@ -250,6 +283,20 @@ class KatParser(metaclass=abc.ABCMeta):
         else:
             p[0] = [(p[1], p[2])]
 
+    def p_ftblock(self, p):
+        ''' instruction : FTBLOCK STRING STRING end'''
+        name = p[3]
+        if (p[2] == "FTblock"):
+            # TODO:phil: throw warnings if we're either already in an FTblock
+            # or if we've already parsed an ftblock with the same name
+            p.lexer.ftblock = name
+            self.blocks[name] = self._default_components()
+        elif (p[2] == "FTend"):
+            if (p.lexer.ftblock != name):
+                message = "Invalid FTend {}".format(name)
+                raise KatParserError(message, line=p.lexer.lineno, pos=p.lexer.pos)
+            p.lexer.ftblock = None
+
     def p_laser(self, p):
         '''instruction : LASER STRING NUMBER NUMBER STRING end
                        | LASER STRING NUMBER NUMBER NUMBER STRING end'''
@@ -260,7 +307,8 @@ class KatParser(metaclass=abc.ABCMeta):
             # Phase not specified.
             values.insert(3, None)
 
-        self.lasers.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["lasers"].append(dict(zip(params, values)))
 
     def p_space(self, p):
         '''instruction : SPACE STRING NUMBER STRING STRING end
@@ -272,23 +320,26 @@ class KatParser(metaclass=abc.ABCMeta):
             # Index of refraction not specified.
             values.insert(2, None)
 
-        self.spaces.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["spaces"].append(dict(zip(params, values)))
 
     def p_mirror(self, p):
         '''instruction : MIRROR STRING NUMBER NUMBER NUMBER STRING STRING end'''
-        params = ["name", "R", "T", "phi", "node1", "node2"]
+        params = ["name", "R", "T", "L", "phi", "node1", "node2"]
         values = p[2:-1]
 
-        if p[1] == "m1":
+        if p[1] == "m":
+            # R / T
+            values.insert(3, None)
+        elif p[1] == "m1":
             # T / Loss.
-            params[1] = "T"
-            params[2] = "Loss"
+            values.insert(1, None)
         elif p[1] == "m2":
             # R / Loss.
-            params[1] = "R"
-            params[2] = "Loss"
+            values.insert(2, None)
 
-        self.mirrors.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["mirrors"].append(dict(zip(params, values)))
 
     def p_beam_splitter(self, p):
         '''instruction : BEAM_SPLITTER STRING NUMBER NUMBER NUMBER NUMBER STRING STRING STRING STRING end'''
@@ -304,14 +355,16 @@ class KatParser(metaclass=abc.ABCMeta):
             params[1] = "R"
             params[2] = "Loss"
 
-        self.beam_splitters.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["beam_splitters"].append(dict(zip(params, values)))
 
     def p_directional_beam_splitter(self, p):
         '''instruction : DIRECTIONAL_BEAM_SPLITTER STRING STRING STRING STRING STRING end'''
         params = ["name", "node1", "node2", "node3", "node4"]
         values = p[2:-1]
 
-        self.directional_beam_splitters.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["directional_beam_splitters"].append(dict(zip(params, values)))
 
     def p_modulator(self, p):
         '''instruction : MODULATOR STRING NUMBER NUMBER NUMBER STRING STRING STRING end
@@ -322,14 +375,16 @@ class KatParser(metaclass=abc.ABCMeta):
         if len(values) == 7:
             values.insert(5, None)
 
-        self.modulators.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["modulators"].append(dict(zip(params, values)))
 
     def p_lens(self, p):
         '''instruction : LENS STRING NUMBER STRING STRING end'''
         params = ["name", "f", "node1", "node2"]
         values = p[2:-1]
 
-        self.lenses.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["lenses"].append(dict(zip(params, values)))
 
     def p_amplitude_detector(self, p):
         '''instruction : AMPLITUDE_DETECTOR STRING NUMBER NUMBER NUMBER STRING end
@@ -342,7 +397,8 @@ class KatParser(metaclass=abc.ABCMeta):
             values.insert(1, None)
             values.insert(2, None)
 
-        self.amplitude_detectors.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
 
     def p_photo_detector(self, p):
         '''instruction : PHOTO_DETECTOR STRING STRING end
@@ -357,14 +413,16 @@ class KatParser(metaclass=abc.ABCMeta):
                 params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
             values = [values[0], *values[1], values[2]]
 
-        self.photo_detectors.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["photo_detectors"].append(dict(zip(params, values)))
 
     def p_cavity(self, p):
         '''instruction : CAVITY STRING STRING STRING STRING STRING end'''
         params = ["name", "component1", "node1", "component2", "node2"]
         values = p[2:-1]
 
-        self.cavities.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["cavities"].append(dict(zip(params, values)))
 
     def p_constant(self, p):
         '''instruction : CONSTANT STRING NUMBER end
@@ -372,21 +430,24 @@ class KatParser(metaclass=abc.ABCMeta):
         name = p[2]
         val = p[3]
 
-        self.constants[name] = val
+        block = self.lexer.ftblock
+        self.blocks[block]["constants"][name] = val
 
     def p_attribute(self, p):
         '''instruction : ATTRIBUTE STRING attribute_list end'''
         comp = p[2]
         attrs = p[3]
 
-        self.attributes[comp] = attrs
+        block = self.lexer.ftblock
+        self.blocks[block]["attributes"][comp] = attrs
 
     def p_variable(self, p):
         '''instruction : VARIABLE STRING STRING STRING end'''
         name = p[2]
         parameter = (p[3], p[4])
 
-        self.variables[name] = parameter
+        block = self.lexer.ftblock
+        self.blocks[block]["variables"][name] = parameter
 
     def p_function(self, p):
         '''instruction : FUNCTION STRING FUNCTIONSTRING end'''
@@ -394,7 +455,8 @@ class KatParser(metaclass=abc.ABCMeta):
         function_string = p[3]
 
         # Trim the starting "=" from the function string, and any whitespace
-        self.functions[name] = function_string[1:].strip()
+        block = self.lexer.ftblock
+        self.blocks[block]["functions"][name] = function_string[1:].strip()
 
     def p_lock(self, p):
         '''instruction : LOCK STRING NUMBER NUMBER NUMBER end'''
@@ -405,7 +467,8 @@ class KatParser(metaclass=abc.ABCMeta):
             values.append(True)
         else:
             values.append(False)
-        self.locks.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["locks"].append(dict(zip(params, values)))
 
     def p_put(self, p):
         '''instruction : PUT STRING STRING NUMBER end'''
@@ -416,14 +479,16 @@ class KatParser(metaclass=abc.ABCMeta):
             values.append(True)
         else:
             values.append(False)
-        self.puts.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["puts"].append(dict(zip(params, values)))
 
     def p_noplot(self, p):
         '''instruction : NOPLOT STRING end'''
         params = ["output"]
         values = p[2:-1]
 
-        self.noplots.append(dict(zip(params, values)))
+        block = self.lexer.ftblock
+        self.blocks[block]["noplots"].append(dict(zip(params, values)))
 
 
 class KatParserError(ValueError):
