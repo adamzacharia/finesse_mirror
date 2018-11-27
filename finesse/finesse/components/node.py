@@ -4,6 +4,9 @@ Objects for connecting and registering connections between components.
 
 import enum
 import weakref
+import finesse
+
+from collections import OrderedDict
 
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
@@ -27,51 +30,32 @@ class NodeType(enum.Enum):
     MECHANICAL = 2
 
 
-class Nodes(Freezable):
+class NodeDirection(enum.Enum):
     """
-    A wrapper around a dictionary containing the nodes at
-    a component.
+    Enum describing the direction that information at a :class:`.Node`
+    flows.
+
+    This is largely a description to help understand how external information
+    flows in and out of a component. Inside a component all nodes will
+    couple to one another in more complex ways.
+
+    Input nodes are those going into a component, whereas output
+    describe those leaving. For example incident and reflected light fields.
+
+    Bidrectional takes information either direction. For example a mechanical
+    degree of freedom, external forces can be applied to it, or
+    its motion can be coupled to some external system.
     """
-    def __init__(self):
-        """Constructs a new, empty instance of `Nodes`."""
-        self.__nodes = {}
-
-    def __contains__(self, key):
-        return key in self.__nodes
-
-    def __getitem__(self, key):
-        return self.__nodes[key]
-
-    def __setitem__(self, key, value):
-        self.__nodes[key] = value
-        self._unfreeze()
-        setattr(self, key, value)
-        self._freeze()
-
-    def __len__(self):
-        return len(self.__nodes)
-
-    def __iter__(self):
-        return iter(self.__nodes.values())
-
-    def values(self):
-        """Retrieves a list of all the :class:`.Node` instances
-        stored within this object.
-        """
-        return self.__nodes.values()
+    INPUT = 0
+    OUTPUT = 1
+    BIDIRECTIONAL = 2
 
 
-class Node(object):
+class Port(Freezable):
     """
-    An object representation of a specific connection at a component. Mathematically
-    a node represents a single equation in the interferometer matrix.
-
-    A `Node` represents a connection point of a component and can only
-    be owned by a single component instance - with weak references stored
-    by the connected components.
     """
     def __init__(self, name, component, node_type):
-        """Constructs a new instance of `Node` with the specified properties.
+        """Constructs a new instance of `Port` with the specified properties.
 
         Parameters
         ----------
@@ -84,12 +68,150 @@ class Node(object):
         node_type : :class:`.NodeType`
             Physical node type
         """
+        self._unfreeze()
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
         self.__type = node_type
+        self.__nodes = OrderedDict()
+        self._freeze()
+
+    def _add_node(self, name, direction=None, node=None):
+        """
+        Adds a new node to this port. Once called the new node
+        can be access with:
+
+            obj.port.name
+
+        Parameters
+        ----------
+        name : str
+            Name of the new node
+
+        """
+        if name in self.__nodes:
+            raise Exception("Node already added to this component")
+
+        if node is None:
+            if self.__type == NodeType.OPTICAL:
+                if direction is None:
+                    raise Exception("Node direction must be specified for optical nodes")
+                node = OpticalNode(name, self, direction)
+            elif self.__type == NodeType.MECHANICAL:
+                node = MechanicalNode(name, self)
+            else:
+                raise Exception("Unexpected node type")
+
+        assert(node is not None)
+
+        if node.type != self.type:
+            raise Exception("Node and port type must be the same")
+
+        self.__nodes[name] = node
+        self._unfreeze()
+        assert(not hasattr(self, name))
+        setattr(self, name, node)
+        self._freeze()
 
     def __repr__(self):
-        return "<Node {}.{}>".format(self.component.name, self.name)
+        return "<Port {}.{}>".format(self.component.name, self.name)
+
+    @property
+    def type(self):
+        """:class:`.NodeType` of the port object.
+
+        :getter: Returns the node-type of the port (read-only).
+        """
+        return self.__type
+
+    @property
+    def name(self):
+        """Name of the port object.
+
+        :getter: Returns the name of the port (read-only).
+        """
+        return self.__name
+
+    @property
+    def _model(self): return self.__component()._model
+
+    @property
+    def component(self):
+        """The component which has ownership of this port.
+
+        :getter: Returns the component that this port belongs to (read-only).
+        """
+        return self.__component()
+
+    @property
+    def is_connected(self):
+        """
+        :Getter: Returns true if this port is attached to another component
+        """
+        return self.attached_to is not None
+
+    @property
+    def attached_to(self):
+        """
+        :getter: Returns the component this port is attached to, or returns None
+        """
+        if self.type == NodeType.OPTICAL:
+            spaces = [_.attached_space for _ in self.nodes]
+            if all([spaces[0] == _ for _ in spaces]):
+                return spaces[0]
+            else:
+                raise Exception("Nodes are somehow connected to different "
+                                "spaces which should not happen")
+        else:
+            raise NotImplemented()
+
+    @property
+    def nodes(self):
+        return tuple(self.__nodes.values())
+
+
+class Node(object):
+    """
+    An object representation of a specific connection at a component. Mathematically
+    a node represents a single equation in the interferometer matrix.
+
+    A `Node` represents a connection point of a component and can only
+    be owned by a single component instance - with weak references stored
+    by the connected components.
+    """
+    def __init__(self, name, port, node_type, direction):
+        """Constructs a new instance of `Node` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of this node
+
+        component : :class:`.Port`
+            The port that this node belongs to
+
+        node_type : :class:`.NodeType`
+            Physical node type
+        """
+        self.__port = weakref.ref(port)
+        self.__component = weakref.ref(port.component)
+        self.__name = check_name(name)
+        self.__type = node_type
+        self.__direction = direction
+        self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
+
+    def __repr__(self):
+        if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
+        if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
+        if self.__type == NodeType.ELECTRICAL: cls = "ElectricalNode"
+
+        return "<{} {}>".format(cls, self.full_name)
+
+    @property
+    def full_name(self):
+        """
+        :getter: Returns a full name of the node: {component name}.{port name}.{node name}
+        """
+        return self.__full_name
 
     @property
     def type(self):
@@ -98,6 +220,33 @@ class Node(object):
         :getter: Returns the node-type of the node (read-only).
         """
         return self.__type
+
+    @property
+    def direction(self):
+        """
+        :class:`.NodeDirection` of this node. This is largely a
+        description to help understand how external information flow
+        in and out of a component. Inside a component all nodes will
+        couple to one another in more complex ways.
+
+        Input nodes are those going into a component, whereas output
+        describe those leaving. For example incident and reflected light fields.
+
+        Bidrectional takes information either direction. For example a mechanical
+        degree of freedom, external forces can be applied to it, or
+        its motion can be coupled to some external system.
+
+        :getter: Returns the directionality of the node (read-only).
+        """
+        return self.__direction
+
+    @property
+    def port(self):
+        """:class:`.Port` this node is attached to.
+
+        :getter: Returns the port of this node (read-only).
+        """
+        return self.__port()
 
     @property
     def name(self):
@@ -118,12 +267,13 @@ class Node(object):
         """
         return self.__component()
 
+
 class MechanicalNode(Node):
     """
     An object representation of a specific mechanical degree of freedom of a
     component.
     """
-    def __init__(self, name, component):
+    def __init__(self, name, port):
         """Constructs a new instance of `MechanicalNode` with the specified properties.
 
         Parameters
@@ -131,13 +281,10 @@ class MechanicalNode(Node):
         name : str
             Name of the mechanical motion
 
-        component : Sub-class of :class:`finesse.components.general.Connector`
-            The component that this node belongs to
+        port : :class:`.Port`
+            The port that this node belongs to
         """
-        super().__init__(name, component, NodeType.MECHANICAL)
-
-    def __repr__(self):
-        return "<MechanicalNode {}.{}>".format(self.component.name, self.name)
+        super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
 
 
 class OpticalNode(Node):
@@ -147,50 +294,23 @@ class OpticalNode(Node):
     properties such as the beam parameter (of type :class:`.BeamParam`)
     at the nodes' position within the interferometer.
     """
-    def __init__(self, component, port, is_input):
+    def __init__(self, name, port, direction):
         """Constructs a new instance of `OpticalNode` with the specified properties.
 
         Parameters
         ----------
-        component : Sub-class of :class:`finesse.components.general.Connector`
-            The component that this node belongs to
-
-        port : int
-            Optical port number, port > 0
-
-        is_input : bool
+        name : str
+            Name of this node
+        port : :class:`.Port`
+            The port that this node belongs to
+        direction : :class:`.NodeDirection`
             True if the field at this node is going into the component
         """
-
-        assert(port > 0)
-        self.__port = int(port)
-        self.__is_input = is_input
-
-        name = "n%i" % self.port
-
-        if is_input:
-            name += 'i'
-        else:
-            name += 'o'
-
-        super().__init__(name, component, NodeType.OPTICAL)
-
+        super().__init__(name, port, NodeType.OPTICAL, direction)
 
         self.__qx = (None, None)
         self.__qy = (None, None)
 
-
-    def __repr__(self):
-        return "<OpticalNode {}.{}>".format(self.component.name, self.name)
-
-    @property
-    def port(self):
-        """Port number of the node defining the connection point
-        on the owning component.
-
-        :getter: Returns the node's port number.
-        """
-        return self.__port
 
     @property
     def is_input(self):
@@ -200,7 +320,7 @@ class OpticalNode(Node):
         :getter: Returns `True` if the field at this node
                  goes into `self.component` (read-only).
         """
-        return self.__is_input
+        return self.direction == NodeDirection.INPUT
 
     def __q_set_check(self, value):
         if isinstance(value, complex):
@@ -287,11 +407,15 @@ class OpticalNode(Node):
     def qx(self, value):
         # case: node.qx = (qx, QSetMode.FOO)
         if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try: self.__qx = (self.__q_set_check(value[0]), value[1])
+            try:
+                self.__qx = (self.__q_set_check(value[0]), value[1])
+                self._model.set_node_beamparam(self, value, direction='x')
             except TypeError: raise
         # case: node.qx = qx
         else:
-            try: self.__qx = (self.__q_set_check(value), QSetMode.USER)
+            try:
+                self.__qx = (self.__q_set_check(value), QSetMode.USER)
+                self._model.set_node_beamparam(self, value, direction='x')
             except TypeError: raise
 
     @property
@@ -309,11 +433,15 @@ class OpticalNode(Node):
     def qy(self, value):
         # case: node.qy = (qy, QSetMode.FOO)
         if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try: self.__qy = (self.__q_set_check(value[0]), value[1])
+            try:
+                self.__qy = (self.__q_set_check(value[0]), value[1])
+                self._model.set_node_beamparam(self, value, direction='y')
             except TypeError: raise
         # case: node.qy = qy
         else:
-            try: self.__qy = (self.__q_set_check(value), QSetMode.USER)
+            try:
+                self.__qy = (self.__q_set_check(value), QSetMode.USER)
+                self._model.set_node_beamparam(self, value, direction='y')
             except TypeError: raise
 
     @property
@@ -324,14 +452,16 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
-        if self.__is_input:
+        if self.is_input:
             edges = self._model.network.in_edges(self)
         else:
             edges = self._model.network.out_edges(self)
 
-        if not edges: return None
+        for edge in edges:
+            edge_data = self._model.network.get_edge_data(*edge)
+            owner = edge_data['owner']()
 
-        _edges = list(edges)
-        edge_data = self._model.network.get_edge_data(*(_edges[0]))
+            if isinstance(owner, finesse.components.Space):
+                return owner
 
-        return edge_data['owner']()
+        return None

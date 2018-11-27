@@ -4,6 +4,7 @@ point in a configuration.
 """
 
 from .general import Connector
+from .node import NodeType, NodeDirection
 import numpy as np
 
 class Nothing(Connector):
@@ -31,15 +32,19 @@ class Nothing(Connector):
         super().__init__(name)
 
         # Here we register that fact this component will
-        # want to have some nodes as well as
+        # want to have some ports and nodes as well as
         # the couplings between them
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
-
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        self._add_port('n1', NodeType.OPTICAL) # front
+        self._add_port('n2', NodeType.OPTICAL) # back
+        # input and output optical fields at port 1 (Front face)
+        self.n1._add_node("i", NodeDirection.INPUT)
+        self.n1._add_node("o", NodeDirection.OUTPUT)
+        # input and output optical fields at port 2 (Back face)
+        self.n2._add_node("i", NodeDirection.INPUT)
+        self.n2._add_node("o", NodeDirection.OUTPUT)
+        # Optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
     def _fill_matrix(self, M):
         for freq in range(len(self._model.frequencies)):

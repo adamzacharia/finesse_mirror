@@ -11,7 +11,7 @@ from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import NodeType, Nodes, OpticalNode, MechanicalNode
+from finesse.components.node import NodeType, NodeDirection, OpticalNode, MechanicalNode, Port
 from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
@@ -134,6 +134,7 @@ class FrequencyGenerator(object):
         """
         return self.__frequencies[name]()
 
+
 class Connector(ModelElement):
     """
     The base class for any component which connects nodes together.
@@ -156,48 +157,39 @@ class Connector(ModelElement):
         """
         super().__init__(name)
 
-        self.__nodes = Nodes()
+        #self.__nodes = Nodes()
         self.__connections = OrderedDict()
-        self.__ports = set()
+        self.__ports = OrderedDict()
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
-    @property
-    def nodes(self):
-        """The nodes stored by the connector, this includes all node types
-        (optical, electrical and mechanical).
+    # def __nodes_of(self, node_type):
+    #     return [node for node in self.__nodes if node.type == node_type]
 
-        :getter: Returns the stored nodes as a :class:`.Nodes` instance (read-only).
-        """
-        return self.__nodes
-
-    def __nodes_of(self, node_type):
-        return [node for node in self.__nodes if node.type == node_type]
-
-    @property
-    def optical_nodes(self):
-        """The optical nodes stored by the connector.
-
-        :getter: Returns a list of the stored optical nodes.
-        """
-        return self.__nodes_of(NodeType.OPTICAL)
-
-    @property
-    def mechanical_nodes(self):
-        """The mechanical nodes stored by the connector.
-
-        :getter: Returns a list of the stored mechanical nodes (read-only).
-        """
-        return self.__nodes_of(NodeType.MECHANICAL)
-
-    @property
-    def electrical_nodes(self):
-        """The electrical nodes stored by the connector.
-
-        :getter: Returns a list of the stored electric nodes (read-only).
-        """
-        return self.__nodes_of(NodeType.ELECTRICAL)
+    # @property
+    # def optical_nodes(self):
+    #     """The optical nodes stored by the connector.
+    #
+    #     :getter: Returns a list of the stored optical nodes.
+    #     """
+    #     return self.__nodes_of(NodeType.OPTICAL)
+    #
+    # @property
+    # def mechanical_nodes(self):
+    #     """The mechanical nodes stored by the connector.
+    #
+    #     :getter: Returns a list of the stored mechanical nodes (read-only).
+    #     """
+    #     return self.__nodes_of(NodeType.MECHANICAL)
+    #
+    # @property
+    # def electrical_nodes(self):
+    #     """The electrical nodes stored by the connector.
+    #
+    #     :getter: Returns a list of the stored electric nodes (read-only).
+    #     """
+    #     return self.__nodes_of(NodeType.ELECTRICAL)
 
     @property
     def ports(self):
@@ -209,161 +201,60 @@ class Connector(ModelElement):
         tuple
             Read-only tuple of the ports available at this object.
         """
-        return tuple(self.__ports)
+        return tuple(self.__ports.values())
 
-    def is_connected(self, portNumber):
+    def _add_port(self, name, type):
         """
-        Returns true if the port number specified is connected to anything
-        else at this element. To test this is checks whether the output
-        node of the port goes to anything. The input port is not relied
-        upon as internal connections can also exist within the element.
+        Creates either an electrical, mechanical, or optical port for this component.
+        Each port can then have multiple different nodes associated with - each node
+        being an equation to solve for in the linear system.
 
-        Returns
-        -------
-        bool
-            True if the port number specified is connected at this element.
+        For example, the input and output optical field at one part of a component
+        would be one port, i.e. reflection from one side of a mirror.
 
-        Raises
-        ------
-        Exception
-            Raised if the element doesn't have the port number requested.
+        The port is added to the component object directly to be referenced at a later
+        time when the users is connecting components or definining couplings in a component.
         """
-        if portNumber in self.ports:
-            return len(set(self._model.network.neighbors(self.nodes['n%io' % portNumber ]))) > 0
-        else:
-            raise Exception("Port number {} not available at component {}".format(portNumber, self.name))
+        check_name(name)
+
+        if name in self.ports:
+            raise Exception("Port %s already exists for this object" % name)
+
+        if hasattr(self, name):
+            raise Exception("Port name %s already exists as an attribute in of this object" % name)
+
+        p = Port(name, self, type)
+        self.__ports[name] = p
+
+        #self._unfreeze()
+        assert(not hasattr(self, name))
+        setattr(self, name, p)
+        #self._freeze()
 
     @property
     def _registered_connections(self):
         return copy(self.__connections)
 
     @property
-    def _registered_nodes(self):
+    def nodes(self):
         """
-        Retrieves a copy of the nodes of the component.
+        All the nodes of all the ports at this component. Order is likely to
+        be the order in which the ports and nodes were created, but this is not
+        guaranteed.
 
         Returns
         -------
-        nodes_copy : :class:`.Nodes`
-            A copy of the node objects.
+        nodes : tuple(:class:`.Node`)
         """
-        return copy(self.__nodes)
+        nodes = []
 
-    def _register_mech_node(self, name, mech_node=None):
-        """
-        Each element is responsible for keeping a record of what nodes
-        it will want to use. When added to a Model, it will request
-        from each element what nodes it wants to use and then include
-        it.
+        for port in self.__ports.values():
+            nodes.extend(port.nodes)
 
-        An MechanicalNode represents a mechanical degree of freedom of the
-        component. A port is a pair of Nodes, one input and one ouput.
+        return tuple(nodes)
 
-        Parameters
-        ----------
-        name : str
-            Name of mechanical motion
 
-        mech_node : MechanicalNode (optional)
-            Rather than create a new Node, use one already connected
-            to another element as a reference. Typically only used
-            for connections.
-        """
-        if self._model is not None:
-            raise Exception("Component has already been added to a model")
-
-        if mech_node is None:
-            mech_node = MechanicalNode(check_name(name), self)
-
-        name = mech_node.name
-
-        if name in self.__nodes:
-            raise Exception("MechanicalNode called {} already added to component {}".format(mech_node.name, self.name))
-
-        self.__nodes[name] = mech_node
-
-    def __register_opt_node(self, port_number, is_input, optical_node=None):
-        """
-        Each element is responsible for keeping a record of what nodes
-        it will want to use. When added to a Model, it will request
-        from each element what nodes it wants to use and then include
-        it.
-
-        An OpticalNode represents fields travelling in one direction in a
-        model. A port is a pair of Nodes, one input and one ouput.
-
-        You can also register that you want to use an existing Node
-        that has been created by another element. This allows this
-        element to redefine what that node means to them. The primary
-        use of this is for Space elements, which connect two other
-        Components together. In this case, what the input node for
-        the space is the output node of the components, and vice-versa.
-
-        Parameters
-        ----------
-        port_number : int (port_number > 0)
-            Port number this node is associated with.
-        is_input : bool
-            True if this is an input node to this element
-        optical_node : Node (optional)
-            Rather than create a new Node, use one already connected
-            to another element as a reference. Typically only used
-            for space components.
-        """
-        if self._model is not None:
-            raise Exception("Component has already been added to a model")
-
-        assert(port_number > 0)
-        self.__ports.add(port_number)
-
-        if optical_node is None:
-            optical_node = OpticalNode(self, port_number, is_input)
-            name = optical_node.name
-        else:
-            if is_input:
-                name = "n%ii" % port_number
-            else:
-                name = "n%io" % port_number
-
-        if name in self.__nodes:
-            raise Exception("Node called {} already in component {}".format(optical_node.name, self.name))
-
-        self.__nodes[name] = optical_node
-
-    def _register_opt_node_in(self, port_number, optical_node=None):
-        """
-        Registers with a model that this element will want to use an
-        optical input node.
-        """
-        self.__register_opt_node(port_number, True, optical_node=optical_node)
-
-    def _register_opt_node_out(self, port_number, optical_node=None):
-        """
-        Registers with a model that this element will want to use an
-        optical output node.
-        """
-        self.__register_opt_node(port_number, False, optical_node=optical_node)
-
-    _register_opt_node_in.__doc__  += __register_opt_node.__doc__
-    _register_opt_node_out.__doc__ += __register_opt_node.__doc__
-
-    def node(self, name):
-        """
-        Gets a node at this component by its name.
-
-        Parameters
-        ----------
-        name : str
-            Name of the node to retrieve.
-
-        Returns
-        -------
-        node : :class:`.Node`
-            Node corresponding to the specified `name`.
-        """
-        return self.__nodes[name]
-
-    def _register_node_coupling(self, name, from_port, to_port):
+    def _register_node_coupling(self, from_node, to_node):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -385,33 +276,36 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        name : str
-            Name of the connection
         from_port : int
             Port number, uses the input node at this port
         to_port : int
             Port number, uses the output node at this port
         """
+        from finesse.components import Space
+
+        name = "{}->{}".format(from_node.full_name, to_node.full_name)
+
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
         if name in self.__connections:
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
 
-        for _ in [from_port, to_port]:
-            if from_port not in self.ports:
-                raise Exception("Port {} not valid at {} (Available {})".format(from_port, self.name, self.ports))
+        # TODO: decide whether we actually need this - shouldn't be possible
+        #       to connect non-existing ports without python complaining first anyway
+        if isinstance(self, Space):
+            if from_node.port not in from_node.port.component.ports:
+                raise Exception()
+            if to_node.port not in to_node.port.component.ports:
+                raise Exception()
+        else:
+            if from_node.port.name not in self.__ports:
+                raise Exception("Node {}.{} is not available at component `{}`".format(from_node.port.name, from_node.name, self.name))
+            if to_node.port.name not in self.__ports:
+                raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
-        from_node = "n%si" % from_port
-        to_node   = "n%so" % to_port
+        self.__connections[name] = (from_node, to_node)
 
-        if from_node not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
-
-        if to_node not in self.__nodes:
-            raise Exception("Node {} has not been registered at {}".format(from_node, self.name))
-
-        self.__connections[name] = (self.node(from_node), self.node(to_node))
 
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
@@ -436,13 +330,13 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes.values()``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if from_node not in self.nodes.values():
+        if from_node not in self.nodes:
             raise NodeException(
                 "Node {} is not associated with component {}".format(from_node, self),
                 from_node
             )
 
-        if to_node not in self.nodes.values():
+        if to_node not in self.nodes:
             raise NodeException(
                 "Node {} is not associated with component {}".format(to_node, self),
                 to_node
@@ -506,7 +400,7 @@ class Surface(ABC, Connector):
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
-    def __init__(self, name, R, T, phi, Rc=np.inf):
+    def __init__(self, name, R, T, L, phi, Rc):
         """
         Parameters
         ----------
@@ -529,8 +423,22 @@ class Surface(ABC, Connector):
         """
         super().__init__(name)
 
-        self.R = R
-        self.T = T
+        if R is None and T is None and L is None:
+            self.R = 0.5
+            self.T = 0.5
+        elif R is not None and T is not None:
+            self.R = R
+            self.T = T
+        elif R is not None and L is not None:
+            self.R = R
+            self.T = 1.0 - L - R
+        elif T is not None and L is not None:
+            self.T = T
+            self.R = 1.0 - L - T
+        else:
+            raise ValueError("Incorrect combination of R, T, L values. You must "
+                             "specify one of: R and T, R and L or T and L.")
+
         self.phi = phi
         self.Rc = Rc
 

@@ -4,7 +4,7 @@ Optical components representing physical beamsplitters.
 
 from copy import deepcopy
 import numpy as np
-from .general import Surface
+from .general import Surface, NodeDirection, NodeType
 
 class Beamsplitter(Surface):
     """
@@ -12,7 +12,7 @@ class Beamsplitter(Surface):
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0, alpha=0, Rc=np.inf):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, alpha=0.0, Rc=np.inf):
         """
         Constructs a new `Beamsplitter` instance with
         the specified properties.
@@ -21,41 +21,40 @@ class Beamsplitter(Surface):
         ----------
         name : str
             Name of newly created `Beamsplitter` instance.
-
-        R : float, optional
-            Reflectivity of the beamsplitter, default is 0.5.
-
-        T : float, optional
-            Transmittance of the beamsplitter, default is 0.5.
-
-        phi : float, optional
-            Tuning of the beamsplitter (in degrees), default is 0.0.
-
-        alpha : float, optional
-            Angle of incidence of the beamsplitter (in degrees), default is 0.0.
         """
         self.alpha = alpha
-        super().__init__(name, R, T, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc)
 
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
-        self._register_opt_node_in (3)
-        self._register_opt_node_out(3)
-        self._register_opt_node_in (4)
-        self._register_opt_node_out(4)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        # reflections
-        self._register_node_coupling('a12', 1, 2)
-        self._register_node_coupling('a21', 2, 1)
-        self._register_node_coupling('a34', 3, 4)
-        self._register_node_coupling('a43', 4, 3)
-        # transmissions
-        self._register_node_coupling('a13', 1, 3)
-        self._register_node_coupling('a24', 2, 4)
-        self._register_node_coupling('a31', 3, 1)
-        self._register_node_coupling('a42', 4, 2)
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
+
+        self._add_port("n3", NodeType.OPTICAL)
+        self.n3._add_node('i', NodeDirection.INPUT)
+        self.n3._add_node('o', NodeDirection.OUTPUT)
+
+        self._add_port("n4", NodeType.OPTICAL)
+        self.n4._add_node('i', NodeDirection.INPUT)
+        self.n4._add_node('o', NodeDirection.OUTPUT)
+
+        # optic to optic couplings => reflections
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n3.i, self.n4.o)
+        self._register_node_coupling(self.n4.i, self.n3.o)
+        # optic to optic couplings => transmissions
+        self._register_node_coupling(self.n1.i, self.n3.o)
+        self._register_node_coupling(self.n2.i, self.n4.o)
+        self._register_node_coupling(self.n3.i, self.n1.o)
+        self._register_node_coupling(self.n4.i, self.n2.o)
+
+        # mirror motion couplings
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node('z')
 
     @property
     def alpha(self):
@@ -181,12 +180,12 @@ class Beamsplitter(Surface):
         # we get alpha2 from Snell's law
         alpha2 = np.arcsin((nr1/nr2)*np.sin(alpha1))
 
-        if ((from_node.port == 1 and to_node.port == 2) or
-            (from_node.port == 2 and to_node.port == 1) or
-            (from_node.port == 3 and to_node.port == 4) or
-            (from_node.port == 4 and to_node.port == 3)): # reflection
+        if (('1' in from_node.port.name and '2' in to_node.port.name) or
+            ('2' in from_node.port.name and '1' in to_node.port.name) or
+            ('3' in from_node.port.name and '4' in to_node.port.name) or
+            ('4' in from_node.port.name and '3' in to_node.port.name)): # reflection
             nr = nr1
-            if from_node.port == 3 or from_node.port == 4 and Rc > 0.0:
+            if '3' in from_node.port.name or '4' in from_node.port.name and Rc > 0.0:
                 Rc = -Rc
                 alpha = -alpha2
             else: alpha = alpha1
@@ -212,7 +211,7 @@ class Beamsplitter(Surface):
         if direction == 'x': # tangential plane
             _A = cos_alpha2/cos_alpha1
             _D = cos_alpha1/cos_alpha2
-            if from_node.port == 3 or from_node.port == 4: # propagation direction reversed
+            if '3' in from_node.port.name or '4' in from_node.port.name: # propagation direction reversed
                 _A = _D
                 _D = _A
 

@@ -40,11 +40,11 @@ def finesse_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2):
     etmy = Mirror('etmy', Rc=Rcy2)
     comps = [lsr, bsp, itmx, etmx, itmy, etmy]
     ifo.add(comps)
-    ifo.connect(lsr, 1, bsp, 1, L=L1)
-    ifo.connect(bsp, 2, itmy, 1, L=Ly0)
-    ifo.connect(bsp, 3, itmx, 1, L=Lx0)
-    ifo.connect(itmy, 2, etmy, 1, L=Lycav)
-    ifo.connect(itmx, 2, etmx, 1, L=Lxcav)
+    ifo.connect(lsr.n1, bsp.n1, L=L1)
+    ifo.connect(bsp.n2, itmy.n1, L=Ly0)
+    ifo.connect(bsp.n3, itmx.n1, L=Lx0)
+    ifo.connect(itmy.n2, etmy.n1, L=Lycav)
+    ifo.connect(itmx.n2, etmx.n1, L=Lxcav)
     return ifo
 
 def pykat_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2):
@@ -91,14 +91,14 @@ def main():
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace_lsr_to_etmx = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=m_finesse.lsr.nodes.n1o,
-        to_node=m_finesse.etmx.nodes.n1i
+        from_node=m_finesse.lsr.n1.o,
+        to_node=m_finesse.etmx.n1.i
     )[0]
     zsx_f, wsx_f, gsx_f = trace_lsr_to_etmx.plot(show=False)
     trace_lsr_to_etmy = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=m_finesse.lsr.nodes.n1o,
-        to_node=m_finesse.etmy.nodes.n1i
+        from_node=m_finesse.lsr.n1.o,
+        to_node=m_finesse.etmy.n1.i
     )[0]
     zsy_f, wsy_f, gsy_f = trace_lsr_to_etmy.plot(show=False)
     ### pykat

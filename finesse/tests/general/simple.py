@@ -6,19 +6,22 @@ from finesse.model import Model
 ifo = Model()
 ifo.homs.append('00')
 l1 = Laser('l1')
-n1 = Nothing("n1")
+nth1 = Nothing("nth1")
 
 ifo.add(l1)
-ifo.add(n1)
-ifo.connect(l1, 1, n1, 1)
+ifo.add(nth1)
+ifo.connect(l1, nth1.n1, "s1")
 
-print(l1.nodes.n1o)
-print(ifo.spaces.s_l1_n1.nodes.n1i)
-print(l1.nodes.n1i)
-print(ifo.spaces.s_l1_n1.nodes.n1o)
+print(l1.nodes)
+print(nth1.nodes)
+print(ifo.spaces.s1.nodes)
+print(l1.n1.i)
+print(ifo.spaces.s1.n1.i)
 
-assert(l1.nodes.n1o == ifo.spaces.s_l1_n1.nodes.n1i)
-assert(l1.nodes.n1i == ifo.spaces.s_l1_n1.nodes.n1o)
+print(ifo.l1.n1.i.attached_space)
+
+assert(l1.n1.o == ifo.spaces.s1.n1.i)
+assert(l1.n1.i == ifo.spaces.s1.n1.o)
 
 carrier = ifo.build()
 

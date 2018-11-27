@@ -10,7 +10,7 @@ from copy import copy
 from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import Nodes, Node
+from finesse.components.node import Node
 from finesse.CMatrix import SubMatrixView
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name

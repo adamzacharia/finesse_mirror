@@ -8,29 +8,29 @@ from finesse.model import Model
 kat = pykat.finesse.kat()
 kat.verbose = False
 kat.parse("""
-    l laser 1 0 nlaser
-    s s1 0 nlaser ncavin
-    m m1 0.9 0.1 0 ncavin ncav1
-    s s2 0 ncav1 ncav2
-    m m2 0.99 0.01 0 ncav2 ncavout
-    noxaxis
-    yaxis lin abs:deg
+l laser 1 0 nlaser
+s s1 0 nlaser ncavin
+m m1 0.9 0.1 0 ncavin ncav1
+s s2 0 ncav1 ncav2
+m m2 0.99 0.01 0 ncav2 ncavout
+noxaxis
+yaxis lin abs:deg
 """)
 
 ifo = Model()
 
 ifo.homs.append('00')
 
-l1 = Laser('l1', P=kat.laser.P.value)
-m1 = Mirror("m1", R=kat.m1.R.value, T=kat.m1.T.value)
-m2 = Mirror("m2", R=kat.m2.R.value, T=kat.m2.T.value)
+l1 = Laser('l1',  P=kat.laser.P.value)
+m1 = Mirror("m1", R=kat.m1.R.value,   T=kat.m1.T.value)
+m2 = Mirror("m2", R=kat.m2.R.value,   T=kat.m2.T.value)
 
 ifo.add(l1)
 ifo.add(m1)
 ifo.add(m2)
 
-ifo.connect(l1, 1, m1, 1)
-ifo.connect(m1, 2, m2, 1)
+ifo.connect(l1, m1)
+ifo.connect(m1, m2)
 
 carrier = ifo.build()
 
@@ -39,6 +39,8 @@ with carrier:
     carrier.run()
 
     out = carrier.out / np.sqrt(2)
+    
+    carrier.print_matrix()
     
 print("CMatrix:")
 print(out)
@@ -71,3 +73,5 @@ print(kat_out)
 tol = 1e-10
 print("\nAll Close:")
 print(np.allclose(out, kat_out, tol, tol))
+
+print(abs(out-kat_out))
