@@ -3,6 +3,35 @@ from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror, Modula
 from finesse.gaussian import BeamParam
 from finesse.model import Model
 
+# debugging issue with PRY round-trip ABCD
+def make_PRY_model():
+    nsilica = 1.44963098985906
+    Mloss = 37.5e-6
+    TLY_f = 34.5e3
+    PRM = Mirror("PRM", T=0.03, L=8.5e-6, Rc=11.009)
+    PR2 = Beamsplitter("PR2", T=250e-6, L=Mloss, alpha=-0.79, Rc=-4.545)
+    PR3 = Beamsplitter("PR3", T=0.0, L=Mloss, alpha=0.615, Rc=36.027)
+    BS = Beamsplitter("BS", T=0.5, L=Mloss, alpha=45.0)
+    BSAR1 = Beamsplitter("BSAR1", R=50e-6, L=0.0, alpha=-29.195)
+    BSAR2 = Beamsplitter("BSAR2", R=50e-6, L=0.0, alpha=29.195)
+    ITMY_lens = Lens("ITMY_lens", f=TLY_f)
+    ITMYAR = Mirror("ITMYAR", R=0.0, L=20e-6)
+    ITMY = Mirror("ITMY", T=0.014, L=Mloss, Rc=-1934.0)
+    model = Model()
+    model.add([PRM, PR2, PR3, BS, BSAR1, BSAR2, ITMY_lens, ITMYAR, ITMY])
+    # connect
+    model.connect(model.PRM.n2, model.PR2.n1, name="lp1", L=16.6107)
+    model.connect(model.PR2.n2, model.PR3.n1, name="lp2", L=16.1647)
+    model.connect(model.PR3.n2, model.BS.n1, name="lp3", L=19.5381)
+    model.connect(model.BS.n3, model.BSAR1.n1, name="BSsub1", L=0.0687, nr=nsilica)
+    model.connect(model.BS.n4, model.BSAR2.n1, name="BSsub2", L=0.0687, nr=nsilica)
+    model.connect(model.BS.n2, model.ITMY_lens.n1, name="ly1", L=5.0126)
+    model.connect(model.ITMY_lens.n2, model.ITMYAR.n1, name="sITMY_th2")
+    model.connect(model.ITMYAR.n2, model.ITMY.n1, name="ITMYsub", L=0.2, nr=nsilica)
+    # make cavity
+    model.add(Cavity("cavPRY", model.PRM.n2.o, model.PRM.n2.i, model.ITMY.n1.i))
+    return model
+
 def make_model(itmRc, etmRc, L):
     model = Model()
     L0 = Laser("L0")
@@ -32,6 +61,9 @@ def main():
     print(analytic_rt_abcd(ITM_ROC, ETM_ROC, L))
     print(model.cav.stability)
     print(model.cav.eigenmode)
+
+    model2 = make_PRY_model()
+    print(model2.cavPRY.stability)
 
 if __name__ == "__main__":
     main()

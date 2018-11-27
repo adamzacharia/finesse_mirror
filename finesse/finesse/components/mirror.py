@@ -136,16 +136,13 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if '2' in from_node.port.name and Rc < 0.0: # see opposite curvature
-            Rc = -Rc
-
         if from_node.port == to_node.port: # reflection
             nr = from_node.attached_space.nr
 
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc, 1.0]
+                    [-2*nr/Rc if '1' in from_node.port.name else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission

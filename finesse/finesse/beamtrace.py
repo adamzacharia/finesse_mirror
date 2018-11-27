@@ -142,10 +142,10 @@ class Tracer(object):
                 else: # transmission
                     cav_power *= to_comp.T
             elif isinstance(to_comp, Beamsplitter):
-                if ((curr_node.port == 1 and next_node.port == 2) or
-                        (curr_node.port == 2 and next_node.port == 1) or
-                        (curr_node.port == 3 and next_node.port == 4) or
-                        (curr_node.port == 4 and next_node.port == 3)): # reflection
+                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
+                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
+                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
+                        ('4' in curr_node.port.name and '3' in next_node.port.name)): # reflection
                     cav_power *= to_comp.R
                 else: # transmission
                     cav_power *= to_comp.T
