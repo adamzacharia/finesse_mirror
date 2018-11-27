@@ -37,8 +37,8 @@ def finesse_fabry_perot(L1, L2, Rc1, Rc2):
     itm = Mirror('itm', Rc=Rc1)
     etm = Mirror('etm', Rc=Rc2)
     ifo.add([lsr, itm, etm])
-    ifo.connect(lsr, 1, itm, 1, L=L1)
-    ifo.connect(itm, 2, etm, 1, L=L2)
+    ifo.connect(lsr.n1, itm.n1, L=L1)
+    ifo.connect(itm.n2, etm.n1, L=L2)
     return ifo
 
 def pykat_fabry_perot(L1, L2, Rc1, Rc2):
@@ -68,8 +68,8 @@ def main():
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace = fp_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=fp_finesse.lsr.nodes.n1o,
-        to_node=fp_finesse.etm.nodes.n1i
+        from_node=fp_finesse.lsr.n1.o,
+        to_node=fp_finesse.etm.n1.i
     )[0]
     zs_f, ws_f, gs_f = trace.plot(show=False)
     ### pykat

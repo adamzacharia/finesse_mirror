@@ -148,7 +148,7 @@ def add_cavities(model):
     #       have Im() = 0 -- something going wrong with computations here, or
     #       maybe have a typo or something in configuration parameters
     #model.add(Cavity("cavIMC", model.MC1.nodes.n3o, model.MC1.nodes.n4i))
-    model.add(Cavity("cavXARM", model.ITMX.nodes.n2o, model.ITMX.nodes.n2i))
+    model.add(Cavity("cavXARM", model.ITMX.n2.o, model.ITMX.n2.i))
     #model.add(Cavity("cavYARM", model.ITMY.nodes.n2o, model.ITMY.nodes.n2i))
     #model.add(Cavity("cavSRX", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMX.nodes.n1i))
     #model.add(Cavity("cavSRY", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMY.nodes.n1i))
@@ -165,6 +165,8 @@ def make_aligo():
     return ifo
 
 aligo_ifo = make_aligo()
+print(aligo_ifo.cavXARM.stability)
+print(aligo_ifo.cavXARM.eigenmode)
 
 # TODO: want to trace eigenmode of YARM down to PRM, uncomment following
 #       once eigenmode computation problems above are sorted out

@@ -51,8 +51,8 @@ class Tracer(object):
         self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
 
         if gauss is not None:
-            if not isinstance(gauss, dict):
-                raise TypeError("gauss arg must be of type dict")
+            if not hasattr(gauss, "items"):
+                raise TypeError("gauss arg must be an associative container type")
             for node, qtuple in gauss.items():
                 self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
 

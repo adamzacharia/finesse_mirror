@@ -124,6 +124,7 @@ class Model(object):
         self.__spaces = Freezable()
         self.__fsig = None
         self.__gauss_commands = {}
+        self.__last_trace = None
 
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
@@ -262,6 +263,16 @@ class Model(object):
 
     @fsig.setter
     def fsig(self, value): self.__fsig = value
+
+    @property
+    def last_trace(self):
+        """A dictionary containing the output of the most recent beam
+        trace performed on the model. Stores nodes as keys and tuples
+        of (qx, qy, QSetMode) as values.
+
+        :getter: Returns the most recent beam trace output (read-only).
+        """
+        return self.__last_trace
 
 
     def remove(self, obj):
@@ -1197,6 +1208,7 @@ class Model(object):
                 for node in tracer.out.keys():
                     self.__trace(node, tracer)
 
+        self.__last_trace = tracer.out
         return tracer
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

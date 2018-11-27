@@ -281,6 +281,7 @@ class Connector(ModelElement):
         to_port : int
             Port number, uses the output node at this port
         """
+        from finesse.components import Space
 
         name = "{}->{}".format(from_node.full_name, to_node.full_name)
 
@@ -290,11 +291,18 @@ class Connector(ModelElement):
         if name in self.__connections:
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
 
-        if from_node.port.name not in self.__ports:
-            raise Exception("Node {}.{} is not available at component `{}`".format(from_node.port.name, from_node.name, self.name))
-
-        if to_node.port.name not in self.__ports:
-            raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
+        # TODO: decide whether we actually need this - shouldn't be possible
+        #       to connect non-existing ports without python complaining first anyway
+        if isinstance(self, Space):
+            if from_node.port not in from_node.port.component.ports:
+                raise Exception()
+            if to_node.port not in to_node.port.component.ports:
+                raise Exception()
+        else:
+            if from_node.port.name not in self.__ports:
+                raise Exception("Node {}.{} is not available at component `{}`".format(from_node.port.name, from_node.name, self.name))
+            if to_node.port.name not in self.__ports:
+                raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
         self.__connections[name] = (from_node, to_node)
 
