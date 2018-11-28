@@ -57,6 +57,9 @@ class Tracer(object):
                 self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
 
     def run(self, trace_type, **kwargs):
+        """Runs a tracing algorithm given by the `trace_type` parameter used, see
+        :class:`.TraceType` for the options available.
+        """
         if not isinstance(trace_type, TraceType):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
 

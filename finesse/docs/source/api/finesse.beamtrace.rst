@@ -19,16 +19,10 @@ Methods
 
     BeamTrace.__init__
 
-.. rubric:: Compute a model trace
-
-.. autosummary::
-    :toctree: generated/
-
-    BeamTrace.trace
-
-.. rubric:: Plotting the trace
+.. rubric:: Outputs of the trace
 
 .. autosummary::
     :toctree: generated/
 
     BeamTrace.plot
+    BeamTrace.print

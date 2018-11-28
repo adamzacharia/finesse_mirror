@@ -1136,6 +1136,28 @@ class Model(object):
         return self.__network.subgraph(nodes_between_set)
 
     def set_node_beamparam(self, node, q, direction=None):
+        """Updates the beam parameter at a specified `node` in the
+        configuration.
+
+        This method is similar in functionality to the Finesse 2.x
+        `gauss` command. Any node beam parameters set either via
+        this method directly, or using the setter of :attr:`.Node.q`,
+        will notify the beam tracing routine accordingly.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+
+            Node to update the beam parameter for.
+
+        q : :class:`.BeamParam` or list/tuple of two beam parameters
+
+            Value of the beam parameter to set.
+
+        direction : str, optional
+
+            Plane to set the parameter for.
+        """
         if not self.__network.has_node(node):
             raise NodeException("Specified node does not exist within the model", node)
 

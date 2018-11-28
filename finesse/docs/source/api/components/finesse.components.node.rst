@@ -14,9 +14,9 @@ Classes
     :show-inheritance:
 .. autoclass:: NodeType
     :show-inheritance:
-.. autoclass:: Node
+.. autoclass:: NodeDirection
     :show-inheritance:
-.. autoclass:: Nodes
+.. autoclass:: Node
     :show-inheritance:
 .. autoclass:: MechanicalNode
     :show-inheritance:
@@ -42,25 +42,6 @@ Classes
     :toctree: generated/
 
     Node.__init__
-
---------
-
-``Nodes`` Methods
-=================
-
-.. rubric:: Constructing a nodes container
-
-.. autosummary::
-    :toctree: generated/
-
-    Nodes.__init__
-
-.. rubric:: Obtaining the node contents
-
-.. autosummary::
-    :toctree: generated/
-
-    Nodes.values
 
 --------
 

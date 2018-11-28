@@ -168,8 +168,6 @@ trace_ETMY_PRM = aligo_ifo.beam_trace_path(
 )[0]
 trace_ETMY_PRM.print()
 trace_ETMY_PRM.plot(show=True)
-#comp = trace_ETMY_PRM.data["components"][0]
-#print( trace_ETMY_PRM.data[trace_ETMY_PRM.data["nodes"][trace_ETMY_PRM.data["components"].index(comp)]]['q'].w/1e-3 )
 
 #def pykat_make_aligo():
 #    base = aligo.make_kat()
