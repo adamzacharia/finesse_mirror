@@ -346,18 +346,64 @@ class BeamTrace(object):
         self.Mabcd = np.matrix([])
 
     def print(self):
-        # TODO: improve implementation, use tabulate module to print a nice table
-        #       showing qs, gouys (and more, e.g. beam sizes) for each node/comp
-        data = deepcopy(self.data)
-        data.pop("nodes")
-        data.pop("components")
+        """Prints a tabular form of the beam trace, showing values for the
+        distance traversed, waist-size of the beam, beam radius, RoC, accumulated
+        Gouy phase and the beam parameter at each component.
+        """
+        from tabulate import tabulate
+        nodes = self.data["nodes"]
+        comps = self.data["components"]
 
-        print("Trace results")
-        print("-------------")
-        for key, value in data.items():
-            print(key)
-            for k, v in value.items():
-                print("\t{} : {}".format(k, v))
+        comp_w = lambda comp: self.data[nodes[comps.index(comp)]]['q'].w/1e-3
+        comp_w0 = lambda comp: self.data[nodes[comps.index(comp)]]['q'].w0/1e-3
+        comp_RoC = lambda comp: self.data[nodes[comps.index(comp)]]['q'].Rc
+
+        data = [
+            [
+                comp.name,
+                self.data[comp]['z'],
+                comp_w0(comp),
+                comp_w(comp),
+                comp_RoC(comp),
+                self.data[comp]['gouy'],
+                self.data[comp]['qout']
+            ] for comp in comps if not self.data[comp]['is_space']
+        ]
+
+        first_node = nodes[1] if nodes[0].is_input else nodes[0]
+
+        data.insert(
+            0,
+            [
+                first_node,
+                0,
+                self.data[first_node]['q'].w0/1e-3,
+                self.data[first_node]['q'].w/1e-3,
+                self.data[first_node]['q'].Rc,
+                0,
+                self.data[first_node]['q'],
+            ]
+        )
+
+        last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
+
+        data.append([
+            last_space_node,
+            self.data[last_space_node]['z'],
+            self.data[last_space_node]['q'].w0/1e-3,
+            self.data[last_space_node]['q'].w/1e-3,
+            self.data[last_space_node]['q'].Rc,
+            self.data[last_space_node]['gouy'],
+            self.data[last_space_node]['q'],
+        ])
+
+        print(
+            tabulate(data,
+                ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]", "RoC [m]", "Acc. Gouy [deg]", "q"],
+                tablefmt='psql'
+            )
+        )
+
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
@@ -407,8 +453,8 @@ class BeamTrace(object):
                 w = q.beamsize(_z + q.z)/SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
-                ax1.plot(z+_z, w, c='r')
-                ax2.plot(z+_z, _g, c='r')
+                ax1.plot(z+_z, w)
+                ax2.plot(z+_z, _g)
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
@@ -440,29 +486,3 @@ class BeamTrace(object):
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
         return z + _z, w, _g
-
-    @staticmethod
-    def trace(model, q_in, from_node, to_node, direction='x'):
-        """Returns the trace of a beam in the given model in a
-        specified node range.
-
-        Parameters
-        ----------
-        q_in : :class:`.BeamParam`
-            Input beam parameter.
-
-        from_node : :class:`.Node`
-            Node to begin trace from.
-
-        to_node : :class:`.Node`
-            Node to end trace at.
-
-        direction : str
-            Either `x` or `y`.
-
-        Returns
-        -------
-        trace : :class:`.BeamTrace`
-            An object containing the data of the trace.
-        """
-        return model.beam_trace_path(q_in, from_node, to_node, direction=direction)
