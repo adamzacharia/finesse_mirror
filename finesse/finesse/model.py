@@ -9,13 +9,13 @@ import numpy as np
 import warnings
 import weakref
 
-from copy import copy, deepcopy
+from copy import copy
 from collections import Iterable
 from collections import OrderedDict
 
 from .beamtrace import BeamTrace, TraceType, Tracer
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity
-from .components.node import QSetMode, NodeType
+from .components.node import QSetMode, NodeType, OpticalNode
 from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
@@ -272,7 +272,7 @@ class Model(object):
 
         :getter: Returns the most recent beam trace output (read-only).
         """
-        return deepcopy(self.__last_trace)
+        return self.__last_trace
 
     def remove(self, obj):
         """Removes an object from the model.
@@ -1135,12 +1135,23 @@ class Model(object):
             elif direction == 'y':
                 self.__gauss_commands[node] = (None, q)
 
-    def __trace(self, current, tracer):
-        successors = list(self.__network.successors(current))
+    def __trace(self, current, tracer, traced=None, cav_check=False):
+        successors = [n for n in self.__network.successors(current) if isinstance(n, OpticalNode)]
+        for node in successors:
+            if node in traced:
+                successors.remove(node)
         if not successors: return
         for nxt in successors:
-            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt)
-            self.__trace(nxt, tracer)
+            # if we're doing a trace from a user defined q node and
+            # we've hit a cavity, stop tracing and let the cavity
+            # trace its own nodes from its eigenmode later on
+            if cav_check:
+                for cav in self.__cavities:
+                    if any(nxt == n[0] for n in cav.full_path):
+                        return
+            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt, from_user=cav_check)
+            traced.append(current)
+            self.__trace(nxt, tracer, traced, cav_check)
 
     def beam_trace(self, order=None):
         """Performs a beam trace setting all the q values
@@ -1169,21 +1180,33 @@ class Model(object):
             cav.update()
             tracer.out[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
 
-        # TODO: when doing tracing, need to add a check to see if a node we are tracing
-        # to is part of another Cavity - and stop tracing in that direction if so
+        # first we trace from user-defined node qs...
+        for node in self.__gauss_commands.keys():
+            self.__trace(node, tracer, traced=[], cav_check=True)
+
+        # ... then we trace from the cavities in the model,
+        # iterating through in the sequence defined by order...
         if order is not None:
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__trace(cav.source, tracer)
+                self.__trace(cav.source, tracer, traced=[])
 
+        # ... or if order isn't given, then just iterate through
+        # all cavities in the order in which they were added to
+        # model
         else:
             if len(self.__cavities):
                 for cav in self.__cavities.keys():
-                    self.__trace(cav.source, tracer)
+                    self.__trace(cav.source, tracer, traced=[])
+            # if no cavities nor user defined q values exist
+            # in the model then we cannot do a beam trace
             else:
-                for node in tracer.out.keys():
-                    self.__trace(node, tracer)
+                if not len(self.__gauss_commands):
+                    raise NodeException("A beam parameter must be defined at a "
+                                        "node in order to complete a beam trace. You "
+                                        "must add a Cavity to the model or manually "
+                                        "set the q at any node in the model.")
 
         self.__last_trace = tracer.out
         return tracer

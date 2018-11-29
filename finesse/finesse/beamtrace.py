@@ -55,6 +55,14 @@ class Tracer(object):
                 raise TypeError("gauss arg must be an associative container type")
             for node, qtuple in gauss.items():
                 self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
+                # TODO: change Model.set_node_beamparam so that neither qx nor qy
+                # can be None for any node - could cause problems later on if we
+                # allow certain directions to still be None
+                self.out[node.opposite] = (
+                    -qtuple[0].conjugate() if qtuple[0] is not None else None,
+                    -qtuple[1].conjugate() if qtuple[1] is not None else None,
+                    QSetMode.USER
+                )
 
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
@@ -75,7 +83,9 @@ class Tracer(object):
             except (NodeException, nx.exception.NetworkXNoPath): raise
 
             if trace_type == TraceType.SIMULATION:
-                self.__run_simtrace(path)
+                try: from_user = kwargs["from_user"]
+                except KeyError: from_user = False
+                self.__run_simtrace(path, from_user)
 
             elif trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
@@ -175,7 +185,7 @@ class Tracer(object):
                     cav_power *= to_comp.T
         return cav_power
 
-    def __run_simtrace(self, path):
+    def __run_simtrace(self, path, from_user=False):
         """Runs a beam trace required for HOM simulations, this method
         fills / reinitialises the `tracer.out` dictionary.
         """
@@ -202,15 +212,13 @@ class Tracer(object):
                     self.out[next_node][0] is None or self.out[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
-                self.out[next_node] = (qx, qy, QSetMode.AUTO)
+                self.out[next_node] = (qx, qy, QSetMode.USER if from_user else QSetMode.AUTO)
                 # get the opposite direction node and set q to -q.conjugate
-                opp_node = getattr(
-                    next_node.component.ports,
-                    "{}.{}".format(
-                        next_node.port, 'o' if next_node.is_input else 'i'
-                    )
+                self.out[next_node.opposite] = (
+                    -qx.conjugate(),
+                    -qy.conjugate(),
+                    QSetMode.USER if from_user else QSetMode.AUTO
                 )
-                self.out[opp_node] = (-qx.conjugate(), -qy.conjugate(), QSetMode.AUTO)
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input

@@ -318,6 +318,14 @@ class OpticalNode(Node):
         """
         return self.direction == NodeDirection.INPUT
 
+    @property
+    def opposite(self):
+        """The opposite direction node.
+
+        :getter: Returns the opposite direction node to this one.
+        """
+        return getattr(self.port, 'o' if self.is_input else 'i')
+
     def __q_set_check(self, value):
         if isinstance(value, complex):
             return BeamParam(q=value)
@@ -367,8 +375,7 @@ class OpticalNode(Node):
             except TypeError: raise
         else: # only one q specified
             try:
-                self.qx = value
-                self.qy = value
+                self._model.set_node_beamparam(self, self.__q_set_check(value), direction="both")
             except TypeError: raise
 
     @property
