@@ -27,10 +27,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        portA : :class:`finesse.components.Port`
-            Port to connect 
+        portA : :class:`.Port`
+            Port to connect
 
-        portB : :class:`finesse.components.Port`
+        portB : :class:`.Port`
             Port to connect
 
         name : str
@@ -47,10 +47,10 @@ class Space(Connector):
             raise Exception("PortA argument is not an optical port")
         if portB.type != NodeType.OPTICAL:
             raise Exception("PortB argument is not an optical port")
-        
+
         compA = portA.component.name
         compB = portB.component.name
-        
+
         if name is None:
             name = "{}_{}__{}_{}".format(compA, portA.name, compB, portB.name)
 
@@ -63,7 +63,7 @@ class Space(Connector):
         FromB = portB.o
         ToA   = portA.i
         ToB   = portB.i
-        
+
         self._add_port('n1', NodeType.OPTICAL)
         self._add_port('n2', NodeType.OPTICAL)
         # From the Space's perspective the input and output
@@ -72,7 +72,7 @@ class Space(Connector):
         self.n1._add_node('o', None, portA.i)
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
-        
+
         self._register_node_coupling(self.n1.i, self.n2.o)
         self._register_node_coupling(self.n2.i, self.n1.o)
 
