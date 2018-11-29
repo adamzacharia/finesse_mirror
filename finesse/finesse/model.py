@@ -1102,7 +1102,7 @@ class Model(object):
 
         This method is similar in functionality to the Finesse 2.x
         `gauss` command. Any node beam parameters set either via
-        this method directly, or using the setter of :attr:`.Node.q`,
+        this method directly, or using the setter of :attr:`.OpticalNode.q`,
         will notify the beam tracing routine accordingly.
 
         Parameters

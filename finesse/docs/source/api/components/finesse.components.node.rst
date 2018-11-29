@@ -7,14 +7,17 @@
 .. automodule:: finesse.components.node
 .. currentmodule:: finesse.components.node
 
+Enums
+=====
+
+.. autoclass:: QSetMode
+.. autoclass:: NodeType
+.. autoclass:: NodeDirection
+
 Classes
 =======
 
-.. autoclass:: QSetMode
-    :show-inheritance:
-.. autoclass:: NodeType
-    :show-inheritance:
-.. autoclass:: NodeDirection
+.. autoclass:: Port
     :show-inheritance:
 .. autoclass:: Node
     :show-inheritance:
@@ -23,6 +26,33 @@ Classes
 .. autoclass:: OpticalNode
     :show-inheritance:
 
+--------
+
+``Port`` Properties
+===================
+
+.. autosummary::
+    :toctree: generated/
+
+    Port.attached_to
+    Port.component
+    Port.is_connected
+    Port.name
+    Port.nodes
+    Port.type
+
+``Port`` Methods
+================
+
+.. rubric:: Constructing a port
+
+.. autosummary::
+    :toctree: generated/
+
+    Port.__init__
+
+--------
+
 ``Node`` Properties
 ===================
 
@@ -30,6 +60,8 @@ Classes
     :toctree: generated/
 
     Node.component
+    Node.direction
+    Node.full_name
     Node.name
     Node.type
 

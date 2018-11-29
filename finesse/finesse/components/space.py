@@ -27,10 +27,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        portA : :class:`finesse.components.Port`
+        portA : :class:`.Port`
             Port to connect
 
-        portB : :class:`finesse.components.Port`
+        portB : :class:`.Port`
             Port to connect
 
         name : str

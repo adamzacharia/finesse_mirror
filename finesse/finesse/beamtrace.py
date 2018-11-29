@@ -184,7 +184,7 @@ class Tracer(object):
                 next_node = path[i+1][0]
                 Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                 Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-            else: # TODO: can probably just break from loop here instead
+            else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
@@ -238,7 +238,7 @@ class Tracer(object):
                 next_node = path[i+1][0]
                 Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                 Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-            else: # TODO: can probably just break from loop here instead
+            else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
@@ -356,17 +356,13 @@ class BeamTrace(object):
         nodes = self.data["nodes"]
         comps = self.data["components"]
 
-        comp_w = lambda comp: self.data[nodes[comps.index(comp)]]['q'].w/1e-3
-        comp_w0 = lambda comp: self.data[nodes[comps.index(comp)]]['q'].w0/1e-3
-        comp_RoC = lambda comp: self.data[nodes[comps.index(comp)]]['q'].Rc
-
         data = [
             [
                 comp.name,
                 self.data[comp]['z'],
-                comp_w0(comp),
-                comp_w(comp),
-                comp_RoC(comp),
+                self.data[nodes[comps.index(comp)]]['q'].w0/1e-3,
+                self.data[nodes[comps.index(comp)]]['q'].w/1e-3,
+                self.data[nodes[comps.index(comp)]]['q'].Rc,
                 self.data[comp]['gouy'],
                 self.data[comp]['qout']
             ] for comp in comps if not self.data[comp]['is_space']
