@@ -1135,23 +1135,36 @@ class Model(object):
             elif direction == 'y':
                 self.__gauss_commands[node] = (None, q)
 
-    def __trace(self, current, tracer, traced=None, cav_check=False):
+    def __trace(self, current, tracer, traced=None, from_user=False, from_cav=None):
+        # from_user indicates a tracing routine started from a user defined
+        # q value at a node - leave as False for traces started elsewhere
+        # from_cav indicates a tracing routine started from a cavity
+        # command - leave as None for traces started elsewhere
         successors = [n for n in self.__network.successors(current) if isinstance(n, OpticalNode)]
         for node in successors:
-            if node in traced:
+            if node in traced: # stop repetitions
                 successors.remove(node)
         if not successors: return
         for nxt in successors:
             # if we're doing a trace from a user defined q node and
             # we've hit a cavity, stop tracing and let the cavity
             # trace its own nodes from its eigenmode later on
-            if cav_check:
+            if from_user:
                 for cav in self.__cavities:
                     if any(nxt == n[0] for n in cav.full_path):
                         return
-            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt, from_user=cav_check)
+            # otherwise, if we're doing a trace initially from some
+            # cavity eigenmode then let's trace through all the nodes
+            # in this cavity and propagate outside until we hit the
+            # node of another cavity - then we stop tracing again and
+            # let that cavity trace its own nodes later on
+            elif from_cav is not None:
+                for cav in self.__cavities:
+                    if cav != from_cav and any(nxt == n[0] for n in cav.full_path):
+                        return
+            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt, from_user=from_user)
             traced.append(current)
-            self.__trace(nxt, tracer, traced, cav_check)
+            self.__trace(nxt, tracer, traced, from_user, from_cav)
 
     def beam_trace(self, order=None):
         """Performs a beam trace setting all the q values
@@ -1182,7 +1195,7 @@ class Model(object):
 
         # first we trace from user-defined node qs...
         for node in self.__gauss_commands.keys():
-            self.__trace(node, tracer, traced=[], cav_check=True)
+            self.__trace(node, tracer, traced=[], from_user=True)
 
         # ... then we trace from the cavities in the model,
         # iterating through in the sequence defined by order...
@@ -1190,7 +1203,7 @@ class Model(object):
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__trace(cav.source, tracer, traced=[])
+                self.__trace(cav.source, tracer, traced=[], from_cav=cav)
 
         # ... or if order isn't given, then just iterate through
         # all cavities in the order in which they were added to
@@ -1198,7 +1211,7 @@ class Model(object):
         else:
             if len(self.__cavities):
                 for cav in self.__cavities.keys():
-                    self.__trace(cav.source, tracer, traced=[])
+                    self.__trace(cav.source, tracer, traced=[], from_cav=cav)
             # if no cavities nor user defined q values exist
             # in the model then we cannot do a beam trace
             else:
@@ -1209,6 +1222,11 @@ class Model(object):
                                         "set the q at any node in the model.")
 
         self.__last_trace = tracer.out
+        # TODO: should we return the whole Tracer object or just the tracer.out
+        # dictionary? Tracer may store more useful information in the future, so
+        # will leave this as returning whole object for now -- might be worth
+        # having two separate classes anyway (Tracer for running different trace
+        # types and TracerOut for storing output of a trace)?
         return tracer
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
