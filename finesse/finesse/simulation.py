@@ -178,7 +178,7 @@ class Simulation(object):
 
     def fill(self, fill_all=True):
         if fill_all:
-            todo = self.__edges
+            todo = self.__edge_owners
         else:
             todo = self._to_update
 
@@ -211,7 +211,7 @@ class Simulation(object):
         else:
             # For audio matrix we solve all types
             self.__nodes = self.model.network.nodes
-
+        
         # Make sure we have all the right frequencies before we build everything
         # TODO: This should be here but it creates new frequency objects and replaces
         # those before it even though it's the "same" frequency bin.
@@ -265,13 +265,13 @@ class Simulation(object):
                 raise Exception("Not handled")
 
         _done = {}
-        print(self.__frequencies)
-        # Store all the edges we'll need to loop over and call fill on
-        self.__edges = []
+        
+        # Store all the edge owners we'll need to loop over and call fill on
+        self.__edge_owners = []
         # use set for unique edges
         for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
-            self.__edges.append(el())
-
+            self.__edge_owners.append(el())
+        
         # Store all the elements that might fill the RHS
         self.__fill_rhs = []
 
@@ -284,11 +284,11 @@ class Simulation(object):
 
         # Loop over every edge in the network which represents a bunch of connections
         # between frequencies and HOMs between two nodes
-        for owner in self.__edges:
+        for owner in self.__edge_owners:
 
             if owner not in _done:
                 couples_f = isinstance(owner, FrequencyGenerator)
-
+                
                 # For each connection this element wants...
                 for name in owner._registered_connections:
                     for i, ifreq in enumerate(self.frequencies.values()):
@@ -303,7 +303,7 @@ class Simulation(object):
                                 continue
 
                             nio = owner._registered_connections[name] # (input, output)
-
+                            
                             # Get simulation unique indices for submatrix position
                             idx = self.findex(nio[0], i)
                             odx = self.findex(nio[1], j)
