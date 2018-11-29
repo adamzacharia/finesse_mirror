@@ -9,7 +9,7 @@ import numpy as np
 import warnings
 import weakref
 
-from copy import copy
+from copy import copy, deepcopy
 from collections import Iterable
 from collections import OrderedDict
 
@@ -272,8 +272,7 @@ class Model(object):
 
         :getter: Returns the most recent beam trace output (read-only).
         """
-        return self.__last_trace
-
+        return deepcopy(self.__last_trace)
 
     def remove(self, obj):
         """Removes an object from the model.
@@ -1059,50 +1058,12 @@ class Model(object):
         except (NodeException, nx.exception.NetworkXNoPath): raise
         nodes_comps_spaces = []
 
-        trace_end = Nothing('end')
         for node, comp in nc_between:
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
                 nodes_comps_spaces.append((node, node.attached_space))
         return nodes_comps_spaces
-
-    def ABCD(self, from_node, to_node, direction='x'):
-        """Computes the ABCD matrix between two specified nodes.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Returns
-        -------
-        out : :class:`numpy.matrix`
-            The overall ABCD matrix between the two given nodes.
-        """
-        from functools import reduce
-        nc_between = self.path(from_node, to_node)
-        size = len(nc_between)
-        matrices = np.empty(size, dtype=np.ndarray)
-        # iterate over nodes and comps applying ABCD computation to each
-        for i, (node, comp) in enumerate(nc_between):
-            # FIXME: current result is not correct as it doesn't take
-            # round-trips inside cavities into account - need to identify
-            # cavities within nc_between and compute round-trip ABCD matrix
-            # before continuing onto components outside the cavity
-            if i < size - 1 and comp == nc_between[i+1][1]:
-                fn = nc_between[i+1][0]
-                tn = nc_between[i][0]
-                matrices[i] = comp.ABCD(fn, tn, direction=direction)
-            else:
-                matrices[i] = np.matrix([[1.0, 0.0], [0.0, 1.0]])
-        return reduce(np.dot, matrices)
 
     def sub_model(self, from_node, to_node):
         """Obtains a subgraph of the complete configuration
@@ -1202,12 +1163,6 @@ class Model(object):
             If there are no nodes in the configuration with
             a q-value defined.
         """
-        # TODO: add gauss opt arg to Tracer constructor which grabs any user
-        # defined q values and sets Tracer.out accordingly -- to do this I
-        # need to make it such that when the user does model.comp.node.q = {}
-        # then the model is told that this comp.node has a gauss command set
-        # such that we build up a list of gauss command nodes in the Model
-        # and pass these to Tracer constructor here
         tracer = Tracer(model=self, gauss=self.__gauss_commands)
 
         for cav in self.__cavities.keys():

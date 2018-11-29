@@ -161,7 +161,6 @@ See also: :mod:`finesse.beamtrace`
 .. autosummary::
     :toctree: generated/
 
-    Model.ABCD
     Model.beam_trace
     Model.beam_trace_path
     Model.set_node_beamparam

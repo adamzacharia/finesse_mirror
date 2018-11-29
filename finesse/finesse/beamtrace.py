@@ -12,7 +12,7 @@ import numpy as np
 from .components import Beamsplitter, Mirror, Space
 from .components.node import QSetMode
 from .exceptions import NodeException
-from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD
+from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
@@ -92,6 +92,8 @@ class Tracer(object):
             elif trace_type == TraceType.ABCD:
                 pass
 
+        # use the path already stored by Cavity instances rather
+        # than recomputing it for RT ABCD and cavity power tracing
         elif (trace_type == TraceType.RT_ABCD or
                   trace_type == TraceType.CAVPOWER):
             path = kwargs["cavity_path"]
@@ -101,11 +103,21 @@ class Tracer(object):
                 return self.__run_cavpower(path)
 
     def __run_rtabcd(self, path):
+        """Runs a round-trip ABCD matrix trace - to be used
+        by instances of :class:`.Cavity`.
+
+        Returns
+        -------
+        out : tuple of :class:`numpy.matrix`
+            The round-trip ABCD matrices in both directions.
+        """
         matrices_x = []
         matrices_y = []
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
+            # at final component => set next_node to first in path
+            # to compute our final reflection matrix
             if to_comp == path[-1][1]:
                 next_node = path[0][0]
             else:
@@ -119,10 +131,10 @@ class Tracer(object):
                 if curr_node.attached_space == next_node.attached_space:
                     Mabcd_x = reflection_transform*Mabcd_x
             elif isinstance(to_comp, Beamsplitter):
-                if ((curr_node.port == 1 and next_node.port == 2) or
-                        (curr_node.port == 2 and next_node.port == 1) or
-                        (curr_node.port == 3 and next_node.port == 4) or
-                        (curr_node.port == 4 and next_node.port == 3)):
+                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
+                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
+                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
+                        ('4' in curr_node.port.name and '3' in next_node.port.name)):
                     Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
@@ -133,8 +145,17 @@ class Tracer(object):
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
     def __run_cavpower(self, path):
+        """Runs a cavity power trace - to be used by instances
+        of :class:`.Cavity`.
+
+        Returns
+        -------
+        The power in the cavity as a fraction of the input power.
+        """
         cav_power = 1.0
         for i, (curr_node, to_comp) in enumerate(path):
+            # at final component => set next_node to first in path
+            # to compute our final reflection
             if to_comp == path[-1][1]:
                 next_node = path[0][0]
             else:
@@ -155,58 +176,46 @@ class Tracer(object):
         return cav_power
 
     def __run_simtrace(self, path):
+        """Runs a beam trace required for HOM simulations, this method
+        fills / reinitialises the `tracer.out` dictionary.
+        """
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException:
-                    Mabcd_x = self.__identity
-                    Mabcd_y = self.__identity
-            else:
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+            else: # TODO: can probably just break from loop here instead
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
-            curr_node_nr = 1.0
-            next_node_nr = 1.0
-            if not isinstance(to_comp, Space):
-                curr_space = curr_node.attached_space
-                next_space = next_node.attached_space
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            curr_node_nr, next_node_nr = attached_refractive_indices(
+                curr_node, next_node, to_comp
+            )
 
-                if curr_space is not None: curr_node_nr = curr_space.nr
-                if next_space is not None: next_node_nr = next_space.nr
-            else:
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
-
+            # TODO: work-in-progress, this condition will need to be altered
+            #       to take into account qs already set by previous cavity traces
             if (not next_node in self.out.keys() or
-                self.out[next_node][2] == QSetMode.AUTO or
-                self.out[next_node][0] is None or self.out[next_node][1] is None):
-                self.out[next_node] = (
-                    apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr),
-                    apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr),
-                    QSetMode.AUTO
+                    self.out[next_node][2] == QSetMode.AUTO or
+                    self.out[next_node][0] is None or self.out[next_node][1] is None):
+                qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
+                qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
+                self.out[next_node] = (qx, qy, QSetMode.AUTO)
+                # get the opposite direction node and set q to -q.conjugate
+                opp_node = getattr(
+                    next_node.component.ports,
+                    "{}.{}".format(
+                        next_node.port, 'o' if next_node.is_input else 'i'
+                    )
                 )
-                # TODO: set opposite direction node q to minus conjugate
-                ##opp_node = getattr(
-                ##    next_node.component.nodes,
-                ##    'n{}{}'.format(
-                ##        next_node.port,
-                ##        'o' if next_node.is_input else 'i'
-                ##    )
-                ##)
-                ##opp_node.qx = (
-                ##    -next_node.qx.conjugate(),
-                ##    QSetMode.AUTO
-                ##)
-                ##opp_node.qy = (
-                ##    -next_node.qy.conjugate(),
-                ##    QSetMode.AUTO
-                ##)
+                self.out[opp_node] = (-qx.conjugate(), -qy.conjugate(), QSetMode.AUTO)
 
     def __run_utiltrace(self, path, q_in, datax, datay):
+        """Runs a utility beam trace using a user-specified input
+        beam parameter at a given node.
+        """
         qs_x = [q_in]
         qs_y = [q_in]
         L = 0.0
@@ -227,28 +236,18 @@ class Tracer(object):
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException:
-                    Mabcd_x = self.__identity
-                    Mabcd_y = self.__identity
-            else:
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+            else: # TODO: can probably just break from loop here instead
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
-            curr_node_nr = 1.0
-            next_node_nr = 1.0
-            if not isinstance(to_comp, Space):
-                curr_space = curr_node.attached_space
-                next_space = next_node.attached_space
-
-                if curr_space is not None: curr_node_nr = curr_space.nr
-                if next_space is not None: next_node_nr = next_space.nr
-            else:
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            curr_node_nr, next_node_nr = attached_refractive_indices(
+                curr_node, next_node, to_comp
+            )
 
             qx_new = apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr)
             qy_new = apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr)
