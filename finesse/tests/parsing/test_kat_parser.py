@@ -39,7 +39,7 @@ class SpaceTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("s s1 1 n1 n2")
         self.assertDictEqual(self.parser.blocks[None]["spaces"][0],
-                             {"name": "s1", "L": 1, "n": None, "node1": "n1", "node2": "n2"})
+                             {"name": "s1", "L": 1, "n": 1, "node1": "n1", "node2": "n2"})
 
 
 class MirrorTestCase(KatParserTestCase):
@@ -70,7 +70,7 @@ class BeamSplitterTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("bs bs1 0.99 0.01 0 45 n1 n2 n3 n4")
         self.assertDictEqual(self.parser.blocks[None]["beam_splitters"][0],
-                             {"name": "bs1", "R": 0.99, "T": 0.01,
+                             {"name": "bs1", "R": 0.99, "T": 0.01, "L": None,
                               "phi": 0, "alpha": 45,
                               "node1": "n1", "node2": "n2",
                               "node3": "n3", "node4": "n4"})
@@ -78,7 +78,7 @@ class BeamSplitterTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("bs1 bs1 0.01 0 0 45 n1 n2 n3 n4")
         self.assertDictEqual(self.parser.blocks[None]["beam_splitters"][0],
-                             {"name": "bs1", "T": 0.01, "Loss": 0,
+                             {"name": "bs1", "R": None, "T": 0.01, "L": 0,
                               "phi": 0, "alpha": 45,
                               "node1": "n1", "node2": "n2",
                               "node3": "n3", "node4": "n4"})
@@ -86,7 +86,7 @@ class BeamSplitterTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("bs2 bs1 0.99 0 0 45 n1 n2 n3 n4")
         self.assertDictEqual(self.parser.blocks[None]["beam_splitters"][0],
-                             {"name": "bs1", "R": 0.99, "Loss": 0,
+                             {"name": "bs1", "R": 0.99, "T": None, "L": 0,
                               "phi": 0, "alpha": 45,
                               "node1": "n1", "node2": "n2",
                               "node3": "n3", "node4": "n4"})
@@ -109,7 +109,7 @@ class ModulatorTestCase(KatParserTestCase):
         self.parser.parse("mod EOM 100 0.1 3 am n1 n2")
         self.assertDictEqual(self.parser.blocks[None]["modulators"][0],
                              {"name": "EOM", "f": 100, "midx": 0.1,
-                              "order": 3, "type": "am", "phase": None,
+                              "order": 3, "type": "am", "phase": 0,
                               "node1": "n1", "node2": "n2"})
         # With phase
         self.reset()
@@ -208,7 +208,7 @@ class MultilineTestCase(KatParserTestCase):
         self.assertDictEqual(self.parser.blocks[None]["lasers"][0],
                              {"name": "l1", "P": 1, "f": 0, "phase": 0, "node": "n1"})
         self.assertDictEqual(self.parser.blocks[None]["spaces"][0],
-                             {"name": "s1", "L": 1, "n": None, "node1": "n1", "node2": "n2"})
+                             {"name": "s1", "L": 1, "n": 1, "node1": "n1", "node2": "n2"})
         self.assertDictEqual(self.parser.blocks[None]["mirrors"][0],
                              {"name": "m1", "R": 1, "T": 0, "L": None,
                               "phi": 0, "node1": "n2", "node2": "n3"})
@@ -224,7 +224,7 @@ class MultilineTestCase(KatParserTestCase):
         self.assertDictEqual(self.parser.blocks[None]["lasers"][0],
                              {"name": "l1", "P": 1, "f": 0, "phase": 0, "node": "n1"})
         self.assertDictEqual(self.parser.blocks[None]["spaces"][0],
-                             {"name": "s1", "L": 1, "n": None, "node1": "n1", "node2": "n2"})
+                             {"name": "s1", "L": 1, "n": 1, "node1": "n1", "node2": "n2"})
         self.assertDictEqual(self.parser.blocks[None]["mirrors"][0],
                              {"name": "m1", "R": 1, "T": 0, "L": None,
                               "phi": 0, "node1": "n2", "node2": "n3"})
@@ -238,7 +238,7 @@ class ConstantTestCase(KatParserTestCase):
             const name srm
         """)
         self.assertDictEqual(self.parser.blocks[None]["constants"],
-                             {"power": 100, "name": "srm"})
+                             {"$power": 100, "$name": "srm"})
 
 
 class AttributeTestCase(KatParserTestCase):
@@ -336,7 +336,7 @@ class FTblockTestCase(KatParserTestCase):
                              {"name": "l1", "P": 1, "f": 0, "phase": None,
                               "node": "n1"})
         self.assertDictEqual(self.parser.blocks[None]["spaces"][0],
-                             {"name": "s1", "n": None, "L": 1,
+                             {"name": "s1", "n": 1, "L": 1,
                               "node1": "n1", "node2": "n2"})
         self.assertDictEqual(self.parser.blocks["MIRROR"]["mirrors"][0],
                              {"name": "m1", "R": 1, "T": 0, "L": None,
