@@ -25,10 +25,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
-    Connector.electrical_nodes
-    Connector.mechanical_nodes
     Connector.nodes
-    Connector.optical_nodes
     Connector.ports
 
 ``Connector`` Methods
@@ -47,14 +44,6 @@ Classes
     :toctree: generated/
 
     Connector.ABCD
-
-.. rubric:: Nodes and connections
-
-.. autosummary::
-    :toctree: generated/
-
-    Connector.is_connected
-    Connector.node
 
 --------
 

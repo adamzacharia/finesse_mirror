@@ -12,7 +12,7 @@ import numpy as np
 from .components import Beamsplitter, Mirror, Space
 from .components.node import QSetMode
 from .exceptions import NodeException
-from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD
+from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
@@ -55,8 +55,19 @@ class Tracer(object):
                 raise TypeError("gauss arg must be an associative container type")
             for node, qtuple in gauss.items():
                 self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
+                # TODO: change Model.set_node_beamparam so that neither qx nor qy
+                # can be None for any node - could cause problems later on if we
+                # allow certain directions to still be None
+                self.out[node.opposite] = (
+                    -qtuple[0].conjugate() if qtuple[0] is not None else None,
+                    -qtuple[1].conjugate() if qtuple[1] is not None else None,
+                    QSetMode.USER
+                )
 
     def run(self, trace_type, **kwargs):
+        """Runs a tracing algorithm given by the `trace_type` parameter used, see
+        :class:`.TraceType` for the options available.
+        """
         if not isinstance(trace_type, TraceType):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
 
@@ -72,7 +83,9 @@ class Tracer(object):
             except (NodeException, nx.exception.NetworkXNoPath): raise
 
             if trace_type == TraceType.SIMULATION:
-                self.__run_simtrace(path)
+                try: from_user = kwargs["from_user"]
+                except KeyError: from_user = False
+                self.__run_simtrace(path, from_user)
 
             elif trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
@@ -89,6 +102,8 @@ class Tracer(object):
             elif trace_type == TraceType.ABCD:
                 pass
 
+        # use the path already stored by Cavity instances rather
+        # than recomputing it for RT ABCD and cavity power tracing
         elif (trace_type == TraceType.RT_ABCD or
                   trace_type == TraceType.CAVPOWER):
             path = kwargs["cavity_path"]
@@ -98,11 +113,21 @@ class Tracer(object):
                 return self.__run_cavpower(path)
 
     def __run_rtabcd(self, path):
+        """Runs a round-trip ABCD matrix trace - to be used
+        by instances of :class:`.Cavity`.
+
+        Returns
+        -------
+        out : tuple of :class:`numpy.matrix`
+            The round-trip ABCD matrices in both directions.
+        """
         matrices_x = []
         matrices_y = []
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
+            # at final component => set next_node to first in path
+            # to compute our final reflection matrix
             if to_comp == path[-1][1]:
                 next_node = path[0][0]
             else:
@@ -116,10 +141,10 @@ class Tracer(object):
                 if curr_node.attached_space == next_node.attached_space:
                     Mabcd_x = reflection_transform*Mabcd_x
             elif isinstance(to_comp, Beamsplitter):
-                if ((curr_node.port == 1 and next_node.port == 2) or
-                        (curr_node.port == 2 and next_node.port == 1) or
-                        (curr_node.port == 3 and next_node.port == 4) or
-                        (curr_node.port == 4 and next_node.port == 3)):
+                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
+                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
+                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
+                        ('4' in curr_node.port.name and '3' in next_node.port.name)):
                     Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
@@ -130,8 +155,17 @@ class Tracer(object):
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
     def __run_cavpower(self, path):
+        """Runs a cavity power trace - to be used by instances
+        of :class:`.Cavity`.
+
+        Returns
+        -------
+        The power in the cavity as a fraction of the input power.
+        """
         cav_power = 1.0
         for i, (curr_node, to_comp) in enumerate(path):
+            # at final component => set next_node to first in path
+            # to compute our final reflection
             if to_comp == path[-1][1]:
                 next_node = path[0][0]
             else:
@@ -142,68 +176,54 @@ class Tracer(object):
                 else: # transmission
                     cav_power *= to_comp.T
             elif isinstance(to_comp, Beamsplitter):
-                if ((curr_node.port == 1 and next_node.port == 2) or
-                        (curr_node.port == 2 and next_node.port == 1) or
-                        (curr_node.port == 3 and next_node.port == 4) or
-                        (curr_node.port == 4 and next_node.port == 3)): # reflection
+                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
+                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
+                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
+                        ('4' in curr_node.port.name and '3' in next_node.port.name)): # reflection
                     cav_power *= to_comp.R
                 else: # transmission
                     cav_power *= to_comp.T
         return cav_power
 
-    def __run_simtrace(self, path):
+    def __run_simtrace(self, path, from_user=False):
+        """Runs a beam trace required for HOM simulations, this method
+        fills / reinitialises the `tracer.out` dictionary.
+        """
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException:
-                    Mabcd_x = self.__identity
-                    Mabcd_y = self.__identity
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
-            curr_node_nr = 1.0
-            next_node_nr = 1.0
-            if not isinstance(to_comp, Space):
-                curr_space = curr_node.attached_space
-                next_space = next_node.attached_space
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            curr_node_nr, next_node_nr = attached_refractive_indices(
+                curr_node, next_node, to_comp
+            )
 
-                if curr_space is not None: curr_node_nr = curr_space.nr
-                if next_space is not None: next_node_nr = next_space.nr
-            else:
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
-
+            # TODO: work-in-progress, this condition will need to be altered
+            #       to take into account qs already set by previous cavity traces
             if (not next_node in self.out.keys() or
-                self.out[next_node][2] == QSetMode.AUTO or
-                self.out[next_node][0] is None or self.out[next_node][1] is None):
-                self.out[next_node] = (
-                    apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr),
-                    apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr),
-                    QSetMode.AUTO
+                    self.out[next_node][2] == QSetMode.AUTO or
+                    self.out[next_node][0] is None or self.out[next_node][1] is None):
+                qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
+                qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
+                self.out[next_node] = (qx, qy, QSetMode.USER if from_user else QSetMode.AUTO)
+                # get the opposite direction node and set q to -q.conjugate
+                self.out[next_node.opposite] = (
+                    -qx.conjugate(),
+                    -qy.conjugate(),
+                    QSetMode.USER if from_user else QSetMode.AUTO
                 )
-                # TODO: set opposite direction node q to minus conjugate
-                ##opp_node = getattr(
-                ##    next_node.component.nodes,
-                ##    'n{}{}'.format(
-                ##        next_node.port,
-                ##        'o' if next_node.is_input else 'i'
-                ##    )
-                ##)
-                ##opp_node.qx = (
-                ##    -next_node.qx.conjugate(),
-                ##    QSetMode.AUTO
-                ##)
-                ##opp_node.qy = (
-                ##    -next_node.qy.conjugate(),
-                ##    QSetMode.AUTO
-                ##)
 
     def __run_utiltrace(self, path, q_in, datax, datay):
+        """Runs a utility beam trace using a user-specified input
+        beam parameter at a given node.
+        """
         qs_x = [q_in]
         qs_y = [q_in]
         L = 0.0
@@ -224,28 +244,18 @@ class Tracer(object):
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except NodeException:
-                    Mabcd_x = self.__identity
-                    Mabcd_y = self.__identity
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
-            curr_node_nr = 1.0
-            next_node_nr = 1.0
-            if not isinstance(to_comp, Space):
-                curr_space = curr_node.attached_space
-                next_space = next_node.attached_space
-
-                if curr_space is not None: curr_node_nr = curr_space.nr
-                if next_space is not None: next_node_nr = next_space.nr
-            else:
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            curr_node_nr, next_node_nr = attached_refractive_indices(
+                curr_node, next_node, to_comp
+            )
 
             qx_new = apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr)
             qy_new = apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr)
@@ -346,18 +356,60 @@ class BeamTrace(object):
         self.Mabcd = np.matrix([])
 
     def print(self):
-        # TODO: improve implementation, use tabulate module to print a nice table
-        #       showing qs, gouys (and more, e.g. beam sizes) for each node/comp
-        data = deepcopy(self.data)
-        data.pop("nodes")
-        data.pop("components")
+        """Prints a tabular form of the beam trace, showing values for the
+        distance traversed, waist-size of the beam, beam radius, RoC, accumulated
+        Gouy phase and the beam parameter at each component.
+        """
+        from tabulate import tabulate
+        nodes = self.data["nodes"]
+        comps = self.data["components"]
 
-        print("Trace results")
-        print("-------------")
-        for key, value in data.items():
-            print(key)
-            for k, v in value.items():
-                print("\t{} : {}".format(k, v))
+        data = [
+            [
+                comp.name,
+                self.data[comp]['z'],
+                self.data[nodes[comps.index(comp)]]['q'].w0/1e-3,
+                self.data[nodes[comps.index(comp)]]['q'].w/1e-3,
+                self.data[nodes[comps.index(comp)]]['q'].Rc,
+                self.data[comp]['gouy'],
+                self.data[comp]['qout']
+            ] for comp in comps if not self.data[comp]['is_space']
+        ]
+
+        first_node = nodes[1] if nodes[0].is_input else nodes[0]
+
+        data.insert(
+            0,
+            [
+                first_node,
+                0,
+                self.data[first_node]['q'].w0/1e-3,
+                self.data[first_node]['q'].w/1e-3,
+                self.data[first_node]['q'].Rc,
+                0,
+                self.data[first_node]['q'],
+            ]
+        )
+
+        last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
+
+        data.append([
+            last_space_node,
+            self.data[last_space_node]['z'],
+            self.data[last_space_node]['q'].w0/1e-3,
+            self.data[last_space_node]['q'].w/1e-3,
+            self.data[last_space_node]['q'].Rc,
+            self.data[last_space_node]['gouy'],
+            self.data[last_space_node]['q'],
+        ])
+
+        print(
+            tabulate(data,
+                ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]", "RoC [m]", "Acc. Gouy [deg]", "q"],
+                tablefmt='psql'
+            )
+        )
+
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
@@ -407,8 +459,8 @@ class BeamTrace(object):
                 w = q.beamsize(_z + q.z)/SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
-                ax1.plot(z+_z, w, c='r')
-                ax2.plot(z+_z, _g, c='r')
+                ax1.plot(z+_z, w)
+                ax2.plot(z+_z, _g)
             else:
                 z = data[comp]['z']
                 ax1.scatter(z, 0, marker='x', color='k')
@@ -440,29 +492,3 @@ class BeamTrace(object):
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
         return z + _z, w, _g
-
-    @staticmethod
-    def trace(model, q_in, from_node, to_node, direction='x'):
-        """Returns the trace of a beam in the given model in a
-        specified node range.
-
-        Parameters
-        ----------
-        q_in : :class:`.BeamParam`
-            Input beam parameter.
-
-        from_node : :class:`.Node`
-            Node to begin trace from.
-
-        to_node : :class:`.Node`
-            Node to end trace at.
-
-        direction : str
-            Either `x` or `y`.
-
-        Returns
-        -------
-        trace : :class:`.BeamTrace`
-            An object containing the data of the trace.
-        """
-        return model.beam_trace_path(q_in, from_node, to_node, direction=direction)

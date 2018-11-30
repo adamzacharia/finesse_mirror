@@ -78,6 +78,7 @@ content and the frequencies present.
     Model.frequencies
     Model.fsig
     Model.homs
+    Model.last_trace
     Model.Nhoms
 
 .. rubric:: State of the model
@@ -160,9 +161,9 @@ See also: :mod:`finesse.beamtrace`
 .. autosummary::
     :toctree: generated/
 
-    Model.ABCD
     Model.beam_trace
     Model.beam_trace_path
+    Model.set_node_beamparam
 
 .. rubric:: Creating sub-models
 

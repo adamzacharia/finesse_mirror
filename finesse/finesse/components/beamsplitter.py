@@ -178,7 +178,11 @@ class Beamsplitter(Surface):
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
-        alpha2 = np.arcsin((nr1/nr2)*np.sin(alpha1))
+        sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
+        if sin_alpha2 > 1.0:
+            alpha2 = 0.0
+        else:
+            alpha2 = np.arcsin(sin_alpha2)
 
         if (('1' in from_node.port.name and '2' in to_node.port.name) or
             ('2' in from_node.port.name and '1' in to_node.port.name) or
@@ -186,7 +190,7 @@ class Beamsplitter(Surface):
             ('4' in from_node.port.name and '3' in to_node.port.name)): # reflection
             nr = nr1
             if '3' in from_node.port.name or '4' in from_node.port.name and Rc > 0.0:
-                Rc = -Rc
+                Rc *= -1
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
@@ -203,7 +207,6 @@ class Beamsplitter(Surface):
                     [-2.0*nr*np.cos(alpha)/Rc, 1.0]
                 ]
             )
-
         # transmission
         cos_alpha1 = np.cos(alpha1)
         cos_alpha2 = np.cos(alpha2)

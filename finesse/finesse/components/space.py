@@ -27,10 +27,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        portA : :class:`finesse.components.Port`
+        portA : :class:`.Port`
             Port to connect
 
-        portB : :class:`finesse.components.Port`
+        portB : :class:`.Port`
             Port to connect
 
         name : str
@@ -72,7 +72,7 @@ class Space(Connector):
         self.n1._add_node('o', None, portA.i)
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
-        #print(self.n1.i.port.name)
+
         self._register_node_coupling(self.n1.i, self.n2.o)
         self._register_node_coupling(self.n2.i, self.n1.o)
 

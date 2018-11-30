@@ -308,10 +308,6 @@ class OpticalNode(Node):
         """
         super().__init__(name, port, NodeType.OPTICAL, direction)
 
-        self.__qx = (None, None)
-        self.__qy = (None, None)
-
-
     @property
     def is_input(self):
         """Flag indicating whether this node is an input to
@@ -321,6 +317,14 @@ class OpticalNode(Node):
                  goes into `self.component` (read-only).
         """
         return self.direction == NodeDirection.INPUT
+
+    @property
+    def opposite(self):
+        """The opposite direction node.
+
+        :getter: Returns the opposite direction node to this one.
+        """
+        return getattr(self.port, 'o' if self.is_input else 'i')
 
     def __q_set_check(self, value):
         if isinstance(value, complex):
@@ -340,9 +344,10 @@ class OpticalNode(Node):
                  for the tangential and sagittal planes are different then it
                  returns a tuple of the modes for each of these parameters.
         """
-        if self.__qx[1] == self.__qy[1]:
-            return self.__qx[1]
-        return (self.__qx[1], self.__qy[1])
+        # TODO: should we have separate QSetMode values stored within Tracer.out
+        #       for both x and y directions?
+        try: return self._model.last_trace[self][2]
+        except KeyError: return None
 
     @property
     def q(self):
@@ -370,8 +375,7 @@ class OpticalNode(Node):
             except TypeError: raise
         else: # only one q specified
             try:
-                self.qx = value
-                self.qy = value
+                self._model.set_node_beamparam(self, self.__q_set_check(value), direction="both")
             except TypeError: raise
 
     @property
@@ -381,7 +385,8 @@ class OpticalNode(Node):
         :getter: Returns the `qx` set-mode (read-only), the
                  type of the return value is :class:`.QSetMode`.
         """
-        return self.__qx[1]
+        try: return self._model.last_trace[self][2]
+        except KeyError: return None
 
     @property
     def qy_mode(self):
@@ -390,7 +395,8 @@ class OpticalNode(Node):
         :getter: Returns the `qy` set-mode (read-only), the
                  type of the return value is :class:`.QSetMode`.
         """
-        return self.__qy[1]
+        try: return self._model.last_trace[self][2]
+        except KeyError: return None
 
     @property
     def qx(self):
@@ -401,22 +407,14 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        return self.__qx[0]
+        try: return self._model.last_trace[self][0]
+        except KeyError: return None
 
     @qx.setter
     def qx(self, value):
-        # case: node.qx = (qx, QSetMode.FOO)
-        if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try:
-                self.__qx = (self.__q_set_check(value[0]), value[1])
-                self._model.set_node_beamparam(self, value, direction='x')
-            except TypeError: raise
-        # case: node.qx = qx
-        else:
-            try:
-                self.__qx = (self.__q_set_check(value), QSetMode.USER)
-                self._model.set_node_beamparam(self, value, direction='x')
-            except TypeError: raise
+        try:
+            self._model.set_node_beamparam(self, self.__q_set_check(value), direction='x')
+        except TypeError: raise
 
     @property
     def qy(self):
@@ -427,22 +425,14 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        return self.__qy[0]
+        try: return self._model.last_trace[self][1]
+        except KeyError: return None
 
     @qy.setter
     def qy(self, value):
-        # case: node.qy = (qy, QSetMode.FOO)
-        if hasattr(value, '__getitem__') and not isinstance(value[1], complex):
-            try:
-                self.__qy = (self.__q_set_check(value[0]), value[1])
-                self._model.set_node_beamparam(self, value, direction='y')
-            except TypeError: raise
-        # case: node.qy = qy
-        else:
-            try:
-                self.__qy = (self.__q_set_check(value), QSetMode.USER)
-                self._model.set_node_beamparam(self, value, direction='y')
-            except TypeError: raise
+        try:
+            self._model.set_node_beamparam(self, self.__q_set_check(value), direction='y')
+        except TypeError: raise
 
     @property
     def attached_space(self):

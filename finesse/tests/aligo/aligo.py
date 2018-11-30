@@ -142,19 +142,14 @@ def setup_spaces(model):
     model.connect(model.OMC_CM2.n2, model.OMC_IC.n4, name="lCM2_IC", L=0.2842)
 
 def add_cavities(model):
-    # TODO: debugging -- only cavIMC and cavOMC give eigenmodes, all other
-    #       cavities here yield None. In case of XARM (and probably the others
-    #       too), the upper/lower variables in Cavity._update_eigenmode both
-    #       have Im() = 0 -- something going wrong with computations here, or
-    #       maybe have a typo or something in configuration parameters
-    #model.add(Cavity("cavIMC", model.MC1.nodes.n3o, model.MC1.nodes.n4i))
+    model.add(Cavity("cavIMC", model.MC1.n3.o, model.MC1.n4.i))
     model.add(Cavity("cavXARM", model.ITMX.n2.o, model.ITMX.n2.i))
-    #model.add(Cavity("cavYARM", model.ITMY.nodes.n2o, model.ITMY.nodes.n2i))
-    #model.add(Cavity("cavSRX", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMX.nodes.n1i))
-    #model.add(Cavity("cavSRY", model.SRM.nodes.n1o, model.SRM.nodes.n1i, model.ITMY.nodes.n1i))
-    #model.add(Cavity("cavPRX", model.PRM.nodes.n2o, model.PRM.nodes.n2i, model.ITMX.nodes.n1i))
-    #model.add(Cavity("cavPRY", model.PRM.nodes.n2o, model.PRM.nodes.n2i, model.ITMY.nodes.n1i))
-    #model.add(Cavity("cavOMC", model.OMC_IC.nodes.n3o, model.OMC_IC.nodes.n4i))
+    model.add(Cavity("cavYARM", model.ITMY.n2.o, model.ITMY.n2.i))
+    model.add(Cavity("cavSRX", model.SRM.n1.o, model.SRM.n1.i, model.ITMX.n1.i))
+    model.add(Cavity("cavSRY", model.SRM.n1.o, model.SRM.n1.i, model.ITMY.n1.i))
+    model.add(Cavity("cavPRX", model.PRM.n2.o, model.PRM.n2.i, model.ITMX.n1.i))
+    model.add(Cavity("cavPRY", model.PRM.n2.o, model.PRM.n2.i, model.ITMY.n1.i))
+    model.add(Cavity("cavOMC", model.OMC_IC.n3.o, model.OMC_IC.n4.i))
 
 def make_aligo():
     ifo = Model()
@@ -165,18 +160,14 @@ def make_aligo():
     return ifo
 
 aligo_ifo = make_aligo()
-print(aligo_ifo.cavXARM.stability)
-print(aligo_ifo.cavXARM.eigenmode)
 
-# TODO: want to trace eigenmode of YARM down to PRM, uncomment following
-#       once eigenmode computation problems above are sorted out
-#trace_ETMY_PRM = aligo_ifo.beam_trace_path(
-#    q_in=aligo_ifo.cavYARM.eigenmode,
-#    from_node=aligo_ifo.ITMY.nodes.n1o,
-#    to_node=aligo_ifo.PRM.nodes.n2i
-#)[0]
-#trace_ETMY_PRM.print()
-#trace_ETMY_PRM.plot(show=True)
+trace_ETMY_PRM = aligo_ifo.beam_trace_path(
+    q_in=aligo_ifo.cavYARM.eigenmode,
+    from_node=aligo_ifo.ITMY.n1.o,
+    to_node=aligo_ifo.PRM.n2.i
+)[0]
+trace_ETMY_PRM.print()
+trace_ETMY_PRM.plot(show=True)
 
 #def pykat_make_aligo():
 #    base = aligo.make_kat()

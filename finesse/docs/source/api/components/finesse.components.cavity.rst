@@ -79,13 +79,6 @@ Methods
 
     Cavity.__init__
 
-.. rubric:: Trace the beam
-
-.. autosummary::
-    :toctree: generated/
-
-    Cavity.trace
-
 .. rubric:: Update parameters
 
 .. autosummary::
