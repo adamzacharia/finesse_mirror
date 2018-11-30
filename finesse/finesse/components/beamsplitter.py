@@ -179,6 +179,14 @@ class Beamsplitter(Surface):
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
         sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
+        # FIXME: using the configuration from design.kat file we get
+        # sin_alpha2 > 1 here when tracing from, e.g., BS.n3.i -> BS.n1.o
+        # as the space connecting BS.n3 to BSAR1.n1 has nr = nsilica
+        # => I think something is wrong with using the BS angle of
+        #    incidence as the alpha1 value - maybe need to take into account
+        #    the angle of incidence of BSAR1 (i.e. previous BS) here too?
+        # TODO: once this is fixed, this check should throw an exception
+        #       rather than setting alpha2 = 0
         if sin_alpha2 > 1.0:
             alpha2 = 0.0
         else:

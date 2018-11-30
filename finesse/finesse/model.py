@@ -1202,7 +1202,7 @@ class Model(object):
         if order is not None:
             if not hasattr(order, '__getitem__'): order = [order]
 
-            for cav in order:
+            for cav in reversed(order):
                 self.__trace(cav.source, tracer, traced=[], from_cav=cav)
 
         # ... or if order isn't given, then just iterate through
@@ -1210,7 +1210,7 @@ class Model(object):
         # model
         else:
             if len(self.__cavities):
-                for cav in self.__cavities.keys():
+                for cav in reversed(self.__cavities.keys()):
                     self.__trace(cav.source, tracer, traced=[], from_cav=cav)
             # if no cavities nor user defined q values exist
             # in the model then we cannot do a beam trace

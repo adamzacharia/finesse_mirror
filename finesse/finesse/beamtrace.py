@@ -98,9 +98,8 @@ class Tracer(object):
                                      "when performing a TraceType.UTILITY trace")
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
-            # TODO: implement __run_abcd(path)
             elif trace_type == TraceType.ABCD:
-                pass
+                return self.__run_abcd(path, round_trip=False)
 
         # use the path already stored by Cavity instances rather
         # than recomputing it for RT ABCD and cavity power tracing
@@ -108,11 +107,11 @@ class Tracer(object):
                   trace_type == TraceType.CAVPOWER):
             path = kwargs["cavity_path"]
             if trace_type == TraceType.RT_ABCD:
-                return self.__run_rtabcd(path)
+                return self.__run_abcd(path, round_trip=True)
             if trace_type == TraceType.CAVPOWER:
                 return self.__run_cavpower(path)
 
-    def __run_rtabcd(self, path):
+    def __run_abcd(self, path, round_trip=False):
         """Runs a round-trip ABCD matrix trace - to be used
         by instances of :class:`.Cavity`.
 
@@ -126,12 +125,15 @@ class Tracer(object):
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
-            # at final component => set next_node to first in path
-            # to compute our final reflection matrix
-            if to_comp == path[-1][1]:
-                next_node = path[0][0]
-            else:
+            if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
+            else:
+                # at final component => set next_node to first in path
+                # to compute our final reflection matrix for round-trip
+                if round_trip:
+                    next_node = path[0][0]
+                else:
+                    break
 
             Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
 
@@ -205,8 +207,6 @@ class Tracer(object):
                 curr_node, next_node, to_comp
             )
 
-            # TODO: work-in-progress, this condition will need to be altered
-            #       to take into account qs already set by previous cavity traces
             if (not next_node in self.out.keys() or
                     self.out[next_node][2] == QSetMode.AUTO or
                     self.out[next_node][0] is None or self.out[next_node][1] is None):
