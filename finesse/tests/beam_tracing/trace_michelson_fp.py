@@ -4,6 +4,14 @@ from finesse.gaussian import BeamParam
 
 from pykat import finesse
 
+def all_bp_probes(base, param='q', direction='x'):
+    code = ""
+    for node in base.nodes.getNodes().keys():
+        code += "bp bp{n} {d} {p} {n}\n".format(
+            n=node, d=direction, p=param
+        )
+    return code
+
 ifo = Model()
 ifo.add(
     [
@@ -26,6 +34,9 @@ ifo.add(Cavity("cavYARM", ifo.itmy.n2.o, ifo.itmy.n2.i))
 
 #ifo.lsr.n1.o.q = BeamParam(q=(-1.2 + 1.4j))
 ifo.beam_trace()
+
+print("Finesse 3 trace results:")
+print("-----------------------")
 
 for node in ifo.optical_nodes:
     print("{}.q = {}".format(node, node.q))
@@ -58,7 +69,6 @@ m ETMX 0.5 0.5 0 nETMX1 nETMX2
 attr ITMX Rc -2.5
 attr ETMX Rc 2.5
 
-
 cav cavXARM ITMX nITMX2 ETMX nETMX1
 cav cavYARM ITMY nITMY2 ETMY nETMY1
 
@@ -66,6 +76,12 @@ cav cavYARM ITMY nITMY2 ETMY nETMY1
 
 trace 8
 noxaxis
-pd trns nETMX2
+yaxis re:im
 """)
-print(base.run().stdout)
+base.parse(all_bp_probes(base))
+out = base.run()
+
+print("\nFinesse 2 trace results:")
+print("-----------------------")
+for probe in base.detectors.keys():
+    print(probe + " q = {}".format(out[probe]))

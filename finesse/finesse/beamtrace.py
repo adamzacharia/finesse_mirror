@@ -111,6 +111,10 @@ class Tracer(object):
             if trace_type == TraceType.CAVPOWER:
                 return self.__run_cavpower(path)
 
+    def clear(self):
+        """Clears the output of the previous trace performed using this object."""
+        self.out.clear()
+
     def __run_abcd(self, path, round_trip=False):
         """Runs a round-trip ABCD matrix trace - to be used
         by instances of :class:`.Cavity`.
@@ -208,7 +212,7 @@ class Tracer(object):
             )
 
             if (not next_node in self.out.keys() or
-                    self.out[next_node][2] == QSetMode.AUTO or
+                    #self.out[next_node][2] == QSetMode.AUTO or
                     self.out[next_node][0] is None or self.out[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)

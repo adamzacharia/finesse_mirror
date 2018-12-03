@@ -3,6 +3,14 @@ from finesse.components import Cavity, Laser, Mirror
 
 from pykat import finesse
 
+def all_bp_probes(base, param='q', direction='x'):
+    code = ""
+    for node in base.nodes.getNodes().keys():
+        code += "bp bp{n} {d} {p} {n}\n".format(
+            n=node, d=direction, p=param
+        )
+    return code
+
 model = Model()
 model.add(Laser("L0"))
 model.add(Mirror("ITM", Rc=-2.5))
@@ -19,6 +27,7 @@ for node in model.optical_nodes:
     print("{}.q = {}".format(node, node.q))
 
 base = finesse.kat()
+base.verbose = False
 base.parse("""
 maxtem 2
 
@@ -38,6 +47,10 @@ cav CAV ITM nITM2 ETM nETM1
 
 trace 8
 noxaxis
-pd trns nETM2
+yaxis re:im
 """)
-print(base.run().stdout)
+base.parse(all_bp_probes(base))
+out = base.run()
+
+for probe in base.detectors.keys():
+    print(probe + " q = {}".format(out[probe]))

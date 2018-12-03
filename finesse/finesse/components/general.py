@@ -164,32 +164,32 @@ class Connector(ModelElement):
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
-    # def __nodes_of(self, node_type):
-    #     return [node for node in self.__nodes if node.type == node_type]
+    def __nodes_of(self, node_type):
+         return tuple([node for node in self.nodes if node.type == node_type])
 
-    # @property
-    # def optical_nodes(self):
-    #     """The optical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored optical nodes.
-    #     """
-    #     return self.__nodes_of(NodeType.OPTICAL)
-    #
-    # @property
-    # def mechanical_nodes(self):
-    #     """The mechanical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored mechanical nodes (read-only).
-    #     """
-    #     return self.__nodes_of(NodeType.MECHANICAL)
-    #
-    # @property
-    # def electrical_nodes(self):
-    #     """The electrical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored electric nodes (read-only).
-    #     """
-    #     return self.__nodes_of(NodeType.ELECTRICAL)
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored by the connector.
+
+        :getter: Returns a list of the stored optical nodes.
+        """
+        return self.__nodes_of(NodeType.OPTICAL)
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored by the connector.
+
+        :getter: Returns a list of the stored mechanical nodes (read-only).
+        """
+        return self.__nodes_of(NodeType.MECHANICAL)
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored by the connector.
+
+        :getter: Returns a list of the stored electric nodes (read-only).
+        """
+        return self.__nodes_of(NodeType.ELECTRICAL)
 
     @property
     def ports(self):
