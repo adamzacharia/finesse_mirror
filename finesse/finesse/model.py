@@ -1169,10 +1169,14 @@ class Model(object):
         # if we're at a beam splitter then we want to propagate the beam along all
         # branches, so grab the branch we cannot directly propagate to from here
         # and add it to the successors list for future tracing
-        if isinstance(current.component, Beamsplitter):
+        if (isinstance(current.component, Beamsplitter)):
             output_nodes = [n for n in current.component.optical_nodes
                             if not n.is_input and n != current.opposite]
-            branch_node = list(set(output_nodes).difference([s[0] for s in successors]))[0]
+            diff = list(set(output_nodes).difference([s[0] for s in successors]))
+            for node in diff:
+                if node in traced:
+                    diff.remove(node)
+            branch_node = diff[0]
             successors.append((branch_node, True))
         for nxt in successors:
             # if we're doing a trace from a user defined q node and
