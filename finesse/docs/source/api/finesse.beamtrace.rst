@@ -29,11 +29,12 @@ Classes
 
     Tracer.__init__
 
-.. rubric:: Executing a trace
+.. rubric:: Executing/modifying a trace
 
 .. autosummary::
     :toctree: generated/
 
+    Tracer.clear
     Tracer.run
 
 --------

@@ -3,8 +3,9 @@ Top-level objects which specific optical, and otherwise, components
 should inherit from.
 """
 
-import numpy as np
+import enum
 import weakref
+import numpy as np
 
 from abc import ABC
 from copy import copy
@@ -16,6 +17,13 @@ from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
+
+class CouplingType(enum.Enum):
+    """An enum describing the type of coupling/interaction
+    between two nodes.
+    """
+    REFLECTION = 0
+    TRANSMISSION = 1
 
 class FrequencyGenerator(object):
     """
@@ -160,6 +168,7 @@ class Connector(ModelElement):
         #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
+        self.__coupling_types = {}
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
@@ -235,6 +244,28 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
+    def coupling_type(self, from_node, to_node):
+        """Obtains the type of coupling (see :class:`.CouplingType`)
+        between the two specified nodes at this component.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node which has a forwards coupling to `to_node`.
+
+        to_node : :class:`.Node`
+            Node which has a backwards coupling from `from_node`.
+
+        Returns
+        -------
+        coupling_t : :class:`.CouplingType`
+            The type of coupling between the specified nodes.
+        """
+        try:
+            return self.__coupling_types[(from_node, to_node)]
+        except KeyError:
+            raise NodeException(f"No coupling exists between {from_node} and {to_node}")
+
     @property
     def nodes(self):
         """
@@ -254,7 +285,7 @@ class Connector(ModelElement):
         return tuple(nodes)
 
 
-    def _register_node_coupling(self, from_node, to_node):
+    def _register_node_coupling(self, from_node, to_node, coupling_type=None):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -305,6 +336,9 @@ class Connector(ModelElement):
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
         self.__connections[name] = (from_node, to_node)
+
+        if coupling_type is not None:
+            self.__coupling_types[(from_node, to_node)] = coupling_type
 
 
     def _ABCD_prechecks(self, from_node, to_node):

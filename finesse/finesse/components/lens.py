@@ -1,5 +1,5 @@
 import numpy as np
-from .general import Connector, NodeDirection, NodeType
+from .general import CouplingType, Connector, NodeDirection, NodeType
 
 class Lens(Connector):
     """
@@ -31,8 +31,8 @@ class Lens(Connector):
         self.n2._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
     @property
     def f(self):

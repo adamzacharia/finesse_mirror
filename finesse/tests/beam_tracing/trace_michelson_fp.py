@@ -32,11 +32,11 @@ ifo.connect(ifo.itmy.n2, ifo.etmy.n1, L=2.0)
 ifo.add(Cavity("cavXARM", ifo.itmx.n2.o, ifo.itmx.n2.i))
 ifo.add(Cavity("cavYARM", ifo.itmy.n2.o, ifo.itmy.n2.i))
 
-#ifo.lsr.n1.o.q = BeamParam(q=(-1.2 + 1.4j))
+ifo.lsr.n1.o.q = BeamParam(q=(-1.2 + 1.4j))
 ifo.beam_trace()
 
 print("Finesse 3 trace results:")
-print("-----------------------")
+print("------------------------")
 
 for node in ifo.optical_nodes:
     print("{}.q = {}".format(node, node.q))
@@ -72,7 +72,7 @@ attr ETMX Rc 2.5
 cav cavXARM ITMX nITMX2 ETMX nETMX1
 cav cavYARM ITMY nITMY2 ETMY nETMY1
 
-#gauss* g1 L0 nL0 -1.2 1.4
+gauss* g1 L0 nL0 -1.2 1.4
 
 trace 8
 noxaxis
@@ -82,6 +82,7 @@ base.parse(all_bp_probes(base))
 out = base.run()
 
 print("\nFinesse 2 trace results:")
-print("-----------------------")
+print("--------------------------")
+
 for probe in base.detectors.keys():
     print(probe + " q = {}".format(out[probe]))

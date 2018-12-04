@@ -2,8 +2,8 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from .general import Surface, NodeType, NodeDirection
 import numpy as np
+from .general import CouplingType, NodeDirection, NodeType, Surface
 
 class Mirror(Surface):
     """
@@ -44,10 +44,10 @@ class Mirror(Surface):
         self.n2._add_node("o",  NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n1.o)
-        self._register_node_coupling(self.n2.i, self.n2.o)
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n1.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n2.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
         # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
@@ -136,7 +136,7 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if from_node.port == to_node.port: # reflection
+        if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:
             nr = from_node.attached_space.nr
 
             return np.matrix(

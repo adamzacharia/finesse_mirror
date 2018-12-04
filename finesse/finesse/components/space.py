@@ -5,9 +5,7 @@ Space-type objects representing physical distances between components.
 import numpy as np
 
 from finesse.components import Connector, NodeType
-from finesse.CMatrix import SubMatrixView
-from finesse.freeze import canFreeze, Freezable
-from finesse.utilities import check_name
+from .general import CouplingType
 
 class Space(Connector):
     """
@@ -73,9 +71,8 @@ class Space(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
-
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
     @property
     def L(self):

@@ -1157,7 +1157,7 @@ class Model(object):
         from_cav
             Indicates a tracing routine starting from a cavity
         """
-        # successors stores as [(Node, is_branch_node)] where a branch
+        # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
         # which we otherwise cannot directly propagate to
         successors = [(n, False) for n in self.__network.successors(current)
@@ -1237,7 +1237,7 @@ class Model(object):
         if order is not None:
             if not hasattr(order, '__getitem__'): order = [order]
 
-            for cav in reversed(order):
+            for cav in order:
                 self.__trace(cav.source, tracer, traced=[], from_cav=cav)
 
         # ... or if order isn't given, then just iterate through
@@ -1245,7 +1245,6 @@ class Model(object):
         # model
         else:
             if len(self.__cavities):
-                #for cav in reversed(self.__cavities.keys()):
                 for cav in self.__cavities.keys():
                     self.__trace(cav.source, tracer, traced=[], from_cav=cav)
             # if no cavities nor user defined q values exist

@@ -4,7 +4,7 @@ Optical components representing physical beamsplitters.
 
 from copy import deepcopy
 import numpy as np
-from .general import Surface, NodeDirection, NodeType
+from .general import CouplingType, NodeDirection, NodeType, Surface
 
 class Beamsplitter(Surface):
     """
@@ -42,15 +42,15 @@ class Beamsplitter(Surface):
         self.n4._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings => reflections
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
-        self._register_node_coupling(self.n3.i, self.n4.o)
-        self._register_node_coupling(self.n4.i, self.n3.o)
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n3.i, self.n4.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n4.i, self.n3.o, CouplingType.REFLECTION)
         # optic to optic couplings => transmissions
-        self._register_node_coupling(self.n1.i, self.n3.o)
-        self._register_node_coupling(self.n2.i, self.n4.o)
-        self._register_node_coupling(self.n3.i, self.n1.o)
-        self._register_node_coupling(self.n4.i, self.n2.o)
+        self._register_node_coupling(self.n1.i, self.n3.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n4.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n3.i, self.n1.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n4.i, self.n2.o, CouplingType.TRANSMISSION)
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
@@ -178,7 +178,10 @@ class Beamsplitter(Surface):
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
-        sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
+        if '1' in from_node.port.name or '2' in from_node.port.name:
+            sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
+        else:
+            sin_alpha2 = (nr2/nr1)*np.sin(alpha1)
         # FIXME: using the configuration from design.kat file we get
         # sin_alpha2 > 1 here when tracing from, e.g., BS.n3.i -> BS.n1.o
         # as the space connecting BS.n3 to BSAR1.n1 has nr = nsilica
@@ -188,14 +191,10 @@ class Beamsplitter(Surface):
         # TODO: once this is fixed, this check should throw an exception
         #       rather than setting alpha2 = 0
         if sin_alpha2 > 1.0:
-            alpha2 = 0.0
-        else:
-            alpha2 = np.arcsin(sin_alpha2)
+            raise ValueError("Total reflection at beamsplitter: {}".format(self))
+        alpha2 = np.arcsin(sin_alpha2)
 
-        if (('1' in from_node.port.name and '2' in to_node.port.name) or
-            ('2' in from_node.port.name and '1' in to_node.port.name) or
-            ('3' in from_node.port.name and '4' in to_node.port.name) or
-            ('4' in from_node.port.name and '3' in to_node.port.name)): # reflection
+        if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:
             nr = nr1
             if '3' in from_node.port.name or '4' in from_node.port.name and Rc > 0.0:
                 Rc *= -1

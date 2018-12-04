@@ -10,6 +10,7 @@ from functools import reduce
 import networkx as nx
 import numpy as np
 from .components import Beamsplitter, Mirror, Space
+from .components.general import CouplingType, Surface
 from .components.node import QSetMode
 from .exceptions import NodeException
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
@@ -52,7 +53,7 @@ class Tracer(object):
 
         if gauss is not None:
             if not hasattr(gauss, "items"):
-                raise TypeError("gauss arg must be an associative container type")
+                raise TypeError("gauss arg must be an associative container type or None")
             for node, qtuple in gauss.items():
                 self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
                 # TODO: change Model.set_node_beamparam so that neither qx nor qy
@@ -143,14 +144,8 @@ class Tracer(object):
 
             # co-ordinate system transformation on reflection due
             # to rotation around vertical axis (inversion)
-            if isinstance(to_comp, Mirror):
-                if curr_node.attached_space == next_node.attached_space:
-                    Mabcd_x = reflection_transform*Mabcd_x
-            elif isinstance(to_comp, Beamsplitter):
-                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
-                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
-                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
-                        ('4' in curr_node.port.name and '3' in next_node.port.name)):
+            if isinstance(to_comp, Surface):
+                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
                     Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
@@ -176,18 +171,10 @@ class Tracer(object):
                 next_node = path[0][0]
             else:
                 next_node = path[i+1][0]
-            if isinstance(to_comp, Mirror):
-                if curr_node.attached_space == next_node.attached_space: #reflection
+            if isinstance(to_comp, Surface):
+                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
                     cav_power *= to_comp.R
-                else: # transmission
-                    cav_power *= to_comp.T
-            elif isinstance(to_comp, Beamsplitter):
-                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
-                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
-                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
-                        ('4' in curr_node.port.name and '3' in next_node.port.name)): # reflection
-                    cav_power *= to_comp.R
-                else: # transmission
+                else:
                     cav_power *= to_comp.T
         return cav_power
 
@@ -212,7 +199,6 @@ class Tracer(object):
             )
 
             if (not next_node in self.out.keys() or
-                    #self.out[next_node][2] == QSetMode.AUTO or
                     self.out[next_node][0] is None or self.out[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
