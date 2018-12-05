@@ -1135,7 +1135,10 @@ class Model(object):
             elif direction == 'y':
                 self.__gauss_commands[node] = (None, q)
 
-    def __trace(self, current, tracer, traced=None, from_user=False, from_cav=None):
+    def __trace(
+            self, current, tracer,
+            traced=set(), branched_beamsplitters=set(),
+            from_user=False, from_cav=None):
         """Recursive method to propagate a beam trace throughout
         the network.
 
@@ -1148,7 +1151,11 @@ class Model(object):
             The Tracer object to build up the trace with.
 
         traced
-            List of nodes traced during this recursive branch.
+            Set of nodes traced during this recursive branch.
+
+        branched_beamsplitters
+            Set of beam splitters that have been accounted for
+            in the branching code.
 
         from_user
             Indicates a tracing routine starting from a user defined
@@ -1165,19 +1172,22 @@ class Model(object):
         for node in successors:
             if node[0] in traced: # stop repetitions
                 successors.remove(node)
-        if not successors: return
+        if not successors:
+            traced.add(current)
+            return
         # if we're at a beam splitter then we want to propagate the beam along all
         # branches, so grab the branch we cannot directly propagate to from here
         # and add it to the successors list for future tracing
-        if (isinstance(current.component, Beamsplitter)):
+        if (isinstance(current.component, Beamsplitter) and current.is_input
+                and current.component not in branched_beamsplitters):
             output_nodes = [n for n in current.component.optical_nodes
                             if not n.is_input and n != current.opposite]
-            diff = list(set(output_nodes).difference([s[0] for s in successors]))
-            for node in diff:
+            branch_nodes = list(set(output_nodes).difference([s[0] for s in successors]))
+            for node in branch_nodes:
                 if node in traced:
-                    diff.remove(node)
-            branch_node = diff[0]
-            successors.append((branch_node, True))
+                    branch_nodes.remove(node)
+            successors.append((branch_nodes[0], True))
+            branched_beamsplitters.add(current.component)
         for nxt in successors:
             # if we're doing a trace from a user defined q node and
             # we've hit a cavity, stop tracing and let the cavity
@@ -1196,14 +1206,14 @@ class Model(object):
                     if cav != from_cav and any(nxt[0] == n[0] for n in cav.full_path):
                         return
             # nxt is a branch node so trace back from the beamsplitter port
-            if nxt[1]: current = current.opposite
-            # TODO: remove this ignoring of exceptions, temporary workaround
-            #       to get branch node traces to work right now
-            try:
-                tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt[0], from_user=from_user)
-            except: pass
-            traced.append(current)
-            self.__trace(nxt[0], tracer, traced, from_user, from_cav)
+            if nxt[1]:
+                # branch node has now been traced from a different path so need to retrace
+                if nxt[0] in traced: continue
+                # reset current to one of the previously traced nodes
+                current = list(self.__network.predecessors(nxt[0]))[0]
+            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt[0], from_user=from_user)
+            traced.add(current)
+            self.__trace(nxt[0], tracer, traced, branched_beamsplitters, from_user, from_cav)
 
     def beam_trace(self, order=None):
         """Performs a beam trace setting all the q values
@@ -1234,7 +1244,7 @@ class Model(object):
 
         # first we trace from user-defined node qs...
         for node in self.__gauss_commands.keys():
-            self.__trace(node, tracer, traced=[], from_user=True)
+            self.__trace(node, tracer, from_user=True)
 
         # ... then we trace from the cavities in the model,
         # iterating through in the sequence defined by order...
@@ -1242,7 +1252,7 @@ class Model(object):
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__trace(cav.source, tracer, traced=[], from_cav=cav)
+                self.__trace(cav.source, tracer, from_cav=cav)
 
         # ... or if order isn't given, then just iterate through
         # all cavities in the order in which they were added to
@@ -1250,7 +1260,7 @@ class Model(object):
         else:
             if len(self.__cavities):
                 for cav in self.__cavities.keys():
-                    self.__trace(cav.source, tracer, traced=[], from_cav=cav)
+                    self.__trace(cav.source, tracer, from_cav=cav)
             # if no cavities nor user defined q values exist
             # in the model then we cannot do a beam trace
             else:
