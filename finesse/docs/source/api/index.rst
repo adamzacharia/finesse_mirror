@@ -20,6 +20,7 @@ details of the underlying methods used.
     finesse.exceptions
     finesse.freeze
     finesse.gaussian
+    finesse.logging
     finesse.model
     finesse.parse
     finesse.plotting
