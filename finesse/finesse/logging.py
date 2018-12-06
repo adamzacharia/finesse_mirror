@@ -230,7 +230,13 @@ def getLogger(name):
 
 
 logger = getLogger("Finesse")
+"""Default global logger object for finesse."""
 
 OPTICS = Subsystem.OPTICS
+"""Alias to :attr:`.Subsystem.OPTICS`"""
+
 MECHANICS = Subsystem.MECHANICS
+"""Alias to :attr:`.Subsystem.MECHANICS`"""
+
 ELECTRONICS = Subsystem.ELECTRONICS
+"""Alias to :attr:`.Subsystem.ELECTRONICS`"""

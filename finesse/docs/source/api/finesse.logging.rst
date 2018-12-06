@@ -18,6 +18,16 @@ Methods
 
    getLogger
 
+Variables
+=========
+.. autosummary::
+   :toctree: generated
+
+   logger
+   OPTICS
+   MECHANICS
+   ELECTRONICS
+
 --------
 
 ``FinesseLogger`` Methods
