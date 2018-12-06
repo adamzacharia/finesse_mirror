@@ -202,12 +202,12 @@ class Tracer(object):
                     self.out[next_node][0] is None or self.out[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
-                self.out[next_node] = (qx, qy, QSetMode.USER if from_user else QSetMode.AUTO)
+                self.out[next_node] = (qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO)
                 # get the opposite direction node and set q to -q.conjugate
                 self.out[next_node.opposite] = (
                     -qx.conjugate(),
                     -qy.conjugate(),
-                    QSetMode.USER if from_user else QSetMode.AUTO
+                    QSetMode.USER_TRACED if from_user else QSetMode.AUTO
                 )
 
     def __run_utiltrace(self, path, q_in, datax, datay):

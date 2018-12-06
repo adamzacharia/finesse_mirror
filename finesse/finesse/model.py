@@ -1190,12 +1190,12 @@ class Model(object):
             successors.append((branch_nodes[0], True))
             branched_beamsplitters.add(current.component)
         for nxt in successors:
-            if from_cav is not None:
-                for n in list(self.__network.successors(nxt[0])):
-                    if n in tracer.out and tracer.out[n][2] == QSetMode.USER:
-                        successors.clear()
-                        self.__trace(n.opposite, tracer, traced, set(), from_user=True)
-                        return
+            for n in [m for m in self.__network.successors(nxt[0]) if isinstance(m, OpticalNode)]:
+                if (n in tracer.out and tracer.out[n][2] == QSetMode.USER
+                        and n.opposite not in self.__network.predecessors(current)):
+                    successors.clear()
+                    self.__trace(n.opposite, tracer, traced, set(), from_user=True)
+                    return
             # if we're doing a trace from a user defined q node and
             # we've hit a cavity, stop tracing and let the cavity
             # trace its own nodes from its eigenmode later on
@@ -1219,9 +1219,10 @@ class Model(object):
                 # reset current to one of the previously traced nodes
                 pre = list(self.__network.predecessors(nxt[0]))
                 current = pre[0]
-                # if a previously traced node is user set then use this one preferentially
+                # if a previously traced node is traced from a user set one
+                # then use this one preferentially
                 for p in pre:
-                    if tracer.out[p][2] == QSetMode.USER:
+                    if tracer.out[p][2] == QSetMode.USER_TRACED:
                         current = p
                         break
             tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt[0], from_user=from_user)
@@ -1289,9 +1290,11 @@ class Model(object):
         for node in self.__gauss_commands.keys():
             self.__trace(node, tracer, from_user=True)
 
-        #if len(tracer.out) != len(self.optical_nodes):
-        #    raise RuntimeError("Fatal error in beam tracing, not all "
-        #                       "node q values have been set!")
+        if len(tracer.out) != len(self.optical_nodes):
+            diff = list(set(tracer.out.keys()).difference(self.optical_nodes))
+            raise RuntimeError("Fatal error in beam tracing, not all "
+                               "node q values have been set! The following "
+                               "nodes have not been set: {}".format(diff))
 
         self.__last_trace = tracer.out
         # TODO: should we return the whole Tracer object or just the tracer.out

@@ -18,8 +18,8 @@ class QSetMode(enum.Enum):
     of a :class:`.Node` instance has been set.
     """
     USER = 0
-    AUTO = 1
-
+    USER_TRACED = 1
+    AUTO = 2
 
 class NodeType(enum.Enum):
     """
