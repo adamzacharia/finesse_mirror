@@ -1,5 +1,6 @@
 """
-Kat file parser.
+Contains the :class:`.KatParser` class, which is used for
+constructing a :class:`.Model` from kat code.
 """
 
 import abc
@@ -74,6 +75,7 @@ class KatParser(metaclass=abc.ABCMeta):
     t_ANY_FUNCTIONSTRING = r"=[^=\n]+"
 
     def __init__(self):
+        """Constructs a new KatParser"""
         self._previous_newline_position = None
         # Lexer and parser.
         self.lexer = lex.lex(module=self, errorlog=LOGGER)
@@ -105,6 +107,27 @@ class KatParser(metaclass=abc.ABCMeta):
                 }
 
     def parse(self, text=None, path=None):
+        """
+        Parses a kat file into an intermediate internal representation, which
+        can then be built by :meth:`.KatParser.build`. One of either `text` or
+        `path` must be provided.
+
+        Parameters
+        ----------
+        text : str, optional
+            String containing the kat code to be parsed.
+
+        path : str, optional
+            Path of a file containing the kat code to be parsed.
+
+        Raises
+        ------
+        ValueError
+            If either both or neither of `text` and `path` are specified.
+
+        KatParserError
+            If an error occurs during parsing.
+        """
         if text is None and path is None:
             raise ValueError("must provide either text or a path")
 
@@ -127,10 +150,28 @@ class KatParser(metaclass=abc.ABCMeta):
         self.parser.parse(text, lexer=self.lexer)
 
     def reset(self):
+        """
+        Delete all parsed code, resetting the parser to a newly constructed
+        state.
+        """
         self.blocks = OrderedDict()
         self.blocks[None] = self._default_components()
 
     def build(self, ignored_blocks=[]):
+        """
+        Constructs a :class:`.Model` from parsed kat code.
+
+        Parameters
+        ----------
+        ignored_blocks : list, optional
+            A list of names of ``FTBLOCK`` sections in the kat code to leave
+            out of the model.
+
+        Returns
+        -------
+        Model
+            The constructed :class:`.Model`
+        """
         component_constructors = {
                 "lasers": components.Laser,
                 "mirrors": components.Mirror,
@@ -207,8 +248,6 @@ class KatParser(metaclass=abc.ABCMeta):
                     setattr(component, attr, val)
 
         # Create cavities
-        # TODO:phil: does the component actually matter here, or just the node
-        # (i.e. can a cavity start on a space?)
         for block, d in blocks.items():
             for cav in d["cavities"]:
                 try:
@@ -222,8 +261,8 @@ class KatParser(metaclass=abc.ABCMeta):
                 node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
                 node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
                 if (comp1[0] != comp2[0]):
-                    model.add(components.Cavity(cav["name"], node1.o, node1.i,
-                    node2.i))
+                    model.add(components.Cavity(cav["name"],
+                                                node1.o, node1.i, node2.i))
                 else:
                     model.add(components.Cavity(cav["name"], node1.o, node2.i))
 
