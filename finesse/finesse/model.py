@@ -1175,6 +1175,7 @@ class Model(object):
         if not successors:
             traced.add(current)
             return
+        successors.reverse() # want to do transmissions first
         # if we're at a beam splitter then we want to propagate the beam along all
         # branches, so grab the branch we cannot directly propagate to from here
         # and add it to the successors list for future tracing
@@ -1189,6 +1190,12 @@ class Model(object):
             successors.append((branch_nodes[0], True))
             branched_beamsplitters.add(current.component)
         for nxt in successors:
+            if from_cav is not None:
+                for n in list(self.__network.successors(nxt[0])):
+                    if n in tracer.out and tracer.out[n][2] == QSetMode.USER:
+                        successors.clear()
+                        self.__trace(n.opposite, tracer, traced, set(), from_user=True)
+                        return
             # if we're doing a trace from a user defined q node and
             # we've hit a cavity, stop tracing and let the cavity
             # trace its own nodes from its eigenmode later on
@@ -1210,12 +1217,18 @@ class Model(object):
                 # branch node has now been traced from a different path so need to retrace
                 if nxt[0] in traced: continue
                 # reset current to one of the previously traced nodes
-                current = list(self.__network.predecessors(nxt[0]))[0]
+                pre = list(self.__network.predecessors(nxt[0]))
+                current = pre[0]
+                # if a previously traced node is user set then use this one preferentially
+                for p in pre:
+                    if tracer.out[p][2] == QSetMode.USER:
+                        current = p
+                        break
             tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt[0], from_user=from_user)
             traced.add(current)
             self.__trace(nxt[0], tracer, traced, branched_beamsplitters, from_user, from_cav)
 
-    def beam_trace(self, order=None):
+    def beam_trace(self, startnode=None, order=None):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
@@ -1236,39 +1249,49 @@ class Model(object):
             If there are no nodes in the configuration with
             a q-value defined.
         """
+        if not len(self.__cavities) and not len(self.__gauss_commands):
+            raise NodeException("A beam parameter must be defined at a "
+                                "node in order to complete a beam trace. You "
+                                "must add a Cavity to the model or manually "
+                                "set the q at any node in the model.")
+
         tracer = Tracer(model=self, gauss=self.__gauss_commands)
 
-        for cav in self.__cavities.keys():
+        for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
+            if cav.eigenmode_x is None or cav.eigenmode_y is None:
+                raise RuntimeError("Cavity {} is unstable, unable to continue "
+                                   "with tracing".format(cav))
             tracer.out[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
+            tracer.out[cav.source.opposite] = (
+                -cav.eigenmode_x.conjugate(), -cav.eigenmode_y.conjugate(), QSetMode.AUTO
+            )
 
-        # first we trace from user-defined node qs...
-        for node in self.__gauss_commands.keys():
-            self.__trace(node, tracer, from_user=True)
+        # start trace from explicitly user-defined node...
+        if startnode is not None:
+            self.__trace(startnode, tracer, from_user=True)
 
-        # ... then we trace from the cavities in the model,
-        # iterating through in the sequence defined by order...
+        other_cavities = self.__cavities.keys()
+        # ... then start tracing from the cavities given
+        # in the order parameter...
         if order is not None:
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
                 self.__trace(cav.source, tracer, from_cav=cav)
 
-        # ... or if order isn't given, then just iterate through
-        # all cavities in the order in which they were added to
-        # model
-        else:
-            if len(self.__cavities):
-                for cav in self.__cavities.keys():
-                    self.__trace(cav.source, tracer, from_cav=cav)
-            # if no cavities nor user defined q values exist
-            # in the model then we cannot do a beam trace
-            else:
-                if not len(self.__gauss_commands):
-                    raise NodeException("A beam parameter must be defined at a "
-                                        "node in order to complete a beam trace. You "
-                                        "must add a Cavity to the model or manually "
-                                        "set the q at any node in the model.")
+            other_cavities = list(set(self.__cavities.keys()).difference(order))
+        # ... and then trace from the remaining cavities...
+        for cav in other_cavities:
+            self.__trace(cav.source, tracer, from_cav=cav)
+
+        # ... finally trace from user defined node q values
+        for node in self.__gauss_commands.keys():
+            self.__trace(node, tracer, from_user=True)
+
+        #if len(tracer.out) != len(self.optical_nodes):
+        #    raise RuntimeError("Fatal error in beam tracing, not all "
+        #                       "node q values have been set!")
 
         self.__last_trace = tracer.out
         # TODO: should we return the whole Tracer object or just the tracer.out
