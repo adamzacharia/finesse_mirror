@@ -15,5 +15,6 @@ trace_ETMY_PRM = ifo.beam_trace_path(
     from_node=ifo.ITMY.n1.o,
     to_node=ifo.PRM.n2.i
 )[0]
+
 trace_ETMY_PRM.print()
 trace_ETMY_PRM.plot(show=True)
