@@ -58,3 +58,35 @@ print("--------------------------")
 for probe in base.detectors.keys():
     print(probe + " q = {}".format(out[probe]))
 
+#base = finesse.kat()
+#base.parse("""
+#maxtem 2
+#
+#l L0 1 0 nL0
+#s s1 0.5 nL0 nBS1
+#
+#bs1 BS 0.5 0.5 0 45 nBS1 nBS2 nBS3 nBS4
+#s BSsub1 0.0687 1.45 nBS3 nBSi2
+#s BSsub2 0.0687 1.45 nBS4 nBSi4
+#bs2 BSAR1 50u 0 0 -29.195 nBSi2 dump14 nXBS nPOX
+#bs2 BSAR2 50u 0 0 29.195 nBSi4 dump15 nSRBS dump16
+#
+#s sy0 1.0 nBS2 nMY1
+#
+#m MY 0.5 0.5 0 nMY1 nMY2
+#
+#attr MY Rc 2.5
+#
+#s sx0 1.0 nXBS nMX1
+#
+#m MX 0.5 0.5 0 nMX1 nMX2
+#
+#attr MX Rc 2.5
+#
+#trace 8
+#noxaxis
+#pd trns nMY2
+#
+#debug 256
+#""")
+#print(base.run().stdout)
