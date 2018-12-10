@@ -2,14 +2,7 @@ from finesse import Model, BeamParam
 from finesse.components import Cavity, Laser, Mirror
 
 from pykat import finesse
-
-def all_bp_probes(base, param='q', direction='x'):
-    code = ""
-    for node in base.nodes.getNodes().keys():
-        code += "bp bp{n} {d} {p} {n}\n".format(
-            n=node, d=direction, p=param
-        )
-    return code
+from pykat.tools.detecting import all_bp_detectors
 
 model = Model()
 model.add(Laser("L0"))
@@ -52,7 +45,7 @@ trace 8
 noxaxis
 yaxis re:im
 """)
-base.parse(all_bp_probes(base))
+base.parse(all_bp_detectors(base))
 out = base.run()
 
 print("\nFinesse 2 trace results:")

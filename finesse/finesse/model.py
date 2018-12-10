@@ -13,7 +13,7 @@ from copy import copy
 from collections import Iterable
 from collections import OrderedDict
 
-from .beamtrace import BeamTrace, TraceType, Tracer
+from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
 from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity
 from .components.node import QSetMode, NodeType, OpticalNode
 from .detectors import Detector
@@ -123,6 +123,7 @@ class Model(object):
         self.__homs = []
         self.__spaces = Freezable()
         self.__fsig = None
+        self.__tracer = Tracer(self)
         self.__gauss_commands = {}
         self.__last_trace = None
 
@@ -1135,101 +1136,43 @@ class Model(object):
             elif direction == 'y':
                 self.__gauss_commands[node] = (None, q)
 
-    def __trace(
-            self, current, tracer,
-            traced=set(), branched_beamsplitters=set(),
-            from_user=False, from_cav=None):
-        """Recursive method to propagate a beam trace throughout
-        the network.
+    def ABCD(self, from_node, to_node, via_node=None, direction=None):
+        """Computes the ABCD matrix between `from_node` and `to_node`,
+        traversing through `via_node` optionally.
 
         Parameters
         ----------
-        current
+        from_node : :class:`.Node`
             Node to trace from.
 
-        tracer
-            The Tracer object to build up the trace with.
+        to_node : :class:`.Node`
+            Node to trace to.
 
-        traced
-            Set of nodes traced during this recursive branch.
+        via_node : :class:`.Node`, optional
+            Optional node to trace via.
 
-        branched_beamsplitters
-            Set of beam splitters that have been accounted for
-            in the branching code.
+        directon : str, optional
+            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
+            to `None` so that the matrices for both planes are returned.
 
-        from_user
-            Indicates a tracing routine starting from a user defined
-            q value at a node.
-
-        from_cav
-            Indicates a tracing routine starting from a cavity
+        Returns
+        -------
+        matrix : :class:`numpy.matrix` (or two element tuple of)
+            ABCD matrix between the specified nodes (or a tuple of
+            matrices for both planes if `direction` is `None`).
         """
-        # successors stored as [(Node, is_branch_node)] where a branch
-        # node indicates the trace from the port of a beamsplitter
-        # which we otherwise cannot directly propagate to
-        successors = [(n, False) for n in self.__network.successors(current)
-                      if isinstance(n, OpticalNode)]
-        for node in successors:
-            if node[0] in traced: # stop repetitions
-                successors.remove(node)
-        if not successors:
-            traced.add(current)
-            return
-        successors.reverse() # want to do transmissions first
-        # if we're at a beam splitter then we want to propagate the beam along all
-        # branches, so grab the branch we cannot directly propagate to from here
-        # and add it to the successors list for future tracing
-        if (isinstance(current.component, Beamsplitter) and current.is_input
-                and current.component not in branched_beamsplitters):
-            output_nodes = [n for n in current.component.optical_nodes
-                            if not n.is_input and n != current.opposite]
-            branch_nodes = list(set(output_nodes).difference([s[0] for s in successors]))
-            for node in branch_nodes:
-                if node in traced:
-                    branch_nodes.remove(node)
-            successors.append((branch_nodes[0], True))
-            branched_beamsplitters.add(current.component)
-        for nxt in successors:
-            for n in [m for m in self.__network.successors(nxt[0]) if isinstance(m, OpticalNode)]:
-                if (n in tracer.out and tracer.out[n][2] == QSetMode.USER
-                        and n.opposite not in self.__network.predecessors(current)):
-                    successors.clear()
-                    self.__trace(n.opposite, tracer, traced, set(), from_user=True)
-                    return
-            # if we're doing a trace from a user defined q node and
-            # we've hit a cavity, stop tracing and let the cavity
-            # trace its own nodes from its eigenmode later on
-            if from_user:
-                for cav in self.__cavities:
-                    if any(nxt[0] == n[0] for n in cav.full_path):
-                        return
-            # otherwise, if we're doing a trace initially from some
-            # cavity eigenmode then let's trace through all the nodes
-            # in this cavity and propagate outside until we hit the
-            # node of another cavity - then we stop tracing again and
-            # let that cavity trace its own nodes later on
-            elif from_cav is not None:
-                for cav in self.__cavities:
-                    if cav != from_cav and any(nxt[0] == n[0] for n in cav.full_path):
-                        return
-            # nxt is a branch node so trace back from the beamsplitter port
-            if nxt[1]:
-                # branch node has now been traced from a different path so need to retrace
-                if nxt[0] in traced: continue
-                # reset current to one of the previously traced nodes
-                pre = list(self.__network.predecessors(nxt[0]))
-                current = pre[0]
-                # if a previously traced node is traced from a user set one
-                # then use this one preferentially
-                for p in pre:
-                    if tracer.out[p][2] == QSetMode.USER_TRACED:
-                        current = p
-                        break
-            tracer.run(TraceType.SIMULATION, from_node=current, to_node=nxt[0], from_user=from_user)
-            traced.add(current)
-            self.__trace(nxt[0], tracer, traced, branched_beamsplitters, from_user, from_cav)
+        tracer = Tracer(self)
+        ABCD_x, ABCD_y = tracer.run(
+            TraceType.ABCD,
+            from_node=from_node, to_node=to_node, via_node=via_node
+        )
+        if direction == 'x':
+            return ABCD_x
+        if direction == 'y':
+            return ABCD_y
+        return ABCD_x, ABCD_y
 
-    def beam_trace(self, startnode=None, order=None):
+    def beam_trace(self, startnode=None, order=None, set_symmetric=True):
         """Performs a beam trace setting all the q values
         for nodes along the traced path.
 
@@ -1239,16 +1182,27 @@ class Model(object):
 
         Parameters
         ----------
+        startnode : :class:`.OpticalNode`, optional
+            The node from which to start the trace, defaults to `None`.
+
         order : array like, optional
             A list of cavity instances on which to perform traces
             first (items appearing earlier in this sequence take
             precendence over later instances). Defaults to `None`.
 
+        set_symmetric : bool, optional
+            Flag to determine whether opposite node direction
+            beam parameters get set to `-q.conjugate()` when
+            tracing.
+
         Raises
         ------
-        Exception
+        e1 : :class:`.NodeException`
             If there are no nodes in the configuration with
             a q-value defined.
+
+        e2 : RuntimeError
+            If not all nodes have been traced upon completion.
         """
         if not len(self.__cavities) and not len(self.__gauss_commands):
             raise NodeException("A beam parameter must be defined at a "
@@ -1256,21 +1210,38 @@ class Model(object):
                                 "must add a Cavity to the model or manually "
                                 "set the q at any node in the model.")
 
-        tracer = Tracer(model=self, gauss=self.__gauss_commands)
+        trace_out = TracerOut()
+        for node, qtuple in self.__gauss_commands.items():
+            trace_out.data[node] = (qtuple[0], qtuple[1], QSetMode.USER)
+            if set_symmetric:
+                trace_out.data[node.opposite] = (
+                    -qtuple[0].conjugate(),
+                    -qtuple[1].conjugate(),
+                    QSetMode.USER
+                )
 
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
                 raise RuntimeError("Cavity {} is unstable, unable to continue "
                                    "with tracing".format(cav))
-            tracer.out[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
-            tracer.out[cav.source.opposite] = (
-                -cav.eigenmode_x.conjugate(), -cav.eigenmode_y.conjugate(), QSetMode.AUTO
-            )
+            trace_out.data[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
+            if set_symmetric:
+                trace_out.data[cav.source.opposite] = (
+                    -cav.eigenmode_x.conjugate(),
+                    -cav.eigenmode_y.conjugate(),
+                    QSetMode.AUTO
+                )
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
-            self.__trace(startnode, tracer, from_user=True)
+            self.__tracer.run(
+                TraceType.SIMULATION,
+                current=startnode,
+                trace_out=trace_out,
+                from_user=True,
+                set_symmetric=set_symmetric
+            )
 
         other_cavities = self.__cavities.keys()
         # ... then start tracing from the cavities given
@@ -1279,30 +1250,46 @@ class Model(object):
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__trace(cav.source, tracer, from_cav=cav)
+                self.__tracer.run(
+                    TraceType.SIMULATION,
+                    current=cav.source,
+                    trace_out=trace_out,
+                    from_cav=cav,
+                    set_symmetric=set_symmetric
+                )
 
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
-            self.__trace(cav.source, tracer, from_cav=cav)
+            self.__tracer.run(
+                TraceType.SIMULATION,
+                current=cav.source,
+                trace_out=trace_out,
+                from_cav=cav,
+                set_symmetric=set_symmetric
+            )
 
         # ... finally trace from user defined node q values
         for node in self.__gauss_commands.keys():
-            self.__trace(node, tracer, from_user=True)
+            self.__tracer.run(
+                TraceType.SIMULATION,
+                current=node,
+                trace_out=trace_out,
+                from_user=True,
+                set_symmetric=set_symmetric
+            )
 
-        if len(tracer.out) != len(self.optical_nodes):
-            diff = list(set(tracer.out.keys()).difference(self.optical_nodes))
+        if len(trace_out.data) != len(self.optical_nodes):
+            diff = list(set(trace_out.data.keys()).difference(self.optical_nodes))
+            for node, qs in trace_out.data.keys():
+                if qs[0] is None or qs[1] is None:
+                    diff.append(node)
             raise RuntimeError("Fatal error in beam tracing, not all "
                                "node q values have been set! The following "
                                "nodes have not been set: {}".format(diff))
 
-        self.__last_trace = tracer.out
-        # TODO: should we return the whole Tracer object or just the tracer.out
-        # dictionary? Tracer may store more useful information in the future, so
-        # will leave this as returning whole object for now -- might be worth
-        # having two separate classes anyway (Tracer for running different trace
-        # types and TracerOut for storing output of a trace)?
-        return tracer
+        self.__last_trace = trace_out.data
+        return trace_out
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Finds the nodes and components along the path `from_node`
@@ -1348,7 +1335,7 @@ class Model(object):
             If no path can be found between `from_node` and `to_node`.
         """
         if q_in is None:
-            raise ValueError("Argument q_in must not be None.")
+            raise ValueError("q_in arg must not be None.")
         if direction is None:
             datax = OrderedDict()
             datay = OrderedDict()
@@ -1360,6 +1347,8 @@ class Model(object):
             datay = OrderedDict()
         else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        tracer = Tracer(self)
-        return tracer.run(TraceType.UTILITY, from_node=from_node, to_node=to_node,
-                   via_node=via_node, q_in=q_in, datax=datax, datay=datay)
+        return self.__tracer.run(
+            TraceType.UTILITY,
+            from_node=from_node, to_node=to_node, via_node=via_node,
+            q_in=q_in,
+            datax=datax, datay=datay)
