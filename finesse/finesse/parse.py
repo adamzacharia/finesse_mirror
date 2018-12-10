@@ -311,8 +311,8 @@ class _KatComponentLEX(Lexer):
 
     tokens = {"NUMBER", "STRING", "FUNCTIONSTRING"}
     # Top level tokens.
-    NUMBER = r"[+-]?((inf|(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?)|(\$[a-zA-Z0-9_]+))"
     STRING = r"[a-zA-Z_][a-zA-Z0-9_]*\*?"
+    STRING["inf"] = "NUMBER"
     FUNCTIONSTRING = r"=[^=\n]+"
 
     ignore = ' \t'
@@ -325,6 +325,9 @@ class _KatComponentLEX(Lexer):
 
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
+    @_(r"[+-]?inf",
+       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
+       r"\$[a-zA-Z0-9_]+")
     def NUMBER(self, t):
         if (t.value.startswith("$")):
             return t
