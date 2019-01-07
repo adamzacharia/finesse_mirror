@@ -5,10 +5,7 @@ with open("design.kat", "r") as file:
     katfile = file.read()
 
 k.parse(katfile)
-
 ifo = k.build()
-print(ifo.cavXARM.stability)
-print(ifo.cavXARM.eigenmode)
 
 trace_ETMY_PRM = ifo.beam_trace_path(
     q_in=ifo.cavYARM.eigenmode,

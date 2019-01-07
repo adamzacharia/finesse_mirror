@@ -96,6 +96,10 @@ class Tracer(object):
                 from_cav = kwargs["from_cav"]
             else:
                 from_cav = None
+            if "traced_cavs" in kwargs:
+                traced_cavs = kwargs["traced_cavs"]
+            else:
+                traced_cavs = set()
             if "set_symmetric" in kwargs:
                 set_symmetric = kwargs["set_symmetric"]
             else:
@@ -106,6 +110,7 @@ class Tracer(object):
                 trace_out,
                 traced, branched_beamsplitters,
                 from_user, from_cav,
+                traced_cavs,
                 set_symmetric
             )
             return trace_out
@@ -215,7 +220,7 @@ class Tracer(object):
     def __run_simtrace(
             self, current, trace_out,
             traced, branched_beamsplitters,
-            from_user, from_cav,
+            from_user, from_cav, traced_cavs,
             set_symmetric):
         # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
@@ -256,6 +261,7 @@ class Tracer(object):
                         branched_beamsplitters=set(),
                         from_user=True,
                         from_cav=None,
+                        traced_cavs=traced_cavs,
                         set_symmetric=set_symmetric)
                     return
             # if we're doing a trace from a user defined q node and
@@ -272,7 +278,9 @@ class Tracer(object):
             # let that cavity trace its own nodes later on
             elif from_cav is not None:
                 for cav in self.__model.cavities:
-                    if cav != from_cav and any(nxt[0] == n[0] for n in cav.full_path):
+                    if (cav != from_cav and cav not in traced_cavs
+                            and any(nxt[0] == n[0] for n in cav.full_path)):
+                        traced_cavs.add(cav)
                         return
             # nxt is a branch node so trace back from the beamsplitter port
             if nxt[1]:
@@ -299,6 +307,7 @@ class Tracer(object):
                 trace_out,
                 traced, branched_beamsplitters,
                 from_user, from_cav,
+                traced_cavs,
                 set_symmetric)
 
     def __simtrace_step(self, path, data, from_user, set_symmetric):
@@ -308,8 +317,16 @@ class Tracer(object):
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                # FIXME: this is a temporary plaster to prevent total reflection
+                # at beamsplitters from ending a beam trace - need to fix
+                # Beamsplitter.ABCD properly, currently MC3 ABCD gives total
+                # reflection in design file
+                try:
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                except ValueError:
+                    Mabcd_x = self.__identity
+                    Mabcd_y = self.__identity
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity

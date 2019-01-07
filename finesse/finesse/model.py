@@ -1244,6 +1244,7 @@ class Model(object):
             )
 
         other_cavities = self.__cavities.keys()
+        traced_cavities = set()
         # ... then start tracing from the cavities given
         # in the order parameter...
         if order is not None:
@@ -1255,6 +1256,7 @@ class Model(object):
                     current=cav.source,
                     trace_out=trace_out,
                     from_cav=cav,
+                    traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric
                 )
 
@@ -1266,6 +1268,7 @@ class Model(object):
                 current=cav.source,
                 trace_out=trace_out,
                 from_cav=cav,
+                traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric
             )
 
@@ -1280,8 +1283,8 @@ class Model(object):
             )
 
         if len(trace_out.data) != len(self.optical_nodes):
-            diff = list(set(trace_out.data.keys()).difference(self.optical_nodes))
-            for node, qs in trace_out.data.keys():
+            diff = list(set(self.optical_nodes).difference(trace_out.data.keys()))
+            for node, qs in trace_out.data.items():
                 if qs[0] is None or qs[1] is None:
                     diff.append(node)
             raise RuntimeError("Fatal error in beam tracing, not all "
