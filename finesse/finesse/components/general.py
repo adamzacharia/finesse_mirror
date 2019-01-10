@@ -174,13 +174,13 @@ class Connector(ModelElement):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
     def __nodes_of(self, node_type):
-         return tuple([node for node in self.nodes if node.type == node_type])
+        return tuple([node for node in self.nodes if node.type == node_type])
 
     @property
     def optical_nodes(self):
         """The optical nodes stored by the connector.
 
-        :getter: Returns a list of the stored optical nodes.
+        :getter: Returns a list of the stored optical nodes (read-only).
         """
         return self.__nodes_of(NodeType.OPTICAL)
 
@@ -323,7 +323,8 @@ class Connector(ModelElement):
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
 
         # TODO: decide whether we actually need this - shouldn't be possible
-        #       to connect non-existing ports without python complaining first anyway
+        #       to connect non-existing ports without python complaining about
+        #       an undefined parameter first anyway
         if isinstance(self, Space):
             if from_node.port not in from_node.port.component.ports:
                 raise Exception()
@@ -360,8 +361,8 @@ class Connector(ModelElement):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         if from_node not in self.nodes:
@@ -418,7 +419,7 @@ class Connector(ModelElement):
         Raises
         ------
         err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -457,18 +458,27 @@ class Surface(ABC, Connector):
         """
         super().__init__(name)
 
+        self.__which_specified = set()
         if R is None and T is None and L is None:
             self.R = 0.5
             self.T = 0.5
+            self.__which_specified.add('R')
+            self.__which_specified.add('T')
         elif R is not None and T is not None:
             self.R = R
             self.T = T
+            self.__which_specified.add('R')
+            self.__which_specified.add('T')
         elif R is not None and L is not None:
             self.R = R
             self.T = 1.0 - L - R
+            self.__which_specified.add('R')
+            self.__which_specified.add('L')
         elif T is not None and L is not None:
             self.T = T
             self.R = 1.0 - L - T
+            self.__which_specified.add('T')
+            self.__which_specified.add('L')
         else:
             raise ValueError("Incorrect combination of R, T, L values. You must "
                              "specify one of: R and T, R and L or T and L.")
@@ -488,6 +498,9 @@ class Surface(ABC, Connector):
     @R.setter
     def R(self, value):
         self._r = np.sqrt(value)
+        if 'T' in self.__which_specified:
+            self._t = np.sqrt(1.0 - value)
+            self._it = 1j * self._t
 
     @property
     def T(self):
@@ -502,6 +515,30 @@ class Surface(ABC, Connector):
     def T(self, value):
         self._t = np.sqrt(value)
         self._it = 1j * self._t
+        if 'R' in self.__which_specified:
+            self._r = np.sqrt(1.0 - value)
+
+    @property
+    def L(self):
+        """The optical loss of the surface.
+
+        :getter: Returns the surface loss.
+        :setter: Sets the surface loss.
+        """
+        return 1.0 - self.R - self.T
+
+    @L.setter
+    def L(self, value):
+        # don't know which of R, T to adjust if L was not specified
+        # at construction time - so throw exception instead
+        if 'L' not in self.__which_specified:
+            raise ValueError("To change the surface optical loss directly, the loss"
+                             " must be specified during construction of the surface.")
+        if 'R' in self.__which_specified:
+            self._r = np.sqrt(1.0 - value - self.T)
+        elif 'T' in self.__which_specified:
+            self._t = np.sqrt(1.0 - value - self.R)
+            self._it = 1j * self._t
 
     @property
     def phi(self):

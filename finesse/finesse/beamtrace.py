@@ -12,7 +12,7 @@ import numpy as np
 from .components import Beamsplitter, Mirror, Space
 from .components.general import CouplingType, Surface
 from .components.node import QSetMode, OpticalNode
-from .exceptions import NodeException
+from .exceptions import NodeException, TotalReflectionError
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
 
 class TraceType(enum.Enum):
@@ -287,7 +287,7 @@ class Tracer(object):
                 # branch node has now been traced from a different path so need to retrace
                 if nxt[0] in traced: continue
                 # reset current to one of the previously traced nodes
-                pre = list(self.__model.network.predecessors(nxt[0]))
+                pre = [n for n in list(self.__model.network.predecessors(nxt[0])) if isinstance(n, OpticalNode)]
                 current = pre[0]
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
@@ -324,7 +324,7 @@ class Tracer(object):
                 try:
                     Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                     Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
-                except ValueError:
+                except TotalReflectionError:
                     Mabcd_x = self.__identity
                     Mabcd_y = self.__identity
             else:

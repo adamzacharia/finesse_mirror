@@ -87,6 +87,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Surface.L
     Surface.phi
     Surface.R
     Surface.Rc

@@ -2,8 +2,8 @@
 Optical components representing physical beamsplitters.
 """
 
-from copy import deepcopy
 import numpy as np
+from finesse.exceptions import TotalReflectionError
 from .general import CouplingType, NodeDirection, NodeType, Surface
 
 class Beamsplitter(Surface):
@@ -55,6 +55,19 @@ class Beamsplitter(Surface):
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node('z')
+
+        # optic to motion couplings
+        self._register_node_coupling(self.n1.i, self.mech.z)
+        self._register_node_coupling(self.n2.i, self.mech.z)
+        self._register_node_coupling(self.n3.i, self.mech.z)
+        self._register_node_coupling(self.n4.i, self.mech.z)
+        self._register_node_coupling(self.n1.o, self.mech.z)
+        self._register_node_coupling(self.n2.o, self.mech.z)
+        self._register_node_coupling(self.n3.o, self.mech.z)
+        self._register_node_coupling(self.n4.o, self.mech.z)
+        # motion to optic couplings: phase coupling on reflection
+        self._register_node_coupling(self.mech.z, self.n1.o)
+        self._register_node_coupling(self.mech.z, self.n2.o)
 
     @property
     def alpha(self):
@@ -165,6 +178,15 @@ class Beamsplitter(Surface):
         -------
         out : :class:`numpy.matrix`
             The ABCD matrix for the beam splitter in the given `direction`.
+
+        Raises
+        ------
+        err1 : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
+            or if `from_node` and `to_node` are both inputs or both outputs.
+
+        err2 : :class:`.TotalReflectionError`
+            If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
         self._ABCD_prechecks(from_node, to_node)
 
@@ -184,8 +206,9 @@ class Beamsplitter(Surface):
             sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
 
         if sin_alpha2 > 1.0:
-            raise ValueError("Total reflection at beamsplitter: {}, when "
-                             "tracing from {} to {}".format(self, from_node, to_node))
+            raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
+                                       "tracing from {} to {}".format(self, from_node, to_node),
+                                       from_node, to_node)
         alpha2 = np.arcsin(sin_alpha2)
 
         if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:

@@ -1,3 +1,7 @@
+"""
+Transmissive optical components which focus or disperse light beams.
+"""
+
 import numpy as np
 from .general import CouplingType, Connector, NodeDirection, NodeType
 
@@ -74,8 +78,8 @@ class Lens(Connector):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
