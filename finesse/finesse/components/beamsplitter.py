@@ -68,6 +68,8 @@ class Beamsplitter(Surface):
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.n1.o)
         self._register_node_coupling(self.mech.z, self.n2.o)
+        self._register_node_coupling(self.mech.z, self.n3.o)
+        self._register_node_coupling(self.mech.z, self.n4.o)
 
     @property
     def alpha(self):
