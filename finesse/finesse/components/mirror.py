@@ -166,10 +166,13 @@ class Mirror(Surface):
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])
-            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
-            np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
-            np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
+            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, con[0], freq, freq)][:])
+            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, con[1], freq, freq)][:])
+            np.multiply(self._it, self.K12, out=sim[(self, con[2], freq, freq)][:])
+            np.multiply(self._it, self.K21, out=sim[(self, con[3], freq, freq)][:])
 
-            np.multiply(self._it, self.K21, out=sim[(self, 'z', freq, freq)][:])
+            # TODO: how can we ignore this when we're only doing a carrier
+            # simulation?
+            # np.multiply(self._it, self.K21, out=sim[(self, con[4], freq, freq)][:])

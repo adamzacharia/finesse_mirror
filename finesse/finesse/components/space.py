@@ -147,6 +147,7 @@ class Space(Connector):
     def _fill_matrix(self, sim):
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            sim[(self,'a12',freq,freq)][:] = I
-            sim[(self,'a21',freq,freq)][:] = I
+            sim[(self,con[0],freq,freq)][:] = I
+            sim[(self,con[1],freq,freq)][:] = I

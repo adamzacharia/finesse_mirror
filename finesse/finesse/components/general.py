@@ -299,18 +299,18 @@ class Connector(ModelElement):
         will want, when it builds the matrix it will provide
         this element with a SubMatrixView. For example:
 
-            self._register_node_coupling("a11", 1, 1)
+            self._register_node_coupling(self.n1.i, self.n1.o)
 
-        this will take the input of port 1 and connect it to
-        the output of port 1 and will be referenced to as
-        'a11'. For a Mirror component, this would be a reflection.
+        this will take the input of node n1 and connect it to
+        the output of node n1. For a Mirror component, this would be a
+        reflection.
 
         Parameters
         ----------
-        from_port : int
-            Port number, uses the input node at this port
-        to_port : int
-            Port number, uses the output node at this port
+        from_node : :class:`.Node`
+            The input node
+        to_node : :class:`.Node`
+            The output node
         """
         from finesse.components import Space
 

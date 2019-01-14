@@ -85,7 +85,7 @@ class Laser(Connector, FrequencyGenerator):
             Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
 
             for i, hom in enumerate(sim.homs):
-                sim.M().set_rhs(sim.field(self.nodes.n1o, self.__f.index, i), Ein)
+                sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
         else:
             # Now inject sidebands if there is something generating a signal here...
             pass

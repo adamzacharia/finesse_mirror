@@ -95,6 +95,7 @@ class Lens(Connector):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            sim[(self, "a12", freq, freq)][:] = self.__I
-            sim[(self, "a21", freq, freq)][:] = self.__I
+            sim[(self, con[0], freq, freq)][:] = self.__I
+            sim[(self, con[1], freq, freq)][:] = self.__I

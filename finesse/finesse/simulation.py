@@ -253,7 +253,7 @@ class Simulation(object):
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
-                
+
             elif n.type is NodeType.MECHANICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
@@ -303,6 +303,10 @@ class Simulation(object):
                                 continue
 
                             nio = owner._registered_connections[name] # (input, output)
+
+                            if nio[0] not in self.nodes or nio[1] not in self.nodes:
+                                # Skip nodes not included in current simulation
+                                continue
 
                             # Get simulation unique indices for submatrix position
                             idx = self.findex(nio[0], i)
