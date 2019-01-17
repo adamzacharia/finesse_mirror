@@ -102,6 +102,8 @@ class Frequency(object):
         return self.__order
 
 
+
+
 @canFreeze
 class Model(object):
     """
@@ -123,6 +125,7 @@ class Model(object):
         self.__homs = []
         self.__spaces = Freezable()
         self.__fsig = None
+        self.__fsigs = OrderedDict()
         self.__tracer = Tracer(self)
         self.__gauss_commands = {}
         self.__last_trace = None
@@ -266,6 +269,14 @@ class Model(object):
     def fsig(self, value): self.__fsig = value
 
     @property
+    def fsigs(self):
+        """Signals applied to the model.
+
+        :getter: Returns a dictionary of signals.
+        """
+        return self.__fsigs
+
+    @property
     def last_trace(self):
         """A dictionary containing the output of the most recent beam
         trace performed on the model. Stores nodes as keys and tuples
@@ -308,6 +319,22 @@ class Model(object):
         #     else:
         #         raise Exception("Element with name {} not in this model".format(obj.name))
 
+    def add_fsig(self, name, component, phase, mod_type=None, amp=1):
+        """Adds an fsig to the model.
+
+        Parameters
+        ----------
+        name : The name to give this fsig.
+
+        component : The component to insert a signal at.
+
+        phase : The signal phase, in degrees.
+
+        mod_type : The type of modulation.
+
+        amp : The amplitude of the signal.
+        """
+        self.__fsigs[component] = (name, phase, mod_type, amp)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -338,7 +365,7 @@ class Model(object):
         if obj._model is not None:
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
 
-        if isinstance(obj, Space):
+        elif isinstance(obj, Space):
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
                 self.__add_connection_to_graph(_, From, To, obj)

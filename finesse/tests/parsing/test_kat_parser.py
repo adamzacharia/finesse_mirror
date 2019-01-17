@@ -25,7 +25,7 @@ class LaserTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("l l1 1 0 n1")
         self.assertDictEqual(self.parser.blocks[None]["lasers"][0],
-                             {"name": "l1", "P": 1, "f": 0, "phase": None, "node": "n1"})
+                             {"name": "l1", "P": 1, "f": 0, "phase": 0, "node": "n1"})
 
 
 class SpaceTestCase(KatParserTestCase):
@@ -333,7 +333,7 @@ class FTblockTestCase(KatParserTestCase):
             %%% FTend MIRROR
         """)
         self.assertDictEqual(self.parser.blocks[None]["lasers"][0],
-                             {"name": "l1", "P": 1, "f": 0, "phase": None,
+                             {"name": "l1", "P": 1, "f": 0, "phase": 0,
                               "node": "n1"})
         self.assertDictEqual(self.parser.blocks[None]["spaces"][0],
                              {"name": "s1", "n": 1, "L": 1,

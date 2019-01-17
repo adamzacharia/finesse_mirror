@@ -39,9 +39,9 @@ with carrier:
     carrier.run()
 
     out = carrier.out / np.sqrt(2)
-    
+
     carrier.print_matrix()
-    
+
 print("CMatrix:")
 print(out)
 

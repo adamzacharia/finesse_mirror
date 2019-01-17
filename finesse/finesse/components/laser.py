@@ -37,7 +37,7 @@ class Laser(Connector, FrequencyGenerator):
         self._add_port('n1', NodeType.OPTICAL)
         self.n1._add_node("i",  NodeDirection.INPUT)
         self.n1._add_node("o",  NodeDirection.OUTPUT)
-        
+
         self._register_frequency(self.name + "_carrier", f)
 
         self.__P = P
@@ -86,6 +86,3 @@ class Laser(Connector, FrequencyGenerator):
 
             for i, hom in enumerate(sim.homs):
                 sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
-        else:
-            # Now inject sidebands if there is something generating a signal here...
-            pass

@@ -152,7 +152,7 @@ class Simulation(object):
         """
         Nf = self.__node_info[node][3]
         Nh = self.__node_info[node][4]
-        return self.__node_info[node][0] + freq * Nh + hom
+        return self.__node_info[node][0] * Nf * Nh + freq * Nh + hom
 
     def __getitem__(self, key):
         """
@@ -188,6 +188,10 @@ class Simulation(object):
     def fill_rhs(self, carriers=None):
         for fn in self.__fill_rhs:
             fn(self)
+
+    def fsig(self, carriers):
+        for comp, fsig in self.model.fsigs.items():
+            comp._fsig(self, carriers, *fsig[1:])
 
     def __enter__(self):
         """
@@ -227,8 +231,8 @@ class Simulation(object):
             N = 0
 
             for freq in self.model.frequencies.values():
-                upper = Frequency(freq.name+"_u", f=freq, order=1,  index=N,   carrier=freq)
-                lower = Frequency(freq.name+"_l", f=freq, order=-1, index=N+1, carrier=freq)
+                upper = Frequency(freq.name+"_u", f=freq.f + self.model.fsig, order=1,  index=N,   carrier=freq)
+                lower = Frequency(freq.name+"_l", f=freq.f - self.model.fsig, order=-1, index=N+1, carrier=freq)
                 self.__frequencies[upper.name] = upper
                 self.__frequencies[lower.name] = lower
                 N += 2
@@ -257,15 +261,15 @@ class Simulation(object):
             elif n.type is NodeType.MECHANICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
-                # Should mechanical motions have multiple frequencies?
-                self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
+                # TODO: Should mechanical motions have multiple frequencies?
+                for freq in range(Nf):
+                    self.M().add_diagonal_elements(1, self.findex(n, freq), u"I")
                 s_rhs_idx += 1
                 s_f_idx   += 1
             else:
                 raise Exception("Not handled")
 
         _done = {}
-        print(self.__frequencies)
         # Store all the edges we'll need to loop over and call fill on
         self.__edges = []
         # use set for unique edges
@@ -370,6 +374,8 @@ class Simulation(object):
         self.M().clear_rhs()
         self.fill(fill_all=True)
         self.fill_rhs(carriers)
+        if (self.is_audio):
+            self.fsig(carriers)
         self.M().refactor()
 
         # -1 here because we compute the negative of the interferometer matrix.

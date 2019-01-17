@@ -164,6 +164,7 @@ class Mirror(Surface):
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.Kz = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
         con = list(self._registered_connections)
@@ -173,6 +174,45 @@ class Mirror(Surface):
             np.multiply(self._it, self.K12, out=sim[(self, con[2], freq, freq)][:])
             np.multiply(self._it, self.K21, out=sim[(self, con[3], freq, freq)][:])
 
-            # TODO: how can we ignore this when we're only doing a carrier
-            # simulation?
-            # np.multiply(self._it, self.K21, out=sim[(self, con[4], freq, freq)][:])
+            if sim.is_audio:
+                # TODO: correct motion equations
+                np.multiply(0, 0, out=sim[(self, con[4], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[5], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[6], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[7], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[8], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[9], freq, freq)][:])
+
+    def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
+        # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
+        # mass, knm matrix etc.
+        for freq in sim.frequencies.values():
+            ph = 90 + freq.order * phase
+            # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
+            factor = amp * 1 * 0.5
+            # TODO: Remove hardcoded f0 value
+            f0 = sim.model._CLIGHT / 1064e-9
+            factor *= 2 * (1 + freq.carrier.f / f0) * self._r
+            ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
+
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
+
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n2.o, freq.index, i), sig)

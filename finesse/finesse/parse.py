@@ -180,6 +180,15 @@ class KatParser():
                 else:
                     model.add(components.Cavity(cav["name"], node1.o, node2.i))
 
+        # Create fsigs
+        for block, d in blocks.items():
+            for fsig in d["fsigs"]:
+                if model.fsig is None:
+                    model.fsig = fsig["f"]
+                elif model.fsig != fsig["f"]:
+                    raise ValueError("Cannot have more than one signal frequency.")
+                model.add_fsig(fsig["name"], getattr(model, fsig["component"]), fsig["phase"],
+                               fsig["mod_type"], fsig["amp"])
         return model
 
 
@@ -188,9 +197,9 @@ class _KatLEX(Lexer):
 
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "FTBLOCK_END",
-              "FTBLOCK_START", "FUNCTION", "LASER", "LENS", "LOCK", "MIRROR",
-              "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT", "SPACE",
-              "VARIABLE"}
+              "FTBLOCK_START", "FUNCTION", "FSIG", "LASER", "LENS", "LOCK",
+              "MIRROR", "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT",
+              "SPACE", "VARIABLE"}
 
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
@@ -201,6 +210,7 @@ class _KatLEX(Lexer):
     ATTRIBUTE = r"attr"
     CONSTANT = r"const"
     FUNCTION = r"func"
+    FSIG = r"fsig"
     PUT = r"put\*?"
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
@@ -262,6 +272,10 @@ class _KatLEX(Lexer):
         return t
 
     def FUNCTION(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def FSIG(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -383,6 +397,7 @@ class _KatYACC(Parser):
                 "attributes": {},
                 "variables": {},
                 "functions": {},
+                "fsigs": [],
                 "locks": [],
                 "puts": [],
                 "noplots": [],
@@ -425,30 +440,28 @@ class _KatYACC(Parser):
             raise KatParserError(message, line=p.lineno)
         self.block = None
 
-    @_("LASER STRING NUMBER NUMBER STRING",
-       "LASER STRING NUMBER NUMBER NUMBER STRING")
+    @_("LASER STRING NUMBER NUMBER optnum STRING")
     def instruction(self, p):
+        # Phase not specified.
+        if p.optnum is None:
+            p.optnum = 0
+
         params = ["name", "P", "f", "phase", "node"]
         values = [p[i] for i in range(1, len(p))]
-
-        if len(values) == 4:
-            # Phase not specified.
-            values.insert(3, None)
 
         block = self.block
         self.blocks[block]["lasers"].append(dict(zip(params, values)))
 
-    @_("SPACE STRING NUMBER STRING STRING",
-       "SPACE STRING NUMBER NUMBER STRING STRING")
+    @_("SPACE STRING NUMBER optnum STRING STRING")
     def instruction(self, p):
         params = ["name", "L", "n", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
 
-        if len(values) == 4:
+        if values[2] is None:
             # Index of refraction not specified.
             # TODO:phil: should we be specifying 1 as the default here, or
             # checking for None in the space constructor later?
-            values.insert(2, 1)
+            values[2] = 1
 
         block = self.block
         self.blocks[block]["spaces"].append(dict(zip(params, values)))
@@ -497,15 +510,14 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["directional_beam_splitters"].append(dict(zip(params, values)))
 
-    @_("MODULATOR STRING NUMBER NUMBER NUMBER STRING STRING STRING",
-       "MODULATOR STRING NUMBER NUMBER NUMBER STRING NUMBER STRING STRING")
+    @_("MODULATOR STRING NUMBER NUMBER NUMBER STRING optnum STRING STRING")
     def instruction(self, p):
         params = ["name", "f", "midx", "order", "type", "phase", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
 
         # TODO:phil: is no phase actually the same as 0 phase?
-        if len(values) == 7:
-            values.insert(5, 0)
+        if values[5] is None:
+            values[5] = 0
 
         block = self.block
         self.blocks[block]["modulators"].append(dict(zip(params, values)))
@@ -593,6 +605,16 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["functions"][name] = function_string[1:].strip()
 
+    @_("FSIG STRING STRING optstr NUMBER NUMBER optnum")
+    def instruction(self, p):
+        if p.optnum is None:
+            # Set default amplitude to 1
+            p.optnum = 1
+        params = ["name", "component", "mod_type", "f", "phase", "amp"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["fsigs"].append(dict(zip(params, values)))
 
     @_("LOCK STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
@@ -629,6 +651,26 @@ class _KatYACC(Parser):
     def error(self, p):
         raise KatParserError(f"{p.value}",
                              line=p.lineno, pos=p.index)
+
+    @_('')
+    def empty(self, p):
+        pass
+
+    @_('STRING')
+    def optstr(self, p):
+        return p.STRING
+
+    @_('empty')
+    def optstr(self, p):
+        pass
+
+    @_('NUMBER')
+    def optnum(self, p):
+        return p.NUMBER
+
+    @_('empty')
+    def optnum(self, p):
+        pass
 
 
 class KatParserError(ValueError):
