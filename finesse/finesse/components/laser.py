@@ -79,7 +79,7 @@ class Laser(Connector, FrequencyGenerator):
     def _on_build(self, sim):
         self.__f = self.getf(self.name + "_carrier")
 
-    def _fill_rhs(self, sim):
+    def _fill_rhs(self, sim, carrier):
         if not sim.is_audio:
             # Normal laser injection
             Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)

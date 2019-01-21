@@ -54,10 +54,10 @@ class Mirror(Surface):
         self.mech._add_node("z")
 
         # Optic to motion couplings
-        self._register_node_coupling(self.n1.i, self.mech.z)
-        self._register_node_coupling(self.n2.i, self.mech.z)
-        self._register_node_coupling(self.n1.o, self.mech.z)
-        self._register_node_coupling(self.n2.o, self.mech.z)
+        # self._register_node_coupling(self.n1.i, self.mech.z)
+        # self._register_node_coupling(self.n2.i, self.mech.z)
+        # self._register_node_coupling(self.n1.o, self.mech.z)
+        # self._register_node_coupling(self.n2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.n1.o)
         self._register_node_coupling(self.mech.z, self.n2.o)
@@ -164,24 +164,41 @@ class Mirror(Surface):
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
-        self.Kz = np.eye(len(sim.homs), dtype=np.complex128)
 
-    def _fill_matrix(self, sim):
-        con = list(self._registered_connections)
+    def _fill_matrix(self, sim, carrier=None):
+        
         for freq in sim.frequencies.values():
-            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, con[0], freq, freq)][:])
-            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, con[1], freq, freq)][:])
-            np.multiply(self._it, self.K12, out=sim[(self, con[2], freq, freq)][:])
-            np.multiply(self._it, self.K21, out=sim[(self, con[3], freq, freq)][:])
+            # Optical to optical connections
+            np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
+            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
 
             if sim.is_audio:
-                # TODO: correct motion equations
-                np.multiply(0, 0, out=sim[(self, con[4], freq, freq)][:])
-                np.multiply(0, 0, out=sim[(self, con[5], freq, freq)][:])
-                np.multiply(0, 0, out=sim[(self, con[6], freq, freq)][:])
-                np.multiply(0, 0, out=sim[(self, con[7], freq, freq)][:])
-                np.multiply(0, 0, out=sim[(self, con[8], freq, freq)][:])
-                np.multiply(0, 0, out=sim[(self, con[9], freq, freq)][:])
+                assert(carrier is not None)
+                # -------------------------------------------------
+                # Mechanical to optical connections
+                # -------------------------------------------------
+                # Need to modulate the reflected carrier field
+                c_n1_i = carrier.out[carrier.field(self.n1.i)]
+                c_n2_i = carrier.out[carrier.field(self.n2.i)]
+                
+                np.multiply( c_n1_i, sim[(self, 'n1.i->n1.o', freq, freq)][:], out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+                # extra 180 phase here as we're doing the opposite
+                # modulation when looked at from the other side of the mirror
+                np.multiply(-c_n2_i, sim[(self, 'n2.i->n2.o', freq, freq)][:], out=sim[(self, 'mech.z->n2.o', None, freq)][:])
+                # -------------------------------------------------
+                
+
+                # -------------------------------------------------
+                # Optical to mechanical connections
+                # -------------------------------------------------
+                # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
+                # -------------------------------------------------
+            
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring

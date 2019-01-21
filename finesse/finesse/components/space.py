@@ -144,7 +144,7 @@ class Space(Connector):
             ]
         )
 
-    def _fill_matrix(self, sim):
+    def _fill_matrix(self, sim, carrier=None):
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
         con = list(self._registered_connections)

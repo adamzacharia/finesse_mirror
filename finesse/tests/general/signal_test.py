@@ -16,12 +16,16 @@ ifo.homs.append('00')
 
 carrier, signal = ifo.build()
 
-
 with carrier, signal:
     # Solve the carrier fields
     carrier.run()
+    
+    signal.M().set_rhs(signal.field(ifo.m1.mech.z), 1)
+    signal.M().print_rhs()
     # Then solve the audio sidebands
-    signal.run(carrier)
+    signal.run(carrier, fill_rhs=False, zero_rhs=False) # use a manual RHS vector
+    signal.M().print_rhs()
+    #signal.print_matrix()
 
 print("Carrier:")
 print(carrier.out)
