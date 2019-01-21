@@ -10,8 +10,9 @@ from functools import reduce
 import networkx as nx
 import numpy as np
 from .components import Beamsplitter, Mirror, Space
-from .components.node import QSetMode
-from .exceptions import NodeException
+from .components.general import CouplingType, Surface
+from .components.node import QSetMode, OpticalNode
+from .exceptions import NodeException, TotalReflectionError
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
 
 class TraceType(enum.Enum):
@@ -20,9 +21,25 @@ class TraceType(enum.Enum):
     """
     SIMULATION = 0
     UTILITY = 1
-    ABCD = 3
     RT_ABCD = 2
+    ABCD = 3
     CAVPOWER = 4
+
+class TracerOut(object):
+    """
+    A class storing the output of a simulation beam trace. Primarily
+    a wrapper around a dictionary, `data`, which stores the nodes
+    of a model as keys and tuples of (qx, qy, :class:`.QSetMode`) as
+    values.
+    """
+    def __init__(self):
+        """Constructs a new instance of `TraceOut` with an empty
+        `data` dictionary.
+        """
+        self.data = {} # stores nodes as keys and (qx, qy, QSetMode) as values
+    def clear(self):
+        """Clears the data field."""
+        self.data.clear()
 
 class Tracer(object):
     """
@@ -32,7 +49,7 @@ class Tracer(object):
     parameters; as well as computations such as round-trip ABCD matrices
     for :class:`.Cavity` objects.
     """
-    def __init__(self, model, gauss=None):
+    def __init__(self, model):
         """Constructs a new instance of `Tracer` with the specified properties.
 
         Parameters
@@ -40,29 +57,9 @@ class Tracer(object):
         model : :class:`.Model`
 
             The model to be associated with the tracer.
-
-        gauss : dict
-
-            Dictionary of nodes [keys] and (qx, qy) tuples [values]
-            containing user set "gauss commands".
         """
-        self.out = {} # holds nodes as keys and (qx, qy, QSetMode) as values
         self.__model = model
         self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
-
-        if gauss is not None:
-            if not hasattr(gauss, "items"):
-                raise TypeError("gauss arg must be an associative container type")
-            for node, qtuple in gauss.items():
-                self.out[node] = (qtuple[0], qtuple[1], QSetMode.USER)
-                # TODO: change Model.set_node_beamparam so that neither qx nor qy
-                # can be None for any node - could cause problems later on if we
-                # allow certain directions to still be None
-                self.out[node.opposite] = (
-                    -qtuple[0].conjugate() if qtuple[0] is not None else None,
-                    -qtuple[1].conjugate() if qtuple[1] is not None else None,
-                    QSetMode.USER
-                )
 
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
@@ -71,9 +68,58 @@ class Tracer(object):
         if not isinstance(trace_type, TraceType):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
 
-        if (trace_type == TraceType.SIMULATION or
-                trace_type == TraceType.UTILITY or
+        if trace_type == TraceType.SIMULATION:
+            if "current" not in kwargs:
+                raise KeyError("current node arg must be specified when performing "
+                               "a {} trace.".format(trace_type))
+
+            if "trace_out" not in kwargs:
+                raise KeyError("trace_out arg must be specified when performing "
+                               "a {} trace.".format(trace_type))
+
+            current = kwargs["current"]
+            trace_out = kwargs["trace_out"]
+
+            if "traced" in kwargs:
+                traced = kwargs["traced"]
+            else:
+                traced = set()
+            if "branched_beamsplitters" in kwargs:
+                branched_beamsplitters = kwargs["branched_beamsplitter"]
+            else:
+                branched_beamsplitters = set()
+            if "from_user" in kwargs:
+                from_user = kwargs["from_user"]
+            else:
+                from_user = False
+            if "from_cav" in kwargs:
+                from_cav = kwargs["from_cav"]
+            else:
+                from_cav = None
+            if "traced_cavs" in kwargs:
+                traced_cavs = kwargs["traced_cavs"]
+            else:
+                traced_cavs = set()
+            if "set_symmetric" in kwargs:
+                set_symmetric = kwargs["set_symmetric"]
+            else:
+                set_symmetric = True
+
+            self.__run_simtrace(
+                current,
+                trace_out,
+                traced, branched_beamsplitters,
+                from_user, from_cav,
+                traced_cavs,
+                set_symmetric
+            )
+            return trace_out
+
+        if (trace_type == TraceType.UTILITY or
                 trace_type == TraceType.ABCD):
+            if "from_node" not in kwargs or "to_node" not in kwargs:
+                raise KeyError("from_node and to_node args must be specified when "
+                               "performing a {} trace.".format(trace_type))
             from_node = kwargs["from_node"]
             to_node = kwargs["to_node"]
             try: via_node = kwargs["via_node"]
@@ -82,12 +128,7 @@ class Tracer(object):
             try: path = self.__model.full_path(from_node, to_node, via_node=via_node)
             except (NodeException, nx.exception.NetworkXNoPath): raise
 
-            if trace_type == TraceType.SIMULATION:
-                try: from_user = kwargs["from_user"]
-                except KeyError: from_user = False
-                self.__run_simtrace(path, from_user)
-
-            elif trace_type == TraceType.UTILITY:
+            if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
                 try: datax = kwargs["datax"]
                 except KeyError: datax = None
@@ -98,21 +139,23 @@ class Tracer(object):
                                      "when performing a TraceType.UTILITY trace")
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
-            # TODO: implement __run_abcd(path)
             elif trace_type == TraceType.ABCD:
-                pass
+                return self.__run_abcd(path, round_trip=False)
 
         # use the path already stored by Cavity instances rather
         # than recomputing it for RT ABCD and cavity power tracing
         elif (trace_type == TraceType.RT_ABCD or
-                  trace_type == TraceType.CAVPOWER):
+              trace_type == TraceType.CAVPOWER):
+            if "cavity_path" not in kwargs:
+                raise KeyError("cavity_path arg must be specified when "
+                               "performing a {} trace".format(trace_type))
             path = kwargs["cavity_path"]
             if trace_type == TraceType.RT_ABCD:
-                return self.__run_rtabcd(path)
+                return self.__run_abcd(path, round_trip=True)
             if trace_type == TraceType.CAVPOWER:
                 return self.__run_cavpower(path)
 
-    def __run_rtabcd(self, path):
+    def __run_abcd(self, path, round_trip=False):
         """Runs a round-trip ABCD matrix trace - to be used
         by instances of :class:`.Cavity`.
 
@@ -126,25 +169,22 @@ class Tracer(object):
         reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
-            # at final component => set next_node to first in path
-            # to compute our final reflection matrix
-            if to_comp == path[-1][1]:
-                next_node = path[0][0]
-            else:
+            if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
+            else:
+                # at final component => set next_node to first in path
+                # to compute our final reflection matrix for round-trip
+                if round_trip:
+                    next_node = path[0][0]
+                else:
+                    break
 
             Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
 
             # co-ordinate system transformation on reflection due
             # to rotation around vertical axis (inversion)
-            if isinstance(to_comp, Mirror):
-                if curr_node.attached_space == next_node.attached_space:
-                    Mabcd_x = reflection_transform*Mabcd_x
-            elif isinstance(to_comp, Beamsplitter):
-                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
-                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
-                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
-                        ('4' in curr_node.port.name and '3' in next_node.port.name)):
+            if isinstance(to_comp, Surface):
+                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
                     Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
@@ -170,30 +210,123 @@ class Tracer(object):
                 next_node = path[0][0]
             else:
                 next_node = path[i+1][0]
-            if isinstance(to_comp, Mirror):
-                if curr_node.attached_space == next_node.attached_space: #reflection
+            if isinstance(to_comp, Surface):
+                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
                     cav_power *= to_comp.R
-                else: # transmission
-                    cav_power *= to_comp.T
-            elif isinstance(to_comp, Beamsplitter):
-                if (('1' in curr_node.port.name and '2' in next_node.port.name) or
-                        ('2' in curr_node.port.name and '1' in next_node.port.name) or
-                        ('3' in curr_node.port.name and '4' in next_node.port.name) or
-                        ('4' in curr_node.port.name and '3' in next_node.port.name)): # reflection
-                    cav_power *= to_comp.R
-                else: # transmission
+                else:
                     cav_power *= to_comp.T
         return cav_power
 
-    def __run_simtrace(self, path, from_user=False):
+    def __run_simtrace(
+            self, current, trace_out,
+            traced, branched_beamsplitters,
+            from_user, from_cav, traced_cavs,
+            set_symmetric):
+        # successors stored as [(Node, is_branch_node)] where a branch
+        # node indicates the trace from the port of a beamsplitter
+        # which we otherwise cannot directly propagate to
+        successors = [(n, False) for n in self.__model.network.successors(current)
+                      if isinstance(n, OpticalNode)]
+        for node in successors:
+            if node[0] in traced: # stop repetitions
+                successors.remove(node)
+        if not successors:
+            traced.add(current)
+            return
+        successors.reverse() # want to do transmissions first
+        # if we're at a beam splitter then we want to propagate the beam along all
+        # branches, so grab the branch we cannot directly propagate to from here
+        # and add it to the successors list for future tracing
+        if (isinstance(current.component, Beamsplitter) and current.is_input
+                and current.component not in branched_beamsplitters):
+            output_nodes = [n for n in current.component.optical_nodes
+                            if not n.is_input and n != current.opposite]
+            branch_nodes = list(set(output_nodes).difference([s[0] for s in successors]))
+            for node in branch_nodes:
+                if node in traced:
+                    branch_nodes.remove(node)
+            if branch_nodes:
+                successors.append((branch_nodes[0], True))
+                branched_beamsplitters.add(current.component)
+        for nxt in successors:
+            for n in [m for m in self.__model.network.successors(nxt[0])
+                      if isinstance(m, OpticalNode)]:
+                if (n in trace_out.data and trace_out.data[n][2] == QSetMode.USER
+                        and n.opposite not in self.__model.network.predecessors(current)):
+                    successors.clear()
+                    self.__run_simtrace(
+                        n.opposite,
+                        trace_out,
+                        traced,
+                        branched_beamsplitters=set(),
+                        from_user=True,
+                        from_cav=None,
+                        traced_cavs=traced_cavs,
+                        set_symmetric=set_symmetric)
+                    return
+            # if we're doing a trace from a user defined q node and
+            # we've hit a cavity, stop tracing and let the cavity
+            # trace its own nodes from its eigenmode later on
+            if from_user:
+                for cav in self.__model.cavities:
+                    if any(nxt[0] == n[0] for n in cav.full_path):
+                        return
+            # otherwise, if we're doing a trace initially from some
+            # cavity eigenmode then let's trace through all the nodes
+            # in this cavity and propagate outside until we hit the
+            # node of another cavity - then we stop tracing again and
+            # let that cavity trace its own nodes later on
+            elif from_cav is not None:
+                for cav in self.__model.cavities:
+                    if (cav != from_cav and cav not in traced_cavs
+                            and any(nxt[0] == n[0] for n in cav.full_path)):
+                        traced_cavs.add(cav)
+                        return
+            # nxt is a branch node so trace back from the beamsplitter port
+            if nxt[1]:
+                # branch node has now been traced from a different path so need to retrace
+                if nxt[0] in traced: continue
+                # reset current to one of the previously traced nodes
+                pre = [n for n in list(self.__model.network.predecessors(nxt[0])) if isinstance(n, OpticalNode)]
+                current = pre[0]
+                # if a previously traced node is traced from a user set one
+                # then use this one preferentially
+                for p in pre:
+                    if trace_out.data[p][2] == QSetMode.USER_TRACED:
+                        current = p
+                        break
+            self.__simtrace_step(
+                path=self.__model.full_path(current, nxt[0]),
+                data=trace_out.data,
+                from_user=from_user,
+                set_symmetric=set_symmetric
+            )
+            traced.add(current)
+            self.__run_simtrace(
+                nxt[0],
+                trace_out,
+                traced, branched_beamsplitters,
+                from_user, from_cav,
+                traced_cavs,
+                set_symmetric)
+
+    def __simtrace_step(self, path, data, from_user, set_symmetric):
         """Runs a beam trace required for HOM simulations, this method
         fills / reinitialises the `tracer.out` dictionary.
         """
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                # FIXME: this is a temporary plaster to prevent total reflection
+                # at beamsplitters from ending a beam trace - need to fix
+                # Beamsplitter.ABCD properly, currently MC3 ABCD gives total
+                # reflection in design file
+                try:
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                except TotalReflectionError:
+                    Mabcd_x = self.__identity
+                    Mabcd_y = self.__identity
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
@@ -205,20 +338,18 @@ class Tracer(object):
                 curr_node, next_node, to_comp
             )
 
-            # TODO: work-in-progress, this condition will need to be altered
-            #       to take into account qs already set by previous cavity traces
-            if (not next_node in self.out.keys() or
-                    self.out[next_node][2] == QSetMode.AUTO or
-                    self.out[next_node][0] is None or self.out[next_node][1] is None):
-                qx = apply_ABCD(Mabcd_x, self.out[curr_node][0], curr_node_nr, next_node_nr)
-                qy = apply_ABCD(Mabcd_y, self.out[curr_node][1], curr_node_nr, next_node_nr)
-                self.out[next_node] = (qx, qy, QSetMode.USER if from_user else QSetMode.AUTO)
-                # get the opposite direction node and set q to -q.conjugate
-                self.out[next_node.opposite] = (
-                    -qx.conjugate(),
-                    -qy.conjugate(),
-                    QSetMode.USER if from_user else QSetMode.AUTO
-                )
+            if (not next_node in data.keys() or
+                    data[next_node][0] is None or data[next_node][1] is None):
+                qx = apply_ABCD(Mabcd_x, data[curr_node][0], curr_node_nr, next_node_nr)
+                qy = apply_ABCD(Mabcd_y, data[curr_node][1], curr_node_nr, next_node_nr)
+                data[next_node] = (qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO)
+                # set the opposite direction node to -q.conjugate
+                if set_symmetric:
+                    data[next_node.opposite] = (
+                        -qx.conjugate(),
+                        -qy.conjugate(),
+                        QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                    )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input

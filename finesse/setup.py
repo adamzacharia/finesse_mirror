@@ -44,7 +44,8 @@ REQUIREMENTS = [
     'scipy',
     'matplotlib',
     'cython',
-    'networkx'
+    'networkx',
+    'sly'
 ]
 
 EXTRAS = {

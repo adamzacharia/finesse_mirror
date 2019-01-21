@@ -1,0 +1,692 @@
+"""
+Contains the :class:`.KatParser` class, which is used for
+constructing a :class:`.Model` from kat code.
+"""
+
+import logging
+import re
+from sly import Lexer, Parser
+from collections import OrderedDict
+import finesse.components as components
+import finesse.detectors as detectors
+from finesse.model import Model
+
+LOGGER = logging.getLogger(__name__)
+
+
+class KatParser():
+    """Kat file lexer, parser and builder."""
+
+    def __init__(self):
+        """Construct a new parser object."""
+        self.lexer = _KatLEX()
+        self.parser = _KatYACC()
+        self.reset()
+
+    def reset(self):
+        """
+        Delete all parsed code, resetting the parser to a newly constructed
+        state.
+        """
+        self.blocks = None
+        self.parser.reset()
+
+    def parse(self, text=None, path=None):
+        """
+        Parses a kat file into an intermediate internal representation, which
+        can then be built by :meth:`.KatParser.build`. One of either `text` or
+        `path` must be provided.
+
+        Parameters
+        ----------
+        text : str, optional
+            String containing the kat code to be parsed.
+
+        path : str, optional
+            Path of a file containing the kat code to be parsed.
+
+        Raises
+        ------
+        ValueError
+            If either both or neither of `text` and `path` are specified.
+
+        KatParserError
+            If an error occurs during parsing.
+        """
+        if text is None and path is None:
+            raise ValueError("must provide either text or a path")
+
+        if path is not None:
+            if text is not None:
+                raise ValueError("cannot specify both text and a file to parse")
+
+            with open(path, "r") as obj:
+                text = obj.read()
+
+        # As we have no way of detecting EOF and calling pop_state() from
+        # within the component lexer, we must ensure that all files end in a
+        # newline
+        text = f"{text}\n"
+
+        self.parser.parse(self.lexer.tokenize(text))
+        self.blocks = self.parser.blocks
+
+    def build(self, ignored_blocks=[]):
+        """
+        Constructs a :class:`.Model` from parsed kat code.
+
+        Parameters
+        ----------
+        ignored_blocks : list, optional
+            A list of names of ``FTBLOCK`` sections in the kat code to leave
+            out of the model.
+
+        Returns
+        -------
+        Model
+            The constructed :class:`.Model`
+        """
+        component_constructors = {
+                "lasers": components.Laser,
+                "mirrors": components.Mirror,
+                "beam_splitters": components.Beamsplitter,
+                # "directional_beam_splitters": None,
+                "modulators": components.Modulator,
+                "lenses": components.Lens
+                }
+        model = Model()
+        node_names = ["node", "node1", "node2", "node3", "node4"]
+        nodes = {}
+        consts = {}
+        blocks = {}
+        for k in self.blocks:
+            if k not in ignored_blocks:
+                blocks[k] = self.blocks[k]
+
+        # First pass, just grab constants
+        for block, d in blocks.items():
+            for k, v in d["constants"].items():
+                consts[k] = v
+
+        # Next construct all normal components, and get node names
+        for block, d in blocks.items():
+            for name, constructor in component_constructors.items():
+                for comp in d[name]:
+                    for k, v in comp.items():
+                        if v in consts:
+                            comp[k] = consts[v]
+                    args = []
+                    ns = []
+                    for k in comp:
+                        if k in node_names:
+                            ns.append(comp[k])
+                        else:
+                            args.append(comp[k])
+                    model.add(constructor(*args))
+                    for n in ns:
+                        if n in nodes and n != "dump":
+                            # TODO:phil: switch to logging module once done
+                            print(f"Error in block '{block}': {args[0]}: "
+                                  f"Node '{n}' already assigned to"
+                                  f"'{nodes[n][0]}'.")
+                        else:
+                            nodes[n] = (args[0], ns.index(n) + 1)
+
+        # Connect all of the components up with spaces
+        for block, d in blocks.items():
+            for space in d["spaces"]:
+                for k, v in space.items():
+                    if v in consts:
+                        space[k] = consts[v]
+                try:
+                    comp1 = nodes[space["node1"]]
+                    comp2 = nodes[space["node2"]]
+                except KeyError:
+                    # TODO:phil: switch to logging module once done
+                    print(f"Warning: ignoring unconnected space {space['name']}")
+                    continue
+                node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
+                node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
+                args = []
+                for k in space:
+                    if k not in node_names:
+                        args.append(space[k])
+
+                model.connect(node1, node2, *args)
+
+        # Apply attributes
+        for block, d in blocks.items():
+            for k, v in d["attributes"].items():
+                component = getattr(model, k)
+                for attr, val in v:
+                    setattr(component, attr, val)
+
+        # Create cavities
+        for block, d in blocks.items():
+            for cav in d["cavities"]:
+                try:
+                    comp1 = nodes[cav["node1"]]
+                except KeyError:
+                    raise KeyError(f"Node '{cav['node11']}' not in model.")
+                try:
+                    comp2 = nodes[cav["node2"]]
+                except KeyError:
+                    raise KeyError(f"Node '{cav['node2']}' not in model.")
+                node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
+                node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
+                if (comp1[0] != comp2[0]):
+                    model.add(components.Cavity(cav["name"],
+                                                node1.o, node1.i, node2.i))
+                else:
+                    model.add(components.Cavity(cav["name"], node1.o, node2.i))
+
+        # Create fsigs
+        for block, d in blocks.items():
+            for fsig in d["fsigs"]:
+                if model.fsig is None:
+                    model.fsig = fsig["f"]
+                elif model.fsig != fsig["f"]:
+                    raise ValueError("Cannot have more than one signal frequency.")
+                model.add_fsig(fsig["name"], getattr(model, fsig["component"]), fsig["phase"],
+                               fsig["mod_type"], fsig["amp"])
+        return model
+
+
+class _KatLEX(Lexer):
+    """Kat file lexer, default state."""
+
+    tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
+              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "FTBLOCK_END",
+              "FTBLOCK_START", "FUNCTION", "FSIG", "LASER", "LENS", "LOCK",
+              "MIRROR", "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT",
+              "SPACE", "VARIABLE"}
+
+    FTBLOCK_START = r"FTblock"
+    FTBLOCK_END = r"FTend"
+    PHOTO_DETECTOR = r"pd[0-9]*"
+    LOCK = r"lock\*?"
+    NOPLOT = r"noplot"
+    LENS = r"lens"
+    ATTRIBUTE = r"attr"
+    CONSTANT = r"const"
+    FUNCTION = r"func"
+    FSIG = r"fsig"
+    PUT = r"put\*?"
+    CAVITY = r"cav"
+    DIRECTIONAL_BEAM_SPLITTER = r"dbs"
+    MODULATOR = r"mod"
+    VARIABLE = r"set"
+    AMPLITUDE_DETECTOR = r"ad"
+    BEAM_SPLITTER = r"bs[1-2]?"
+    MIRROR = r"m[1-2]?"
+    LASER = r"l"
+    SPACE = r"s"
+
+    # Ignored patterns.
+    ignore = r"[ \t]"
+    ignore_ftblock = r"%%%"
+    ignore_comment = r"\#.*"
+
+    @_(r"\n+")
+    def ignore_newline(self, t):
+        self.lineno += t.value.count('\n')
+
+    def error(self, t):
+        raise KatParserError(f"Illegal character {t.value[0]}",
+                             line=self.lineno, pos=self.index)
+
+    def eof(self, t):
+        print("EOF")
+
+    # Command type tokens.
+    def AMPLITUDE_DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def ATTRIBUTE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def BEAM_SPLITTER(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def CAVITY(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def CONSTANT(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def DIRECTIONAL_BEAM_SPLITTER(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def FTBLOCK_START(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def FTBLOCK_END(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def FUNCTION(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def FSIG(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def LASER(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def LENS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def LOCK(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def MIRROR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def MODULATOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def NOPLOT(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def PHOTO_DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def PUT(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def SPACE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def VARIABLE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+
+class _KatComponentLEX(Lexer):
+    """Kat file lexer, component state."""
+
+    tokens = {"NUMBER", "STRING", "FUNCTIONSTRING"}
+    # Top level tokens.
+    STRING = r"[a-zA-Z_][a-zA-Z0-9_]*\*?"
+    STRING["inf"] = "NUMBER"
+    FUNCTIONSTRING = r"=[^=\n]+"
+
+    ignore = ' \t'
+    ignore_comment = r"\#.*"
+
+    @_(r"\n+")
+    def ignore_newline(self, t):
+        self.lineno += t.value.count('\n')
+        self.pop_state()
+
+    # Number token including scientific notation, float,
+    # or +/- inf (all states). Alternatively, any string starting with $
+    @_(r"[+-]?inf",
+       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
+       r"\$[a-zA-Z0-9_]+")
+    def NUMBER(self, t):
+        if (t.value.startswith("$")):
+            return t
+        if (re.match(".*[pnumkMGT]$", t.value)):
+            t.value = t.value.replace("p", "e-12")
+            t.value = t.value.replace("n", "e-9")
+            t.value = t.value.replace("u", "e-6")
+            t.value = t.value.replace("m", "e-3")
+            t.value = t.value.replace("k", "e3")
+            t.value = t.value.replace("M", "e6")
+            t.value = t.value.replace("G", "e9")
+            t.value = t.value.replace("T", "e12")
+        t.value = float(t.value)
+        return t
+
+    def error(self, t):
+        raise KatParserError(f"Illegal character {t.value[0]}",
+                             line=self.lineno, pos=self.index)
+
+
+class _KatYACC(Parser):
+    """Kat file parser."""
+
+    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        """
+        Delete all parsed code, resetting the parser to a newly constructed
+        state.
+        """
+        self.block = None
+        self.blocks = OrderedDict()
+        self.blocks[self.block] = self._default_components()
+
+    def _default_components(self):
+        return {
+                # Default simulation components.
+                "lasers": [],
+                "spaces": [],
+                "mirrors": [],
+                "beam_splitters": [],
+                "directional_beam_splitters": [],
+                "modulators": [],
+                "lenses": [],
+                "amplitude_detectors": [],
+                "photo_detectors": [],
+                "cavities": [],
+                # Non-component commands
+                "constants": {},
+                "attributes": {},
+                "variables": {},
+                "functions": {},
+                "fsigs": [],
+                "locks": [],
+                "puts": [],
+                "noplots": [],
+                }
+
+    @_("instruction", "statement instruction")
+    def statement(self, p):
+        pass
+
+    # List of one or more numbers
+    @_("NUMBER", "number_list NUMBER")
+    def number_list(self, p):
+        if len(p) == 1:
+            return [p.NUMBER]
+        else:
+            p.number_list.append(p.NUMBER)
+            return p.number_list
+
+    # List of attribute-value pairs
+    @_("STRING NUMBER", "attribute_list STRING NUMBER")
+    def attribute_list(self, p):
+        if len(p) == 2:
+            return [(p.STRING, p.NUMBER)]
+        else:
+            p.attribute_list.append((p.STRING, p.NUMBER))
+            return p.attribute_list
+
+    @_("FTBLOCK_START STRING")
+    def instruction(self, p):
+        # TODO:phil: throw warnings if we're either already in an FTblock
+        # or if we've already parsed an ftblock with the same name
+        self.block = p.STRING
+        self.blocks[self.block] = self._default_components()
+
+    @_("FTBLOCK_END STRING")
+    def instruction(self, p):
+        if (self.block != p.STRING):
+            message = (f"Invalid command 'FTend {p.STRING}': currently in "
+                       f"FTblock '{p.lexer.ftblock}'")
+            raise KatParserError(message, line=p.lineno)
+        self.block = None
+
+    @_("LASER STRING NUMBER NUMBER optnum STRING")
+    def instruction(self, p):
+        # Phase not specified.
+        if p.optnum is None:
+            p.optnum = 0
+
+        params = ["name", "P", "f", "phase", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["lasers"].append(dict(zip(params, values)))
+
+    @_("SPACE STRING NUMBER optnum STRING STRING")
+    def instruction(self, p):
+        params = ["name", "L", "n", "node1", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if values[2] is None:
+            # Index of refraction not specified.
+            # TODO:phil: should we be specifying 1 as the default here, or
+            # checking for None in the space constructor later?
+            values[2] = 1
+
+        block = self.block
+        self.blocks[block]["spaces"].append(dict(zip(params, values)))
+
+    @_("MIRROR STRING NUMBER NUMBER NUMBER STRING STRING")
+    def instruction(self, p):
+        params = ["name", "R", "T", "L", "phi", "node1", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0] == "m":
+            # R / T
+            values.insert(3, None)
+        elif p[0] == "m1":
+            # T / Loss.
+            values.insert(1, None)
+        elif p[0] == "m2":
+            # R / Loss.
+            values.insert(2, None)
+
+        block = self.block
+        self.blocks[block]["mirrors"].append(dict(zip(params, values)))
+
+    @_("BEAM_SPLITTER STRING NUMBER NUMBER NUMBER NUMBER STRING STRING STRING STRING")
+    def instruction(self, p):
+        params = ["name", "R", "T", "L", "phi", "alpha", "node1", "node2", "node3", "node4"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0] == "bs":
+            # R / T
+            values.insert(3, None)
+        elif p[0] == "bs1":
+            # T / Loss.
+            values.insert(1, None)
+        elif p[0] == "bs2":
+            # R / Loss.
+            values.insert(2, None)
+
+        block = self.block
+        self.blocks[block]["beam_splitters"].append(dict(zip(params, values)))
+
+    @_("DIRECTIONAL_BEAM_SPLITTER STRING STRING STRING STRING STRING")
+    def instruction(self, p):
+        params = ["name", "node1", "node2", "node3", "node4"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["directional_beam_splitters"].append(dict(zip(params, values)))
+
+    @_("MODULATOR STRING NUMBER NUMBER NUMBER STRING optnum STRING STRING")
+    def instruction(self, p):
+        params = ["name", "f", "midx", "order", "type", "phase", "node1", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        # TODO:phil: is no phase actually the same as 0 phase?
+        if values[5] is None:
+            values[5] = 0
+
+        block = self.block
+        self.blocks[block]["modulators"].append(dict(zip(params, values)))
+
+    @_("LENS STRING NUMBER STRING STRING")
+    def instruction(self, p):
+        params = ["name", "f", "node1", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["lenses"].append(dict(zip(params, values)))
+
+    @_("AMPLITUDE_DETECTOR STRING NUMBER NUMBER NUMBER STRING",
+       "AMPLITUDE_DETECTOR STRING NUMBER STRING")
+    def instruction(self, p):
+        params = ["name", "n", "m", "f", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if len(values) == 3:
+            # Mode numbers not specified.
+            values.insert(1, None)
+            values.insert(2, None)
+
+        block = self.block
+        self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
+
+    @_("PHOTO_DETECTOR STRING STRING",
+       "PHOTO_DETECTOR STRING number_list STRING")
+    def instruction(self, p):
+        # Parameters shared by all photodetectors.
+        params = ["name", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        ps = ["f{}", "phase{}"]
+        if len(values) == 3:
+            for n in range(len(values[1])):
+                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+            values = [values[0], *values[1], values[2]]
+
+        block = self.block
+        self.blocks[block]["photo_detectors"].append(dict(zip(params, values)))
+
+    @_("CAVITY STRING STRING STRING STRING STRING")
+    def instruction(self, p):
+        params = ["name", "component1", "node1", "component2", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["cavities"].append(dict(zip(params, values)))
+
+    @_("CONSTANT STRING NUMBER",
+       "CONSTANT STRING STRING")
+    def instruction(self, p):
+        name = p[1]
+        val = p[2]
+
+        block = self.block
+        self.blocks[block]["constants"]["$" + name] = val
+
+    @_("ATTRIBUTE STRING attribute_list")
+    def instruction(self, p):
+        comp = p[1]
+        attrs = p[2]
+
+        block = self.block
+        if comp in self.blocks[block]["attributes"]:
+            self.blocks[block]["attributes"][comp].extend(attrs)
+        else:
+            self.blocks[block]["attributes"][comp] = attrs
+
+    @_("VARIABLE STRING STRING STRING")
+    def instruction(self, p):
+        name = p[1]
+        parameter = (p[2], p[3])
+
+        block = self.block
+        self.blocks[block]["variables"][name] = parameter
+
+    @_("FUNCTION STRING FUNCTIONSTRING")
+    def instruction(self, p):
+        name = p[1]
+        function_string = p[2]
+
+        # Trim the starting "=" from the function string, and any whitespace
+        block = self.block
+        self.blocks[block]["functions"][name] = function_string[1:].strip()
+
+    @_("FSIG STRING STRING optstr NUMBER NUMBER optnum")
+    def instruction(self, p):
+        if p.optnum is None:
+            # Set default amplitude to 1
+            p.optnum = 1
+        params = ["name", "component", "mod_type", "f", "phase", "amp"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["fsigs"].append(dict(zip(params, values)))
+
+    @_("LOCK STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["name", "variable", "gain", "accuracy", "starred"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+        block = self.block
+        self.blocks[block]["locks"].append(dict(zip(params, values)))
+
+    @_("PUT STRING STRING NUMBER")
+    def instruction(self, p):
+        params = ["component", "parameter", "variable", "starred"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+        block = self.block
+        self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("NOPLOT STRING")
+    def instruction(self, p):
+        params = ["output"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["noplots"].append(dict(zip(params, values)))
+
+    def error(self, p):
+        raise KatParserError(f"{p.value}",
+                             line=p.lineno, pos=p.index)
+
+    @_('')
+    def empty(self, p):
+        pass
+
+    @_('STRING')
+    def optstr(self, p):
+        return p.STRING
+
+    @_('empty')
+    def optstr(self, p):
+        pass
+
+    @_('NUMBER')
+    def optnum(self, p):
+        return p.NUMBER
+
+    @_('empty')
+    def optnum(self, p):
+        pass
+
+
+class KatParserError(ValueError):
+    """Kat file parser error"""
+    def __init__(self, message, line=None, pos=None, **kwargs):
+        if line is not None:
+            line = int(line)
+            if pos is not None:
+                pos = int(pos)
+                # add line number and position
+                message = f"{message} (line {line}, position {pos})"
+            else:
+                # add line number
+                message = f"{message} (line {line})"
+
+        # prepend message
+        message = f"syntax error: {message}"
+
+        super().__init__(message, **kwargs)

@@ -18,8 +18,8 @@ class QSetMode(enum.Enum):
     of a :class:`.Node` instance has been set.
     """
     USER = 0
-    AUTO = 1
-
+    USER_TRACED = 1
+    AUTO = 2
 
 class NodeType(enum.Enum):
     """
@@ -62,7 +62,7 @@ class Port(Freezable):
         name : str
             Name of this node
 
-        component : Sub-class of :class:`finesse.components.general.Connector`
+        component : Sub-class of :class:`.Connector`
             The component that this node belongs to
 
         node_type : :class:`.NodeType`
@@ -86,7 +86,6 @@ class Port(Freezable):
         ----------
         name : str
             Name of the new node
-
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
@@ -144,15 +143,18 @@ class Port(Freezable):
 
     @property
     def is_connected(self):
-        """
-        :Getter: Returns true if this port is attached to another component
+        """Flag indicating whether the port is attached to another component.
+
+        :getter: Returns true if this port is attached to another component (read-only).
         """
         return self.attached_to is not None
 
     @property
     def attached_to(self):
-        """
+        """Component that the port is attached to.
+
         :getter: Returns the component this port is attached to, or returns None
+                 if no such connected component exists (read-only).
         """
         if self.type == NodeType.OPTICAL:
             spaces = [_.attached_space for _ in self.nodes]
@@ -162,7 +164,7 @@ class Port(Freezable):
                 raise Exception("Nodes are somehow connected to different "
                                 "spaces which should not happen")
         else:
-            raise NotImplemented()
+            raise NotImplementedError()
 
     @property
     def nodes(self):

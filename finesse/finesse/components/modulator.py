@@ -2,10 +2,9 @@
 Optical components performing modulation of beams.
 """
 
-from .general import Connector, FrequencyGenerator, NodeDirection, NodeType
-from scipy.special import j0, jn
 import numpy as np
-
+from scipy.special import j0, jn
+from .general import CouplingType, Connector, FrequencyGenerator, NodeDirection, NodeType
 
 class Modulator(Connector, FrequencyGenerator):
     """
@@ -60,8 +59,8 @@ class Modulator(Connector, FrequencyGenerator):
         self.n2._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
     def _couples_frequency(self, connection, f_in, f_out):
         df = f_in.f - f_out.f
@@ -127,25 +126,26 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _fill_matrix(self, sim):
         # TODO: Test phases
+        con = list(self._registered_connections)
         for freq1 in sim.frequencies.values():
             if self.mod_type == "am":
                 np.multiply(
                     1 - self.midx / 2,
                     self.__I,
-                    out=sim[(self, 'a12', freq1, freq1)][:])
+                    out=sim[(self, con[0], freq1, freq1)][:])
                 np.multiply(
                     1 - self.midx / 2,
                     self.__I,
-                    out=sim[(self, 'a21', freq1, freq1)][:])
+                    out=sim[(self, con[1], freq1, freq1)][:])
             elif self.mod_type == "pm":
                 np.multiply(
                     j0(self.midx),
                     self.__I,
-                    out=sim[(self, 'a12', freq1, freq1)][:])
+                    out=sim[(self, con[0], freq1, freq1)][:])
                 np.multiply(
                     j0(self.midx),
                     self.__I,
-                    out=sim[(self, 'a21', freq1, freq1)][:])
+                    out=sim[(self, con[1], freq1, freq1)][:])
 
             for freq2 in sim.frequencies.values():
                 df = freq1.f - freq2.f
@@ -159,11 +159,11 @@ class Modulator(Connector, FrequencyGenerator):
                     np.multiply(
                         (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
-                        out=sim[(self, 'a12', freq1, freq2)][:])
+                        out=sim[(self, con[0], freq1, freq2)][:])
                     np.multiply(
                         (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
-                        out=sim[(self, 'a21', freq1, freq2)][:])
+                        out=sim[(self, con[1], freq1, freq2)][:])
                 elif self.mod_type == "pm":
                     # TODO: Why is this (-1)**order needed?
                     # TODO: Why np.exp(-1j)? Original source seems to have +1j
@@ -171,9 +171,9 @@ class Modulator(Connector, FrequencyGenerator):
                         (-1)**order * jn(order, self.midx)
                         * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
-                        out=sim[(self, 'a12', freq1, freq2)][:])
+                        out=sim[(self, con[0], freq1, freq2)][:])
                     np.multiply(
                         (-1)**order * jn(order, self.midx)
                         * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
-                        out=sim[(self, 'a21', freq1, freq2)][:])
+                        out=sim[(self, con[1], freq1, freq2)][:])

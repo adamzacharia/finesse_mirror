@@ -79,8 +79,8 @@ if __doc__:
         ('Modulators', (
             Modulator,
         )),
-        ('Node', (
-            Node,
+        ('Ports and Nodes', (
+            Port, Node,
         )),
         ('Spaces', (
             Space, Nothing,

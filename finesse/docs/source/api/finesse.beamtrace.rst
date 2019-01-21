@@ -15,6 +15,7 @@ Classes
 =======
 
 .. autoclass:: Tracer
+.. autoclass:: TracerOut
 .. autoclass:: BeamTrace
 
 --------
@@ -29,12 +30,31 @@ Classes
 
     Tracer.__init__
 
-.. rubric:: Executing a trace
+.. rubric:: Executing/modifying a trace
 
 .. autosummary::
     :toctree: generated/
 
     Tracer.run
+
+--------
+
+``TracerOut`` Methods
+=====================
+
+.. rubric:: Constructing a tracer output object
+
+.. autosummary::
+    :toctree: generated/
+
+    TracerOut.__init__
+
+.. rubric:: Modifying a tracer output
+
+.. autosummary::
+    :toctree: generated/
+
+    TracerOut.clear
 
 --------
 

@@ -2,8 +2,8 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from .general import Surface, NodeType, NodeDirection
 import numpy as np
+from .general import CouplingType, NodeDirection, NodeType, Surface
 
 class Mirror(Surface):
     """
@@ -44,10 +44,10 @@ class Mirror(Surface):
         self.n2._add_node("o",  NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n1.o)
-        self._register_node_coupling(self.n2.i, self.n2.o)
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
+        self._register_node_coupling(self.n1.i, self.n1.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n2.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
         # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
@@ -125,8 +125,8 @@ class Mirror(Surface):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -136,7 +136,7 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if from_node.port == to_node.port: # reflection
+        if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:
             nr = from_node.attached_space.nr
 
             return np.matrix(
@@ -164,12 +164,55 @@ class Mirror(Surface):
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.Kz = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])
-            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
-            np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
-            np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
+            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, con[0], freq, freq)][:])
+            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, con[1], freq, freq)][:])
+            np.multiply(self._it, self.K12, out=sim[(self, con[2], freq, freq)][:])
+            np.multiply(self._it, self.K21, out=sim[(self, con[3], freq, freq)][:])
 
-            np.multiply(self._it, self.K21, out=sim[(self, 'z', freq, freq)][:])
+            if sim.is_audio:
+                # TODO: correct motion equations
+                np.multiply(0, 0, out=sim[(self, con[4], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[5], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[6], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[7], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[8], freq, freq)][:])
+                np.multiply(0, 0, out=sim[(self, con[9], freq, freq)][:])
+
+    def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
+        # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
+        # mass, knm matrix etc.
+        for freq in sim.frequencies.values():
+            ph = 90 + freq.order * phase
+            # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
+            factor = amp * 1 * 0.5
+            # TODO: Remove hardcoded f0 value
+            f0 = sim.model._CLIGHT / 1064e-9
+            factor *= 2 * (1 + freq.carrier.f / f0) * self._r
+            ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
+
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
+
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n2.o, freq.index, i), sig)

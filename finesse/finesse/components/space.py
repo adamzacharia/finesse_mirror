@@ -5,9 +5,7 @@ Space-type objects representing physical distances between components.
 import numpy as np
 
 from finesse.components import Connector, NodeType
-from finesse.CMatrix import SubMatrixView
-from finesse.freeze import canFreeze, Freezable
-from finesse.utilities import check_name
+from .general import CouplingType
 
 class Space(Connector):
     """
@@ -73,9 +71,8 @@ class Space(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling(self.n1.i, self.n2.o)
-        self._register_node_coupling(self.n2.i, self.n1.o)
-
+        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
 
     @property
     def L(self):
@@ -135,8 +132,8 @@ class Space(Connector):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -150,6 +147,7 @@ class Space(Connector):
     def _fill_matrix(self, sim):
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            sim[(self,'a12',freq,freq)][:] = I
-            sim[(self,'a21',freq,freq)][:] = I
+            sim[(self,con[0],freq,freq)][:] = I
+            sim[(self,con[1],freq,freq)][:] = I

@@ -3,8 +3,9 @@ Top-level objects which specific optical, and otherwise, components
 should inherit from.
 """
 
-import numpy as np
+import enum
 import weakref
+import numpy as np
 
 from abc import ABC
 from copy import copy
@@ -16,6 +17,13 @@ from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
+
+class CouplingType(enum.Enum):
+    """An enum describing the type of coupling/interaction
+    between two nodes.
+    """
+    REFLECTION = 0
+    TRANSMISSION = 1
 
 class FrequencyGenerator(object):
     """
@@ -160,36 +168,37 @@ class Connector(ModelElement):
         #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
+        self.__coupling_types = {}
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
-    # def __nodes_of(self, node_type):
-    #     return [node for node in self.__nodes if node.type == node_type]
+    def __nodes_of(self, node_type):
+        return tuple([node for node in self.nodes if node.type == node_type])
 
-    # @property
-    # def optical_nodes(self):
-    #     """The optical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored optical nodes.
-    #     """
-    #     return self.__nodes_of(NodeType.OPTICAL)
-    #
-    # @property
-    # def mechanical_nodes(self):
-    #     """The mechanical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored mechanical nodes (read-only).
-    #     """
-    #     return self.__nodes_of(NodeType.MECHANICAL)
-    #
-    # @property
-    # def electrical_nodes(self):
-    #     """The electrical nodes stored by the connector.
-    #
-    #     :getter: Returns a list of the stored electric nodes (read-only).
-    #     """
-    #     return self.__nodes_of(NodeType.ELECTRICAL)
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored by the connector.
+
+        :getter: Returns a list of the stored optical nodes (read-only).
+        """
+        return self.__nodes_of(NodeType.OPTICAL)
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored by the connector.
+
+        :getter: Returns a list of the stored mechanical nodes (read-only).
+        """
+        return self.__nodes_of(NodeType.MECHANICAL)
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored by the connector.
+
+        :getter: Returns a list of the stored electric nodes (read-only).
+        """
+        return self.__nodes_of(NodeType.ELECTRICAL)
 
     @property
     def ports(self):
@@ -235,6 +244,28 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
+    def coupling_type(self, from_node, to_node):
+        """Obtains the type of coupling (see :class:`.CouplingType`)
+        between the two specified nodes at this component.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node which has a forwards coupling to `to_node`.
+
+        to_node : :class:`.Node`
+            Node which has a backwards coupling from `from_node`.
+
+        Returns
+        -------
+        coupling_t : :class:`.CouplingType`
+            The type of coupling between the specified nodes.
+        """
+        try:
+            return self.__coupling_types[(from_node, to_node)]
+        except KeyError:
+            raise NodeException(f"No coupling exists between {from_node} and {to_node}")
+
     @property
     def nodes(self):
         """
@@ -254,7 +285,7 @@ class Connector(ModelElement):
         return tuple(nodes)
 
 
-    def _register_node_coupling(self, from_node, to_node):
+    def _register_node_coupling(self, from_node, to_node, coupling_type=None):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -268,18 +299,18 @@ class Connector(ModelElement):
         will want, when it builds the matrix it will provide
         this element with a SubMatrixView. For example:
 
-            self._register_node_coupling("a11", 1, 1)
+            self._register_node_coupling(self.n1.i, self.n1.o)
 
-        this will take the input of port 1 and connect it to
-        the output of port 1 and will be referenced to as
-        'a11'. For a Mirror component, this would be a reflection.
+        this will take the input of node n1 and connect it to
+        the output of node n1. For a Mirror component, this would be a
+        reflection.
 
         Parameters
         ----------
-        from_port : int
-            Port number, uses the input node at this port
-        to_port : int
-            Port number, uses the output node at this port
+        from_node : :class:`.Node`
+            The input node
+        to_node : :class:`.Node`
+            The output node
         """
         from finesse.components import Space
 
@@ -292,7 +323,8 @@ class Connector(ModelElement):
             raise Exception("Connection called {} already set at component {}".format(self.name, name))
 
         # TODO: decide whether we actually need this - shouldn't be possible
-        #       to connect non-existing ports without python complaining first anyway
+        #       to connect non-existing ports without python complaining about
+        #       an undefined parameter first anyway
         if isinstance(self, Space):
             if from_node.port not in from_node.port.component.ports:
                 raise Exception()
@@ -305,6 +337,9 @@ class Connector(ModelElement):
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
         self.__connections[name] = (from_node, to_node)
+
+        if coupling_type is not None:
+            self.__coupling_types[(from_node, to_node)] = coupling_type
 
 
     def _ABCD_prechecks(self, from_node, to_node):
@@ -326,8 +361,8 @@ class Connector(ModelElement):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         if from_node not in self.nodes:
@@ -384,7 +419,7 @@ class Connector(ModelElement):
         Raises
         ------
         err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -423,18 +458,27 @@ class Surface(ABC, Connector):
         """
         super().__init__(name)
 
+        self.__which_specified = set()
         if R is None and T is None and L is None:
             self.R = 0.5
             self.T = 0.5
+            self.__which_specified.add('R')
+            self.__which_specified.add('T')
         elif R is not None and T is not None:
             self.R = R
             self.T = T
+            self.__which_specified.add('R')
+            self.__which_specified.add('T')
         elif R is not None and L is not None:
             self.R = R
             self.T = 1.0 - L - R
+            self.__which_specified.add('R')
+            self.__which_specified.add('L')
         elif T is not None and L is not None:
             self.T = T
             self.R = 1.0 - L - T
+            self.__which_specified.add('T')
+            self.__which_specified.add('L')
         else:
             raise ValueError("Incorrect combination of R, T, L values. You must "
                              "specify one of: R and T, R and L or T and L.")
@@ -454,6 +498,9 @@ class Surface(ABC, Connector):
     @R.setter
     def R(self, value):
         self._r = np.sqrt(value)
+        if 'T' in self.__which_specified:
+            self._t = np.sqrt(1.0 - value)
+            self._it = 1j * self._t
 
     @property
     def T(self):
@@ -468,6 +515,30 @@ class Surface(ABC, Connector):
     def T(self, value):
         self._t = np.sqrt(value)
         self._it = 1j * self._t
+        if 'R' in self.__which_specified:
+            self._r = np.sqrt(1.0 - value)
+
+    @property
+    def L(self):
+        """The optical loss of the surface.
+
+        :getter: Returns the surface loss.
+        :setter: Sets the surface loss.
+        """
+        return 1.0 - self.R - self.T
+
+    @L.setter
+    def L(self, value):
+        # don't know which of R, T to adjust if L was not specified
+        # at construction time - so throw exception instead
+        if 'L' not in self.__which_specified:
+            raise ValueError("To change the surface optical loss directly, the loss"
+                             " must be specified during construction of the surface.")
+        if 'R' in self.__which_specified:
+            self._r = np.sqrt(1.0 - value - self.T)
+        elif 'T' in self.__which_specified:
+            self._t = np.sqrt(1.0 - value - self.R)
+            self._it = 1j * self._t
 
     @property
     def phi(self):

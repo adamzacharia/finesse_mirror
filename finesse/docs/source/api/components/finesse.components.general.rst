@@ -7,6 +7,11 @@
 .. automodule:: finesse.components.general
 .. currentmodule:: finesse.components.general
 
+Enums
+=====
+
+.. autoclass:: CouplingType
+
 Classes
 =======
 
@@ -26,6 +31,9 @@ Classes
     :toctree: generated/
 
     Connector.nodes
+    Connector.electrical_nodes
+    Connector.mechanical_nodes
+    Connector.optical_nodes
     Connector.ports
 
 ``Connector`` Methods
@@ -37,6 +45,13 @@ Classes
     :toctree: generated/
 
     Connector.__init__
+
+.. rubric:: Node coupling information
+
+.. autosummary::
+    :toctree: generated/
+
+    Connector.coupling_type
 
 .. rubric:: Beam parameter tracing
 
@@ -72,6 +87,7 @@ Classes
 .. autosummary::
     :toctree: generated/
 
+    Surface.L
     Surface.phi
     Surface.R
     Surface.Rc

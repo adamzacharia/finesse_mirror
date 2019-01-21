@@ -97,6 +97,7 @@ Classes
 
     OpticalNode.attached_space
     OpticalNode.is_input
+    OpticalNode.opposite
     OpticalNode.port
     OpticalNode.q
     OpticalNode.q_mode

@@ -143,6 +143,7 @@ def setup_spaces(model):
 
 def add_cavities(model):
     model.add(Cavity("cavIMC", model.MC1.n3.o, model.MC1.n4.i))
+    #model.add(Cavity("cavIMC", model.MC2.n1.o, model.MC2.n2.i))
     model.add(Cavity("cavXARM", model.ITMX.n2.o, model.ITMX.n2.i))
     model.add(Cavity("cavYARM", model.ITMY.n2.o, model.ITMY.n2.i))
     model.add(Cavity("cavSRX", model.SRM.n1.o, model.SRM.n1.i, model.ITMX.n1.i))
@@ -159,24 +160,13 @@ def make_aligo():
     add_cavities(ifo)
     return ifo
 
-aligo_ifo = make_aligo()
+ifo = make_aligo()
 
-trace_ETMY_PRM = aligo_ifo.beam_trace_path(
-    q_in=aligo_ifo.cavYARM.eigenmode,
-    from_node=aligo_ifo.ITMY.n1.o,
-    to_node=aligo_ifo.PRM.n2.i
+trace_ETMY_PRM = ifo.beam_trace_path(
+    q_in=ifo.cavYARM.eigenmode,
+    from_node=ifo.ITMY.n1.o,
+    to_node=ifo.PRM.n2.i
 )[0]
+
 trace_ETMY_PRM.print()
 trace_ETMY_PRM.plot(show=True)
-
-#def pykat_make_aligo():
-#    base = aligo.make_kat()
-#    bt = base.beamTrace(
-#        base.cavYARM.trace_to_node(base.ITMY.nITMYs2)[0],
-#        base.ITMY.nITMYs2,
-#        base.PRM.nPRM2,
-#        direction='x'
-#    )
-#    bt.print()
-#
-#pykat_make_aligo()

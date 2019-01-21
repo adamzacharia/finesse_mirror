@@ -9,7 +9,7 @@ import os
 import finesse
 
 def classes_methods_in(file):
-    classes = [] # holds tuples of (streampos, class name, is_abstract)
+    classes = [] # holds tuples of (streampos, class name, is_abstract, is_private)
     classes_w_methods = {}
     with open(file) as f:
         line = f.readline()
@@ -22,9 +22,13 @@ def classes_methods_in(file):
             # don't consider any "class" string found in docstrings
             if line.startswith("class") and not in_mod_docstrings:
                 name_base = (line.split(' ')[1]).split('(')
-                classes.append((f.tell(), name_base[0], "ABC" in name_base[1]))
+                classes.append(
+                    (f.tell(), name_base[0], "ABC" in name_base[1], name_base[0].startswith('_'))
+                )
             line = f.readline()
         for i, tup in enumerate(classes):
+            # if class is private, move on
+            if tup[3]: continue
             f.seek(tup[0])
             classes_w_methods[tup[1]] = set()
             if tup[0] == classes[-1][0]: allclass = f.read()
