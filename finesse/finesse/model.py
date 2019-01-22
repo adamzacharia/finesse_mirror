@@ -129,7 +129,8 @@ class Model(object):
         self.__tracer = Tracer(self)
         self.__gauss_commands = {}
         self.__last_trace = None
-
+        self.__lambda0 = 1064e-9
+        
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting
@@ -184,6 +185,14 @@ class Model(object):
         """
         return self.__nodes_of(NodeType.ELECTRICAL)
 
+    @property
+    def lambda0(self):
+        """The default wavelength to use for the model.
+
+        :getter: Returns wavelength in meters
+        """
+        return self.__lambda0
+        
     @property
     def homs(self):
         """A list of higher-order modes (HOMs) included in the model.

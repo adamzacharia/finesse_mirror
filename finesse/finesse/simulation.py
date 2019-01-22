@@ -190,6 +190,7 @@ class Simulation(object):
 
     def fill_rhs(self, carrier=None):
         for fn in self.__fill_rhs:
+            print(fn)
             fn(self, carrier)
 
     def __enter__(self):
@@ -364,23 +365,23 @@ class Simulation(object):
         self.out = self.M().solve()
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
-        """Executes the simulation.
+        """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
-         * Clears the RHS vector (if keep_rhs = False)
-         * Fills the matrix
-         * Fills the RHS vector
+         * Clears the RHS vector (if zero_rhs = True)
+         * Fills the matrix (if keep_matrix = True)
+         * Fills the RHS vector (if fill_rhs = True)
          * Solves
          * Fills the detector output list
 
-        Result is saved in `Simulation.out` property.
+        Results are saved in `Simulation.out` property.
 
         Parameters
         ----------
         carriers : :class:`Simulation`
             If running an audio sideband simulation then the carrier fields
-            must be supplied.
-
+            simulation object must be supplied.
+        
         Returns
         -------
         out : :class:`numpy.ndarray`

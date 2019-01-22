@@ -1,26 +1,35 @@
+"""
+Tests a R=1 mirror that is being oscillated with fsig and looking
+at the generated audio sidebands.
+"""
 from finesse.parse import KatParser
 from pykat import finesse
+import numpy as np
 
 katfile = """
-    l l1 1 0 n1
+    l l1 0 0 n1
     s s1 0 n1 n2
-    m m1 0.99 0.01 0 n2 n3
-    fsig sig m1 1 0
+    m m1 1 0 0 n2 n3
+    s s2 0 n3 n4
+    l l2 3 0 n4
 """
 
 k = KatParser()
 k.parse(katfile)
-ifo = k.build()
 
+ifo = k.build()
+ifo.fsig = 1
 ifo.homs.append('00')
 
 carrier, signal = ifo.build()
 
 with carrier, signal:
     # Solve the carrier fields
+    carrier.M().print_rhs()
     carrier.run()
+    carrier.M().print_rhs()
     
-    signal.M().set_rhs(signal.field(ifo.m1.mech.z), 1)
+    signal.M().set_rhs(signal.field(ifo.m1.mech.z), 100)
     signal.M().print_rhs()
     # Then solve the audio sidebands
     signal.run(carrier, fill_rhs=False, zero_rhs=False) # use a manual RHS vector
@@ -28,19 +37,26 @@ with carrier, signal:
     #signal.print_matrix()
 
 print("Carrier:")
-print(carrier.out)
+print(carrier.out/np.sqrt(2))
 
 print("\nSignal:")
-print(signal.out)
+print(signal.out/np.sqrt(2))
 
 kat = finesse.kat()
 kat.parse(katfile)
 kat.parse("""
+    fsig sig m1 z 1 0 1
+    
     ad ad1 1 n1*
     ad ad2 1 n1
+    ad ad3 1 n4*
+    ad ad4 1 n4
     noxaxis
+    yaxis abs:deg
 """)
 out = kat.run()
 
 print(out["ad1"])
 print(out["ad2"])
+print(out["ad3"])
+print(out["ad4"])

@@ -176,22 +176,39 @@ class Mirror(Surface):
 
             if sim.is_audio:
                 assert(carrier is not None)
+
+                k = 2*np.pi/sim.model.lambda0 # wavenumber
+                
                 # -------------------------------------------------
                 # Mechanical to optical connections
                 # -------------------------------------------------
+                # - Longitudinal
+                # -------------------------------------------------
                 # Need to modulate the reflected carrier field
+                # TODO: not quite right yet for HOMs as we need to grab
+                # the N_hom x 1 matrix to multiply by the scattering matrix
                 c_n1_i = carrier.out[carrier.field(self.n1.i)]
                 c_n2_i = carrier.out[carrier.field(self.n2.i)]
                 
-                np.multiply( c_n1_i, sim[(self, 'n1.i->n1.o', freq, freq)][:], out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+                fac = 1j * k # scaling factor for longitudinal motion
+                
+                # As we've already computed the scattering matrix on
+                # reflection we should use that
+                np.multiply(fac * c_n1_i,
+                            sim[(self, 'n1.i->n1.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->n1.o', None, freq)][:])
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.multiply(-c_n2_i, sim[(self, 'n2.i->n2.o', freq, freq)][:], out=sim[(self, 'mech.z->n2.o', None, freq)][:])
+                np.multiply(- fac * c_n2_i,
+                            sim[(self, 'n2.i->n2.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->n2.o', None, freq)][:])
                 # -------------------------------------------------
                 
 
                 # -------------------------------------------------
                 # Optical to mechanical connections
+                # -------------------------------------------------
+                # - Longitudinal
                 # -------------------------------------------------
                 # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
                 # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
