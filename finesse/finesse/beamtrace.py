@@ -222,6 +222,10 @@ class Tracer(object):
             traced, branched_beamsplitters,
             from_user, from_cav, traced_cavs,
             set_symmetric):
+        print(f"\n__run_simtrace called with current node = {current}")
+        print(f"\tcurrent state of trace_out.data = ")
+        for n, bp in trace_out.data.items():
+            print(f"\t\t{n}.q = ({bp[0].q}, {bp[1].q})")
         # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
         # which we otherwise cannot directly propagate to
@@ -234,6 +238,7 @@ class Tracer(object):
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
+        print(f"\tsuccessors = {successors}")
         # if we're at a beam splitter then we want to propagate the beam along all
         # branches, so grab the branch we cannot directly propagate to from here
         # and add it to the successors list for future tracing
@@ -295,6 +300,7 @@ class Tracer(object):
                     if trace_out.data[p][2] == QSetMode.USER_TRACED:
                         current = p
                         break
+            print(f"\tcalling __simtrace_step with current = {current} and next = {nxt[0]}")
             self.__simtrace_step(
                 path=self.__model.full_path(current, nxt[0]),
                 data=trace_out.data,
@@ -332,17 +338,23 @@ class Tracer(object):
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
+            print(f"\t\tcurrent_node = {curr_node}")
+            print(f"\t\tnext_node = {next_node}")
+            print(f"\t\tMabcd_x = [[{Mabcd_x[0,0]} {Mabcd_x[0,1]}], [{Mabcd_x[1,0]} {Mabcd_x[1,1]}]]")
+            print(f"\t\tMabcd_y = [[{Mabcd_y[0,0]} {Mabcd_y[0,1]}], [{Mabcd_y[1,0]} {Mabcd_y[1,1]}]]")
             # get the refractive indices of the spaces attached
             # to the current and next node
             curr_node_nr, next_node_nr = attached_refractive_indices(
                 curr_node, next_node, to_comp
             )
-
+            print(f"\t\tcurr_node_nr = {curr_node_nr}")
+            print(f"\t\tnext_node_nr = {next_node_nr}")
             if (not next_node in data.keys() or
                     data[next_node][0] is None or data[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, data[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, data[curr_node][1], curr_node_nr, next_node_nr)
                 data[next_node] = (qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO)
+                print(f"\t\tset {next_node}.q = ({data[next_node][0].q}, {data[next_node][1].q})")
                 # set the opposite direction node to -q.conjugate
                 if set_symmetric:
                     data[next_node.opposite] = (
