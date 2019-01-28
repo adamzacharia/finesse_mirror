@@ -49,14 +49,22 @@ s sMC3_MC1 0.465 nMC3refl nMC1fromMC3
 #####################################################################################
 %%% FTend IMC
 
-cav cavIMC MC2 nMC2in MC2 nMC2refl
+#cav cavIMC MC2 nMC2in MC2 nMC2refl
+cav cavIMC MC1 nMC1trans MC1 nMC1fromMC3
 """
+
+## NOTE: when using the cav command above the Finesse 2 and 3 trace results match
+##       however when using the commented out version (i.e. how it appears in the
+##       design.kat file) the trace fails at MC3.n4.i -> MC3.n3.o with a Total
+##       Reflection error - i.e. by starting off the trace at MC2 rather than MC1
+##       the resulting path traced through is unphysical at this point due to my
+##       branched_beamsplitters implementation in Tracer.__run_simtrace
 
 kp = KatParser()
 kp.parse(IMC_MODEL)
 model = kp.build()
 model.beam_trace()
-
+print(model.cavIMC.full_path)
 print("Finesse 3 trace results:")
 print("------------------------")
 for node in model.optical_nodes:

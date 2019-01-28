@@ -531,6 +531,7 @@ class Cavity(ModelElement):
             self.__path = self._model.path(self.source, self.target, self.__via)
         if self.__full_path is None:
             self.__full_path = self._model.full_path(self.source, self.target, self.__via)
+        #print(self.__full_path)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD()

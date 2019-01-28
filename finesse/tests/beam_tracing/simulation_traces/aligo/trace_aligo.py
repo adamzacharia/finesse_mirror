@@ -3,7 +3,7 @@ import pykat.ifo.aligo as aligo
 from pykat.tools.detecting import all_bp_detectors
 
 k = KatParser()
-with open("../aligo/design.kat", "r") as file:
+with open("../../../aligo/design.kat", "r") as file:
     katfile = file.read()
 
 k.parse(katfile)

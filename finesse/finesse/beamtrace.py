@@ -238,7 +238,6 @@ class Tracer(object):
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
-        print(f"\tsuccessors = {successors}")
         # if we're at a beam splitter then we want to propagate the beam along all
         # branches, so grab the branch we cannot directly propagate to from here
         # and add it to the successors list for future tracing
@@ -253,6 +252,7 @@ class Tracer(object):
             if branch_nodes:
                 successors.append((branch_nodes[0], True))
                 branched_beamsplitters.add(current.component)
+        print(f"\tsuccessors = {successors}")
         for nxt in successors:
             for n in [m for m in self.__model.network.successors(nxt[0])
                       if isinstance(m, OpticalNode)]:
@@ -323,16 +323,11 @@ class Tracer(object):
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
-                # FIXME: this is a temporary plaster to prevent total reflection
-                # at beamsplitters from ending a beam trace - need to fix
-                # Beamsplitter.ABCD properly, currently MC3 ABCD gives total
-                # reflection in design file
                 try:
                     Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                     Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
                 except TotalReflectionError:
-                    Mabcd_x = self.__identity
-                    Mabcd_y = self.__identity
+                    raise
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity
