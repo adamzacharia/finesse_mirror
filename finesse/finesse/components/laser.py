@@ -35,6 +35,7 @@ class Laser(Connector, FrequencyGenerator):
         FrequencyGenerator.__init__(self)
 
         self._add_port('n1', NodeType.OPTICAL)
+        
         self.n1._add_node("i",  NodeDirection.INPUT)
         self.n1._add_node("o",  NodeDirection.OUTPUT)
 
@@ -51,6 +52,7 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser power.
         """
         return self.__P
+        
     @P.setter
     def P(self, value): self.__P = value
 
@@ -62,6 +64,7 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser phase.
         """
         return self.__phase
+        
     @phase.setter
     def phase(self, value): self.__phase = value
 
@@ -73,6 +76,7 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser frequency-offset.
         """
         return self.__f.f
+        
     @f.setter
     def f(self, value): self.__f.f = value
 
