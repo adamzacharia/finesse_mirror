@@ -97,6 +97,8 @@ class Port(Freezable):
                 node = OpticalNode(name, self, direction)
             elif self.__type == NodeType.MECHANICAL:
                 node = MechanicalNode(name, self)
+            elif self.__type == NodeType.ELECTRICAL:
+                node = ElectricalNode(name, self)
             else:
                 raise Exception("Unexpected node type")
 
@@ -287,6 +289,24 @@ class MechanicalNode(Node):
             The port that this node belongs to
         """
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
+        
+class ElectricalNode(Node):
+    """
+    An object representation of a specific electrical degree of freedom of a
+    component.
+    """
+    def __init__(self, name, port):
+        """Constructs a new instance of `MechanicalNode` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of the mechanical motion
+
+        port : :class:`.Port`
+            The port that this node belongs to
+        """
+        super().__init__(name, port, NodeType.ELECTRICAL, NodeDirection.BIDIRECTIONAL)
 
 
 class OpticalNode(Node):

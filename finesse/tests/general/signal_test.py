@@ -49,8 +49,6 @@ kat.parse("""
     
     ad ad1 $fs n1*
     ad ad2 $fs n1
-    pd1 pd1 $fs n1*
-    pd1 pd2 $fs n1 
     ad ad3 1 n4*
     ad ad4 1 n4
     noxaxis
@@ -58,8 +56,7 @@ kat.parse("""
 """)
 out = kat.run()
 
-print(kat)
 print(out["ad1"])
 print(out["ad2"])
-print(out["pd1"])
-print(out["pd2"])
+print(out["ad3"])
+print(out["ad4"])

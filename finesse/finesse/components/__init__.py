@@ -29,6 +29,7 @@ from .beamsplitter import Beamsplitter
 from .modulator import Modulator
 from .isolator import Isolator
 from .laser import Laser
+from .photodiode import Photodiode
 from .lens import Lens
 from .nothing import Nothing
 from .cavity import Cavity

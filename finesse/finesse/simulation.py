@@ -258,7 +258,7 @@ class Simulation(object):
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
                 
-            elif n.type is NodeType.MECHANICAL:
+            elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
@@ -326,13 +326,13 @@ class Simulation(object):
                                     iodx.append(self.findex(node, i))
                                     tags.append(freq.name)
                                     key.append(freq)
-                                elif node.type is NodeType.MECHANICAL:
+                                elif node.type is NodeType.MECHANICAL or node.type is NodeType.ELECTRICAL:
                                     # Mechanical doesn't have multiple freqs so always use
                                     # the zeroth frequency index for it
                                     iodx.append(self.findex(node, 0))
                                     tags.append('audio')
                                     key.append(None)
-                                    
+                            
                             assert(len(iodx) == 2)
                             assert(len(key) == 4)
                             
@@ -340,6 +340,7 @@ class Simulation(object):
                             #print(*iodx,self.name, smname, i, j)
                             # Then we get a view of the underlying matrix which
                             # we set the values with. Store one for each frequency
+                            #print(key)
                             self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
 
                 _done[owner] = True
