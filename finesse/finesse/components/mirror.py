@@ -152,10 +152,12 @@ class Mirror(Surface):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
+        # TODO: change this to not use if 'n' in node.port.name => might be able to
+        # just do (nr2-nr1)/np.abs(Rc) here?
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2 - nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if '1' in from_node.port.name else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 
@@ -166,7 +168,7 @@ class Mirror(Surface):
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
-        
+
         for freq in sim.frequencies.values():
             # Optical to optical connections
             np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
@@ -189,7 +191,7 @@ class Mirror(Surface):
                 # the N_hom x 1 matrix to multiply by the scattering matrix
                 c_n1_i = carrier.out[carrier.field(self.n1.i)]
                 c_n2_i = carrier.out[carrier.field(self.n2.i)]
-                
+                                
                 fac = 1j * k # scaling factor for longitudinal motion
                 
                 # As we've already computed the scattering matrix on
@@ -197,13 +199,14 @@ class Mirror(Surface):
                 np.multiply(fac * c_n1_i,
                             sim[(self, 'n1.i->n1.o', freq, freq)][:],
                             out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
                 np.multiply(- fac * c_n2_i,
                             sim[(self, 'n2.i->n2.o', freq, freq)][:],
                             out=sim[(self, 'mech.z->n2.o', None, freq)][:])
                 # -------------------------------------------------
-                
+
 
                 # -------------------------------------------------
                 # Optical to mechanical connections
@@ -215,7 +218,7 @@ class Mirror(Surface):
                 # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
                 # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
-            
+
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring

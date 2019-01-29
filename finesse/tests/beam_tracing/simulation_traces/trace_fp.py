@@ -14,7 +14,7 @@ model.connect(model.ITM.n2, model.ETM.n1, L=1.0)
 model.add(Cavity("CAV", model.ITM.n2.o, model.ITM.n2.i))
 
 model.L0.n1.o.q = BeamParam(q=(-0.7 + 0.8j))
-model.beam_trace()
+trace_out = model.beam_trace()
 
 print("Finesse 3 trace results:")
 print("------------------------")
