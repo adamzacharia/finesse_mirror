@@ -3,7 +3,7 @@ Dielectric interface type components representing physical mirrors.
 """
 
 import numpy as np
-from .general import CouplingType, NodeDirection, NodeType, Surface
+from .general import CouplingType, InteractionType, NodeDirection, NodeType, Surface
 
 class Mirror(Surface):
     """
@@ -44,10 +44,18 @@ class Mirror(Surface):
         self.n2._add_node("o",  NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n1.o, CouplingType.REFLECTION)
-        self._register_node_coupling(self.n2.i, self.n2.o, CouplingType.REFLECTION)
-        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
         # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
@@ -61,7 +69,6 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.n1.o)
         self._register_node_coupling(self.mech.z, self.n2.o)
-
 
     @property
     def phi(self):
@@ -136,7 +143,7 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = from_node.attached_space.nr
 
             return np.matrix(
@@ -180,7 +187,7 @@ class Mirror(Surface):
                 assert(carrier is not None)
 
                 k = 2*np.pi/sim.model.lambda0 # wavenumber
-                
+
                 # -------------------------------------------------
                 # Mechanical to optical connections
                 # -------------------------------------------------
@@ -191,9 +198,9 @@ class Mirror(Surface):
                 # the N_hom x 1 matrix to multiply by the scattering matrix
                 c_n1_i = carrier.out[carrier.field(self.n1.i)]
                 c_n2_i = carrier.out[carrier.field(self.n2.i)]
-                                
+
                 fac = 1j * k # scaling factor for longitudinal motion
-                
+
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
                 np.multiply(fac * c_n1_i,

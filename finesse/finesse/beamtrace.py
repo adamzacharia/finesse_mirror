@@ -10,7 +10,7 @@ from functools import reduce
 import networkx as nx
 import numpy as np
 from .components import Beamsplitter, Mirror, Space
-from .components.general import CouplingType, Surface
+from .components.general import InteractionType, Surface
 from .components.node import QSetMode, OpticalNode
 from .exceptions import NodeException, TotalReflectionError
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
@@ -184,7 +184,7 @@ class Tracer(object):
             # co-ordinate system transformation on reflection due
             # to rotation around vertical axis (inversion)
             if isinstance(to_comp, Surface):
-                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
+                if to_comp.interaction_type(curr_node, next_node) == InteractionType.REFLECTION:
                     Mabcd_x = reflection_transform*Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
@@ -211,7 +211,7 @@ class Tracer(object):
             else:
                 next_node = path[i+1][0]
             if isinstance(to_comp, Surface):
-                if to_comp.coupling_type(curr_node, next_node) == CouplingType.REFLECTION:
+                if to_comp.interaction_type(curr_node, next_node) == InteractionType.REFLECTION:
                     cav_power *= to_comp.R
                 else:
                     cav_power *= to_comp.T

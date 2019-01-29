@@ -3,7 +3,7 @@ Optical components performing directional suppression of beams.
 """
 
 import numpy as np
-from .general import Connector, CouplingType, NodeDirection, NodeType
+from .general import CouplingType, Connector, InteractionType, NodeDirection, NodeType
 
 
 class Isolator(Connector):
@@ -36,8 +36,12 @@ class Isolator(Connector):
         self.n2._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type= InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type= InteractionType.TRANSMISSION)
 
     @property
     def S(self):

@@ -5,7 +5,7 @@ Space-type objects representing physical distances between components.
 import numpy as np
 
 from finesse.components import Connector, NodeType
-from .general import CouplingType
+from .general import CouplingType, InteractionType
 
 class Space(Connector):
     """
@@ -71,8 +71,12 @@ class Space(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
     @property
     def L(self):

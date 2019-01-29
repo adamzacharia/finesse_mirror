@@ -4,7 +4,7 @@ Optical components representing physical beamsplitters.
 
 import numpy as np
 from finesse.exceptions import TotalReflectionError
-from .general import CouplingType, NodeDirection, NodeType, Surface
+from .general import CouplingType, InteractionType, NodeDirection, NodeType, Surface
 
 class Beamsplitter(Surface):
     """
@@ -42,29 +42,45 @@ class Beamsplitter(Surface):
         self.n4._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings => reflections
-        self._register_node_coupling(self.n1.i, self.n2.o, CouplingType.REFLECTION)
-        self._register_node_coupling(self.n2.i, self.n1.o, CouplingType.REFLECTION)
-        self._register_node_coupling(self.n3.i, self.n4.o, CouplingType.REFLECTION)
-        self._register_node_coupling(self.n4.i, self.n3.o, CouplingType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n3.i, self.n4.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n4.i, self.n3.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.REFLECTION)
         # optic to optic couplings => transmissions
-        self._register_node_coupling(self.n1.i, self.n3.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n4.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n3.i, self.n1.o, CouplingType.TRANSMISSION)
-        self._register_node_coupling(self.n4.i, self.n2.o, CouplingType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n3.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n4.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n3.i, self.n1.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n4.i, self.n2.o,
+                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node('z')
 
         # optic to motion couplings
-        self._register_node_coupling(self.n1.i, self.mech.z)
-        self._register_node_coupling(self.n2.i, self.mech.z)
-        self._register_node_coupling(self.n3.i, self.mech.z)
-        self._register_node_coupling(self.n4.i, self.mech.z)
-        self._register_node_coupling(self.n1.o, self.mech.z)
-        self._register_node_coupling(self.n2.o, self.mech.z)
-        self._register_node_coupling(self.n3.o, self.mech.z)
-        self._register_node_coupling(self.n4.o, self.mech.z)
+        self._register_node_coupling(self.n1.i, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n2.i, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n3.i, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n4.i, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n1.o, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n2.o, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n3.o, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
+        self._register_node_coupling(self.n4.o, self.mech.z, coupling_type=CouplingType.OPTICAL_TO_MECHANICAL)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.n1.o)
         self._register_node_coupling(self.mech.z, self.n2.o)
@@ -213,7 +229,7 @@ class Beamsplitter(Surface):
                                        from_node, to_node)
         alpha2 = np.arcsin(sin_alpha2)
 
-        if self.coupling_type(from_node, to_node) == CouplingType.REFLECTION:
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
             if '3' in from_node.port.name or '4' in from_node.port.name and Rc > 0.0:
                 Rc *= -1

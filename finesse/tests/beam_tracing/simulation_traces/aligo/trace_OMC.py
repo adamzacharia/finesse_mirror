@@ -14,7 +14,7 @@ l L0 125 0.0 0.0 ni
 %%% FTblock OMC
 ###########################################################################
 # OMC (as built parameters: D1300507-v1)
-s sSRM_FI 0.7278 ni nFI2a
+s sSRM_FI 0.7278 ni nF12a
 
 # Input Coupler IC (flat mirror)
 bs1 OMC_IC 0.0076 10u 0 2.7609 nF12a nOMC_ICb nOMC_ICc nOMC_ICd

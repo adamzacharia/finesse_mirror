@@ -19,7 +19,18 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 
 class CouplingType(enum.Enum):
-    """An enum describing the type of coupling/interaction
+    """An enum describing the type of coupling
+    between two nodes.
+    """
+    OPTICAL_TO_OPTICAL = 0
+    MECHANICAL_TO_MECHANICAL = 1
+    ELECTRICAL_TO_ELECTRICAL = 2
+    OPTICAL_TO_MECHANICAL = 3
+    OPTICAL_TO_ELECTRICAL = 4
+    # TODO: others...
+
+class InteractionType(enum.Enum):
+    """An enum describing the type of interaction
     between two nodes.
     """
     REFLECTION = 0
@@ -169,6 +180,7 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__coupling_types = {}
+        self.__interaction_types = {}
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
@@ -244,8 +256,16 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
+    # TODO: probably just better to have coupling_type and interaction_type
+    # return None if no coupling exists rather than throw an exception
     def coupling_type(self, from_node, to_node):
-        """Obtains the type of coupling (see :class:`.CouplingType`)
+        try:
+            return self.__coupling_types[(from_node, to_node)]
+        except KeyError:
+            raise NodeException(f"No coupling exists between {from_node} and {to_node}")
+
+    def interaction_type(self, from_node, to_node):
+        """Obtains the type of interaction (see :class:`.InteractionType`)
         between the two specified nodes at this component.
 
         Parameters
@@ -258,11 +278,11 @@ class Connector(ModelElement):
 
         Returns
         -------
-        coupling_t : :class:`.CouplingType`
-            The type of coupling between the specified nodes.
+        coupling_t : :class:`.InteractionType`
+            The type of interaction between the specified nodes.
         """
         try:
-            return self.__coupling_types[(from_node, to_node)]
+            return self.__interaction_types[(from_node, to_node)]
         except KeyError:
             raise NodeException(f"No coupling exists between {from_node} and {to_node}")
 
@@ -285,7 +305,7 @@ class Connector(ModelElement):
         return tuple(nodes)
 
 
-    def _register_node_coupling(self, from_node, to_node, coupling_type=None):
+    def _register_node_coupling(self, from_node, to_node, coupling_type=None, interaction_type=None):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -340,6 +360,8 @@ class Connector(ModelElement):
 
         if coupling_type is not None:
             self.__coupling_types[(from_node, to_node)] = coupling_type
+        if interaction_type is not None:
+            self.__interaction_types[(from_node, to_node)] = interaction_type
 
 
     def _ABCD_prechecks(self, from_node, to_node):

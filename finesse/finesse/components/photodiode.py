@@ -1,9 +1,9 @@
-from .general import Connector, CouplingType, NodeDirection, NodeType, Surface
+from .general import Connector, InteractionType, NodeDirection, NodeType, Surface
 import numpy as np
 
 class Photodiode(Connector):
     def __init__(self, name, qeff=1):
- 
+
         super().__init__(name)
 
         self.qeff = qeff
@@ -22,9 +22,9 @@ class Photodiode(Connector):
     def _on_build(self, sim):
         # Probably need to do some bullseye, QPD calculations/setup here
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        
+
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
             for freq in sim.frequencies.values():
                 sim[(self, 'p1.i->p2.o', freq, None)][:] = np.sqrt(self.qeff) * self.__I
-            
+

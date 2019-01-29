@@ -16,13 +16,13 @@ from collections import OrderedDict
 from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
 from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity
 from .components.node import QSetMode, NodeType, OpticalNode
+from .components.general import CouplingType
 from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .gaussian import BeamParam
 from .utilities import check_name, apply_ABCD, pairwise
-
 
 @canFreeze
 class Frequency(object):
@@ -130,7 +130,7 @@ class Model(object):
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__lambda0 = 1064e-9
-        
+
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting
@@ -192,7 +192,7 @@ class Model(object):
         :getter: Returns wavelength in meters
         """
         return self.__lambda0
-        
+
     @property
     def homs(self):
         """A list of higher-order modes (HOMs) included in the model.
@@ -377,7 +377,9 @@ class Model(object):
         elif isinstance(obj, Space):
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-                self.__add_connection_to_graph(_, From, To, obj)
+                try: coupling_type = obj.coupling_type(From, To)
+                except NodeException: coupling_type = None
+                self.__add_connection_to_graph(_, From, To, obj, coupling_type)
 
             obj._set_model(self)
             self.__spaces._unfreeze()
@@ -435,7 +437,9 @@ class Model(object):
 
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-                self.__add_connection_to_graph(_, From, To, obj)
+                try: coupling_type = obj.coupling_type(From, To)
+                except NodeException: coupling_type = None
+                self.__add_connection_to_graph(_, From, To, obj, coupling_type)
 
             self.__components[obj] = len(self.__components)
 
@@ -474,7 +478,7 @@ class Model(object):
             raise Exception("Node {} already added".format(node))
 
 
-    def __add_connection_to_graph(self, name, From, To, owner):
+    def __add_connection_to_graph(self, name, From, To, owner, coupling_type=None):
         if self.is_built:
             raise Exception("Matrix has been built")
 
@@ -482,7 +486,7 @@ class Model(object):
             if not self.network.has_node(_):
                 raise Exception("Node {} hasn't been added".format(_))
 
-        self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
+        self.network.add_edge(From, To, name=name, coupling_type=coupling_type, owner=weakref.ref(owner), length=1)
 
 
     # TODO: add overloaded + operator to perform a merge between two model instances
@@ -567,7 +571,7 @@ class Model(object):
             for name, (freq, order) in freqs.items():
                 if order != 0: # zeroth order frequency generator, so a frequency source
                     continue
-                
+
                 sources.append((freq,))
                 sources_hash.append(hash(sources[-1]))
                 source_comp.append((comp,name))
@@ -578,21 +582,21 @@ class Model(object):
         # object to use
         _, idx, inv = np.unique(sources, return_index=True, return_inverse=True)
         src_freqs = []
-        
+
         # make the frequency objects
         for n, i in enumerate(idx):
             freq, = sources[i]
             f = Frequency('frequency_%i'%n, f=freq, order=0, index=n)
             src_freqs.append(f)
             self.__frequencies[f.name] = f
-            
+
         for n, (i, (comp, name)) in enumerate(zip(inv, source_comp)):
             # if the index is the same then the request for this frequency
             # was granted, if not then it wasn't unique and another reference
             # will be provided
-            granted = (n == i) 
+            granted = (n == i)
             comp._on_response(name, granted, weakref.ref(src_freqs[i]))
-        
+
         # ddb. sort this out later
         # for comp in self.__components:
         #     if isinstance(comp, FrequencyGenerator):
@@ -979,14 +983,24 @@ class Model(object):
             self.__node_exists_check(to_node)
         except NodeException: raise
 
+        # TODO: rather than creating copies everytime this is called, should
+        # make a field of this which can be updated every time new nodes and
+        # edges are added to the main graph - more memory usage but that probably
+        # won't be much of a problem
+
+        # create copy of graph with just optical nodes and optical-optical couplings
+        tmp = nx.DiGraph()
+        tmp.add_nodes_from([n for n in self.network.nodes if n.type == NodeType.OPTICAL])
+        tmp.add_edges_from([e for e in self.network.edges
+                            if (self.network[e[0]][e[1]]["coupling_type"]
+                                == CouplingType.OPTICAL_TO_OPTICAL)])
+
         if via_node is None:
-            try:
-                path_between = nx.shortest_path(self.__network, from_node, to_node)
+            try: path_between = nx.shortest_path(tmp, from_node, to_node)
             except nx.exception.NetworkXNoPath: raise
             return [
                 (node, node.component)
                 for node in path_between
-                if node.type == NodeType.OPTICAL
             ]
 
         if not hasattr(via_node, '__getitem__'): via_node = [via_node]
@@ -994,32 +1008,30 @@ class Model(object):
         try:
             paths = [
                 nx.shortest_path(
-                    self.__network, from_node, via_node[0]
+                    tmp, from_node, via_node[0]
                 )
             ]
             # find intermediate paths
             for i, node in enumerate(via_node[:-1]):
                 paths.append(
                     nx.shortest_path(
-                        self.__network, node, via_node[i+1]
+                        tmp, node, via_node[i+1]
                     )
                 )
             paths.append(
                 nx.shortest_path(
-                    self.__network, via_node[-1], to_node
+                    tmp, via_node[-1], to_node
                 )
             )
         except nx.exception.NetworkXNoPath: raise
 
         path_between = [
             (node, node.component) for node in paths[0]
-            if node.type == NodeType.OPTICAL
         ]
 
         for path in paths[1:]:
             path_between += [
                 (node, node.component) for node in path
-                if node.type == NodeType.OPTICAL
             ][1:] # don't want to repeat via node
         return path_between
 

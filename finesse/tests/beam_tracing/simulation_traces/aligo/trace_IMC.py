@@ -64,7 +64,7 @@ kp = KatParser()
 kp.parse(IMC_MODEL)
 model = kp.build()
 model.beam_trace()
-print(model.cavIMC.full_path)
+
 print("Finesse 3 trace results:")
 print("------------------------")
 for node in model.optical_nodes:
