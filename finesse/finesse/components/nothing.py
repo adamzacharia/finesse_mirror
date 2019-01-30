@@ -44,10 +44,8 @@ class Nothing(Connector):
         self.n2._add_node("o", NodeDirection.OUTPUT)
         # Optic to optic couplings
         self._register_node_coupling(self.n1.i, self.n2.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.TRANSMISSION)
         self._register_node_coupling(self.n2.i, self.n1.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.TRANSMISSION)
 
     def _fill_matrix(self, M):

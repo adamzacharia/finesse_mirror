@@ -4,7 +4,7 @@ Optical components performing modulation of beams.
 
 import numpy as np
 from scipy.special import j0, jn
-from .general import InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
+from .general import CouplingType, InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
 
 class Modulator(Connector, FrequencyGenerator):
     """
@@ -59,8 +59,10 @@ class Modulator(Connector, FrequencyGenerator):
         self.n2._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o, InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o, InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
     def _couples_frequency(self, connection, f_in, f_out):
         df = f_in.f - f_out.f

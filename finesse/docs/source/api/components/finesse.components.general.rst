@@ -10,7 +10,16 @@
 Enums
 =====
 
+.. autoclass:: CouplingType
 .. autoclass:: InteractionType
+
+Functions
+=========
+
+.. autosummary::
+    :toctree: generated/
+
+    determine_coupling_type
 
 Classes
 =======
@@ -46,11 +55,12 @@ Classes
 
     Connector.__init__
 
-.. rubric:: Node coupling information
+.. rubric:: Node coupling and interaction information
 
 .. autosummary::
     :toctree: generated/
 
+    Connector.coupling_type
     Connector.interaction_type
 
 .. rubric:: Beam parameter tracing

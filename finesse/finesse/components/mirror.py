@@ -45,16 +45,12 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(self.n1.i, self.n1.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.REFLECTION)
         self._register_node_coupling(self.n2.i, self.n2.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.REFLECTION)
         self._register_node_coupling(self.n1.i, self.n2.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.TRANSMISSION)
         self._register_node_coupling(self.n2.i, self.n1.o,
-                                     coupling_type=CouplingType.OPTICAL_TO_OPTICAL,
                                      interaction_type=InteractionType.TRANSMISSION)
 
         # Mirror motion couplings

@@ -158,6 +158,19 @@ class Model(object):
         """
         return self.__network
 
+    @property
+    def optical_network(self):
+        """A copy of the directed graph object stored by :attr:`.Model.network`
+        but only containing nodes of type :class:`.OpticalNode` and only with
+        edges that have couplings to optical nodes.
+
+        :getter: Returns the optical-only directed graph (read-only).
+        """
+        return nx.DiGraph(
+            [e for e in self.network.edges
+             if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+        )
+
     def __nodes_of(self, node_type):
         return [node for node in self.__network.nodes if node.type == node_type]
 
@@ -377,8 +390,7 @@ class Model(object):
         elif isinstance(obj, Space):
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-                try: coupling_type = obj.coupling_type(From, To)
-                except NodeException: coupling_type = None
+                coupling_type = obj.coupling_type(From, To)
                 self.__add_connection_to_graph(_, From, To, obj, coupling_type)
 
             obj._set_model(self)
@@ -437,8 +449,7 @@ class Model(object):
 
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
-                try: coupling_type = obj.coupling_type(From, To)
-                except NodeException: coupling_type = None
+                coupling_type = obj.coupling_type(From, To)
                 self.__add_connection_to_graph(_, From, To, obj, coupling_type)
 
             self.__components[obj] = len(self.__components)
@@ -478,7 +489,7 @@ class Model(object):
             raise Exception("Node {} already added".format(node))
 
 
-    def __add_connection_to_graph(self, name, From, To, owner, coupling_type=None):
+    def __add_connection_to_graph(self, name, From, To, owner, coupling_type):
         if self.is_built:
             raise Exception("Matrix has been built")
 
@@ -983,20 +994,11 @@ class Model(object):
             self.__node_exists_check(to_node)
         except NodeException: raise
 
-        # TODO: rather than creating copies everytime this is called, should
-        # make a field of this which can be updated every time new nodes and
-        # edges are added to the main graph - more memory usage but that probably
-        # won't be much of a problem
-
         # create copy of graph with just optical nodes and optical-optical couplings
-        tmp = nx.DiGraph()
-        tmp.add_nodes_from([n for n in self.network.nodes if n.type == NodeType.OPTICAL])
-        tmp.add_edges_from([e for e in self.network.edges
-                            if (self.network[e[0]][e[1]]["coupling_type"]
-                                == CouplingType.OPTICAL_TO_OPTICAL)])
+        opt_network = self.optical_network
 
         if via_node is None:
-            try: path_between = nx.shortest_path(tmp, from_node, to_node)
+            try: path_between = nx.shortest_path(opt_network, from_node, to_node)
             except nx.exception.NetworkXNoPath: raise
             return [
                 (node, node.component)
@@ -1008,19 +1010,19 @@ class Model(object):
         try:
             paths = [
                 nx.shortest_path(
-                    tmp, from_node, via_node[0]
+                    opt_network, from_node, via_node[0]
                 )
             ]
             # find intermediate paths
             for i, node in enumerate(via_node[:-1]):
                 paths.append(
                     nx.shortest_path(
-                        tmp, node, via_node[i+1]
+                        opt_network, node, via_node[i+1]
                     )
                 )
             paths.append(
                 nx.shortest_path(
-                    tmp, via_node[-1], to_node
+                    opt_network, via_node[-1], to_node
                 )
             )
         except nx.exception.NetworkXNoPath: raise

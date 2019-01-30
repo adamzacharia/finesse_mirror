@@ -23,11 +23,44 @@ class CouplingType(enum.Enum):
     between two nodes.
     """
     OPTICAL_TO_OPTICAL = 0
-    MECHANICAL_TO_MECHANICAL = 1
-    ELECTRICAL_TO_ELECTRICAL = 2
-    OPTICAL_TO_MECHANICAL = 3
-    OPTICAL_TO_ELECTRICAL = 4
-    # TODO: others...
+    OPTICAL_TO_ELECTRICAL = 1
+    OPTICAL_TO_MECHANICAL = 2
+    ELECTRICAL_TO_ELECTRICAL = 3
+    ELECTRICAL_TO_OPTICAL = 4
+    ELETRICAL_TO_MECHANICAL = 5
+    MECHANICAL_TO_MECHANICAL = 6
+    MECHANICAL_TO_OPTICAL = 7
+    MECHANICAL_TO_ELECTRICAL = 8
+
+def determine_coupling_type(from_node, to_node):
+    """Retrieves the type of coupling (see :class:`.CouplingType`)
+    between two nodes.
+
+    Parameters
+    ----------
+    from_node : :class:`.Node`
+        Node which couples into `to_node`.
+
+    to_node : :class:`.Node`
+        Node which has a coupling from `from_node`.
+
+    Returns
+    -------
+    coupling_t : :class:`.CouplingType`
+        The type of coupling between the two given nodes.
+    """
+    convert = {
+        (NodeType.OPTICAL, NodeType.OPTICAL) : CouplingType.OPTICAL_TO_OPTICAL,
+        (NodeType.OPTICAL, NodeType.ELECTRICAL) : CouplingType.OPTICAL_TO_ELECTRICAL,
+        (NodeType.OPTICAL, NodeType.MECHANICAL) : CouplingType.OPTICAL_TO_MECHANICAL,
+        (NodeType.ELECTRICAL, NodeType.ELECTRICAL) : CouplingType.ELECTRICAL_TO_ELECTRICAL,
+        (NodeType.ELECTRICAL, NodeType.OPTICAL) : CouplingType.ELECTRICAL_TO_OPTICAL,
+        (NodeType.ELECTRICAL, NodeType.MECHANICAL) : CouplingType.ELETRICAL_TO_MECHANICAL,
+        (NodeType.MECHANICAL, NodeType.MECHANICAL) : CouplingType.MECHANICAL_TO_MECHANICAL,
+        (NodeType.MECHANICAL, NodeType.OPTICAL) : CouplingType.MECHANICAL_TO_OPTICAL,
+        (NodeType.MECHANICAL, NodeType.ELECTRICAL) : CouplingType.MECHANICAL_TO_ELECTRICAL
+    }
+    return convert[(from_node.type, to_node.type)]
 
 class InteractionType(enum.Enum):
     """An enum describing the type of interaction
@@ -256,13 +289,27 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
-    # TODO: probably just better to have coupling_type and interaction_type
-    # return None if no coupling exists rather than throw an exception
     def coupling_type(self, from_node, to_node):
+        """Obtains the type of coupling (see :class:`.CouplingType`)
+        between the two specified nodes at this component.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node which has a forwards coupling to `to_node`.
+
+        to_node : :class:`.Node`
+            Node which has a backwards coupling from `from_node`.
+
+        Returns
+        -------
+        coupling_t : :class:`.CouplingType`
+            The type of coupling between the specified nodes.
+        """
         try:
             return self.__coupling_types[(from_node, to_node)]
         except KeyError:
-            raise NodeException(f"No coupling exists between {from_node} and {to_node}")
+            return None
 
     def interaction_type(self, from_node, to_node):
         """Obtains the type of interaction (see :class:`.InteractionType`)
@@ -278,13 +325,13 @@ class Connector(ModelElement):
 
         Returns
         -------
-        coupling_t : :class:`.InteractionType`
+        interaction_t : :class:`.InteractionType`
             The type of interaction between the specified nodes.
         """
         try:
             return self.__interaction_types[(from_node, to_node)]
         except KeyError:
-            raise NodeException(f"No coupling exists between {from_node} and {to_node}")
+            return None
 
     @property
     def nodes(self):
@@ -305,7 +352,7 @@ class Connector(ModelElement):
         return tuple(nodes)
 
 
-    def _register_node_coupling(self, from_node, to_node, coupling_type=None, interaction_type=None):
+    def _register_node_coupling(self, from_node, to_node, interaction_type=None):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -329,8 +376,12 @@ class Connector(ModelElement):
         ----------
         from_node : :class:`.Node`
             The input node
+
         to_node : :class:`.Node`
             The output node
+
+        interaction_type : :class:`.InteractionType`, optional
+            The type of interaction between the nodes if applicable.
         """
         from finesse.components import Space
 
@@ -358,11 +409,10 @@ class Connector(ModelElement):
 
         self.__connections[name] = (from_node, to_node)
 
-        if coupling_type is not None:
-            self.__coupling_types[(from_node, to_node)] = coupling_type
+        self.__coupling_types[(from_node, to_node)] = determine_coupling_type(from_node, to_node)
+
         if interaction_type is not None:
             self.__interaction_types[(from_node, to_node)] = interaction_type
-
 
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`

@@ -63,13 +63,14 @@ cav cavIMC MC1 nMC1trans MC1 nMC1fromMC3
 kp = KatParser()
 kp.parse(IMC_MODEL)
 model = kp.build()
+
 model.beam_trace()
 
 print("Finesse 3 trace results:")
 print("------------------------")
+
 for node in model.optical_nodes:
     print("{}.qx = {}".format(node, node.qx))
-
 
 base = finesse.kat()
 base.verbose = False
@@ -80,6 +81,7 @@ noxaxis
 yaxis re:im
 """)
 out = base.run()
+
 print("\nFinesse 2 trace results:")
 print("--------------------------")
 for probe in base.detectors.keys():
