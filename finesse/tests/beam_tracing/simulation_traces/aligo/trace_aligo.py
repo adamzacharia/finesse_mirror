@@ -1,5 +1,5 @@
 from finesse.parse import KatParser
-import pykat.ifo.aligo as aligo
+import pykat
 from pykat.tools.detecting import all_bp_detectors
 
 k = KatParser()
@@ -15,7 +15,7 @@ print("------------------------")
 for node in ifo.optical_nodes:
     print("{}.qx = {}".format(node, node.qx))
 
-base = aligo.make_kat("design")
+base = pykat.finesse.kat("../../../aligo/design.kat")
 base.parse(all_bp_detectors(base))
 base.parse("""
 noxaxis

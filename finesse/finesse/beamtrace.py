@@ -226,11 +226,11 @@ class Tracer(object):
         print(f"\tcurrent state of trace_out.data = ")
         for n, bp in trace_out.data.items():
             print(f"\t\t{n}.q = ({bp[0].q}, {bp[1].q})")
+        opt_network = self.__model.optical_network
         # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
         # which we otherwise cannot directly propagate to
-        successors = [(n, False) for n in self.__model.network.successors(current)
-                      if isinstance(n, OpticalNode)]
+        successors = [(n, False) for n in opt_network.successors(current)]
         for node in successors:
             if node[0] in traced: # stop repetitions
                 successors.remove(node)
@@ -238,15 +238,15 @@ class Tracer(object):
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
-        # if we're at a beam splitter then we want to propagate the beam along all
-        # branches, so grab the branch we cannot directly propagate to from here
-        # and add it to the successors list for future tracing
+        # if current node is at a beam splitter then the beam needs to be propagated
+        # along all branches - grab the branch that the beam cannot physically reach
+        # from the current node and add it to successors for future tracing
         if (isinstance(current.component, Beamsplitter) and current.is_input
                 and current.component not in branched_beamsplitters):
             output_nodes = [n for n in current.component.optical_nodes
                             if not n.is_input and n != current.opposite]
             branch_nodes = list(set(output_nodes).difference([s[0] for s in successors]))
-            for node in branch_nodes:
+            for node in branch_nodes: # erase already traced nodes from branch_nodes
                 if node in traced:
                     branch_nodes.remove(node)
             if branch_nodes:
@@ -254,10 +254,11 @@ class Tracer(object):
                 branched_beamsplitters.add(current.component)
         print(f"\tsuccessors = {successors}")
         for nxt in successors:
-            for n in [m for m in self.__model.network.successors(nxt[0])
-                      if isinstance(m, OpticalNode)]:
+            for n in opt_network.successors(nxt[0]):
+                # nxt is connected to a user set node which will take precedence
+                # => stop this trace branch and restart from the user set node
                 if (n in trace_out.data and trace_out.data[n][2] == QSetMode.USER
-                        and n.opposite not in self.__model.network.predecessors(current)):
+                        and n.opposite not in opt_network.predecessors(current)):
                     successors.clear()
                     self.__run_simtrace(
                         n.opposite,
@@ -269,30 +270,26 @@ class Tracer(object):
                         traced_cavs=traced_cavs,
                         set_symmetric=set_symmetric)
                     return
-            # if we're doing a trace from a user defined q node and
-            # we've hit a cavity, stop tracing and let the cavity
-            # trace its own nodes from its eigenmode later on
+            # doing a trace from a user defined q node and a cavity has been encountered
+            # => stop this trace branch and let the cavity trace its own nodes
             if from_user:
                 for cav in self.__model.cavities:
                     if any(nxt[0] == n[0] for n in cav.full_path):
                         return
-            # otherwise, if we're doing a trace initially from some
-            # cavity eigenmode then let's trace through all the nodes
-            # in this cavity and propagate outside until we hit the
-            # node of another cavity - then we stop tracing again and
-            # let that cavity trace its own nodes later on
+            # doing a trace from a cavity and a different cavity has been encountered
+            # => stop this trace branch and let that cavity trace its own nodes
             elif from_cav is not None:
                 for cav in self.__model.cavities:
                     if (cav != from_cav and cav not in traced_cavs
                             and any(nxt[0] == n[0] for n in cav.full_path)):
                         traced_cavs.add(cav)
                         return
-            # nxt is a branch node so trace back from the beamsplitter port
+            # next node is a branch node so trace back from the beamsplitter port
             if nxt[1]:
                 # branch node has now been traced from a different path so need to retrace
                 if nxt[0] in traced: continue
                 # reset current to one of the previously traced nodes
-                pre = [n for n in list(self.__model.network.predecessors(nxt[0])) if isinstance(n, OpticalNode)]
+                pre = [n for n in list(opt_network.predecessors(nxt[0]))]
                 current = pre[0]
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
@@ -314,7 +311,8 @@ class Tracer(object):
                 traced, branched_beamsplitters,
                 from_user, from_cav,
                 traced_cavs,
-                set_symmetric)
+                set_symmetric
+            )
 
     def __simtrace_step(self, path, data, from_user, set_symmetric):
         """Runs a beam trace required for HOM simulations, this method
