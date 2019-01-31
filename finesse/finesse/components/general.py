@@ -383,7 +383,7 @@ class Connector(ModelElement):
         interaction_type : :class:`.InteractionType`, optional
             The type of interaction between the nodes if applicable.
         """
-        from finesse.components import Space
+        from finesse.components import Space, Wire
 
         name = "{}->{}".format(from_node.full_name, to_node.full_name)
 
@@ -396,7 +396,7 @@ class Connector(ModelElement):
         # TODO: decide whether we actually need this - shouldn't be possible
         #       to connect non-existing ports without python complaining about
         #       an undefined parameter first anyway
-        if isinstance(self, Space):
+        if isinstance(self, Space) or isinstance(self, Wire):
             if from_node.port not in from_node.port.component.ports:
                 raise Exception()
             if to_node.port not in to_node.port.component.ports:

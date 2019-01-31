@@ -92,7 +92,7 @@ class KatParser():
                 "beam_splitters": components.Beamsplitter,
                 # "directional_beam_splitters": None,
                 "modulators": components.Modulator,
-                "lenses": components.Lens
+                "lenses": components.Lens,
                 }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -189,6 +189,17 @@ class KatParser():
                     raise ValueError("Cannot have more than one signal frequency.")
                 model.add_fsig(fsig["name"], getattr(model, fsig["component"]), fsig["phase"],
                                fsig["mod_type"], fsig["amp"])
+                signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
+                model.add(signal)
+                comp = getattr(model, fsig["component"])
+                if fsig["mod_type"] == "amp":
+                    node = comp.amp
+                elif fsig["mod_type"] == "phase":
+                    node = comp.phase
+                elif fsig["mod_type"] == "freq":
+                    node = comp.freq
+                model.connect(signal.n1, node)
+
         return model
 
 

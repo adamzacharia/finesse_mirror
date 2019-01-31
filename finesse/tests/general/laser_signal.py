@@ -12,6 +12,8 @@ katfile = """
     m m1 1 0 0 n2 n3
     s s2 0 n3 n4
     l l2 2 0 n4
+
+    fsig sig l1 freq 1 0 1
 """
 
 k = KatParser()
@@ -25,28 +27,37 @@ carrier, signal = ifo.build()
 
 with carrier, signal:
     # Solve the carrier fields
-    #carrier.M().print_rhs()
+    # carrier.M().print_rhs()
     carrier.run()
-    #carrier.M().print_rhs()
-    
-    signal.M().set_rhs(signal.field(ifo.l1.mod.amp), 0.5)
-    #signal.M().print_rhs()
+    # carrier.M().print_rhs()
+
+    # signal.M().set_rhs(signal.field(ifo.l1.freq.i), 1)
+    signal.M().print_rhs()
     # Then solve the audio sidebands
-    signal.run(carrier, fill_rhs=False, zero_rhs=False) # use a manual RHS vector
-    #signal.M().print_rhs()
-    #signal.print_matrix()
+    # use a manual RHS vector
+    signal.run(carrier)
+    # signal.M().print_rhs()
+    signal.print_matrix()
 
 print("Carrier:")
-print(carrier.out/np.sqrt(2))
+print(carrier.out / np.sqrt(2))
 
 print("\nSignal:")
-print(signal.out/np.sqrt(2))
+print(signal.out / np.sqrt(2))
+print(signal.out[signal.field(ifo.l1.n1.i)] / np.sqrt(2))
+print(signal.out[signal.field(ifo.l1.n1.o)] / np.sqrt(2))
+print(signal.out[signal.field(ifo.l2.n1.i)] / np.sqrt(2))
+print(signal.out[signal.field(ifo.l2.n1.o)] / np.sqrt(2))
+
+for comp in ifo.components:
+    for node in comp.nodes:
+        name = f"{comp.name}.{node.port.name}.{node.name}:"
+        print(f"{name: <16} {signal.out[signal.field(node)]/np.sqrt(2)}")
+
 
 kat = finesse.kat()
 kat.parse(katfile)
 kat.parse("""
-    fsig sig l1 amp 1 0 1
-    
     ad ad1 $fs n1*
     ad ad2 $fs n1
     ad ad3 1 n4*

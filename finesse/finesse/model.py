@@ -14,7 +14,7 @@ from collections import Iterable
 from collections import OrderedDict
 
 from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
-from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity
+from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire
 from .components.node import QSetMode, NodeType, OpticalNode
 from .components.general import CouplingType
 from .detectors import Detector
@@ -387,7 +387,7 @@ class Model(object):
         if obj._model is not None:
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
 
-        elif isinstance(obj, Space):
+        elif isinstance(obj, Space) or isinstance(obj, Wire):
             for _ in obj._registered_connections:
                 From, To = obj._registered_connections[_]
                 coupling_type = obj.coupling_type(From, To)
@@ -792,7 +792,7 @@ class Model(object):
             Second component to connect (target).
 
         name : str
-            Name of newly created :class:`.Space` instance.
+            Name of newly created :class:`.Space` or :class:`.Wire` instance.
 
         L : float
             Length of newly created :class:`.Space` instance.
@@ -836,11 +836,16 @@ class Model(object):
                 raise Exception("Don't know how to handle object of type {}".format(obj.__class__))
 
         assert(ports[0]._model == ports[1]._model)
-        assert(ports[0].type   == ports[1].type)
+        assert(ports[0].type == ports[1].type)
 
-        s = Space(*ports, name=name, L=L, nr=nr)
+        if (ports[0].type == NodeType.OPTICAL):
+            con = Space(*ports, name=name, L=L, nr=nr)
+        elif (ports[0].type == NodeType.ELECTRICAL):
+            con = Wire(*ports, name=name)
+        elif (ports[0].type == NodeType.MECHANICAL):
+            raise Exception("Mechanical connections are not yet handled.")
 
-        self.add(s)
+        self.add(con)
 
 
     def plot_graph(self):

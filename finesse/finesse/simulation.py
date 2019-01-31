@@ -190,8 +190,8 @@ class Simulation(object):
 
     def fill_rhs(self, carrier=None):
         for fn in self.__fill_rhs:
-            print(fn)
             fn(self, carrier)
+
 
     def __enter__(self):
         """
@@ -257,7 +257,7 @@ class Simulation(object):
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
-                
+
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
