@@ -53,6 +53,7 @@ node instances contained within this graph (e.g. :attr:`Model.optical_nodes`).
     Model.electrical_nodes
     Model.mechanical_nodes
     Model.network
+    Model.optical_network
     Model.optical_nodes
 
 .. rubric:: Stored components, detectors and probes

@@ -5,6 +5,8 @@ from finesse.gaussian import BeamParam
 from pykat import finesse
 from pykat.tools.detecting import all_bp_detectors
 
+import tracetestutils as ttu
+
 ifo = Model()
 ifo.add(
     [
@@ -24,13 +26,6 @@ ifo.add(Cavity("cav", ifo.ITM.n2.o, ifo.ITM.n2.i))
 
 ifo.L0.n1.o.q = BeamParam(q=(-2.0 + 1.4j))
 ifo.L1.n1.o.q = BeamParam(q=(-2.1 + 1.3j))
-ifo.beam_trace()
-
-print("Finesse 3 trace results:")
-print("------------------------")
-
-for node in ifo.optical_nodes:
-    print("{}.q = {}".format(node, node.q))
 
 base = finesse.kat()
 base.verbose = False
@@ -63,11 +58,5 @@ trace 8
 noxaxis
 yaxis re:im
 """)
-base.parse(all_bp_detectors(base))
-out = base.run()
 
-print("\nFinesse 2 trace results:")
-print("--------------------------")
-
-for probe in base.detectors.keys():
-    print(probe + " q = {}".format(out[probe]))
+ttu.compare_tracing_results(ifo, base)

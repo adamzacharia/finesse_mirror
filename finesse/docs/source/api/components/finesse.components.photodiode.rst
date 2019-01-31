@@ -1,22 +1,25 @@
-finesse.components.photodiode
-=============================
+.. _components_photodiode
+
+=========================================================
+``finesse.components.photodiode`` -- Photodiode component
+=========================================================
 
 .. automodule:: finesse.components.photodiode
 
-   
-   
-   
+.. currentmodule:: finesse.components.photodiode
 
-   
-   
-   .. rubric:: Classes
+Overview
+========
 
-   .. autosummary::
-   
-      Photodiode
-   
-   
+.. autoclass:: Photodiode
+      :show-inheritance:
 
-   
-   
-   
+Methods
+=======
+
+.. rubric:: Constructing a photodiode
+
+.. autosummary::
+      :toctree: generated/
+
+      Photodiode.__init__

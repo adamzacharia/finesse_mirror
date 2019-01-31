@@ -25,6 +25,8 @@ Classes
     :show-inheritance:
 .. autoclass:: OpticalNode
     :show-inheritance:
+.. autoclass:: ElectricalNode
+    :show-inheritance:
 
 --------
 
@@ -113,3 +115,15 @@ Classes
     :toctree: generated/
 
     OpticalNode.__init__
+
+--------
+
+``ElectricalNode`` Methods
+==========================
+
+.. rubric:: Constructing an electrical node
+
+.. autosummary::
+    :toctree: generated/
+
+    ElectricalNode.__init__

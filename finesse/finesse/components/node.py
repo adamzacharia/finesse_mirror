@@ -170,6 +170,10 @@ class Port(Freezable):
 
     @property
     def nodes(self):
+        """Nodes associated with the port.
+
+        :getter: Returns a tuple of the associated nodes at this port (read-only).
+        """
         return tuple(self.__nodes.values())
 
 
@@ -289,7 +293,7 @@ class MechanicalNode(Node):
             The port that this node belongs to
         """
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
-        
+
 class ElectricalNode(Node):
     """
     An object representation of a specific electrical degree of freedom of a

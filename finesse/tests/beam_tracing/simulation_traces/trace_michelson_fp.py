@@ -5,34 +5,29 @@ from finesse.gaussian import BeamParam
 from pykat import finesse
 from pykat.tools.detecting import all_bp_detectors
 
+import tracetestutils as ttu
+
 ifo = Model()
 ifo.add(
     [
-        Laser('lsr'),
-        Beamsplitter('bsp'),
-        Mirror('itmx', Rc=-2.5),
-        Mirror('etmx', Rc=2.5),
-        Mirror('itmy', Rc=-2.4),
-        Mirror('etmy', Rc=2.5)
+        Laser("L0"),
+        Beamsplitter("BS"),
+        Mirror("ITMX", Rc=-2.5),
+        Mirror("ETMX", Rc=2.5),
+        Mirror("ITMY", Rc=-2.4),
+        Mirror("ETMY", Rc=2.5)
     ]
 )
-ifo.connect(ifo.lsr.n1, ifo.bsp.n1, L=0.5)
-ifo.connect(ifo.bsp.n3, ifo.itmx.n1, L=1.0)
-ifo.connect(ifo.itmx.n2, ifo.etmx.n1, L=2.0)
-ifo.connect(ifo.bsp.n2, ifo.itmy.n1, L=1.0)
-ifo.connect(ifo.itmy.n2, ifo.etmy.n1, L=2.0)
+ifo.connect(ifo.L0.n1, ifo.BS.n1, L=0.5)
+ifo.connect(ifo.BS.n3, ifo.ITMX.n1, L=1.0)
+ifo.connect(ifo.ITMX.n2, ifo.ETMX.n1, L=2.0)
+ifo.connect(ifo.BS.n2, ifo.ITMY.n1, L=1.0)
+ifo.connect(ifo.ITMY.n2, ifo.ETMY.n1, L=2.0)
 
-ifo.add(Cavity("cavXARM", ifo.itmx.n2.o, ifo.itmx.n2.i))
-ifo.add(Cavity("cavYARM", ifo.itmy.n2.o, ifo.itmy.n2.i))
+ifo.add(Cavity("cavXARM", ifo.ITMX.n2.o, ifo.ITMX.n2.i))
+ifo.add(Cavity("cavYARM", ifo.ITMY.n2.o, ifo.ITMY.n2.i))
 
-ifo.lsr.n1.o.q = BeamParam(q=(-1.2 + 1.4j))
-ifo.beam_trace()
-
-print("Finesse 3 trace results:")
-print("------------------------")
-
-for node in ifo.optical_nodes:
-    print("{}.q = {}".format(node, node.q))
+ifo.L0.n1.o.q = BeamParam(q=(-1.2 + 1.4j))
 
 base = finesse.kat()
 base.verbose = False
@@ -71,11 +66,5 @@ trace 8
 noxaxis
 yaxis re:im
 """)
-base.parse(all_bp_detectors(base))
-out = base.run()
 
-print("\nFinesse 2 trace results:")
-print("--------------------------")
-
-for probe in base.detectors.keys():
-    print(probe + " q = {}".format(out[probe]))
+ttu.compare_tracing_results(ifo, base)

@@ -1304,7 +1304,6 @@ class Model(object):
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
                 raise RuntimeError("Cavity {} is unstable, unable to continue "
                                    "with tracing".format(cav))
-            print(f"Setting eigenmode of {cav.name} at {cav.source}")
             trace_out.data[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
             if set_symmetric:
                 trace_out.data[cav.source.opposite] = (
