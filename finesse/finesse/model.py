@@ -125,7 +125,6 @@ class Model(object):
         self.__homs = []
         self.__spaces = Freezable()
         self.__fsig = None
-        self.__fsigs = OrderedDict()
         self.__tracer = Tracer(self)
         self.__gauss_commands = {}
         self.__last_trace = None
@@ -288,15 +287,8 @@ class Model(object):
         return self.__fsig
 
     @fsig.setter
-    def fsig(self, value): self.__fsig = value
-
-    @property
-    def fsigs(self):
-        """Signals applied to the model.
-
-        :getter: Returns a dictionary of signals.
-        """
-        return self.__fsigs
+    def fsig(self, value):
+        self.__fsig = value
 
     @property
     def last_trace(self):
@@ -340,23 +332,6 @@ class Model(object):
         #         del (self.__cavities[obj])
         #     else:
         #         raise Exception("Element with name {} not in this model".format(obj.name))
-
-    def add_fsig(self, name, component, phase, mod_type=None, amp=1):
-        """Adds an fsig to the model.
-
-        Parameters
-        ----------
-        name : The name to give this fsig.
-
-        component : The component to insert a signal at.
-
-        phase : The signal phase, in degrees.
-
-        mod_type : The type of modulation.
-
-        amp : The amplitude of the signal.
-        """
-        self.__fsigs[component] = (name, phase, mod_type, amp)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
