@@ -23,6 +23,7 @@ class TestSimpleTraces(unittest.TestCase):
         f3_model = kp.build()
         f3_model.L0.n1.o.q = BeamParam(q=(-0.5+1j))
         f2_model = finesse.kat(kat_code=MODEL)
+        f2_model.verbose = False
         f2_model.parse("gauss* g1 L0 nL0 -0.5 1")
         print("RUNNING TEST CASE: test_laser_mirror")
         self.assertTrue(ttu.compare_tracing_results(f3_model, f2_model))
@@ -49,6 +50,7 @@ class TestSimpleTraces(unittest.TestCase):
         f3_model = kp.build()
         f3_model.L0.n1.o.q = BeamParam(q=(-0.7+0.8j))
         f2_model = finesse.kat(kat_code=MODEL)
+        f2_model.verbose = False
         f2_model.parse("gauss* g1 L0 nL0 -0.7 0.8")
         print("RUNNING TEST CASE: test_fabry_perot")
         self.assertTrue(ttu.compare_tracing_results(f3_model, f2_model))
@@ -81,6 +83,7 @@ class TestSimpleTraces(unittest.TestCase):
         f3_model.L0.n1.o.q = BeamParam(q=(-2.0+1.4j))
         f3_model.L1.n1.o.q = BeamParam(q=(-2.1+1.3j))
         f2_model = finesse.kat(kat_code=MODEL)
+        f2_model.verbose = False
         f2_model.parse("""
         gauss* g1 L0 nL0 -2.0 1.4
         gauss* g2 L1 nL1 -2.1 1.3

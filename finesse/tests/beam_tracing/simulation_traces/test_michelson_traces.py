@@ -29,6 +29,7 @@ class TestMichelsonTraces(unittest.TestCase):
         f3_model = kp.build()
         f3_model.L0.n1.o.q = BeamParam(q=(-1.2+1.4j))
         f2_model = finesse.kat(kat_code=MODEL)
+        f2_model.verbose = False
         f2_model.parse("gauss* g1 L0 nL0 -1.2 1.4")
         print("RUNNING TEST CASE: test_michelson")
         self.assertTrue(ttu.compare_tracing_results(f3_model, f2_model))
@@ -67,6 +68,7 @@ class TestMichelsonTraces(unittest.TestCase):
         f3_model = kp.build()
         f3_model.L0.n1.o.q = BeamParam(q=(-1.2+1.4j))
         f2_model = finesse.kat(kat_code=MODEL)
+        f2_model.verbose = False
         f2_model.parse("gauss* g1 L0 nL0 -1.2 1.4")
         print("RUNNING TEST CASE: test_michelson")
         self.assertTrue(ttu.compare_tracing_results(f3_model, f2_model))
