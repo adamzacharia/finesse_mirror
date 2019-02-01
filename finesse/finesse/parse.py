@@ -187,17 +187,15 @@ class KatParser():
                     model.fsig = fsig["f"]
                 elif model.fsig != fsig["f"]:
                     raise ValueError("Cannot have more than one signal frequency.")
-                model.add_fsig(fsig["name"], getattr(model, fsig["component"]), fsig["phase"],
-                               fsig["mod_type"], fsig["amp"])
                 signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
                 model.add(signal)
                 comp = getattr(model, fsig["component"])
                 if fsig["mod_type"] == "amp":
-                    node = comp.amp
+                    node = comp.amp_sig
                 elif fsig["mod_type"] == "phase":
-                    node = comp.phase
+                    node = comp.phase_sig
                 elif fsig["mod_type"] == "freq":
-                    node = comp.freq
+                    node = comp.freq_sig
                 model.connect(signal.n1, node)
 
         return model

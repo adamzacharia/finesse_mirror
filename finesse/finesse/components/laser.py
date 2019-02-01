@@ -40,19 +40,19 @@ class Laser(Connector, FrequencyGenerator):
         self.n1._add_node("o",  NodeDirection.OUTPUT)
 
         # Modulation inputs
-        self._add_port('amp', NodeType.ELECTRICAL)
-        self.amp._add_node("i", NodeDirection.INPUT)
-        self.amp._add_node("o", NodeDirection.OUTPUT)
-        self._add_port('phase', NodeType.ELECTRICAL)
-        self.phase._add_node("i", NodeDirection.INPUT)
-        self.phase._add_node("o", NodeDirection.OUTPUT)
-        self._add_port('freq', NodeType.ELECTRICAL)
-        self.freq._add_node("i", NodeDirection.INPUT)
-        self.freq._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('amp_sig', NodeType.ELECTRICAL)
+        self.amp_sig._add_node("i", NodeDirection.INPUT)
+        self.amp_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('freq_sig', NodeType.ELECTRICAL)
+        self.freq_sig._add_node("i", NodeDirection.INPUT)
+        self.freq_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.amp.i, self.n1.o)
-        self._register_node_coupling(self.phase.i, self.n1.o)
-        self._register_node_coupling(self.freq.i, self.n1.o)
+        self._register_node_coupling(self.amp_sig.i, self.n1.o)
+        self._register_node_coupling(self.phase_sig.i, self.n1.o)
+        self._register_node_coupling(self.freq_sig.i, self.n1.o)
 
         self._register_frequency(self.name + "_carrier", f)
 
@@ -108,24 +108,36 @@ class Laser(Connector, FrequencyGenerator):
         for freq in sim.frequencies.values():
             if freq.carrier != self.__f:
                 continue
-            car = carrier.out[carrier.field(self.n1.o)]
+            car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
+
+            # Common prefactor on modulations
+            # EPSILON0_C converts from volts to watts (TODO: check this)
+            # 0.5 comes from a common factor of m/2
             factor = sim.model._EPSILON0_C * 0.5
-            amp_sig = 0.5  # Energy conserving amplitude modulation uses m/4
+
+            # Energy conserving amplitude modulation uses m/4
+            amp_sig = 0.5
+
+            # TODO: Add explanations for below equations
             phase_sig = np.exp(1j * np.pi / 2)
             freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
             freq_sig /= 4 * np.pi**2 * sim.model.fsig
 
             np.multiply(car * factor * amp_sig,
                         self.__I,
-                        out=sim[(self, "amp.i->n1.o", None, freq)][:])
+                        out=sim[(self, "amp_sig.i->n1.o", None, freq)][:])
 
             np.multiply(car * factor * phase_sig,
                         self.__I,
-                        out=sim[(self, "phase.i->n1.o", None, freq)][:])
+                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
 
             np.multiply(car * factor * freq_sig,
                         self.__I,
-                        out=sim[(self, "freq.i->n1.o", None, freq)][:])
+                        out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
+
+            # TODO: All of the lower sidebands need to be conjugated, but we
+            # can't generate this in the matrix - need to be carrying it
+            # around already
 
     def _fill_rhs(self, sim, carrier):
         if sim.is_audio:
@@ -138,6 +150,6 @@ class Laser(Connector, FrequencyGenerator):
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
-        if frequency_in == frequency_out:
+        if frequency_in == frequency_out or frequency_in is None:
             return True
         return False
