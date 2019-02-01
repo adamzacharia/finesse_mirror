@@ -197,6 +197,16 @@ class Model(object):
         """
         return self.__nodes_of(NodeType.ELECTRICAL)
 
+    # NOTE: using the same naming convention as Finesse 2 for now
+    @property
+    def gauss_commands(self):
+        """A dictionary of optical nodes that have beam parameters set manually - stores
+        the nodes themselves as keys and the corresponding beam parameters as values.
+
+        :getter: Returns the dictionary of user set beam parameter nodes (read-only).
+        """
+        return self.__gauss_commands
+
     @property
     def lambda0(self):
         """The default wavelength to use for the model.
@@ -1151,7 +1161,7 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def set_node_beamparam(self, node, q, direction=None):
+    def set_q_at(self, node, q, direction=None):
         """Updates the beam parameter at a specified `node` in the
         configuration.
 

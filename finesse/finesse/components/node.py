@@ -401,7 +401,7 @@ class OpticalNode(Node):
             except TypeError: raise
         else: # only one q specified
             try:
-                self._model.set_node_beamparam(self, self.__q_set_check(value), direction="both")
+                self._model.set_q_at(self, self.__q_set_check(value), direction="both")
             except TypeError: raise
 
     @property
@@ -434,12 +434,19 @@ class OpticalNode(Node):
                  tangential plane.
         """
         try: return self._model.last_trace[self][0]
-        except KeyError: return None
+        except KeyError:
+            # if beam tracing not run on the model yet then just grab the
+            # qx value from the model's gauss commands dict
+            # NOTE: these two values should always be the same as far as I'm
+            #       aware so it might be safe to just try returning directly
+            #       from _model.gauss_commands
+            try: return self._model.gauss_commands[self][0]
+            except KeyError: return None
 
     @qx.setter
     def qx(self, value):
         try:
-            self._model.set_node_beamparam(self, self.__q_set_check(value), direction='x')
+            self._model.set_q_at(self, self.__q_set_check(value), direction='x')
         except TypeError: raise
 
     @property
@@ -452,12 +459,19 @@ class OpticalNode(Node):
                  sagittal plane.
         """
         try: return self._model.last_trace[self][1]
-        except KeyError: return None
+        except KeyError:
+            # if beam tracing not run on the model yet then just grab the
+            # qy value from the model's gauss commands dict
+            # NOTE: these two values should always be the same as far as I'm
+            #       aware so it might be safe to just try returning directly
+            #       from _model.gauss_commands
+            try: return self._model.gauss_commands[self][0]
+            except KeyError: return None
 
     @qy.setter
     def qy(self, value):
         try:
-            self._model.set_node_beamparam(self, self.__q_set_check(value), direction='y')
+            self._model.set_q_at(self, self.__q_set_check(value), direction='y')
         except TypeError: raise
 
     @property

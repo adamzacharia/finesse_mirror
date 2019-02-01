@@ -78,6 +78,7 @@ content and the frequencies present.
 
     Model.frequencies
     Model.fsig
+    Model.gauss_commands
     Model.homs
     Model.last_trace
     Model.Nhoms
@@ -165,7 +166,7 @@ See also: :mod:`finesse.beamtrace`
     Model.ABCD
     Model.beam_trace
     Model.beam_trace_path
-    Model.set_node_beamparam
+    Model.set_q_at
 
 .. rubric:: Creating sub-models
 
