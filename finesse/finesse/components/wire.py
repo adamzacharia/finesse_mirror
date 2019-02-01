@@ -57,15 +57,14 @@ class Wire(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling(self.n1.i, self.n2.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n2.o)
+        self._register_node_coupling(self.n2.i, self.n1.o)
 
     def _fill_matrix(self, sim, carrier=None):
+        if not sim.is_audio:
+            return
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
         con = list(self._registered_connections)
-        for freq in sim.frequencies.values():
-            sim[(self, con[0], None, None)][:] = I
-            sim[(self, con[1], None, None)][:] = I
+        sim[(self, con[0], None, None)][:] = I
+        sim[(self, con[1], None, None)][:] = I
