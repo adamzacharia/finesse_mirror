@@ -358,7 +358,7 @@ class OpticalNode(Node):
         if isinstance(value, BeamParam):
             return value
         raise TypeError(
-            "The type of qx must be either "
+            "The type of q must be either "
             "finesse.gaussian.BeamParam or complex."
         )
 
@@ -437,9 +437,6 @@ class OpticalNode(Node):
         except KeyError:
             # if beam tracing not run on the model yet then just grab the
             # qx value from the model's gauss commands dict
-            # NOTE: these two values should always be the same as far as I'm
-            #       aware so it might be safe to just try returning directly
-            #       from _model.gauss_commands
             try: return self._model.gauss_commands[self][0]
             except KeyError: return None
 
@@ -462,9 +459,6 @@ class OpticalNode(Node):
         except KeyError:
             # if beam tracing not run on the model yet then just grab the
             # qy value from the model's gauss commands dict
-            # NOTE: these two values should always be the same as far as I'm
-            #       aware so it might be safe to just try returning directly
-            #       from _model.gauss_commands
             try: return self._model.gauss_commands[self][0]
             except KeyError: return None
 

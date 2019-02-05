@@ -10,4 +10,5 @@ point for various functions and components to link to.
 .. toctree::
     :maxdepth: 1
 
-    multiple_frequencies/multiple_frequencies.rst
+    multiple_frequencies/index.rst
+    higher_order_modes/index.rst

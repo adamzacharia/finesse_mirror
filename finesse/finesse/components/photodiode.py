@@ -1,7 +1,6 @@
 """
-TODO: description of photodiode sub-module
+TODO description of photodiode sub-module
 """
-
 
 from .general import Connector, InteractionType, NodeDirection, NodeType, Surface
 import numpy as np
