@@ -109,6 +109,8 @@ class Laser(Connector, FrequencyGenerator):
             if freq.carrier != self.__f:
                 continue
             car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
+            if (freq.order < 0):
+                car = car.conj()
 
             # Common prefactor on modulations
             # EPSILON0_C converts from volts to watts (TODO: check this)
@@ -119,7 +121,7 @@ class Laser(Connector, FrequencyGenerator):
             amp_sig = 0.5
 
             # TODO: Add explanations for below equations
-            phase_sig = np.exp(1j * np.pi / 2)
+            phase_sig = np.exp(1j * freq.order * np.pi / 2)
             freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
             freq_sig /= 4 * np.pi**2 * sim.model.fsig
 
@@ -144,7 +146,7 @@ class Laser(Connector, FrequencyGenerator):
             return
         # Normal laser injection
         Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * \
-            np.exp(1j*self.phase)
+            np.exp(1j*np.deg2rad(self.phase))
 
         for i, hom in enumerate(sim.homs):
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)

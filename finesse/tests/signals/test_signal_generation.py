@@ -8,7 +8,7 @@ from pykat import finesse
 import numpy as np
 
 basekatfile = f"""
-    l l1 1 0 n1
+    l l1 1 0 12 n1
     s s1 0 n1 n2
     m m1 1 0 0 n2 n3
 """
@@ -67,12 +67,12 @@ class SignalGenerationTestCase(unittest.TestCase):
                     res = signal.out[signal.field(node, f.index)] / np.sqrt(2)
                     f3_results.append(res)
         f3_results = np.array(f3_results)
+        f3_results[1::2] = f3_results[1::2].conj()
 
         # Finesse 2
         self.kat.parse(code)
         out = self.kat.run()
         f2_results = out[outputs]
-        print(f2_results)
 
         # Comparison
         np.testing.assert_allclose(f3_results, f2_results)
@@ -80,13 +80,13 @@ class SignalGenerationTestCase(unittest.TestCase):
 
 class LaserTestCase(SignalGenerationTestCase):
     def test_amplitude_signal(self):
-        code = "fsig sig l1 amp 1.3 30 1"
+        code = "fsig sig l1 amp 1.3 40 1"
         self.run_test(code)
 
     def test_phase_signal(self):
-        code = "fsig sig l1 phase 1.3 30 1"
+        code = "fsig sig l1 phase 1.3 40 1"
         self.run_test(code)
 
     def test_frequency_signal(self):
-        code = "fsig sig l1 freq 1.3 30 1"
+        code = "fsig sig l1 freq 1.3 40 1"
         self.run_test(code)
