@@ -16,6 +16,7 @@ import datetime
 import os
 import sys
 sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
+import sphinxcontrib.katex as katex
 
 def reformat_authors(names):
     if len(names) >= 2:
@@ -53,7 +54,7 @@ extensions = [
     'sphinx.ext.intersphinx',
     'sphinx.ext.todo',
     'sphinx.ext.coverage',
-    'sphinx.ext.imgmath',
+    'sphinxcontrib.katex',
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
     'sphinxcontrib.bibtex',
@@ -343,26 +344,16 @@ latex_documents = [
      'Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson', 'manual', True),
 ]
 
-# Setting imgmath image format to svg -----------------------
-imgmath_image_format = 'svg'
-imgmath_use_preview = True # This has no effect yet for svgs
-#imgmath_font_size = 12
-#imgmath_dvipng_args = ['-gamma', '1.5', '-D', '110', '-bg', 'Transparent']
+# -- add KaTeX math macros ----------------------
 
-# -- add LaTeX and imgmath math macros ----------------------
+file = open('math_macros.sty', 'r')
+latex_macros = file.read()
+# Translate LaTeX macros to KaTeX and add to options for HTML builder
+katex_macros = katex.latex_defs_to_katex_macros(latex_macros)
+katex_options = 'macros: {' + katex_macros + '}'
 
-file = open('math_macros.sty','r')
-
-try:
-    imgmath_latex_preamble  # check whether this is already defined
-except NameError:
-    imgmath_latex_preamble = ''
-
-for macro in file:
-    # used when building latex and pdf versions
-    latex_elements['preamble'] += macro + '\n'
-    # used when building html version
-    imgmath_latex_preamble += macro + '\n'
+# Add LaTeX macros for LATEX builder
+latex_elements['preamble'] += latex_macros
 
 # -- Options for manual page output ------------------------------------------
 
