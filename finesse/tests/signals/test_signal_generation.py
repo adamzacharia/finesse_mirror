@@ -11,8 +11,6 @@ basekatfile = f"""
     l l1 1 0 n1
     s s1 0 n1 n2
     m m1 1 0 0 n2 n3
-    s s2 0 n3 n4
-    l l2 2 0 n4
 """
 
 kat2file = """
@@ -28,16 +26,12 @@ kat2file = """
     ad ad5m $mfs n3*
     ad ad6 $fs n3
     ad ad6m $mfs n3
-    ad ad7 $fs n4*
-    ad ad7m $mfs n4*
-    ad ad8 $fs n4
-    ad ad8m $mfs n4
     noxaxis
     yaxis abs:deg
 """
 
-outputs = ["ad1", "ad1m", "ad2", "ad2m", "ad3", "ad3m", "ad4", "ad4m", "ad5",
-           "ad5m", "ad6", "ad6m", "ad7", "ad7m", "ad8", "ad8m"]
+outputs = ["ad1", "ad1m", "ad2", "ad2m", "ad3",
+           "ad3m", "ad4", "ad4m", "ad5", "ad5m", "ad6", "ad6m"]
 
 
 class SignalGenerationTestCase(unittest.TestCase):
@@ -78,6 +72,7 @@ class SignalGenerationTestCase(unittest.TestCase):
         self.kat.parse(code)
         out = self.kat.run()
         f2_results = out[outputs]
+        print(f2_results)
 
         # Comparison
         np.testing.assert_allclose(f3_results, f2_results)
@@ -85,13 +80,13 @@ class SignalGenerationTestCase(unittest.TestCase):
 
 class LaserTestCase(SignalGenerationTestCase):
     def test_amplitude_signal(self):
-        code = "fsig sig l1 amp 1.3 5 1"
+        code = "fsig sig l1 amp 1.3 30 1"
         self.run_test(code)
 
     def test_phase_signal(self):
-        code = "fsig sig l1 phase 1.3 5 1"
+        code = "fsig sig l1 phase 1.3 30 1"
         self.run_test(code)
 
     def test_frequency_signal(self):
-        code = "fsig sig l1 freq 1.3 5 1"
+        code = "fsig sig l1 freq 1.3 30 1"
         self.run_test(code)
