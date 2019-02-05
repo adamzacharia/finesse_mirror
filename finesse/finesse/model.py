@@ -1188,17 +1188,25 @@ class Model(object):
             raise NodeException("Specified node does not exist within the model", node)
 
         if hasattr(q, "__getitem__") and not isinstance(q, complex):
-            self.__gauss_commands[node] = (q[0], q[1])
+            self.__gauss_commands[node] = (q[0], q[1], QSetMode.USER)
         else:
             if direction is None:
                 raise ValueError("direction arg must not be None when setting the beam "
                                  "parameter for a node in a given plane.")
             if direction == "both":
-                self.__gauss_commands[node] = (q, q)
+                self.__gauss_commands[node] = (q, q, QSetMode.USER)
             elif direction == 'x':
-                self.__gauss_commands[node] = (q, None)
+                if node in self.__gauss_commands:
+                    self.__gauss_commands[node][0] = q
+                    self.__gauss_commands[node][2] = QSetMode.USER
+                else:
+                    self.__gauss_commands[node] = (q, None, QSetMode.USER)
             elif direction == 'y':
-                self.__gauss_commands[node] = (None, q)
+                if node in self.__gauss_commands:
+                    self.__gauss_commands[node][1] = q
+                    self.__gauss_commands[node][2] = QSetMode.USER
+                else:
+                    self.__gauss_commands[node] = (None, q, QSetMode.USER)
 
     def ABCD(self, from_node, to_node, via_node=None, direction=None):
         """Computes the ABCD matrix between `from_node` and `to_node`,
@@ -1276,12 +1284,12 @@ class Model(object):
 
         trace_out = TracerOut()
         for node, qtuple in self.__gauss_commands.items():
-            trace_out.data[node] = (qtuple[0], qtuple[1], QSetMode.USER)
+            trace_out.data[node] = (qtuple[0], qtuple[1], qtuple[2])
             if set_symmetric:
                 trace_out.data[node.opposite] = (
                     -qtuple[0].conjugate(),
                     -qtuple[1].conjugate(),
-                    QSetMode.USER
+                    qtuple[2]
                 )
 
         for cav in self.__cavities.keys(): # compute eigenmodes first

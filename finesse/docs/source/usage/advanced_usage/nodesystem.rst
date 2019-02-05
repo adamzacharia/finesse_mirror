@@ -7,12 +7,43 @@ Basic usage of ports and nodes
 ------------------------------
 
 
-Setting beam parameters at optical nodes
-----------------------------------------
+Beam parameters at optical nodes
+--------------------------------
 
 All instances of an :class:`.OpticalNode` in Finesse 3 have associated beam parameters
-which are referenced through the :class:`.Model` object that the nodes belong to. To set
-the beam parameter at a given optical node in the model simply requires accessing the
+which are referenced through the :class:`.Model` object that the nodes belong to.
+
+.. rubric:: Accessing beam parameters
+
+The beam parameters of a model can be accessed in several different ways - either
+directly via an instance of :class:`.Model` or indirectly via the :attr:`.OpticalNode.q`
+attribute. Direct access is performed through a call to :attr:`.Model.last_trace` if
+a beam trace has already been carried out on the model or through :attr:`.Model.gauss_commands`
+for nodes which have been set manually before the beam is traced.
+
+.. note::
+
+    If a beam trace has not been performed yet on a model then :attr:`.Model.last_trace` will
+    return ``None``. After a beam trace has been carried out then the beam parameters set manually
+    can be accessed either via :attr:`.Model.last_trace` or :attr:`.Model.gauss_commands` - the
+    resulting values will be the same.
+
+The return types of :attr:`.Model.last_trace` and :attr:`.Model.gauss_commands` are Python
+dictionaries - with a key type of :class:`.OpticalNode` and a mapped type of a 3-element
+tuple formatted as (qx, qy, :class:`.QSetMode`). Therefore, one can access a specific
+node's beam parameter in the following way::
+
+    # model has had a beam trace performed on it in this case
+    L0_q = model.last_trace[model.L0.n1.o]
+    # then can access the individual parameters via indexing, e.g:
+    L0_qx = L0_q[0]
+
+Note that the last element of the mapped tuple is always ``QSetMode.USER`` in the case
+of :attr:`.Model.gauss_commands`.
+
+.. rubric:: Setting beam parameters
+
+To set the beam parameter at a given optical node in the model simply requires accessing the
 :attr:`.OpticalNode.q` attribute and assigning either a complex number or an instance
 of :class:`.BeamParam` to it. An example is given below where ``L0`` is a :class:`.Laser`
 instance already owned by the model::
