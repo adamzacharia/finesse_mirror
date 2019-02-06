@@ -126,7 +126,7 @@ class Model(object):
         self.__spaces = Freezable()
         self.__fsig = None
         self.__tracer = Tracer(self)
-        self.__gauss_commands = {}
+        self.__gauss_commands = OrderedDict()
         self.__last_trace = None
         self.__lambda0 = 1064e-9
 
@@ -1245,12 +1245,14 @@ class Model(object):
         return ABCD_x, ABCD_y
 
     def beam_trace(self, startnode=None, order=None, set_symmetric=True):
-        """Performs a beam trace setting all the q values
-        for nodes along the traced path.
+        """Performs a beam trace setting/updating entries for all optical
+        nodes in the :attr:`.Model.last_trace` dictionary.
 
-        Computes eigenmodes for all cavities within the model first,
-        then recurses through the whole configuration tracing the beam
-        by applying ABCD matrices at each component.
+        Sets the entries for all node-parameter pairs in :attr:`.Model.gauss_commands`
+        first and computes eigenmodes for all the cavities within the model. Then the
+        beam is propagated from the starting point through the rest of the optical
+        configuration - see :ref:`tracing_manual` for details on the beam tracing
+        algorithm.
 
         Parameters
         ----------
@@ -1271,10 +1273,16 @@ class Model(object):
         ------
         e1 : :class:`.NodeException`
             If there are no nodes in the configuration with
-            a q-value defined.
+            a beam parameter defined.
 
         e2 : RuntimeError
-            If not all nodes have been traced upon completion.
+            If a cavity within the model is unstable or if not
+            all nodes have been traced upon completion.
+
+        Returns
+        -------
+        out : :class:`.TracerOut`
+            An object representing the results of the tracing routine.
         """
         if not len(self.__cavities) and not len(self.__gauss_commands):
             raise NodeException("A beam parameter must be defined at a "
