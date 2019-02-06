@@ -15,9 +15,9 @@ equation can be used to describe the output field:
 
 .. math::
     \begin{array}{lcl}
-    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+m\cos{\left(\Omega\,t\right)}\Bigr)\\
-    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+\frac{m}{2}~\mEx{\mathrm{i}\, \Omega
-   \,t}+\frac{m}{2}~\mEx{-\mathrm{i}\, \Omega\,t}\Bigr).
+    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+m\cos{\left(\omega_m\,t\right)}\Bigr)\\
+    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1+\frac{m}{2}~\mEx{\mathrm{i}\, \omega_m
+   \,t}+\frac{m}{2}~\mEx{-\mathrm{i}\, \omega_m\,t}\Bigr).
     \end{array}
 
 
@@ -27,8 +27,8 @@ In these cases, the following equation is more useful:
 
 .. math::
     \begin{array}{lcl}
-    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\left(1-\frac{m}{2}\Bigl(1-\cos{\left(\Omega
+    E&=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\left(1-\frac{m}{2}\Bigl(1-\cos{\left(\omega_m
    \,t\right)}\Bigr)\right)\\
-    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1-\frac{m}{2}+\frac{m}{4}~\mEx{\mathrm{i}\, \Omega
-   \,t}+\frac{m}{4}~\mEx{-\mathrm{i}\, \Omega\,t}\Bigr).
+    &=&E_0~\mEx{\mathrm{i}\,\omega_0\,t}~\Bigl(1-\frac{m}{2}+\frac{m}{4}~\mEx{\mathrm{i}\, \omega_m
+   \,t}+\frac{m}{4}~\mEx{-\mathrm{i}\, \omega_m\,t}\Bigr).
     \end{array}
