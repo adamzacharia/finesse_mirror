@@ -7,6 +7,8 @@ Basic usage of ports and nodes
 ------------------------------
 
 
+.. _beam_param_node_usage:
+
 Beam parameters at optical nodes
 --------------------------------
 
@@ -31,7 +33,8 @@ for nodes which have been set manually before the beam is traced.
 The return types of :attr:`.Model.last_trace` and :attr:`.Model.gauss_commands` are Python
 dictionaries - with a key type of :class:`.OpticalNode` and a mapped type of a 3-element
 tuple formatted as (qx, qy, :class:`.QSetMode`). Therefore, one can access a specific
-node's beam parameter in the following way::
+node's beam parameter in the following way (where ``L0`` is a :class:`.Laser` instance
+owned by the model)::
 
     # model has had a beam trace performed on it in this case
     L0_q = model.last_trace[model.L0.n1.o]

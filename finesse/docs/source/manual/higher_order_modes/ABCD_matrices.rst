@@ -1,4 +1,5 @@
 .. include:: /defs.hrst
+.. _abcd_manual:
 
 ABCD matrices
 =============

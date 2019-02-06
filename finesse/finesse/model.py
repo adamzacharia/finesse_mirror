@@ -1297,6 +1297,9 @@ class Model(object):
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
                 raise RuntimeError("Cavity {} is unstable, unable to continue "
                                    "with tracing".format(cav))
+            # don't set the node to cavities' eigenmode if this node
+            # is in gauss_commands => use user set param preferentially
+            if cav.source in self.__gauss_commands.keys(): continue
             trace_out.data[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
             if set_symmetric:
                 trace_out.data[cav.source.opposite] = (
