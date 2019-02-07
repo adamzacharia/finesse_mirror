@@ -109,6 +109,9 @@ class Laser(Connector, FrequencyGenerator):
             if freq.carrier != self.__f:
                 continue
             car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
+
+            # As we carry the conjugate of the lower sideband everywhere, we
+            # have to use the conjugate of the carrier
             if (freq.order < 0):
                 car = car.conj()
 
@@ -117,10 +120,9 @@ class Laser(Connector, FrequencyGenerator):
             # 0.5 comes from a common factor of m/2
             factor = sim.model._EPSILON0_C * 0.5
 
-            # Energy conserving amplitude modulation uses m/4
+            # For explanations of the below equations, see in the manual
+            # "Input fields or the 'right hand side' vector".
             amp_sig = 0.5
-
-            # TODO: Add explanations for below equations
             phase_sig = np.exp(1j * freq.order * np.pi / 2)
             freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
             freq_sig /= 4 * np.pi**2 * sim.model.fsig
