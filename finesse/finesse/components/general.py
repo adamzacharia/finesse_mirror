@@ -557,6 +557,7 @@ class Surface(ABC, Connector):
 
         self.phi = phi
         self.Rc = Rc
+        self.mass = np.inf
 
     @property
     def R(self):
@@ -689,3 +690,16 @@ class Surface(ABC, Connector):
     @Rcy.setter
     def Rcy(self, value):
         self._Rcy = value
+
+    @property
+    def mass(self):
+        """Mass of the mirror in kg.
+
+        :getter: Returns the mass of the mirror.
+        :setter: Returns the mass of the mirror.
+        """
+        return self._mass
+
+    @mass.setter
+    def mass(self, value):
+        self._mass = value

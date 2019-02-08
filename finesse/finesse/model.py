@@ -130,6 +130,10 @@ class Model(object):
         self.__last_trace = None
         self.__lambda0 = 1064e-9
 
+        # Arbitrary factor epsilon, for conversion between e.g. mechanical
+        # motion and modulation at a mirror's surface.
+        self.__epsilon = self.__lambda0 / (2 * np.pi)
+
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting
@@ -214,6 +218,19 @@ class Model(object):
         :getter: Returns wavelength in meters
         """
         return self.__lambda0
+
+    @property
+    def epsilon(self):
+        """Scaling factor for mechanical motion to optical modulation.
+
+        :getter: Returns epsilon.
+        :setter: Sets epsilon.
+        """
+        return self.__epsilon
+
+    @epsilon.setter
+    def epsilon(self, value):
+        self.__epsilon = value
 
     @property
     def homs(self):

@@ -3,7 +3,6 @@
 import unittest
 
 from finesse.parse import KatParser
-from finesse.components.node import NodeType
 from pykat import finesse
 import numpy as np
 
@@ -30,8 +29,12 @@ kat2file = """
     yaxis abs:deg
 """
 
-outputs = ["ad1", "ad1m", "ad2", "ad2m", "ad3",
-           "ad3m", "ad4", "ad4m", "ad5", "ad5m", "ad6", "ad6m"]
+f2_outputs = ["ad1", "ad1m", "ad2", "ad2m", "ad3", "ad3m",
+              "ad4", "ad4m", "ad5", "ad5m", "ad6", "ad6m"]
+
+# TODO: We should really switch over to using ad's for finesse 3 once they're
+# done
+f3_outputs = ["l1.n1.o", "l1.n1.i", "m1.n1.i", "m1.n1.o", "m1.n2.i", "m1.n2.o"]
 
 
 class SignalGenerationTestCase(unittest.TestCase):
@@ -44,6 +47,7 @@ class SignalGenerationTestCase(unittest.TestCase):
         self.parser.reset()
         self.parser.parse(basekatfile)
         self.kat = finesse.kat()
+        self.kat.verbose = False
         self.kat.parse(basekatfile)
         self.kat.parse(kat2file)
 
@@ -59,34 +63,46 @@ class SignalGenerationTestCase(unittest.TestCase):
             carrier.run()
             signal.run(carrier)
         f3_results = []
-        for comp in ifo.components:
-            for node in comp.nodes:
-                if node.type != NodeType.OPTICAL:
-                    continue
-                for f in signal.frequencies.values():
-                    res = signal.out[signal.field(node, f.index)] / np.sqrt(2)
-                    f3_results.append(res)
+        for node in f3_outputs:
+            for f in signal.frequencies.values():
+                n = ifo
+                for attr in node.split("."):
+                    n = getattr(n, attr)
+                res = signal.out[signal.field(n, f.index)] / np.sqrt(2)
+                f3_results.append(res)
         f3_results = np.array(f3_results)
+
+        # We have to conjugate the results for the lower sideband, as we
+        # propagate the conjugated sideband everywhere
         f3_results[1::2] = f3_results[1::2].conj()
 
         # Finesse 2
         self.kat.parse(code)
         out = self.kat.run()
-        f2_results = out[outputs]
+        f2_results = out[f2_outputs]
 
         # Comparison
-        np.testing.assert_allclose(f3_results, f2_results)
+        np.testing.assert_allclose(f3_results, f2_results, rtol=1e-10)
 
 
 class LaserTestCase(SignalGenerationTestCase):
-    def test_amplitude_signal(self):
+    def test_laser_amplitude_signal(self):
         code = "fsig sig l1 amp 1.3 40 1"
         self.run_test(code)
 
-    def test_phase_signal(self):
+    def test_laser_phase_signal(self):
         code = "fsig sig l1 phase 1.3 40 1"
         self.run_test(code)
 
-    def test_frequency_signal(self):
+    def test_laser_frequency_signal(self):
         code = "fsig sig l1 freq 1.3 40 1"
+        self.run_test(code)
+
+
+class MirrorTestCase(SignalGenerationTestCase):
+    def test_mirror_phase_signal(self):
+        code = """
+         attr m1 mass 1
+        fsig sig m1 phase 14 23 1
+        """
         self.run_test(code)

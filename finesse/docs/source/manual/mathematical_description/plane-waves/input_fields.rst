@@ -70,9 +70,6 @@ mod}>0`) it is :math:`\varphi=+\dots`.
 Signal frequencies
 ------------------
 
-TODO: swap from using :math:`a_s` to :math:`a_e`, and mention electrical inputs
-rather than fsig everywhere
-
 The most complex light fields are the signal sidebands. They can be generated
 by many different types of modulation inside the interferometer (signal
 modulation in the following). The components mirror, beam splitter, space,
@@ -92,11 +89,11 @@ one component that can create signals in the RHS vector, the signal generator.
 This creates an electrical signal which can then be fed into the modulation
 inputs of various optical components. The output of any other electrical
 component can also be used in this way to generate optical signals, allowing
-the creation of feedback loops and other constructs. Signal frequencies can be
-'applied' to a number of different components using the command ``fsig``. This
-will create a signal generator, and attach it to the relevant port of the
-specified component. The connection of the signal frequency causes the
-component to in some way modulate the light fields at the component. The
+the creation of feedback loops and other such constructs. Signal frequencies
+can be 'applied' to a number of different components using the command
+``fsig``. This will create a signal generator, and attach it to the relevant
+port of the specified component. The connection of the signal frequency causes
+the component to in some way modulate the light fields at the component. The
 frequency, amplitude and phase of the modulation can be specified by ``fsig``.
 
 |Finesse| always assumes a numerical signal amplitude of 1. The numerical value
@@ -427,3 +424,24 @@ The sideband amplitudes are:
       a_{sb} = \frac{a_{\rm s}k m_2}{2} ~ E_{\rm mod},\\
       \phi_{\rm sb} = \varphi_{\rm mod} + \frac{\pi}{2} \pm \varphi_s.
    \end{array}
+
+TODO
+----
+
+- Swap from using :math:`a_s` to :math:`a_e` (?), and mention electrical inputs
+  rather than fsig everywhere
+
+- Update each components signal modulation text as we go
+
+- Insert something like the following, maybe not in this section:
+  
+  - As we must generate a conjugate pair of sidebands, one may think that we
+    need to carry two electrical fields throughout the simulation. To get
+    around this, |Finesse| instead carries the *conjugate* of the lower optical
+    sideband everywhere, so we have for e.g. amplitude modulation of a laser:
+
+    .. math::
+      \begin{array}{l}
+         a_+ = C\frac{E_0}{4} a_e \\[5pt]
+         a_-^* = C\frac{E_0^*}{4} a_e
+      \end{array}

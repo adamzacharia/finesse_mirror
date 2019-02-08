@@ -100,7 +100,7 @@ class Laser(Connector, FrequencyGenerator):
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
-        if carrier is None or not sim.is_audio:
+        if not sim.is_audio:
             return
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
@@ -138,10 +138,6 @@ class Laser(Connector, FrequencyGenerator):
             np.multiply(car * factor * freq_sig,
                         self.__I,
                         out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
-
-            # TODO: All of the lower sidebands need to be conjugated, but we
-            # can't generate this in the matrix - need to be carrying it
-            # around already
 
     def _fill_rhs(self, sim, carrier):
         if sim.is_audio:
