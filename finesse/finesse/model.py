@@ -814,6 +814,16 @@ class Model(object):
             raise Exception("Matrix has already been built, you must finish"
                             "the simulation before altering its layout.")
         ports = [None, None]
+        
+        for item in [A, B]:
+            # Check if these have been added to a model, if not add to this
+            if item._model is None:
+                if hasattr(item, 'component'):
+                    # In case some port or node has been provided instead
+                    # get the actual component to add
+                    self.add(item.component)
+                else:
+                    self.add(item)
 
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.

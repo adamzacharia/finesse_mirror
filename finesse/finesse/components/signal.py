@@ -30,9 +30,9 @@ class SignalGenerator(Connector):
         """
         Connector.__init__(self, name)
 
-        self._add_port('n1', NodeType.ELECTRICAL)
-        self.n1._add_node("i", NodeDirection.INPUT)
-        self.n1._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('p1', NodeType.ELECTRICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self.__amplitude = amplitude
         self.__phase = phase
@@ -68,4 +68,4 @@ class SignalGenerator(Connector):
             return
 
         phase = np.exp(1j * np.deg2rad(self.phase))
-        sim.M().set_rhs(sim.field(self.n1.o), self.amplitude * phase)
+        sim.M().set_rhs(sim.field(self.p1.o), self.amplitude * phase)

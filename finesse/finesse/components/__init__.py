@@ -35,7 +35,8 @@ from .photodiode import Photodiode
 from .signal import SignalGenerator
 from .space import Space
 from .wire import Wire
-from .electronics import Filter, SignalGenerator
+from .electronics import Filter
+from .mechanical import PZT
 
 if __doc__:
     def collect_submodules():

@@ -2,25 +2,6 @@ import numpy as np
 import signal 
 from .general import CouplingType, Connector, NodeDirection, NodeType
 
-class SignalGenerator(Connector):
-    def __init__(self, name, amplitude, phase):
-        super().__init__(name)
-
-        self.amplitude = amplitude
-        self.phase = phase
-
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self.p1._add_node('i', NodeDirection.INPUT)
-        self.p1._add_node('o', NodeDirection.OUTPUT)
-
-    def _fill_rhs(self, sim, carrier):
-        if not sim.is_audio: return
-            
-        # Normal laser injection
-        S = self.amplitude * np.exp(1j*np.deg2rad(self.phase))
-
-        sim.M().set_rhs(sim.field(self.p1.o), S)
-
 
 class Filter(Connector):
     def __init__(self, name, poles=[], zeros=[], k=1):
