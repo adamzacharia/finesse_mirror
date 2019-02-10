@@ -445,7 +445,7 @@ class Model(object):
         elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
-
+            
             for _ in obj.nodes:
                 self.__add_node_to_graph(_, obj)
 

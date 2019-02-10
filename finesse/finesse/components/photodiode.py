@@ -2,7 +2,7 @@
 TODO description of photodiode sub-module
 """
 
-from .general import Connector, InteractionType, NodeDirection, NodeType, Surface
+from .general import Connector, NodeDirection, NodeType, Surface
 import numpy as np
 
 class Photodiode(Connector):
@@ -11,7 +11,6 @@ class Photodiode(Connector):
         super().__init__(name)
 
         self.qeff = qeff
-
         self._add_port('p1', NodeType.OPTICAL)
         self.p1._add_node("i",  NodeDirection.INPUT)
         self.p1._add_node("o",  NodeDirection.OUTPUT)
@@ -25,10 +24,15 @@ class Photodiode(Connector):
 
     def _on_build(self, sim):
         # Probably need to do some bullseye, QPD calculations/setup here
+        # This vector should describe how all the HOM beat to produce a
+        # photocurrent
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
+            assert(carrier is not None)
             for freq in sim.frequencies.values():
-                sim[(self, 'p1.i->p2.o', freq, None)][:] = np.sqrt(self.qeff) * self.__I
+                # Get the carrier HOMs for this frequency
+                E = carrier.out[carrier.field(self.p1.i, freq.carrier.index)]
+                sim[(self, 'p1.i->p2.o', freq, None)][:] = E * self.qeff * self.__I
 

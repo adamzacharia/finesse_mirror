@@ -45,14 +45,10 @@ class Mirror(Surface):
         self.n2._add_node("o",  NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n1.o,
-                                     interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n2.i, self.n2.o,
-                                     interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n1.i, self.n2.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n1.i, self.n1.o, interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n2.o, interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o, interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o, interaction_type=InteractionType.TRANSMISSION)
 
         # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
@@ -178,74 +174,86 @@ class Mirror(Surface):
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
-
         for freq in sim.frequencies.values():
             # Optical to optical connections
-            np.multiply(self._r * self.__tuning,
-                        self.K11,
-                        out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
-            np.multiply(self._r * self.__ctuning,
-                        self.K22,
-                        out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,
-                        self.K12,
-                        out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,
-                        self.K21,
-                        out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+            np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
+            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
 
-            if not sim.is_audio:
-                continue
-            assert(carrier is not None)
+            if sim.is_audio:
+                assert(carrier is not None)
 
-            k = 2*np.pi/sim.model.lambda0  # wavenumber
+                k = 2*np.pi/sim.model.lambda0 # wavenumber
+                
+                # -------------------------------------------------
+                # Mechanical to optical connections
+                # -------------------------------------------------
+                # - Longitudinal
+                # -------------------------------------------------
+                # Need to modulate the reflected carrier field
+                # TODO: not quite right yet for HOMs as we need to grab
+                # the N_hom x 1 matrix to multiply by the scattering matrix
+                c_n1_i = carrier.out[carrier.field(self.n1.i)]
+                c_n2_i = carrier.out[carrier.field(self.n2.i)]
+                                
+                fac = 1j * k # scaling factor for longitudinal motion
+                
+                # As we've already computed the scattering matrix on
+                # reflection we should use that
+                np.multiply(fac * c_n1_i,
+                            sim[(self, 'n1.i->n1.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->n1.o', None, freq)][:])
 
-            # -------------------------------------------------
-            # Mechanical to optical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            # Need to modulate the reflected carrier field
-            # TODO: not quite right yet for HOMs as we need to grab
-            # the N_hom x 1 matrix to multiply by the scattering matrix
-            c_n1_i = carrier.out[carrier.field(self.n1.i)]
-            c_n2_i = carrier.out[carrier.field(self.n2.i)]
+                # extra 180 phase here as we're doing the opposite
+                # modulation when looked at from the other side of the mirror
+                np.multiply(- fac * c_n2_i,
+                            sim[(self, 'n2.i->n2.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->n2.o', None, freq)][:])
+                # -------------------------------------------------
 
-            if freq.order < 0:
-                # Need to conjugate the carrier as we carry the conjugate of
-                # the lower sideband everywhere.
-                c_n1_i = c_n1_i.conj()
-                c_n2_i = c_n2_i.conj()
+                # -------------------------------------------------
+                # Optical to mechanical connections
+                # -------------------------------------------------
+                # - Longitudinal
+                # -------------------------------------------------
+                # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
+                # -------------------------------------------------
 
-            # Scaling factor for longitudinal motion
-            # freq.order term comes from phase change having opposite signs for
-            # upper and lower sidebands
-            fac = -1j * sim.model.epsilon * k * freq.order
 
-            # As we've already computed the scattering matrix on
-            # reflection we should use that
-            np.multiply(fac * c_n1_i,
-                        sim[(self, 'n1.i->n1.o', freq, freq)][:],
-                        out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+    def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
+        # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
+        # mass, knm matrix etc.
+        for freq in sim.frequencies.values():
+            ph = 90 + freq.order * phase
+            # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
+            factor = amp * 1 * 0.5
+            # TODO: Remove hardcoded f0 value
+            f0 = sim.model._CLIGHT / 1064e-9
+            factor *= 2 * (1 + freq.carrier.f / f0) * self._r
+            ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
 
-            # extra 180 phase here as we're doing the opposite
-            # modulation when looked at from the other side of the mirror
-            np.multiply(-fac * c_n2_i,
-                        sim[(self, 'n2.i->n2.o', freq, freq)][:],
-                        out=sim[(self, 'mech.z->n2.o', None, freq)][:])
-            # -------------------------------------------------
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
 
-            # -------------------------------------------------
-            # Optical to mechanical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
-            # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
-            # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
-            # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
-            # -------------------------------------------------
-
-            # Modulation inputs
-            # Phase modulation just feeds into the mechanical z motion
-            sim[(self, 'phase_sig.i->mech.z', None, None)][:] = self.__I[:]
+            for i, hom in enumerate(sim.homs):
+                tn = int(hom[0])
+                turn = -1**tn
+                idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)
+                car = carrier_sim.out[idx]
+                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
+                if (freq.order < 0):
+                    # Conjugate lower sideband
+                    sig = sig.conj()
+                sim.M().set_rhs(sim.field(self.n2.o, freq.index, i), sig)

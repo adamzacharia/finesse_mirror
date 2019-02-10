@@ -349,6 +349,7 @@ class Simulation(object):
                             continue
 
                         smname = "{}__{}__{}".format(name, *tags)
+                        
                         # print(*iodx,self.name, smname, i, j)
                         # Then we get a view of the underlying matrix which
                         # we set the values with.
