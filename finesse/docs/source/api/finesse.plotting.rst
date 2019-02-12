@@ -13,5 +13,7 @@ Functions
 .. autosummary::
     :toctree: generated/
 
+    init_plotting
     list_styles
     use
+    context
