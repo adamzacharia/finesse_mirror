@@ -212,7 +212,6 @@ class Connector(ModelElement):
         #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
-        self.__coupling_types = {}
         self.__interaction_types = {}
 
     def __repr__(self):
@@ -307,7 +306,7 @@ class Connector(ModelElement):
             The type of coupling between the specified nodes.
         """
         try:
-            return self.__coupling_types[(from_node, to_node)]
+            return determine_coupling_type(from_node, to_node)
         except KeyError:
             return None
 
@@ -408,8 +407,6 @@ class Connector(ModelElement):
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
         self.__connections[name] = (from_node, to_node)
-
-        self.__coupling_types[(from_node, to_node)] = determine_coupling_type(from_node, to_node)
 
         if interaction_type is not None:
             self.__interaction_types[(from_node, to_node)] = interaction_type
