@@ -6,6 +6,7 @@ import numpy as np
 
 from finesse.components import Connector, NodeType
 from .general import InteractionType
+from .node import NodeDirection
 
 
 class Space(Connector):
@@ -71,6 +72,14 @@ class Space(Connector):
                                      interaction_type=InteractionType.TRANSMISSION)
         self._register_node_coupling(self.n2.i, self.n1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
+
+        # Modulation input
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.phase_sig.i, self.n1.o)
+        self._register_node_coupling(self.phase_sig.i, self.n2.o)
 
     @property
     def L(self):
@@ -143,9 +152,39 @@ class Space(Connector):
         )
 
     def _fill_matrix(self, sim, carrier=None):
-        I = np.eye(len(sim.homs), dtype=np.complex128)
-
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
         con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            sim[(self, con[0], freq, freq)][:] = I
-            sim[(self, con[1], freq, freq)][:] = I
+            sim[(self, con[0], freq, freq)][:] = self.__I
+            sim[(self, con[1], freq, freq)][:] = self.__I
+
+        if not sim.is_audio:
+            return
+
+        for freq in sim.frequencies.values():
+            f0 = sim.model._CLIGHT / sim.model.lambda0
+            kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
+            ks = kc * (1 + freq.order * sim.model.fsig / f0)
+
+            c_n1_i = carrier.out[carrier.field(self.n1.i)]
+            c_n2_i = carrier.out[carrier.field(self.n2.i)]
+
+            if freq.order < 0:
+                # Need to conjugate the carrier as we carry the conjugate of
+                # the lower sideband everywhere.
+                c_n1_i = c_n1_i.conj()
+                c_n2_i = c_n2_i.conj()
+
+            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
+            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
+
+            con1 = f"phase_sig.i->{self.n2.o.full_name}"
+            con2 = f"phase_sig.i->{self.n1.o.full_name}"
+
+            np.multiply(c_n1_i * factor,
+                        self.__I,
+                        out=sim[(self, con1, None, freq)][:])
+
+            np.multiply(c_n2_i * factor,
+                        self.__I,
+                        out=sim[(self, con2, None, freq)][:])

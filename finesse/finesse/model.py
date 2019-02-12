@@ -390,10 +390,14 @@ class Model(object):
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
 
         elif isinstance(obj, Space) or isinstance(obj, Wire):
-            for _ in obj._registered_connections:
-                From, To = obj._registered_connections[_]
+            if isinstance(obj, Space):
+                for node in obj.nodes:
+                    if node.type == NodeType.ELECTRICAL:
+                        self.__add_node_to_graph(node, obj)
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
                 coupling_type = obj.coupling_type(From, To)
-                self.__add_connection_to_graph(_, From, To, obj, coupling_type)
+                self.__add_connection_to_graph(key, From, To, obj, coupling_type)
 
             obj._set_model(self)
             self.__spaces._unfreeze()
@@ -402,10 +406,11 @@ class Model(object):
                 raise Exception("Space name {} already added".format(obj.name))
 
             setattr(self.__spaces, obj.name, obj)
-            # TODO: we could add setattr(self, obj.name, obj)
-            # here too so that user can access a space instance
-            # via the name they gave it in Model.connect
             self.__spaces._freeze()
+
+            self._unfreeze()
+            setattr(self, obj.name, obj)
+            self._freeze()
 
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model

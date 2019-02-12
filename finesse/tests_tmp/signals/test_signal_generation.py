@@ -10,6 +10,8 @@ basekatfile = f"""
     l l1 1 0 12 n1
     s s1 0 n1 n2
     m m1 1 0 0 n2 n3
+    s s2 0 n3 n4
+    l l2 1 0 12 n4
     ad ad1 $fs n1*
     ad ad1m $mfs n1*
     ad ad2 $fs n1
@@ -22,6 +24,10 @@ basekatfile = f"""
     ad ad5m $mfs n3*
     ad ad6 $fs n3
     ad ad6m $mfs n3
+    ad ad7 $fs n4*
+    ad ad7m $mfs n4*
+    ad ad8 $fs n4
+    ad ad8m $mfs n4
 """
 
 # TODO: remove this once the $fs variable is implemented
@@ -35,13 +41,13 @@ kat2file = """
     yaxis abs:deg
 """
 
-f2_detectors = ["ad1", "ad1m", "ad2", "ad2m", "ad3", "ad3m",
-                "ad4", "ad4m", "ad5", "ad5m", "ad6", "ad6m"]
+f2_detectors = ["ad1", "ad1m", "ad2", "ad2m", "ad3", "ad3m", "ad4", "ad4m",
+                "ad5", "ad5m", "ad6", "ad6m", "ad7", "ad7m", "ad8", "ad8m"]
 
 # We have to swap the input/output for laser inputs, as finesse 2 does these
 # the other way round
-f3_detectors = ["ad2", "ad2m", "ad1", "ad1m", "ad3", "ad3m",
-                "ad4", "ad4m", "ad5", "ad5m", "ad6", "ad6m"]
+f3_detectors = ["ad2", "ad2m", "ad1", "ad1m", "ad3", "ad3m", "ad4", "ad4m",
+                "ad5", "ad5m", "ad6", "ad6m", "ad8", "ad8m", "ad7", "ad7m"]
 
 
 class SignalGenerationTestCase(unittest.TestCase):
@@ -103,5 +109,13 @@ class MirrorTestCase(SignalGenerationTestCase):
         code = """
         attr m1 mass 1
         fsig sig m1 phase 1.3 40 1
+        """
+        self.run_test(code)
+
+
+class SpaceTestCase(SignalGenerationTestCase):
+    def test_space_phase_signal(self):
+        code = """
+        fsig sig s1 phase 1.3 40 1
         """
         self.run_test(code)
