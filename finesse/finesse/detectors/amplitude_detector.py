@@ -70,6 +70,14 @@ class AmplitudeDetector(Detector):
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         for freq in sim.frequencies.values():
-            if freq.f == self.f:
-                return (np.sqrt(self._model._EPSILON0_C / 2)
-                        * sim.out[sim.field(self._node, freq.index, hom)])
+            # TODO: There should really be a better way of getting a frequency
+            # via value than this
+            if sim.is_audio:
+                f = freq.f.f
+            else:
+                f = freq.f
+            if f == self.f - freq.order * sim.model.fsig:
+                res = sim.out[sim.field(self._node, freq.index, hom)]
+                if freq.order < 0:
+                    res = res.conj()
+                return np.sqrt(self._model._EPSILON0_C / 2) * res

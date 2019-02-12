@@ -94,6 +94,10 @@ class KatParser():
                 "modulators": components.Modulator,
                 "lenses": components.Lens,
                 }
+
+        detector_constructors = {
+                "amplitude_detectors": detectors.AmplitudeDetector,
+                }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
         nodes = {}
@@ -153,6 +157,29 @@ class KatParser():
                         args.append(space[k])
 
                 model.connect(node1, node2, *args)
+
+        # Create detectors
+        for block, d in blocks.items():
+            for name, constructor in detector_constructors.items():
+                for det in d[name]:
+                    for k, v in det.items():
+                        if v in consts:
+                            det[k] = consts[v]
+                    args = {}
+                    for k in det:
+                        if k not in node_names:
+                            args[k] = det[k]
+                        else:
+                            direction = "o"
+                            if v.endswith("*"):
+                                v = v.strip("*")
+                                direction = "i"
+                            node = f"{nodes[v][0]}.n{nodes[v][1]}.{direction}"
+                            n = model
+                            for attr in node.split("."):
+                                n = getattr(n, attr)
+                            args["node"] = n
+                    model.add(constructor(**args))
 
         # Apply attributes
         for block, d in blocks.items():
