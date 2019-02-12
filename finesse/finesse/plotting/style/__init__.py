@@ -84,8 +84,8 @@ def context(style, after_reset=False):
     To use the ``default.mplstyle`` style-sheet temporarily, use the `with`
     statement as so::
 
-        import finesse.plotting.styles as style
-        with style.context('default'):
+        import finesse.plotting as fplt
+        with fplt.context('default'):
             ...
     """
     import matplotlib.pyplot as plt

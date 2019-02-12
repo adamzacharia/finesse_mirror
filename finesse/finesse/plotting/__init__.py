@@ -5,7 +5,7 @@ and/or probe outputs.
 """
 
 import finesse.plotting.style as style
-from finesse.plotting.style import list_styles
+from finesse.plotting.style import list_styles, use, context
 
 
 def _in_ipython():
@@ -41,7 +41,6 @@ def init_plotting(mode="display", dpi=None, fmts=['svg']):
         Defaults to ['svg'].
     """
     import matplotlib as mpl
-    import pykat.style
 
     if _in_ipython():
         try:
@@ -53,10 +52,10 @@ def init_plotting(mode="display", dpi=None, fmts=['svg']):
             pass
 
     if mode == "display":
-        pykat.style.use(["default"])
+        use(["default"])
     elif mode == "paper":
         mpl.use("pgf")
-        pykat.style.use(["default", "paper"])
+        use(["default", "paper"])
     else:
         raise (BaseException(
             "Plotting mode must be either 'display' or 'paper'."))
