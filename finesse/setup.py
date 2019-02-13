@@ -24,12 +24,9 @@ def ext_modules():
     cmatrix_ext = Extension("CMatrix",
         sources=["finesse/cmatrix.pyx"],
         libraries=['klu'],
-        include_dirs=["./finesse/SuiteSparse/include/",
-                      np.get_include()],
-        library_dirs=['./finesse/SuiteSparse/lib/'],
+        include_dirs=[np.get_include()],
         # Stops numpy version warning, cython uses an older API on purpose
         extra_compile_args=['-Wno-#warnings', '-O3'],
-        extra_link_args=['-Wl,-rpath,./finesse/SuiteSparse/lib/'],
         language="c",
     )
 
@@ -45,13 +42,16 @@ REQUIREMENTS = [
     'matplotlib',
     'cython',
     'networkx',
-    'sly'
+    'suitesparse',
+    'sly',
+    'h5py'
 ]
 
 EXTRAS = {
     'dev': ['sphinx',
             'sphinx_rtd_theme',
             'sphinxcontrib-bibtex',
+            'sphinxcontrib-katex',
             'numpydoc']
 }
 

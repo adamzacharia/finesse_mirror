@@ -1,5 +1,4 @@
 default:
-	cd ./finesse/SuiteSparse; make library
 	python3 setup.py build_ext --build-lib finesse
 	
 clean:
@@ -8,7 +7,6 @@ clean:
 	rm -f ./finesse/detectors/*.so
 
 realclean: clean
-	cd ./finesse/SuiteSparse; make clean
 	
 lint:
 	pylint --rcfile=.pylintrc ./finesse/
