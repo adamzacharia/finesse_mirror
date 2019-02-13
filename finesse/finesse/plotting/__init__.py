@@ -4,8 +4,7 @@ Plotting tools for Finesse, providing convenient style templates for
 and/or probe outputs.
 """
 
-import finesse.plotting.style as style
-from finesse.plotting.style import list_styles, use, context
+from .style import list_styles, use, context
 
 
 def _in_ipython():
