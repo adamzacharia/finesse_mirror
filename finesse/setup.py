@@ -42,7 +42,6 @@ REQUIREMENTS = [
     'matplotlib',
     'cython',
     'networkx',
-    'suitesparse',
     'sly',
     'h5py'
 ]
