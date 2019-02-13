@@ -146,7 +146,8 @@ class Mirror(Surface):
             Rc = self.Rcy
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = from_node.attached_space.nr
+            fn_space = from_node.attached_space
+            nr = 1.0 if fn_space is None else fn_space.nr
 
             return np.matrix(
                 [

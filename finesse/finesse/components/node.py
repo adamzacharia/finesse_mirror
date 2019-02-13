@@ -476,6 +476,9 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
+        if self._model is None:
+            return None
+
         if self.is_input:
             edges = self._model.network.in_edges(self)
         else:
