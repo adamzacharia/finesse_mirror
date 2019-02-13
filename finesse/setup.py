@@ -24,7 +24,7 @@ def ext_modules():
     cmatrix_ext = Extension("CMatrix",
         sources=["finesse/cmatrix.pyx"],
         libraries=['klu'],
-        include_dirs=[np.get_include()],
+        include_dirs=[np.get_include(), "/usr/include/suitesparse"],
         # Stops numpy version warning, cython uses an older API on purpose
         extra_compile_args=['-Wno-#warnings', '-O3'],
         language="c",
