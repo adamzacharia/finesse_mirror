@@ -52,7 +52,6 @@ class Cavity(ModelElement):
         self.__via = via_node
         self.__source_comp = source_node.component
         self.__path = None
-        self.__full_path = None
 
     @property
     def path(self):
@@ -71,24 +70,6 @@ class Cavity(ModelElement):
                      specified nodes, excluding the spaces in the path.
         """
         return self.__path
-
-    @property
-    def full_path(self):
-        """Retrieves an ordered list of the cavity path trace, including
-        :class:`.Space` components.
-
-        The list returned is formatted as `[(node, to_comp), ...]` where `comp`
-        can be any sub-class instance of :class:`.Connector` and `node` is an
-        input to `to_comp`.
-
-        :getter: Returns the full path of the cavity.
-
-        See Also
-        --------
-        finesse.model.Model.full_path : Retrieves an ordered list of the path trace between two
-                          specified nodes, including the spaces in the path.
-        """
-        return self.__full_path
 
     @property
     def source(self):
@@ -430,7 +411,7 @@ class Cavity(ModelElement):
 
     def _update_round_trip_length(self):
         rt_L = 0.0
-        for from_node, to_comp in self.__full_path:
+        for from_node, to_comp in self.__path.data:
             if isinstance(to_comp, Space):
                 rt_L += to_comp.L
         self.__length = rt_L
@@ -448,7 +429,7 @@ class Cavity(ModelElement):
         from finesse.beamtrace import TraceType, Tracer
 
         tracer = Tracer(self._model)
-        power = tracer.run(TraceType.CAVPOWER, cavity_path=self.__full_path)
+        power = tracer.run(TraceType.CAVPOWER, cavity_path=self.__path.data)
         self.__power = power
         self.__loss = 1.0 - power
 
@@ -487,7 +468,7 @@ class Cavity(ModelElement):
 
         tracer = Tracer(self._model)
         self.__rt_ABCD_x, self.__rt_ABCD_y = tracer.run(
-            TraceType.RT_ABCD, cavity_path=self.__full_path
+            TraceType.RT_ABCD, cavity_path=self.__path.data
         )
 
     def _update_eigenmode(self):
@@ -529,9 +510,6 @@ class Cavity(ModelElement):
         the node path and all parameters."""
         if self.__path is None:
             self.__path = self._model.path(self.source, self.target, self.__via)
-        if self.__full_path is None:
-            self.__full_path = self._model.full_path(self.source, self.target, self.__via)
-        #print(self.__full_path)
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD()

@@ -36,13 +36,13 @@ class PathTracingTestCase(TestCase):
         # TODO: change to use chain call below when chain works again
         #       => although might be worth just using add and connect for
         #          these tests anyway as the unit tests for Model.chain may
-        #          need to use model.full_path
+        #          need to use model.path
         #self.model.chain(Laser("L0"), 1.0, Mirror("M"))
         self.model.add([Laser("L0"), Mirror("M")])
         self.model.connect(self.model.L0.n1, self.model.M.n1)
 
         # transmitted through mirror
-        result_transmit = self.model.full_path(self.model.L0.n1.o, self.model.M.n2.o)
+        result_transmit = self.model.path(self.model.L0.n1.o, self.model.M.n2.o).data
         target_transmit = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.M.n1.i, self.model.M),
@@ -51,7 +51,7 @@ class PathTracingTestCase(TestCase):
         self.assertListEqual(result_transmit, target_transmit)
 
         # reflected from mirror
-        result_reflect = self.model.full_path(self.model.L0.n1.o, self.model.M.n1.o)
+        result_reflect = self.model.path(self.model.L0.n1.o, self.model.M.n1.o).data
         target_reflect = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.M.n1.i, self.model.M),
@@ -62,7 +62,7 @@ class PathTracingTestCase(TestCase):
         # impossible path
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.full_path,
+            callable=self.model.path,
             args=(self.model.L0.n1.o, self.model.M.n2.i)
         )
 
@@ -71,7 +71,7 @@ class PathTracingTestCase(TestCase):
         self._construct_fabryperot()
 
         # transmitted through Fabry-Perot
-        result_transmit_all = self.model.full_path(self.model.L0.n1.o, self.model.ETM.n2.o)
+        result_transmit_all = self.model.path(self.model.L0.n1.o, self.model.ETM.n2.o).data
         target_transmit_all = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.ITM.n1.i, self.model.ITM),
@@ -82,7 +82,7 @@ class PathTracingTestCase(TestCase):
         self.assertListEqual(result_transmit_all, target_transmit_all)
 
         # reflected back to ITM from ETM
-        result_half_roundtrip = self.model.full_path(self.model.L0.n1.o, self.model.ITM.n2.i)
+        result_half_roundtrip = self.model.path(self.model.L0.n1.o, self.model.ITM.n2.i).data
         target_half_roundtrip = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.ITM.n1.i, self.model.ITM),
@@ -98,10 +98,10 @@ class PathTracingTestCase(TestCase):
         self._construct_fabryperot()
 
         # full roundtrip
-        result_roundtrip = self.model.full_path(
+        result_roundtrip = self.model.path(
             self.model.L0.n1.o, self.model.ETM.n2.o,
             via_node=self.model.ITM.n2.i
-        )
+        ).data
         target_roundtrip = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.ITM.n1.i, self.model.ITM),
@@ -116,10 +116,10 @@ class PathTracingTestCase(TestCase):
         self.assertListEqual(result_roundtrip, target_roundtrip)
 
         # reflection from ITM but via ETM
-        result_ITM_refl = self.model.full_path(
+        result_ITM_refl = self.model.path(
             self.model.L0.n1.o, self.model.ITM.n1.o,
             via_node=self.model.ETM.n1.i
-        )
+        ).data
         target_ITM_refl = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.ITM.n1.i, self.model.ITM),
@@ -134,7 +134,7 @@ class PathTracingTestCase(TestCase):
         # impossible path because of via node
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.full_path,
+            callable=self.model.path,
             args=(self.model.L0.n1.o, self.model.ITM.n1.o, self.model.ETM.n2.i)
         )
 
@@ -143,7 +143,7 @@ class PathTracingTestCase(TestCase):
         self._construct_simple_michelson()
 
         # trace to end of XARM
-        result_XARM = self.model.full_path(self.model.L0.n1.o, self.model.MX.n2.o)
+        result_XARM = self.model.path(self.model.L0.n1.o, self.model.MX.n2.o).data
         target_XARM = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.BS.n1.i, self.model.BS),
@@ -154,7 +154,7 @@ class PathTracingTestCase(TestCase):
         self.assertListEqual(result_XARM, target_XARM)
 
         # trace to end of YARM
-        result_YARM = self.model.full_path(self.model.L0.n1.o, self.model.MY.n2.o)
+        result_YARM = self.model.path(self.model.L0.n1.o, self.model.MY.n2.o).data
         target_YARM = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.BS.n1.i, self.model.BS),
@@ -167,7 +167,7 @@ class PathTracingTestCase(TestCase):
         # impossible path through beam splitter
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.full_path,
+            callable=self.model.path,
             args=(self.model.MX.n1.o, self.model.MY.n1.i)
         )
 
@@ -176,10 +176,10 @@ class PathTracingTestCase(TestCase):
         self._construct_simple_michelson()
 
         # trace to reflection port of IFO via YARM
-        result_IFO_refl = self.model.full_path(
+        result_IFO_refl = self.model.path(
             self.model.L0.n1.o, self.model.BS.n1.o,
             via_node=self.model.MY.n1.o
-        )
+        ).data
         target_IFO_refl = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.BS.n1.i, self.model.BS),
@@ -192,10 +192,10 @@ class PathTracingTestCase(TestCase):
         self.assertListEqual(result_IFO_refl, target_IFO_refl)
 
         # trace to AS port of IFO via XARM
-        result_AS = self.model.full_path(
+        result_AS = self.model.path(
             self.model.L0.n1.o, self.model.BS.n4.o,
             via_node=self.model.MX.n1.i
-        )
+        ).data
         target_AS = [
             (self.model.L0.n1.o, self.model.L0.n1.o.attached_space),
             (self.model.BS.n1.i, self.model.BS),

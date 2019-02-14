@@ -22,6 +22,7 @@ details of the underlying methods used.
     finesse.gaussian
     finesse.logging
     finesse.model
+    finesse.paths
     finesse.parse
     finesse.plotting
     finesse.simulation

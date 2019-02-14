@@ -143,7 +143,6 @@ Path-finding algorithms operating on the model's directed graph object.
     :toctree: generated/
 
     Model.path
-    Model.full_path
 
 .. rubric:: Merging models
 

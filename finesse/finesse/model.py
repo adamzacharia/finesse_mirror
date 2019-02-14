@@ -22,6 +22,7 @@ from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .gaussian import BeamParam
+from .paths import OpticalPath
 from .utilities import check_name, apply_ABCD, pairwise
 
 @canFreeze
@@ -912,12 +913,11 @@ class Model(object):
             raise NodeException("Node {} is not in the model".format(node), node)
 
     def path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered list of the path trace between the
-        specified nodes, excluding any spaces.
+        """Retrieves an ordered container of the path trace between the
+        specified nodes.
 
-        The list is formatted as `[(node, comp_owner)]` where `comp_owner` can be
-        any sub-class instance of :class:`.Connector` (except for :class:`.Space`)
-        and `node` belongs to `comp_owner`.
+        The return type is an :class:`.OpticalPath` instance which stores an underlying
+        list of the path data (see the documentation for :class:`.OpticalPath` for details).
 
         Parameters
         ----------
@@ -932,8 +932,8 @@ class Model(object):
 
         Returns
         -------
-        out : list
-            A list of the nodes and components between `from_node` and `to_node`
+        out : :class:`.OpticalPath`
+            A container of the nodes and components between `from_node` and `to_node`
             in order.
 
         Raises
@@ -943,63 +943,6 @@ class Model(object):
 
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
-
-        Examples
-        --------
-        The following shows the path of a 2m long Fabry-Perot cavity::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o
-            )
-
-        Here the variable `path`, when printed, would look something like::
-
-            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
-
-        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
-        example above we can specify that the path should trace through the node `n2i`
-        of the `itm` mirror component::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o,
-                via_node=model.itm.nodes.n2i
-            )
-
-        This would then yield::
-
-            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n1o>, <'etm' (Mirror)>),
-             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
-
-        i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
         try:
             self.__node_exists_check(from_node)
@@ -1010,12 +953,21 @@ class Model(object):
         opt_network = self.optical_network
 
         if via_node is None:
-            try: path_between = nx.shortest_path(opt_network, from_node, to_node)
+            try: path = nx.shortest_path(opt_network, from_node, to_node)
             except nx.exception.NetworkXNoPath: raise
-            return [
-                (node, node.component)
-                for node in path_between
+
+            path_between = [
+                (node, node.component) for node in path
             ]
+
+            fullpath = []
+            for node, comp in path_between:
+                if node.is_input:
+                    fullpath.append((node, comp))
+                else:
+                    fullpath.append((node, node.attached_space))
+
+            return OpticalPath(fullpath)
 
         if not hasattr(via_node, '__getitem__'): via_node = [via_node]
 
@@ -1047,110 +999,15 @@ class Model(object):
             path_between += [
                 (node, node.component) for node in path
             ][1:] # don't want to repeat via node
-        return path_between
 
-    def full_path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered list of the path trace between the
-        specified nodes, including any spaces.
-
-        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
-        instance of :class:`.Connector` (including :class:`.Space`) and `node` is an input
-        to `to_comp`.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node` (or sequence of)
-            Node(s) to traverse via in the path.
-
-        Returns
-        -------
-        out : list
-            A list of the nodes and components (including spaces) between `from_node`
-            and `to_node` in order.
-
-        Raises
-        ------
-        e1 : :class:`.NodeException`
-            If either of `from_node`, `to_node` are not contained within the model.
-
-        e2 : :class:`networkx.NetworkXNoPath`
-            If no path can be found between `from_node` and `to_node`.
-
-        Examples
-        --------
-        The following shows the full path of a 2m long Fabry-Perot cavity::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.full_path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o
-            )
-
-        Here the variable `path`, when printed, would look something like::
-
-            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
-
-        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
-        example above we can specify that the path should trace through the node `n2i`
-        of the `itm` mirror component::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.full_path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o,
-                via_node=model.itm.nodes.n2i
-            )
-
-        This would then yield::
-
-            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n1o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
-
-        i.e. a path which loops over the cavity once before traversing to the end node as before.
-        """
-        from .components import Nothing
-
-        try: nc_between = self.path(from_node, to_node, via_node=via_node)
-        except (NodeException, nx.exception.NetworkXNoPath): raise
-        nodes_comps_spaces = []
-
-        for node, comp in nc_between:
+        fullpath = []
+        for node, comp in path_between:
             if node.is_input:
-                nodes_comps_spaces.append((node, comp))
+                fullpath.append((node, comp))
             else:
-                nodes_comps_spaces.append((node, node.attached_space))
-        return nodes_comps_spaces
+                fullpath.append((node, node.attached_space))
+
+        return OpticalPath(fullpath)
 
     def sub_model(self, from_node, to_node):
         """Obtains a subgraph of the complete configuration
