@@ -6,7 +6,20 @@ from finesse.components import Space
 
 class OpticalPath(object):
     """A class representing a path traversing through optical
-    connections of a :class:`.Model` instance."""
+    connections of a :class:`.Model` instance.
+
+    The underlying data stored by instances of this class are
+    lists of two-element tuples containing optical nodes and
+    the components that they connect into. This list is formatted
+    as `[(from_node, to_comp)]` where `from_node` is an :class:`.OpticalNode`
+    instance and `to_comp` can be any sub-class instance of :class:`.Connector`;
+    `from_node` is then an input node to `to_comp`.
+
+    A handle to the underlying list can be obtained through accessing the
+    property :attr:`.OpticalPath.data`. This is not required for iterating
+    through the path entries however, as this class provides iterator access
+    itself.
+    """
     def __init__(self, path):
         """Constructs a new `OpticalPath` instance using the specified
         `path` as the underlying data.

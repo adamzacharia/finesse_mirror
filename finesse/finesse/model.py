@@ -735,7 +735,7 @@ class Model(object):
             if isinstance(item, Connector):
                 if was_prev_connector:
                     if i == 0 and start is not None:
-                        connections.append({'port':int(port)})
+                        connections.append({'port': port})
                     else:
                         connections.append({})
 
@@ -746,7 +746,7 @@ class Model(object):
                 connections.append({'L':item})
 
                 if i == 0 and start is not None:
-                    connections[-1]['port'] = int(port)
+                    connections[-1]['port'] = port
 
                 was_prev_connector = False
             else:
@@ -765,15 +765,15 @@ class Model(object):
                 del conn['port']
             else:
                 if len(a.optical_nodes) == 2:
-                    port = 1
+                    port = a.n1
                 elif len(a.optical_nodes) == 4:
-                    port = 2
+                    port = a.n2
                 elif len(a.optical_nodes) > 4:
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
 
-            self.connect(a, port, b, 1, **conn)
+            self.connect(port, b.n1, **conn)
 
         # Don't return the starting point the user specified
         if start is None:
