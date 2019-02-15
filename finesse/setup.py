@@ -14,9 +14,21 @@ def is_installed(requirement):
     return True
 
 
+def get_conda_paths():
+    import os
+    import sys
+    try:
+        library = os.environ["CONDA_PREFIX"]
+        if sys.platform == 'win32':
+            library = os.path.join(library, "Library")
+        return (os.path.join(library, "include"), os.path.join(library, "lib"))
+    except KeyError:
+        return (None, None)
+
+
 if not is_installed('numpy>=1.11.0'):
-    print("Error: numpy needs to be installed first. "
-          "You can install it via:\n$ pip install numpy",
+    print('Error: numpy needs to be installed first. '
+          'You can install it via:\n$ pip install numpy',
           file=sys.stderr)
     exit(1)
 
@@ -24,14 +36,25 @@ if not is_installed('numpy>=1.11.0'):
 def ext_modules():
     import numpy as np
 
+    conda_include, conda_lib = get_conda_paths()
+
+    include_dirs = [np.get_include(), '/usr/include/suitesparse']
+    library_dirs = []
+
+    if conda_include is not None:
+        include_dirs.append(conda_include)
+        library_dirs.append(conda_lib)
+
     cmatrix_ext = Extension(
-        "CMatrix",
-        sources=["finesse/cmatrix.pyx"],
+        'CMatrix',
+        sources=['finesse/cmatrix.pyx'],
         libraries=['klu'],
-        include_dirs=[np.get_include(), "/usr/include/suitesparse"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=['-O3'],
         # Stops numpy version warning, cython uses an older API on purpose
-        extra_compile_args=['-Wno-#warnings', '-O3'],
-        language="c",
+        define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+        language='c',
     )
 
     exts = [cmatrix_ext]
@@ -67,5 +90,4 @@ setup(
     cmdclass={'build_ext': build_ext},
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,
-
 )
