@@ -119,6 +119,9 @@ class Model(object):
     def __init__(self):
         """Constructs a new, empty `Model` instance."""
         self.__network = nx.DiGraph()
+        # need to store optical network separately for tracing correct
+        # paths through optical-optical couplings only
+        self.__optical_network = nx.DiGraph()
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
@@ -170,10 +173,11 @@ class Model(object):
 
         :getter: Returns the optical-only directed graph (read-only).
         """
-        return nx.DiGraph(
-            [e for e in self.network.edges
-             if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
-        )
+        #return nx.DiGraph(
+        #    [e for e in self.network.edges
+        #     if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+        #)
+        return self.__optical_network
 
     def __nodes_of(self, node_type):
         return [node for node in self.__network.nodes if node.type == node_type]
@@ -507,6 +511,19 @@ class Model(object):
 
         self.network.add_edge(From, To, name=name, coupling_type=coupling_type, owner=weakref.ref(owner), length=1)
 
+        # FIXME: commented code below does not behave as expected, the resulting optical network is not
+        #        correct as we end up with non-physical edges (leading to failures in beam tracing) -- for
+        #        now we just have to copy ALL of the optical-optical coupling edges from the main network
+        #        when adding an edge of this coupling type
+
+        #if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
+        #    self.__optical_network.add_edge(From, To, **self.network[From][To])
+
+        if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
+            self.__optical_network = nx.DiGraph(
+                [e for e in self.network.edges
+                if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+            )
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
@@ -950,7 +967,7 @@ class Model(object):
         except NodeException: raise
 
         # create copy of graph with just optical nodes and optical-optical couplings
-        opt_network = self.optical_network
+        opt_network = self.__optical_network
 
         if via_node is None:
             try: path = nx.shortest_path(opt_network, from_node, to_node)
