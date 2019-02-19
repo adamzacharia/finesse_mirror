@@ -21,7 +21,7 @@ class Space(Connector):
 
         .. note::
 
-            Construction of `Space` instances should not be done directly,
+            Construction of `Space` instances should not be performed directly,
             they are generated automatically when calling :meth:`.Model.connect`
             or :meth:`.Model.chain`.
 
@@ -121,10 +121,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional

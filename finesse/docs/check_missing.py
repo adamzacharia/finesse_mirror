@@ -108,8 +108,8 @@ def recurse_check(file, pre_path=""):
                 )
             )
         )
-    elif not '.' in file and not file.startswith('_') and file != "SuiteSparse":
-        for sub_file in os.listdir(finesse.__file__.replace("__init__.py", file + '/')):
+    elif not '.' in file and not file.startswith('_'):
+        for sub_file in os.listdir(finesse.__file__.replace("__init__.py", pre_path + file + '/')):
             recurse_check(sub_file, pre_path + file + '/')
 
 def check_all():

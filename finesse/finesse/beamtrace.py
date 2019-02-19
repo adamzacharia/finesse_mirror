@@ -65,6 +65,76 @@ class Tracer(object):
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
         :class:`.TraceType` for the options available.
+
+        .. note::
+
+            The `kwargs` that can be passed to this method depend upon the type of trace
+            being performed. Below are shown the lists of accepted keyword arguments for
+            each `trace_type` used. **Note that these are given for development information,
+            the use of these arguments is largely an implementation detail.**
+
+            .. rubric:: ``TraceType.SIMULATION``
+
+            Compulsory arguments:
+
+            * `current` (current optical node in the trace)
+            * `trace_out` (a reference to the :class:`.TracerOut` object for storing the trace output)
+
+            Optional arguments:
+
+            * `traced` -- a set of all the nodes traced so far
+            * `branched_beamsplitters` -- a set of all the beam splitter instances
+              on which all branch tracing has been accounted for - see :ref:`tracing_manual` for details
+            * `from_user` -- a flag indicating whether the trace started from a node with
+              :class:`.QSetMode` as ``QSetMode == QSetMode.USER``
+            * `from_cav` -- a reference to the :class:`.Cavity` from which the trace was started - if any
+            * `traced_cavs` -- a set of all cavities traced so far
+            * `set_symmetric` -- a flag indicating whether to set the :attr:`.OpticalNode.opposite` instance
+              beam parameter to :math:`-q^*` where :math:`q` is the beam parameter of the current node
+
+            .. rubric:: ``TraceType.UTILITY``
+
+            Compulsory arguments:
+
+            * `from_node` -- optical node from which to start trace
+            * `to_node` -- optical node to trace to
+
+            Optional arguments:
+
+            * `via_node` -- optical node(s) that the trace must traverse through
+            * `q_in` -- beam parameter value to use at the starting node
+            * `datax` -- an empty dictionary for storing utility beam trace data
+              for tangential plane
+            * `datay` -- an empty dictionary for storing utility beam trace data
+              for sagittal plane
+
+            Note that `datax` and `datay` cannot both be `None`.
+
+            .. rubric:: ``TraceType.ABCD``
+
+            Compulsory arguments:
+
+            * `from_node` -- optical node from which to start trace
+            * `to_node` -- optical node to trace to
+
+            Optional arguments:
+
+            * `via_node` -- optical node(s) that the trace must traverse through
+
+            .. rubric:: ``TraceType.RT_ABCD`` or ``TraceType.CAVPOWER``
+
+            Compulsory arguments:
+
+            * `cavity_path` -- the :attr:`.Cavity.path` instance.
+
+        Parameters
+        ----------
+        trace_type : :class:`.TraceType`
+            The type of tracing to perform.
+
+        **kwargs
+            The parameters passed as keyword arguments are dependent upon the `trace_type`
+            used. See the note above for details.
         """
         if not isinstance(trace_type, TraceType):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")

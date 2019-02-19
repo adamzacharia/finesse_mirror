@@ -69,10 +69,10 @@ class Lens(Connector):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction: str, optional

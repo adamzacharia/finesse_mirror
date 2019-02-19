@@ -98,6 +98,7 @@ Classes
     :toctree: generated/
 
     Surface.L
+    Surface.mass
     Surface.phi
     Surface.R
     Surface.Rc

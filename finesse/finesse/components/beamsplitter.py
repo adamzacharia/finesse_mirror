@@ -21,6 +21,25 @@ class Beamsplitter(Surface):
         ----------
         name : str
             Name of newly created `Beamsplitter` instance.
+
+        R : float, optional
+            Reflectivity of the beam splitter.
+
+        T : float, optional
+            Transmissivity of the beam splitter.
+
+        L : float, optional
+            Loss of the beam splitter.
+
+        phi : float, optional
+            Microscopic tuning of the beam splitter [in degrees].
+
+        alpha : float, optional
+            Angle of incidence [in degrees].
+
+        Rc : float, optional
+            Radius of curvature [in metres], defaults to ``numpy.inf`` to
+            indicate a planar surface.
         """
         self.alpha = alpha
         super().__init__(name, R, T, L, phi, Rc)
@@ -81,9 +100,9 @@ class Beamsplitter(Surface):
 
     @property
     def alpha(self):
-        """The angle of incidence of the beamsplitter (in degrees).
+        """The angle of incidence of the beam splitter (in degrees).
 
-        :getter: Returns the beamsplitters' angle of incidence.
+        :getter: Returns the beam splitters angle of incidence.
         :setter: Sets the angle of incidence of the beamsplitter.
         """
         return self.__alpha
@@ -175,10 +194,10 @@ class Beamsplitter(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional

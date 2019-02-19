@@ -29,7 +29,8 @@ the README in the package root directory for information).
 
 This directory contains a script `check_missing.py` which, when run, will show you which
 class methods are currently missing from the `source/api` documentation files and so need
-to be added.
+to be added. It will also notify of any public class methods in the source code which are
+missing docstrings.
 
 ## Writing `numpydoc` docstrings
 

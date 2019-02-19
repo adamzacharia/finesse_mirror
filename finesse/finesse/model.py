@@ -1286,13 +1286,13 @@ class Model(object):
         q_in : :class:`.BeamParam`
             Input beam parameter at `from_node`.
 
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
-        via_node : :class:`.Node` (or sequence of)
+        via_node : :class:`.OpticalNode` (or sequence of)
             Node(s) to traverse via in the path.
 
         direction : str, optional

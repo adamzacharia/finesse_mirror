@@ -35,12 +35,16 @@ class Cavity(ModelElement):
         name : str
             Name of newly created `Cavity` instance.
 
-        source_node : :class:`.Node`
-            Node that the cavity trace starts from.
+        source_node : :class:`.OpticalNode`
+            Node that the cavity path starts from.
 
-        target_node : :class:`.Node`
-            Node that the cavity trace ends at, must be associated with
+        target_node : :class:`.OpticalNode`
+            Node that the cavity path ends at, must be associated with
             the same component as `source_node`.
+
+        via_node : :class:`.OpticalNode`, optional
+            Node that the cavity path must traverse via, defaults to
+            `None` so that no specified via node must be traversed.
         """
         super().__init__(name)
         if source_node.component != target_node.component:
@@ -55,19 +59,17 @@ class Cavity(ModelElement):
 
     @property
     def path(self):
-        """Retrieves an ordered list of the cavity path trace, excluding
-        :class:`.Space` components.
+        """Retrieves an ordered container of the cavity path.
 
-        The list returned is formatted as `[(node, comp_owner), ...]` where
-        `comp_owner` can be any sub-class instance of :class:`.Space` (except
-        for :class:`.Space`) and `node` belongs to `comp_owner`.
+        The return type is an :class:`.OpticalPath` instance which
+        stores an underlying list of the path data.
 
-        :getter: Returns the path of the cavity.
+        :getter: Returns the path of the cavity (read-only).
 
         See Also
         --------
-        finesse.model.Model.path : Retrieves an ordered list of the path trace between two
-                     specified nodes, excluding the spaces in the path.
+        finesse.model.Model.path : Retrieves an ordered container of the path trace between two
+                     specified nodes.
         """
         return self.__path
 
@@ -122,7 +124,7 @@ class Cavity(ModelElement):
 
     @property
     def round_trip_length(self):
-        """The round-trip length of the cavity.
+        """The round-trip length of the cavity [in metres].
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """

@@ -26,13 +26,16 @@ class Mirror(Surface):
         T : float, optional
             Transmittance of the mirror, default is 0.5.
 
+        L : float, optional
+            Loss of the mirror, default is 0.0.
+
         phi : float, optional
-            Tuning of the mirror (in degrees), default is 0.0.
+            Tuning of the mirror [in degrees], default is 0.0.
 
         Rc : float or container of two floats, optional
             The radius of curvature of the mirror (in metres), default
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
-            be set with `(Rcx, Rcy)`.
+            be set with `Rc=(Rcx, Rcy)`.
         """
         super().__init__(name, R, T, L, phi, Rc)
 
@@ -118,10 +121,10 @@ class Mirror(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional

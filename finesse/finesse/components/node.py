@@ -52,7 +52,8 @@ class NodeDirection(enum.Enum):
 
 
 class Port(Freezable):
-    """
+    """A collection of all the nodes at a specific point/surface of
+    a component.
     """
     def __init__(self, name, component, node_type):
         """Constructs a new instance of `Port` with the specified properties.
