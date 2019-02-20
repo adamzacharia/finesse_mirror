@@ -125,6 +125,8 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
+        self.__puts = []
+        self.__xaxis = None
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
@@ -296,6 +298,14 @@ class Model(object):
         return tuple(self.__cavities.keys())
 
     @property
+    def puts(self):
+        """The put commands stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the puts in the model (read-only).
+        """
+        return tuple(self.__puts)
+
+    @property
     def is_built(self):
         """
         Flag indicating whether the model has been built.
@@ -331,6 +341,29 @@ class Model(object):
         :getter: Returns the most recent beam trace output (read-only).
         """
         return self.__last_trace
+
+    @property
+    def xaxis(self):
+        """Dictionary of xaxis attributes for the simulation to plot data
+        points for. Has the format:
+
+        {
+            component: str,
+            parameter: str,
+            scale: str,
+            min: float,
+            max: float,
+            steps: int
+        }
+
+        :getter: Returns a copy of the dictionary (read-only).
+        :setter: Sets the dictionary.
+        """
+        return copy(self.__xaxis)
+
+    @xaxis.setter
+    def xaxis(self, value):
+        self.__xaxis = value
 
     def remove(self, obj):
         """Removes an object from the model.
@@ -481,6 +514,25 @@ class Model(object):
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
+    def put(self, component, parameter, variable, add=False):
+        """Set a component parameter to a variable.
+
+        Parameters
+        ----------
+        component : Sub-class of :class:`.ModelElement` or str
+            The component or name of componenent to set the parameter of.
+
+        parameter : str
+            The name of the parameter to set.
+
+        variable : str
+            The variable name to set the parameter to.
+
+        add : bool, optional
+            Whether to add `variable` to the initial value of the parameter.
+            Defaults to False (overwrite the parameter).
+        """
+        self.__puts.append((component, parameter, variable, add))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:

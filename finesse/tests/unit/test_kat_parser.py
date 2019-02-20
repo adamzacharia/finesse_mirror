@@ -320,10 +320,10 @@ class PutTestCase(KatParserTestCase):
         """)
         self.assertDictEqual(self.parser.blocks[None]["puts"][0],
                              {"component": "l1", "parameter": "P",
-                              "variable": "$x1", "starred": False})
+                              "variable": "$x1", "add": False})
         self.assertDictEqual(self.parser.blocks[None]["puts"][1],
                              {"component": "m1", "parameter": "phi",
-                              "variable": "$mx1", "starred": True})
+                              "variable": "$mx1", "add": True})
 
 
 class NumberTestCase(KatParserTestCase):

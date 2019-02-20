@@ -225,6 +225,18 @@ class KatParser():
                     node = comp.freq_sig
                 model.connect(signal.n1, node)
 
+        # Puts
+        for block, d in blocks.items():
+            for put in d["puts"]:
+                model.put(**put)
+
+        # Xaxis
+        for block, d in blocks.items():
+            for xaxis in d["xaxis"]:
+                if model.xaxis is not None:
+                    raise ValueError("Cannot have more than one xaxis command.")
+                xaxis["steps"] = int(xaxis["steps"])
+                model.xaxis = xaxis
         return model
 
 
@@ -235,13 +247,17 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "FTBLOCK_END",
               "FTBLOCK_START", "FUNCTION", "FSIG", "LASER", "LENS", "LOCK",
               "MIRROR", "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT",
-              "SPACE", "VARIABLE"}
+              "SPACE", "VARIABLE", "XAXIS"}
 
+    # In order to allow components which are substrings of other components
+    # (e.g. 'l' and 'lens'), these should be sorted in length order, from
+    # longest to shortest.
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
     PHOTO_DETECTOR = r"pd[0-9]*"
-    LOCK = r"lock\*?"
     NOPLOT = r"noplot"
+    XAXIS = r"xaxis"
+    LOCK = r"lock\*?"
     LENS = r"lens"
     ATTRIBUTE = r"attr"
     CONSTANT = r"const"
@@ -355,6 +371,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def XAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
 
 class _KatComponentLEX(Lexer):
     """Kat file lexer, component state."""
@@ -437,6 +457,7 @@ class _KatYACC(Parser):
                 "locks": [],
                 "puts": [],
                 "noplots": [],
+                "xaxis": [],
                 }
 
     @_("instruction", "statement instruction")
@@ -666,7 +687,7 @@ class _KatYACC(Parser):
 
     @_("PUT STRING STRING NUMBER")
     def instruction(self, p):
-        params = ["component", "parameter", "variable", "starred"]
+        params = ["component", "parameter", "variable", "add"]
         values = [p[i] for i in range(1, len(p))]
 
         if p[0].endswith("*"):
@@ -683,6 +704,15 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["noplots"].append(dict(zip(params, values)))
+
+    @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["component", "parameter", "scale", "min", "max", "steps"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["xaxis"].append(dict(zip(params, values)))
+
 
     def error(self, p):
         raise KatParserError(f"{p.value}",
