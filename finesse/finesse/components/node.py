@@ -207,6 +207,7 @@ class Node(object):
         self.__type = node_type
         self.__direction = direction
         self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
+        self.__port_name = "{}.{}".format(port.name, name)
 
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
@@ -221,6 +222,13 @@ class Node(object):
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
         """
         return self.__full_name
+
+    @property
+    def port_name(self):
+        """
+        :getter: Returns a shortened name of the node: {port name}.{node name}
+        """
+        return self.__port_name
 
     @property
     def type(self):

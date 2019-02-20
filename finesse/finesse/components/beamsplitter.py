@@ -296,62 +296,45 @@ class Beamsplitter(Surface):
         self.K31 = tmp.copy()
         self.K42 = tmp.copy()
 
-    def _fill_matrix(self, sim):
-        con = list(self._registered_connections)
+    def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies.values():
             np.multiply(
                 self._r * self.__tuning,
                 self.K12,
-                out=sim[
-                    (self, con[0], freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n2.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__tuning,
                 self.K21,
-                out=sim[
-                    (self, con[1], freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K34,
-                out=sim[
-                    (self, con[2], freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K43,
-                out=sim[
-                    (self, con[3], freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K13,
-                out=sim[
-                    (self, con[4], freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K24,
-                out=sim[
-                    (self, con[5], freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K31,
-                out=sim[
-                    (self, con[6], freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K42,
-                out=sim[
-                    (self, con[7], freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n2.o", freq, freq)][:]
             )

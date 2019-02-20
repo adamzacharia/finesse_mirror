@@ -153,10 +153,11 @@ class Space(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        con = list(self._registered_connections)
+        con1 = f"{self.n1.i.port_name}->{self.n2.o.port_name}"
+        con2 = f"{self.n2.i.port_name}->{self.n1.o.port_name}"
         for freq in sim.frequencies.values():
-            sim[(self, con[0], freq, freq)][:] = self.__I
-            sim[(self, con[1], freq, freq)][:] = self.__I
+            sim[(self, con1, freq, freq)][:] = self.__I
+            sim[(self, con2, freq, freq)][:] = self.__I
 
         if not sim.is_audio:
             return
@@ -178,8 +179,8 @@ class Space(Connector):
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
 
-            con1 = f"phase_sig.i->{self.n2.o.full_name}"
-            con2 = f"phase_sig.i->{self.n1.o.full_name}"
+            con1 = f"phase_sig.i->{self.n2.o.port_name}"
+            con2 = f"phase_sig.i->{self.n1.o.port_name}"
 
             np.multiply(c_n1_i * factor,
                         self.__I,

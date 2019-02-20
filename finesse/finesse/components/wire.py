@@ -65,6 +65,7 @@ class Wire(Connector):
             return
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
-        con = list(self._registered_connections)
-        sim[(self, con[0], None, None)][:] = I
-        sim[(self, con[1], None, None)][:] = I
+        con1 = f"{self.n1.i.port_name}->{self.n2.o.port_name}"
+        con2 = f"{self.n2.i.port_name}->{self.n1.o.port_name}"
+        sim[(self, con1, None, None)][:] = I
+        sim[(self, con2, None, None)][:] = I

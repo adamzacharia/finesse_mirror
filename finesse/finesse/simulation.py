@@ -6,6 +6,7 @@ performing specific executions of a :class:`.Model`.
 import weakref
 import networkx as nx
 import numpy as np
+import re
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
@@ -319,7 +320,9 @@ class Simulation(object):
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
 
-                        key = [owner, name.replace(f'{owner.name}.', '')]
+                        key_name = re.sub(r"^[^.]*\.", "", name)
+                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
                         # position How we get these depends on the type of
@@ -454,7 +457,8 @@ class Simulation(object):
             self.detector_out[detector.name] = []
 
         for point in points:
-            setattr(xaxis["component"], xaxis["parameter"], point)
+            if xaxis is not None:
+                setattr(xaxis["component"], xaxis["parameter"], point)
             if fill_matrix:
                 self.fill(fill_all=True, carrier=carriers)
             if zero_rhs:
