@@ -61,8 +61,9 @@ class Space(Connector):
 
         self._add_port('n1', NodeType.OPTICAL)
         self._add_port('n2', NodeType.OPTICAL)
+
         # From the Space's perspective the input and output
-        # nodes are swapped around for it's ports
+        # nodes are swapped around for its ports
         self.n1._add_node('i', None, portA.o)
         self.n1._add_node('o', None, portA.i)
         self.n2._add_node('i', None, portB.o)
@@ -153,8 +154,8 @@ class Space(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        con1 = f"{self.n1.i.port_name}->{self.n2.o.port_name}"
-        con2 = f"{self.n2.i.port_name}->{self.n1.o.port_name}"
+        con1 = f"{self.n1.i.full_name}->{self.n2.o.full_name}"
+        con2 = f"{self.n2.i.full_name}->{self.n1.o.full_name}"
         for freq in sim.frequencies.values():
             sim[(self, con1, freq, freq)][:] = self.__I
             sim[(self, con2, freq, freq)][:] = self.__I
@@ -179,8 +180,8 @@ class Space(Connector):
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
 
-            con1 = f"phase_sig.i->{self.n2.o.port_name}"
-            con2 = f"phase_sig.i->{self.n1.o.port_name}"
+            con1 = f"{self.name}.phase_sig.i->{self.n2.o.full_name}"
+            con2 = f"{self.name}.phase_sig.i->{self.n1.o.full_name}"
 
             np.multiply(c_n1_i * factor,
                         self.__I,

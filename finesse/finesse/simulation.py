@@ -9,7 +9,7 @@ import numpy as np
 import re
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
-from .components import FrequencyGenerator
+from .components import FrequencyGenerator, Space, Wire
 from .components.node import NodeType
 from .freeze import canFreeze, Freezable
 from .model import Frequency
@@ -320,8 +320,15 @@ class Simulation(object):
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
 
-                        key_name = re.sub(r"^[^.]*\.", "", name)
-                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        # Spaces and wires don't own their nodes, so they might
+                        # end up with duplicate submatrix keys if we strip the
+                        # component names from the connection
+                        if not (isinstance(owner, Space)
+                                or isinstance(owner, Wire)):
+                            key_name = re.sub(r"^[^.]*\.", "", name)
+                            key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        else:
+                            key_name = name
                         key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix

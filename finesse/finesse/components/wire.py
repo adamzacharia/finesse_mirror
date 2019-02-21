@@ -50,8 +50,9 @@ class Wire(Connector):
 
         self._add_port('n1', NodeType.ELECTRICAL)
         self._add_port('n2', NodeType.ELECTRICAL)
+
         # From the wire's perspective the input and output
-        # nodes are swapped around for it's ports
+        # nodes are swapped around for its ports
         self.n1._add_node('i', None, portA.o)
         self.n1._add_node('o', None, portA.i)
         self.n2._add_node('i', None, portB.o)
@@ -65,7 +66,7 @@ class Wire(Connector):
             return
         I = np.eye(len(sim.homs), dtype=np.complex128)
 
-        con1 = f"{self.n1.i.port_name}->{self.n2.o.port_name}"
-        con2 = f"{self.n2.i.port_name}->{self.n1.o.port_name}"
+        con1 = f"{self.n1.i.full_name}->{self.n2.o.full_name}"
+        con2 = f"{self.n2.i.full_name}->{self.n1.o.full_name}"
         sim[(self, con1, None, None)][:] = I
         sim[(self, con2, None, None)][:] = I
