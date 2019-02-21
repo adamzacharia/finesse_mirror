@@ -76,7 +76,9 @@ class AmplitudeDetector(Detector):
                 f = freq.f.f
             else:
                 f = freq.f
-            if f == self.f - freq.order * sim.model.fsig:
+            if sim.is_audio:
+                f += freq.order * sim.model.fsig
+            if f == self.f:
                 res = sim.out[sim.field(self._node, freq.index, hom)]
                 if freq.order < 0:
                     res = res.conj()

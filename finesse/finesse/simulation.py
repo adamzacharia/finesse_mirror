@@ -325,11 +325,11 @@ class Simulation(object):
                         key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
-                        # position How we get these depends on the type of
+                        # position. How we get these depends on the type of
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, i))
+                                iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:

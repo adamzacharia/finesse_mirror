@@ -644,9 +644,8 @@ class Model(object):
         necessary and informing the components.
         """
 
-        sources      = []
-        sources_hash = []
-        source_comp  = []
+        sources = []
+        source_comp = []
 
         # TODO, ddb: Should probably store references to FrequencyGenerator
         # objects in some list somewhere and iterate over them than looping
@@ -657,24 +656,24 @@ class Model(object):
 
             freqs = comp._registered_frequencies()
             for name, (freq, order) in freqs.items():
-                if order != 0: # zeroth order frequency generator, so a frequency source
+                if order != 0:
                     continue
+                # Zeroth order frequency generator, so a frequency source
 
-                sources.append((freq,))
-                sources_hash.append(hash(sources[-1]))
-                source_comp.append((comp,name))
+                sources.append(freq)
+                source_comp.append((comp, name))
 
         # map requested frequencies to unique values
         # idx is a list of unique sources
-        # inv maps any source to the unique sources so we can tell it what frequency
-        # object to use
+        # inv maps any source to the unique sources so we can tell it what
+        # frequency object to use
         _, idx, inv = np.unique(sources, return_index=True, return_inverse=True)
         src_freqs = []
 
         # make the frequency objects
         for n, i in enumerate(idx):
-            freq, = sources[i]
-            f = Frequency('frequency_%i'%n, f=freq, order=0, index=n)
+            freq = sources[i]
+            f = Frequency(f'frequency_{n}', f=freq, order=0, index=n)
             src_freqs.append(f)
             self.__frequencies[f.name] = f
 
@@ -685,37 +684,37 @@ class Model(object):
             granted = (n == i)
             comp._on_response(name, granted, weakref.ref(src_freqs[i]))
 
-        # ddb. sort this out later
-        # for comp in self.__components:
-        #     if isinstance(comp, FrequencyGenerator):
-        #
-        #         freqs = comp._registered_frequencies()
-        #
-        #         for name, (freq, order) in freqs.items():
-        #             if order < 1:
-        #                 continue
-        #             # this is a modulation
-        #             # TODO: probably get rid of copy, as mentioned above
-        #             for carrier in copy(self.__frequencies).values():
-        #                 if carrier.order > 0:
-        #                     continue
-        #                 fname = carrier.name + "_" + comp.name + "_psb" + str(order)
-        #                 f = Frequency(fname,
-        #                         f=carrier.f + freq,
-        #                         order=order,
-        #                         index=len(self.__frequencies)
-        #                     )
-        #                 comp._on_response(name, True, weakref.ref(f))
-        #                 self.__frequencies[fname] = f
-        #
-        #                 fname = carrier.name + "_" + comp.name + "_msb" + str(order)
-        #                 f = Frequency(fname,
-        #                         f=carrier.f - freq,
-        #                         order=order,
-        #                         index=len(self.__frequencies)
-        #                     )
-        #                 comp._on_response(name, True, weakref.ref(f))
-        #                 self.__frequencies[fname] = f
+        for comp in self.__components:
+            if not isinstance(comp, FrequencyGenerator):
+                continue
+
+            freqs = comp._registered_frequencies()
+            for name, (freq, order) in freqs.items():
+                if order < 1:
+                    continue
+                # This is a modulation
+                for carrier in copy(self.__frequencies).values():
+                    if carrier.order > 0:
+                        continue
+                    fname = f"{carrier.name}_{comp.name}_psb{order}"
+                    f = Frequency(
+                            fname,
+                            f=carrier.f + freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
+
+                    fname = f"{carrier.name}_{comp.name}_msb{order}"
+                    f = Frequency(
+                            fname,
+                            f=carrier.f - freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
 
     def chain(self, *args, start=None, port=None):
         """

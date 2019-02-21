@@ -6,6 +6,7 @@ import numpy as np
 from scipy.special import j0, jn
 from .general import CouplingType, InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
 
+
 class Modulator(Connector, FrequencyGenerator):
     """
     A class representing a modulator optical component with associated
@@ -42,9 +43,8 @@ class Modulator(Connector, FrequencyGenerator):
         FrequencyGenerator.__init__(self)
 
         if mod_type == "am" and order > 1:
-            raise Exception("Amplitude modulation can only have order 1")
+            raise ValueError("Amplitude modulation can only have order 1")
         self.f = f
-        self.frequency_couplings = None
         self.midx = midx
         self.order = order
         self.mod_type = mod_type
@@ -65,10 +65,16 @@ class Modulator(Connector, FrequencyGenerator):
                                      interaction_type=InteractionType.TRANSMISSION)
 
     def _couples_frequency(self, connection, f_in, f_out):
+        if f_in.carrier is not None:
+            # This is a signal simulation, so don't do any modulation of
+            # sidebands
+            if f_in.f == f_out.f and f_in.order == f_out.order:
+                return True
+            return False
         df = f_in.f - f_out.f
         order = df / self.f
         # TODO: Does this work for non-integer frequencies?
-        if order.is_integer():
+        if order.is_integer() and np.abs(order) <= self.order - np.abs(f_in.order):
             return True
         return False
 
@@ -148,11 +154,17 @@ class Modulator(Connector, FrequencyGenerator):
                     self.__I,
                     out=sim[(self, "n2.i->n1.o", freq1, freq1)][:])
 
+            if sim.is_audio:
+                # Don't create modulations of signal sidebands
+                continue
+
             for freq2 in sim.frequencies.values():
+                if freq2 == freq1:
+                    continue
                 df = freq1.f - freq2.f
                 order = df / self.f
                 # TODO: Does this work for non-integer frequencies?
-                if not order.is_integer():
+                if not order.is_integer() or np.abs(order) + np.abs(freq1.order) > self.order:
                     continue
                 if self.mod_type == "am":
                     if order != 1 and order != -1:
