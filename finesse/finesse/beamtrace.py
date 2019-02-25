@@ -84,6 +84,7 @@ class Tracer(object):
             Optional arguments:
 
             * `traced` -- a set of all the nodes traced so far
+            * `traced_cavs` -- a set of all cavities traced so far
             * `branched_beamsplitters` -- a set of all the beam splitter instances
               on which all branch tracing has been accounted for - see :ref:`tracing_manual`
               for details
@@ -91,7 +92,6 @@ class Tracer(object):
               :class:`.QSetMode` as ``QSetMode == QSetMode.USER``
             * `from_cav` -- a reference to the :class:`.Cavity` from which the trace
               was started - if any
-            * `traced_cavs` -- a set of all cavities traced so far
             * `set_symmetric` -- a flag indicating whether to set the :attr:`.OpticalNode.opposite`
               instance beam parameter to :math:`-q^*` where :math:`q` is the beam parameter of the
               current node
@@ -310,7 +310,6 @@ class Tracer(object):
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
-
         # if current node is at a beam splitter then the beam needs to be propagated
         # along all branches - grab the branch that the beam cannot physically reach
         # from the current node and add it to successors for future tracing

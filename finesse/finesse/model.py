@@ -1314,12 +1314,24 @@ class Model(object):
 
         if len(trace_out.data) != len(self.optical_nodes):
             diff = list(set(self.optical_nodes).difference(trace_out.data.keys()))
+            # if we're not setting opposite node qs to -q* ...
+            if not set_symmetric:
+                for node in diff:
+                    # ... but we've encountered a node which has no successors,
+                    # then set node.opposite.q to -q* as it's the only option
+                    if not list(self.optical_network.successors(node.opposite)):
+                        qx, qy, _ = trace_out.data[node.opposite]
+                        trace_out.data[node] = (
+                            -qx.conjugate(), -qy.conjugate(), QSetMode.AUTO
+                        )
+                        diff.remove(node)
             for node, qs in trace_out.data.items():
                 if qs[0] is None or qs[1] is None:
                     diff.append(node)
-            raise RuntimeError("Fatal error in beam tracing, not all "
-                               "node q values have been set! The following "
-                               "nodes have not been set: {}".format(diff))
+            if diff:
+                raise RuntimeError("Fatal error in beam tracing, not all "
+                                   "node q values have been set! The following "
+                                   "nodes have not been set: {}".format(diff))
 
         self.__last_trace = trace_out.data
         return trace_out

@@ -1,3 +1,5 @@
+# pylint: disable = invalid-name, missing-docstring
+
 """
 Script to check for missing function, class and class method
 documentation in the source/api documentation files.
@@ -49,12 +51,12 @@ def iterate_class_methods(file, classes):
 
 def iterate_functions(file, functions):
     funcs = []
-    for i, tup in enumerate(functions):
-        file.seek(tup[0])
+    for (spos, name) in functions:
+        file.seek(spos)
         docline = file.readline()
-        if not tup[1].startswith('_'):
-            funcs.append((tup[1], (docline.lstrip().startswith("\"\"\"") or
-                                   docline.lstrip().startswith("r\"\"\""))))
+        if not name.startswith('_'):
+            funcs.append((name, (docline.lstrip().startswith("\"\"\"") or
+                                 docline.lstrip().startswith("r\"\"\""))))
     return funcs
 
 def classes_methods_in(file):
