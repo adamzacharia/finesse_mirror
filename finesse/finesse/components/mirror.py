@@ -155,7 +155,7 @@ class Mirror(Surface):
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc if '1' in from_node.port.name else 2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node.port.number == 1 else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission
@@ -170,7 +170,7 @@ class Mirror(Surface):
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2-nr1)/Rc if '1' in from_node.port.name else -(nr2-nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node.port.number == 1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 

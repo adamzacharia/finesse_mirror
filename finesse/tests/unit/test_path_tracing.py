@@ -33,11 +33,6 @@ class PathTracingTestCase(TestCase):
 
     def test_fullpath_laser_to_mirror(self):
         """Test path finding from a single laser to a single mirror."""
-        # TODO: change to use chain call below when chain works again
-        #       => although might be worth just using add and connect for
-        #          these tests anyway as the unit tests for Model.chain may
-        #          need to use model.path
-        #self.model.chain(Laser("L0"), 1.0, Mirror("M"))
         self.model.add([Laser("L0"), Mirror("M")])
         self.model.connect(self.model.L0.n1, self.model.M.n1)
 
