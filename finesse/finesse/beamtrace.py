@@ -37,10 +37,37 @@ class TracerOut(object):
         """Constructs a new instance of `TraceOut` with an empty
         `data` dictionary.
         """
-        self.data = {} # stores nodes as keys and (qx, qy, QSetMode) as values
+        self.data = OrderedDict() # stores nodes as keys and (qx, qy, QSetMode) as values
+
     def clear(self):
         """Clears the data field."""
         self.data.clear()
+
+    @property
+    def data_qx(self):
+        """A copy of the underlying `data` dictionary but with only
+        the tangential plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 tangential plane beam parameters (read-only).
+        """
+        qxs = OrderedDict()
+        for node, (qx, _, _) in self.data.items():
+            qxs[node] = qx
+        return qxs
+
+    @property
+    def data_qy(self):
+        """A copy of the underlying `data` dictionary but with only
+        the sagittal plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 sagittal plane beam parameters (read-only).
+        """
+        qys = OrderedDict()
+        for node, (_, qy, _) in self.data.items():
+            qys[node] = qy
+        return qys
 
 class Tracer(object):
     """

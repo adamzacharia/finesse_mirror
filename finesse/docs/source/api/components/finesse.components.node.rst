@@ -66,6 +66,7 @@ Classes
     Node.direction
     Node.full_name
     Node.name
+    Node.port_name
     Node.type
 
 ``Node`` Methods

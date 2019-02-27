@@ -39,6 +39,15 @@ Classes
 
 --------
 
+``TracerOut`` Properties
+========================
+
+.. autosummary::
+    :toctree: generated/
+
+    TracerOut.data_qx
+    TracerOut.data_qy
+
 ``TracerOut`` Methods
 =====================
 

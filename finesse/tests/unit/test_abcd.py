@@ -9,63 +9,11 @@ from finesse import Model
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException
 
-def abcd_space(L, nr):
-    """Analytical form of ABCD matrix for a space."""
-    return np.matrix(
-        [
-            [1.0, L/nr],
-            [0.0, 1.0]
-        ]
-    )
-
-def abcd_lens(f):
-    """Analytical form of ABCD matrix for a lens."""
-    return np.matrix(
-        [
-            [1.0, 0.0],
-            [-1.0/f, 1.0]
-        ]
-    )
-
-def abcd_mirror_t(nr1, nr2, rc):
-    """Analytical form of ABCD matrix for transmission through a mirror."""
-    return np.matrix(
-        [
-            [1.0, 0.0],
-            [(nr2 - nr1)/rc, 1.0]
-        ]
-    )
-
-def abcd_mirror_r(nr1, rc):
-    """Analytical form of ABCD matrix for reflection from a mirror."""
-    return np.matrix(
-        [
-            [1.0, 0.0],
-            [-2*nr1/rc, 1.0]
-        ]
-    )
-
-def abcd_beamsplitter_t(nr1, nr2, alpha1, alpha2, rc):
-    return np.matrix(
-        [
-            [np.cos(alpha2)/np.cos(alpha1), 0.0],
-            [(nr2 - nr1)/rc, np.cos(alpha1)/np.cos(alpha2)]
-        ]
-    )
-
-# TODO: separate this into separate file and call it ModelTestCase instead
-#       as many of the other test cases require a resettable Model instance
-class ABCDTestCase(TestCase):
-    """Resettable test case for ABCD matrix tests."""
-    def setUp(self):
-        self.reset()
-
-    def reset(self):
-        """Reset model."""
-        self.model = Model()
+from tests import ModelTestCase
+from .abcd_analytic import *
 
 
-class SpaceABCDTestCase(ABCDTestCase):
+class SpaceABCDTestCase(ModelTestCase):
     """Space component ABCD matrix tests."""
     def _construct_space(self, name, L, nr):
         self.model.add([Nothing("NULL1"), Nothing("NULL2")])
@@ -114,7 +62,7 @@ class SpaceABCDTestCase(ABCDTestCase):
         )
 
 
-class LensABCDTestCase(ABCDTestCase):
+class LensABCDTestCase(ModelTestCase):
     """Lens component ABCD matrix tests."""
     def test_lens_abcd_transmit(self):
         """Test lens ABCD matrix on transmission."""
@@ -145,7 +93,7 @@ class LensABCDTestCase(ABCDTestCase):
         )
 
 
-class MirrorABCDTestCase(ABCDTestCase):
+class MirrorABCDTestCase(ModelTestCase):
     """Mirror component ABCD matrix tests."""
     def test_mirror_abcd_transmission_no_attached_spaces(self):
         """Test mirror ABCD matrix on transmission with no attached spaces."""
@@ -282,8 +230,32 @@ class MirrorABCDTestCase(ABCDTestCase):
         self.assertListEqual(result_refl_reversed.tolist(), target_refl_reversed.tolist())
 
 
-class BeamsplitterABCDTestCase(ABCDTestCase):
+class BeamsplitterABCDTestCase(ModelTestCase):
     """Beam splitter component ABCD matrix tests."""
+    def test_flat_bs_abcd_transmission(self):
+        """Test flat beam splitter ABCD matrix on transmission."""
+        # radius of curvature = inf, nr1 = nr2 = 1.0
+        bs = Beamsplitter("BS")
+        result_t = bs.ABCD(bs.n1.i, bs.n3.o)
+        target_t = abcd_beamsplitter_tt(1.0, 1.0, 0.0, 0.0, np.inf)
+        self.assertListEqual(result_t.tolist(), target_t.tolist())
+
+        result_s = bs.ABCD(bs.n1.i, bs.n3.o)
+        target_s = abcd_beamsplitter_ts(1.0, 1.0, 0.0, 0.0, np.inf)
+        self.assertListEqual(result_s.tolist(), target_s.tolist())
+
+    def test_flat_bs_abcd_reflection(self):
+        """Test flat beam splitter ABCD matrix on transmission."""
+        # radius of curvature = inf, nr1 = nr2 = 1.0
+        bs = Beamsplitter("BS")
+        result_t = bs.ABCD(bs.n1.i, bs.n2.o)
+        target_t = abcd_beamsplitter_rt(1.0, 0.0, np.inf)
+        self.assertListEqual(result_t.tolist(), target_t.tolist())
+
+        result_s = bs.ABCD(bs.n1.i, bs.n3.o)
+        target_s = abcd_beamsplitter_rs(1.0, 0.0, np.inf)
+        self.assertListEqual(result_s.tolist(), target_s.tolist())
+
     def test_bs_abcd_transmission_tangential_no_attached_spaces(self):
         """Test beam splitter ABCD matrix on transmission for the tangential plane
         with no attached spaces."""
@@ -291,5 +263,55 @@ class BeamsplitterABCDTestCase(ABCDTestCase):
         RoC = 2.5
         bs = Beamsplitter("BS", Rc=RoC)
         result = bs.ABCD(bs.n1.i, bs.n3.o)
-        target = abcd_beamsplitter_t(1.0, 1.0, 0.0, 0.0, RoC)
+        target = abcd_beamsplitter_tt(1.0, 1.0, 0.0, 0.0, RoC)
         self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = bs.ABCD(bs.n3.i, bs.n1.o)
+        target_trns_reversed = abcd_beamsplitter_tt(1.0, 1.0, 0.0, 0.0, -RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_transmission_sagittal_no_attached_spaces(self):
+        """Test beam splitter ABCD matrix on transmission for the sagittal plane
+        with no attached spaces."""
+        # radius of curvature = 13.8m, nr1 = nr2 = 1.0
+        RoC = 13.8
+        bs = Beamsplitter("BS", Rc=RoC)
+        result = bs.ABCD(bs.n1.i, bs.n3.o, direction='y')
+        target = abcd_beamsplitter_ts(1.0, 1.0, 0.0, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = bs.ABCD(bs.n3.i, bs.n1.o, direction='y')
+        target_trns_reversed = abcd_beamsplitter_ts(1.0, 1.0, 0.0, 0.0, -RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_reflection_tangential_no_attached_spaces(self):
+        """Test beam splitter ABCD matrix on reflection for the tangential plane
+        with no attached spaces."""
+        # radius of curvature = -18.9m, nr1 = nr2 = 1.0
+        RoC = -18.9
+        bs = Beamsplitter("BS", Rc=RoC)
+        result = bs.ABCD(bs.n1.i, bs.n2.o)
+        target = abcd_beamsplitter_rt(1.0, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_refl_reversed = bs.ABCD(bs.n2.i, bs.n1.o)
+        target_refl_reversed = abcd_beamsplitter_rt(1.0, 0.0, RoC)
+        self.assertListEqual(result_refl_reversed.tolist(), target_refl_reversed.tolist())
+
+    def test_bs_abcd_reflection_sagittal_no_attached_spaces(self):
+        """Test beam splitter ABCD matrix on reflection for the sagittal plane
+        with no attached spaces."""
+        # radius of curvature = 1.6m, nr1 = nr2 = 1.0
+        RoC = 1.6
+        bs = Beamsplitter("BS", Rc=RoC)
+        result = bs.ABCD(bs.n1.i, bs.n2.o, direction='y')
+        target = abcd_beamsplitter_rs(1.0, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_refl_reversed = bs.ABCD(bs.n2.i, bs.n1.o, direction='y')
+        target_refl_reversed = abcd_beamsplitter_rs(1.0, 0.0, RoC)
+        self.assertListEqual(result_refl_reversed.tolist(), target_refl_reversed.tolist())
