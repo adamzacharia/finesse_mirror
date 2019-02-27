@@ -34,20 +34,13 @@ class OpticalPath(object):
         self.__path = path
 
     def __str__(self):
-        len_optnode = len("<OpticalNode")
-        s = "From optical node              Into component\n"
-        s += "-----------------              --------------\n"
-        for i, (from_node, to_comp) in enumerate(self.__path):
-            # store position of first right arrow and use this to keep it fixed line by line
-            if not i:
-                rarrow_pos = len(str(from_node)) + 4
-            line = f"{from_node}"
-            line += "".ljust(rarrow_pos - len(str(from_node))) + f"\u2192    {to_comp}\n"
-            s += line
-            if from_node != self.__path[-1][0]:
-                s += "".ljust(len_optnode)
-                s += "\u21e9\n"
-        return s
+        from tabulate import tabulate
+        return tabulate(
+            self.__path,
+            ["From optical node", "Into component"],
+            tablefmt="fancy_grid",
+            missingval="None"
+        )
 
     def __iter__(self):
         return iter(self.__path)

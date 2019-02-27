@@ -39,6 +39,18 @@ class TracerOut(object):
         """
         self.data = OrderedDict() # stores nodes as keys and (qx, qy, QSetMode) as values
 
+    def __str__(self):
+        from tabulate import tabulate
+        table = []
+        for node, (qx, qy, qsm) in self.data.items():
+            table.append([node, qx, qy, qsm])
+        return tabulate(
+            table,
+            ["Optical node", "qx", "qy", "Set mode"],
+            tablefmt="fancy_grid",
+            missingval="None"
+        )
+
     def clear(self):
         """Clears the data field."""
         self.data.clear()

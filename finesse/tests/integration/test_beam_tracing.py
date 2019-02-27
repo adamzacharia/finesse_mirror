@@ -12,8 +12,6 @@ from finesse.utilities import apply_ABCD
 from tests import ModelTestCase
 
 
-# TODO: add a few unit tests for finesse.utilities.apply_ABCD so that
-# we know that the following are not passing due to bugs in apply_ABCD
 class SimpleTracesTestCase(ModelTestCase):
     """Simple beam tracing tests."""
     def test_broken_connection_trace(self):
@@ -141,5 +139,45 @@ class SimpleTracesTestCase(ModelTestCase):
             target[self.model.ITM.n1.o], 1, 1
         )
         target[self.model.L0.n1.o] = -target[self.model.L0.n1.i].conjugate()
+
+        self.assertDictEqual(result, target)
+
+    def test_fabry_perot_cav_and_manual_trace(self):
+        """Test beam tracing for a laser -> mirror -> space -> mirror configuration with
+        a cavity object added and a beam parameter set at the laser."""
+        m_roc = 2.5
+        L0_q = -1.1 + 1.6j
+        self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
+        self.model.L0.n1.o.q = L0_q
+        self.model.add(Cavity("FPC", self.model.ITM.n2.o, self.model.ITM.n2.i))
+        result = self.model.beam_trace().data_qx
+
+        # TODO: write generic function to compute the target trace
+        # results for any given simple config
+        target = OrderedDict()
+        # L0 n1
+        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
+        # ITM n2
+        target[self.model.ITM.n2.o] = self.model.FPC.eigenmode
+        target[self.model.ITM.n2.i] = -target[self.model.ITM.n2.o].conjugate()
+        # ETM n1
+        target[self.model.ETM.n1.i] = apply_ABCD(
+            self.model.ITM.n2.o.attached_space.ABCD(self.model.ITM.n2.o, self.model.ETM.n1.i),
+            target[self.model.ITM.n2.o], 1, 1
+        )
+        target[self.model.ETM.n1.o] = -target[self.model.ETM.n1.i].conjugate()
+        # ETM n2
+        target[self.model.ETM.n2.o] = apply_ABCD(
+            self.model.ETM.ABCD(self.model.ETM.n1.i, self.model.ETM.n2.o),
+            target[self.model.ETM.n1.i], 1, 1
+        )
+        target[self.model.ETM.n2.i] = -target[self.model.ETM.n2.o].conjugate()
+        # ITM n1
+        target[self.model.ITM.n1.i] = apply_ABCD(
+            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.ITM.n1.i),
+            target[self.model.L0.n1.o], 1, 1
+        )
+        target[self.model.ITM.n1.o] = -target[self.model.ITM.n1.i].conjugate()
 
         self.assertDictEqual(result, target)

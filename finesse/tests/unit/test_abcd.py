@@ -2,10 +2,8 @@
 
 """ABCD matrix result tests."""
 
-from unittest import TestCase
 import numpy as np
 
-from finesse import Model
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException
 
@@ -315,3 +313,95 @@ class BeamsplitterABCDTestCase(ModelTestCase):
         result_refl_reversed = bs.ABCD(bs.n2.i, bs.n1.o, direction='y')
         target_refl_reversed = abcd_beamsplitter_rs(1.0, 0.0, RoC)
         self.assertListEqual(result_refl_reversed.tolist(), target_refl_reversed.tolist())
+
+    def test_bs_abcd_transmission_tangential_attached_spaces(self):
+        """Test beam splitter ABCD matrix on transmission for the tangential plane
+        with attached spaces."""
+        # radius of curvature = 19.94m, nr1 = 1.04, nr2 = 1.45
+        RoC = 19.94
+        nr1 = 1.04
+        nr2 = 1.45
+        self.model.chain(
+            Nothing("NULL1"),
+            {'L':1, "nr":nr1},
+            Beamsplitter("BS", Rc=RoC)
+        )
+        self.model.add(Nothing("NULL2"))
+        self.model.connect(self.model.BS.n3, self.model.NULL2.n1, L=1, nr=nr2)
+        result = self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n3.o)
+        target = abcd_beamsplitter_tt(nr1, nr2, 0.0, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = self.model.BS.ABCD(self.model.BS.n3.i, self.model.BS.n1.o)
+        target_trns_reversed = abcd_beamsplitter_tt(nr1, nr2, 0.0, 0.0, -RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_transmission_sagittal_attached_spaces(self):
+        """Test beam splitter ABCD matrix on transmission for the sagittal plane
+        with attached spaces."""
+        # radius of curvature = -9m, nr1 = 1.33, nr2 = 1.044
+        RoC = -9.0
+        nr1 = 1.33
+        nr2 = 1.044
+        self.model.chain(
+            Nothing("NULL1"),
+            {'L':1, "nr":nr1},
+            Beamsplitter("BS", Rc=RoC)
+        )
+        self.model.add(Nothing("NULL2"))
+        self.model.connect(self.model.BS.n3, self.model.NULL2.n1, L=1, nr=nr2)
+        result = self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n3.o, direction='y')
+        target = abcd_beamsplitter_ts(nr1, nr2, 0.0, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = self.model.BS.ABCD(self.model.BS.n3.i, self.model.BS.n1.o, direction='y')
+        target_trns_reversed = abcd_beamsplitter_tt(nr1, nr2, 0.0, 0.0, -RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_reflection_tangential_attached_spaces(self):
+        """Test beam splitter ABCD matrix on reflection for the tangential plane
+        with attached spaces."""
+        # radius of curvature = 10.66m, nr1 = 1.07, nr2 = 1.70
+        RoC = 10.66
+        nr1 = 1.07
+        nr2 = 1.70
+        self.model.chain(
+            Nothing("NULL1"),
+            {'L':1, "nr":nr1},
+            Beamsplitter("BS", Rc=RoC)
+        )
+        self.model.add(Nothing("NULL2"))
+        self.model.connect(self.model.BS.n2, self.model.NULL2.n1, L=1, nr=nr2)
+        result = self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n2.o)
+        target = abcd_beamsplitter_rt(nr1, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = self.model.BS.ABCD(self.model.BS.n2.i, self.model.BS.n1.o)
+        target_trns_reversed = abcd_beamsplitter_rt(nr2, 0.0, RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_reflection_sagittal_attached_spaces(self):
+        """Test beam splitter ABCD matrix on reflection for the sagittal plane
+        with attached spaces."""
+        # radius of curvature = 10.66m, nr1 = 1.07, nr2 = 1.70
+        RoC = 10.66
+        nr1 = 1.07
+        nr2 = 1.70
+        self.model.chain(
+            Nothing("NULL1"),
+            {'L':1, "nr":nr1},
+            Beamsplitter("BS", Rc=RoC)
+        )
+        self.model.add(Nothing("NULL2"))
+        self.model.connect(self.model.BS.n2, self.model.NULL2.n1, L=1, nr=nr2)
+        result = self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n2.o, direction='y')
+        target = abcd_beamsplitter_rs(nr1, 0.0, RoC)
+        self.assertListEqual(result.tolist(), target.tolist())
+
+        # check reversed propagation
+        result_trns_reversed = self.model.BS.ABCD(self.model.BS.n2.i, self.model.BS.n1.o)
+        target_trns_reversed = abcd_beamsplitter_rs(nr2, 0.0, RoC)
+        self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
