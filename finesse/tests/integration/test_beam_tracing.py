@@ -4,16 +4,17 @@
 
 from collections import OrderedDict
 
-from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror, Nothing
+from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import NodeException
 from finesse.gaussian import BeamParam
+from finesse.parse import KatParser
 from finesse.utilities import apply_ABCD
 
 from tests import ModelTestCase
 
 
 class SimpleTracesTestCase(ModelTestCase):
-    """Simple beam tracing tests."""
+    """Simple beam tracing tests - i.e. single cavities, no beam splitters."""
     def test_broken_connection_trace(self):
         """Test beam tracing for a configuration with a broken connection."""
         self.model.add([Laser("L0"), Mirror("M")])
@@ -179,5 +180,86 @@ class SimpleTracesTestCase(ModelTestCase):
             target[self.model.L0.n1.o], 1, 1
         )
         target[self.model.ITM.n1.o] = -target[self.model.ITM.n1.i].conjugate()
+
+        self.assertDictEqual(result, target)
+
+
+class AdvancedTracesTestCase(ModelTestCase):
+    """Advanced beam tracing tests - i.e. interferometers with multiple cavities and
+    configurations with several user set nodes and cavity objects."""
+    def test_michelson_trace(self):
+        L0_q = -1.4 + 2.5j
+        MODEL = r"""
+        l L0 1 0 nL0
+        s s1 0.5 nL0 nBS1
+
+        bs BS 0.5 0.5 0 0 nBS1 nBS2 nBS3 nBS4
+
+        s sy0 1.0 nBS2 nMY1
+        m MY 0.5 0.5 0 nMY1 nMY2
+        attr MY Rc 2.5
+
+        s sx0 1.0 nBS3 nMX1
+        m MX 0.5 0.5 0 nMX1 nMX2
+        attr MX Rc 2.5
+        """
+        kp = KatParser()
+        kp.parse(MODEL)
+        self.model = kp.build()
+        self.model.L0.n1.o.q = L0_q
+        result = self.model.beam_trace().data_qx
+
+        target = OrderedDict()
+        # L0 n1
+        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
+        # BS n1
+        target[self.model.BS.n1.i] = apply_ABCD(
+            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.BS.n1.i),
+            target[self.model.L0.n1.o], 1, 1
+        )
+        target[self.model.BS.n1.o] = -target[self.model.BS.n1.i].conjugate()
+        # BS n3
+        target[self.model.BS.n3.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n3.o),
+            target[self.model.BS.n1.i], 1, 1
+        )
+        target[self.model.BS.n3.i] = -target[self.model.BS.n3.o].conjugate()
+        # MX n1
+        target[self.model.MX.n1.i] = apply_ABCD(
+            self.model.BS.n3.o.attached_space.ABCD(self.model.BS.n3.o, self.model.MX.n1.i),
+            target[self.model.BS.n3.o], 1, 1
+        )
+        target[self.model.MX.n1.o] = -target[self.model.MX.n1.i].conjugate()
+        # MX n2
+        target[self.model.MX.n2.o] = apply_ABCD(
+            self.model.MX.ABCD(self.model.MX.n1.i, self.model.MX.n2.o),
+            target[self.model.MX.n1.i], 1, 1
+        )
+        target[self.model.MX.n2.i] = -target[self.model.MX.n2.o].conjugate()
+        # BS n2
+        target[self.model.BS.n2.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n2.o),
+            target[self.model.BS.n1.i], 1, 1
+        )
+        target[self.model.BS.n2.i] = -target[self.model.BS.n2.o].conjugate()
+        # MY n1
+        target[self.model.MY.n1.i] = apply_ABCD(
+            self.model.BS.n2.o.attached_space.ABCD(self.model.BS.n2.o, self.model.MY.n1.i),
+            target[self.model.BS.n2.o], 1, 1
+        )
+        target[self.model.MY.n1.o] = -target[self.model.MY.n1.i].conjugate()
+        # MY n2
+        target[self.model.MY.n2.o] = apply_ABCD(
+            self.model.MY.ABCD(self.model.MY.n1.i, self.model.MY.n2.o),
+            target[self.model.MY.n1.i], 1, 1
+        )
+        target[self.model.MY.n2.i] = -target[self.model.MY.n2.o].conjugate()
+        # BS n4
+        target[self.model.BS.n4.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.n2.i, self.model.BS.n4.o),
+            target[self.model.BS.n2.i], 1, 1
+        )
+        target[self.model.BS.n4.i] = -target[self.model.BS.n4.o].conjugate()
 
         self.assertDictEqual(result, target)

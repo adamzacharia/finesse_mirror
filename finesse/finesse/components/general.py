@@ -305,6 +305,8 @@ class Connector(ModelElement):
         coupling_t : :class:`.CouplingType`
             The type of coupling between the specified nodes.
         """
+        if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
+            return None
         try:
             return determine_coupling_type(from_node, to_node)
         except KeyError:
@@ -457,6 +459,12 @@ class Connector(ModelElement):
             raise NodeException(
                 "Cannot compute ABCD matrix when from_node"
                 "and to_node are both output nodes.",
+                [from_node, to_node]
+            )
+
+        if self.coupling_type(from_node, to_node) is None:
+            raise NodeException(
+                f"No coupling exists between {from_node} -> {to_node}",
                 [from_node, to_node]
             )
 

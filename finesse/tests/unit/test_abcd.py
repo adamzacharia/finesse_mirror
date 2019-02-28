@@ -5,7 +5,7 @@
 import numpy as np
 
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
-from finesse.exceptions import NodeException
+from finesse.exceptions import NodeException, TotalReflectionError
 
 from tests import ModelTestCase
 from .abcd_analytic import *
@@ -55,8 +55,8 @@ class SpaceABCDTestCase(ModelTestCase):
         self._construct_space(name='S', L=1.0, nr=1.0)
         self.assertRaises(
             NodeException,
-            callable=self.model.S.ABCD,
-            args=(self.model.NULL1.n2.o, self.model.NULL1.n2.i)
+            self.model.S.ABCD,
+            self.model.NULL1.n2.o, self.model.NULL1.n2.i
         )
 
 
@@ -84,11 +84,7 @@ class LensABCDTestCase(ModelTestCase):
     def test_lens_abcd_reflect(self):
         """Test lens ABCD matrix on reflection."""
         lens = Lens("lens", 1.0)
-        self.assertRaises(
-            NodeException,
-            callable=lens.ABCD,
-            args=(lens.n1.i, lens.n1.o)
-        )
+        self.assertRaises(NodeException, lens.ABCD, lens.n1.i, lens.n1.o)
 
 
 class MirrorABCDTestCase(ModelTestCase):
@@ -230,6 +226,15 @@ class MirrorABCDTestCase(ModelTestCase):
 
 class BeamsplitterABCDTestCase(ModelTestCase):
     """Beam splitter component ABCD matrix tests."""
+    def test_bs_abcd_no_coupling(self):
+        """Test that beam splitter ABCD method raises an exception when calling with nodes that have no coupling."""
+        bs = Beamsplitter("BS")
+
+        self.assertRaises(NodeException, bs.ABCD, bs.n1.i, bs.n4.o)
+        self.assertRaises(NodeException, bs.ABCD, bs.n2.i, bs.n3.o)
+        self.assertRaises(NodeException, bs.ABCD, bs.n3.i, bs.n2.o)
+        self.assertRaises(NodeException, bs.ABCD, bs.n4.i, bs.n1.o)
+
     def test_flat_bs_abcd_transmission(self):
         """Test flat beam splitter ABCD matrix on transmission."""
         # radius of curvature = inf, nr1 = nr2 = 1.0
@@ -405,3 +410,22 @@ class BeamsplitterABCDTestCase(ModelTestCase):
         result_trns_reversed = self.model.BS.ABCD(self.model.BS.n2.i, self.model.BS.n1.o)
         target_trns_reversed = abcd_beamsplitter_rs(nr2, 0.0, RoC)
         self.assertListEqual(result_trns_reversed.tolist(), target_trns_reversed.tolist())
+
+    def test_bs_abcd_total_reflection(self):
+        """Test beam splitter ABCD matrix with angles and refractive indices configured for total reflection."""
+        nr1 = 1.45
+        nr2 = 1.0
+        alpha1 = 45.0
+        self.model.chain(
+            Nothing("NULL1"),
+            {'L':1, "nr":nr1},
+            Beamsplitter("BS", alpha=alpha1)
+        )
+        self.model.add(Nothing("NULL2"))
+        self.model.connect(self.model.BS.n2, self.model.NULL2.n1, L=1, nr=nr2)
+
+        self.assertRaises(
+            TotalReflectionError,
+            self.model.BS.ABCD,
+            self.model.BS.n1.i, self.model.BS.n2.o
+        )

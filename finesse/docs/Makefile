@@ -25,7 +25,7 @@ clean:
 	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
 
 autogendoc: $(PKGDIR) $(SRCDIRS) $(SRCFILES)
-	bash ./autogen.sh
+	python autogen.py
 
 sourcecode:
 	$(MAKE) -C ../
