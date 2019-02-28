@@ -17,6 +17,9 @@ input can be properly described by the (hopefully known) beam parameter of
 the laser's output mode. In addition, in most cavities the light fields can
 be described safely by using cavity eigenmodes.
 
+Algorithm details
+-----------------
+
 |Finesse| 3 provides two methods for setting beam parameters at nodes: accessing
 the :attr:`.OpticalNode.q` attribute and adding an instance of a :class:`.Cavity`
 to a :class:`.Model` instance. These are equivalent to the ``gauss`` and ``cav``
@@ -92,3 +95,15 @@ The tracing algorithm for |Finesse| 3 works as follows:
 As implied previously, all the beam parameters set initially and computed during the trace
 are stored in the :attr:`.Model.last_trace` dictionary. This container is then used in the
 simulation to compute the field amplitudes for each node.
+
+Example
+-------
+
+The animation below demonstrates an example execution of the beam tracing algorithm used by |Finesse| 3
+for the case of a Fabry-Perot optical resonator where a :class:`.Cavity` has been added to the model. A
+beam parameter is also specified manually at the laser `L0`. This then shows, visually, how the branch
+nodes at a beam splitter are handled and also what occurs when a node is encountered which has an associated
+attached space with a user set node beam parameter at the other end.
+
+.. image:: images/fp_trace.gif
+    :align: center
