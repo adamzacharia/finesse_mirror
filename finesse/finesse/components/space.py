@@ -142,10 +142,18 @@ class Space(Connector):
             ]
         )
 
-    def _fill_matrix(self, sim, carrier=None):
-        I = np.eye(len(sim.homs), dtype=np.complex128)
+    def _on_build(self, sim):
+        # TODO: ddb why doesn't this get called??
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        
 
+    def _fill_matrix(self, sim, carrier=None):
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        
         con = list(self._registered_connections)
+        
         for freq in sim.frequencies.values():
-            sim[(self, con[0], freq, freq)][:] = I
-            sim[(self, con[1], freq, freq)][:] = I
+            a = self.__I * np.exp(-2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
+            
+            sim[(self, con[0], freq, freq)][:] = a
+            sim[(self, con[1], freq, freq)][:] = a

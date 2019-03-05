@@ -60,6 +60,7 @@ with carrier, signal:
         plt.xlabel("Feedback gain")
         plt.ylabel('Photodiode output phase [deg]')
         
+print("done")
 plt.legend()
 plt.tight_layout()
 

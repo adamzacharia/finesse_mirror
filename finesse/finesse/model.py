@@ -14,7 +14,7 @@ from collections import Iterable
 from collections import OrderedDict
 
 from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
-from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire
+from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire, Joint
 from .components.node import QSetMode, NodeType, OpticalNode
 from .components.general import CouplingType
 from .detectors import Detector
@@ -29,7 +29,7 @@ class Frequency(object):
     """An object representation of a frequency "bin" with
     a specific index and value.
     """
-    def __init__(self, name, f=0, order=0, index=None, carrier=None):
+    def __init__(self, name, f=0, order=0, index=None, carrier=None, audio=False):
         """Constructs a new instance of `Frequency` with the
         specified values.
 
@@ -51,6 +51,7 @@ class Frequency(object):
         self._unfreeze()
         self.__name = check_name(name)
         self.__f = f
+        self.__is_audio = audio
         self.__order = order
         self.__index = index
         self.__isTuned = False
@@ -60,6 +61,10 @@ class Frequency(object):
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
+        
+    def is_audio(self):
+        return self.__is_audio
+        
     @property
     def carrier(self):
         """The carrier frequency.
@@ -855,7 +860,7 @@ class Model(object):
         elif (ports[0].type == NodeType.ELECTRICAL):
             con = Wire(*ports, name=name)
         elif (ports[0].type == NodeType.MECHANICAL):
-            raise Exception("Mechanical connections are not yet handled.")
+            con = Joint(*ports, name=name)
 
         self.add(con)
 
