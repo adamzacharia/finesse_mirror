@@ -15,6 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
+    TracerOut.data
     TracerOut.data_qx
     TracerOut.data_qy
 
@@ -23,14 +24,11 @@ Methods
 
 .. rubric:: Constructing a tracer output object
 
+Note that the construction of a `TracerOut` instance is typically an internal
+operation - e.g. :meth:`.Model.beam_trace` makes and returns an object of this
+type.
+
 .. autosummary::
     :toctree: generated/
 
     TracerOut.__init__
-
-.. rubric:: Modifying a tracer output
-
-.. autosummary::
-    :toctree: generated/
-
-    TracerOut.clear
