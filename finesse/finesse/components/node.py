@@ -20,6 +20,7 @@ class QSetMode(enum.Enum):
     USER = 0
     USER_TRACED = 1
     AUTO = 2
+    NOTSET = 3
 
 class NodeType(enum.Enum):
     """
@@ -392,10 +393,14 @@ class OpticalNode(Node):
                  for the tangential and sagittal planes are different then it
                  returns a tuple of the modes for each of these parameters.
         """
-        # TODO: should we have separate QSetMode values stored within Tracer.out
-        #       for both x and y directions?
-        try: return self._model.last_trace[self][2]
-        except KeyError: return None
+        qsm = None
+        if self._model.last_trace is not None:
+            _, _, qsm = self._model.last_trace.get(self, (None, None, None))
+        # if beam tracing not run on the model yet then grab qsm
+        # value from gauss_commands dict of model
+        if qsm is None:
+            _, _, qsm = self._model.gauss_commands.get(self, (None, None, None))
+        return qsm
 
     @property
     def q(self):
@@ -427,26 +432,6 @@ class OpticalNode(Node):
             except TypeError: raise
 
     @property
-    def qx_mode(self):
-        """The set-mode of the nodes' `qx` value.
-
-        :getter: Returns the `qx` set-mode (read-only), the
-                 type of the return value is :class:`.QSetMode`.
-        """
-        try: return self._model.last_trace[self][2]
-        except KeyError: return None
-
-    @property
-    def qy_mode(self):
-        """The set-mode of the nodes' `qy` value.
-
-        :getter: Returns the `qy` set-mode (read-only), the
-                 type of the return value is :class:`.QSetMode`.
-        """
-        try: return self._model.last_trace[self][2]
-        except KeyError: return None
-
-    @property
     def qx(self):
         """Beam parameter value in the tangential plane.
 
@@ -455,12 +440,14 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        try: return self._model.last_trace[self][0]
-        except KeyError:
-            # if beam tracing not run on the model yet then just grab the
-            # qx value from the model's gauss commands dict
-            try: return self._model.gauss_commands[self][0]
-            except KeyError: return None
+        qx = None
+        if self._model.last_trace is not None:
+            qx, _, _ = self._model.last_trace.get(self, (None, None, None))
+        # if beam tracing not run on the model yet then grab qx
+        # value from gauss_commands dict of model
+        if qx is None:
+            qx, _, _ = self._model.gauss_commands.get(self, (None, None, None))
+        return qx
 
     @qx.setter
     def qx(self, value):
@@ -477,12 +464,14 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        try: return self._model.last_trace[self][1]
-        except KeyError:
-            # if beam tracing not run on the model yet then just grab the
-            # qy value from the model's gauss commands dict
-            try: return self._model.gauss_commands[self][0]
-            except KeyError: return None
+        qy = None
+        if self._model.last_trace is not None:
+            _, qy, _ = self._model.last_trace.get(self, (None, None, None))
+        # if beam tracing not run on the model yet then grab qy
+        # value from gauss_commands dict of model
+        if qy is None:
+            _, qy, _ = self._model.gauss_commands.get(self, (None, None, None))
+        return qy
 
     @qy.setter
     def qy(self, value):

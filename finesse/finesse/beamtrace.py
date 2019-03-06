@@ -2,16 +2,15 @@
 Tools for tracing Gaussian beams through a Finesse :class:`.Model`
 instance.
 """
-
 import enum
-from copy import deepcopy
 from collections import OrderedDict
 from functools import reduce
 import networkx as nx
 import numpy as np
-from .components import Beamsplitter, Mirror, Space
+
+from .components import Beamsplitter, Space
 from .components.general import InteractionType, Surface
-from .components.node import QSetMode, OpticalNode
+from .components.node import QSetMode
 from .exceptions import NodeException, TotalReflectionError
 from .paths import OpticalPath
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
@@ -37,7 +36,7 @@ class TracerOut(object):
         """Constructs a new instance of `TraceOut` with an empty
         `data` dictionary.
         """
-        self.data = OrderedDict() # stores nodes as keys and (qx, qy, QSetMode) as values
+        self.__data = OrderedDict() # stores nodes as keys and (qx, qy, QSetMode) as values
 
     def __str__(self):
         from tabulate import tabulate
@@ -51,9 +50,13 @@ class TracerOut(object):
             missingval="None"
         )
 
-    def clear(self):
-        """Clears the data field."""
-        self.data.clear()
+    @property
+    def data(self):
+        """The underlying dictionary which stores the nodes of a model as keys
+        and tuples of (qx, qy, :class:`.QSetMode`) as the mapped type.
+
+        :getter: Returns the data dictionary (read-only)."""
+        return self.__data
 
     @property
     def data_qx(self):

@@ -188,6 +188,8 @@ class AdvancedTracesTestCase(ModelTestCase):
     """Advanced beam tracing tests - i.e. interferometers with multiple cavities and
     configurations with several user set nodes and cavity objects."""
     def test_michelson_trace(self):
+        """Test beam tracing for a Michelson interferometer (no Fabry-Perot cavities)
+        with a single user-defined beam parameter at the starting laser node."""
         L0_q = -1.4 + 2.5j
         MODEL = r"""
         l L0 1 0 nL0
