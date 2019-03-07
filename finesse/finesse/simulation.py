@@ -5,9 +5,11 @@ performing specific executions of a :class:`.Model`.
 
 import weakref
 import networkx as nx
+import numpy as np
+import re
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
-from .components import FrequencyGenerator
+from .components import FrequencyGenerator, Space, Wire
 from .components.node import NodeType
 from .freeze import canFreeze, Freezable
 from .model import Frequency
@@ -134,6 +136,7 @@ class Simulation(object):
         index : int
             Index of the `node` for a given frequency.
         """
+        assert(freq < self.__node_info[node][3]) # Requested frequency not available for this node
         return self.__node_info[node][2] + freq
 
     def field(self, node, freq=0, hom=0):
@@ -152,7 +155,9 @@ class Simulation(object):
         """
         Nf = self.__node_info[node][3]
         Nh = self.__node_info[node][4]
-        return self.__node_info[node][0] + (Nf * Nh) + freq * Nh + hom
+        assert(freq < Nf) # Requested frequency not available for this node
+        assert(hom < Nh)  # Requested frequency not available for this node
+        return self.__node_info[node][1] + freq * Nh + hom
 
     def __getitem__(self, key):
         """
@@ -176,18 +181,19 @@ class Simulation(object):
         """
         return self.__submatrices[key]
 
-    def fill(self, fill_all=True):
+    def fill(self, fill_all=True, carrier=None):
         if fill_all:
-            todo = self.__edges
+            todo = self.__edge_owners
         else:
             todo = self._to_update
 
         for owner in todo:
-            owner._fill_matrix(self)
+            owner._fill_matrix(self, carrier=carrier)
 
-    def fill_rhs(self, carriers=None):
+    def fill_rhs(self, carrier=None):
         for fn in self.__fill_rhs:
-            fn(self)
+            fn(self, carrier)
+
 
     def __enter__(self):
         """
@@ -243,7 +249,9 @@ class Simulation(object):
         s_f_idx = 0
 
         for i, n in enumerate(self.nodes):
+            # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
+                #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
@@ -251,7 +259,9 @@ class Simulation(object):
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf
-            elif n.type is NodeType.MECHANICAL:
+
+            elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
+                #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
                 self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
@@ -262,11 +272,11 @@ class Simulation(object):
 
         _done = {}
 
-        # Store all the edges we'll need to loop over and call fill on
-        self.__edges = []
+        # Store all the edge owners we'll need to loop over and call fill on
+        self.__edge_owners = []
         # use set for unique edges
         for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
-            self.__edges.append(el())
+            self.__edge_owners.append(el())
 
         # Store all the elements that might fill the RHS
         self.__fill_rhs = []
@@ -278,40 +288,85 @@ class Simulation(object):
             if hasattr(el, "_on_build"):
                 el._on_build(self)
 
-        # Loop over every edge in the network which represents a bunch of connections
-        # between frequencies and HOMs between two nodes
-        for owner in self.__edges:
+        # Loop over every edge in the network which represents a bunch of
+        # connections between frequencies and HOMs between two nodes
+        for owner in self.__edge_owners:
+            if owner in _done:
+                continue
 
-            if owner not in _done:
-                couples_f = isinstance(owner, FrequencyGenerator)
+            couples_f = isinstance(owner, FrequencyGenerator)
 
-                # For each connection this element wants...
-                for name in owner._registered_connections:
-                    for i, ifreq in enumerate(self.frequencies.values()):
-                        for j, ofreq in enumerate(self.frequencies.values()):
-                            # For each input and output frequency check if our element wants to
-                            # couple them at this
-                            if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
-                                continue
-                            elif not couples_f and ifreq != ofreq:
-                                # If it doesn't couple frequencies and the frequencies are
-                                # different then ignore
-                                continue
+            # For each connection this element wants...
+            for name in owner._registered_connections:
+                nio = owner._registered_connections[name]  # (input, output)
+                # If we are a carrier matrix only compute optics, no AC
+                if not self.is_audio:
+                    if (nio[0].type is not NodeType.OPTICAL
+                            or nio[1].type is not NodeType.OPTICAL):
+                        continue
+                # Loop over all the frequencies we can couple between and add
+                # submatrixes to the overall model
+                for i, ifreq in enumerate(self.frequencies.values()):
+                    for j, ofreq in enumerate(self.frequencies.values()):
+                        # For each input and output frequency check if our
+                        # element wants to couple them at this
+                        if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
+                            continue
+                        elif not couples_f and ifreq != ofreq:
+                            # If it doesn't couple frequencies and the
+                            # frequencies are different then ignore
+                            continue
 
-                            nio = owner._registered_connections[name] # (input, output)
+                        iodx = []  # submatrix indices
+                        tags = []  # descriptive naming tags for submatrix key
 
-                            # Get simulation unique indices for submatrix position
-                            idx = self.findex(nio[0], i)
-                            odx = self.findex(nio[1], j)
+                        # Spaces and wires don't own their nodes, so they might
+                        # end up with duplicate submatrix keys if we strip the
+                        # component names from the connection
+                        if not (isinstance(owner, Space)
+                                or isinstance(owner, Wire)):
+                            key_name = re.sub(r"^[^.]*\.", "", name)
+                            key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        else:
+                            key_name = name
+                        key = [owner, key_name]
 
-                            key = (owner, name, ifreq, ofreq)
-                            smname = "{}__{}__{}__{}".format(owner.name, name, ifreq.name, ofreq.name)
+                        # Get simulation unique indices for submatrix
+                        # position. How we get these depends on the type of
+                        # the nodes involved
+                        for freq, node in zip((ifreq, ofreq), nio):
+                            if node.type is NodeType.OPTICAL:
+                                iodx.append(self.findex(node, freq.index))
+                                tags.append(freq.name)
+                                key.append(freq)
+                            else:
+                                # Mechanical and electrical don't have multiple
+                                # freqs, so always use the zeroth frequency
+                                # index
+                                iodx.append(self.findex(node, 0))
+                                tags.append('audio')
+                                key.append(None)
 
-                            # Then we get a view of the underlying matrix which
-                            # we set the values with. Store one for each frequency
-                            self.__submatrices[key] = SubMatrixView(self.M(), idx, odx, smname)
+                        assert(len(iodx) == 2)
+                        assert(len(key) == 4)
 
-                _done[owner] = True
+                        # For connections with no optical node involved, the
+                        # key will be the same for every pair of (ifreq, ofreq)
+                        # so we must check to avoid creating duplicate entries
+                        # in the matrix
+                        # TODO: is there a nicer way to handle this? Really
+                        # these connections shouldn't be in this loop at all
+                        if tuple(key) in self.__submatrices:
+                            continue
+
+                        smname = "{}__{}__{}".format(name, *tags)
+                        # print(*iodx,self.name, smname, i, j)
+                        # Then we get a view of the underlying matrix which
+                        # we set the values with.
+                        # Store one for each frequency
+                        self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+
+            _done[owner] = True
 
         self.__M.construct()
         self.__M.factor()
@@ -333,23 +388,41 @@ class Simulation(object):
         # of the system, so inverse that here...
         self.out = self.M().solve()
 
-    def run(self, carriers=None):
-        """Executes the simulation.
+    def __get_component(self, name):
+        """Get a component in the simulation by name.
+
+        Parameters
+        ----------
+        name : str
+            The name of the component to get
+
+        Returns
+        -------
+        obj : Sub-class of :class:`.ModelElement`
+            The requested component
+        """
+        for c in self.__edge_owners:
+            if c.name == name:
+                return c
+        raise ValueError(f"Component {name} not found in simulation.")
+
+    def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+        """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
-         * Clears the RHS vector
-         * Fills the matrix
-         * Fills the RHS vector
+         * Clears the RHS vector (if zero_rhs = True)
+         * Fills the matrix (if keep_matrix = True)
+         * Fills the RHS vector (if fill_rhs = True)
          * Solves
          * Fills the detector output list
 
-        Result is saved in `Simulation.out` property.
+        Results are saved in `Simulation.out` property.
 
         Parameters
         ----------
         carriers : :class:`Simulation`
             If running an audio sideband simulation then the carrier fields
-            must be supplied.
+            simulation object must be supplied.
 
         Returns
         -------
@@ -359,20 +432,57 @@ class Simulation(object):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
-        self.M().clear_rhs()
-        self.fill(fill_all=True)
-        self.fill_rhs(carriers)
-        self.M().refactor()
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            value = int(put[2])
+            setattr(comp, put[1], value)
 
-        # -1 here because we compute the negative of the interferometer matrix.
-        # Why? Because the -1 sign only gets applied once along the diagonal rather
-        # than for every non-diagonal element. Which means equations are written
-        # as they are in math.
-        self.out = -1*self.M().solve()
+        if self.model.xaxis is None:
+            xaxis = None
+            points = [0]
+        else:
+            xaxis = self.model.xaxis
+            if xaxis["scale"] == "lin":
+                start = xaxis["min"]
+                stop = xaxis["max"]
+                steps = xaxis["steps"]
+                points = np.linspace(start, stop, steps)
+            elif xaxis["scale"] == "log":
+                start = np.log10(xaxis["min"])
+                stop = np.log10(xaxis["max"])
+                steps = xaxis["steps"]
+                points = np.logspace(start, stop, steps)
+            xaxis["component"] = self.__get_component(xaxis["component"])
+
         self.detector_out = {}
-
+        self.xaxis = points
         for detector in self.__detectors:
-            self.detector_out[detector.name] = detector.get_output(self)
+            self.detector_out[detector.name] = []
+
+        for point in points:
+            if xaxis is not None:
+                setattr(xaxis["component"], xaxis["parameter"], point)
+            if fill_matrix:
+                self.fill(fill_all=True, carrier=carriers)
+            if zero_rhs:
+                self.M().clear_rhs()
+            if fill_rhs:
+                self.fill_rhs(carriers)
+
+            self.M().refactor()
+
+            # -1 here because we compute the negative of the interferometer matrix.
+            # Why? Because the -1 sign only gets applied once along the diagonal rather
+            # than for every non-diagonal element. Which means equations are written
+            # as they are in math.
+            self.out = -1*self.M().solve()
+
+            for detector in self.__detectors:
+                self.detector_out[detector.name].append(detector.get_output(self))
 
         return self.out
 

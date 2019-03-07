@@ -238,8 +238,8 @@ cdef class CCSMatrix(object):
         
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
-        self.values   = <complex_t*>        malloc(sizeof(complex_t)        * nnz)
-        self.rhs      = <complex_t*>        malloc(sizeof(complex_t)        * self.num_eqs)
+        self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
+        self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...

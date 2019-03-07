@@ -10,4 +10,4 @@ using Finesse.
     :maxdepth: 1
 
     simple_mode
-    pro_mode
+    advanced_usage/index

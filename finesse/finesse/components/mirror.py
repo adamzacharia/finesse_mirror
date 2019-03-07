@@ -2,15 +2,16 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from .general import Surface
 import numpy as np
+from .general import InteractionType, NodeDirection, NodeType, Surface
+
 
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0, Rc=np.inf):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -25,33 +26,56 @@ class Mirror(Surface):
         T : float, optional
             Transmittance of the mirror, default is 0.5.
 
+        L : float, optional
+            Loss of the mirror, default is 0.0.
+
         phi : float, optional
-            Tuning of the mirror (in degrees), default is 0.0.
+            Tuning of the mirror [in degrees], default is 0.0.
 
         Rc : float or container of two floats, optional
             The radius of curvature of the mirror (in metres), default
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
-            be set with `(Rcx, Rcy)`.
+            be set with `Rc=(Rcx, Rcy)`.
         """
-        super().__init__(name, R, T, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc)
 
-        # Here we register that fact this component will
-        # want to have some nodes as well as
-        # the couplings between them
+        self._add_port('n1', NodeType.OPTICAL)
+        self.n1._add_node("i",  NodeDirection.INPUT)
+        self.n1._add_node("o",  NodeDirection.OUTPUT)
 
-        # input and output optical fields at port 1 (Front face)
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        # input and output optical fields at port 2 (Back face)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
+        self._add_port('n2', NodeType.OPTICAL)
+        self.n2._add_node("i",  NodeDirection.INPUT)
+        self.n2._add_node("o",  NodeDirection.OUTPUT)
 
-        self._register_mech_node("z")
+        # Optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n1.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n2.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
-        self._register_node_coupling("a11", 1, 1)
-        self._register_node_coupling("a22", 2, 2)
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        # Mirror motion couplings
+        self._add_port('mech', NodeType.MECHANICAL)
+        self.mech._add_node("z")
+
+        # Modulation inputs couple to the mirror's mechanical motion
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.phase_sig.i, self.mech.z)
+
+        # Optic to motion couplings
+        # self._register_node_coupling(self.n1.i, self.mech.z)
+        # self._register_node_coupling(self.n2.i, self.mech.z)
+        # self._register_node_coupling(self.n1.o, self.mech.z)
+        # self._register_node_coupling(self.n2.o, self.mech.z)
+        # motion to optic coupling: phase coupling on reflection
+        self._register_node_coupling(self.mech.z, self.n1.o)
+        self._register_node_coupling(self.mech.z, self.n2.o)
 
     @property
     def phi(self):
@@ -66,12 +90,10 @@ class Mirror(Surface):
 
     @phi.setter
     def phi(self, value):
-        #super().phi = value
         self._phi = value
         rad_phi = np.radians(self._phi)
         self.__tuning = np.exp(2j * rad_phi)
         self.__ctuning = self.__tuning.conj()
-
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
@@ -99,10 +121,10 @@ class Mirror(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional
@@ -115,8 +137,8 @@ class Mirror(Surface):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -126,16 +148,14 @@ class Mirror(Surface):
         else:
             Rc = self.Rcy
 
-        if from_node.port == 2 and Rc > 0.0: # see opposite curvature
-            Rc = -Rc
-
-        if from_node.port == to_node.port: # reflection
-            nr = from_node.attached_space.nr
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            fn_space = from_node.attached_space
+            nr = 1.0 if fn_space is None else fn_space.nr
 
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node.port.number == 1 else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission
@@ -145,22 +165,91 @@ class Mirror(Surface):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
+        # TODO: change this to not use if 'n' in node.port.name => might be able to
+        # just do (nr2-nr1)/np.abs(Rc) here?
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2 - nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node.port.number == 1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 
     def _on_build(self, sim):
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
         self.K11 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
-    def _fill_matrix(self, sim):
+    def _fill_matrix(self, sim, carrier=None):
+
         for freq in sim.frequencies.values():
-            np.multiply(self._r * self.__tuning, self.K11, out=sim[(self, 'a11', freq, freq)][:])
-            np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'a22', freq, freq)][:])
-            np.multiply(self._it, self.K12, out=sim[(self, 'a12', freq, freq)][:])
-            np.multiply(self._it, self.K21, out=sim[(self, 'a21', freq, freq)][:])
+            # Optical to optical connections
+            np.multiply(self._r * self.__tuning,
+                        self.K11,
+                        out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
+            np.multiply(self._r * self.__ctuning,
+                        self.K22,
+                        out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,
+                        self.K12,
+                        out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,
+                        self.K21,
+                        out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+
+            if not sim.is_audio:
+                continue
+            assert(carrier is not None)
+
+            k = 2*np.pi/sim.model.lambda0  # wavenumber
+
+            # -------------------------------------------------
+            # Mechanical to optical connections
+            # -------------------------------------------------
+            # - Longitudinal
+            # -------------------------------------------------
+            # Need to modulate the reflected carrier field
+            # TODO: not quite right yet for HOMs as we need to grab
+            # the N_hom x 1 matrix to multiply by the scattering matrix
+            c_n1_i = carrier.out[carrier.field(self.n1.i)]
+            c_n2_i = carrier.out[carrier.field(self.n2.i)]
+
+            if freq.order < 0:
+                # Need to conjugate the carrier as we carry the conjugate of
+                # the lower sideband everywhere.
+                c_n1_i = c_n1_i.conj()
+                c_n2_i = c_n2_i.conj()
+
+            # Scaling factor for longitudinal motion
+            # freq.order term comes from phase change having opposite signs for
+            # upper and lower sidebands
+            fac = -1j * sim.model.epsilon * k * freq.order
+
+            # As we've already computed the scattering matrix on
+            # reflection we should use that
+            np.multiply(fac * c_n1_i,
+                        sim[(self, 'n1.i->n1.o', freq, freq)][:],
+                        out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+
+            # extra 180 phase here as we're doing the opposite
+            # modulation when looked at from the other side of the mirror
+            np.multiply(-fac * c_n2_i,
+                        sim[(self, 'n2.i->n2.o', freq, freq)][:],
+                        out=sim[(self, 'mech.z->n2.o', None, freq)][:])
+            # -------------------------------------------------
+
+            # -------------------------------------------------
+            # Optical to mechanical connections
+            # -------------------------------------------------
+            # - Longitudinal
+            # -------------------------------------------------
+            # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
+            # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
+            # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
+            # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
+            # -------------------------------------------------
+
+            # Modulation inputs
+            # Phase modulation just feeds into the mechanical z motion
+            sim[(self, 'phase_sig.i->mech.z', None, None)][:] = self.__I[:]

@@ -21,14 +21,16 @@ directory:
 - the [Sphinx Read the Docs theme](http://sphinx-rtd-theme.readthedocs.io/en/latest/),
 - the [numpydoc extension](https://numpydoc.readthedocs.io/en/latest/install.html),
 - the [sphinxcontrib-bibtex extension](http://sphinxcontrib-bibtex.readthedocs.io/en/latest/index.html),
+- the [sphinxcontrib-katex extension](https://sphinxcontrib-katex.readthedocs.io/en/latest/index.html),
 - and all the requirements for building the `cython` extensions in the `finesse` package (see
 the README in the package root directory for information).
 
 ### Finding missing class method documentation
 
-This directory contains a script `check_missing.py` which, when run, will show you which
-class methods are currently missing from the `source/api` documentation files and so need
-to be added.
+This directory contains a script `check_missing.py` which, when run, will show you which functions,
+classes and class methods are currently missing from the `source/api` documentation files and so need
+to be added. It will also notify of any public functions, classes andclass methods in the source code
+which are missing docstrings.
 
 ## Writing `numpydoc` docstrings
 

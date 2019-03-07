@@ -3,22 +3,26 @@
 ========================================
 
 .. automodule:: finesse.exceptions
-
-Overview
-========
 .. currentmodule:: finesse.exceptions
-.. autoclass:: NodeException
 
-Properties
-==========
+Classes
+=======
+
+.. autoclass:: NodeException
+.. autoclass:: TotalReflectionError
+
+--------
+
+``NodeException`` Properties
+============================
 
 .. autosummary::
     :toctree: generated/
 
     NodeException.node
 
-Methods
-=======
+``NodeException`` Methods
+=========================
 
 .. rubric:: Constructing a node exception
 
@@ -26,3 +30,23 @@ Methods
     :toctree: generated/
 
     NodeException.__init__
+
+--------
+
+``TotalReflectionError`` Properties
+===================================
+
+.. autosummary::
+    :toctree: generated/
+
+    TotalReflectionError.coupling
+
+``TotalReflectionError`` Methods
+================================
+
+.. rubric:: Constructing a total reflection error instance
+
+.. autosummary::
+    :toctree: generated/
+
+    TotalReflectionError.__init__

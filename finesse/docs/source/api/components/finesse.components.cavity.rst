@@ -20,7 +20,6 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Cavity.full_path
     Cavity.path
     Cavity.source
     Cavity.target
@@ -78,13 +77,6 @@ Methods
     :toctree: generated/
 
     Cavity.__init__
-
-.. rubric:: Trace the beam
-
-.. autosummary::
-    :toctree: generated/
-
-    Cavity.trace
 
 .. rubric:: Update parameters
 

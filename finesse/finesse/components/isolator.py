@@ -2,9 +2,8 @@
 Optical components performing directional suppression of beams.
 """
 
-from .general import Connector
-from scipy.special import j0, jn
 import numpy as np
+from .general import CouplingType, Connector, InteractionType, NodeDirection, NodeType
 
 
 class Isolator(Connector):
@@ -28,17 +27,19 @@ class Isolator(Connector):
 
         self.S = S
 
-        # Here we register that fact this component will
-        # want to have some nodes as well
-        # the couplings between them
-        # TODO: Output node
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
+
+        # optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type= InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type= InteractionType.TRANSMISSION)
 
     @property
     def S(self):
@@ -59,9 +60,10 @@ class Isolator(Connector):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim):
+        con = list(self._registered_connections)
         for freq in sim.frequencies.values():
-            sim[(self, 'a12', freq, freq)][:] = self.__I[:]
+            sim[(self, con[0], freq, freq)][:] = self.__I[:]
             np.multiply(
                 self.__suppression_factor,
                 self.__I,
-                out=sim[(self, 'a21', freq, freq)][:])
+                out=sim[(self, con[1], freq, freq)][:])

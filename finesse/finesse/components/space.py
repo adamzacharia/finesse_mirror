@@ -4,10 +4,10 @@ Space-type objects representing physical distances between components.
 
 import numpy as np
 
-from finesse.components import Connector
-from finesse.CMatrix import SubMatrixView
-from finesse.freeze import canFreeze, Freezable
-from finesse.utilities import check_name
+from finesse.components import Connector, NodeType
+from .general import InteractionType
+from .node import NodeDirection
+
 
 class Space(Connector):
     """
@@ -15,29 +15,23 @@ class Space(Connector):
     interferometer configuration, with a given length and index
     of refraction.
     """
-    def __init__(self, compA, portA, compB, portB, name=None, L=0, nr=1):
+    def __init__(self, portA, portB, name=None, L=0, nr=1):
         """
         Constructs a new instance of `Space` with the specified properties.
 
         .. note::
 
-            Construction of `Space` instances should not be done directly,
+            Construction of `Space` instances should not be performed directly,
             they are generated automatically when calling :meth:`.Model.connect`
             or :meth:`.Model.chain`.
 
         Parameters
         ----------
-        compA : :class:`.Connector`
-            First component to connect (source).
+        portA : :class:`.Port`
+            Port to connect
 
-        portA : int
-            Index of `compA` port to connect from.
-
-        compB : :class:`.Connector`
-            Second component to connect (target).
-
-        portB : int
-            Index of `compB` port to connect to.
+        portB : :class:`.Port`
+            Port to connect
 
         name : str
             Name of newly created :class:`.Space` instance.
@@ -49,32 +43,44 @@ class Space(Connector):
             Index of refraction of newly created :class:`.Space` instance,
             default is unity.
         """
+        if portA.type != NodeType.OPTICAL:
+            raise Exception("PortA argument is not an optical port")
+        if portB.type != NodeType.OPTICAL:
+            raise Exception("PortB argument is not an optical port")
+
+        compA = portA.component.name
+        compB = portB.component.name
+
         if name is None:
-            name = "s_{}_{}".format(compA.name, compB.name)
+            name = "{}_{}__{}_{}".format(compA, portA.name, compB, portB.name)
 
         super().__init__(name)
-
-        portA = int(portA)
-        portB = int(portB)
 
         self.nr = nr
         self.L  = L
 
-        FromA = "n{}o".format(portA)
-        FromB = "n{}o".format(portB)
-        ToA   = "n{}i".format(portA)
-        ToB   = "n{}i".format(portB)
+        self._add_port('n1', NodeType.OPTICAL)
+        self._add_port('n2', NodeType.OPTICAL)
 
-        # This differs to how a component works.
-        # A space doesn't own the Node, it just creates a reference to a node
-        # already created by a component
-        self._register_opt_node_out(1, compA.node(ToA))
-        self._register_opt_node_in (1, compA.node(FromA))
-        self._register_opt_node_out(2, compB.node(ToB))
-        self._register_opt_node_in (2, compB.node(FromB))
+        # From the Space's perspective the input and output
+        # nodes are swapped around for its ports
+        self.n1._add_node('i', None, portA.o)
+        self.n1._add_node('o', None, portA.i)
+        self.n2._add_node('i', None, portB.o)
+        self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+
+        # Modulation input
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.phase_sig.i, self.n1.o)
+        self._register_node_coupling(self.phase_sig.i, self.n2.o)
 
     @property
     def L(self):
@@ -116,10 +122,10 @@ class Space(Connector):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional
@@ -134,8 +140,8 @@ class Space(Connector):
 
         Raises
         ------
-        Exception
-            If either `from_node` or `to_node` are not in ``self.nodes.values()``
+        err : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
@@ -146,9 +152,41 @@ class Space(Connector):
             ]
         )
 
-    def _fill_matrix(self, sim):
-        I = np.eye(len(sim.homs), dtype=np.complex128)
+    def _fill_matrix(self, sim, carrier=None):
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        con1 = f"{self.n1.i.full_name}->{self.n2.o.full_name}"
+        con2 = f"{self.n2.i.full_name}->{self.n1.o.full_name}"
+        for freq in sim.frequencies.values():
+            sim[(self, con1, freq, freq)][:] = self.__I
+            sim[(self, con2, freq, freq)][:] = self.__I
+
+        if not sim.is_audio:
+            return
 
         for freq in sim.frequencies.values():
-            sim[(self,'a12',freq,freq)][:] = I
-            sim[(self,'a21',freq,freq)][:] = I
+            f0 = sim.model._CLIGHT / sim.model.lambda0
+            kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
+            ks = kc * (1 + freq.order * sim.model.fsig / f0)
+
+            c_n1_i = carrier.out[carrier.field(self.n1.i)]
+            c_n2_i = carrier.out[carrier.field(self.n2.i)]
+
+            if freq.order < 0:
+                # Need to conjugate the carrier as we carry the conjugate of
+                # the lower sideband everywhere.
+                c_n1_i = c_n1_i.conj()
+                c_n2_i = c_n2_i.conj()
+
+            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
+            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
+
+            con1 = f"{self.name}.phase_sig.i->{self.n2.o.full_name}"
+            con2 = f"{self.name}.phase_sig.i->{self.n1.o.full_name}"
+
+            np.multiply(c_n1_i * factor,
+                        self.__I,
+                        out=sim[(self, con1, None, freq)][:])
+
+            np.multiply(c_n2_i * factor,
+                        self.__I,
+                        out=sim[(self, con2, None, freq)][:])

@@ -22,15 +22,19 @@ sub-module of the Finesse package.
 """
 
 from .general import Connector, FrequencyGenerator
-from .node import Node, Nodes
-from .space import Space
-from .mirror import Mirror
+from .node import Node, NodeType, NodeDirection, Port
 from .beamsplitter import Beamsplitter
-from .modulator import Modulator
+from .cavity import Cavity
 from .isolator import Isolator
 from .laser import Laser
+from .lens import Lens
+from .mirror import Mirror
+from .modulator import Modulator
 from .nothing import Nothing
-from .cavity import Cavity
+from .photodiode import Photodiode
+from .signal import SignalGenerator
+from .space import Space
+from .wire import Wire
 
 if __doc__:
     def collect_submodules():
@@ -72,17 +76,29 @@ if __doc__:
         ('Lasers', (
             Laser,
         )),
+        ('Lenses', (
+            Lens,
+        )),
         ('Mirrors', (
             Mirror,
         )),
         ('Modulators', (
             Modulator,
         )),
-        ('Nodes', (
-            Node, Nodes,
+        ('Photodiodes', (
+            Photodiode,
+        )),
+        ('Ports and Nodes', (
+            Port, Node,
+        )),
+        ('Signals', (
+            SignalGenerator,
         )),
         ('Spaces', (
             Space, Nothing,
+        )),
+        ('Wires', (
+            Wire,
         )),
     )
 

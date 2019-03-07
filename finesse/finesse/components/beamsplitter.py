@@ -2,9 +2,9 @@
 Optical components representing physical beamsplitters.
 """
 
-from copy import deepcopy
 import numpy as np
-from .general import Surface
+from finesse.exceptions import TotalReflectionError
+from .general import CouplingType, InteractionType, NodeDirection, NodeType, Surface
 
 class Beamsplitter(Surface):
     """
@@ -12,7 +12,7 @@ class Beamsplitter(Surface):
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """
-    def __init__(self, name, R=0.5, T=0.5, phi=0, alpha=0, Rc=np.inf):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, alpha=0.0, Rc=np.inf):
         """
         Constructs a new `Beamsplitter` instance with
         the specified properties.
@@ -23,45 +23,86 @@ class Beamsplitter(Surface):
             Name of newly created `Beamsplitter` instance.
 
         R : float, optional
-            Reflectivity of the beamsplitter, default is 0.5.
+            Reflectivity of the beam splitter.
 
         T : float, optional
-            Transmittance of the beamsplitter, default is 0.5.
+            Transmissivity of the beam splitter.
+
+        L : float, optional
+            Loss of the beam splitter.
 
         phi : float, optional
-            Tuning of the beamsplitter (in degrees), default is 0.0.
+            Microscopic tuning of the beam splitter [in degrees].
 
         alpha : float, optional
-            Angle of incidence of the beamsplitter (in degrees), default is 0.0.
+            Angle of incidence [in degrees].
+
+        Rc : float, optional
+            Radius of curvature [in metres], defaults to ``numpy.inf`` to
+            indicate a planar surface.
         """
         self.alpha = alpha
-        super().__init__(name, R, T, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc)
 
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
-        self._register_opt_node_in (3)
-        self._register_opt_node_out(3)
-        self._register_opt_node_in (4)
-        self._register_opt_node_out(4)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        # reflections
-        self._register_node_coupling('a12', 1, 2)
-        self._register_node_coupling('a21', 2, 1)
-        self._register_node_coupling('a34', 3, 4)
-        self._register_node_coupling('a43', 4, 3)
-        # transmissions
-        self._register_node_coupling('a13', 1, 3)
-        self._register_node_coupling('a24', 2, 4)
-        self._register_node_coupling('a31', 3, 1)
-        self._register_node_coupling('a42', 4, 2)
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
+
+        self._add_port("n3", NodeType.OPTICAL)
+        self.n3._add_node('i', NodeDirection.INPUT)
+        self.n3._add_node('o', NodeDirection.OUTPUT)
+
+        self._add_port("n4", NodeType.OPTICAL)
+        self.n4._add_node('i', NodeDirection.INPUT)
+        self.n4._add_node('o', NodeDirection.OUTPUT)
+
+        # optic to optic couplings => reflections
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n3.i, self.n4.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.n4.i, self.n3.o,
+                                     interaction_type=InteractionType.REFLECTION)
+        # optic to optic couplings => transmissions
+        self._register_node_coupling(self.n1.i, self.n3.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n4.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n3.i, self.n1.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n4.i, self.n2.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+
+        # mirror motion couplings
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node('z')
+
+        # optic to motion couplings
+        self._register_node_coupling(self.n1.i, self.mech.z)
+        self._register_node_coupling(self.n2.i, self.mech.z)
+        self._register_node_coupling(self.n3.i, self.mech.z)
+        self._register_node_coupling(self.n4.i, self.mech.z)
+        self._register_node_coupling(self.n1.o, self.mech.z)
+        self._register_node_coupling(self.n2.o, self.mech.z)
+        self._register_node_coupling(self.n3.o, self.mech.z)
+        self._register_node_coupling(self.n4.o, self.mech.z)
+        # motion to optic couplings: phase coupling on reflection
+        self._register_node_coupling(self.mech.z, self.n1.o)
+        self._register_node_coupling(self.mech.z, self.n2.o)
+        self._register_node_coupling(self.mech.z, self.n3.o)
+        self._register_node_coupling(self.mech.z, self.n4.o)
 
     @property
     def alpha(self):
-        """The angle of incidence of the beamsplitter (in degrees).
+        """The angle of incidence of the beam splitter (in degrees).
 
-        :getter: Returns the beamsplitters' angle of incidence.
+        :getter: Returns the beam splitters angle of incidence.
         :setter: Sets the angle of incidence of the beamsplitter.
         """
         return self.__alpha
@@ -153,10 +194,10 @@ class Beamsplitter(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional
@@ -166,6 +207,15 @@ class Beamsplitter(Surface):
         -------
         out : :class:`numpy.matrix`
             The ABCD matrix for the beam splitter in the given `direction`.
+
+        Raises
+        ------
+        err1 : :class:`.NodeException`
+            If either `from_node` or `to_node` are not in ``self.nodes``
+            or if `from_node` and `to_node` are both inputs or both outputs.
+
+        err2 : :class:`.TotalReflectionError`
+            If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
         self._ABCD_prechecks(from_node, to_node)
 
@@ -179,15 +229,21 @@ class Beamsplitter(Surface):
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
-        alpha2 = np.arcsin((nr1/nr2)*np.sin(alpha1))
+        if from_node.port.number == 3 or from_node.port.number == 4:
+            sin_alpha2 = (nr2/nr1)*np.sin(alpha1)
+        else:
+            sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
 
-        if ((from_node.port == 1 and to_node.port == 2) or
-            (from_node.port == 2 and to_node.port == 1) or
-            (from_node.port == 3 and to_node.port == 4) or
-            (from_node.port == 4 and to_node.port == 3)): # reflection
+        if sin_alpha2 > 1.0:
+            raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
+                                       "tracing from {} to {}".format(self, from_node, to_node),
+                                       from_node, to_node)
+        alpha2 = np.arcsin(sin_alpha2)
+
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
-            if from_node.port == 3 or from_node.port == 4 and Rc > 0.0:
-                Rc = -Rc
+            if (from_node.port.number == 3 or from_node.port.number == 4) and Rc > 0.0:
+                Rc *= -1
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
@@ -204,7 +260,6 @@ class Beamsplitter(Surface):
                     [-2.0*nr*np.cos(alpha)/Rc, 1.0]
                 ]
             )
-
         # transmission
         cos_alpha1 = np.cos(alpha1)
         cos_alpha2 = np.cos(alpha2)
@@ -212,7 +267,8 @@ class Beamsplitter(Surface):
         if direction == 'x': # tangential plane
             _A = cos_alpha2/cos_alpha1
             _D = cos_alpha1/cos_alpha2
-            if from_node.port == 3 or from_node.port == 4: # propagation direction reversed
+            # propagation direction reversed
+            if from_node.port.number == 3 or from_node.port.number == 4:
                 _A = _D
                 _D = _A
 
@@ -241,61 +297,45 @@ class Beamsplitter(Surface):
         self.K31 = tmp.copy()
         self.K42 = tmp.copy()
 
-    def _fill_matrix(self, sim):
+    def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies.values():
             np.multiply(
                 self._r * self.__tuning,
                 self.K12,
-                out=sim[
-                    (self, 'a12', freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n2.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__tuning,
                 self.K21,
-                out=sim[
-                    (self, 'a21', freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K34,
-                out=sim[
-                    (self, 'a34', freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K43,
-                out=sim[
-                    (self, 'a43', freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K13,
-                out=sim[
-                    (self, 'a13', freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K24,
-                out=sim[
-                    (self, 'a24', freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K31,
-                out=sim[
-                    (self, 'a31', freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K42,
-                out=sim[
-                    (self, 'a42', freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n2.o", freq, freq)][:]
             )

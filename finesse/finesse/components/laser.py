@@ -5,6 +5,8 @@ Laser-type optical components for producing beams.
 import numpy as np
 
 from .general import Connector, FrequencyGenerator
+from .node import NodeType, NodeDirection
+
 
 class Laser(Connector, FrequencyGenerator):
     """
@@ -33,10 +35,26 @@ class Laser(Connector, FrequencyGenerator):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
-        self._register_opt_node_in(1)
-        self._register_opt_node_out(1)
+        self._add_port('n1', NodeType.OPTICAL)
+        self.n1._add_node("i",  NodeDirection.INPUT)
+        self.n1._add_node("o",  NodeDirection.OUTPUT)
 
-        self._register_frequency(name + "_carrier", f)
+        # Modulation inputs
+        self._add_port('amp_sig', NodeType.ELECTRICAL)
+        self.amp_sig._add_node("i", NodeDirection.INPUT)
+        self.amp_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('freq_sig', NodeType.ELECTRICAL)
+        self.freq_sig._add_node("i", NodeDirection.INPUT)
+        self.freq_sig._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.amp_sig.i, self.n1.o)
+        self._register_node_coupling(self.phase_sig.i, self.n1.o)
+        self._register_node_coupling(self.freq_sig.i, self.n1.o)
+
+        self._register_frequency(self.name + "_carrier", f)
 
         self.__P = P
         self.__phase = phase
@@ -49,6 +67,7 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser power.
         """
         return self.__P
+
     @P.setter
     def P(self, value): self.__P = value
 
@@ -60,6 +79,7 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser phase.
         """
         return self.__phase
+
     @phase.setter
     def phase(self, value): self.__phase = value
 
@@ -71,19 +91,65 @@ class Laser(Connector, FrequencyGenerator):
         :setter: Sets the laser frequency-offset.
         """
         return self.__f.f
+
     @f.setter
     def f(self, value): self.__f.f = value
 
     def _on_build(self, sim):
         self.__f = self.getf(self.name + "_carrier")
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
 
-    def _fill_rhs(self, sim):
+    def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:
-            # Normal laser injection
-            Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*self.phase)
+            return
+        # TODO: HOMs can have different input powers, so we'll need to account
+        # for that.
 
-            for i, hom in enumerate(sim.homs):
-                sim.M().set_rhs(sim.field(self.nodes.n1o, self.__f.index, i), Ein)
-        else:
-            # Now inject sidebands if there is something generating a signal here...
-            pass
+        for freq in sim.frequencies.values():
+            if freq.carrier != self.__f:
+                continue
+            car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
+
+            # As we carry the conjugate of the lower sideband everywhere, we
+            # have to use the conjugate of the carrier
+            if (freq.order < 0):
+                car = car.conj()
+
+            # Common prefactor on modulations
+            # EPSILON0_C converts from volts to watts (TODO: check this)
+            # 0.5 comes from a common factor of m/2
+            factor = sim.model._EPSILON0_C * 0.5
+
+            # For explanations of the below equations, see in the manual
+            # "Input fields or the 'right hand side' vector".
+            amp_sig = 0.5
+            phase_sig = np.exp(1j * freq.order * np.pi / 2)
+            freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
+            freq_sig /= 4 * np.pi**2 * sim.model.fsig
+
+            np.multiply(car * factor * amp_sig,
+                        self.__I,
+                        out=sim[(self, "amp_sig.i->n1.o", None, freq)][:])
+
+            np.multiply(car * factor * phase_sig,
+                        self.__I,
+                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+
+            np.multiply(car * factor * freq_sig,
+                        self.__I,
+                        out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
+
+    def _fill_rhs(self, sim, carrier):
+        if sim.is_audio:
+            return
+        # Normal laser injection
+        Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * \
+            np.exp(1j*np.deg2rad(self.phase))
+
+        for i, hom in enumerate(sim.homs):
+            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
+
+    def _couples_frequency(self, connection, frequency_in, frequency_out):
+        if frequency_in == frequency_out or frequency_in is None:
+            return True
+        return False

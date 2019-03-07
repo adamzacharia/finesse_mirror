@@ -3,17 +3,11 @@ Top-level objects which specific detectors should inherit from.
 """
 
 import numpy as np
-import weakref
 
 from abc import ABC, abstractmethod
-from copy import copy
-from collections import OrderedDict
 from scipy.special import jn
 from finesse import ModelElement
-from finesse.components.node import Nodes, Node
-from finesse.CMatrix import SubMatrixView
-from finesse.freeze import canFreeze, Freezable
-from finesse.utilities import check_name
+
 
 class Detector(ABC, ModelElement):
     """

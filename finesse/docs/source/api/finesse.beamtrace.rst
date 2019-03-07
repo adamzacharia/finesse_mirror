@@ -4,31 +4,19 @@
 
 .. automodule:: finesse.beamtrace
 
-Overview
-========
 .. currentmodule:: finesse.beamtrace
-.. autoclass:: BeamTrace
 
-Methods
+Enums
+=====
+
+.. autoclass:: TraceType
+
+Classes
 =======
 
-.. rubric:: Constructing a beamtrace
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: beamtrace/
 
-    BeamTrace.__init__
-
-.. rubric:: Compute a model trace
-
-.. autosummary::
-    :toctree: generated/
-
-    BeamTrace.trace
-
-.. rubric:: Plotting the trace
-
-.. autosummary::
-    :toctree: generated/
-
-    BeamTrace.plot
+    BeamTrace
+    Tracer
+    TracerOut

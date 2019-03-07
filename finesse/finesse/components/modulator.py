@@ -2,9 +2,9 @@
 Optical components performing modulation of beams.
 """
 
-from .general import Connector, FrequencyGenerator
-from scipy.special import j0, jn
 import numpy as np
+from scipy.special import j0, jn
+from .general import CouplingType, InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
 
 
 class Modulator(Connector, FrequencyGenerator):
@@ -43,30 +43,38 @@ class Modulator(Connector, FrequencyGenerator):
         FrequencyGenerator.__init__(self)
 
         if mod_type == "am" and order > 1:
-            raise Exception("Amplitude modulation can only have order 1")
+            raise ValueError("Amplitude modulation can only have order 1")
         self.f = f
-        self.frequency_couplings = None
         self.midx = midx
         self.order = order
         self.mod_type = mod_type
         self.phase = phase
 
-        # Here we register that fact this component will
-        # want to have some nodes as well
-        # the couplings between them
-        self._register_opt_node_in (1)
-        self._register_opt_node_out(1)
-        self._register_opt_node_in (2)
-        self._register_opt_node_out(2)
+        self._add_port("n1", NodeType.OPTICAL)
+        self.n1._add_node('i', NodeDirection.INPUT)
+        self.n1._add_node('o', NodeDirection.OUTPUT)
 
-        self._register_node_coupling("a12", 1, 2)
-        self._register_node_coupling("a21", 2, 1)
+        self._add_port("n2", NodeType.OPTICAL)
+        self.n2._add_node('i', NodeDirection.INPUT)
+        self.n2._add_node('o', NodeDirection.OUTPUT)
+
+        # optic to optic couplings
+        self._register_node_coupling(self.n1.i, self.n2.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.n2.i, self.n1.o,
+                                     interaction_type=InteractionType.TRANSMISSION)
 
     def _couples_frequency(self, connection, f_in, f_out):
+        if f_in.carrier is not None:
+            # This is a signal simulation, so don't do any modulation of
+            # sidebands
+            if f_in.f == f_out.f and f_in.order == f_out.order:
+                return True
+            return False
         df = f_in.f - f_out.f
         order = df / self.f
         # TODO: Does this work for non-integer frequencies?
-        if order.is_integer():
+        if order.is_integer() and np.abs(order) <= self.order - np.abs(f_in.order):
             return True
         return False
 
@@ -124,33 +132,39 @@ class Modulator(Connector, FrequencyGenerator):
     def _on_build(self, sim):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
 
-    def _fill_matrix(self, sim):
+    def _fill_matrix(self, sim, carrier=None):
         # TODO: Test phases
         for freq1 in sim.frequencies.values():
             if self.mod_type == "am":
                 np.multiply(
                     1 - self.midx / 2,
                     self.__I,
-                    out=sim[(self, 'a12', freq1, freq1)][:])
+                    out=sim[(self, "n1.i->n2.o", freq1, freq1)][:])
                 np.multiply(
                     1 - self.midx / 2,
                     self.__I,
-                    out=sim[(self, 'a21', freq1, freq1)][:])
+                    out=sim[(self, "n2.i->n1.o", freq1, freq1)][:])
             elif self.mod_type == "pm":
                 np.multiply(
                     j0(self.midx),
                     self.__I,
-                    out=sim[(self, 'a12', freq1, freq1)][:])
+                    out=sim[(self, "n1.i->n2.o", freq1, freq1)][:])
                 np.multiply(
                     j0(self.midx),
                     self.__I,
-                    out=sim[(self, 'a21', freq1, freq1)][:])
+                    out=sim[(self, "n2.i->n1.o", freq1, freq1)][:])
+
+            if sim.is_audio:
+                # Don't create modulations of signal sidebands
+                continue
 
             for freq2 in sim.frequencies.values():
+                if freq2 == freq1:
+                    continue
                 df = freq1.f - freq2.f
                 order = df / self.f
                 # TODO: Does this work for non-integer frequencies?
-                if not order.is_integer():
+                if not order.is_integer() or np.abs(order) + np.abs(freq1.order) > self.order:
                     continue
                 if self.mod_type == "am":
                     if order != 1 and order != -1:
@@ -158,11 +172,11 @@ class Modulator(Connector, FrequencyGenerator):
                     np.multiply(
                         (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
-                        out=sim[(self, 'a12', freq1, freq2)][:])
+                        out=sim[(self, "n1.i->n2.o", freq1, freq2)][:])
                     np.multiply(
                         (self.midx / 4) * np.exp(1j * self.__phase * order),
                         self.__I,
-                        out=sim[(self, 'a21', freq1, freq2)][:])
+                        out=sim[(self, "n2.i->n1.o", freq1, freq2)][:])
                 elif self.mod_type == "pm":
                     # TODO: Why is this (-1)**order needed?
                     # TODO: Why np.exp(-1j)? Original source seems to have +1j
@@ -170,9 +184,9 @@ class Modulator(Connector, FrequencyGenerator):
                         (-1)**order * jn(order, self.midx)
                         * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
-                        out=sim[(self, 'a12', freq1, freq2)][:])
+                        out=sim[(self, "n1.i->n2.o", freq1, freq2)][:])
                     np.multiply(
                         (-1)**order * jn(order, self.midx)
                         * np.exp(-1j * (self.__phase + np.pi/2) * order),
                         self.__I,
-                        out=sim[(self, 'a21', freq1, freq2)][:])
+                        out=sim[(self, "n2.i->n1.o", freq1, freq2)][:])

@@ -39,7 +39,7 @@ Methods
 .. rubric:: Constructing a mirror
 
 .. autosummary::
-    :toctree: generated
+    :toctree: generated/
 
     Mirror.__init__
 
