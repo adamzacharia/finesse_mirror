@@ -11,7 +11,7 @@ from finesse.parse import KatParser
 from finesse.utilities import apply_ABCD
 
 from tests import ModelTestCase
-
+import unittest
 
 class SimpleTracesTestCase(ModelTestCase):
     """Simple beam tracing tests - i.e. single cavities, no beam splitters."""
@@ -265,3 +265,6 @@ class AdvancedTracesTestCase(ModelTestCase):
         target[self.model.BS.n4.i] = -target[self.model.BS.n4.o].conjugate()
 
         self.assertDictEqual(result, target)
+
+if __name__ == '__main__':
+    unittest.main()
