@@ -21,6 +21,25 @@ class Beamsplitter(Surface):
         ----------
         name : str
             Name of newly created `Beamsplitter` instance.
+
+        R : float, optional
+            Reflectivity of the beam splitter.
+
+        T : float, optional
+            Transmissivity of the beam splitter.
+
+        L : float, optional
+            Loss of the beam splitter.
+
+        phi : float, optional
+            Microscopic tuning of the beam splitter [in degrees].
+
+        alpha : float, optional
+            Angle of incidence [in degrees].
+
+        Rc : float, optional
+            Radius of curvature [in metres], defaults to ``numpy.inf`` to
+            indicate a planar surface.
         """
         self.alpha = alpha
         super().__init__(name, R, T, L, phi, Rc)
@@ -81,9 +100,9 @@ class Beamsplitter(Surface):
 
     @property
     def alpha(self):
-        """The angle of incidence of the beamsplitter (in degrees).
+        """The angle of incidence of the beam splitter (in degrees).
 
-        :getter: Returns the beamsplitters' angle of incidence.
+        :getter: Returns the beam splitters angle of incidence.
         :setter: Sets the angle of incidence of the beamsplitter.
         """
         return self.__alpha
@@ -175,10 +194,10 @@ class Beamsplitter(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional
@@ -210,7 +229,7 @@ class Beamsplitter(Surface):
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
-        if '3' in from_node.port.name or '4' in from_node.port.name:
+        if from_node.port.number == 3 or from_node.port.number == 4:
             sin_alpha2 = (nr2/nr1)*np.sin(alpha1)
         else:
             sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
@@ -223,7 +242,7 @@ class Beamsplitter(Surface):
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
-            if '3' in from_node.port.name or '4' in from_node.port.name and Rc > 0.0:
+            if (from_node.port.number == 3 or from_node.port.number == 4) and Rc > 0.0:
                 Rc *= -1
                 alpha = -alpha2
             else: alpha = alpha1
@@ -248,7 +267,8 @@ class Beamsplitter(Surface):
         if direction == 'x': # tangential plane
             _A = cos_alpha2/cos_alpha1
             _D = cos_alpha1/cos_alpha2
-            if '3' in from_node.port.name or '4' in from_node.port.name: # propagation direction reversed
+            # propagation direction reversed
+            if from_node.port.number == 3 or from_node.port.number == 4:
                 _A = _D
                 _D = _A
 
@@ -277,62 +297,45 @@ class Beamsplitter(Surface):
         self.K31 = tmp.copy()
         self.K42 = tmp.copy()
 
-    def _fill_matrix(self, sim):
-        con = list(self._registered_connections)
+    def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies.values():
             np.multiply(
                 self._r * self.__tuning,
                 self.K12,
-                out=sim[
-                    (self, con[0], freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n2.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__tuning,
                 self.K21,
-                out=sim[
-                    (self, con[1], freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K34,
-                out=sim[
-                    (self, con[2], freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K43,
-                out=sim[
-                    (self, con[3], freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K13,
-                out=sim[
-                    (self, con[4], freq, freq)
-                ][:]
+                out=sim[(self, "n1.i->n3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K24,
-                out=sim[
-                    (self, con[5], freq, freq)
-                ][:]
+                out=sim[(self, "n2.i->n4.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K31,
-                out=sim[
-                    (self, con[6], freq, freq)
-                ][:]
+                out=sim[(self, "n3.i->n1.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K42,
-                out=sim[
-                    (self, con[7], freq, freq)
-                ][:]
+                out=sim[(self, "n4.i->n2.o", freq, freq)][:]
             )

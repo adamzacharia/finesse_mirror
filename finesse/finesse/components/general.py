@@ -212,7 +212,6 @@ class Connector(ModelElement):
         #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
-        self.__coupling_types = {}
         self.__interaction_types = {}
 
     def __repr__(self):
@@ -306,8 +305,10 @@ class Connector(ModelElement):
         coupling_t : :class:`.CouplingType`
             The type of coupling between the specified nodes.
         """
+        if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
+            return None
         try:
-            return self.__coupling_types[(from_node, to_node)]
+            return determine_coupling_type(from_node, to_node)
         except KeyError:
             return None
 
@@ -409,8 +410,6 @@ class Connector(ModelElement):
 
         self.__connections[name] = (from_node, to_node)
 
-        self.__coupling_types[(from_node, to_node)] = determine_coupling_type(from_node, to_node)
-
         if interaction_type is not None:
             self.__interaction_types[(from_node, to_node)] = interaction_type
 
@@ -425,10 +424,10 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         Raises
@@ -463,6 +462,12 @@ class Connector(ModelElement):
                 [from_node, to_node]
             )
 
+        if self.coupling_type(from_node, to_node) is None:
+            raise NodeException(
+                f"No coupling exists between {from_node} -> {to_node}",
+                [from_node, to_node]
+            )
+
     def ABCD(self, from_node, to_node, direction='x'):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
@@ -472,10 +477,10 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str
@@ -513,21 +518,24 @@ class Surface(ABC, Connector):
         Parameters
         ----------
         name : str
-            Name of newly created `Mirror` instance.
+            Name of newly created `Surface` instance.
 
         R : float, optional
-            Reflectivity of the mirror, default is 0.5.
+            Reflectivity of the surface.
 
         T : float, optional
-            Transmittance of the mirror, default is 0.5.
+            Transmissivity of the surface.
+
+        L : float, optional
+            Loss of the surface.
 
         phi : float, optional
-            Tuning of the mirror (in degrees), default is 0.0.
+            Microscopic tuning of the surface [in degrees].
 
-        Rc : float or container of two floats
-            The radius of curvature of the mirror (in metres), default
-            is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
-            be set with `(Rcx, Rcy)`.
+        Rc : float, optional
+            Radius of curvature [in metres], defaults to ``numpy.inf`` to
+            indicate a planar surface. An astigmatic surface can be set with
+            `Rc = (Rcx, Rcy)`.
         """
         super().__init__(name)
 

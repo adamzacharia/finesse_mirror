@@ -52,7 +52,8 @@ class NodeDirection(enum.Enum):
 
 
 class Port(Freezable):
-    """
+    """A collection of all the nodes at a specific point/surface of
+    a component.
     """
     def __init__(self, name, component, node_type):
         """Constructs a new instance of `Port` with the specified properties.
@@ -72,6 +73,8 @@ class Port(Freezable):
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
         self.__type = node_type
+        if self.__type == NodeType.OPTICAL:
+            self.__number = int(self.__name.split('n')[1])
         self.__nodes = OrderedDict()
         self._freeze()
 
@@ -131,6 +134,17 @@ class Port(Freezable):
         :getter: Returns the name of the port (read-only).
         """
         return self.__name
+
+    @property
+    def number(self):
+        """An integer representing the port number as it relates
+        to the component it is attached to.
+
+        :getter: Returns the port number (read-only).
+        """
+        if self.type == NodeType.OPTICAL:
+            return self.__number
+        raise NotImplementedError()
 
     @property
     def _model(self): return self.__component()._model
@@ -206,6 +220,7 @@ class Node(object):
         self.__type = node_type
         self.__direction = direction
         self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
+        self.__port_name = "{}.{}".format(port.name, name)
 
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
@@ -220,6 +235,13 @@ class Node(object):
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
         """
         return self.__full_name
+
+    @property
+    def port_name(self):
+        """
+        :getter: Returns a shortened name of the node: {port name}.{node name}
+        """
+        return self.__port_name
 
     @property
     def type(self):
@@ -476,6 +498,9 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
+        if self._model is None:
+            return None
+
         if self.is_input:
             edges = self._model.network.in_edges(self)
         else:

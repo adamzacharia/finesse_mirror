@@ -20,7 +20,6 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Cavity.full_path
     Cavity.path
     Cavity.source
     Cavity.target

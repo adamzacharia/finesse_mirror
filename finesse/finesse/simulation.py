@@ -5,9 +5,11 @@ performing specific executions of a :class:`.Model`.
 
 import weakref
 import networkx as nx
+import numpy as np
+import re
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
-from .components import FrequencyGenerator
+from .components import FrequencyGenerator, Space, Wire
 from .components.node import NodeType
 from .freeze import canFreeze, Freezable
 from .model import Frequency
@@ -318,14 +320,23 @@ class Simulation(object):
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
 
-                        key = [owner, name.replace(f'{owner.name}.', '')]
+                        # Spaces and wires don't own their nodes, so they might
+                        # end up with duplicate submatrix keys if we strip the
+                        # component names from the connection
+                        if not (isinstance(owner, Space)
+                                or isinstance(owner, Wire)):
+                            key_name = re.sub(r"^[^.]*\.", "", name)
+                            key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        else:
+                            key_name = name
+                        key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
-                        # position How we get these depends on the type of
+                        # position. How we get these depends on the type of
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, i))
+                                iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
@@ -378,6 +389,24 @@ class Simulation(object):
         # of the system, so inverse that here...
         self.out = self.M().solve()
 
+    def __get_component(self, name):
+        """Get a component in the simulation by name.
+
+        Parameters
+        ----------
+        name : str
+            The name of the component to get
+
+        Returns
+        -------
+        obj : Sub-class of :class:`.ModelElement`
+            The requested component
+        """
+        for c in self.__edge_owners:
+            if c.name == name:
+                return c
+        raise ValueError(f"Component {name} not found in simulation.")
+
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
 
@@ -404,22 +433,57 @@ class Simulation(object):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
-        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            value = int(put[2])
+            setattr(comp, put[1], value)
 
-        if zero_rhs: self.M().clear_rhs()
-        if fill_rhs: self.fill_rhs(carriers)
+        if self.model.xaxis is None:
+            xaxis = None
+            points = [0]
+        else:
+            xaxis = self.model.xaxis
+            if xaxis["scale"] == "lin":
+                start = xaxis["min"]
+                stop = xaxis["max"]
+                steps = xaxis["steps"]
+                points = np.linspace(start, stop, steps)
+            elif xaxis["scale"] == "log":
+                start = np.log10(xaxis["min"])
+                stop = np.log10(xaxis["max"])
+                steps = xaxis["steps"]
+                points = np.logspace(start, stop, steps)
+            xaxis["component"] = self.__get_component(xaxis["component"])
 
-        self.M().refactor()
-
-        # -1 here because we compute the negative of the interferometer matrix.
-        # Why? Because the -1 sign only gets applied once along the diagonal rather
-        # than for every non-diagonal element. Which means equations are written
-        # as they are in math.
-        self.out = -1*self.M().solve()
         self.detector_out = {}
-
+        self.xaxis = points
         for detector in self.__detectors:
-            self.detector_out[detector.name] = detector.get_output(self)
+            self.detector_out[detector.name] = []
+
+        for point in points:
+            if xaxis is not None:
+                setattr(xaxis["component"], xaxis["parameter"], point)
+            if fill_matrix:
+                self.fill(fill_all=True, carrier=carriers)
+            if zero_rhs:
+                self.M().clear_rhs()
+            if fill_rhs:
+                self.fill_rhs(carriers)
+
+            self.M().refactor()
+
+            # -1 here because we compute the negative of the interferometer matrix.
+            # Why? Because the -1 sign only gets applied once along the diagonal rather
+            # than for every non-diagonal element. Which means equations are written
+            # as they are in math.
+            self.out = -1*self.M().solve()
+
+            for detector in self.__detectors:
+                self.detector_out[detector.name].append(detector.get_output(self))
 
         return self.out
 

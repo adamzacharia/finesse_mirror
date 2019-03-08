@@ -13,6 +13,7 @@ from .components import Beamsplitter, Mirror, Space
 from .components.general import InteractionType, Surface
 from .components.node import QSetMode, OpticalNode
 from .exceptions import NodeException, TotalReflectionError
+from .paths import OpticalPath
 from .utilities import SI, SI_VALUE, SI_LABEL, apply_ABCD, attached_refractive_indices
 
 class TraceType(enum.Enum):
@@ -36,10 +37,49 @@ class TracerOut(object):
         """Constructs a new instance of `TraceOut` with an empty
         `data` dictionary.
         """
-        self.data = {} # stores nodes as keys and (qx, qy, QSetMode) as values
+        self.data = OrderedDict() # stores nodes as keys and (qx, qy, QSetMode) as values
+
+    def __str__(self):
+        from tabulate import tabulate
+        table = []
+        for node, (qx, qy, qsm) in self.data.items():
+            table.append([node, qx, qy, qsm])
+        return tabulate(
+            table,
+            ["Optical node", "qx", "qy", "Set mode"],
+            tablefmt="fancy_grid",
+            missingval="None"
+        )
+
     def clear(self):
         """Clears the data field."""
         self.data.clear()
+
+    @property
+    def data_qx(self):
+        """A copy of the underlying `data` dictionary but with only
+        the tangential plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 tangential plane beam parameters (read-only).
+        """
+        qxs = OrderedDict()
+        for node, (qx, _, _) in self.data.items():
+            qxs[node] = qx
+        return qxs
+
+    @property
+    def data_qy(self):
+        """A copy of the underlying `data` dictionary but with only
+        the sagittal plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 sagittal plane beam parameters (read-only).
+        """
+        qys = OrderedDict()
+        for node, (_, qy, _) in self.data.items():
+            qys[node] = qy
+        return qys
 
 class Tracer(object):
     """
@@ -64,6 +104,80 @@ class Tracer(object):
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
         :class:`.TraceType` for the options available.
+
+        .. note::
+
+            The `kwargs` that can be passed to this method depend upon the type of trace
+            being performed. Below are shown the lists of accepted keyword arguments for
+            each `trace_type` used. **Note that these are given for development information,
+            the use of these arguments is largely an implementation detail.**
+
+            .. rubric:: ``TraceType.SIMULATION``
+
+            Compulsory arguments:
+
+            * `current` (current optical node in the trace)
+            * `trace_out` (a reference to the :class:`.TracerOut` object for storing the
+              trace output)
+
+            Optional arguments:
+
+            * `traced` -- a set of all the nodes traced so far
+            * `traced_cavs` -- a set of all cavities traced so far
+            * `branched_beamsplitters` -- a set of all the beam splitter instances
+              on which all branch tracing has been accounted for - see :ref:`tracing_manual`
+              for details
+            * `from_user` -- a flag indicating whether the trace started from a node with
+              :class:`.QSetMode` as ``QSetMode == QSetMode.USER``
+            * `from_cav` -- a reference to the :class:`.Cavity` from which the trace
+              was started - if any
+            * `set_symmetric` -- a flag indicating whether to set the :attr:`.OpticalNode.opposite`
+              instance beam parameter to :math:`-q^*` where :math:`q` is the beam parameter of the
+              current node
+
+            .. rubric:: ``TraceType.UTILITY``
+
+            Compulsory arguments:
+
+            * `from_node` -- optical node from which to start trace
+            * `to_node` -- optical node to trace to
+
+            Optional arguments:
+
+            * `via_node` -- optical node(s) that the trace must traverse through
+            * `q_in` -- beam parameter value to use at the starting node
+            * `datax` -- an empty ordered dictionary for storing utility beam trace data
+              for tangential plane
+            * `datay` -- an empty ordered dictionary for storing utility beam trace data
+              for sagittal plane
+
+            Note that `datax` and `datay` cannot both be `None`.
+
+            .. rubric:: ``TraceType.ABCD``
+
+            Compulsory arguments:
+
+            * `from_node` -- optical node from which to start trace
+            * `to_node` -- optical node to trace to
+
+            Optional arguments:
+
+            * `via_node` -- optical node(s) that the trace must traverse through
+
+            .. rubric:: ``TraceType.RT_ABCD`` or ``TraceType.CAVPOWER``
+
+            Compulsory arguments:
+
+            * `cavity_path` -- the :attr:`.Cavity.path` instance.
+
+        Parameters
+        ----------
+        trace_type : :class:`.TraceType`
+            The type of tracing to perform.
+
+        **kwargs
+            The parameters passed as keyword arguments are dependent upon the `trace_type`
+            used. See the note above for details.
         """
         if not isinstance(trace_type, TraceType):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
@@ -125,7 +239,7 @@ class Tracer(object):
             try: via_node = kwargs["via_node"]
             except KeyError: via_node = None
 
-            try: path = self.__model.full_path(from_node, to_node, via_node=via_node)
+            try: path = self.__model.path(from_node, to_node, via_node=via_node).data
             except (NodeException, nx.exception.NetworkXNoPath): raise
 
             if trace_type == TraceType.UTILITY:
@@ -150,6 +264,7 @@ class Tracer(object):
                 raise KeyError("cavity_path arg must be specified when "
                                "performing a {} trace".format(trace_type))
             path = kwargs["cavity_path"]
+            if isinstance(path, OpticalPath): path = path.data
             if trace_type == TraceType.RT_ABCD:
                 return self.__run_abcd(path, round_trip=True)
             if trace_type == TraceType.CAVPOWER:
@@ -222,10 +337,6 @@ class Tracer(object):
             traced, branched_beamsplitters,
             from_user, from_cav, traced_cavs,
             set_symmetric):
-        #print(f"\n__run_simtrace called with current node = {current}")
-        #print(f"\tcurrent state of trace_out.data = ")
-        #for n, bp in trace_out.data.items():
-        #    print(f"\t\t{n}.q = ({bp[0].q}, {bp[1].q})")
         opt_network = self.__model.optical_network
         # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
@@ -252,11 +363,12 @@ class Tracer(object):
             if branch_nodes:
                 successors.append((branch_nodes[0], True))
                 branched_beamsplitters.add(current.component)
-        #print(f"\tsuccessors = {successors}")
+
         for nxt in successors:
+            # now check to see if any nodes connected to the next node in successors
+            # have been set with a gauss command - if so then stop this trace branch
+            # and restart from that node (user traced qs take precedence)
             for n in opt_network.successors(nxt[0]):
-                # nxt is connected to a user set node which will take precedence
-                # => stop this trace branch and restart from the user set node
                 if (n in trace_out.data and trace_out.data[n][2] == QSetMode.USER
                         and n.opposite not in opt_network.predecessors(current)):
                     successors.clear()
@@ -270,20 +382,23 @@ class Tracer(object):
                         traced_cavs=traced_cavs,
                         set_symmetric=set_symmetric)
                     return
+
             # doing a trace from a user defined q node and a cavity has been encountered
             # => stop this trace branch and let the cavity trace its own nodes
             if from_user:
                 for cav in self.__model.cavities:
-                    if any(nxt[0] == n[0] for n in cav.full_path):
+                    if any(nxt[0] == n for n in cav.path.nodes_only):
                         return
+
             # doing a trace from a cavity and a different cavity has been encountered
             # => stop this trace branch and let that cavity trace its own nodes
             elif from_cav is not None:
                 for cav in self.__model.cavities:
                     if (cav != from_cav and cav not in traced_cavs
-                            and any(nxt[0] == n[0] for n in cav.full_path)):
+                            and any(nxt[0] == n for n in cav.path.nodes_only)):
                         traced_cavs.add(cav)
                         return
+
             # next node is a branch node so trace back from the beamsplitter port
             if nxt[1]:
                 # branch node has now been traced from a different path so need to retrace
@@ -297,13 +412,15 @@ class Tracer(object):
                     if trace_out.data[p][2] == QSetMode.USER_TRACED:
                         current = p
                         break
-            #print(f"\tcalling __simtrace_step with current = {current} and next = {nxt[0]}")
+
+            # now compute the ABCD transformations and fill tracer.out accordingly
             self.__simtrace_step(
-                path=self.__model.full_path(current, nxt[0]),
+                path=self.__model.path(current, nxt[0]).data,
                 data=trace_out.data,
                 from_user=from_user,
                 set_symmetric=set_symmetric
             )
+
             traced.add(current)
             self.__run_simtrace(
                 nxt[0],
@@ -331,23 +448,18 @@ class Tracer(object):
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
-            #print(f"\t\tcurrent_node = {curr_node}")
-            #print(f"\t\tnext_node = {next_node}")
-            #print(f"\t\tMabcd_x = [[{Mabcd_x[0,0]} {Mabcd_x[0,1]}], [{Mabcd_x[1,0]} {Mabcd_x[1,1]}]]")
-            #print(f"\t\tMabcd_y = [[{Mabcd_y[0,0]} {Mabcd_y[0,1]}], [{Mabcd_y[1,0]} {Mabcd_y[1,1]}]]")
             # get the refractive indices of the spaces attached
             # to the current and next node
             curr_node_nr, next_node_nr = attached_refractive_indices(
                 curr_node, next_node, to_comp
             )
-            #print(f"\t\tcurr_node_nr = {curr_node_nr}")
-            #print(f"\t\tnext_node_nr = {next_node_nr}")
+
             if (not next_node in data.keys() or
                     data[next_node][0] is None or data[next_node][1] is None):
                 qx = apply_ABCD(Mabcd_x, data[curr_node][0], curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, data[curr_node][1], curr_node_nr, next_node_nr)
                 data[next_node] = (qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO)
-                #print(f"\t\tset {next_node}.q = ({data[next_node][0].q}, {data[next_node][1].q})")
+
                 # set the opposite direction node to -q.conjugate
                 if set_symmetric:
                     data[next_node.opposite] = (

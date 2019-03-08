@@ -22,6 +22,7 @@ from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .gaussian import BeamParam
+from .paths import OpticalPath
 from .utilities import check_name, apply_ABCD, pairwise
 
 @canFreeze
@@ -123,9 +124,14 @@ class Model(object):
     def __init__(self):
         """Constructs a new, empty `Model` instance."""
         self.__network = nx.DiGraph()
+        # need to store optical network separately for tracing correct
+        # paths through optical-optical couplings only
+        self.__optical_network = nx.DiGraph()
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
+        self.__puts = []
+        self.__xaxis = None
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
@@ -174,10 +180,11 @@ class Model(object):
 
         :getter: Returns the optical-only directed graph (read-only).
         """
-        return nx.DiGraph(
-            [e for e in self.network.edges
-             if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
-        )
+        #return nx.DiGraph(
+        #    [e for e in self.network.edges
+        #     if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+        #)
+        return self.__optical_network
 
     def __nodes_of(self, node_type):
         return [node for node in self.__network.nodes if node.type == node_type]
@@ -296,6 +303,14 @@ class Model(object):
         return tuple(self.__cavities.keys())
 
     @property
+    def puts(self):
+        """The put commands stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the puts in the model (read-only).
+        """
+        return tuple(self.__puts)
+
+    @property
     def is_built(self):
         """
         Flag indicating whether the model has been built.
@@ -331,6 +346,29 @@ class Model(object):
         :getter: Returns the most recent beam trace output (read-only).
         """
         return self.__last_trace
+
+    @property
+    def xaxis(self):
+        """Dictionary of xaxis attributes for the simulation to plot data
+        points for. Has the format:
+
+        {
+            component: str,
+            parameter: str,
+            scale: str,
+            min: float,
+            max: float,
+            steps: int
+        }
+
+        :getter: Returns a copy of the dictionary (read-only).
+        :setter: Sets the dictionary.
+        """
+        return copy(self.__xaxis)
+
+    @xaxis.setter
+    def xaxis(self, value):
+        self.__xaxis = value
 
     def remove(self, obj):
         """Removes an object from the model.
@@ -395,10 +433,14 @@ class Model(object):
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
 
         elif isinstance(obj, Space) or isinstance(obj, Wire):
-            for _ in obj._registered_connections:
-                From, To = obj._registered_connections[_]
+            if isinstance(obj, Space):
+                for node in obj.nodes:
+                    if node.type == NodeType.ELECTRICAL:
+                        self.__add_node_to_graph(node, obj)
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
                 coupling_type = obj.coupling_type(From, To)
-                self.__add_connection_to_graph(_, From, To, obj, coupling_type)
+                self.__add_connection_to_graph(key, From, To, obj, coupling_type)
 
             obj._set_model(self)
             self.__spaces._unfreeze()
@@ -407,10 +449,11 @@ class Model(object):
                 raise Exception("Space name {} already added".format(obj.name))
 
             setattr(self.__spaces, obj.name, obj)
-            # TODO: we could add setattr(self, obj.name, obj)
-            # here too so that user can access a space instance
-            # via the name they gave it in Model.connect
             self.__spaces._freeze()
+
+            self._unfreeze()
+            setattr(self, obj.name, obj)
+            self._freeze()
 
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model
@@ -476,6 +519,25 @@ class Model(object):
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
+    def put(self, component, parameter, variable, add=False):
+        """Set a component parameter to a variable.
+
+        Parameters
+        ----------
+        component : Sub-class of :class:`.ModelElement` or str
+            The component or name of componenent to set the parameter of.
+
+        parameter : str
+            The name of the parameter to set.
+
+        variable : str
+            The variable name to set the parameter to.
+
+        add : bool, optional
+            Whether to add `variable` to the initial value of the parameter.
+            Defaults to False (overwrite the parameter).
+        """
+        self.__puts.append((component, parameter, variable, add))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -506,6 +568,19 @@ class Model(object):
 
         self.network.add_edge(From, To, name=name, coupling_type=coupling_type, owner=weakref.ref(owner), length=1)
 
+        # FIXME: commented code below does not behave as expected, the resulting optical network is not
+        #        correct as we end up with non-physical edges (leading to failures in beam tracing) -- for
+        #        now we just have to copy ALL of the optical-optical coupling edges from the main network
+        #        when adding an edge of this coupling type
+
+        #if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
+        #    self.__optical_network.add_edge(From, To, **self.network[From][To])
+
+        if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
+            self.__optical_network = nx.DiGraph(
+                [e for e in self.network.edges
+                if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+            )
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
@@ -574,9 +649,8 @@ class Model(object):
         necessary and informing the components.
         """
 
-        sources      = []
-        sources_hash = []
-        source_comp  = []
+        sources = []
+        source_comp = []
 
         # TODO, ddb: Should probably store references to FrequencyGenerator
         # objects in some list somewhere and iterate over them than looping
@@ -587,24 +661,24 @@ class Model(object):
 
             freqs = comp._registered_frequencies()
             for name, (freq, order) in freqs.items():
-                if order != 0: # zeroth order frequency generator, so a frequency source
+                if order != 0:
                     continue
+                # Zeroth order frequency generator, so a frequency source
 
-                sources.append((freq,))
-                sources_hash.append(hash(sources[-1]))
-                source_comp.append((comp,name))
+                sources.append(freq)
+                source_comp.append((comp, name))
 
         # map requested frequencies to unique values
         # idx is a list of unique sources
-        # inv maps any source to the unique sources so we can tell it what frequency
-        # object to use
+        # inv maps any source to the unique sources so we can tell it what
+        # frequency object to use
         _, idx, inv = np.unique(sources, return_index=True, return_inverse=True)
         src_freqs = []
 
         # make the frequency objects
         for n, i in enumerate(idx):
-            freq, = sources[i]
-            f = Frequency('frequency_%i'%n, f=freq, order=0, index=n)
+            freq = sources[i]
+            f = Frequency(f'frequency_{n}', f=freq, order=0, index=n)
             src_freqs.append(f)
             self.__frequencies[f.name] = f
 
@@ -615,37 +689,37 @@ class Model(object):
             granted = (n == i)
             comp._on_response(name, granted, weakref.ref(src_freqs[i]))
 
-        # ddb. sort this out later
-        # for comp in self.__components:
-        #     if isinstance(comp, FrequencyGenerator):
-        #
-        #         freqs = comp._registered_frequencies()
-        #
-        #         for name, (freq, order) in freqs.items():
-        #             if order < 1:
-        #                 continue
-        #             # this is a modulation
-        #             # TODO: probably get rid of copy, as mentioned above
-        #             for carrier in copy(self.__frequencies).values():
-        #                 if carrier.order > 0:
-        #                     continue
-        #                 fname = carrier.name + "_" + comp.name + "_psb" + str(order)
-        #                 f = Frequency(fname,
-        #                         f=carrier.f + freq,
-        #                         order=order,
-        #                         index=len(self.__frequencies)
-        #                     )
-        #                 comp._on_response(name, True, weakref.ref(f))
-        #                 self.__frequencies[fname] = f
-        #
-        #                 fname = carrier.name + "_" + comp.name + "_msb" + str(order)
-        #                 f = Frequency(fname,
-        #                         f=carrier.f - freq,
-        #                         order=order,
-        #                         index=len(self.__frequencies)
-        #                     )
-        #                 comp._on_response(name, True, weakref.ref(f))
-        #                 self.__frequencies[fname] = f
+        for comp in self.__components:
+            if not isinstance(comp, FrequencyGenerator):
+                continue
+
+            freqs = comp._registered_frequencies()
+            for name, (freq, order) in freqs.items():
+                if order < 1:
+                    continue
+                # This is a modulation
+                for carrier in copy(self.__frequencies).values():
+                    if carrier.order > 0:
+                        continue
+                    fname = f"{carrier.name}_{comp.name}_psb{order}"
+                    f = Frequency(
+                            fname,
+                            f=carrier.f + freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
+
+                    fname = f"{carrier.name}_{comp.name}_msb{order}"
+                    f = Frequency(
+                            fname,
+                            f=carrier.f - freq,
+                            order=order,
+                            index=len(self.__frequencies)
+                        )
+                    comp._on_response(name, True, weakref.ref(f))
+                    self.__frequencies[fname] = f
 
     def chain(self, *args, start=None, port=None):
         """
@@ -734,7 +808,7 @@ class Model(object):
             if isinstance(item, Connector):
                 if was_prev_connector:
                     if i == 0 and start is not None:
-                        connections.append({'port':int(port)})
+                        connections.append({'port': port})
                     else:
                         connections.append({})
 
@@ -745,7 +819,7 @@ class Model(object):
                 connections.append({'L':item})
 
                 if i == 0 and start is not None:
-                    connections[-1]['port'] = int(port)
+                    connections[-1]['port'] = port
 
                 was_prev_connector = False
             else:
@@ -764,15 +838,15 @@ class Model(object):
                 del conn['port']
             else:
                 if len(a.optical_nodes) == 2:
-                    port = 1
+                    port = a.n1
                 elif len(a.optical_nodes) == 4:
-                    port = 2
+                    port = a.n2
                 elif len(a.optical_nodes) > 4:
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
 
-            self.connect(a, port, b, 1, **conn)
+            self.connect(port, b.n1, **conn)
 
         # Don't return the starting point the user specified
         if start is None:
@@ -922,12 +996,11 @@ class Model(object):
             raise NodeException("Node {} is not in the model".format(node), node)
 
     def path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered list of the path trace between the
-        specified nodes, excluding any spaces.
+        """Retrieves an ordered container of the path trace between the
+        specified nodes.
 
-        The list is formatted as `[(node, comp_owner)]` where `comp_owner` can be
-        any sub-class instance of :class:`.Connector` (except for :class:`.Space`)
-        and `node` belongs to `comp_owner`.
+        The return type is an :class:`.OpticalPath` instance which stores an underlying
+        list of the path data (see the documentation for :class:`.OpticalPath` for details).
 
         Parameters
         ----------
@@ -942,8 +1015,8 @@ class Model(object):
 
         Returns
         -------
-        out : list
-            A list of the nodes and components between `from_node` and `to_node`
+        out : :class:`.OpticalPath`
+            A container of the nodes and components between `from_node` and `to_node`
             in order.
 
         Raises
@@ -953,63 +1026,6 @@ class Model(object):
 
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
-
-        Examples
-        --------
-        The following shows the path of a 2m long Fabry-Perot cavity::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o
-            )
-
-        Here the variable `path`, when printed, would look something like::
-
-            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
-
-        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
-        example above we can specify that the path should trace through the node `n2i`
-        of the `itm` mirror component::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o,
-                via_node=model.itm.nodes.n2i
-            )
-
-        This would then yield::
-
-            [(<OpticalNode lsr.n1o>, <'lsr' (Laser)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n1o>, <'etm' (Mirror)>),
-             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'itm' (Mirror)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'etm' (Mirror)>)]
-
-        i.e. a path which loops over the cavity once before traversing to the end node as before.
         """
         try:
             self.__node_exists_check(from_node)
@@ -1017,15 +1033,24 @@ class Model(object):
         except NodeException: raise
 
         # create copy of graph with just optical nodes and optical-optical couplings
-        opt_network = self.optical_network
+        opt_network = self.__optical_network
 
         if via_node is None:
-            try: path_between = nx.shortest_path(opt_network, from_node, to_node)
+            try: path = nx.shortest_path(opt_network, from_node, to_node)
             except nx.exception.NetworkXNoPath: raise
-            return [
-                (node, node.component)
-                for node in path_between
+
+            path_between = [
+                (node, node.component) for node in path
             ]
+
+            fullpath = []
+            for node, comp in path_between:
+                if node.is_input:
+                    fullpath.append((node, comp))
+                else:
+                    fullpath.append((node, node.attached_space))
+
+            return OpticalPath(fullpath)
 
         if not hasattr(via_node, '__getitem__'): via_node = [via_node]
 
@@ -1057,110 +1082,15 @@ class Model(object):
             path_between += [
                 (node, node.component) for node in path
             ][1:] # don't want to repeat via node
-        return path_between
 
-    def full_path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered list of the path trace between the
-        specified nodes, including any spaces.
-
-        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
-        instance of :class:`.Connector` (including :class:`.Space`) and `node` is an input
-        to `to_comp`.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node` (or sequence of)
-            Node(s) to traverse via in the path.
-
-        Returns
-        -------
-        out : list
-            A list of the nodes and components (including spaces) between `from_node`
-            and `to_node` in order.
-
-        Raises
-        ------
-        e1 : :class:`.NodeException`
-            If either of `from_node`, `to_node` are not contained within the model.
-
-        e2 : :class:`networkx.NetworkXNoPath`
-            If no path can be found between `from_node` and `to_node`.
-
-        Examples
-        --------
-        The following shows the full path of a 2m long Fabry-Perot cavity::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.full_path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o
-            )
-
-        Here the variable `path`, when printed, would look something like::
-
-            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
-
-        We can also specify a `via_node` (or sequence of via nodes), e.g. using the
-        example above we can specify that the path should trace through the node `n2i`
-        of the `itm` mirror component::
-
-            model = Model()
-            model.chain(
-                Laser('lsr'), 1.0,
-                Mirror('itm'),
-                2.0,
-                Mirror('etm')
-            )
-
-            path = model.full_path(
-                model.lsr.nodes.n1o,
-                model.etm.nodes.n2o,
-                via_node=model.itm.nodes.n2i
-            )
-
-        This would then yield::
-
-            [(<OpticalNode lsr.n1o>, <'s_lsr_itm' (Space)>),
-             (<OpticalNode itm.n1i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n1o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode itm.n2i>, <'itm' (Mirror)>),
-             (<OpticalNode itm.n2o>, <'s_itm_etm' (Space)>),
-             (<OpticalNode etm.n1i>, <'etm' (Mirror)>),
-             (<OpticalNode etm.n2o>, <'end' (Nothing)>)]
-
-        i.e. a path which loops over the cavity once before traversing to the end node as before.
-        """
-        from .components import Nothing
-
-        try: nc_between = self.path(from_node, to_node, via_node=via_node)
-        except (NodeException, nx.exception.NetworkXNoPath): raise
-        nodes_comps_spaces = []
-
-        for node, comp in nc_between:
+        fullpath = []
+        for node, comp in path_between:
             if node.is_input:
-                nodes_comps_spaces.append((node, comp))
+                fullpath.append((node, comp))
             else:
-                nodes_comps_spaces.append((node, node.attached_space))
-        return nodes_comps_spaces
+                fullpath.append((node, node.attached_space))
+
+        return OpticalPath(fullpath)
 
     def sub_model(self, from_node, to_node):
         """Obtains a subgraph of the complete configuration
@@ -1399,12 +1329,24 @@ class Model(object):
 
         if len(trace_out.data) != len(self.optical_nodes):
             diff = list(set(self.optical_nodes).difference(trace_out.data.keys()))
+            # if we're not setting opposite node qs to -q* ...
+            if not set_symmetric:
+                for node in diff:
+                    # ... but we've encountered a node which has no successors,
+                    # then set node.opposite.q to -q* as it's the only option
+                    if not list(self.optical_network.successors(node.opposite)):
+                        qx, qy, _ = trace_out.data[node.opposite]
+                        trace_out.data[node] = (
+                            -qx.conjugate(), -qy.conjugate(), QSetMode.AUTO
+                        )
+                        diff.remove(node)
             for node, qs in trace_out.data.items():
                 if qs[0] is None or qs[1] is None:
                     diff.append(node)
-            raise RuntimeError("Fatal error in beam tracing, not all "
-                               "node q values have been set! The following "
-                               "nodes have not been set: {}".format(diff))
+            if diff:
+                raise RuntimeError("Fatal error in beam tracing, not all "
+                                   "node q values have been set! The following "
+                                   "nodes have not been set: {}".format(diff))
 
         self.__last_trace = trace_out.data
         return trace_out
@@ -1422,13 +1364,13 @@ class Model(object):
         q_in : :class:`.BeamParam`
             Input beam parameter at `from_node`.
 
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
-        via_node : :class:`.Node` (or sequence of)
+        via_node : :class:`.OpticalNode` (or sequence of)
             Node(s) to traverse via in the path.
 
         direction : str, optional

@@ -1,5 +1,6 @@
 """
-TODO description of photodiode sub-module
+A components sub-module containing classes for detecting power at
+a physical point in a configuration.
 """
 
 from .general import Connector, NodeDirection, NodeType, Surface

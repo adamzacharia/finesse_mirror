@@ -40,7 +40,7 @@ curvature shown above, for example, is described by a
 positive radius.
 
 .. _fig_abcd_mirror_transmission:
-.. figure:: images/abcd_mi.svg
+.. figure:: images/abcd_mi.*
     :align: center
 
 The matrix for the transmission in the opposite direction of propagation is
@@ -56,6 +56,10 @@ The matrix for reflection is given by:
 
 The reflection at the back surface can be described by the same type of
 matrix by setting :math:`C=2n_2/R_{\rm C}`.
+
+.. _fig_abcd_mirror_reflection:
+.. figure:: images/abcd_mr.*
+    :align: center
 
 Transmission through a beam splitter
 ------------------------------------
@@ -106,6 +110,10 @@ by changing the coefficients A and D as follows:
         D\longrightarrow1/D.
     \end{array}
 
+.. _fig_abcd_bs_transmission:
+.. figure:: images/abcd_bst.*
+    :align: center
+
 Reflection at a beam splitter
 -----------------------------
 
@@ -136,6 +144,10 @@ To describe a reflection at the back surface the matrices have to be changed as 
         \alpha_1\longrightarrow-\alpha_2.
     \end{array}
 
+.. _fig_abcd_bs_reflection:
+.. figure:: images/abcd_bsr.*
+    :align: center
+
 Transmission through a thin lens
 --------------------------------
 
@@ -152,6 +164,10 @@ A thin lens transforms the beam parameter as follows:
 where :math:`f` is the focal length.  The matrix for the opposite direction of
 propagation is identical.  Please note that a thin lens has to be surrounded
 by spaces with index of refraction :math:`n=1`.
+
+.. _fig_abcd_lens_transmission:
+.. figure:: images/abcd_lenst.*
+    :align: center
 
 Transmission through a free space
 ---------------------------------
@@ -171,6 +187,10 @@ On propagation through a free space of the length :math:`L` and index of refract
     \right)
 
 The matrix for the opposite direction of propagation is identical.
+
+.. _fig_abcd_space_transmission:
+.. figure:: images/abcd_spacet.*
+    :align: center
 
 Reflection at a grating
 -----------------------

@@ -26,13 +26,16 @@ class Mirror(Surface):
         T : float, optional
             Transmittance of the mirror, default is 0.5.
 
+        L : float, optional
+            Loss of the mirror, default is 0.0.
+
         phi : float, optional
-            Tuning of the mirror (in degrees), default is 0.0.
+            Tuning of the mirror [in degrees], default is 0.0.
 
         Rc : float or container of two floats, optional
             The radius of curvature of the mirror (in metres), default
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
-            be set with `(Rcx, Rcy)`.
+            be set with `Rc=(Rcx, Rcy)`.
         """
         super().__init__(name, R, T, L, phi, Rc)
 
@@ -116,10 +119,10 @@ class Mirror(Surface):
 
         Parameters
         ----------
-        from_node : :class:`.Node`
+        from_node : :class:`.OpticalNode`
             Node to trace from.
 
-        to_node : :class:`.Node`
+        to_node : :class:`.OpticalNode`
             Node to trace to.
 
         direction : str, optional
@@ -144,12 +147,13 @@ class Mirror(Surface):
             Rc = self.Rcy
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = from_node.attached_space.nr
+            fn_space = from_node.attached_space
+            nr = 1.0 if fn_space is None else fn_space.nr
 
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc if '1' in from_node.port.name else 2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node.port.number == 1 else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission
@@ -164,7 +168,7 @@ class Mirror(Surface):
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2-nr1)/Rc if '1' in from_node.port.name else -(nr2-nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node.port.number == 1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 

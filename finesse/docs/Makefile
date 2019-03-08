@@ -6,7 +6,6 @@ SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
 PKGDIR        = ../finesse/
-LIBDIR        = ../finesse/SuiteSparse/lib/
 SRCDIRS       = $(shell find ../finesse/ -type d)
 SRCFILES      = $(shell find ../finesse/ -type f -name '*')
 
@@ -26,40 +25,40 @@ clean:
 	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
 
 autogendoc: $(PKGDIR) $(SRCDIRS) $(SRCFILES)
-	bash ./autogen.sh
+	python autogen.py
 
 sourcecode:
 	$(MAKE) -C ../
 
 html: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 latex: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
 latexpdf: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
 
 man: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	$(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
 epub: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
+	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
 	@echo
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
 text: sourcecode autogendoc
-	LD_LIBRARY_PATH=$(LIBDIR) $(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
+	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
