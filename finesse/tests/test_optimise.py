@@ -12,16 +12,16 @@ model.chain(
     Mirror('etm', Rc=2.5)
 )
 
-model.add(Cavity('fpc', model.itm.nodes.n2o, model.itm.nodes.n2i))
+model.add(Cavity('fpc', model.itm.n2.o, model.itm.n2.i))
 
-model.lsr.nodes.n1o.q = BeamParam(q=(-1.0 + 0.8j))
+model.lsr.n1.o.q = BeamParam(q=(-1.0 + 0.8j))
 
 # required?
-model.beam_trace()
+#model.beam_trace()
 
 system = Train(model)
-system.allow(model.itm.nodes.n1o.attached_space.L, bounds=(0, 10))
-system.target(model.etm.nodes.n1o.q.beamsize, value=3e-3)
+system.allow(model.itm.n1.o.attached_space.L, bounds=(0, 10))
+system.target(model.etm.n1.o.q.beamsize, value=3e-3)
 
 def print_nodes(model):
     for node in model.optical_nodes:
@@ -36,4 +36,4 @@ print("Model after solving:")
 print_nodes(model)
 
 print("Target:")
-print(model.etm.nodes.n1o.q.beamsize())
+print(model.etm.n1.o.q.beamsize())

@@ -43,8 +43,12 @@ class BeamParam(object):
         self.__q = None
         self.__lambda = wavelength
         self.__nr = nr
+        self.__is_null = False
 
-        if len(args) == 1:
+        if not args and not kwargs:
+            self.__is_null = True
+
+        elif len(args) == 1:
             self.__q = complex(args[0])
 
         elif len(kwargs) == 1:
@@ -85,6 +89,10 @@ class BeamParam(object):
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (self.__class__.__name__, self.w0, self.w, self.z, hex(id(self)))
 
     @property
+    def is_null(self):
+        return self.__is_null
+
+    @property
     def nr(self):
         """The refractive index associated with
         the `BeamParam`.
@@ -102,6 +110,11 @@ class BeamParam(object):
         :setter: Sets the complex beam parameter value.
         """
         return self.__q
+
+    @q.setter
+    def q(self, value):
+        self.__q = value
+        self.__is_null = False
 
     @property
     def z(self):

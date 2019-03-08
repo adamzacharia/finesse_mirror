@@ -1,10 +1,7 @@
 import abc
-import copy
 
 import numpy as np
 from scipy.optimize import minimize
-
-from ..model import Model
 
 class Train:
     """Creates a new optical train.
@@ -44,7 +41,7 @@ class Train:
             self._set_model_values(update_values)
 
         # Trace.
-        self.model.beam_trace()
+        print(self.model.beam_trace())
 
     def _cost(self, values):
         # Compute beam parameters.

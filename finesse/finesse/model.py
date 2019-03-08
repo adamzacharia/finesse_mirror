@@ -13,11 +13,14 @@ from copy import copy
 from collections import Iterable
 from collections import OrderedDict
 
-from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
+#from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
 from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire
 from .components.node import QSetMode, NodeType, OpticalNode
 from .components.general import CouplingType
 from .detectors import Detector
+from .tracing import TraceType, Tracer, TracerOut
+from .tracing.beamtrace import BeamTrace
+
 from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
@@ -133,7 +136,7 @@ class Model(object):
         self.__fsig = None
         self.__tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
-        self.__last_trace = None
+        self.__last_trace = TracerOut()
         self.__lambda0 = 1064e-9
 
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
@@ -543,6 +546,7 @@ class Model(object):
 
             if node.type == NodeType.OPTICAL:
                 self.network.node[node]['optical'] = True
+                self.__last_trace.reset(node)
             elif node.type == NodeType.MECHANICAL:
                 self.network.node[node]['mechanical'] = True
             elif node.type == NodeType.ELECTRICAL:
@@ -1135,25 +1139,25 @@ class Model(object):
             raise NodeException("Specified node does not exist within the model", node)
 
         if hasattr(q, "__getitem__") and not isinstance(q, complex):
-            self.__gauss_commands[node] = (q[0], q[1], QSetMode.USER)
+            self.__gauss_commands[node] = [q[0], q[1], QSetMode.USER]
         else:
             if direction is None:
                 raise ValueError("direction arg must not be None when setting the beam "
                                  "parameter for a node in a given plane.")
             if direction == "both":
-                self.__gauss_commands[node] = (q, q, QSetMode.USER)
+                self.__gauss_commands[node] = [q, q, QSetMode.USER]
             elif direction == 'x':
                 if node in self.__gauss_commands:
                     self.__gauss_commands[node][0] = q
                     self.__gauss_commands[node][2] = QSetMode.USER
                 else:
-                    self.__gauss_commands[node] = (q, None, QSetMode.USER)
+                    self.__gauss_commands[node] = [q, None, QSetMode.USER]
             elif direction == 'y':
                 if node in self.__gauss_commands:
                     self.__gauss_commands[node][1] = q
                     self.__gauss_commands[node][2] = QSetMode.USER
                 else:
-                    self.__gauss_commands[node] = (None, q, QSetMode.USER)
+                    self.__gauss_commands[node] = [None, q, QSetMode.USER]
 
     def ABCD(self, from_node, to_node, via_node=None, direction=None):
         """Computes the ABCD matrix between `from_node` and `to_node`,
@@ -1237,15 +1241,17 @@ class Model(object):
                                 "must add a Cavity to the model or manually "
                                 "set the q at any node in the model.")
 
-        trace_out = TracerOut()
+        for node in self.optical_nodes:
+            self.__last_trace.reset(node)
+
         for node, qtuple in self.__gauss_commands.items():
-            trace_out.data[node] = (qtuple[0], qtuple[1], qtuple[2])
+            for i in range(2):
+                self.__last_trace.data[node][i].q = qtuple[i].q
+            self.__last_trace.data[node][2] = QSetMode.USER
             if set_symmetric:
-                trace_out.data[node.opposite] = (
-                    -qtuple[0].conjugate(),
-                    -qtuple[1].conjugate(),
-                    qtuple[2]
-                )
+                for i in range(2):
+                    self.__last_trace.data[node.opposite][i].q = -qtuple[i].conjugate().q
+                self.__last_trace.data[node.opposite][2] = QSetMode.USER
 
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
@@ -1255,20 +1261,20 @@ class Model(object):
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
             if cav.source in self.__gauss_commands.keys(): continue
-            trace_out.data[cav.source] = (cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO)
+            self.__last_trace.data[cav.source][0].q = cav.eigenmode_x.q
+            self.__last_trace.data[cav.source][1].q = cav.eigenmode_y.q
+            self.__last_trace.data[cav.source][2] = QSetMode.AUTO
             if set_symmetric:
-                trace_out.data[cav.source.opposite] = (
-                    -cav.eigenmode_x.conjugate(),
-                    -cav.eigenmode_y.conjugate(),
-                    QSetMode.AUTO
-                )
+                self.__last_trace.data[cav.source.opposite][0].q = -cav.eigenmode_x.conjugate().q
+                self.__last_trace.data[cav.source.opposite][1].q = -cav.eigenmode_y.conjugate().q
+                self.__last_trace.data[cav.source.opposite][2] = QSetMode.AUTO
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
             self.__tracer.run(
                 TraceType.SIMULATION,
                 current=startnode,
-                trace_out=trace_out,
+                trace_out=self.__last_trace,
                 from_user=True,
                 set_symmetric=set_symmetric
             )
@@ -1284,7 +1290,7 @@ class Model(object):
                 self.__tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
-                    trace_out=trace_out,
+                    trace_out=self.__last_trace,
                     from_cav=cav,
                     traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric
@@ -1296,7 +1302,7 @@ class Model(object):
             self.__tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
-                trace_out=trace_out,
+                trace_out=self.__last_trace,
                 from_cav=cav,
                 traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric
@@ -1307,25 +1313,25 @@ class Model(object):
             self.__tracer.run(
                 TraceType.SIMULATION,
                 current=node,
-                trace_out=trace_out,
+                trace_out=self.__last_trace,
                 from_user=True,
                 set_symmetric=set_symmetric
             )
 
-        if len(trace_out.data) != len(self.optical_nodes):
-            diff = list(set(self.optical_nodes).difference(trace_out.data.keys()))
+        if len(self.__last_trace.data) != len(self.optical_nodes):
+            diff = list(set(self.optical_nodes).difference(self.__last_trace.data.keys()))
             # if we're not setting opposite node qs to -q* ...
             if not set_symmetric:
                 for node in diff:
                     # ... but we've encountered a node which has no successors,
                     # then set node.opposite.q to -q* as it's the only option
                     if not list(self.optical_network.successors(node.opposite)):
-                        qx, qy, _ = trace_out.data[node.opposite]
-                        trace_out.data[node] = (
+                        qx, qy, _ = self.__last_trace.data[node.opposite]
+                        self.__last_trace.data[node] = (
                             -qx.conjugate(), -qy.conjugate(), QSetMode.AUTO
                         )
                         diff.remove(node)
-            for node, qs in trace_out.data.items():
+            for node, qs in self.__last_trace.data.items():
                 if qs[0] is None or qs[1] is None:
                     diff.append(node)
             if diff:
@@ -1333,8 +1339,8 @@ class Model(object):
                                    "node q values have been set! The following "
                                    "nodes have not been set: {}".format(diff))
 
-        self.__last_trace = trace_out.data
-        return trace_out
+        #self.__last_trace = trace_out.data
+        return self.__last_trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Finds the nodes and components along the path `from_node`

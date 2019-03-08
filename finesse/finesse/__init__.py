@@ -20,8 +20,8 @@ from .element import ModelElement
 from .gaussian import BeamParam
 from .model import Model
 from .simulation import Simulation
-from datetime import datetime 
-import pkg_resources 
+from datetime import datetime
+import pkg_resources
 
 setup_version=pkg_resources.get_distribution("finesse").version
 [version, githash] = setup_version.split('+')
@@ -30,14 +30,14 @@ print("""-----------------------------------------------------------------------
                      FINESSE {} {} (build {})
        o_.-=.        Frequency domain INterferomEter Simulation SoftwarE
       (\\'\".\\|                           http://www.gwoptics.org/finesse/
-      .>' (_--.      
-   _=/d   ,^\\       
-  ~~ \\)-'   '       
-     / |             
+      .>' (_--.
+   _=/d   ,^\\
+  ~~ \\)-'   '
+     / |
     '  '                                         {}
 ------------------------------------------------------------------------""".format(
     version, ' '*num_spaces, githash, datetime.now().strftime("%d %B %Y, %H:%M:%S")))
-    
+
 if __doc__:
     def collect_submodules():
         import os
@@ -70,14 +70,11 @@ if __doc__:
     # by "import finesse" - remove the ones which aren't from
     # the toc (anything not exposed by this module import should
     # not appear in the toc below)
-    from finesse.beamtrace import BeamTrace
+    #from finesse.beamtrace import BeamTrace
     from finesse.utilities import check_name
     from finesse.components import Node, Connector
 
     toc = (
-        ('Beam Tracing', (
-            BeamTrace,
-        )),
         ('Components', (
             Node, Connector,
         )),

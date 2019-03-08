@@ -428,7 +428,8 @@ class Cavity(ModelElement):
         self.__FSR = self._model._CLIGHT/self.__length
 
     def _update_power(self):
-        from finesse.beamtrace import TraceType, Tracer
+        #from finesse.beamtrace import TraceType, Tracer
+        from finesse.tracing import Tracer, TraceType
 
         tracer = Tracer(self._model)
         power = tracer.run(TraceType.CAVPOWER, cavity_path=self.__path.data)
@@ -466,7 +467,8 @@ class Cavity(ModelElement):
             self.__resolution_y = self.__finesse*0.5*self.__rt_gouy_y/np.pi
 
     def _update_ABCD(self):
-        from finesse.beamtrace import TraceType, Tracer
+        #from finesse.beamtrace import TraceType, Tracer
+        from finesse.tracing import Tracer, TraceType
 
         tracer = Tracer(self._model)
         self.__rt_ABCD_x, self.__rt_ABCD_y = tracer.run(
