@@ -4,7 +4,7 @@ like it is hanging at some points... All you need to do at this point is run:
 ```bash
 make
 ```
-This should build Suitesparse and the cython module.
+This should build the cython module.
 
 To run the test scripts, you can either do:
 ```bash
@@ -20,6 +20,9 @@ profile bash script:
 ```bash
 export PYTHONPATH="/Users/ddb/git/pykat:/Users/ddb/git/finesse_development/finesse"
 ```
+
+After doing either of the above you should be able to run the test
+files simply by calling them as ```python testfile.py```
 
 	
 IGNORE, old build commands kept for reference:

@@ -20,7 +20,24 @@ from .element import ModelElement
 from .gaussian import BeamParam
 from .model import Model
 from .simulation import Simulation
+from datetime import datetime 
+import pkg_resources 
 
+setup_version=pkg_resources.get_distribution("finesse").version
+[version, githash] = setup_version.split('+')
+num_spaces = 33 - len(version) - len(githash)
+print("""------------------------------------------------------------------------
+                     FINESSE {} {} (build {})
+       o_.-=.        Frequency domain INterferomEter Simulation SoftwarE
+      (\\'\".\\|                           http://www.gwoptics.org/finesse/
+      .>' (_--.      
+   _=/d   ,^\\       
+  ~~ \\)-'   '       
+     / |             
+    '  '                                         {}
+------------------------------------------------------------------------""".format(
+    version, ' '*num_spaces, githash, datetime.now().strftime("%d %B %Y, %H:%M:%S")))
+    
 if __doc__:
     def collect_submodules():
         import os

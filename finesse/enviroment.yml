@@ -1,0 +1,14 @@
+channels:
+  - conda-forge
+dependencies:
+  - suitesparse
+  - tabulate
+  - click
+  - numpy
+  - scipy
+  - matplotlib
+  - cython
+  - networkx
+  - h5py
+  - pip:
+    - sly

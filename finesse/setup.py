@@ -3,8 +3,8 @@
 from Cython.Build import build_ext
 import pkg_resources
 from setuptools import setup, Extension, find_packages
-import sys
-
+import os, sys
+from datetime import date
 
 def is_installed(requirement):
     try:
@@ -82,12 +82,31 @@ EXTRAS = {
             'numpydoc']
 }
 
+CLASSIFIERS =[
+        "Development Status :: 3 - Alpha",
+        "Topic :: Scientific/Engineering :: Physics",
+        "Intended Audience :: Science/Research",
+        "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"
+]
+
+def read(fname):
+    return open(os.path.join(os.path.dirname(__file__), fname)).read()
+
 setup(
     name='finesse',
+    description = ("Finesse is a simulation program for laser interferometers"),
+    license = "GPL",
+    version_format='3.0.dev0+{gitsha}',
+    long_description=read('README.md'),
+    long_description_content_type='text/markdown',
+    date=date.today().strftime('%Y/%m/%d'),
+    setup_requires=['setuptools-git-version'],
     packages=find_packages(),
     ext_package='finesse',
     ext_modules=ext_modules(),
     cmdclass={'build_ext': build_ext},
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,
+    classifiers=CLASSIFIERS,
 )
+
