@@ -247,7 +247,7 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "FTBLOCK_END",
               "FTBLOCK_START", "FUNCTION", "FSIG", "LASER", "LENS", "LOCK",
               "MIRROR", "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT",
-              "SPACE", "VARIABLE", "XAXIS"}
+              "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -257,6 +257,7 @@ class _KatLEX(Lexer):
     PHOTO_DETECTOR = r"pd[0-9]*"
     NOPLOT = r"noplot"
     XAXIS = r"xaxis"
+    YAXIS = r"yaxis"
     LOCK = r"lock\*?"
     LENS = r"lens"
     ATTRIBUTE = r"attr"
@@ -375,6 +376,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def YAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
 
 class _KatComponentLEX(Lexer):
     """Kat file lexer, component state."""
@@ -458,6 +463,7 @@ class _KatYACC(Parser):
                 "puts": [],
                 "noplots": [],
                 "xaxis": [],
+                "yaxis": [],
                 }
 
     @_("instruction", "statement instruction")
@@ -712,6 +718,17 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["xaxis"].append(dict(zip(params, values)))
+
+    @_("YAXIS STRING STRING")
+    def instruction(self, p):
+        params = ["scale", "axes"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if len(values) < 2:
+            values.insert(0, "lin")
+
+        block = self.block
+        self.blocks[block]["yaxis"].append(dict(zip(params, values)))
 
 
     def error(self, p):

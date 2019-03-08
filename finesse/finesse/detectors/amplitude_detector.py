@@ -83,3 +83,4 @@ class AmplitudeDetector(Detector):
                 if freq.order < 0:
                     res = res.conj()
                 return np.sqrt(self._model._EPSILON0_C / 2) * res
+        return 0

@@ -433,42 +433,60 @@ class Simulation(object):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
-        for put in self.model.puts:
-            comp = put[0]
-            if isinstance(comp, str):
-                comp = self.__get_component(comp)
-            # TODO: correct value handling, need to be able to get references
-            # to component attributes, variables etc.
-            value = int(put[2])
-            setattr(comp, put[1], value)
-
         if self.model.xaxis is None:
             xaxis = None
-            points = [0]
+            self.x = np.zeros(1)
         else:
             xaxis = self.model.xaxis
             if xaxis["scale"] == "lin":
                 start = xaxis["min"]
                 stop = xaxis["max"]
                 steps = xaxis["steps"]
-                points = np.linspace(start, stop, steps)
+                self.x = np.linspace(start, stop, steps + 1)
             elif xaxis["scale"] == "log":
                 start = np.log10(xaxis["min"])
                 stop = np.log10(xaxis["max"])
                 steps = xaxis["steps"]
-                points = np.logspace(start, stop, steps)
-            xaxis["component"] = self.__get_component(xaxis["component"])
+                self.x = np.logspace(start, stop, steps + 1)
+            xaxis["component"] = [(self.__get_component(xaxis["component"]), 1)]
+
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            if put[2] == "$x1":
+                xaxis["component"].append((comp, 1))
+            elif put[2] == "$mx1":
+                xaxis["component"].append((comp, -1))
+            else:
+                value = int(put[2])
+                setattr(comp, put[1], value)
 
         self.detector_out = {}
-        self.xaxis = points
         for detector in self.__detectors:
-            self.detector_out[detector.name] = []
+            self.detector_out[detector.name] = np.zeros(len(self.x),
+                                                        dtype=np.complex128)
 
-        for point in points:
+        if fill_matrix:
+            self.fill(fill_all=True, carrier=carriers)
+        if zero_rhs:
+            self.M().clear_rhs()
+        if fill_rhs:
+            self.fill_rhs(carriers)
+
+        if xaxis is not None:
+            for comp, sign in xaxis["component"]:
+                self._to_update.append(comp)
+
+        for i, point in enumerate(self.x):
             if xaxis is not None:
-                setattr(xaxis["component"], xaxis["parameter"], point)
+                for comp, sign in xaxis["component"]:
+                    setattr(comp, xaxis["parameter"], sign * point)
+
             if fill_matrix:
-                self.fill(fill_all=True, carrier=carriers)
+                self.fill(fill_all=False, carrier=carriers)
             if zero_rhs:
                 self.M().clear_rhs()
             if fill_rhs:
@@ -483,7 +501,7 @@ class Simulation(object):
             self.out = -1*self.M().solve()
 
             for detector in self.__detectors:
-                self.detector_out[detector.name].append(detector.get_output(self))
+                self.detector_out[detector.name][i] = detector.get_output(self)
 
         return self.out
 

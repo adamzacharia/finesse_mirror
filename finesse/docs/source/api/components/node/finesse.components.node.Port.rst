@@ -20,7 +20,6 @@ Properties
     Port.is_connected
     Port.name
     Port.nodes
-    Port.number
     Port.type
 
 Methods

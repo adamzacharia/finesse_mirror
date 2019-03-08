@@ -71,7 +71,9 @@ REQUIREMENTS = [
     'cython>=0.29',
     'networkx',
     'sly',
-    'h5py'
+    'h5py',
+    'click',
+    'tabulate'
 ]
 
 EXTRAS = {
