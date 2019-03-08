@@ -153,7 +153,7 @@ class Mirror(Surface):
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc if from_node.port.number == 1 else 2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node is self.n1 else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission
@@ -168,7 +168,7 @@ class Mirror(Surface):
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2-nr1)/Rc if from_node.port.number == 1 else -(nr2-nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node is self.n1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 
@@ -191,7 +191,7 @@ class Mirror(Surface):
                 assert(carrier is not None)
 
                 k = 2*np.pi/sim.model.lambda0 # wavenumber
-                
+
                 # -------------------------------------------------
                 # Mechanical to optical connections
                 # -------------------------------------------------
@@ -202,9 +202,9 @@ class Mirror(Surface):
                 # the N_hom x 1 matrix to multiply by the scattering matrix
                 c_n1_i = carrier.out[carrier.field(self.n1.i)]
                 c_n2_i = carrier.out[carrier.field(self.n2.i)]
-                                
+
                 fac = 1j * k # scaling factor for longitudinal motion
-                
+
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
                 np.multiply(fac * c_n1_i,

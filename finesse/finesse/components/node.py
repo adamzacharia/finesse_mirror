@@ -74,8 +74,6 @@ class Port(Freezable):
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
         self.__type = node_type
-        if self.__type == NodeType.OPTICAL:
-            self.__number = int(self.__name.split('n')[1])
         self.__nodes = OrderedDict()
         self._freeze()
 
@@ -135,17 +133,6 @@ class Port(Freezable):
         :getter: Returns the name of the port (read-only).
         """
         return self.__name
-
-    @property
-    def number(self):
-        """An integer representing the port number as it relates
-        to the component it is attached to.
-
-        :getter: Returns the port number (read-only).
-        """
-        if self.type == NodeType.OPTICAL:
-            return self.__number
-        raise NotImplementedError()
 
     @property
     def _model(self): return self.__component()._model
