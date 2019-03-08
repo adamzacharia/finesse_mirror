@@ -68,7 +68,7 @@ REQUIREMENTS = [
     'numpy',
     'scipy',
     'matplotlib',
-    'cython',
+    'cython>=0.29',
     'networkx',
     'sly',
     'h5py'
