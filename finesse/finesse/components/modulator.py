@@ -65,16 +65,15 @@ class Modulator(Connector, FrequencyGenerator):
                                      interaction_type=InteractionType.TRANSMISSION)
 
     def _couples_frequency(self, connection, f_in, f_out):
+        if f_in == f_out:
+            return True
         if f_in.carrier is not None:
             # This is a signal simulation, so don't do any modulation of
             # sidebands
-            if f_in.f == f_out.f and f_in.order == f_out.order:
-                return True
             return False
-        df = f_in.f - f_out.f
-        order = df / self.f
-        # TODO: Does this work for non-integer frequencies?
-        if order.is_integer() and np.abs(order) <= self.order - np.abs(f_in.order):
+        if (f_in, f_out) in self.__coupling_orders:
+            return True
+        if (f_out, f_in) in self.__coupling_orders:
             return True
         return False
 
@@ -131,62 +130,33 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
+        self.__coupling_orders = {}
+        for f1 in sim.frequencies.values():
+            self.__coupling_orders[f1, f1] = 0
+            for f2 in self._frequencies():
+                df = f2.f - f1.f
+                order = df / self.f
+                if not order.is_integer():
+                    continue
+                order = round(order)
+                if abs(order) <= self.order:
+                    self.__coupling_orders[f1, f2] = order
+                    self.__coupling_orders[f2, f1] = -order
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: Test phases
-        for freq1 in sim.frequencies.values():
-            if self.mod_type == "am":
-                np.multiply(
-                    1 - self.midx / 2,
-                    self.__I,
-                    out=sim[(self, "n1.i->n2.o", freq1, freq1)][:])
-                np.multiply(
-                    1 - self.midx / 2,
-                    self.__I,
-                    out=sim[(self, "n2.i->n1.o", freq1, freq1)][:])
-            elif self.mod_type == "pm":
-                np.multiply(
-                    j0(self.midx),
-                    self.__I,
-                    out=sim[(self, "n1.i->n2.o", freq1, freq1)][:])
-                np.multiply(
-                    j0(self.midx),
-                    self.__I,
-                    out=sim[(self, "n2.i->n1.o", freq1, freq1)][:])
-
-            if sim.is_audio:
-                # Don't create modulations of signal sidebands
-                continue
-
-            for freq2 in sim.frequencies.values():
-                if freq2 == freq1:
-                    continue
-                df = freq1.f - freq2.f
-                order = df / self.f
-                # TODO: Does this work for non-integer frequencies?
-                if not order.is_integer() or np.abs(order) + np.abs(freq1.order) > self.order:
-                    continue
-                if self.mod_type == "am":
-                    if order != 1 and order != -1:
-                        continue
-                    np.multiply(
-                        (self.midx / 4) * np.exp(1j * self.__phase * order),
-                        self.__I,
-                        out=sim[(self, "n1.i->n2.o", freq1, freq2)][:])
-                    np.multiply(
-                        (self.midx / 4) * np.exp(1j * self.__phase * order),
-                        self.__I,
-                        out=sim[(self, "n2.i->n1.o", freq1, freq2)][:])
-                elif self.mod_type == "pm":
-                    # TODO: Why is this (-1)**order needed?
-                    # TODO: Why np.exp(-1j)? Original source seems to have +1j
-                    np.multiply(
-                        (-1)**order * jn(order, self.midx)
-                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
-                        self.__I,
-                        out=sim[(self, "n1.i->n2.o", freq1, freq2)][:])
-                    np.multiply(
-                        (-1)**order * jn(order, self.midx)
-                        * np.exp(-1j * (self.__phase + np.pi/2) * order),
-                        self.__I,
-                        out=sim[(self, "n2.i->n1.o", freq1, freq2)][:])
+        n1n2 = "n1.i->n2.o"
+        n2n1 = "n2.i->n1.o"
+        orders = np.zeros(2 * self.order + 1)
+        for i in range(-self.order, self.order + 1):
+            orders[i] = i
+        if self.mod_type == "am":
+            factors = (self.midx / 4) * np.exp(1j * self.__phase * orders)
+            factors[0] = 1 - self.midx / 2
+        if self.mod_type == "pm":
+            factors = np.array(jn(orders, self.midx), dtype=np.complex128)
+            factors *= np.exp(-1j * (self.__phase - np.pi/2) * orders)
+        factors = np.multiply.outer(factors, self.__I)
+        for (f1, f2), order in self.__coupling_orders.items():
+            sim[(self, n1n2, f1, f2)][:] = factors[order][:]
+            sim[(self, n2n1, f1, f2)][:] = factors[order][:]

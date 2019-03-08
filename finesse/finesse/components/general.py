@@ -128,7 +128,11 @@ class FrequencyGenerator(object):
         -------
         None
         """
-        self.__requested_frequencies[name] = (value, order)
+        if order > 0:
+            self.__requested_frequencies[f"{name}_psb{order}"] = (value, order)
+            self.__requested_frequencies[f"{name}_msb{order}"] = (-value, -order)
+        else:
+            self.__requested_frequencies[name] = (value, order)
 
     def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
@@ -166,6 +170,15 @@ class FrequencyGenerator(object):
             self.__frequencies[name] = freqWeakRef
         else:
             raise Exception("{} never requested a frequency called {}".format(self, name))
+
+    def _frequencies(self):
+        """Return a list of all frequencies granted to the element.
+
+        Returns
+        -------
+        list(Frequency)
+        """
+        return [x() for x in self.__frequencies.values()]
 
     def getf(self, name):
         """Get the Frequency object that has been requested.

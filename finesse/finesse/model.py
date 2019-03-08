@@ -695,31 +695,27 @@ class Model(object):
 
             freqs = comp._registered_frequencies()
             for name, (freq, order) in freqs.items():
-                if order < 1:
+                if order == 0:
                     continue
                 # This is a modulation
                 for carrier in copy(self.__frequencies).values():
-                    if carrier.order > 0:
+                    if carrier.order != 0:
                         continue
-                    fname = f"{carrier.name}_{comp.name}_psb{order}"
+                    if order > 0:
+                        fname = f"{carrier.name}_{comp.name}_psb{order}"
+                    else:
+                        fname = f"{carrier.name}_{comp.name}_msb{-order}"
                     f = Frequency(
                             fname,
                             f=carrier.f + freq,
                             order=order,
                             index=len(self.__frequencies)
                         )
+                    for c2 in copy(self.__frequencies).values():
+                        if f.f == c2.f:
+                            f = c2
                     comp._on_response(name, True, weakref.ref(f))
-                    self.__frequencies[fname] = f
-
-                    fname = f"{carrier.name}_{comp.name}_msb{order}"
-                    f = Frequency(
-                            fname,
-                            f=carrier.f - freq,
-                            order=order,
-                            index=len(self.__frequencies)
-                        )
-                    comp._on_response(name, True, weakref.ref(f))
-                    self.__frequencies[fname] = f
+                    self.__frequencies[f.name] = f
 
     def chain(self, *args, start=None, port=None):
         """
