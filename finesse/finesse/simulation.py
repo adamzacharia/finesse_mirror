@@ -301,9 +301,9 @@ class Simulation(object):
                 nio = owner._registered_connections[name]  # (input, output)
                 # If we are a carrier matrix only compute optics, no AC
                 if not self.is_audio:
-                    if (nio[0].type is not NodeType.OPTICAL
-                            or nio[1].type is not NodeType.OPTICAL):
+                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
                         continue
+                        
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for i, ifreq in enumerate(self.frequencies.values()):
@@ -319,17 +319,9 @@ class Simulation(object):
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
-
-                        # Spaces and wires don't own their nodes, so they might
-                        # end up with duplicate submatrix keys if we strip the
-                        # component names from the connection
-                        if not (isinstance(owner, Space)
-                                or isinstance(owner, Wire)):
-                            key_name = re.sub(r"^[^.]*\.", "", name)
-                            key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        else:
-                            key_name = name
-                        key = [owner, key_name]
+                        key_name = re.sub(r"^[^.]*\.", "", name)
+                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        key  = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -341,8 +333,7 @@ class Simulation(object):
                                 key.append(freq)
                             else:
                                 # Mechanical and electrical don't have multiple
-                                # freqs, so always use the zeroth frequency
-                                # index
+                                # freqs, so always use the zeroth frequency index
                                 iodx.append(self.findex(node, 0))
                                 tags.append('audio')
                                 key.append(None)
@@ -350,22 +341,22 @@ class Simulation(object):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
-                        # For connections with no optical node involved, the
-                        # key will be the same for every pair of (ifreq, ofreq)
-                        # so we must check to avoid creating duplicate entries
-                        # in the matrix
-                        # TODO: is there a nicer way to handle this? Really
-                        # these connections shouldn't be in this loop at all
-                        if tuple(key) in self.__submatrices:
-                            continue
-
-                        smname = "{}__{}__{}".format(name, *tags)
+                        if tuple(key) not in self.__submatrices:
+                            smname = "{}__{}__{}".format(name, *tags)
                         
-                        # print(*iodx,self.name, smname, i, j)
-                        # Then we get a view of the underlying matrix which
-                        # we set the values with.
-                        # Store one for each frequency
-                        self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+                            #print(*iodx, self.name, smname, i, j)
+                            # Then we get a view of the underlying matrix which
+                            # we set the values with.
+                            # Store one for each frequency
+                            self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self.__submatrices[tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception("Requested submatrix has already been requested,"
+                                                "but new one has different indices")
+                            else:
+                                continue
 
             _done[owner] = True
 

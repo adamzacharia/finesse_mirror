@@ -75,6 +75,7 @@ class Port(Freezable):
         self.__name = check_name(name)
         self.__type = node_type
         self.__nodes = OrderedDict()
+        self.__enabled = True
         self._freeze()
 
     def _add_node(self, name, direction=None, node=None):
@@ -117,6 +118,10 @@ class Port(Freezable):
 
     def __repr__(self):
         return "<Port {}.{}>".format(self.component.name, self.name)
+
+    @property
+    def enabled(self):
+        return self.__enabled
 
     @property
     def type(self):

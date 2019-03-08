@@ -70,17 +70,21 @@ class Space(Connector):
         self.n2._add_node('o', None, portB.i)
 
         self._register_node_coupling(self.n1.i, self.n2.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
+                                     interaction_type=InteractionType.TRANSMISSION,
+                                     forced_name=f'{self.name}.n1.i->{self.name}.n2.o')
         self._register_node_coupling(self.n2.i, self.n1.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
+                                     interaction_type=InteractionType.TRANSMISSION,
+                                     forced_name=f'{self.name}.n2.i->{self.name}.n1.o')
 
-        # # Modulation input
-        # self._add_port('phase_sig', NodeType.ELECTRICAL)
-        # self.phase_sig._add_node("i", NodeDirection.INPUT)
-        # self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-        #
-        # self._register_node_coupling(self.phase_sig.i, self.n1.o)
-        # self._register_node_coupling(self.phase_sig.i, self.n2.o)
+        # Modulation input
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        base_conn_str = f'{self.name}.{self.phase_sig.name}.i->{self.name}'
+        self._register_node_coupling(self.phase_sig.i, self.n1.o, forced_name=f'{base_conn_str}.n1.o')
+        self._register_node_coupling(self.phase_sig.i, self.n2.o, forced_name=f'{base_conn_str}.n2.o')
+
 
     @property
     def L(self):
@@ -91,8 +95,10 @@ class Space(Connector):
         """
         return self.__L
 
+
     @L.setter
     def L(self, value): self.__L = value
+
 
     @property
     def nr(self):
@@ -104,8 +110,10 @@ class Space(Connector):
         """
         return self.__nr
 
+
     @nr.setter
     def nr(self, value): self.__nr = value
+
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space component. This is
@@ -152,9 +160,11 @@ class Space(Connector):
             ]
         )
 
+
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        
         
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
@@ -162,5 +172,32 @@ class Space(Connector):
         
         for freq in sim.frequencies.values():
             a = self.__I * np.exp(-2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
-            for con in self._registered_connections:
-                sim[(self, con, freq, freq)][:] = a
+            sim[(self, 'n1.i->n2.o', freq, freq)][:] = a
+            sim[(self, 'n2.i->n1.o', freq, freq)][:] = a
+
+        if sim.is_audio:
+            if self.phase_sig.enabled:
+                self._fill_space_phase_signal(sim, carrier)
+
+        
+    def _fill_space_phase_signal(self, sim, carrier):
+        f0 = sim.model._CLIGHT / sim.model.lambda0
+        kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
+
+        c_n1_i = carrier.out[carrier.field(self.n1.i)]        
+        c_n2_i = carrier.out[carrier.field(self.n2.i)]
+        
+        for freq in sim.frequencies.values():
+            ks = kc * (1 + freq.order * sim.model.fsig / f0)
+
+            if freq.order < 0:
+                # Need to conjugate the carrier as we carry the conjugate of
+                # the lower sideband everywhere.
+                c_n1_i = c_n1_i.conj()
+                c_n2_i = c_n2_i.conj()
+
+            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
+            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
+
+            np.multiply(c_n1_i * factor, self.__I, out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+            np.multiply(c_n2_i * factor, self.__I, out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])

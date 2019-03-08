@@ -371,6 +371,11 @@ cdef class SubMatrixView:
 
         self.M.add_submatrix(_from, _to, name, self)
 
+    @property
+    def from_idx(self): return self._from
+    @property
+    def to_idx(self): return self._to
+
     cpdef _updateview_(self):
         self.A = self.M.get_matrix(self._from, self._to)
 

@@ -366,7 +366,7 @@ class Connector(ModelElement):
         return tuple(nodes)
 
 
-    def _register_node_coupling(self, from_node, to_node, interaction_type=None):
+    def _register_node_coupling(self, from_node, to_node, interaction_type=None, forced_name=None):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -396,11 +396,18 @@ class Connector(ModelElement):
 
         interaction_type : :class:`.InteractionType`, optional
             The type of interaction between the nodes if applicable.
+        
+        forced_name : str, optional
+            Can force the name of a connection. Used by spaces/wires/joints for
+            using the correct name as it doesn't own the node
         """
         from finesse.components import Space, Wire
 
-        name = "{}->{}".format(from_node.full_name, to_node.full_name)
-
+        if forced_name is None:
+            name = "{}->{}".format(from_node.full_name, to_node.full_name)
+        else:
+            name = forced_name
+        
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
@@ -425,6 +432,7 @@ class Connector(ModelElement):
 
         if interaction_type is not None:
             self.__interaction_types[(from_node, to_node)] = interaction_type
+
 
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
