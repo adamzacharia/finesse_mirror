@@ -23,7 +23,7 @@ def _in_ipython():
         return True
 
 
-def init_plotting(mode="display", dpi=None, fmts=['svg']):
+def init(mode="display", dpi=None, fmts=['svg']):
     """Sets up default plotting parameters for a desired display mode.
 
     Parameters

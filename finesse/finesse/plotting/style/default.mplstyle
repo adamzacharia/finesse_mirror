@@ -10,9 +10,13 @@ text.usetex : False
 
 # AXES
 axes.grid : True
+axes.grid.which : both
+
+grid.alpha : 0.3
+
 axes.formatter.useoffset : False
 axes.formatter.use_locale : False
-axes.prop_cycle : cycler('color', ['0000FF', 'FF0000', '000000', '00FF00', 'FF00FF'])
+axes.prop_cycle : cycler('color', ['b', 'r', 'k', 'orange', 'g', 'c', 'm', 'y'])
 axes.axisbelow : True
 axes.xmargin : 0
 
@@ -21,17 +25,17 @@ xtick.labelsize : 9
 ytick.labelsize : 9
 
 # GRIDS
-grid.color : 999999
-grid.linestyle : :
+grid.color : 0
+grid.linestyle : -
 grid.linewidth : 0.25
 
 # FIGURES
-figure.titlesize : 12
+figure.titlesize : 10
 figure.figsize : 6, 3.708
-figure.dpi : 96
+figure.dpi : 80
 
 # LINES
-lines.linewidth : 1.2
+lines.linewidth : 1.5
 
 # IMAGES
 image.cmap : magma

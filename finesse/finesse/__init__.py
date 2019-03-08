@@ -20,6 +20,8 @@ from .element import ModelElement
 from .gaussian import BeamParam
 from .model import Model
 from .simulation import Simulation
+from .plotting import init as init_plotting
+
 from datetime import datetime 
     
 if __doc__:
