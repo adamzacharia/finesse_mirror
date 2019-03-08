@@ -4,10 +4,10 @@ dependencies:
   - suitesparse
   - tabulate
   - click
-  - numpy
+  - numpy>=1.11.0
   - scipy
   - matplotlib
-  - cython
+  - cython>=0.29
   - networkx
   - h5py
   - pip:
