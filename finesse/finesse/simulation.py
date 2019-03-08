@@ -233,8 +233,8 @@ class Simulation(object):
             N = 0
 
             for freq in self.model.frequencies.values():
-                upper = Frequency(freq.name+"_u", f=freq, order=1,  index=N,   carrier=freq)
-                lower = Frequency(freq.name+"_l", f=freq, order=-1, index=N+1, carrier=freq)
+                upper = Frequency(freq.name+"_u", f=self.__model.fsig, audio=True, order=1,  index=N,   carrier=freq)
+                lower = Frequency(freq.name+"_l", f=-self.__model.fsig, audio=True, order=-1, index=N+1, carrier=freq)
                 self.__frequencies[upper.name] = upper
                 self.__frequencies[lower.name] = lower
                 N += 2
@@ -360,6 +360,7 @@ class Simulation(object):
                             continue
 
                         smname = "{}__{}__{}".format(name, *tags)
+                        
                         # print(*iodx,self.name, smname, i, j)
                         # Then we get a view of the underlying matrix which
                         # we set the values with.

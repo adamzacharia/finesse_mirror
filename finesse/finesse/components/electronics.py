@@ -1,0 +1,37 @@
+import numpy as np
+import signal
+import scipy.signal
+
+from .general import CouplingType, Connector, NodeDirection, NodeType
+
+
+class FilterZPK(Connector):
+    def __init__(self, name, zpk):
+        super().__init__(name)
+        
+        self.zpk = list(zpk)
+
+        self._add_port("p1", NodeType.ELECTRICAL)
+        self.p1._add_node('i', NodeDirection.INPUT)
+        self.p1._add_node('o', NodeDirection.OUTPUT)
+
+        self._add_port("p2", NodeType.ELECTRICAL)
+        self.p2._add_node('i', NodeDirection.INPUT)
+        self.p2._add_node('o', NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.p1.i, self.p2.o)
+        self._register_node_coupling(self.p2.i, self.p1.o)
+
+    def eval(self, f):
+        return scipy.signal.freqs_zpk(*self.zpk, 2*np.pi*f)[1]
+
+    def _on_build(self, sim):
+        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+
+    def _fill_matrix(self, sim, carrier=None):
+        if sim.is_audio:
+            Hf = self.__I * self.eval(sim.model.fsig) 
+            
+            for freq in sim.frequencies.values():
+                sim[(self, 'p1.i->p2.o', None, None)][:] = Hf
+                sim[(self, 'p2.i->p1.o', None, None)][:] = Hf

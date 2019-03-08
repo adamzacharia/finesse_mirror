@@ -68,7 +68,7 @@ REQUIREMENTS = [
     'numpy',
     'scipy',
     'matplotlib',
-    'cython',
+    'cython>=0.29',
     'networkx',
     'sly',
     'h5py'
@@ -108,5 +108,8 @@ setup(
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
+    entry_points = {
+            'console_scripts': ['kat3=finesse.command_line:kat'],
+        }
 )
 
