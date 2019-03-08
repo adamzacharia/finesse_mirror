@@ -432,7 +432,7 @@ class Model(object):
         if obj._model is not None:
             raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
 
-        elif isinstance(obj, Space) or isinstance(obj, Wire):
+        elif isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
             if isinstance(obj, Space):
                 for node in obj.nodes:
                     if node.type == NodeType.ELECTRICAL:

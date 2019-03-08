@@ -46,7 +46,7 @@ carrier, signal = ifo.build()
 
 G = np.logspace(-1, 3, 1000)
 
-plt.figure(figsize=(10,8))
+fig1 = plt.figure(figsize=(10,8))
 ax1 = plt.subplot(211)
 ax2 = plt.subplot(212)
 
@@ -68,9 +68,6 @@ with carrier, signal:
 
         ax1.loglog(G, np.abs(res), label='%i deg' % p)
         ax2.semilogx(G, np.angle(res, True), label='%i deg' % p)
-
-print("Done")
-
 
 ax1.set_title('Closed loop 10 Hz RIN vs gain')
 ax1.legend()
