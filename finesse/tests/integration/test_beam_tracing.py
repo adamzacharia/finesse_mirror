@@ -2,7 +2,9 @@
 
 """Beam tracing test results."""
 
+import sys
 from collections import OrderedDict
+import unittest
 
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import NodeException
@@ -10,8 +12,9 @@ from finesse.gaussian import BeamParam
 from finesse.parse import KatParser
 from finesse.utilities import apply_ABCD
 
-from tests import ModelTestCase
-import unittest
+sys.path.append("..")
+from modelcase import ModelTestCase
+
 
 class SimpleTracesTestCase(ModelTestCase):
     """Simple beam tracing tests - i.e. single cavities, no beam splitters."""

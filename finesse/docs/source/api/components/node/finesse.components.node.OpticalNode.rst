@@ -22,9 +22,7 @@ Properties
     OpticalNode.q
     OpticalNode.q_mode
     OpticalNode.qx
-    OpticalNode.qx_mode
     OpticalNode.qy
-    OpticalNode.qy_mode
 
 Methods
 =======

@@ -2,13 +2,15 @@
 
 """ABCD matrix result tests."""
 
+import sys
 import numpy as np
 
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException, TotalReflectionError
 
-from tests import ModelTestCase
 from .abcd_analytic import *
+sys.path.append("..")
+from modelcase import ModelTestCase
 
 
 class SpaceABCDTestCase(ModelTestCase):
