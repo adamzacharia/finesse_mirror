@@ -62,10 +62,10 @@ class Frequency(object):
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
-        
+
     def is_audio(self):
         return self.__is_audio
-        
+
     @property
     def carrier(self):
         """The carrier frequency.
@@ -493,7 +493,7 @@ class Model(object):
         elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
-            
+
             for _ in obj.nodes:
                 self.__add_node_to_graph(_, obj)
 
@@ -889,7 +889,7 @@ class Model(object):
             raise Exception("Matrix has already been built, you must finish"
                             "the simulation before altering its layout.")
         ports = [None, None]
-        
+
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
             if item._model is None:

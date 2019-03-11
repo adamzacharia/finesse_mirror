@@ -318,8 +318,11 @@ class Connector(ModelElement):
         coupling_t : :class:`.CouplingType`
             The type of coupling between the specified nodes.
         """
-        if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
-            return None
+        # TODO: no easy way to check for non-existent connections now that forced_name
+        #       is an option for _register_node_coupling - ignoring space connections for now
+        if from_node.component == to_node.component:
+            if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
+                return None
         try:
             return determine_coupling_type(from_node, to_node)
         except KeyError:
@@ -396,7 +399,7 @@ class Connector(ModelElement):
 
         interaction_type : :class:`.InteractionType`, optional
             The type of interaction between the nodes if applicable.
-        
+
         forced_name : str, optional
             Can force the name of a connection. Used by spaces/wires/joints for
             using the correct name as it doesn't own the node
@@ -407,7 +410,7 @@ class Connector(ModelElement):
             name = "{}->{}".format(from_node.full_name, to_node.full_name)
         else:
             name = forced_name
-        
+
         if self._model is not None:
             raise Exception("Component has already been added to a model")
 
@@ -527,7 +530,7 @@ class Connector(ModelElement):
                 [0.0, 1.0]
             ]
         )
-        
+
 
 class Surface(ABC, Connector):
     """
