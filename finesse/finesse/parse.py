@@ -63,6 +63,10 @@ class KatParser():
             with open(path, "r") as obj:
                 text = obj.read()
 
+            source = path
+        else:
+            source = "from user input"
+
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
         # newline
@@ -70,6 +74,8 @@ class KatParser():
 
         self.parser.parse(self.lexer.tokenize(text))
         self.blocks = self.parser.blocks
+
+        LOGGER.info("Parsed %s", source)
 
     def build(self, ignored_blocks=[]):
         """

@@ -14,6 +14,11 @@ The sections below detail the available classes and functions exposed by this mo
 {toc}
 """
 
+import logging
+import locale
+from datetime import datetime
+import pkg_resources
+
 # TODO: decide what is to be exposed by "import finesse"
 # - below seem fine so far but will want to add more
 from .element import ModelElement
@@ -22,8 +27,37 @@ from .model import Model
 from .simulation import Simulation
 from .plotting import init as init_plotting
 
-from datetime import datetime 
-    
+def add_log_handler(logger, handler, format_str="%(name)-20s - %(levelname)-8s - %(message)s"):
+    """Add log handler to specified logger."""
+    handler.setFormatter(logging.Formatter(format_str))
+    logger.addHandler(handler)
+
+def set_log_verbosity(level, logger=None):
+    """Enable logging to stdout with a certain level"""
+    if logger is None:
+        logger = LOGGER
+    logger.setLevel(level)
+
+# Suppress warnings when code does not include a handler. This is the catch-all root logger.
+logging.getLogger().addHandler(logging.NullHandler())
+
+# Create base logger for the package.
+LOGGER = logging.getLogger(__name__)
+add_log_handler(LOGGER, logging.StreamHandler())
+
+# Set default locale (required for number formatting in log warnings).
+locale.setlocale(locale.LC_ALL, "")
+
+# Set version.
+try:
+    __version__ = pkg_resources.get_distribution("finesse").version
+except Exception as e:
+    # Fallback to default.
+    __version__ = '?.?.?'
+
+PROGRAM = "finesse"
+DESCRIPTION = "Simulation program for laser interferometers."
+
 if __doc__:
     def collect_submodules():
         import os

@@ -110,8 +110,10 @@ setup(
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
-    entry_points = {
-            'console_scripts': ['kat3=finesse.command_line:kat'],
-        }
+    entry_points={
+        'console_scripts': [
+            'kat3 = finesse.__main__:cli'
+        ],
+    }
 )
 
