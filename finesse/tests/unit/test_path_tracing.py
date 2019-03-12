@@ -201,3 +201,7 @@ class PathTracingTestCase(TestCase):
             (self.model.BS.n4.o, None)
         ]
         self.assertListEqual(result_AS, target_AS)
+
+if __name__ == '__main__':
+    unittest.main()
+

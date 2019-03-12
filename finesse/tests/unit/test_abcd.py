@@ -431,3 +431,7 @@ class BeamsplitterABCDTestCase(ModelTestCase):
             self.model.BS.ABCD,
             self.model.BS.n1.i, self.model.BS.n2.o
         )
+
+if __name__ == '__main__':
+    unittest.main()
+

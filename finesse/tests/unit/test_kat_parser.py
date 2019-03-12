@@ -425,3 +425,8 @@ class ParserReuseTestCase(KatParserTestCase):
         res1b = self.parser.blocks
 
         self.assertDictEqual(res1a, res1b)
+
+
+if __name__ == '__main__':
+    unittest.main()
+
