@@ -92,6 +92,8 @@ class KatParser():
         Model
             The constructed :class:`.Model`
         """
+        LOGGER.info("Building model")
+
         component_constructors = {
                 "lasers": components.Laser,
                 "mirrors": components.Mirror,
@@ -112,6 +114,8 @@ class KatParser():
         for k in self.blocks:
             if k not in ignored_blocks:
                 blocks[k] = self.blocks[k]
+            else:
+                LOGGER.debug(f"Ignoring block '{k}'")
 
         # First pass, just grab constants
         for block, d in blocks.items():

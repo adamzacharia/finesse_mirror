@@ -2,6 +2,7 @@
 
 import logging
 import datetime
+import numpy as np # see note below; this shouldn't be needed
 import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
@@ -98,6 +99,17 @@ def set_verbosity(ctx, option, value):
 
 @click.command(help=DESCRIPTION)
 @click.argument("file", type=click.File())
+@click.option("--start", type=float,
+              help="Simulation start value. If specified, this overrides the start value "
+              "specified in the parsed file.")
+@click.option("--stop", type=float,
+              help="Simulation stop value. If specified, this overrides the stop value "
+              "specified in the parsed file.")
+@click.option("--steps", type=int,
+              help="Number of steps to simulate between --start and --stop. If specified, "
+              "this overrides the number of steps specified in the parsed file.")
+@click.option("--ignore-block", "ignored_blocks", multiple=True,
+              help="Ignore the specified block. Can be specified multiple times.")
 @click.option("--plot/--no-plot", default=True, show_default=True,
               help="Display results as figure.")
 @click.option("--save-figure", type=click.File("wb", lazy=False), multiple=True,
@@ -114,7 +126,8 @@ def set_verbosity(ctx, option, value):
               help="Silence output.")
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
-def cli(ctx, file, plot, save_figure, kat2_compare, kat2_path):
+def cli(ctx, file, start, stop, steps, ignored_blocks, plot, save_figure, kat2_compare,
+        kat2_path):
     """Base CLI command group"""
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
@@ -131,4 +144,21 @@ def cli(ctx, file, plot, save_figure, kat2_compare, kat2_path):
         # Parse kat file.
         parser.parse(path=file.name)
     except KatParserError as error:
-        click.echo(error, err=True)
+        click.echo(f"There was an error parsing '{file.name}': {error}",
+                   err=True)
+
+    try:
+        # Build model.
+        model = parser.build(ignored_blocks)
+    except Exception as error:
+        click.echo(f"There was an error building the Finesse model: {error}",
+                   err=True)
+
+    try:
+        carrier, signal = ifo.build()
+        # TODO: override parsed xaxis values with those passed via the CLI if present.
+
+        # Run.
+        raise NotImplementedError("Running of kat scripts is not yet implemented.")
+    except Exception as error:
+        pass
