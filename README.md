@@ -1,10 +1,28 @@
-# Finesse Development
+# Finesse 3
 
-For the next version of Finesse we want to try and broaden the development participation. This should ease development load, testing, support, and bug fixes as more people are comfortable with the code.
+Finesse 3 is a Python based interferometer
+simulation software. It is currently in an early development stage. For
+modelling interferometers we recommend that
+you use our mature packages: 
+* Finesse 2 http://www.gwoptics.org/finesse 
+* Pykat http://www.gwoptics.org/pykat
 
-In the first instance I believe we need to have several rough development rounds, not worrying about making final production ready code. This is because we have 
+At the same time we invite participation to the development of Finesse.
 
-## Rules of engagement
+## Installing the development environment
+
+For example, using Anaconda you could install the required packages as shown below.
+
+For Finesse building:<br>
+```conda install numpy cython```<br>
+```conda install -c conda-forge suitesparse``` 
+
+For building the documentation:<br>
+```conda install sphinx sphinx_rtd_theme numpydoc```<br>
+```conda install -c conda-forge sphinxcontrib-bibtex```<br>
+```pip install sphinxcontrib-katex```
+
+## Some guiding principles for the development 
 
 1. Don't fix what isn't broken: Finesse has wide user base and people know it's "quirks"
 2. Backward compatiability: Should aim to keep everything working and giving the same results as before where possible. In the previous rewrite all the test files were withing 1e-10 relative error of the previous version (Unless something was physically incorrect)
@@ -13,7 +31,7 @@ In the first instance I believe we need to have several rough development rounds
 
 ## Wish list
 
-Here is an accumlated list of 'things' people would like or ideas we've had:
+The following list collects new features that have been suggested or discussed:
 
 * Dummy and pro mode:
     - Dummy mode: 
