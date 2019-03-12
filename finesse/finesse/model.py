@@ -64,7 +64,7 @@ class Frequency(object):
 
     def is_audio(self):
         return self.__is_audio
-
+        
     @property
     def carrier(self):
         """The carrier frequency.
@@ -96,11 +96,14 @@ class Frequency(object):
 
         :getter: Returns the frequency-offset value (read-only).
         """
-        if self.order != 0:
-            assert(self.__carrier() is not None)
-            return self.__carrier().f + order * self.__f
-        else:
-            return self.__f
+        # Code to test later
+        # if self.order != 0:
+        #     assert(self.__carrier() is not None)
+        #     return self.__carrier().f + order * self.__f
+        # else:
+        #     return self.__f
+        return self.__f
+
 
     @property
     def order(self):
@@ -496,7 +499,7 @@ class Model(object):
         elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
-
+            
             for _ in obj.nodes:
                 self.__add_node_to_graph(_, obj)
 
@@ -892,7 +895,7 @@ class Model(object):
             raise Exception("Matrix has already been built, you must finish"
                             "the simulation before altering its layout.")
         ports = [None, None]
-
+        
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
             if item._model is None:

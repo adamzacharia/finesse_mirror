@@ -495,3 +495,10 @@ class OpticalNode(Node):
                 return owner
 
         return None
+        
+    def is_neighbour(self, node):
+        """
+        Checks if `node` is a connected by an edge to this node.
+        """
+        return node in self._model.network.neighbors(self)
+
