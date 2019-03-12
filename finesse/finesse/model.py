@@ -62,7 +62,6 @@ class Frequency(object):
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
-
     def is_audio(self):
         return self.__is_audio
 
@@ -97,7 +96,11 @@ class Frequency(object):
 
         :getter: Returns the frequency-offset value (read-only).
         """
-        return self.__f
+        if self.order != 0:
+            assert(self.__carrier() is not None)
+            return self.__carrier().f + order * self.__f
+        else:
+            return self.__f
 
     @property
     def order(self):
