@@ -45,7 +45,10 @@ def init(mode="display", dpi=None, fmts=['svg']):
         try:
             from IPython.display import set_matplotlib_formats
             ipy = get_ipython()
-            ipy.magic("matplotlib inline")
+            try:
+                ipy.magic("matplotlib inline")
+            except:
+                ipy.magic("matplotlib qt")
             set_matplotlib_formats(*fmts)
         except NameError:
             pass
