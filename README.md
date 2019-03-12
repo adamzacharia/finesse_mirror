@@ -13,7 +13,13 @@ At the same time we invite participation to the development of Finesse.
 
 For example, using Anaconda you could install the required packages as shown below.
 
-For Finesse building:<br>
+Into a new conda environment:<br>
+```conda env create -n finesse3 -f finesse/environment.yml```
+
+Or into your existing conda environment:<br>
+```conda env update -f finesse/environment.yml```
+
+Finally you could collect the dependencies manually:<br>
 ```conda install numpy cython```<br>
 ```conda install -c conda-forge suitesparse``` 
 
