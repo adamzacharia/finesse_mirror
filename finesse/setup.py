@@ -44,10 +44,10 @@ def ext_modules():
     if conda_include is not None:
         include_dirs.append(conda_include)
         library_dirs.append(conda_lib)
-
+    root_dir = os.path.abspath(os.path.dirname(__file__))
     cmatrix_ext = Extension(
         'CMatrix',
-        sources=['finesse/cmatrix.pyx'],
+        sources=[root_dir+'/finesse/cmatrix.pyx'],
         libraries=['klu'],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
