@@ -18,7 +18,8 @@ def get_conda_paths():
     import os
     import sys
     try:
-        library = os.environ["CONDA_PREFIX"]
+        library = sys.prefix
+        #library = os.environ["CONDA_PREFIX"]
         if sys.platform == 'win32':
             library = os.path.join(library, "Library")
         return (os.path.join(library, "include"), os.path.join(library, "lib"))
@@ -37,7 +38,7 @@ def ext_modules():
     import numpy as np
 
     conda_include, conda_lib = get_conda_paths()
-
+    print("Conda include: ", conda_include)
     include_dirs = [np.get_include(), '/usr/include/suitesparse']
     library_dirs = []
 
