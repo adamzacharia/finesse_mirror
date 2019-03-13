@@ -1,1 +1,11 @@
 finesse/
+numpy
+cython
+scipy
+matplotlib
+cython>=0.29
+networkx
+sly
+h5py
+click
+tabulate
