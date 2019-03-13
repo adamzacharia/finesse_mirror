@@ -94,11 +94,18 @@ CLASSIFIERS =[
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
+on_rtd = os.environ.get('READTHEDOCS', None) == 'True'
+# read the docs could not compile numpy and c extensions
+if on_rtd:
+    vformat='3.0.dev'
+else:
+    vformat='3.0.dev0+{gitsha}'
+
 setup(
     name='finesse',
     description = ("Finesse is a simulation program for laser interferometers"),
     license = "GPL",
-    version_format='3.0.dev0+{gitsha}',
+    version_format=vformat,
     long_description=read('README.md'),
     long_description_content_type='text/markdown',
     date=date.today().strftime('%Y/%m/%d'),
