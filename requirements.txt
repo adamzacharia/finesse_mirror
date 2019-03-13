@@ -1,4 +1,3 @@
-finesse/
 numpy
 scipy
 matplotlib
@@ -8,3 +7,4 @@ sly
 h5py
 click
 tabulate
+finesse/
