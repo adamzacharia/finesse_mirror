@@ -12,3 +12,8 @@ dependencies:
   - h5py
   - pip:
     - sly
+		- sphinx
+    - sphinx_rtd_theme
+		- sphinxcontrib-bibtex
+		- sphinxcontrib-katex
+		- numpydoc
