@@ -3,7 +3,6 @@
 """Model path tracing tests."""
 
 from unittest import TestCase
-
 from networkx.exception import NetworkXNoPath
 
 from finesse import Model
@@ -201,3 +200,8 @@ class PathTracingTestCase(TestCase):
             (self.model.BS.n4.o, None)
         ]
         self.assertListEqual(result_AS, target_AS)
+
+if __name__ == '__main__':
+    import unittest
+    unittest.main()
+
