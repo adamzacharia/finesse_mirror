@@ -94,33 +94,43 @@ CLASSIFIERS =[
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
+#vformat='3.0.dev0'
+#version_format='3.0.dev0+{gitsha}'
+#setup_requires=['setuptools-git-version'],
+
 on_rtd = os.environ.get('READTHEDOCS', None) == 'True'
-# read the docs could not compile numpy and c extensions
 if on_rtd:
-    vformat='3.0.dev'
+    setup(
+        name='finesse',
+        description = ("Finesse is a simulation program for laser interferometers"),
+        license = "GPL",
+        long_description=read('README.md'),
+        long_description_content_type='text/markdown',
+        packages=find_packages(),
+        ext_package='finesse',
+        ext_modules=ext_modules(),
+        cmdclass={'build_ext': build_ext},
+        install_requires=REQUIREMENTS,
+        extras_require=EXTRAS,
+        classifiers=CLASSIFIERS,
+        )
 else:
-    vformat='3.0.dev0+{gitsha}'
-
-setup(
-    name='finesse',
-    description = ("Finesse is a simulation program for laser interferometers"),
-    license = "GPL",
-    version_format=vformat,
-    long_description=read('README.md'),
-    long_description_content_type='text/markdown',
-    date=date.today().strftime('%Y/%m/%d'),
-    setup_requires=['setuptools-git-version', 'cython'],
-    packages=find_packages(),
-    ext_package='finesse',
-    ext_modules=ext_modules(),
-    cmdclass={'build_ext': build_ext},
-    install_requires=REQUIREMENTS,
-    extras_require=EXTRAS,
-    classifiers=CLASSIFIERS,
-    entry_points={
-        'console_scripts': [
-            'kat3 = finesse.__main__:cli'
-        ],
-    }
-)
-
+    setup(
+        name='finesse',
+        description = ("Finesse is a simulation program for laser interferometers"),
+        license = "GPL",
+        long_description=read('README.md'),
+        long_description_content_type='text/markdown',
+        packages=find_packages(),
+        ext_package='finesse',
+        ext_modules=ext_modules(),
+        cmdclass={'build_ext': build_ext},
+        install_requires=REQUIREMENTS,
+        extras_require=EXTRAS,
+        classifiers=CLASSIFIERS,
+        entry_points={
+            'console_scripts': [
+                'kat3 = finesse.__main__:cli'
+                ],
+            }
+        )
