@@ -1,7 +1,6 @@
 """Kat file parser tests."""
 
 from unittest import TestCase
-
 from finesse.parse import KatParser
 
 
@@ -428,5 +427,6 @@ class ParserReuseTestCase(KatParserTestCase):
 
 
 if __name__ == '__main__':
+    import unittest
     unittest.main()
 
