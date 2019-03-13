@@ -1,0 +1,11 @@
+version: 2
+formats: all
+conda:
+    environment: finesse/environment.yml
+python:
+    install:
+        - method: setuptools
+          path: finesse/
+submodules:
+    include: all
+    recursive: true
