@@ -15,7 +15,7 @@
 import datetime
 import os
 import sys
-sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
+sys.path.append(os.path.join(os.path.dirname(__name__), '../../'))
 import sphinxcontrib.katex as katex
 
 def reformat_authors(names):
