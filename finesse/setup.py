@@ -102,7 +102,7 @@ setup(
     long_description=read('README.md'),
     long_description_content_type='text/markdown',
     date=date.today().strftime('%Y/%m/%d'),
-    setup_requires=['setuptools-git-version'],
+    setup_requires=['setuptools-git-version', 'cython'],
     packages=find_packages(),
     ext_package='finesse',
     ext_modules=ext_modules(),
