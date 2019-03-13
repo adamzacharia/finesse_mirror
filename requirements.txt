@@ -1,6 +1,5 @@
 finesse/
 numpy
-cython
 scipy
 matplotlib
 cython>=0.29
