@@ -12,11 +12,14 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
+
 import datetime
 import os
 import sys
-sys.path.insert(0, os.path.abspath('../../finesse/'))
-sys.path.insert(0, os.path.abspath('../../'))
+# For RTD, see:
+# https://stackoverflow.com/questions/13238736/how-to-document-cython-function-on-readthedocs
+#sys.path.insert(0, os.path.abspath('../../finesse/'))
+#sys.path.insert(0, os.path.abspath('../../'))
 #sys.path.append(os.path.join(os.path.dirname(__name__)'../../'))
 print("====== PATH: " ,sys.path)
 import sphinxcontrib.katex as katex
