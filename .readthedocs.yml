@@ -4,7 +4,8 @@ conda:
     environment: finesse/environment.yml
 python:
     install:
-        - method: setuptools
+        - requirements: finesse/requirements.txt
+        - method: pip
           path: finesse/
 submodules:
     include: all
