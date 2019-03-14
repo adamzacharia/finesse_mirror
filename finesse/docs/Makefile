@@ -30,7 +30,7 @@ autogendoc: $(PKGDIR) $(SRCDIRS) $(SRCFILES)
 sourcecode:
 	$(MAKE) -C ../
 
-html: sourcecode autogendoc
+html: sourcecode
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."

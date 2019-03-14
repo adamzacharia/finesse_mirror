@@ -16,13 +16,43 @@
 import datetime
 import os
 import sys
+import inspect
+from subprocess import Popen
 # For RTD, see:
 # https://stackoverflow.com/questions/13238736/how-to-document-cython-function-on-readthedocs
 #sys.path.insert(0, os.path.abspath('../../finesse/'))
 #sys.path.insert(0, os.path.abspath('../../'))
 #sys.path.append(os.path.join(os.path.dirname(__name__)'../../'))
-print("====== PATH: " ,sys.path)
+sys.path.insert(0, os.path.abspath(".finesse"))
+#print("====== PATH: " ,sys.path)
 import sphinxcontrib.katex as katex
+
+### automated generation of documentation pages for functions and class methods
+
+def recurse_api_source(file, pre):
+    if file.endswith(".rst") or "generated" in file:
+        return
+
+    if not pre.endswith('/'):
+        pre += '/'
+
+    Popen("sphinx-autogen *.rst", shell=True, cwd=pre+file)
+
+    for sub_file in os.listdir(pre + file):
+        recurse_api_source(sub_file, pre + file)
+
+def run_autogen():
+    filename = inspect.getframeinfo(inspect.currentframe()).filename
+    path = os.path.dirname(os.path.abspath(filename)) + "/api"
+
+    Popen("sphinx-autogen *.rst", shell=True, cwd=path)
+
+    for file in os.listdir(path):
+        recurse_api_source(file, path)
+
+run_autogen()
+
+###
 
 def reformat_authors(names):
     if len(names) >= 2:
