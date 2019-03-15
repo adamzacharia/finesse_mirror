@@ -64,7 +64,7 @@ class Frequency(object):
 
     def is_audio(self):
         return self.__is_audio
-        
+
     @property
     def carrier(self):
         """The carrier frequency.
@@ -443,12 +443,21 @@ class Model(object):
                 for node in obj.nodes:
                     if node.type == NodeType.ELECTRICAL:
                         self.__add_node_to_graph(node, obj)
+
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
-                coupling_type = obj.coupling_type(From, To)
-                self.__add_connection_to_graph(key, From, To, obj, coupling_type)
+                self.__add_connection_to_graph(key, From, To, obj)
 
             obj._set_model(self)
+
+            # coupling type attributes must be set after adding edges
+            # so that neighbour checking is allowed
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
+                self.network[From][To]["coupling_type"] = obj.coupling_type(From, To)
+
+            self.__update_optical_network()
+
             self.__spaces._unfreeze()
 
             if hasattr(self.__spaces, obj.name):
@@ -499,18 +508,25 @@ class Model(object):
         elif isinstance(obj, ModelElement):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
-            
+
             for _ in obj.nodes:
                 self.__add_node_to_graph(_, obj)
 
-            for _ in obj._registered_connections:
-                From, To = obj._registered_connections[_]
-                coupling_type = obj.coupling_type(From, To)
-                self.__add_connection_to_graph(_, From, To, obj, coupling_type)
-
-            self.__components[obj] = len(self.__components)
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
+                self.__add_connection_to_graph(key, From, To, obj)
 
             obj._set_model(self)
+
+            # coupling type attributes must be set after adding edges
+            # so that neighbour checking is allowed
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
+                self.network[From][To]["coupling_type"] = obj.coupling_type(From, To)
+
+            self.__update_optical_network()
+
+            self.__components[obj] = len(self.__components)
 
             if hasattr(obj, "_on_add"): obj._on_add(self)
 
@@ -564,7 +580,7 @@ class Model(object):
             raise Exception("Node {} already added".format(node))
 
 
-    def __add_connection_to_graph(self, name, From, To, owner, coupling_type):
+    def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
@@ -572,21 +588,13 @@ class Model(object):
             if not self.network.has_node(_):
                 raise Exception("Node {} hasn't been added".format(_))
 
-        self.network.add_edge(From, To, name=name, coupling_type=coupling_type, owner=weakref.ref(owner), length=1)
+        self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
 
-        # FIXME: commented code below does not behave as expected, the resulting optical network is not
-        #        correct as we end up with non-physical edges (leading to failures in beam tracing) -- for
-        #        now we just have to copy ALL of the optical-optical coupling edges from the main network
-        #        when adding an edge of this coupling type
-
-        #if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
-        #    self.__optical_network.add_edge(From, To, **self.network[From][To])
-
-        if coupling_type == CouplingType.OPTICAL_TO_OPTICAL:
-            self.__optical_network = nx.DiGraph(
-                [e for e in self.network.edges
-                if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
-            )
+    def __update_optical_network(self):
+        self.__optical_network = nx.DiGraph(
+            [e for e in self.network.edges
+             if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+        )
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
@@ -895,7 +903,7 @@ class Model(object):
             raise Exception("Matrix has already been built, you must finish"
                             "the simulation before altering its layout.")
         ports = [None, None]
-        
+
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
             if item._model is None:

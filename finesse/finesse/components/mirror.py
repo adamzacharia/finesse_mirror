@@ -149,11 +149,10 @@ class Mirror(Surface):
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.attached_space
             nr = 1.0 if fn_space is None else fn_space.nr
-
             return np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc if from_node is self.n1 else 2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node.port is self.n1 else 2*nr/Rc, 1.0]
                 ]
             )
         # transmission
@@ -163,12 +162,10 @@ class Mirror(Surface):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
-        # TODO: change this to not use if 'n' in node.port.name => might be able to
-        # just do (nr2-nr1)/np.abs(Rc) here?
         return np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2-nr1)/Rc if from_node is self.n1 else -(nr2-nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node.port is self.n1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
 

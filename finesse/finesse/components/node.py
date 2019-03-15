@@ -290,6 +290,24 @@ class Node(object):
         """
         return self.__component()
 
+    def is_neighbour(self, node):
+        """Checks if `node` is a connected by an edge to this node.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            Node with which to check connection.
+
+        Returns
+        -------
+        flag : bool
+            True if `node` is connected to this node, False otherwise.
+        """
+        # if not associated with a model yet, check registered connections directly
+        if self._model is None:
+            return (self, node) in self.__component()._registered_connections.values()
+        return (self._model.network.has_node(self) and
+                node in self._model.network.neighbors(self))
 
 class MechanicalNode(Node):
     """
@@ -495,10 +513,3 @@ class OpticalNode(Node):
                 return owner
 
         return None
-        
-    def is_neighbour(self, node):
-        """
-        Checks if `node` is a connected by an edge to this node.
-        """
-        return node in self._model.network.neighbors(self)
-

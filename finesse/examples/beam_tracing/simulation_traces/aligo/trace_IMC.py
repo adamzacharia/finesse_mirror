@@ -56,13 +56,7 @@ kp = KatParser()
 kp.parse(IMC_MODEL)
 model = kp.build()
 
-model.beam_trace()
-
-print("Finesse 3 trace results:")
-print("------------------------")
-
-for node in model.optical_nodes:
-    print("{}.qx = {}".format(node, node.qx))
+print(model.beam_trace())
 
 base = finesse.kat()
 base.verbose = False

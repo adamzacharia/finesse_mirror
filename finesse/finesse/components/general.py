@@ -320,9 +320,10 @@ class Connector(ModelElement):
         """
         # TODO: no easy way to check for non-existent connections now that forced_name
         #       is an option for _register_node_coupling - ignoring space connections for now
-        if from_node.component == to_node.component:
-            if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
-                return None
+        #if from_node.component == to_node.component:
+        #    if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
+        if not from_node.is_neighbour(to_node):
+            return None
         try:
             return determine_coupling_type(from_node, to_node)
         except KeyError:
@@ -486,7 +487,8 @@ class Connector(ModelElement):
                 [from_node, to_node]
             )
 
-        if self.coupling_type(from_node, to_node) is None:
+        #if self.coupling_type(from_node, to_node) is None:
+        if not from_node.is_neighbour(to_node):
             raise NodeException(
                 f"No coupling exists between {from_node} -> {to_node}",
                 [from_node, to_node]

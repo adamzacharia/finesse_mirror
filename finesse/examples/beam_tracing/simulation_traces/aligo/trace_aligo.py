@@ -8,12 +8,7 @@ with open("../../../aligo/design.kat", "r") as file:
 
 k.parse(katfile)
 ifo = k.build()
-ifo.beam_trace()
-
-print("Finesse 3 trace results:")
-print("------------------------")
-for node in ifo.optical_nodes:
-    print("{}.qx = {}".format(node, node.qx))
+print(ifo.beam_trace())
 
 base = pykat.finesse.kat("../../../aligo/design.kat")
 base.parse(all_bp_detectors(base))
