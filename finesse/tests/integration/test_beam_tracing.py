@@ -4,17 +4,23 @@
 
 import sys
 from collections import OrderedDict
-import unittest
+from unittest import TestCase
 
+from finesse import Model
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import NodeException
 from finesse.gaussian import BeamParam
 from finesse.parse import KatParser
 from finesse.utilities import apply_ABCD
 
-sys.path.append("..")
-from modelcase import ModelTestCase
+class ModelTestCase(TestCase):
+    """Resettable test case for model linked tests."""
+    def setUp(self):
+        self.reset()
 
+    def reset(self):
+        """Reset model."""
+        self.model = Model()
 
 class SimpleTracesTestCase(ModelTestCase):
     """Simple beam tracing tests - i.e. single cavities, no beam splitters."""
@@ -270,4 +276,5 @@ class AdvancedTracesTestCase(ModelTestCase):
         self.assertDictEqual(result, target)
 
 if __name__ == '__main__':
+    import unittest
     unittest.main()

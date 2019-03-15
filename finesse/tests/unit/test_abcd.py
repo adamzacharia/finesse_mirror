@@ -3,15 +3,29 @@
 """ABCD matrix result tests."""
 
 import sys
+from unittest import TestCase
 import numpy as np
 
+from finesse import Model
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException, TotalReflectionError
 
-from .abcd_analytic import *
-sys.path.append("..")
-from modelcase import ModelTestCase
+if __name__ == "__main__":
+    from abcd_analytic import *
+else:
+    from .abcd_analytic import *
 
+# TODO: moved ModelTestCase into both test_abcd and test_beam_tracing for now
+#       -- figure out correct way to import from tests/ so that BeST and local
+#       testing both work later
+class ModelTestCase(TestCase):
+    """Resettable test case for model linked tests."""
+    def setUp(self):
+        self.reset()
+
+    def reset(self):
+        """Reset model."""
+        self.model = Model()
 
 class SpaceABCDTestCase(ModelTestCase):
     """Space component ABCD matrix tests."""
@@ -433,5 +447,6 @@ class BeamsplitterABCDTestCase(ModelTestCase):
         )
 
 if __name__ == '__main__':
+    import unittest
     unittest.main()
 
