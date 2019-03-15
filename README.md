@@ -2,12 +2,16 @@
 
 Finesse 3 is a Python based interferometer
 simulation software. It is currently in an early development stage. For
-modelling interferometers we recommend that
+modelling interferometers we currenlty recommend that
 you use our mature packages: 
 * Finesse 2 http://www.gwoptics.org/finesse 
 * Pykat http://www.gwoptics.org/pykat
 
-At the same time we invite participation to the development of Finesse.
+At the same time we invite participation to the development of Finesse. You can
+find the Finesse
+3 resources at:
+* Source code, issue tracker etc. https://git.ligo.org/finesse/finesse3
+* Documentation https://finesse.readthedocs.io/
 
 ## Installing the development environment
 
