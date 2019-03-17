@@ -7,4 +7,8 @@ sly
 h5py
 click
 tabulate
-finesse/
+sphinx
+sphinx_rtd_theme
+sphinxcontrib-bibtex
+sphinxcontrib-katex
+numpydoc
