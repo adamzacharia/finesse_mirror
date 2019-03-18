@@ -1,8 +1,10 @@
-================================================
-``finesse.beamtrace.Tracer`` --- TracerOut class
-================================================
+==================================================
+``finesse.tracing.tracerout`` --- TracerOut class
+==================================================
 
-.. currentmodule:: finesse.beamtrace
+.. automodule:: finesse.tracing.tracerout
+
+.. currentmodule:: finesse.tracing.tracerout
 
 Overview
 ========

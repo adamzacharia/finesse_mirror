@@ -1,8 +1,10 @@
 ===================================================
-``finesse.beamtrace.BeamTrace`` --- BeamTrace class
+``finesse.beamtrace.beamtrace`` --- BeamTrace class
 ===================================================
 
-.. currentmodule:: finesse.beamtrace
+.. automodule:: finesse.tracing.beamtrace
+
+.. currentmodule:: finesse.tracing.beamtrace
 
 Overview
 ========
@@ -12,7 +14,7 @@ Overview
 Methods
 =======
 
-.. rubric:: Constructing a beamtrace object
+.. rubric:: Constructing a beam-trace object
 
 .. autosummary::
     :toctree: generated/

@@ -12,7 +12,6 @@ details of the underlying methods used.
     :toctree: .
 
     finesse
-    finesse.beamtrace
     finesse.components
     finesse.CMatrix
     finesse.detectors
@@ -26,4 +25,5 @@ details of the underlying methods used.
     finesse.parse
     finesse.plotting
     finesse.simulation
+    finesse.tracing
     finesse.utilities

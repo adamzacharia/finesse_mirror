@@ -13,7 +13,6 @@ from copy import copy
 from collections import Iterable
 from collections import OrderedDict
 
-from .beamtrace import BeamTrace, TraceType, Tracer, TracerOut
 from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire, Joint
 from .components.node import QSetMode, NodeType, OpticalNode
 from .components.general import CouplingType
@@ -23,6 +22,7 @@ from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
 from .gaussian import BeamParam
 from .paths import OpticalPath
+from .tracing import BeamTrace, Tracer, TracerOut, TraceType
 from .utilities import check_name, apply_ABCD, pairwise
 
 @canFreeze

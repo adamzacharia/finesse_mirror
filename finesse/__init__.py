@@ -90,14 +90,10 @@ if __doc__:
     # by "import finesse" - remove the ones which aren't from
     # the toc (anything not exposed by this module import should
     # not appear in the toc below)
-    from finesse.beamtrace import BeamTrace
     from finesse.utilities import check_name
     from finesse.components import Node, Connector
 
     toc = (
-        ('Beam Tracing', (
-            BeamTrace,
-        )),
         ('Components', (
             Node, Connector,
         )),

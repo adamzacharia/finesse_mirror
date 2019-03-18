@@ -129,7 +129,7 @@ Functions for merging several models together.
 
 Methods for tracing a beam through the model configuration.
 
-See also: :mod:`finesse.beamtrace`
+See also: :mod:`finesse.tracing`
 
 .. autosummary::
     :toctree: generated/
