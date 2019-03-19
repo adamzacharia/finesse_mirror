@@ -450,9 +450,7 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        qx = None
-        if self._model.last_trace is not None:
-            qx, _, _ = self._model.last_trace.get(self, (None, None, None))
+        qx, _, _ = self._model.last_trace.data.get(self, (None, None, None))
         # if beam tracing not run on the model yet then grab qx
         # value from gauss_commands dict of model
         if qx is None:
@@ -474,9 +472,7 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        qy = None
-        if self._model.last_trace is not None:
-            _, qy, _ = self._model.last_trace.get(self, (None, None, None))
+        _, qy, _ = self._model.last_trace.data.get(self, (None, None, None))
         # if beam tracing not run on the model yet then grab qy
         # value from gauss_commands dict of model
         if qy is None:

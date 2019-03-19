@@ -691,12 +691,12 @@ class Surface(ABC, Connector):
 
     @Rc.setter
     def Rc(self, value):
-        if hasattr(value, "__getitem__"):
-            self._Rcx = value[0]
-            self._Rcy = value[1]
-        else:
-            self._Rcx = value
-            self._Rcy = value
+        try:
+            self.Rcx = value[0]
+            self.Rcy = value[1]
+        except (IndexError, TypeError):
+            self.Rcx = value
+            self.Rcy = value
 
     @property
     def Rcx(self):

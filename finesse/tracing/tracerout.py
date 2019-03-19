@@ -4,6 +4,9 @@ Output data structure for non-utility beam trace executions.
 
 from collections import OrderedDict
 
+from ..components.node import QSetMode
+from ..gaussian import BeamParam
+
 class TracerOut(object):
     """
     A class storing the output of a simulation beam trace. Primarily
@@ -62,3 +65,8 @@ class TracerOut(object):
         for node, (_, qy, _) in self.data.items():
             qys[node] = qy
         return qys
+
+    def reset(self, node):
+        for i in range(2):
+            self.__data[node][i].q = None
+        self.__data[node][2] = QSetMode.NOTSET

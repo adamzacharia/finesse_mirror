@@ -67,7 +67,8 @@ class SimpleTracesTestCase(ModelTestCase):
         )
         target[self.model.M.n2.i] = -target[self.model.M.n2.o].conjugate()
 
-        self.assertDictEqual(result, target)
+        for node, q in target.items():
+            self.assertEqual(q, result[node])
 
     def test_fabry_perot_no_cav_trace(self):
         """Test beam tracing for a laser -> mirror -> space -> mirror configuration with
@@ -109,7 +110,8 @@ class SimpleTracesTestCase(ModelTestCase):
         )
         target[self.model.ETM.n2.i] = -target[self.model.ETM.n2.o].conjugate()
 
-        self.assertDictEqual(result, target)
+        for node, q in target.items():
+            self.assertEqual(q, result[node])
 
     def test_fabry_perot_cav_trace(self):
         """Test beam tracing for a laser -> mirror -> space -> mirror configuration with
@@ -150,7 +152,8 @@ class SimpleTracesTestCase(ModelTestCase):
         )
         target[self.model.L0.n1.o] = -target[self.model.L0.n1.i].conjugate()
 
-        self.assertDictEqual(result, target)
+        for node, q in target.items():
+            self.assertEqual(q, result[node])
 
     def test_fabry_perot_cav_and_manual_trace(self):
         """Test beam tracing for a laser -> mirror -> space -> mirror configuration with
@@ -190,7 +193,8 @@ class SimpleTracesTestCase(ModelTestCase):
         )
         target[self.model.ITM.n1.o] = -target[self.model.ITM.n1.i].conjugate()
 
-        self.assertDictEqual(result, target)
+        for node, q in target.items():
+            self.assertEqual(q, result[node])
 
 
 class AdvancedTracesTestCase(ModelTestCase):
@@ -273,7 +277,8 @@ class AdvancedTracesTestCase(ModelTestCase):
         )
         target[self.model.BS.n4.i] = -target[self.model.BS.n4.o].conjugate()
 
-        self.assertDictEqual(result, target)
+        for node, q in target.items():
+            self.assertEqual(q, result[node])
 
 if __name__ == '__main__':
     import unittest
