@@ -22,6 +22,7 @@ class BeamParam(object):
         q = BeamParam(z=z, zr=zr)
         q = BeamParam(w=w, rc=rc)
         q = BeamParam(q=c) # where c is a complex number
+        qnull = BeamParam() # a null beam parameter
 
     The default wavelength and refractive index values can also be
     changed with (for example)::
@@ -92,6 +93,13 @@ class BeamParam(object):
 
     @property
     def is_null(self):
+        """Flag indicating whether a beam parameter is null.
+
+        A null beam parameter is one which has not been set such that
+        :attr:`.BeamParam.q` is `None`.
+
+        :getter: Returns true if null, false otherwise.
+        """
         return self.__is_null
 
     @property

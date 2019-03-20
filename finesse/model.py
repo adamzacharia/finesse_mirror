@@ -9,7 +9,7 @@ import numpy as np
 import warnings
 import weakref
 
-from copy import copy
+from copy import copy, deepcopy
 from collections import Iterable
 from collections import OrderedDict
 
@@ -566,7 +566,6 @@ class Model(object):
 
             if node.type == NodeType.OPTICAL:
                 self.network.node[node]['optical'] = True
-                #self.__last_trace.reset(node)
                 self.__last_trace.data[node] = [BeamParam(), BeamParam(), QSetMode.NOTSET]
             elif node.type == NodeType.MECHANICAL:
                 self.network.node[node]['mechanical'] = True
@@ -1257,10 +1256,10 @@ class Model(object):
                                 "must add a Cavity to the model or manually "
                                 "set the q at any node in the model.")
 
-        # TODO: copy self.__last_trace to tmp variable to use for restoring if this method throws an exception somewhere
+        tmpcpy = deepcopy(self.__last_trace)
 
         for node in self.optical_nodes:
-            self.__last_trace.reset(node)
+            self.__last_trace._reset(node)
 
         for node, qtuple in self.__gauss_commands.items():
             for i in range(2):
@@ -1274,6 +1273,7 @@ class Model(object):
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
+                self.__last_trace = tmpcpy
                 raise RuntimeError("Cavity {} is unstable, unable to continue "
                                    "with tracing".format(cav))
             # don't set the node to cavities' eigenmode if this node
@@ -1336,26 +1336,27 @@ class Model(object):
                 set_symmetric=set_symmetric
             )
 
-        if len(self.__last_trace.data) != len(self.optical_nodes):
-            diff = list(set(self.optical_nodes).difference(self.__last_trace.data.keys()))
-            # if we're not setting opposite node qs to -q* ...
-            if not set_symmetric:
-                for node in diff:
-                    # ... but we've encountered a node which has no successors,
-                    # then set node.opposite.q to -q* as it's the only option
-                    if not list(self.optical_network.successors(node.opposite)):
-                        qx, qy, _ = self.__last_trace.data[node.opposite]
-                        self.__last_trace.data[node] = (
-                            -qx.conjugate(), -qy.conjugate(), QSetMode.AUTO
-                        )
-                        diff.remove(node)
-            for node, qs in self.__last_trace.data.items():
-                if qs[0] is None or qs[1] is None:
-                    diff.append(node)
-            if diff:
-                raise RuntimeError("Fatal error in beam tracing, not all "
-                                   "node q values have been set! The following "
-                                   "nodes have not been set: {}".format(diff))
+        #if len(self.__last_trace.data) != len(self.optical_nodes):
+        diff = list(set(self.optical_nodes).difference(self.__last_trace.data.keys()))
+        # if we're not setting opposite node qs to -q* ...
+        if not set_symmetric:
+            for node in diff:
+                # ... but we've encountered a node which has no successors,
+                # then set node.opposite.q to -q* as it's the only option
+                if not list(self.optical_network.successors(node.opposite)):
+                    qx, qy, _ = self.__last_trace.data[node.opposite]
+                    self.__last_trace.data[node][0].q = -qx.conjugate().q
+                    self.__last_trace.data[node][1].q = -qy.conjugate().q
+                    self.__last_trace.data[node][2] = QSetMode.AUTO
+                    diff.remove(node)
+        for node, qs in self.__last_trace.data.items():
+            if qs[0].is_null or qs[1].is_null:
+                diff.append(node)
+        if diff:
+            self.__last_trace = tmpcpy
+            raise RuntimeError("Fatal error in beam tracing, not all "
+                                "node q values have been set! The following "
+                                "nodes have not been set: {}".format(diff))
 
         return self.__last_trace
 

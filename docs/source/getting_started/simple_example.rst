@@ -28,41 +28,5 @@ The Finesse Model
 
 To represent the above layout with a Finesse model we can write the following code:
 
-.. code-block:: python
-
-    from finesse import Model
-    from finesse.components import Laser, Mirror
-    from finesse.detectors import Photodiode
-    from finesse.commands import XAxis
-
-    # components
-    lsr = Laser(name='lsr')
-    lsr.P = 1.0 # setting laser power to 1W
-    itm = Mirror(name='itm', R=0.9, T=0.1)
-    etm = Mirror(name='etm', R=0.9, T=0.1)
-    # detectors
-    pd_refl = Photodiode(name='pd_refl')
-    pd_trns = Photodiode(name='pd_trns')
-    pd_circ = Photodiode(name='pd_circ')
-    model = Model()
-    model.add([lsr, itm, etm, pd_refl, pd_trns, pd_circ])
-    # connect components and detectors
-    model.connect(lsr, 1, itm, 1)
-    model.connect(itm, 2, etm, 1, L=1.0) # space of length 1.0 m in cavity
-    model.connect(itm, 1, pd_refl, 1)
-    model.connect(itm, 2, pd_circ, 1)
-    model.connect(etm, 2, pd_trns, 1)
-    xax = XAxis(etm, 'phi') # we want to change the tuning of the end mirror
-    xax.lower = -450
-    xax.upper = 90
-    xax.steps = 1000
-    model.add(xax)
-    out = model.run()
-
 Plotting the Outputs
 --------------------
-
-We can plot the output data from this simulation by simply calling the ``plot`` function
-on our ``out`` object. Below is shown the resulting figure from these simulation data.
-
-.. figure:: sample_resonances.png
