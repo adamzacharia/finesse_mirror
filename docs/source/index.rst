@@ -26,7 +26,7 @@
     manual/index
     usage/index
     api/index
-    documenting
+    developer/index
 
 .. toctree::
     :maxdepth: 1

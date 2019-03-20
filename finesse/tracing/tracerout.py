@@ -3,6 +3,7 @@ Output data structure for non-utility beam trace executions.
 """
 
 from collections import OrderedDict
+from copy import deepcopy
 
 from ..components.node import QSetMode
 from ..gaussian import BeamParam
@@ -31,6 +32,13 @@ class TracerOut(object):
             tablefmt="fancy_grid",
             missingval="None"
         )
+
+    def __deepcopy__(self, memo):
+        result = type(self)()
+        memo[id(self)] = result
+        for k, v in self.__dict__.items():
+            setattr(result, k, deepcopy(v, memo))
+        return result
 
     @property
     def data(self):
@@ -66,7 +74,7 @@ class TracerOut(object):
             qys[node] = qy
         return qys
 
-    def reset(self, node):
+    def _reset(self, node):
         for i in range(2):
             self.__data[node][i].q = None
         self.__data[node][2] = QSetMode.NOTSET

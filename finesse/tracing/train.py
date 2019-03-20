@@ -30,16 +30,41 @@ class Train(object):
         self.free_parameters = []   # order is important!
         self.target_parameters = [] # order is important!
 
-    def allow(self, param, attr, bounds):
-        self.free_parameters.append(FreeParameter(param, attr, bounds))
+    def allow(self, comp, attr, bounds):
+        """Set a free parameter for the optical train.
 
-    def target(self, param, value, tol=None):
-        self.target_parameters.append(TargetParameter(param, value, tol))
+        Parameters
+        ----------
+        comp : :class:`.Connector`
+            An instance of a connector such as a :class:`.Mirror`.
+
+        attr : str
+            An attribute of the class `comp` as a string.
+
+        bounds : tuple or array like
+            Two element tuple or other iterable defining the
+            boundaries of the free parameter space to explore.
+        """
+        self.free_parameters.append(FreeParameter(comp, attr, bounds))
+
+    def target(self, param, value):
+        """Set a target parameter for the optical train.
+
+        Parameters
+        ----------
+        param : any
+            A suitable target parameter - typically an attribute or
+            method of :class:`.BeamParam`.
+
+        value : float
+            The target value for the parameter.
+        """
+        self.target_parameters.append(TargetParameter(param, value))
 
     def _set_model_values(self, values):
         """Set specified parameter values in the model."""
         for parameter, value in zip(self.free_parameters, values):
-            print(f"Setting {parameter.param[0]}.{parameter.param[1]} to {value}")
+            #print(f"Setting {parameter.param[0]}.{parameter.param[1]} to {value}")
             setattr(parameter.param[0], parameter.param[1], value)
 
     def _trace(self, update_values=None):
@@ -57,20 +82,37 @@ class Train(object):
         # Total cost.
         return sum([parameter.cost() for parameter in self.target_parameters])
 
-    @property
-    def _initial_target_values(self):
-        # Compute beam parameters.
-        self._trace()
-
-        return [parameter.value for parameter in self.target_parameters]
+    #@property
+    #def _initial_target_values(self):
+    #    # Compute beam parameters.
+    #    self._trace()
+    #    return [parameter.value for parameter in self.target_parameters]
 
     @property
     def _bounds(self):
         return [parameter.bounds for parameter in self.free_parameters]
 
-    def solve(self):
-        result = minimize(self._cost, self._initial_target_values, bounds=self._bounds,
-                          tol=self.target_parameters[0].tolerance)
+    def solve(self, tol=None):
+        """Run the minimisation routine on the optical train.
+
+        This will attempt to minimise the :meth:`.TargetParameter.cost` function
+        of each target parameter in the system.
+
+        Parameters
+        ----------
+        tol : float
+            Tolerance for termination.
+
+        Returns
+        -------
+        result : array like
+            An array of solutions for all the free parameters.
+        """
+        result = minimize(
+            self._cost,
+            [getattr(fp.param[0], fp.param[1]) for fp in self.free_parameters],
+            bounds=self._bounds, tol=tol
+        )
 
         if result.success:
             self._trace(update_values=result.x)
@@ -81,24 +123,65 @@ class Train(object):
 
 
 class FreeParameter(object):
-    def __init__(self, param, attr, bounds):
-        self.param = [param, attr]
+    """A free parameter (or degree of freedom) of a :class:`.Train` instance."""
+    def __init__(self, comp, attr, bounds):
+        """Creates a new free parameter from the given component-attribute
+        pair.
+
+        Parameters
+        ----------
+        comp : :class:`.Connector`
+            An instance of a connector such as a :class:`.Mirror`.
+
+        attr : str
+            An attribute of the class `comp` as a string.
+
+        bounds : tuple or array like
+            Two element tuple or other iterable defining the
+            boundaries of the free parameter space to explore.
+        """
+        self.param = [comp, attr]
         self.bounds = bounds
 
+
 class TargetParameter(object):
-    def __init__(self, param, target, tol=None):
+    """A target parameter of a :class:`.Train` instance."""
+    def __init__(self, param, target):
+        """Creates a new target parameter with the specified target value.
+
+        Parameters
+        ----------
+        param : any
+            A suitable target parameter - typically an attribute or
+            method of :class:`.BeamParam`.
+
+        target : float
+            The target value for the parameter.
+        """
         self.variable = param
         self.target_value = target
-        self.tolerance = tol
 
     @property
     def value(self):
+        """Current value of the target parameter.
+
+        :getter: Returns the current value.
+        """
         if callable(self.variable):
             return self.variable()
         return self.variable
 
     def cost(self):
-        print(f"calling cost method of target parameter: {self.variable}")
-        print(f"\tvalue = {self.value}")
-        print(f"\ttarget = {self.target_value}")
+        """The cost function for minimisation of the difference between
+        the current value and the target value.
+
+        Returns
+        -------
+        out : float
+            Absolute difference between :attr:`.TargetParameter.value` and
+            the target value of the parameter.
+        """
+        #print(f"calling cost method of target parameter: {self.variable}")
+        #print(f"\tvalue = {self.value}")
+        #print(f"\ttarget = {self.target_value}")
         return np.abs(self.value - self.target_value)

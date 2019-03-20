@@ -6,13 +6,13 @@ filter applied to it then it is fed back into the amplitude modulation input of 
 laser.
 
 The gain and phase of the feedback is then varied to see which combinations increase
-or decrease the intensity coupling. 
+or decrease the intensity coupling.
 
 A plot of the closed loop RIN to photodiode output is plotted against feedback gain,
-with varying phase. 
+with varying phase.
 
 You should see an unstable system when the gain > 1 and the phase is incorrect, as
-positive feedback is applied. 
+positive feedback is applied.
 """
 
 import finesse
@@ -35,7 +35,7 @@ pd = Photodiode('pd')
 F  = FilterZPK('F', signal.butter(2, 2*np.pi*10, 'lp', output='zpk', analog=True))
 
 # Signal generator we'll use to drive the laser amplitude modulation
-sg = SignalGenerator('sg', 1, 0)    
+sg = SignalGenerator('sg', 1, 0)
 
 ifo.connect(l1, pd)
 ifo.connect(pd.n2, F.p1)
@@ -55,10 +55,10 @@ _k = F.zpk[2] # store initial gain
 with carrier, signal:
     # Solve the carrier fields
     carrier.run()
-    
+
     for p in np.linspace(0, 180, 7):
         res = []
-        
+
         for i in G:
             # Scale the filter gain
             F.zpk[2] = _k * i * np.exp(1j*np.rad2deg(p))
@@ -71,7 +71,7 @@ with carrier, signal:
 
 ax1.set_title('Closed loop 10 Hz RIN vs gain')
 ax1.legend()
-        
+
 ax1.set_xlabel("Feedback gain")
 ax1.set_ylabel('Laser RIN [W/W]')
 ax2.set_xlabel("Feedback gain")
