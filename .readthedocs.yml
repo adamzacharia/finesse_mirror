@@ -1,12 +1,12 @@
 version: 2
 formats: all
 conda:
-    environment: finesse/environment.yml
+    environment: environment.yml
 python:
     install:
-        - requirements: finesse/requirements.txt
+        - requirements: requirements.txt
         - method: pip
-          path: finesse/
+          path: .
 submodules:
     include: all
     recursive: true
