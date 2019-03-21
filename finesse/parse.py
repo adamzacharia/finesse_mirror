@@ -729,7 +729,7 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["xaxis"].append(dict(zip(params, values)))
 
-    @_("YAXIS STRING STRING")
+    @_("YAXIS STRING optstr")
     def instruction(self, p):
         params = ["scale", "axes"]
         values = [p[i] for i in range(1, len(p))]
