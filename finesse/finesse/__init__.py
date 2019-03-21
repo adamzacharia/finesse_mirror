@@ -24,7 +24,7 @@ import pkg_resources
 from .element import ModelElement
 from .gaussian import BeamParam
 from .model import Model
-from .simulation import Simulation
+from .simulation import Simulation, Output
 from .plotting import init as init_plotting
 
 def add_log_handler(logger, handler, format_str="%(name)-20s - %(levelname)-8s - %(message)s"):

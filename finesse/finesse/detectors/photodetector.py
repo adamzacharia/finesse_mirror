@@ -7,7 +7,7 @@ import numpy as np
 
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
-class Photodetector(Detector):
+class PowerDetector(Detector):
     """
     A class representing a photodetector which calculates the laser power
     and phase at an output.
@@ -31,7 +31,7 @@ class Photodetector(Detector):
         phases : list[float], optional
             List of mixer demodulation phases (in Hz).
         """
-        Detector.__init__(self, name, node)
+        Detector.__init__(self, name, node, dtype=np.float64, unit='W')
 
         if len(freqs) == 0:
             self.__mode = "dc"

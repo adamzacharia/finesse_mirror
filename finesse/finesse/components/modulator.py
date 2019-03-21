@@ -25,7 +25,7 @@ class Modulator(Connector, FrequencyGenerator):
             Frequency of modulation (in Hz).
 
         midx : float
-            Modulation index between 0-1.
+            Modulation index, >= 0.
 
         order : int, optional
             Maximum order of modulations to produce. Must be 1 for amplitude
@@ -44,6 +44,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         if mod_type == "am" and order > 1:
             raise ValueError("Amplitude modulation can only have order 1")
+            
         self.f = f
         self.midx = midx
         self.order = order
@@ -79,8 +80,7 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _on_add(self, model):
         for order in range(1, self.order + 1):
-            self._register_frequency(self.name + str(order), self.f * order,
-                                     order)
+            self._register_frequency(self.name + str(order), self.f * order, order)
 
     @property
     def f(self):
@@ -89,7 +89,7 @@ class Modulator(Connector, FrequencyGenerator):
         Returns
         -------
         float
-            The modulation frequency.
+            The modulation frequency.   
         """
         return self.__f
 

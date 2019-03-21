@@ -15,7 +15,112 @@ from .freeze import canFreeze, Freezable
 from .model import Frequency
 from .utilities import check_name
 
-
+class Output:
+    """
+    This in an object that holds outputs from running a simulation. It is essenitally
+    a wrapped up Numpy structured array whose named elements are the names of outputs
+    in a model.
+    
+    Detectors are stored in the array by their name. So you can use:
+        
+        output['detector_name']
+    
+    or, if the key has an attribute called `name` (as all Finesse.detectors do)
+    it will use that, so using:
+    
+        output[ifo.detector]
+    
+    will return the same values.
+    
+    The underlying storage format is a Numpy structured array. You can select runs by:
+    
+        output[ifo.detector][a:b:c]
+    
+    where `a:b:c` is your slice. Or you can select multiple outputs with:
+    
+        output[['det1', 'det2']][a:b:c]
+    
+    Parameters
+    ==========
+    sim : Simulation
+        Simulation object to get outputs from
+    
+    shape : np.array shape
+        The shape of the underlying data array. use a single integer for 1D outputs,
+        N-dimensional outputs can be specified by using tuples, i.e. (10,5,100) for a
+        3D array with the requested sizes.
+    """
+    
+    def __init__(self, sim, shape):
+        self.__outputs = {}
+        self.__num = -1
+        self.__sim = sim
+        self.__units  = []
+        dtypes = []
+        
+        for det in self.__sim.model.detectors:
+            dtypes.append((det.name, det.dtype))
+            
+        self.__dtype =  np.dtype(dtypes)
+        self.__outputs = np.empty(shape, dtype=self.__dtype)
+        self.__x = []
+    
+    def __getattr__(self, key):
+        return self[key]
+    
+    @property
+    def entries(self):
+        """
+        The number of outputs that have been stored in here so far
+        """
+        return self.__num + 1
+    
+    @property
+    def shape(self):
+        return self.__outputs.shape
+    
+    def outputs(self):
+        """
+        Returns all the outputs that have been stored.
+        """
+        return out._Output__outputs.dtype.names
+    
+    def expand(self, shape):
+        """
+        Expands the output buffer by `size` elements. This will be slow if you call
+        repeatedly to increase by just a few elements as the whole array is copied
+        into a new block of memory.
+        
+        Parameters
+        ==========
+        shape 
+            Shape of new array to make
+        """ 
+        self.__outputs = np.append(self.__outputs, p.empty(size, dtype=self.__dtype))
+        
+    def __getitem__(self, key):
+        if hasattr(key, 'name'):
+            return self.__outputs[key.name]
+        else:
+            return self.__outputs[key]
+        
+    def update(self, index):
+        """
+        Calling this will add an entry to the outputs stored. Calling it multiple times
+        without re-running the simulation will result in duplicate entries.
+        
+        Parameters
+        ==========
+        index
+           Index to calculate outputs for, use tuples of N-size for N-dimensional outputs
+            
+        """ 
+        self.__num += 1
+        
+        for det in self.__sim.model.detectors:
+            self.__outputs[det.name][index] = det.get_output(self.__sim)
+            
+            
 @canFreeze
 class Simulation(object):
     """
@@ -233,7 +338,7 @@ class Simulation(object):
             N = 0
 
             for freq in self.model.frequencies.values():
-                upper = Frequency(freq.name+"_u", f=self.__model.fsig, audio=True, order=1,  index=N,   carrier=freq)
+                upper = Frequency(freq.name+"_u", f=+self.__model.fsig, audio=True, order=+1, index=N,   carrier=freq)
                 lower = Frequency(freq.name+"_l", f=-self.__model.fsig, audio=True, order=-1, index=N+1, carrier=freq)
                 self.__frequencies[upper.name] = upper
                 self.__frequencies[lower.name] = lower

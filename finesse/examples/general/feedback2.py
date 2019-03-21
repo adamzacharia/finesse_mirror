@@ -16,10 +16,11 @@ positive feedback is applied.
 """
 
 import finesse
-from finesse import Model
-from finesse.components import Laser, Mirror, Photodiode, FilterZPK, SignalGenerator
 import matplotlib.pyplot as plt
 import numpy as np
+
+from finesse import Model
+from finesse.components import Laser, Mirror, Photodiode, FilterZPK, SignalGenerator
 from scipy.signal import butter
 
 finesse.plotting.style.use('default')
