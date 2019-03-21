@@ -295,7 +295,7 @@ class _KatLEX(Lexer):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        raise KatParserError(f"Illegal character {t.value[0]}",
+        raise KatParserError(f"Command unrecognized: '{t.value.strip()}'",
                              line=self.lineno, pos=self.index)
 
     def eof(self, t):
