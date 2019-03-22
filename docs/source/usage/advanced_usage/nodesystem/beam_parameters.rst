@@ -1,12 +1,3 @@
-The Port and Node System
-========================
-
-TODO some introductory text
-
-Basic usage of ports and nodes
-------------------------------
-
-
 .. _beam_param_node_usage:
 
 Beam parameters at optical nodes
@@ -14,6 +5,13 @@ Beam parameters at optical nodes
 
 All instances of an :class:`.OpticalNode` in Finesse 3 have associated beam parameters
 which are referenced through the :class:`.Model` object that the nodes belong to.
+
+.. rubric:: In brief
+
+- Access the beam parameter at a node of a model with ``model.comp.port.node.q``.
+- Set the beam parameter at a specified node with ``model.comp.port.node.q = value``.
+- Display the beam parameters for all optical nodes in a model (after tracing the beam) with
+  ``print(model.last_trace)``.
 
 .. rubric:: Accessing beam parameters
 

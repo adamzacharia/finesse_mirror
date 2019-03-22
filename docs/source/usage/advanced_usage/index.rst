@@ -8,6 +8,6 @@ previous iterations of the software. In this section we will explore some of the
 new tools and options.
 
 .. toctree::
-    :maxdepth: 1
+    :maxdepth: 2
 
-    nodesystem
+    nodesystem/index

@@ -78,7 +78,11 @@ def classes_methods_in(file):
             if line.startswith("class") and not in_mod_docstrings:
                 name_base = (line.split(' ')[1]).split('(')
                 classes.append(
-                    (f.tell(), name_base[0], "ABC" in name_base[1], name_base[0].startswith('_'))
+                    (f.tell(),
+                     name_base[0],
+                     "ABC" in name_base[1] if len(name_base) > 1 else False,
+                     name_base[0].startswith('_')
+                    )
                 )
             # check for free function docstrings
             elif line.startswith("def") and not in_mod_docstrings:

@@ -1199,8 +1199,7 @@ class Model(object):
             ABCD matrix between the specified nodes (or a tuple of
             matrices for both planes if `direction` is `None`).
         """
-        tracer = Tracer(self)
-        ABCD_x, ABCD_y = tracer.run(
+        ABCD_x, ABCD_y = self.__tracer.run(
             TraceType.ABCD,
             from_node=from_node, to_node=to_node, via_node=via_node
         )

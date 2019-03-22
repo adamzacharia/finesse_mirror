@@ -17,6 +17,11 @@
 			// tests
 			"name": "Tests",
 			"path": "./tests/"
+		},
+		{
+			// examples
+			"name": "Examples",
+			"path": "./examples"
 		}
 	],
 	"settings": {
