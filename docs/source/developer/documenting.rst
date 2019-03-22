@@ -17,7 +17,7 @@ The directory structure of the project is shown in the figure below. Each direct
 The sub-directories of the documentation each contain an ``index.rst`` file which links the
 relevant pages to that section of the documentation.
 
-.. figure:: ../resources/dir_structure.png
+.. figure:: ../../resources/dir_structure.png
     :align: center
 
 In order to expand a section of the documentation with another page, you must link your new

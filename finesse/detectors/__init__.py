@@ -19,7 +19,7 @@ sub-module of the Finesse package.
 
 from .general import Detector
 from .amplitude_detector import AmplitudeDetector
-from .photodetector import PowerDetector
+from .powerdetector import PowerDetector
 
 if __doc__:
     def collect_submodules():

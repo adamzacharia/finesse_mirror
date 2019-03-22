@@ -1,5 +1,5 @@
 """
-Computes the laser power in an interferometer output.
+Computes the laser power in an interferometer output or the power from an electrical signal.
 """
 
 from .general import Detector
@@ -9,12 +9,12 @@ import numpy as np
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
 class PowerDetector(Detector):
     """
-    A class representing a photodetector which calculates the laser power
+    A class representing a power detector which calculates the laser power
     and phase at an output.
     """
     def __init__(self, name, node, freqs=[], phases=[]):
         """
-        Constructs a new `PhotoDetector` instance with the specified
+        Constructs a new `PowerDetector` instance with the specified
         properties.
 
         Parameters

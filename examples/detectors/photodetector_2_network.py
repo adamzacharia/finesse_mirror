@@ -2,7 +2,7 @@ import pykat
 import numpy as np
 
 from finesse.components import Laser, Mirror, Modulator
-from finesse.detectors import Photodetector
+from finesse.detectors import PowerDetector
 from finesse.model import Model
 
 kat = pykat.finesse.kat()
@@ -30,7 +30,7 @@ l1 = Laser('l1', P=kat.laser.P.value)
 mod = Modulator("mod", kat.mod.f.value, kat.mod.midx.value, kat.mod.order, "pm")
 m1 = Mirror("m1", R=kat.m1.R.value, T=kat.m1.T.value)
 m2 = Mirror("m2", R=kat.m2.R.value, T=kat.m2.T.value)
-pd = Photodetector("pd", m1.nodes.n1i, [20, 40], [0])
+pd = PowerDetector("pd", m1.nodes.n1i, [20, 40], [0])
 
 ifo.add(l1)
 ifo.add(mod)
