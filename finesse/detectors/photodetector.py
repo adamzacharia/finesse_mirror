@@ -20,7 +20,7 @@ class PowerDetector(Detector):
         Parameters
         ----------
         name : str
-            Name of newly created :class:`.Photodetector` instance.
+            Name of newly created :class:`.PowerDetector` instance.
 
         node : :class:`.Node`
             Node to read output from.

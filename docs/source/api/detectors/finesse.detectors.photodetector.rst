@@ -9,22 +9,22 @@
 Overview
 ========
 .. currentmodule:: finesse.detectors.photodetector
-.. autoclass:: Photodetector
+.. autoclass:: PowerDetector
     :show-inheritance:
 
 Methods
 =======
 
-.. rubric:: Constructing a photo-detector
+.. rubric:: Constructing a power detector
 
 .. autosummary::
     :toctree: generated/
 
-    Photodetector.__init__
+    PowerDetector.__init__
 
 .. rubric:: Obtaining the output
 
 .. autosummary::
     :toctree: generated/
 
-    Photodetector.get_output
+    PowerDetector.get_output
