@@ -10,6 +10,7 @@ dependencies:
   - cython>=0.29
   - networkx
   - h5py
+  - pylint
   - pip:
     - sly
     - sphinx
