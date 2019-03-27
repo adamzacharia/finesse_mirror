@@ -99,44 +99,22 @@ def read(fname):
 #version_format='3.0.dev0+{gitsha}'
 #setup_requires=['setuptools-git-version'],
 
-on_rtd = os.environ.get('READTHEDOCS', None) == 'True'
-if on_rtd:
-    setup(
-        name='finesse',
-        description = ("Finesse is a simulation program for laser interferometers"),
-        license = "GPL",
-        long_description=read('README.md'),
-        long_description_content_type='text/markdown',
-        packages=find_packages(),
-        ext_package='finesse',
-        ext_modules=ext_modules(),
-        cmdclass={'build_ext': build_ext},
-        install_requires=REQUIREMENTS,
-        extras_require=EXTRAS,
-        classifiers=CLASSIFIERS,
-        entry_points={
-            'console_scripts': [
-                'kat3 = finesse.__main__:cli'
-                ],
-            }
-        )
-else:
-    setup(
-        name='finesse',
-        description = ("Finesse is a simulation program for laser interferometers"),
-        license = "GPL",
-        long_description=read('README.md'),
-        long_description_content_type='text/markdown',
-        packages=find_packages(),
-        ext_package='finesse',
-        ext_modules=ext_modules(),
-        cmdclass={'build_ext': build_ext},
-        install_requires=REQUIREMENTS,
-        extras_require=EXTRAS,
-        classifiers=CLASSIFIERS,
-        entry_points={
-            'console_scripts': [
-                'kat3 = finesse.__main__:cli'
-                ],
-            }
-        )
+setup(
+    name='finesse',
+    description = ("Finesse is a simulation program for laser interferometers"),
+    license = "GPL",
+    long_description=read('README.md'),
+    long_description_content_type='text/markdown',
+    packages=find_packages(),
+    ext_package='finesse',
+    ext_modules=ext_modules(),
+    cmdclass={'build_ext': build_ext},
+    install_requires=REQUIREMENTS,
+    extras_require=EXTRAS,
+    classifiers=CLASSIFIERS,
+    entry_points={
+        'console_scripts': [
+            'kat3 = finesse.__main__:cli'
+            ],
+        }
+    )
