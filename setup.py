@@ -109,6 +109,8 @@ setup(
     ext_package='finesse',
     ext_modules=ext_modules(),
     cmdclass={'build_ext': build_ext},
+    package_data={'finesse': ['plotting/style/*.mplstyle']},
+    include_package_data=True,
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
