@@ -1,9 +1,4 @@
-import numpy as np
-import pykat
-from pykat import finesse
-import pykat.ifo.aligo as aligo
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror, Modulator
-from finesse.gaussian import BeamParam
 from finesse.model import Model
 
 def define_components():
