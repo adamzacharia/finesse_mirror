@@ -17,7 +17,6 @@ The sections below detail the available classes and functions exposed by this mo
 import logging
 import locale
 from datetime import datetime
-import pkg_resources
 
 # TODO: decide what is to be exposed by "import finesse"
 # - below seem fine so far but will want to add more
@@ -50,8 +49,12 @@ locale.setlocale(locale.LC_ALL, "")
 
 # Set version.
 try:
-    __version__ = pkg_resources.get_distribution("finesse").version
-except Exception as e:
+    from .version import version, git_revision
+    if git_revision == "Unknown":
+        __version__ = version
+    else:
+        __version__ = "r" + git_revision
+except Exception:
     # Fallback to default.
     __version__ = '?.?.?'
 

@@ -146,6 +146,7 @@ def cli(ctx, file, start, stop, steps, ignored_blocks, plot, save_figure, kat2_c
     except KatParserError as error:
         click.echo(f"There was an error parsing '{file.name}': {error}",
                    err=True)
+        return
 
     try:
         # Build model.

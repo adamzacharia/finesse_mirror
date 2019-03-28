@@ -10,7 +10,6 @@ import numpy as np
 from abc import ABC
 from copy import copy
 from collections import OrderedDict
-from scipy.special import jn
 from finesse import ModelElement
 from finesse.components.node import NodeType, NodeDirection, OpticalNode, MechanicalNode, Port
 from finesse.CMatrix import SubMatrixView

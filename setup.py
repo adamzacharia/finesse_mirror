@@ -3,8 +3,9 @@
 from Cython.Build import build_ext
 import pkg_resources
 from setuptools import setup, Extension, find_packages
-import os, sys
-from datetime import date
+import os
+import sys
+
 
 def is_installed(requirement):
     try:
@@ -85,7 +86,7 @@ EXTRAS = {
             'numpydoc']
 }
 
-CLASSIFIERS =[
+CLASSIFIERS = [
         "Development Status :: 3 - Alpha",
         "Topic :: Scientific/Engineering :: Physics",
         "Intended Audience :: Science/Research",
@@ -99,10 +100,43 @@ def read(fname):
 #version_format='3.0.dev0+{gitsha}'
 #setup_requires=['setuptools-git-version'],
 
+
+MAJOR = 0
+MINOR = 0
+MICRO = 0
+VERSION = f"{MAJOR}.{MINOR}.{MICRO}"
+
+
+# Return the git revision
+def git_version():
+    import subprocess
+    try:
+        rev = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'])
+        rev = rev.decode('ascii').strip()
+        count = subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'])
+        count = count.decode('ascii').strip()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        rev = "Unknown"
+    return f"{count}.{rev}"
+
+
+# Write version info
+def write_version_py(filename='finesse/version.py'):
+    f = open(filename, 'w')
+    try:
+        f.write(f"# THIS FILE IS GENERATED FROM FINESSE SETUP.PY\n"
+                f"version = '{VERSION}'\n"
+                f"git_revision = '{git_version()}'\n")
+    finally:
+        f.close()
+
+
+write_version_py()
+
 setup(
     name='finesse',
-    description = ("Finesse is a simulation program for laser interferometers"),
-    license = "GPL",
+    description=("Finesse is a simulation program for laser interferometers"),
+    license="GPL",
     long_description=read('README.md'),
     long_description_content_type='text/markdown',
     packages=find_packages(),

@@ -3,7 +3,6 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
-from scipy.special import j0, jn
 from .general import CouplingType, InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
 
 
@@ -144,6 +143,7 @@ class Modulator(Connector, FrequencyGenerator):
                     self.__coupling_orders[f2, f1] = -order
 
     def _fill_matrix(self, sim, carrier=None):
+        from scipy.special import jn
         # TODO: Test phases
         n1n2 = "n1.i->n2.o"
         n2n1 = "n2.i->n1.o"

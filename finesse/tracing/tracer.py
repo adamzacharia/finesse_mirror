@@ -7,7 +7,6 @@ import enum
 from collections import OrderedDict
 from functools import reduce
 
-import networkx as nx
 import numpy as np
 
 from ..components import Beamsplitter, Space
@@ -188,6 +187,7 @@ class Tracer(object):
             try: via_node = kwargs["via_node"]
             except KeyError: via_node = None
 
+            import networkx as nx
             try: path = self.__model.path(from_node, to_node, via_node=via_node).data
             except (NodeException, nx.exception.NetworkXNoPath): raise
 

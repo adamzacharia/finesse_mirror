@@ -1,6 +1,5 @@
 import numpy as np
 import signal
-import scipy.signal
 
 from .general import CouplingType, Connector, NodeDirection, NodeType
 
@@ -23,6 +22,7 @@ class FilterZPK(Connector):
         self._register_node_coupling(self.p2.i, self.p1.o)
 
     def eval(self, f):
+        import scipy
         return scipy.signal.freqs_zpk(*self.zpk, 2*np.pi*f)[1]
 
     def _on_build(self, sim):

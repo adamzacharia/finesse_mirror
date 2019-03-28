@@ -4,7 +4,6 @@ performing specific executions of a :class:`.Model`.
 """
 
 import weakref
-import networkx as nx
 import numpy as np
 import re
 from collections import OrderedDict
@@ -139,6 +138,8 @@ class Simulation(object):
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self, model, name, is_audio=False):
+        import networkx as nx
+        self.__nx = nx
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
@@ -318,7 +319,7 @@ class Simulation(object):
 
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
-            self.__nodes = nx.get_node_attributes(self.model.network, 'optical').keys()
+            self.__nodes = self.__nx.get_node_attributes(self.model.network, 'optical').keys()
         else:
             # For audio matrix we solve all types
             self.__nodes = self.model.network.nodes
@@ -380,7 +381,7 @@ class Simulation(object):
         # Store all the edge owners we'll need to loop over and call fill on
         self.__edge_owners = []
         # use set for unique edges
-        for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
+        for el in set(self.__nx.get_edge_attributes(self.model.network, "owner").values()):
             self.__edge_owners.append(el())
 
         # Store all the elements that might fill the RHS
@@ -478,7 +479,7 @@ class Simulation(object):
         self.__M.print_matrix()
 
     def solve(self):
-        if not nx.is_frozen(self.model.network):
+        if not self.__nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
         # As we put -1 on diagonals we actually solve the negative
@@ -526,7 +527,7 @@ class Simulation(object):
         out : :class:`numpy.ndarray`
             The solved RHS vector.
         """
-        if not nx.is_frozen(self.model.network):
+        if not self.__nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
         if self.model.xaxis is None:

@@ -4,7 +4,6 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
-import networkx as nx
 import numpy as np
 import warnings
 import weakref
@@ -129,6 +128,8 @@ class Model(object):
     """
     def __init__(self):
         """Constructs a new, empty `Model` instance."""
+        import networkx as nx
+        self.__nx = nx
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
@@ -325,7 +326,7 @@ class Model(object):
         bool
             `True` if the model has been built, `False` otherwise.
         """
-        return nx.is_frozen(self.network)
+        return self.__nx.is_frozen(self.network)
 
     @property
     def fsig(self):
@@ -588,7 +589,7 @@ class Model(object):
         self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
 
     def __update_optical_network(self):
-        self.__optical_network = nx.DiGraph(
+        self.__optical_network = self.__nx.DiGraph(
             [e for e in self.network.edges
              if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
         )
@@ -649,7 +650,7 @@ class Model(object):
         for cav in other.cavities:
             self.add(cav)
 
-        self.__network = nx.compose(self.__network, other.network)
+        self.__network = self.__nx.compose(self.__network, other.network)
 
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
@@ -951,8 +952,8 @@ class Model(object):
         Fruchterman-Reingold force-directed algorithm."""
         import matplotlib.pyplot as plt
 
-        pos = nx.spring_layout(self.network, weight="length")
-        nx.draw(self.network, pos)
+        pos = self.__nx.spring_layout(self.network, weight="length")
+        self.__nx.draw(self.network, pos)
         plt.show()
 
 
@@ -988,7 +989,7 @@ class Model(object):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        nx.freeze(self.network)
+        self.__nx.freeze(self.network)
 
         # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
         self.update_frequencies()
@@ -1040,8 +1041,8 @@ class Model(object):
         except NodeException: raise
 
         if via_node is None:
-            try: path = nx.shortest_path(self.optical_network, from_node, to_node)
-            except nx.exception.NetworkXNoPath: raise
+            try: path = self.__nx.shortest_path(self.optical_network, from_node, to_node)
+            except self.__nx.exception.NetworkXNoPath: raise
 
             path_between = [
                 (node, node.component) for node in path
@@ -1060,23 +1061,23 @@ class Model(object):
 
         try:
             paths = [
-                nx.shortest_path(
+                self.__nx.shortest_path(
                     self.optical_network, from_node, via_node[0]
                 )
             ]
             # find intermediate paths
             for i, node in enumerate(via_node[:-1]):
                 paths.append(
-                    nx.shortest_path(
+                    self.__nx.shortest_path(
                         self.optical_network, node, via_node[i+1]
                     )
                 )
             paths.append(
-                nx.shortest_path(
+                self.__nx.shortest_path(
                     self.optical_network, via_node[-1], to_node
                 )
             )
-        except nx.exception.NetworkXNoPath: raise
+        except self.__nx.exception.NetworkXNoPath: raise
 
         path_between = [
             (node, node.component) for node in paths[0]
@@ -1120,7 +1121,7 @@ class Model(object):
 
         nodes_between_set = {
             node
-            for path in nx.all_simple_paths(
+            for path in self.__nx.all_simple_paths(
                 self.__network, source=from_node, target=to_node
             )
             for node in path

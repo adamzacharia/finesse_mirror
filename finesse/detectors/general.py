@@ -5,7 +5,6 @@ Top-level objects which specific detectors should inherit from.
 import numpy as np
 
 from abc import ABC, abstractmethod
-from scipy.special import jn
 from finesse import ModelElement
 
 
