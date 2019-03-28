@@ -3,123 +3,228 @@ Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
 """
 
+import logging
 import weakref
 import numpy as np
 import re
 from collections import OrderedDict
 from .CMatrix import KLUMatrix, SubMatrixView
-from .components import FrequencyGenerator, Space, Wire
+from .components import FrequencyGenerator
 from .components.node import NodeType
-from .freeze import canFreeze, Freezable
+from .freeze import canFreeze
 from .model import Frequency
 from .utilities import check_name
 
+LOGGER = logging.getLogger(__name__)
+
+
 class Output:
     """
-    This in an object that holds outputs from running a simulation. It is essenitally
-    a wrapped up Numpy structured array whose named elements are the names of outputs
-    in a model.
-    
+    This in an object that holds outputs from running a simulation. It is
+    essentially a wrapped up Numpy structured array whose named elements are
+    the names of outputs in a model.
+
     Detectors are stored in the array by their name. So you can use:
-        
+
         output['detector_name']
-    
+
     or, if the key has an attribute called `name` (as all Finesse.detectors do)
     it will use that, so using:
-    
+
         output[ifo.detector]
-    
+
     will return the same values.
-    
-    The underlying storage format is a Numpy structured array. You can select runs by:
-    
+
+    The underlying storage format is a Numpy structured array. You can select
+    runs by:
+
         output[ifo.detector][a:b:c]
-    
+
     where `a:b:c` is your slice. Or you can select multiple outputs with:
-    
+
         output[['det1', 'det2']][a:b:c]
-    
+
     Parameters
     ==========
     sim : Simulation
         Simulation object to get outputs from
-    
+
     shape : np.array shape
-        The shape of the underlying data array. use a single integer for 1D outputs,
-        N-dimensional outputs can be specified by using tuples, i.e. (10,5,100) for a
-        3D array with the requested sizes.
+        The shape of the underlying data array. use a single integer for 1D
+        outputs, N-dimensional outputs can be specified by using tuples, i.e.
+        (10,5,100) for a 3D array with the requested sizes.
     """
-    
+
     def __init__(self, sim, shape):
-        self.__outputs = {}
         self.__num = -1
         self.__sim = sim
-        self.__units  = []
+        self.__units = []
         dtypes = []
-        
+
         for det in self.__sim.model.detectors:
             dtypes.append((det.name, det.dtype))
-            
-        self.__dtype =  np.dtype(dtypes)
+
+        self.__dtype = np.dtype(dtypes)
         self.__outputs = np.empty(shape, dtype=self.__dtype)
-        self.__x = []
-    
+        self.x = np.empty(shape, dtype=np.float64)
+        self.__y = sim.model.yaxis
+
     def __getattr__(self, key):
         return self[key]
-    
+
     @property
     def entries(self):
         """
         The number of outputs that have been stored in here so far
         """
         return self.__num + 1
-    
+
     @property
     def shape(self):
         return self.__outputs.shape
-    
+
     def outputs(self):
         """
         Returns all the outputs that have been stored.
         """
-        return out._Output__outputs.dtype.names
-    
+        return self.__outputs.dtype.names
+
     def expand(self, shape):
         """
-        Expands the output buffer by `size` elements. This will be slow if you call
-        repeatedly to increase by just a few elements as the whole array is copied
-        into a new block of memory.
-        
+        Expands the output buffer by `shape` elements. This will be slow if you
+        call repeatedly to increase by just a few elements as the whole array
+        is copied into a new block of memory.
+
         Parameters
         ==========
-        shape 
+        shape
             Shape of new array to make
-        """ 
-        self.__outputs = np.append(self.__outputs, p.empty(size, dtype=self.__dtype))
-        
+        """
+        self.__outputs = np.append(self.__outputs, np.empty(shape, dtype=self.__dtype))
+
     def __getitem__(self, key):
         if hasattr(key, 'name'):
             return self.__outputs[key.name]
         else:
             return self.__outputs[key]
-        
+
     def update(self, index):
         """
-        Calling this will add an entry to the outputs stored. Calling it multiple times
-        without re-running the simulation will result in duplicate entries.
-        
+        Calling this will add an entry to the outputs stored. Calling it
+        multiple times without re-running the simulation will result in
+        duplicate entries.
+
         Parameters
         ==========
         index
-           Index to calculate outputs for, use tuples of N-size for N-dimensional outputs
-            
-        """ 
+           Index to calculate outputs for, use tuples of N-size for
+           N-dimensional outputs
+
+        """
         self.__num += 1
-        
+
         for det in self.__sim.model.detectors:
             self.__outputs[det.name][index] = det.get_output(self.__sim)
-            
-            
+
+    def plot(self, detectors=None, yscale=None, yaxis=None):
+        """
+        Plot the results from all outputs on a graph.
+
+        Parameters
+        ==========
+        detectors : list of str or list of :class:`.Detector`, optional
+            List of detectors to plot output from, defaults to all detectors.
+
+        yscale : str, optional
+            yaxis scale, either 'lin' or 'log'. Defaults to value of `yaxis`
+            command, or 'lin'.
+
+        yaxis : str, optional
+            yaxes to plot. One of [abs, deg, re, im, db], or any two separated
+            by ':'.
+            Defaults to value of `yaxis` command, or 'abs'.
+        """
+        import matplotlib.pyplot as plt
+
+        if detectors is None:
+            detectors = self.outputs()
+        if yscale is None:
+            if self.__y is None:
+                yscale = "lin"
+            else:
+                yscale = self.__y["scale"]
+        if yaxis is None:
+            if self.__y is None:
+                yaxis = "abs"
+            else:
+                yaxis = self.__y["axes"]
+
+        if yscale == "log":
+            def plot_cmd(ax, *args, **kwargs): ax.semilogy(*args, **kwargs)
+        elif yscale == "lin":
+            def plot_cmd(ax, *args, **kwargs): ax.plot(*args, **kwargs)
+        else:
+            LOGGER.error(f"Unknown yaxis scale {yscale}")
+            return
+
+        fig = plt.figure()
+
+        def get_func(s):
+            if s == "abs":
+                func = np.abs
+                label = "Absolute [au]"
+            elif s == "deg":
+                def func(x): return np.angle(x, deg=True)
+                label = "Phase [deg]"
+            elif s == "db":
+                def func(x): return 10 * np.log10(np.abs(x))
+                label = "Absolute [db]"
+            elif s == "re":
+                func = np.real
+                label = "Real part [au]"
+            elif s == "im":
+                func = np.imag
+                label = "Imaginary part [au]"
+            else:
+                LOGGER.error(f"Unknown yaxis type '{s}'")
+                def func(x): return x
+            return func, label
+
+        if ":" in yaxis:
+            ax1 = fig.add_subplot(2, 1, 1)
+            ax2 = fig.add_subplot(2, 1, 2, sharex=ax1)
+
+            axes = yaxis.split(":")
+            func1, label1 = get_func(axes[0])
+            func2, label2 = get_func(axes[1])
+
+            ax1.set_ylabel(label1)
+            ax2.set_ylabel(label2)
+
+            def plot(det, *args, **kwargs):
+                plot_cmd(ax1, self.x, func1(det), *args, **kwargs)
+                plot_cmd(ax2, self.x, func2(det), *args, **kwargs)
+
+            def legend():
+                ax1.legend()
+                ax2.legend()
+        else:
+            ax1 = fig.add_subplot(1, 1, 1)
+            func, label = get_func(yaxis)
+            ax1.set_ylabel(label)
+
+            def plot(det, *args, **kwargs):
+                plot_cmd(ax1, self.x, func(det), *args, **kwargs)
+
+            def legend():
+                ax1.legend()
+
+        for out in detectors:
+            plot(self[out], label=out)
+        legend()
+        plt.show()
+
+
 @canFreeze
 class Simulation(object):
     """
@@ -484,7 +589,7 @@ class Simulation(object):
 
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
-        self.out = self.M().solve()
+        self.out = -1 * self.M().solve()
 
     def __get_component(self, name):
         """Get a component in the simulation by name.
@@ -503,6 +608,17 @@ class Simulation(object):
             if c.name == name:
                 return c
         raise ValueError(f"Component {name} not found in simulation.")
+
+    def __update_puts(self):
+        """Recalculate all `put` commands."""
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            value = int(put[2])
+            setattr(comp, put[1], value)
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
@@ -532,39 +648,18 @@ class Simulation(object):
 
         if self.model.xaxis is None:
             xaxis = None
-            self.x = np.zeros(1)
+            out = Output(self, 1)
         else:
             xaxis = self.model.xaxis
+            start = xaxis["min"]
+            stop = xaxis["max"]
+            steps = xaxis["steps"]
+            out = Output(self, steps + 1)
             if xaxis["scale"] == "lin":
-                start = xaxis["min"]
-                stop = xaxis["max"]
-                steps = xaxis["steps"]
-                self.x = np.linspace(start, stop, steps + 1)
+                out.x[:] = np.linspace(start, stop, steps + 1)
             elif xaxis["scale"] == "log":
-                start = np.log10(xaxis["min"])
-                stop = np.log10(xaxis["max"])
-                steps = xaxis["steps"]
-                self.x = np.logspace(start, stop, steps + 1)
+                out.x[:] = np.logspace(np.log10(start), np.log10(stop), steps + 1)
             xaxis["component"] = [(self.__get_component(xaxis["component"]), 1)]
-
-        for put in self.model.puts:
-            comp = put[0]
-            if isinstance(comp, str):
-                comp = self.__get_component(comp)
-            # TODO: correct value handling, need to be able to get references
-            # to component attributes, variables etc.
-            if put[2] == "$x1":
-                xaxis["component"].append((comp, 1))
-            elif put[2] == "$mx1":
-                xaxis["component"].append((comp, -1))
-            else:
-                value = int(put[2])
-                setattr(comp, put[1], value)
-
-        self.detector_out = {}
-        for detector in self.__detectors:
-            self.detector_out[detector.name] = np.zeros(len(self.x),
-                                                        dtype=np.complex128)
 
         if fill_matrix:
             self.fill(fill_all=True, carrier=carriers)
@@ -577,7 +672,7 @@ class Simulation(object):
             for comp, sign in xaxis["component"]:
                 self._to_update.append(comp)
 
-        for i, point in enumerate(self.x):
+        for i, point in enumerate(out.x):
             if xaxis is not None:
                 for comp, sign in xaxis["component"]:
                     setattr(comp, xaxis["parameter"], sign * point)
@@ -591,16 +686,15 @@ class Simulation(object):
 
             self.M().refactor()
 
-            # -1 here because we compute the negative of the interferometer matrix.
-            # Why? Because the -1 sign only gets applied once along the diagonal rather
-            # than for every non-diagonal element. Which means equations are written
-            # as they are in math.
+            # -1 here because we compute the negative of the interferometer
+            # matrix. Why? Because the -1 sign only gets applied once along the
+            # diagonal rather than for every non-diagonal element. Which means
+            # equations are written as they are in math.
             self.out = -1*self.M().solve()
 
-            for detector in self.__detectors:
-                self.detector_out[detector.name][i] = detector.get_output(self)
+            out.update(i)
 
-        return self.out
+        return out
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

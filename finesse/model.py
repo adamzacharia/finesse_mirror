@@ -139,6 +139,7 @@ class Model(object):
         self.__detectors = OrderedDict()
         self.__puts = []
         self.__xaxis = None
+        self.__yaxis = None
         self.__frequencies = OrderedDict()
         self.__homs = []
         self.__spaces = Freezable()
@@ -372,6 +373,25 @@ class Model(object):
     @xaxis.setter
     def xaxis(self, value):
         self.__xaxis = value
+
+    @property
+    def yaxis(self):
+        """Dictionary of yaxis attributes for the simulation to plot data
+        points for. Has the format:
+
+        {
+            scale: str,
+            axis: str
+        }
+
+        :getter: Returns a copy of the dictionary (read-only).
+        :setter: Sets the dictionary.
+        """
+        return copy(self.__yaxis)
+
+    @yaxis.setter
+    def yaxis(self, value):
+        self.__yaxis = value
 
     def remove(self, obj):
         """Removes an object from the model.

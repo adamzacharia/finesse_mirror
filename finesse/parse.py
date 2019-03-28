@@ -139,10 +139,9 @@ class KatParser():
                     model.add(constructor(*args))
                     for n in ns:
                         if n in nodes and n != "dump":
-                            # TODO:phil: switch to logging module once done
-                            print(f"Error in block '{block}': {args[0]}: "
-                                  f"Node '{n}' already assigned to"
-                                  f"'{nodes[n][0]}'.")
+                            LOGGER.error(f"In block '{block}': {args[0]}: "
+                                         f"Node '{n}' already assigned to"
+                                         f"'{nodes[n][0]}'.")
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
 
@@ -156,8 +155,7 @@ class KatParser():
                     comp1 = nodes[space["node1"]]
                     comp2 = nodes[space["node2"]]
                 except KeyError:
-                    # TODO:phil: switch to logging module once done
-                    print(f"Warning: ignoring unconnected space {space['name']}")
+                    LOGGER.warn(f"Ignoring unconnected space {space['name']}")
                     continue
                 node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
                 node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
@@ -247,6 +245,13 @@ class KatParser():
                     raise ValueError("Cannot have more than one xaxis command.")
                 xaxis["steps"] = int(xaxis["steps"])
                 model.xaxis = xaxis
+
+        # Yaxis
+        for block, d in blocks.items():
+            for yaxis in d["yaxis"]:
+                if model.yaxis is not None:
+                    raise ValueError("Cannot have more than one yaxis command.")
+                model.yaxis = yaxis
         return model
 
 
@@ -396,7 +401,7 @@ class _KatComponentLEX(Lexer):
 
     tokens = {"NUMBER", "STRING", "FUNCTIONSTRING"}
     # Top level tokens.
-    STRING = r"[a-zA-Z_][a-zA-Z0-9_]*\*?"
+    STRING = r"[a-zA-Z_][a-zA-Z0-9_:]*\*?"
     STRING["inf"] = "NUMBER"
     FUNCTIONSTRING = r"=[^=\n]+"
 
@@ -500,8 +505,10 @@ class _KatYACC(Parser):
 
     @_("FTBLOCK_START STRING")
     def instruction(self, p):
-        # TODO:phil: throw warnings if we're either already in an FTblock
-        # or if we've already parsed an ftblock with the same name
+        if self.block is not None:
+            LOGGER.warn(f"Already in FTblock {self.block}")
+        if p.STRING in self.blocks:
+            LOGGER.warn(f"Duplicate FTblock {p.STRING}")
         self.block = p.STRING
         self.blocks[self.block] = self._default_components()
 
@@ -729,17 +736,18 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["xaxis"].append(dict(zip(params, values)))
 
+    # TODO: placing the optstr before the STRING like in Finesse 2 causes a
+    # shift/reduce conflict - can we solve this?
     @_("YAXIS STRING optstr")
     def instruction(self, p):
         params = ["scale", "axes"]
         values = [p[i] for i in range(1, len(p))]
 
-        if len(values) < 2:
+        if values[1] is None:
             values.insert(0, "lin")
 
         block = self.block
         self.blocks[block]["yaxis"].append(dict(zip(params, values)))
-
 
     def error(self, p):
         raise KatParserError(f"{p.value}",
