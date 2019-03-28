@@ -5,7 +5,8 @@ and/or probe outputs.
 """
 
 from .style import list_styles, use, context
-
+import logging
+LOGGER = logging.getLogger(__name__)
 
 def _in_ipython():
     """Checks whether the current script is running under IPython.
@@ -45,11 +46,14 @@ def init(mode="display", dpi=None, fmts=['svg']):
         try:
             from IPython.display import set_matplotlib_formats
             ipy = get_ipython()
+            set_matplotlib_formats(*fmts)
             try:
                 ipy.magic("matplotlib inline")
             except:
-                ipy.magic("matplotlib qt")
-            set_matplotlib_formats(*fmts)
+                try:
+                    ipy.magic("matplotlib qt")
+                except:
+                    LOGGER.warn('Could not set matplotlib backend. Tried inline and Qt.')
         except NameError:
             pass
 
