@@ -15,4 +15,8 @@ By returning a specific code for a specific type of error, it is possible to cla
 Code executed successfully, but did not pass the basic physics checks. Powers should be positive and real etc.
 
 #### 20 Series Codes
-The code executed successfully, but returned the wrong output.
+The code executed successfully, but returned the wrong output. 20 is reserved for the _main test_, 21-22 are for other physics tests.
+
+#### Output of the Relative Differance
+This can be outputted to BEST using ...
+
