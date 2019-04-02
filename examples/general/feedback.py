@@ -1,23 +1,21 @@
 """
-Toy example of a feedback loop to reduce intensity transfer function of a laser.
-
-Here we just have a laser incident on a photodiode. The photodiode output has some
-filter applied to it then it is fed back into the amplitude modulation input of the
+Toy example of a feedback loop to reduce intensity transfer function of a
 laser.
 
-The gain and phase of the feedback is then varied to see which combinations increase
-or decrease the intensity coupling.
+Here we just have a laser incident on a photodiode. The photodiode output has
+some filter applied to it then it is fed back into the amplitude modulation
+input of the laser.
 
-A plot of the closed loop RIN to photodiode output is plotted against feedback gain,
-with varying phase.
+The phase of the feedback is then varied to see which values increase or
+decrease the intensity coupling.
 
-You should see an unstable system when the gain > 1 and the phase is incorrect, as
-positive feedback is applied.
+A plot of the closed loop RIN to photodiode output is plotted against feedback
+gain, with varying phase.
 """
 
 import finesse
 from finesse import Model
-from finesse.components import Laser, Mirror, Photodiode, FilterZPK, SignalGenerator
+from finesse.components import Laser, Photodiode, FilterZPK, SignalGenerator
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal as signal
@@ -28,11 +26,12 @@ ifo = Model()
 ifo.fsig = 10
 ifo.homs.append('00')
 
-l1 = Laser('l1',  P=1)
+l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
 
 # Some filter to scale the feedback
-F  = FilterZPK('F', signal.butter(2, 2*np.pi*10, 'lp', output='zpk', analog=True))
+F = FilterZPK(
+    'F', signal.butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 
 # Signal generator we'll use to drive the laser amplitude modulation
 sg = SignalGenerator('sg', 1, 0)
@@ -46,11 +45,11 @@ carrier, signal = ifo.build()
 
 G = np.logspace(-1, 3, 1000)
 
-fig1 = plt.figure(figsize=(10,8))
+fig1 = plt.figure(figsize=(10, 8))
 ax1 = plt.subplot(211)
 ax2 = plt.subplot(212)
 
-_k = F.zpk[2] # store initial gain
+_k = F.zpk[2]  # store initial gain
 
 with carrier, signal:
     # Solve the carrier fields
@@ -61,9 +60,9 @@ with carrier, signal:
 
         for i in G:
             # Scale the filter gain
-            F.zpk[2] = _k * i * np.exp(1j*np.rad2deg(p))
+            F.zpk[2] = _k * i * np.exp(1j * np.rad2deg(p))
             signal.run(carrier)
-            E = signal.out[signal.field(ifo.pd.n2.o)] # Get photodiode output
+            E = signal.out[signal.field(ifo.pd.n2.o)]  # Get photodiode output
             res.append(E)
 
         ax1.loglog(G, np.abs(res), label='%i deg' % p)

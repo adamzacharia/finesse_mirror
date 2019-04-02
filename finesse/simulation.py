@@ -72,6 +72,9 @@ class Output:
     def __getattr__(self, key):
         return self[key]
 
+    def __str__(self):
+        return str(self.__outputs)
+
     @property
     def entries(self):
         """
