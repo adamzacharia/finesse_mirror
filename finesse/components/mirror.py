@@ -177,7 +177,7 @@ class Mirror(Surface):
         self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             # Optical to optical connections
             np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
             np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
@@ -230,7 +230,7 @@ class Mirror(Surface):
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
         # mass, knm matrix etc.
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             ph = 90 + freq.order * phase
             # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
             factor = amp * 1 * 0.5

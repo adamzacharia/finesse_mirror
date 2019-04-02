@@ -12,7 +12,7 @@ from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
 from .components.node import NodeType
 from .freeze import canFreeze
-from .model import Frequency
+from .frequency import Frequency
 from .utilities import check_name
 
 LOGGER = logging.getLogger(__name__)
@@ -439,16 +439,13 @@ class Simulation(object):
         if not self.is_audio:
             self.__frequencies = self.model.frequencies
         else:
-            self.__frequencies = OrderedDict()
+            self.__frequencies = []
 
-            N = 0
-
-            for freq in self.model.frequencies.values():
-                upper = Frequency(freq.name+"_u", f=+self.__model.fsig, audio=True, order=+1, index=N,   carrier=freq)
-                lower = Frequency(freq.name+"_l", f=-self.__model.fsig, audio=True, order=-1, index=N+1, carrier=freq)
-                self.__frequencies[upper.name] = upper
-                self.__frequencies[lower.name] = lower
-                N += 2
+            for freq in self.model.frequencies:
+                upper = Frequency(freq.name+"_u", audio=True, order=+1, carrier=freq)
+                lower = Frequency(freq.name+"_l", audio=True, order=-1, carrier=freq)
+                self.__frequencies.append(upper)
+                self.__frequencies.append(lower)
 
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
@@ -517,8 +514,8 @@ class Simulation(object):
                         
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
-                for i, ifreq in enumerate(self.frequencies.values()):
-                    for j, ofreq in enumerate(self.frequencies.values()):
+                for i, ifreq in enumerate(self.frequencies):
+                    for j, ofreq in enumerate(self.frequencies):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(name, ifreq, ofreq):

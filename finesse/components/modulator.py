@@ -3,7 +3,9 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
-from .general import CouplingType, InteractionType, Connector, FrequencyGenerator, NodeDirection, NodeType
+from .general import CouplingType, InteractionType, Connector, FrequencyGenerator
+from .node import NodeType, NodeDirection
+from ..frequency import SourceFrequency, Frequency
 
 
 class Modulator(Connector, FrequencyGenerator):
@@ -20,8 +22,9 @@ class Modulator(Connector, FrequencyGenerator):
         name : str
             Name of newly created `Modulator` instance.
 
-        f : float
-            Frequency of modulation (in Hz).
+        f : float or :class:`SourceFrequency`, optional
+            Frequency of the modulation (in Hz) or
+            :class:`SourceFrequency` object.
 
         midx : float
             Modulation index, >= 0.
@@ -43,8 +46,10 @@ class Modulator(Connector, FrequencyGenerator):
 
         if mod_type == "am" and order > 1:
             raise ValueError("Amplitude modulation can only have order 1")
-            
-        self.f = f
+
+        if not isinstance(f, SourceFrequency):
+            f = SourceFrequency(self.name + "_modulation", f)
+        self.__f = f
         self.midx = midx
         self.order = order
         self.mod_type = mod_type
@@ -79,22 +84,23 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _on_add(self, model):
         for order in range(1, self.order + 1):
-            self._register_frequency(self.name + str(order), self.f * order, order)
+            self._register_frequency(Frequency.modulation(self.__f, order))
+            self._register_frequency(Frequency.modulation(self.__f, -order))
 
     @property
     def f(self):
-        """Frequency of modulation (in Hz).
+        """:class:`.SourceFrequency` representing modulation.
 
         Returns
         -------
-        float
-            The modulation frequency.   
+        :class:`.SourceFrequency`
+            The modulation frequency.
         """
         return self.__f
 
     @f.setter
     def f(self, value):
-        self.__f = float(value)
+        self.__f = value
 
     @property
     def order(self):
@@ -130,11 +136,11 @@ class Modulator(Connector, FrequencyGenerator):
     def _on_build(self, sim):
         self.__I = np.eye(len(self._model.homs), dtype=np.complex128)
         self.__coupling_orders = {}
-        for f1 in sim.frequencies.values():
+        for f1 in sim.frequencies:
             self.__coupling_orders[f1, f1] = 0
             for f2 in self._frequencies():
                 df = f2.f - f1.f
-                order = df / self.f
+                order = df / self.f.f
                 if not order.is_integer():
                     continue
                 order = round(order)

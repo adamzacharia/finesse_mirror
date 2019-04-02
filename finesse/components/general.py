@@ -4,18 +4,16 @@ should inherit from.
 """
 
 import enum
-import weakref
 import numpy as np
 
 from abc import ABC
 from copy import copy
 from collections import OrderedDict
 from finesse import ModelElement
-from finesse.components.node import NodeType, NodeDirection, OpticalNode, MechanicalNode, Port
-from finesse.CMatrix import SubMatrixView
+from .node import NodeType, NodeDirection, Port
 from finesse.exceptions import NodeException
-from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
+from finesse.frequency import Frequency
 
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
@@ -79,16 +77,16 @@ class FrequencyGenerator(object):
     def __init__(self):
         """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
-        self.__frequencies = OrderedDict()
-        self.__requested_frequencies = OrderedDict()
+        self.__frequencies = []
+        self.__requested_frequencies = []
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
 
-        For example, a modulator would modulator frequencies when a field passes
-        through it. Or a suspended mirror would couple the upper and
+        For example, a modulator would modulator frequencies when a field
+        passes through it. Or a suspended mirror would couple the upper and
         lower sidebands on reflection due to radiation pressure effects.
 
         Parameters
@@ -107,7 +105,7 @@ class FrequencyGenerator(object):
         """
         return False
 
-    def _register_frequency(self, name, value, order=0):
+    def _register_frequency(self, freq):
         """ Register a frequency with the model when added.
 
         This registers the elements intent to either be a source
@@ -115,23 +113,14 @@ class FrequencyGenerator(object):
 
         Parameters
         ----------
-        name : str
-            Name of frequency
-        value : float
-            Frequency value [Hz]
-        order: int
-            0 if this is a source frequency, >0 if it is a
-            modulation.
+        freq : :class:`.Frequency`
+            Frequency object to register
 
         Returns
         -------
         None
         """
-        if order > 0:
-            self.__requested_frequencies[f"{name}_psb{order}"] = (value, order)
-            self.__requested_frequencies[f"{name}_msb{order}"] = (-value, -order)
-        else:
-            self.__requested_frequencies[name] = (value, order)
+        self.__requested_frequencies.append(freq)
 
     def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
@@ -144,7 +133,7 @@ class FrequencyGenerator(object):
         """
         return copy(self.__requested_frequencies)
 
-    def _on_response(self, name, granted, freqWeakRef):
+    def _on_response(self, freqWeakRef):
         """
         Callback function that model calls to say whether requested
         frequency was granted or not. If so a weak reference to the
@@ -152,10 +141,6 @@ class FrequencyGenerator(object):
 
         Parameters
         ----------
-        name: str
-            Name of the frequency that the element requested
-        granted : bool
-            False if frequency request denied by the model
         freqWeakRef: Weakref.ref
             Weak reference to the assigned Frequency object
 
@@ -165,10 +150,10 @@ class FrequencyGenerator(object):
             If passed a name to a frequency this element did not
             ask for originally.
         """
-        if name in self.__requested_frequencies:
-            self.__frequencies[name] = freqWeakRef
-        else:
-            raise Exception("{} never requested a frequency called {}".format(self, name))
+        #if freqWeakRef() in self.__requested_frequencies:
+        self.__frequencies.append(freqWeakRef)
+        #else:
+        #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
 
     def _frequencies(self):
         """Return a list of all frequencies granted to the element.
@@ -177,7 +162,7 @@ class FrequencyGenerator(object):
         -------
         list(Frequency)
         """
-        return [x() for x in self.__frequencies.values()]
+        return [x() for x in self.__frequencies]
 
     def getf(self, name):
         """Get the Frequency object that has been requested.
@@ -196,7 +181,9 @@ class FrequencyGenerator(object):
         NotFound
             If name does not match any requested frequencies here
         """
-        return self.__frequencies[name]()
+        for f in self.__frequencies:
+            if f().name == name:
+                return f()
 
 
 class Connector(ModelElement):

@@ -89,6 +89,6 @@ class PZT(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
-            for freq in sim.frequencies.values():
+            for freq in sim.frequencies:
                 sim[(self, 'pzt.i->mech.o', freq, None)][:] = self.__I
               

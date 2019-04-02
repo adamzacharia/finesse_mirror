@@ -69,7 +69,7 @@ class AmplitudeDetector(Detector):
         """
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             # TODO: There should really be a better way of getting a frequency
             # via value than this
             if sim.is_audio:
