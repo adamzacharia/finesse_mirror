@@ -145,13 +145,14 @@ class Laser(Connector, FrequencyGenerator):
 
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
-            return # no RHS signal injections here
-            
+            return  # no RHS signal injections here
+
         # Carrier laser injection
-        Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*np.deg2rad(self.phase))
+        Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
+               * np.exp(1j*np.deg2rad(self.phase)))
 
         for i, hom in enumerate(sim.homs):
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
-    
+
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

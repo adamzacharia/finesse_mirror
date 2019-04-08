@@ -148,6 +148,19 @@ class Modulator(Connector, FrequencyGenerator):
                     self.__coupling_orders[f1, f2] = order
                     self.__coupling_orders[f2, f1] = -order
 
+    def _update_source_frequency(self, sim, freq):
+        for f2 in self._frequencies():
+            if (freq, f2) not in self.__coupling_orders:
+                continue
+            df = f2.f - freq.f
+            order = df / self.f.f
+            if not order.is_integer():
+                continue
+            order = round(order)
+            if abs(order) <= self.order:
+                self.__coupling_orders[freq, f2] = order
+                self.__coupling_orders[f2, freq] = -order
+
     def _fill_matrix(self, sim, carrier=None):
         from scipy.special import jn
         # TODO: Test phases

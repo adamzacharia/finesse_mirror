@@ -51,7 +51,7 @@ class Model(object):
         self.__puts = []
         self.__xaxis = None
         self.__yaxis = None
-        self.__source_frequencies = []
+        self.__source_frequencies = dict()
         self.__frequencies = []
         self.__homs = []
         self.__spaces = Freezable()
@@ -184,6 +184,16 @@ class Model(object):
         :getter: Returns a list of the model frequencies (read-only).
         """
         return self.__frequencies
+
+    @property
+    def source_frequencies(self):
+        """The source frequencies stored in the model as a
+        :class:`Dictionary` instance, with frequencies as keys, and a list of
+        components that depend on a given frequency as values.
+
+        :getter: Returns a dict of the model source frequencies (read-only).
+        """
+        return self.__source_frequencies
 
     @property
     def spaces(self):
@@ -600,7 +610,11 @@ class Model(object):
         for comp in self.__frequency_generators:
             freqs = comp._registered_frequencies()
             for freq in freqs:
-                self.__source_frequencies.append(freq)
+                for source in freq.sources:
+                    if source in self.__source_frequencies:
+                        self.source_frequencies[source].add(comp)
+                    else:
+                        self.source_frequencies[source] = {comp}
                 if freq.order == 0:
                     freq.index = N
                     N += 1
@@ -616,7 +630,7 @@ class Model(object):
                 if freq.order == 0:
                     continue
                 # This is a modulation
-                for carrier in self.__source_frequencies:
+                for carrier in copy(self.__frequencies):
                     if carrier.order != 0:
                         continue
                     f = carrier + freq
@@ -626,8 +640,6 @@ class Model(object):
                     comp._on_response(weakref.ref(f))
                     if f not in self.__frequencies:
                         self.__frequencies.append(f)
-        import pprint as pp
-        pp.pprint(self.__frequencies)
 
     def chain(self, *args, start=None, port=None):
         """

@@ -11,7 +11,7 @@ class SourceFrequency():
     """
     def __init__(self, name, f=0):
         self._unfreeze()
-        self.f = f
+        self.__f = f
         self.name = name
         self._freeze()
 
@@ -40,24 +40,36 @@ class SourceFrequency():
         return not self < other
 
     def __add__(self, other):
-        return Frequency(f"{self.name}+{other.name}", sources=[self, other])
+        return Frequency(f"{self.name}+{other.name}", sources={self: 1,
+                                                               other: 1})
 
     def __sub__(self, other):
-        return Frequency(f"{self.name}-{other.name}", sources=[self, other])
+        return Frequency(f"{self.name}-{other.name}", sources={self: 1,
+                                                               other: 1})
 
     def __mul__(self, other):
         assert(isinstance(other, numbers.Number))
-        return Frequency(f"{other}*({self.name})", sources=[self])
+        return Frequency(f"{other}*({self.name})", sources={self: other})
 
     def __rmul__(self, other):
         return self * other
 
-    def __truediv__(self, other):
-        assert(isinstance(other, numbers.Number))
-        return Frequency(f"({self.name})/other", sources=[self])
+    # def __truediv__(self, other):
+    #     assert(isinstance(other, numbers.Number))
+    #     return Frequency(f"({self.name})/other", sources=[self])
 
     def __neg__(self):
         return self * -1
+
+    @property
+    def f(self):
+        return self.__f
+
+    @f.setter
+    def f(self, value):
+        self._unfreeze()
+        self.__f = float(value)
+        self._freeze()
 
 
 @canFreeze
@@ -78,14 +90,16 @@ class Frequency():
         order : int, optional
             The order of the frequency, defaults to zero.
 
-        sources : list of :class:`SourceFrequency` or :class:`Frequency`
-            List of frequencies this frequency has been calculated from.
+        sources : dict, optional
+            Dictionary frequencies this frequency has been calculated from,
+            with :class:`.SourceFrequency`s as the keys and `int`s as the
+            values.
         """
         self._unfreeze()
         self.__name = name
         self.__hash = hash(name)
         self.__order = order
-        self.__sources = set(sources) if sources is not None else None
+        self.__sources = sources
         self.__index = index
         self.__carrier = weakref.ref(carrier) if carrier is not None else None
         self.__is_audio = audio
@@ -94,11 +108,11 @@ class Frequency():
 
     @classmethod
     def from_source(cls, source):
-        return cls(source.name, sources=[source])
+        return cls(source.name, sources={source: 1})
 
     @classmethod
     def modulation(cls, source, order):
-        f = cls(source.name, sources=[source], order=order)
+        f = cls(source.name, sources={source: 1}, order=order)
         return order * f
 
     def __repr__(self):
@@ -108,31 +122,38 @@ class Frequency():
         return f"<{self.name} @ {self.f}Hz (Frequency)>"
 
     def __add__(self, other):
-        return Frequency(f"{self.name}+{other.name}",
-                         sources=self.__sources.union(other.sources))
+        s1 = self.sources
+        s2 = other.sources
+        sources = {key: s1.get(key, 0) + s2.get(key, 0)
+                   for key in set(s1) | set(s2)}
+        return Frequency(f"{self.name}+{other.name}", sources=sources)
 
     def __sub__(self, other):
-        return Frequency(f"{self.name}-{other.name}",
-                         sources=self.__sources.union(other.sources))
+        s1 = self.sources
+        s2 = other.sources
+        sources = {key: s1.get(key, 0) - s2.get(key, 0)
+                   for key in set(s1) | set(s2)}
+        return Frequency(f"{self.name}-{other.name}", sources=sources)
 
     def __mul__(self, other):
         assert(isinstance(other, numbers.Number))
-        return Frequency(f"{other}*({self.name})", sources=self.__sources,
+        sources = {key: other * self.__sources[key] for key in self.__sources}
+        return Frequency(f"{other}*({self.name})", sources=sources,
                          order=self.order)
 
     def __rmul__(self, other):
         return self * other
 
-    def __truediv__(self, other):
-        assert(isinstance(other, numbers.Number))
-        return Frequency(f"({self.name})/other", sources=self.__sources,
-                         order=self.order)
+    # def __truediv__(self, other):
+    #     assert(isinstance(other, numbers.Number))
+    #     return Frequency(f"({self.name})/other", sources=self.__sources,
+    #                      order=self.order)
 
     def __neg__(self):
         return self * -1
 
     def __eq__(self, other):
-        return self.name == other.name
+        return self.sources == other.sources
 
     def __hash__(self):
         return self.__hash
@@ -199,13 +220,4 @@ class Frequency():
     @property
     def f(self):
         """Calculate and return the actual value of this frequency in Hz."""
-        local = dict(map(lambda f: (f.name, f.f), self.__sources))
-        return eval(self.__name, local)
-
-    def add_source(self, source):
-        """Add a :class:`SourceFrequency` to the set of sources for this
-        frequency.
-        """
-        self._unfreeze()
-        self.__sources.add(weakref.ref(source))
-        self._freeze()
+        return sum([f.f * n for (f, n) in self.__sources.items()])

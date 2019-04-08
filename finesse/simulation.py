@@ -146,6 +146,27 @@ class Output:
         """
         import matplotlib.pyplot as plt
 
+        def get_func(s):
+            if s == "abs":
+                func = np.abs
+                label = "Absolute [au]"
+            elif s == "deg":
+                def func(x): return np.angle(x, deg=True)
+                label = "Phase [deg]"
+            elif s == "db":
+                def func(x): return 10 * np.log10(np.abs(x))
+                label = "Absolute [db]"
+            elif s == "re":
+                func = np.real
+                label = "Real part [au]"
+            elif s == "im":
+                func = np.imag
+                label = "Imaginary part [au]"
+            else:
+                LOGGER.error(f"Unknown yaxis type '{s}'")
+                def func(x): return x
+            return func, label
+
         if detectors is None:
             detectors = self.outputs()
         if yscale is None:
@@ -168,27 +189,6 @@ class Output:
             return
 
         fig = plt.figure()
-
-        def get_func(s):
-            if s == "abs":
-                func = np.abs
-                label = "Absolute [au]"
-            elif s == "deg":
-                def func(x): return np.angle(x, deg=True)
-                label = "Phase [deg]"
-            elif s == "db":
-                def func(x): return 10 * np.log10(np.abs(x))
-                label = "Absolute [db]"
-            elif s == "re":
-                func = np.real
-                label = "Real part [au]"
-            elif s == "im":
-                func = np.imag
-                label = "Imaginary part [au]"
-            else:
-                LOGGER.error(f"Unknown yaxis type '{s}'")
-                def func(x): return x
-            return func, label
 
         if ":" in yaxis:
             ax1 = fig.add_subplot(2, 1, 1)
@@ -276,6 +276,9 @@ class Simulation(object):
 
     @property
     def frequencies(self): return self.__frequencies
+
+    @property
+    def source_frequencies(self): return self.__source_frequencies
 
     @property
     def name(self):
@@ -438,6 +441,7 @@ class Simulation(object):
         # around each of the frequencies in the model
         if not self.is_audio:
             self.__frequencies = self.model.frequencies
+            self.__source_frequencies = self.model.source_frequencies
         else:
             self.__frequencies = []
 
@@ -616,6 +620,24 @@ class Simulation(object):
             # to component attributes, variables etc.
             value = int(put[2])
             setattr(comp, put[1], value)
+
+    def update_source_frequency(self, name, f):
+        """Update a :class:`.SourceFrequency`'s frequency.
+
+        Parameters
+        ----------
+        name : str
+            The name of the :class:`.SourceFrequency` to update.
+        f : float
+            The new frequency value to set.
+        """
+        for freq, comp_list in self.__source_frequencies.items():
+            if freq.name == name:
+                freq.f = f
+                for comp in comp_list:
+                    comp._update_source_frequency(self, freq)
+
+        # TODO: This should really be more efficient
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.

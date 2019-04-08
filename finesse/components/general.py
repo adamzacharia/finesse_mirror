@@ -155,6 +155,22 @@ class FrequencyGenerator(object):
         #else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
 
+    def _update_source_frequency(self, sim, freq):
+        """
+        Callback function that the simulation calls to say that a
+        :class:`.SourceFrequency` object that this componenent depends on has
+        changed in frequency.
+
+        Parameters
+        ----------
+        sim: :class:`.Simulation`
+            The simulation object responsible for the change.
+        freq: :class:`.SourceFrequency`
+            The frequency that has changed.
+        """
+        pass
+
+
     def _frequencies(self):
         """Return a list of all frequencies granted to the element.
 
