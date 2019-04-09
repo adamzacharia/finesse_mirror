@@ -9,7 +9,7 @@ class SourceFrequency():
     """An object representation of a frequency input to the simulation, with a
     given name and value.
     """
-    def __init__(self, name, f=0):
+    def __init__(self, name, f):
         self._unfreeze()
         self.__f = f
         self.name = name
@@ -72,7 +72,6 @@ class SourceFrequency():
         self._freeze()
 
 
-@canFreeze
 class Frequency():
     """An object representation of a frequency "bin" with a specific index.
 
@@ -95,7 +94,6 @@ class Frequency():
             with :class:`.SourceFrequency`s as the keys and `int`s as the
             values.
         """
-        self._unfreeze()
         self.__name = name
         self.__hash = hash(name)
         self.__order = order
@@ -104,7 +102,6 @@ class Frequency():
         self.__carrier = weakref.ref(carrier) if carrier is not None else None
         self.__is_audio = audio
         self.__isTuned = False
-        self._freeze()
 
     @classmethod
     def from_source(cls, source):
@@ -168,8 +165,13 @@ class Frequency():
 
         :getter: Returns the carrier frequency if it exists, otherwise `None`
                  (read-only).
+        :setter: Sets the carrier frequency.
         """
         return self.__carrier() if self.__carrier is not None else None
+
+    @carrier.setter
+    def carrier(self, value):
+        self.__carrier = weakref.ref(value)
 
     @property
     def name(self):
@@ -190,9 +192,7 @@ class Frequency():
 
     @order.setter
     def order(self, value):
-        self._unfreeze()
         self.__order = value
-        self._freeze()
 
     @property
     def index(self):
@@ -205,9 +205,7 @@ class Frequency():
 
     @index.setter
     def index(self, value):
-        self._unfreeze()
         self.__index = value
-        self._freeze()
 
     @property
     def sources(self):

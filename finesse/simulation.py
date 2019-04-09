@@ -12,7 +12,7 @@ from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
 from .components.node import NodeType
 from .freeze import canFreeze
-from .frequency import Frequency
+from .frequency import Frequency, SourceFrequency
 from .utilities import check_name
 
 LOGGER = logging.getLogger(__name__)
@@ -432,9 +432,10 @@ class Simulation(object):
             # For audio matrix we solve all types
             self.__nodes = self.model.network.nodes
 
-        # Make sure we have all the right frequencies before we build everything
-        # TODO: This should be here but it creates new frequency objects and replaces
-        # those before it even though it's the "same" frequency bin.
+        # Make sure we have all the right frequencies before we build
+        # everything
+        # TODO: This should be here but it creates new frequency objects and
+        # replaces those before it even though it's the "same" frequency bin.
         # self.model.update_frequencies()
 
         # If making an audio matrix we make the upper and lower
@@ -444,12 +445,21 @@ class Simulation(object):
             self.__source_frequencies = self.model.source_frequencies
         else:
             self.__frequencies = []
+            audio = SourceFrequency("audio", self.model.fsig)
 
+            N = 0
             for freq in self.model.frequencies:
-                upper = Frequency(freq.name+"_u", audio=True, order=+1, carrier=freq)
-                lower = Frequency(freq.name+"_l", audio=True, order=-1, carrier=freq)
+                upper = freq + Frequency.from_source(audio)
+                upper.order = +1
+                upper.carrier = freq
+                lower = freq - Frequency.from_source(audio)
+                lower.order = -1
+                lower.carrier = freq
+                upper.index = N
+                lower.index = N + 1
                 self.__frequencies.append(upper)
                 self.__frequencies.append(lower)
+                N += 2
 
         Nf   = len(self.__frequencies)
         Nhom = len(self.__HOMs)
