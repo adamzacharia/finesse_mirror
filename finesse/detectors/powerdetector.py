@@ -52,8 +52,8 @@ class PowerDetector(Detector):
         power = 0
         if self.__mode == "dc":
             # What did the original looping over fields do?
-            for f1 in sim.frequencies.values():
-                for f2 in sim.frequencies.values():
+            for f1 in sim.frequencies:
+                for f2 in sim.frequencies:
                     if f1.f != f2.f:
                         continue
                     outer = sim.out[sim.field(self._node, f1.index, hom)]
@@ -96,8 +96,8 @@ class PowerDetector(Detector):
         # TODO: Handle homs
         hom = 0
         amplitude_sum = 0
-        for f1 in sim.frequencies.values():
-            for f2 in sim.frequencies.values():
+        for f1 in sim.frequencies:
+            for f2 in sim.frequencies:
                 # TODO: check closeness?
                 if np.abs(f1.f - f2.f - f_ref) == 0:
                     # TODO: One signal, one carrier

@@ -61,7 +61,7 @@ class Isolator(Connector):
 
     def _fill_matrix(self, sim):
         con = list(self._registered_connections)
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             sim[(self, con[0], freq, freq)][:] = self.__I[:]
             np.multiply(
                 self.__suppression_factor,

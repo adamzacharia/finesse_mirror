@@ -32,7 +32,7 @@ class Photodiode(Connector):
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
             assert(carrier is not None)
-            for freq in sim.frequencies.values():
+            for freq in sim.frequencies:
                 # Get the carrier HOMs for this frequency
                 E = carrier.out[carrier.field(self.n1.i, freq.carrier.index)]
                 sim[(self, 'n1.i->n2.o', freq, None)][:] = E * self.qeff * self.__I

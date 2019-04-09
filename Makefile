@@ -8,6 +8,7 @@ clean:
 	rm -f ./finesse/cmatrix.c
 
 realclean: clean
+	rm -rf `grep -o '^[^#]*' .gitignore`
 	
 lint:
 	pylint --rcfile=.pylintrc ./finesse/

@@ -5,114 +5,24 @@ and manipulating interferometer systems.
 """
 
 import numpy as np
-import warnings
 import weakref
 
 from copy import copy, deepcopy
 from collections import Iterable
 from collections import OrderedDict
 
-from .components import Port, Connector, Beamsplitter, Space, FrequencyGenerator, Cavity, Wire, Joint
-from .components.node import QSetMode, NodeType, OpticalNode
+from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
+from .components.node import QSetMode, NodeType
 from .components.general import CouplingType
 from .detectors import Detector
 from .element import ModelElement
 from .exceptions import NodeException
 from .freeze import canFreeze, Freezable
+from .frequency import SourceFrequency, Frequency
 from .gaussian import BeamParam
 from .paths import OpticalPath
-from .tracing import BeamTrace, Tracer, TracerOut, TraceType
-from .utilities import check_name, apply_ABCD, pairwise
-
-@canFreeze
-class Frequency(object):
-    """An object representation of a frequency "bin" with
-    a specific index and value.
-    """
-    def __init__(self, name, f=0, order=0, index=None, carrier=None, audio=False):
-        """Constructs a new instance of `Frequency` with the
-        specified values.
-
-        Parameters
-        ----------
-        name : str
-            Name of the frequency.
-
-        f : float, optional
-            The frequency offset value [in Hz] from the default
-            frequency value, defaults to zero offset.
-
-        order : int, optional
-            The order of the frequency, defaults to zero.
-
-        index : int, optional
-            Index of the frequency, defaults to `None`.
-        """
-        self._unfreeze()
-        self.__name = check_name(name)
-        self.__f = f
-        self.__is_audio = audio
-        self.__order = order
-        self.__index = index
-        self.__isTuned = False
-        self.__carrier = weakref.ref(carrier) if carrier is not None else None
-        self._freeze()
-
-    def __repr__(self):
-        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
-
-    def is_audio(self):
-        return self.__is_audio
-
-    @property
-    def carrier(self):
-        """The carrier frequency.
-
-        :getter: Returns the carrier frequency if it exists, otherwise `None`
-                 (read-only).
-        """
-        return self.__carrier() if self.__carrier is not None else None
-
-    @property
-    def name(self):
-        """Name of the frequency object.
-
-        :getter: Returns the name of the frequency (read-only).
-        """
-        return self.__name
-
-    @property
-    def index(self):
-        """Index of the frequency object.
-
-        :getter: Returns the frequency object index (read-only).
-        """
-        return self.__index
-
-    @property
-    def f(self):
-        """Frequency-offset value of the frequency object.
-
-        :getter: Returns the frequency-offset value (read-only).
-        """
-        # Code to test later
-        # if self.order != 0:
-        #     assert(self.__carrier() is not None)
-        #     return self.__carrier().f + order * self.__f
-        # else:
-        #     return self.__f
-        return self.__f
-
-
-    @property
-    def order(self):
-        """Order of the frequency object.
-
-        :getter: Returns the order of the frequency (read-only).
-        """
-        return self.__order
-
-
+from .tracing import Tracer, TracerOut, TraceType
+from .utilities import check_name, pairwise
 
 
 @canFreeze
@@ -137,10 +47,12 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
+        self.__frequency_generators = []
         self.__puts = []
         self.__xaxis = None
         self.__yaxis = None
-        self.__frequencies = OrderedDict()
+        self.__source_frequencies = dict()
+        self.__frequencies = []
         self.__homs = []
         self.__spaces = Freezable()
         self.__fsig = None
@@ -266,12 +178,22 @@ class Model(object):
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`collections.OrderedDict`
+        """The frequencies stored in the model as a :class:`List`
         instance.
 
-        :getter: Returns an ordered dictionary of the model frequencies (read-only).
+        :getter: Returns a list of the model frequencies (read-only).
         """
         return self.__frequencies
+
+    @property
+    def source_frequencies(self):
+        """The source frequencies stored in the model as a
+        :class:`Dictionary` instance, with frequencies as keys, and a list of
+        components that depend on a given frequency as values.
+
+        :getter: Returns a dict of the model source frequencies (read-only).
+        """
+        return self.__source_frequencies
 
     @property
     def spaces(self):
@@ -408,7 +330,7 @@ class Model(object):
             with the given name in the model.
         """
 
-        raise NotImplemented()
+        raise NotImplementedError()
         """
         This isn't working properly yet, it just removes objects from a dictionary
         not all the graph, informing any connected components it has been removed, etc.
@@ -544,6 +466,8 @@ class Model(object):
             self.__update_optical_network()
 
             self.__components[obj] = len(self.__components)
+            if isinstance(obj, FrequencyGenerator):
+                self.__frequency_generators.append(obj)
 
             if hasattr(obj, "_on_add"): obj._on_add(self)
 
@@ -675,85 +599,53 @@ class Model(object):
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
-
     def update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as
         necessary and informing the components.
         """
 
-        sources = []
         source_comp = []
 
-        # TODO, ddb: Should probably store references to FrequencyGenerator
-        # objects in some list somewhere and iterate over them than looping
-        # over everything
-        for comp in self.__components:
-            if not isinstance(comp, FrequencyGenerator):
-                continue
-
+        N = 0
+        for comp in self.__frequency_generators:
             freqs = comp._registered_frequencies()
-            for name, (freq, order) in freqs.items():
-                if order != 0:
-                    continue
-                # Zeroth order frequency generator, so a frequency source
+            for freq in freqs:
+                for source in freq.sources:
+                    if source in self.__source_frequencies:
+                        self.source_frequencies[source].add(comp)
+                    else:
+                        self.source_frequencies[source] = {comp}
+                if freq.order == 0:
+                    freq.index = N
+                    N += 1
+                    source_comp.append((comp, freq))
+                    self.__frequencies.append(freq)
 
-                sources.append(freq)
-                source_comp.append((comp, name))
+        for comp, freq in source_comp:
+            comp._on_response(weakref.ref(freq))
 
-        # map requested frequencies to unique values
-        # idx is a list of unique sources
-        # inv maps any source to the unique sources so we can tell it what
-        # frequency object to use
-        _, idx, inv = np.unique(sources, return_index=True, return_inverse=True)
-        src_freqs = []
-
-        # make the frequency objects
-        for n, i in enumerate(idx):
-            freq = sources[i]
-            f = Frequency(f'frequency_{n}', f=freq, order=0, index=n)
-            src_freqs.append(f)
-            self.__frequencies[f.name] = f
-
-        for n, (i, (comp, name)) in enumerate(zip(inv, source_comp)):
-            # if the index is the same then the request for this frequency
-            # was granted, if not then it wasn't unique and another reference
-            # will be provided
-            granted = (n == i)
-            comp._on_response(name, granted, weakref.ref(src_freqs[i]))
-
-        for comp in self.__components:
-            if not isinstance(comp, FrequencyGenerator):
-                continue
-
+        for comp in self.__frequency_generators:
             freqs = comp._registered_frequencies()
-            for name, (freq, order) in freqs.items():
-                if order == 0:
+            for freq in freqs:
+                if freq.order == 0:
                     continue
                 # This is a modulation
-                for carrier in copy(self.__frequencies).values():
+                for carrier in copy(self.__frequencies):
                     if carrier.order != 0:
                         continue
-                    if order > 0:
-                        fname = f"{carrier.name}_{comp.name}_psb{order}"
-                    else:
-                        fname = f"{carrier.name}_{comp.name}_msb{-order}"
-                    f = Frequency(
-                            fname,
-                            f=carrier.f + freq,
-                            order=order,
-                            index=len(self.__frequencies)
-                        )
-                    for c2 in copy(self.__frequencies).values():
-                        if f.f == c2.f:
-                            f = c2
-                    comp._on_response(name, True, weakref.ref(f))
-                    self.__frequencies[f.name] = f
+                    f = carrier + freq
+                    f.order = freq.order
+                    f.index = N
+                    N += 1
+                    comp._on_response(weakref.ref(f))
+                    if f not in self.__frequencies:
+                        self.__frequencies.append(f)
 
     def chain(self, *args, start=None, port=None):
         """
         Utility function for connecting multiple connectable objects in
         a sequential list together. Between each item the connection details
-        can be specfied, such as length or refractive inde. This function
+        can be specfied, such as length or refractive index. This function
         also adds the elements to the model and returns those as a tuple
         to for the user to store if required.
 

@@ -4,6 +4,7 @@ Laser-type optical components for producing beams.
 
 import numpy as np
 
+from ..frequency import SourceFrequency, Frequency
 from .general import Connector, FrequencyGenerator
 from .node import NodeType, NodeDirection
 
@@ -25,9 +26,9 @@ class Laser(Connector, FrequencyGenerator):
         P : float, optional
             Power of the laser (in Watts), defaults to 1 W.
 
-        f : float, optional
-            Frequency-offset of the laser from the default (in Hz),
-            defaults to 0 Hz offset.
+        f : float or :class:`SourceFrequency`, optional
+            Frequency-offset of the laser from the default (in Hz) or
+            :class:`SourceFrequency` object, defaults to 0 Hz offset.
 
         phase : float, optional
             Phase-offset of the laser from the default, defaults to zero.
@@ -54,7 +55,10 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling(self.phase_sig.i, self.n1.o)
         self._register_node_coupling(self.freq_sig.i, self.n1.o)
 
-        self._register_frequency(self.name + "_carrier", f)
+        if not isinstance(f, SourceFrequency):
+            f = SourceFrequency(self.name + "_carrier", f)
+        self._register_frequency(Frequency.from_source(f))
+        self.__f = f
 
         self.__P = P
         self.__phase = phase
@@ -105,7 +109,7 @@ class Laser(Connector, FrequencyGenerator):
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
 
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             if freq.carrier != self.__f:
                 continue
             car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
@@ -141,13 +145,14 @@ class Laser(Connector, FrequencyGenerator):
 
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
-            return # no RHS signal injections here
-            
+            return  # no RHS signal injections here
+
         # Carrier laser injection
-        Ein = np.sqrt(2*self.P/self._model._EPSILON0_C) * np.exp(1j*np.deg2rad(self.phase))
+        Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
+               * np.exp(1j*np.deg2rad(self.phase)))
 
         for i, hom in enumerate(sim.homs):
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
-    
+
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

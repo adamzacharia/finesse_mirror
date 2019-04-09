@@ -170,7 +170,7 @@ class Space(Connector):
         # TODO: ddb this should be in _on_build
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
         
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             a = self.__I * np.exp(-2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
             sim[(self, 'n1.i->n2.o', freq, freq)][:] = a
             sim[(self, 'n2.i->n1.o', freq, freq)][:] = a
@@ -187,7 +187,7 @@ class Space(Connector):
         c_n1_i = carrier.out[carrier.field(self.n1.i)]        
         c_n2_i = carrier.out[carrier.field(self.n2.i)]
         
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             ks = kc * (1 + freq.order * sim.model.fsig / f0)
 
             if freq.order < 0:

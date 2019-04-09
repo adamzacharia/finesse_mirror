@@ -298,7 +298,7 @@ class Beamsplitter(Surface):
         self.K42 = tmp.copy()
 
     def _fill_matrix(self, sim, carrier=None):
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             np.multiply(
                 self._r * self.__tuning,
                 self.K12,
