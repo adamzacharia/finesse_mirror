@@ -79,7 +79,7 @@ def classes_methods_in(file):
                 name_base = (line.split(' ')[1]).split('(')
                 classes.append(
                     (f.tell(),
-                     name_base[0],
+                     name_base[0].split(':')[0],
                      "ABC" in name_base[1] if len(name_base) > 1 else False,
                      name_base[0].startswith('_')
                     )
@@ -159,12 +159,11 @@ def check_doc_files(files, parsed_docs, src_to_doc_path):
     if not all_undoc_items:
         return 0
     undoc_items_final = OrderedDict()
-    # FIXME: not quite working yet
     for item in all_undoc_items[0].keys():
         item_in_all = True
         for j in range(1, len(all_undoc_items)):
             if (item not in all_undoc_items[j].keys() or
-                    all_undoc_items[j][item][2]):
+                    all_undoc_items[j][item][1]):
                 item_in_all = False
                 break
         if item_in_all:
@@ -197,25 +196,23 @@ def recurse_check(file, pre_path=""):
         src_to_doc_path = os.path.abspath(
             f"source/api/{pre_path + '/' if pre_path else ''}{file.split('.')[0]}"
         )
+        this_doc_file = os.path.abspath(
+            "source/api{0}finesse.{1}{2}.rst".format(
+                '/' + pre_path if pre_path else '/',
+                pre_path.split('/')[0] + '.' if pre_path else '',
+                file.split('.')[0]
+            )
+        )
         # check whether the documentation for the corresponding
         # source file is split into its own sub-directory
         if os.path.isdir(src_to_doc_path):
-            sub_doc_files = []
+            sub_doc_files = [this_doc_file]
             for sub_file in os.listdir(src_to_doc_path):
                 if sub_file.endswith(".rst"):
                     sub_doc_files.append(src_to_doc_path + '/' + sub_file)
             check_multiple(src_file, sub_doc_files, src_to_doc_path)
         else:
-            check_single(
-                src_file,
-                os.path.abspath(
-                    "source/api{0}finesse.{1}{2}.rst".format(
-                        '/' + pre_path if pre_path else '/',
-                        pre_path.split('/')[0] + '.' if pre_path else '',
-                        file.split('.')[0]
-                    )
-                )
-            )
+            check_single(src_file, this_doc_file)
     elif not '.' in file and not file.startswith('_'):
         for sub_file in os.listdir(finesse.__file__.replace("__init__.py", pre_path + file + '/')):
             recurse_check(sub_file, pre_path + file + '/')

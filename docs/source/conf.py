@@ -18,16 +18,10 @@ import os
 import sys
 import inspect
 from subprocess import Popen
-# For RTD, see:
-# https://stackoverflow.com/questions/13238736/how-to-document-cython-function-on-readthedocs
-#sys.path.insert(0, os.path.abspath('../../finesse/'))
-#sys.path.insert(0, os.path.abspath('../../'))
-#sys.path.append(os.path.join(os.path.dirname(__name__)'../../'))
-#sys.path.insert(0, os.path.abspath(".finesse"))
-#print("====== PATH: " ,sys.path)
+
 import sphinxcontrib.katex as katex
 
-### automated generation of documentation pages for functions and class methods
+# -- Automated generation -----------------------------------------------------
 
 def recurse_api_source(file, pre):
     if file.endswith(".rst") or "generated" in file:
@@ -51,8 +45,6 @@ def run_autogen():
         recurse_api_source(file, path)
 
 run_autogen()
-
-###
 
 def reformat_authors(names):
     if len(names) >= 2:
