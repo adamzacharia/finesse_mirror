@@ -26,9 +26,9 @@ class Laser(Connector, FrequencyGenerator):
         P : float, optional
             Power of the laser (in Watts), defaults to 1 W.
 
-        f : float or :class:`SourceFrequency`, optional
+        f : float or :class:`.SourceFrequency`, optional
             Frequency-offset of the laser from the default (in Hz) or
-            :class:`SourceFrequency` object, defaults to 0 Hz offset.
+            :class:`.SourceFrequency` object, defaults to 0 Hz offset.
 
         phase : float, optional
             Phase-offset of the laser from the default, defaults to zero.

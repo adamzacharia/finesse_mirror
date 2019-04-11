@@ -18,6 +18,7 @@ details of the underlying methods used.
     finesse.element
     finesse.exceptions
     finesse.freeze
+    finesse.frequency
     finesse.gaussian
     finesse.logging
     finesse.model

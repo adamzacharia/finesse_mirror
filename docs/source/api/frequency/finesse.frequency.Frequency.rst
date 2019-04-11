@@ -1,8 +1,8 @@
-===============================================
-``finesse.model.Frequency`` --- Frequency class
-===============================================
+===================================================
+``finesse.frequency.Frequency`` --- Frequency class
+===================================================
 
-.. currentmodule:: finesse.model
+.. currentmodule:: finesse.frequency
 
 Overview
 ========
