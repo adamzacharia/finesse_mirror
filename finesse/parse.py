@@ -10,6 +10,7 @@ from collections import OrderedDict
 import finesse.components as components
 import finesse.detectors as detectors
 from finesse.model import Model
+from finesse.frequency import SourceFrequency
 
 LOGGER = logging.getLogger(__name__)
 
@@ -122,13 +123,23 @@ class KatParser():
             for k, v in d["constants"].items():
                 consts[k] = v
 
-        # Next construct all normal components, and get node names
+        # Next grab source frequencies
+        for block, d in blocks.items():
+            for f in d["frequencies"]:
+                model.add_source_frequency(SourceFrequency(f["name"], f["f"]))
+
+        # Next construct all frequencies & normal components,
+        # and get node names
         for block, d in blocks.items():
             for name, constructor in component_constructors.items():
                 for comp in d[name]:
                     for k, v in comp.items():
                         if v in consts:
                             comp[k] = consts[v]
+                        elif k == "f":  # This is a frequency
+                            local = dict(map(lambda f: (f.name, f), model.source_frequencies))
+                            freq = eval(f"{v}".replace("$", ""), local)
+                            comp[k] = freq
                     args = []
                     ns = []
                     for k in comp:
@@ -259,10 +270,10 @@ class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
-              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "FTBLOCK_END",
-              "FTBLOCK_START", "FUNCTION", "FSIG", "LASER", "LENS", "LOCK",
-              "MIRROR", "MODULATOR", "NOPLOT", "PHOTO_DETECTOR", "PUT",
-              "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
+              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
+              "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "LASER",
+              "LENS", "LOCK", "MIRROR", "MODULATOR", "NOPLOT",
+              "PHOTO_DETECTOR", "PUT", "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -279,6 +290,7 @@ class _KatLEX(Lexer):
     CONSTANT = r"const"
     FUNCTION = r"func"
     FSIG = r"fsig"
+    SOURCE_FREQUENCY = r"freq"
     PUT = r"put\*?"
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
@@ -328,6 +340,10 @@ class _KatLEX(Lexer):
         return t
 
     def DIRECTIONAL_BEAM_SPLITTER(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def SOURCE_FREQUENCY(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -399,10 +415,8 @@ class _KatLEX(Lexer):
 class _KatComponentLEX(Lexer):
     """Kat file lexer, component state."""
 
-    tokens = {"NUMBER", "STRING", "FUNCTIONSTRING"}
+    tokens = {"FREQUENCY", "FUNCTIONSTRING", "NUMBER", "STRING"}
     # Top level tokens.
-    STRING = r"[a-zA-Z_][a-zA-Z0-9_:]*\*?"
-    STRING["inf"] = "NUMBER"
     FUNCTIONSTRING = r"=[^=\n]+"
 
     ignore = ' \t'
@@ -413,15 +427,26 @@ class _KatComponentLEX(Lexer):
         self.lineno += t.value.count('\n')
         self.pop_state()
 
+    @_(r"[$0-9\-+*(][a-zA-Z0-9_\-+*$()]+")
+    def FREQUENCY(self, t):
+        if "$" not in t.value:
+            # We've accidentally captured a number
+            # TODO: this is a bit ugly, but possible unsolveable due to the
+            # possibility for frequencies to start with a number - can we get
+            # fix this?
+            t.type = "NUMBER"
+            return self.NUMBER(t)
+        return t
+
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
        r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
        r"\$[a-zA-Z0-9_]+")
     def NUMBER(self, t):
-        if (t.value.startswith("$")):
+        if t.value.startswith("$"):
             return t
-        if (re.match(".*[pnumkMGT]$", t.value)):
+        if re.match(".*[pnumkMGT]$", t.value):
             t.value = t.value.replace("p", "e-12")
             t.value = t.value.replace("n", "e-9")
             t.value = t.value.replace("u", "e-6")
@@ -433,7 +458,15 @@ class _KatComponentLEX(Lexer):
         t.value = float(t.value)
         return t
 
+    @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
+    def STRING(self, t):
+        if t.value == "inf":
+            t.type = "NUMBER"
+            return self.NUMBER(t)
+        return t
+
     def error(self, t):
+        print(t)
         raise KatParserError(f"Illegal character {t.value[0]}",
                              line=self.lineno, pos=self.index)
 
@@ -469,6 +502,7 @@ class _KatYACC(Parser):
                 "photo_detectors": [],
                 "cavities": [],
                 # Non-component commands
+                "frequencies": [],
                 "constants": {},
                 "attributes": {},
                 "variables": {},
@@ -503,6 +537,11 @@ class _KatYACC(Parser):
             p.attribute_list.append((p.STRING, p.NUMBER))
             return p.attribute_list
 
+    # Frequencies can either be a number or a combination of source frequencies
+    @_("NUMBER", "FREQUENCY")
+    def freq_num(self, p):
+        return p[0]
+
     @_("FTBLOCK_START STRING")
     def instruction(self, p):
         if self.block is not None:
@@ -520,7 +559,15 @@ class _KatYACC(Parser):
             raise KatParserError(message, line=p.lineno)
         self.block = None
 
-    @_("LASER STRING NUMBER NUMBER optnum STRING")
+    @_("SOURCE_FREQUENCY STRING NUMBER")
+    def instruction(self, p):
+        params = ["name", "f"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["frequencies"].append(dict(zip(params, values)))
+
+    @_("LASER STRING NUMBER freq_num optnum STRING")
     def instruction(self, p):
         # Phase not specified.
         if p.optnum is None:
@@ -590,7 +637,7 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["directional_beam_splitters"].append(dict(zip(params, values)))
 
-    @_("MODULATOR STRING NUMBER NUMBER NUMBER STRING optnum STRING STRING")
+    @_("MODULATOR STRING freq_num NUMBER NUMBER STRING optnum STRING STRING")
     def instruction(self, p):
         params = ["name", "f", "midx", "order", "type", "phase", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
@@ -610,8 +657,8 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["lenses"].append(dict(zip(params, values)))
 
-    @_("AMPLITUDE_DETECTOR STRING NUMBER NUMBER NUMBER STRING",
-       "AMPLITUDE_DETECTOR STRING NUMBER STRING")
+    @_("AMPLITUDE_DETECTOR STRING NUMBER NUMBER freq_num STRING",
+       "AMPLITUDE_DETECTOR STRING freq_num STRING")
     def instruction(self, p):
         params = ["name", "n", "m", "f", "node"]
         values = [p[i] for i in range(1, len(p))]
@@ -685,7 +732,7 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["functions"][name] = function_string[1:].strip()
 
-    @_("FSIG STRING STRING optstr NUMBER NUMBER optnum")
+    @_("FSIG STRING STRING optstr freq_num NUMBER optnum")
     def instruction(self, p):
         if p.optnum is None:
             # Set default amplitude to 1
@@ -750,7 +797,7 @@ class _KatYACC(Parser):
         self.blocks[block]["yaxis"].append(dict(zip(params, values)))
 
     def error(self, p):
-        raise KatParserError(f"{p.value}",
+        raise KatParserError(f"got unexpected token {p.value} of type {p.type}",
                              line=p.lineno, pos=p.index)
 
     @_('')

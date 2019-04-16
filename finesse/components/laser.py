@@ -26,9 +26,10 @@ class Laser(Connector, FrequencyGenerator):
         P : float, optional
             Power of the laser (in Watts), defaults to 1 W.
 
-        f : float or :class:`.SourceFrequency`, optional
+        f : float or :class:`.SourceFrequency` or :class:`.Frequency`, optional
             Frequency-offset of the laser from the default (in Hz) or
-            :class:`.SourceFrequency` object, defaults to 0 Hz offset.
+            :class:`.SourceFrequency` or :class:`.Frequency` object.
+            Defaults to 0 Hz offset.
 
         phase : float, optional
             Phase-offset of the laser from the default, defaults to zero.
@@ -37,8 +38,8 @@ class Laser(Connector, FrequencyGenerator):
         FrequencyGenerator.__init__(self)
 
         self._add_port('n1', NodeType.OPTICAL)
-        self.n1._add_node("i",  NodeDirection.INPUT)
-        self.n1._add_node("o",  NodeDirection.OUTPUT)
+        self.n1._add_node("i", NodeDirection.INPUT)
+        self.n1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
         self._add_port('amp_sig', NodeType.ELECTRICAL)
@@ -55,9 +56,14 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling(self.phase_sig.i, self.n1.o)
         self._register_node_coupling(self.freq_sig.i, self.n1.o)
 
-        if not isinstance(f, SourceFrequency):
+        if isinstance(f, Frequency):
+            pass
+        elif isinstance(f, SourceFrequency):
+            f = Frequency.from_source(f)
+        else:
             f = SourceFrequency(self.name + "_carrier", f)
-        self._register_frequency(Frequency.from_source(f))
+            f = Frequency.from_source(f)
+        self._register_frequency(f)
         self.__f = f
 
         self.__P = P
@@ -100,7 +106,7 @@ class Laser(Connector, FrequencyGenerator):
     def f(self, value): self.__f.f = value
 
     def _on_build(self, sim):
-        self.__f = self.getf(self.name + "_carrier")
+        self.__f = self.getf(self.__f.name)
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):

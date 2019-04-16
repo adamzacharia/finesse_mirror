@@ -3,7 +3,7 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
-from .general import CouplingType, InteractionType, Connector, FrequencyGenerator
+from .general import InteractionType, Connector, FrequencyGenerator
 from .node import NodeType, NodeDirection
 from ..frequency import SourceFrequency, Frequency
 
@@ -14,24 +14,23 @@ class Modulator(Connector, FrequencyGenerator):
     properties such as modulation frequency, index and order.
     """
     def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
-        """
-        Constructs a new `Modulator` with the specified properties.
+        """Constructs a new `Modulator` with the specified properties.
 
         Parameters
         ----------
         name : str
             Name of newly created `Modulator` instance.
 
-        f : float or :class:`.SourceFrequency`, optional
-            Frequency of the modulation (in Hz) or
-            :class:`.SourceFrequency` object.
+        f : float or :class:`.SourceFrequency` or :class:`.Frequency`, optional
+            Frequency of the modulation (in Hz) or :class:`.SourceFrequency` or
+            :class:`.Frequency` object.
 
         midx : float
             Modulation index, >= 0.
 
         order : int, optional
-            Maximum order of modulations to produce. Must be 1 for amplitude
-            modulation. Defaults to 1.
+            Maximum order of modulations to produce. Must be 1 for
+            amplitude modulation. Defaults to 1.
 
         mod_type : str, optional
             Modulation type, either 'am' (:ref:`amplitude
@@ -47,8 +46,13 @@ class Modulator(Connector, FrequencyGenerator):
         if mod_type == "am" and order > 1:
             raise ValueError("Amplitude modulation can only have order 1")
 
-        if not isinstance(f, SourceFrequency):
+        if isinstance(f, Frequency):
+            pass
+        elif isinstance(f, SourceFrequency):
+            f = Frequency.from_source(f)
+        else:
             f = SourceFrequency(self.name + "_modulation", f)
+            f = Frequency.from_source(f)
         self.__f = f
         self.midx = midx
         self.order = order
@@ -174,7 +178,7 @@ class Modulator(Connector, FrequencyGenerator):
             factors[0] = 1 - self.midx / 2
         if self.mod_type == "pm":
             factors = np.array(jn(orders, self.midx), dtype=np.complex128)
-            factors *= np.exp(-1j * (self.__phase - np.pi/2) * orders)
+            factors *= np.exp(-1j * (self.__phase - np.pi / 2) * orders)
         factors = np.multiply.outer(factors, self.__I)
         for (f1, f2), order in self.__coupling_orders.items():
             sim[(self, n1n2, f1, f2)][:] = factors[order][:]

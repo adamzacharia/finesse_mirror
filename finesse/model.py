@@ -6,6 +6,7 @@ and manipulating interferometer systems.
 
 import numpy as np
 import weakref
+import logging
 
 from copy import copy, deepcopy
 from collections import Iterable
@@ -23,6 +24,8 @@ from .gaussian import BeamParam
 from .paths import OpticalPath
 from .tracing import Tracer, TracerOut, TraceType
 from .utilities import check_name, pairwise
+
+LOGGER = logging.getLogger(__name__)
 
 
 @canFreeze
@@ -599,6 +602,19 @@ class Model(object):
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
+    def add_source_frequency(self, freq):
+        """Add a :class:`.SourceFrequency` to the model description.
+
+        Parameters
+        ----------
+        freq: :class:`.SourceFrequency`
+            The frequency to add.
+        """
+        if freq in self.__source_frequencies:
+            LOGGER.warn(f"SourceFrequency {freq.name} already added to model")
+        else:
+            self.__source_frequencies[freq] = set()
+
     def update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as
         necessary and informing the components.
@@ -612,9 +628,9 @@ class Model(object):
             for freq in freqs:
                 for source in freq.sources:
                     if source in self.__source_frequencies:
-                        self.source_frequencies[source].add(comp)
+                        self.__source_frequencies[source].add(comp)
                     else:
-                        self.source_frequencies[source] = {comp}
+                        self.__source_frequencies[source] = {comp}
                 if freq.order == 0:
                     freq.index = N
                     N += 1
@@ -636,10 +652,11 @@ class Model(object):
                     f = carrier + freq
                     f.order = freq.order
                     f.index = N
-                    N += 1
-                    comp._on_response(weakref.ref(f))
                     if f not in self.__frequencies:
                         self.__frequencies.append(f)
+                        N += 1
+                    idx = self.__frequencies.index(f)
+                    comp._on_response(weakref.ref(self.__frequencies[idx]))
 
     def chain(self, *args, start=None, port=None):
         """

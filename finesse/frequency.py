@@ -40,16 +40,18 @@ class SourceFrequency():
         return not self < other
 
     def __add__(self, other):
-        return Frequency(f"{self.name}+{other.name}", sources={self: 1,
-                                                               other: 1})
+        if isinstance(other, SourceFrequency):
+            other = Frequency.from_source(other)
+        return Frequency.from_source(self) + other
 
     def __sub__(self, other):
-        return Frequency(f"{self.name}-{other.name}", sources={self: 1,
-                                                               other: 1})
+        if isinstance(other, SourceFrequency):
+            other = Frequency.from_source(other)
+        return Frequency.from_source(self) - other
 
     def __mul__(self, other):
         assert(isinstance(other, numbers.Number))
-        return Frequency(f"{other}*({self.name})", sources={self: other})
+        return Frequency.from_source(self)*other
 
     def __rmul__(self, other):
         return self * other
@@ -75,11 +77,12 @@ class SourceFrequency():
 class Frequency():
     """An object representation of a frequency "bin" with a specific index.
 
-    The value of the frequency is calculated by the simulation from the name of
-    the frequency and any :class:`SourceFrequency` objects present.
+    The value of the frequency is calculated from the name of the
+    frequency and any :class:`.SourceFrequency` objects present.
     """
     def __init__(self, name, order=0, sources=None, index=None, carrier=None, audio=False):
-        """Constructs a new instance of `Frequency` with the specified values.
+        """Constructs a new :class:`Frequency` object with the specified
+        values.
 
         Parameters
         ----------
@@ -90,9 +93,9 @@ class Frequency():
             The order of the frequency, defaults to zero.
 
         sources : dict, optional
-            Dictionary frequencies this frequency has been calculated from,
-            with :class:`.SourceFrequency`s as the keys and `int`s as the
-            values.
+            Dictionary frequencies this frequency has been calculated
+            from, with :class:`.SourceFrequency`s as the keys and `int`s
+            as the values.
         """
         self.__name = name
         self.__hash = hash(name)
@@ -105,11 +108,30 @@ class Frequency():
 
     @classmethod
     def from_source(cls, source):
+        """Constructs a new :class:`Frequency` object from a given
+        source frequency.
+
+        Parameters
+        ----------
+        source : :class:`SourceFrequency`
+            The source frequency to create this frequency from.
+        """
         return cls(source.name, sources={source: 1})
 
     @classmethod
     def modulation(cls, source, order):
-        f = cls(source.name, sources={source: 1}, order=order)
+        """Constructs a new :class:`Frequency` object with the given
+        order from the given (source) frequency.
+
+        Parameters
+        ----------
+        source : :class:`SourceFrequency` or :class:`Frequency`
+            The source frequency to create this frequency from.
+        """
+        if isinstance(source, SourceFrequency):
+            f = cls(source.name, sources={source: 1}, order=order)
+        else:
+            f = cls(source.name, sources=source.sources, order=order)
         return order * f
 
     def __repr__(self):
@@ -120,14 +142,20 @@ class Frequency():
 
     def __add__(self, other):
         s1 = self.sources
-        s2 = other.sources
+        if isinstance(other, SourceFrequency):
+            s2 = {other: 1}
+        else:
+            s2 = other.sources
         sources = {key: s1.get(key, 0) + s2.get(key, 0)
                    for key in set(s1) | set(s2)}
         return Frequency(f"{self.name}+{other.name}", sources=sources)
 
     def __sub__(self, other):
         s1 = self.sources
-        s2 = other.sources
+        if isinstance(other, SourceFrequency):
+            s2 = {other: 1}
+        else:
+            s2 = other.sources
         sources = {key: s1.get(key, 0) - s2.get(key, 0)
                    for key in set(s1) | set(s2)}
         return Frequency(f"{self.name}-{other.name}", sources=sources)
