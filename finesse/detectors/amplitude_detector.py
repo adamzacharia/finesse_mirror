@@ -3,6 +3,7 @@ Single-frequency amplitude and phase detector.
 """
 
 from .general import Detector
+from ..frequency import Frequency, SourceFrequency
 import numpy as np
 
 
@@ -24,8 +25,9 @@ class AmplitudeDetector(Detector):
         node : :class:`.Node`
             Node to read output from.
 
-        f : float
-            Frequency of light to detect (in Hz).
+        f : float or :class:`.SourceFrequency` or :class:`.Frequency`,
+            Frequency of light to detect (in Hz) or
+            :class:`.SourceFrequency` or :class:`.Frequency` object.
 
         n : int, optional
             TEM mode number in the x-direction. Defaults to 0.
@@ -41,18 +43,19 @@ class AmplitudeDetector(Detector):
 
     @property
     def f(self):
-        """Returns the detectable frequency of the amplitude detector.
+        """The detectable frequency of the amplitude detector.
 
-        Returns
-        -------
-        float
-            The detectable frequency.
+        :getter: Returns the detectable frequency.
+        :setter: Sets the detectable frequency.
         """
         return self.__f
 
     @f.setter
     def f(self, value):
-        self.__f = float(value)
+        if isinstance(value, Frequency) or isinstance(value, SourceFrequency):
+            self.__f = value.f
+        else:
+            self.__f = float(value)
 
     def get_output(self, sim):
         """Computes the output of the amplitude detector.

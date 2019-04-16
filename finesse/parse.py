@@ -184,6 +184,10 @@ class KatParser():
                     for k, v in det.items():
                         if v in consts:
                             det[k] = consts[v]
+                        elif k == "f":  # This is a frequency
+                            local = dict(map(lambda f: (f.name, f), model.source_frequencies))
+                            freq = eval(f"{v}".replace("$", ""), local)
+                            det[k] = freq
                     args = {}
                     for k in det:
                         if k not in node_names:
@@ -427,15 +431,16 @@ class _KatComponentLEX(Lexer):
         self.lineno += t.value.count('\n')
         self.pop_state()
 
-    @_(r"[$0-9\-+*(][a-zA-Z0-9_\-+*$()]+")
+    @_(r"[$0-9\-+*(][a-zA-Z0-9_\-+*$().]+")
     def FREQUENCY(self, t):
         if "$" not in t.value:
             # We've accidentally captured a number
             # TODO: this is a bit ugly, but possible unsolveable due to the
-            # possibility for frequencies to start with a number - can we get
+            # possibility for frequencies to start with a number - can we
             # fix this?
             t.type = "NUMBER"
             return self.NUMBER(t)
+        t.type = "NUMBER"
         return t
 
     # Number token including scientific notation, float,
