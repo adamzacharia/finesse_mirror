@@ -20,6 +20,8 @@ Properties
     Frequency.index
     Frequency.name
     Frequency.order
+    Frequency.sources
+    Frequency.is_audio
 
 Methods
 =======
@@ -30,3 +32,5 @@ Methods
     :toctree: generated/
 
     Frequency.__init__
+    Frequency.from_source
+    Frequency.modulation

@@ -44,17 +44,19 @@ Fields for accessing the various components that a model consists of.
 
 .. rubric:: Physical properties
 
-Properties related to the physical state of the model, including higher-order-mode
-content and the frequencies present.
+Properties related to the physical state of the model, including
+higher-order-mode content and the frequencies present.
 
 .. autosummary::
     :toctree: generated/
 
+    Model.epsilon
     Model.frequencies
     Model.fsig
     Model.gauss_commands
     Model.homs
     Model.last_trace
+    Model.lambda0
     Model.Nhoms
 
 .. rubric:: State of the model

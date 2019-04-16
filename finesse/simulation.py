@@ -278,10 +278,23 @@ class Simulation(object):
     def homs(self): return self.__HOMs
 
     @property
-    def frequencies(self): return self.__frequencies
+    def frequencies(self):
+        """The :class:`.Frequency` objects present in this simulation.
+
+        :getter: Returns a list of the simulation's frequencies (read-only).
+        """
+        return self.__frequencies
 
     @property
-    def source_frequencies(self): return self.__source_frequencies
+    def source_frequencies(self):
+        """The :class:`.SourceFrequency` objects that each component
+        depends on.
+
+        :getter: Returns a :class:`dict`, with
+                 :class:`.SourceFrequency` as the key, and
+                 :class:`set` of components as the value.
+        """
+        return self.__source_frequencies
 
     @property
     def name(self):
@@ -449,6 +462,8 @@ class Simulation(object):
         else:
             self.__frequencies = []
             audio = SourceFrequency("audio", self.model.fsig)
+            self.__source_frequencies = self.model.source_frequencies
+            self.__source_frequencies[audio] = set()
 
             N = 0
             for freq in self.model.frequencies:

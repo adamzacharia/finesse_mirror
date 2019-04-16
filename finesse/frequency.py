@@ -10,6 +10,17 @@ class SourceFrequency():
     given name and value.
     """
     def __init__(self, name, f):
+        """Constructs a new :class:`SourceFrequency` object with the
+        specified values.
+
+        Parameters
+        ----------
+        name : str
+            Name of the frequency.
+
+        f : float
+            Value of the frequency in Hz.
+        """
         self._unfreeze()
         self.__f = f
         self.name = name
@@ -65,6 +76,7 @@ class SourceFrequency():
 
     @property
     def f(self):
+        """The value of this frequency in Hz."""
         return self.__f
 
     @f.setter
@@ -93,8 +105,8 @@ class Frequency():
             The order of the frequency, defaults to zero.
 
         sources : dict, optional
-            Dictionary frequencies this frequency has been calculated
-            from, with :class:`.SourceFrequency`s as the keys and `int`s
+            Dictionary of frequencies this frequency has been calculated
+            from, with :class:`.SourceFrequency` as the keys and `int`
             as the values.
         """
         self.__name = name
@@ -185,6 +197,7 @@ class Frequency():
 
     @property
     def is_audio(self):
+        """Is this an audio sideband frequency?"""
         return self.__is_audio
 
     @property
@@ -237,7 +250,8 @@ class Frequency():
 
     @property
     def sources(self):
-        """Set of :class:`SourceFrequency`s that this frequency depends on.
+        """Set of :class:`SourceFrequency` objects that this frequency
+        depends on.
 
         :getter: Returns the set of frequencies (read-only).
         """

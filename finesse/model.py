@@ -181,7 +181,7 @@ class Model(object):
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`List`
+        """The frequencies stored in the model as a :class:`list`
         instance.
 
         :getter: Returns a list of the model frequencies (read-only).
