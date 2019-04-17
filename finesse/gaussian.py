@@ -24,6 +24,9 @@ class BeamParam(object):
         q = BeamParam(q=c) # where c is a complex number
         qnull = BeamParam() # a null beam parameter
 
+    where :math:`w_0` is the radius of the beam at the waist-position
+    :math:`z_0`, and :math:`z_R` is the Rayleigh range.
+
     The default wavelength and refractive index values can also be
     changed with (for example)::
 
@@ -163,7 +166,7 @@ class BeamParam(object):
         return np.abs(self.__q)* np.sqrt(self.__lambda / (self.__nr * math.pi * self.__q.imag))
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
-        """Computes the beam-size at a specified distance from/to
+        """Computes the radius of the beam at a specified distance from/to
         the beam waist position.
 
         Parameters
@@ -184,7 +187,7 @@ class BeamParam(object):
         Returns
         -------
         float
-            The beamsize of the beam using the specified properties.
+            The radius of the beam using the specified properties.
         """
         if z is None:
             z = self.z
@@ -277,7 +280,7 @@ class BeamParam(object):
 
     @property
     def w0(self):
-        """The waist-size of the beam (in metres).
+        """The radius of the waist of the beam (in metres).
 
         :getter: Returns the beam waist-size.
         :setter: Sets the beam waist-size.

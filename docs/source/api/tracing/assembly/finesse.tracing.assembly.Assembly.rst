@@ -1,25 +1,35 @@
-finesse.tracing.assembly.Assembly
-=================================
+========================================================
+``finesse.tracing.assembly.Assembly`` --- Assembly class
+========================================================
 
 .. currentmodule:: finesse.tracing.assembly
 
+Overview
+========
+
 .. autoclass:: Assembly
 
-   
-   .. automethod:: __init__
+Methods
+=======
 
-   
-   .. rubric:: Methods
+.. rubric:: Constructing an assembly class
 
-   .. autosummary::
-   
-      ~Assembly.__init__
-      ~Assembly.allow
-      ~Assembly.solve
-      ~Assembly.target
-   
-   
+.. autosummary::
+    :toctree: generated/
 
-   
-   
-   
+    Assembly.__init__
+
+.. rubric:: Parameters of the optimiser
+
+.. autosummary::
+    :toctree: generated/
+
+    Assembly.allow
+    Assembly.target
+
+.. rubric:: Executing the minimisation routine
+
+.. autosummary::
+    :toctree: generated/
+
+    Assembly.solve

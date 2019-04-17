@@ -1,22 +1,20 @@
-finesse.tracing.assembly.FreeParameter
-======================================
+==================================================================
+``finesse.tracing.assembly.FreeParameter`` --- FreeParameter class
+==================================================================
 
 .. currentmodule:: finesse.tracing.assembly
 
+Overview
+========
+
 .. autoclass:: FreeParameter
 
-   
-   .. automethod:: __init__
+Methods
+=======
 
-   
-   .. rubric:: Methods
+.. rubric:: Constructing a free parameter
 
-   .. autosummary::
-   
-      ~FreeParameter.__init__
-   
-   
+.. autosummary::
+    :toctree: generated/
 
-   
-   
-   
+    FreeParameter.__init__

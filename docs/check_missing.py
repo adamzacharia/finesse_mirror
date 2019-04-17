@@ -191,6 +191,8 @@ def check_multiple(src_file, doc_files, src_to_doc_path):
     if check_doc_files(doc_files, pd, src_to_doc_path):
         print()
 
+# TODO: change paths here such that check_missing can be run
+#       from any directory
 def recurse_check(file, pre_path=""):
     if file.endswith(".py") and file != "__init__.py":
         src_file = os.path.abspath(finesse.__file__.replace("__init__.py", pre_path + file))

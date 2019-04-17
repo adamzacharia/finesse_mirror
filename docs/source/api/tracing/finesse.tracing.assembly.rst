@@ -2,23 +2,14 @@ finesse.tracing.assembly
 ========================
 
 .. automodule:: finesse.tracing.assembly
+.. currentmodule:: finesse.tracing.assembly
 
-   
-   
-   
+Classes
+=======
 
-   
-   
-   .. rubric:: Classes
+.. autosummary::
+    :toctree: assembly/
 
-   .. autosummary::
-   
-      Assembly
-      FreeParameter
-      TargetParameter
-   
-   
-
-   
-   
-   
+    Assembly
+    FreeParameter
+    TargetParameter

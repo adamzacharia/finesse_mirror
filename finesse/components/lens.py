@@ -10,7 +10,7 @@ class Lens(Connector):
     A class representing a thin lens optical component with
     an associated focal length.
     """
-    def __init__(self, name, f):
+    def __init__(self, name, f=np.inf):
         """Constructs a new `Lens` instance with the specified
         properties.
 
@@ -19,8 +19,9 @@ class Lens(Connector):
         name : str
             Name of newly created `Lens` instance.
 
-        f : float
-            Focal length of the lens in metres.
+        f : float, optional
+            Focal length of the lens in metres, defaults
+            to infinity.
         """
         super().__init__(name)
 

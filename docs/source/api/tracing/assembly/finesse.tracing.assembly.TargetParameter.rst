@@ -1,29 +1,37 @@
-finesse.tracing.assembly.TargetParameter
-========================================
+======================================================================
+``finesse.tracing.assembly.TargetParameter`` --- TargetParameter class
+======================================================================
 
 .. currentmodule:: finesse.tracing.assembly
 
+Overview
+========
+
 .. autoclass:: TargetParameter
 
-   
-   .. automethod:: __init__
+Properties
+==========
 
-   
-   .. rubric:: Methods
+.. rubric:: Current value
 
-   .. autosummary::
-   
-      ~TargetParameter.__init__
-      ~TargetParameter.cost
-   
-   
+.. autosummary::
+    :toctree: generated/
 
-   
-   
-   .. rubric:: Attributes
+    TargetParameter.value
 
-   .. autosummary::
-   
-      ~TargetParameter.value
-   
-   
+Methods
+=======
+
+.. rubric:: Constructing a target parameter
+
+.. autosummary::
+    :toctree: generated/
+
+    TargetParameter.__init__
+
+.. rubric:: Cost function
+
+.. autosummary::
+    :toctree: generated/
+
+    TargetParameter.cost
