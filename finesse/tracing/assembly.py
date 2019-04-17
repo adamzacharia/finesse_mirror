@@ -32,7 +32,7 @@ class Assembly:
         self.target_parameters = [] # order is important!
 
     def allow(self, comp, attr, bounds):
-        """Set a free parameter for the optical train.
+        """Set a free parameter for the optical assembly.
 
         Parameters
         ----------
@@ -49,7 +49,7 @@ class Assembly:
         self.free_parameters.append(FreeParameter(comp, attr, bounds))
 
     def target(self, param, value):
-        """Set a target parameter for the optical train.
+        """Set a target parameter for the optical assembly.
 
         Parameters
         ----------
@@ -87,7 +87,7 @@ class Assembly:
         return [parameter.bounds for parameter in self.free_parameters]
 
     def solve(self, tol=None):
-        """Run the minimisation routine on the optical train.
+        """Run the minimisation routine on the optical assembly.
 
         This will attempt to minimise the :meth:`.TargetParameter.cost` function
         of each target parameter in the system.
