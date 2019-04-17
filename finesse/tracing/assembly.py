@@ -83,13 +83,13 @@ class Assembly:
         self._trace(update_values=values)
 
         # Total cost.
-        return sum([parameter.cost() for parameter in self.target_parameters])
+        return np.sqrt(sum([parameter.cost() ** 2 for parameter in self.target_parameters]))
 
     @property
     def _bounds(self):
         return [parameter.bounds for parameter in self.free_parameters]
 
-    def solve(self, tol=None):
+    def solve(self, tol=None, options=None):
         """Run the minimisation routine on the optical assembly.
 
         This will attempt to minimise the :meth:`.TargetParameter.cost` function
@@ -97,8 +97,10 @@ class Assembly:
 
         Parameters
         ----------
-        tol : float
+        tol : float, optional
             Tolerance for termination.
+        options : dict, optional
+            Solver-specific options.
 
         Returns
         -------
@@ -108,7 +110,7 @@ class Assembly:
         result = minimize(
             self._cost,
             [getattr(fp.param[0], fp.param[1]) for fp in self.free_parameters],
-            bounds=self._bounds, tol=tol
+            bounds=self._bounds, tol=tol, options=options
         )
 
         if result.success:
