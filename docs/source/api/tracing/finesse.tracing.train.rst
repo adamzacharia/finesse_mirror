@@ -1,16 +1,16 @@
-==========================================================
-``finesse.tracing.train`` --- Beam tracing based optimiser
-==========================================================
+=============================================================
+``finesse.tracing.assembly`` --- Beam tracing based optimiser
+=============================================================
 
-.. automodule:: finesse.tracing.train
-.. currentmodule:: finesse.tracing.train
+.. automodule:: finesse.tracing.assembly
+.. currentmodule:: finesse.tracing.assembly
 
 Classes
 =======
 
 .. autosummary::
-    :toctree: train/
+    :toctree: assembly/
 
+    Assembly
     FreeParameter
     TargetParameter
-    Train

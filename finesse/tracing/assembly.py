@@ -7,7 +7,8 @@ import abc
 import numpy as np
 from scipy.optimize import minimize
 
-class Train(object):
+
+class Assembly:
     """A class for optimising arbitrary geometric properties
     of a :class:`.Model` instance via beam tracing calls.
 
@@ -19,7 +20,7 @@ class Train(object):
         Sequence of :class:`.TargetParameter`
     """
     def __init__(self, model):
-        """Creates a new Train using the speficied model.
+        """Creates a new optical assembly using the speficied model.
 
         Parameters
         ----------
@@ -64,7 +65,6 @@ class Train(object):
     def _set_model_values(self, values):
         """Set specified parameter values in the model."""
         for parameter, value in zip(self.free_parameters, values):
-            #print(f"Setting {parameter.param[0]}.{parameter.param[1]} to {value}")
             setattr(parameter.param[0], parameter.param[1], value)
 
     def _trace(self, update_values=None):
@@ -81,12 +81,6 @@ class Train(object):
 
         # Total cost.
         return sum([parameter.cost() for parameter in self.target_parameters])
-
-    #@property
-    #def _initial_target_values(self):
-    #    # Compute beam parameters.
-    #    self._trace()
-    #    return [parameter.value for parameter in self.target_parameters]
 
     @property
     def _bounds(self):
@@ -122,8 +116,8 @@ class Train(object):
         return result.x
 
 
-class FreeParameter(object):
-    """A free parameter (or degree of freedom) of a :class:`.Train` instance."""
+class FreeParameter:
+    """A free parameter (or degree of freedom) of a :class:`.Assembly` instance."""
     def __init__(self, comp, attr, bounds):
         """Creates a new free parameter from the given component-attribute
         pair.
@@ -144,8 +138,8 @@ class FreeParameter(object):
         self.bounds = bounds
 
 
-class TargetParameter(object):
-    """A target parameter of a :class:`.Train` instance."""
+class TargetParameter:
+    """A target parameter of a :class:`.Assembly` instance."""
     def __init__(self, param, target):
         """Creates a new target parameter with the specified target value.
 
@@ -181,7 +175,4 @@ class TargetParameter(object):
             Absolute difference between :attr:`.TargetParameter.value` and
             the target value of the parameter.
         """
-        #print(f"calling cost method of target parameter: {self.variable}")
-        #print(f"\tvalue = {self.value}")
-        #print(f"\ttarget = {self.target_value}")
         return np.abs(self.value - self.target_value)

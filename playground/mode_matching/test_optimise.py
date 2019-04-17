@@ -1,6 +1,6 @@
 from finesse import Model, BeamParam
 from finesse.components import Cavity, Laser, Mirror
-from finesse.tracing.train import Train
+from finesse.tracing.assembly import Assembly
 
 model = Model()
 
@@ -22,7 +22,7 @@ print(f"Beam size at ETM n1.o = {model.etm.n1.o.q.beamsize()} m")
 print(f"Length of cavity = {model.itm.n2.o.attached_space.L} m")
 print(f"ITM RoC = {model.itm.Rc} m")
 
-system = Train(model)
+system = Assembly(model)
 system.allow(model.itm.n2.o.attached_space, 'L', bounds=(0, 10))
 system.allow(model.itm, "Rc", bounds=(-2, 5))
 system.target(model.etm.n1.o.q.beamsize, value=5e-4)

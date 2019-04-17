@@ -1,35 +1,35 @@
-===============================================
-``finesse.tracing.train.Train`` --- Train class
-===============================================
+========================================================
+``finesse.tracing.assembly.Assembly`` --- Assembly class
+========================================================
 
-.. currentmodule:: finesse.tracing.train
+.. currentmodule:: finesse.tracing.assembly
 
 Overview
 ========
 
-.. autoclass:: Train
+.. autoclass:: Assembly
 
 Methods
 =======
 
-.. rubric:: Constructing a train class
+.. rubric:: Constructing an assembly class
 
 .. autosummary::
     :toctree: generated/
 
-    Train.__init__
+    Assembly.__init__
 
 .. rubric:: Parameters of the optimiser
 
 .. autosummary::
     :toctree: generated/
 
-    Train.allow
-    Train.target
+    Assembly.allow
+    Assembly.target
 
 .. rubric:: Executing the minimisation routine
 
 .. autosummary::
     :toctree: generated/
 
-    Train.solve
+    Assembly.solve
