@@ -48,11 +48,14 @@ class Assembly:
         """
         self.free_parameters.append(FreeParameter(comp, attr, bounds))
 
-    def target(self, param, value):
+    def target(self, item, param, value):
         """Set a target parameter for the optical assembly.
 
         Parameters
         ----------
+        item : any
+            The item that possesses the attribute to target.
+
         param : any
             A suitable target parameter - typically an attribute or
             method of :class:`.BeamParam`.
@@ -60,7 +63,7 @@ class Assembly:
         value : float
             The target value for the parameter.
         """
-        self.target_parameters.append(TargetParameter(param, value))
+        self.target_parameters.append(TargetParameter(item, param, value))
 
     def _set_model_values(self, values):
         """Set specified parameter values in the model."""
@@ -140,11 +143,14 @@ class FreeParameter:
 
 class TargetParameter:
     """A target parameter of a :class:`.Assembly` instance."""
-    def __init__(self, param, target):
+    def __init__(self, item, param, target):
         """Creates a new target parameter with the specified target value.
 
         Parameters
         ----------
+        item : any
+            The item that possesses the attribute to target.
+
         param : any
             A suitable target parameter - typically an attribute or
             method of :class:`.BeamParam`.
@@ -152,6 +158,7 @@ class TargetParameter:
         target : float
             The target value for the parameter.
         """
+        self.item = item
         self.variable = param
         self.target_value = target
 
@@ -161,9 +168,10 @@ class TargetParameter:
 
         :getter: Returns the current value.
         """
-        if callable(self.variable):
-            return self.variable()
-        return self.variable
+        param = getattr(self.item, self.variable)
+        if callable(param):
+            param = param()
+        return param
 
     def cost(self):
         """The cost function for minimisation of the difference between

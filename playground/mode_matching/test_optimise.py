@@ -25,7 +25,7 @@ print(f"ITM RoC = {model.itm.Rc} m")
 system = Assembly(model)
 system.allow(model.itm.n2.o.attached_space, 'L', bounds=(0, 10))
 system.allow(model.itm, "Rc", bounds=(-2, 5))
-system.target(model.etm.n1.o.q.beamsize, value=5e-4)
+system.target(model.etm.n1.o.q, 'beamsize', value=5e-4)
 
 result = system.solve(tol=1e-8)
 
