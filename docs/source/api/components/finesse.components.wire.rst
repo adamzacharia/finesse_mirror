@@ -15,9 +15,10 @@ Overview
 Methods
 =======
 
-.. rubric:: Constructing a space
+.. rubric:: Constructing a wire
 
 .. autosummary::
     :toctree: generated/
 
     Wire.__init__
+    Wire.connect

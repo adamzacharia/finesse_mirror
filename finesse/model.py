@@ -661,32 +661,42 @@ class Model(object):
     def chain(self, *args, start=None, port=None):
         """
         Utility function for connecting multiple connectable objects in
-        a sequential list together. Between each item the connection details
-        can be specfied, such as length or refractive index. This function
-        also adds the elements to the model and returns those as a tuple
-        to for the user to store if required.
+        a sequential list together. Between each item the connection
+        details can be specfied, such as length or refractive index.
+        This function also adds the elements to the model and returns
+        those as a tuple to for the user to store if required.
 
         Examples
         --------
-        Make a quick 1m cavity and store the added components into variables::
+        Make a quick 1m cavity and store the added components into
+        variables::
 
             l1, m1, m2 = ifo.chain(Laser('l1'),
                                    Mirror('m1'),
                                    1,
                                    Mirror('m2'))
 
-        Or more specific about connection parameters by providing a dictionary.
-        This dictionary is passed to the :meth:`Model.connect` method as kwargs so see
-        there for which options you can specify. For optical connections we can
-        set lengths and refractive index of the space::
+        Or be more specific about connection parameters by providing a
+        dictionary. This dictionary is passed to the
+        :meth:`Model.connect` method as kwargs so see there for which
+        options you can specify. For optical connections we can set
+        lengths and refractive index of the space::
 
             ifo.chain(Laser('l1'),
                       Mirror('AR'),
                       {'L':1e-2, 'nr':1.45},
                       Mirror('HR'))
 
-        The starting point of the chain can be specfied for more complicated
-        setups like a Michelson::
+        A pre-constructed :class:`.Space`, :class:`.Wire` or
+        :class:`.Joint` can also be used::
+
+            ifo.chain(Laser('l1'),
+                      Mirror('AR'),
+                      Space('scav', L=1e-2, nr=1.45),
+                      Mirror('HR'))
+
+        The starting point of the chain can be specfied for more
+        complicated setups like a Michelson::
 
             ifo = Model()
             ifo.chain(Laser('lsr'), Beamsplitter('bs'))
@@ -712,16 +722,18 @@ class Model(object):
         Parameters
         ----------
         start: component, optional
-            This is the component to start the chain from. If None, then a completely new
-            chain of components is generated.
+            This is the component to start the chain from. If None, then
+            a completely new chain of components is generated.
         port: int, optional (required if `start` defined)
-            The port number at the `start` component provided to start the chain from. This must
-            be a free unconnected port at the `start` component or an exception will be thrown.
+            The port number at the `start` component provided to start
+            the chain from. This must be a free unconnected port at the
+            `start` component or an exception will be thrown.
 
         Returns
         -------
         tuple
-            A tuple containing the objects added. The `start` component is never returned.
+            A tuple containing the objects added. The `start` component
+            is never returned.
         """
         import numbers
 
@@ -742,7 +754,12 @@ class Model(object):
             was_prev_connector = True
 
         for i, item in enumerate(args):
-            if isinstance(item, Connector):
+            if (isinstance(item, Space)
+                    or isinstance(item, Wire)
+                    or isinstance(item, Joint)):
+                connections.append({'connector': item})
+                was_prev_connector = False
+            elif isinstance(item, Connector):
                 if was_prev_connector:
                     if i == 0 and start is not None:
                         connections.append({'port': port})
@@ -791,8 +808,7 @@ class Model(object):
         else:
             return connectors[1:]
 
-
-    def connect(self, A, B, name=None, L=0, nr=1):
+    def connect(self, A, B, name=None, L=0, nr=1, connector=None):
         """
         Connects two ports in a model together. The ports should be of the same
         type, e.g. both optical ports.
@@ -809,22 +825,29 @@ class Model(object):
         B : :class:`.Connector` or :class:`.Port`
             Second component to connect (target).
 
-        name : str
-            Name of newly created :class:`.Space` or :class:`.Wire` instance.
+        name : str, optional
+            Name of newly created :class:`.Space` or :class:`.Wire`
+            instance.
 
-        L : float
-            Length of newly created :class:`.Space` instance.
+        L : float, optional
+            Length of newly created :class:`.Space` or :class:`.Wire`
+            instance.
 
-        nr : float
-            Index of refraction of newly created :class:`.Space` instance.
+        nr : float, optional
+            Index of refraction of newly created :class:`.Space` or
+            :class:`.Wire` instance.
+
+        connector : :class:`.Space` or :class:`.Wire`, optional
+            Existing component to use for connection. If this is None, a
+            connecting :class:`.Space` or :class:`.Wire` will be created.
 
         Raises
         ------
         Exception
-            If matrix has already been built, either of `compA` or `compB` are not
-            present in the model, either of `portA` or `portB` are already connected
-            or either of `portA` or `portB` are not valid options at the specified
-            component(s).
+            If matrix has already been built, either of `compA` or
+            `compB` are not present in the model, either of `portA` or
+            `portB` are already connected or either of `portA` or
+            `portB` are not valid options at the specified component(s).
         """
         if self.is_built:
             raise Exception("Matrix has already been built, you must finish"
@@ -866,15 +889,17 @@ class Model(object):
         assert(ports[0]._model == ports[1]._model)
         assert(ports[0].type == ports[1].type)
 
-        if (ports[0].type == NodeType.OPTICAL):
-            con = Space(*ports, name=name, L=L, nr=nr)
-        elif (ports[0].type == NodeType.ELECTRICAL):
-            con = Wire(*ports, name=name)
-        elif (ports[0].type == NodeType.MECHANICAL):
-            con = Joint(*ports, name=name)
+        if connector is None:
+            if (ports[0].type == NodeType.OPTICAL):
+                connector = Space(name, *ports, L=L, nr=nr)
+            elif (ports[0].type == NodeType.ELECTRICAL):
+                connector = Wire(name, *ports)
+            elif (ports[0].type == NodeType.MECHANICAL):
+                connector = Joint(name, *ports)
+        else:
+            connector.connect(*ports)
 
-        self.add(con)
-
+        self.add(connector)
 
     def plot_graph(self):
         """Plots the configuration with nodes positioned using the

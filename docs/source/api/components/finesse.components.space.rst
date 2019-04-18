@@ -30,6 +30,7 @@ Methods
     :toctree: generated/
 
     Space.__init__
+    Space.connect
 
 .. rubric:: Beam parameter tracing
 

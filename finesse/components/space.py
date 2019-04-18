@@ -3,10 +3,13 @@ Space-type objects representing physical distances between components.
 """
 
 import numpy as np
+import logging
 
 from finesse.components import Connector, NodeType
 from .general import InteractionType
 from .node import NodeDirection
+
+LOGGER = logging.getLogger(__name__)
 
 
 class Space(Connector):
@@ -15,26 +18,21 @@ class Space(Connector):
     interferometer configuration, with a given length and index
     of refraction.
     """
-    def __init__(self, portA, portB, name=None, L=0, nr=1):
+
+    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1):
         """
         Constructs a new instance of `Space` with the specified properties.
 
-        .. note::
-
-            Construction of `Space` instances should not be performed directly,
-            they are generated automatically when calling :meth:`.Model.connect`
-            or :meth:`.Model.chain`.
-
         Parameters
         ----------
-        portA : :class:`.Port`
-            Port to connect
-
-        portB : :class:`.Port`
-            Port to connect
-
-        name : str
+        name : str, optional
             Name of newly created :class:`.Space` instance.
+
+        portA : :class:`.Port`, optional
+            Port to connect
+
+        portB : :class:`.Port`, optional
+            Port to connect
 
         L : float, optional
             Length of newly created :class:`.Space` instance, default is 0.0.
@@ -43,25 +41,54 @@ class Space(Connector):
             Index of refraction of newly created :class:`.Space` instance,
             default is unity.
         """
-        if portA.type != NodeType.OPTICAL:
+        if (portA is None) != (portB is None):
+            LOGGER.warn("Can't construct a space with only one port "
+                        "connected, ignoring ports.")
+            portA = None
+            portB = None
+
+        if portA is not None and portA.type != NodeType.OPTICAL:
             raise Exception("PortA argument is not an optical port")
-        if portB.type != NodeType.OPTICAL:
+        if portB is not None and portB.type != NodeType.OPTICAL:
             raise Exception("PortB argument is not an optical port")
 
-        compA = portA.component.name
-        compB = portB.component.name
-
         if name is None:
-            name = "{}_{}__{}_{}".format(compA, portA.name, compB, portB.name)
+            if portA is not None and portB is not None:
+                compA = portA.component.name
+                compB = portB.component.name
+                name = f"{compA}_{portA.name}__{compB}_{portB.name}"
+            else:
+                raise ValueError("Cannot create an unconnected space without "
+                                 "providing a name")
 
         super().__init__(name)
 
         self.nr = nr
-        self.L  = L
+        self.L = L
 
         self._add_port('n1', NodeType.OPTICAL)
         self._add_port('n2', NodeType.OPTICAL)
 
+        # Modulation input
+        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        if portA is not None and portB is not None:
+            self.connect(portA, portB)
+
+    def connect(self, portA, portB):
+        """
+        Sets the ports of this `Space`.
+
+        Parameters
+        ----------
+        portA : :class:`.Port`, optional
+            Port to connect
+
+        portB : :class:`.Port`, optional
+            Port to connect
+        """
         # From the Space's perspective the input and output
         # nodes are swapped around for its ports
         self.n1._add_node('i', None, portA.o)
@@ -69,22 +96,24 @@ class Space(Connector):
         self.n2._add_node('i', None, portB.o)
         self.n2._add_node('o', None, portB.i)
 
-        self._register_node_coupling(self.n1.i, self.n2.o,
-                                     interaction_type=InteractionType.TRANSMISSION,
-                                     forced_name=f'{self.name}.n1.i->{self.name}.n2.o')
-        self._register_node_coupling(self.n2.i, self.n1.o,
-                                     interaction_type=InteractionType.TRANSMISSION,
-                                     forced_name=f'{self.name}.n2.i->{self.name}.n1.o')
-
-        # Modulation input
-        self._add_port('phase_sig', NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+        self._register_node_coupling(
+            self.n1.i,
+            self.n2.o,
+            interaction_type=InteractionType.TRANSMISSION,
+            forced_name=f'{self.name}.n1.i->{self.name}.n2.o')
+        self._register_node_coupling(
+            self.n2.i,
+            self.n1.o,
+            interaction_type=InteractionType.TRANSMISSION,
+            forced_name=f'{self.name}.n2.i->{self.name}.n1.o')
 
         base_conn_str = f'{self.name}.{self.phase_sig.name}.i->{self.name}'
-        self._register_node_coupling(self.phase_sig.i, self.n1.o, forced_name=f'{base_conn_str}.n1.o')
-        self._register_node_coupling(self.phase_sig.i, self.n2.o, forced_name=f'{base_conn_str}.n2.o')
-
+        self._register_node_coupling(self.phase_sig.i,
+                                     self.n1.o,
+                                     forced_name=f'{base_conn_str}.n1.o')
+        self._register_node_coupling(self.phase_sig.i,
+                                     self.n2.o,
+                                     forced_name=f'{base_conn_str}.n2.o')
 
     @property
     def L(self):
@@ -95,10 +124,9 @@ class Space(Connector):
         """
         return self.__L
 
-
     @L.setter
-    def L(self, value): self.__L = value
-
+    def L(self, value):
+        self.__L = value
 
     @property
     def nr(self):
@@ -110,14 +138,13 @@ class Space(Connector):
         """
         return self.__nr
 
-
     @nr.setter
-    def nr(self, value): self.__nr = value
-
+    def nr(self, value):
+        self.__nr = value
 
     def ABCD(self, from_node, to_node, direction='x'):
-        r"""Computes and returns the ABCD matrix of this space component. This is
-        given by,
+        r"""Computes and returns the ABCD matrix of this space
+        component. This is given by,
 
         .. math::
             M = \begin{pmatrix}
@@ -125,8 +152,8 @@ class Space(Connector):
                     0 & 1
                 \end{pmatrix},
 
-        where :math:`L` is the length of the space and :math:`n_r` is the index
-        of refraction.
+        where :math:`L` is the length of the space and :math:`n_r` is
+        the index of refraction.
 
         Parameters
         ----------
@@ -137,9 +164,10 @@ class Space(Connector):
             Node to trace to.
 
         direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'. Note the
-            ABCD matrix returned is dimension-independent for a space, thus
-            this method will return the same result for both 'x' and 'y'.
+            Direction of ABCD matrix computation, default is 'x'. Note
+            the ABCD matrix returned is dimension-independent for a
+            space, thus this method will return the same result for both
+            'x' and 'y'.
 
         Returns
         -------
@@ -150,28 +178,23 @@ class Space(Connector):
         ------
         err : :class:`.NodeException`
             If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+            or if `from_node` and `to_node` are both inputs or both
+            outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        return np.matrix(
-            [
-                [1.0, self.L/self.nr],
-                [0.0, 1.0]
-            ]
-        )
-
+        return np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])
 
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        
-        
+
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
         self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        
+
         for freq in sim.frequencies:
-            a = self.__I * np.exp(-2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
+            a = self.__I * np.exp(
+                -2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
             sim[(self, 'n1.i->n2.o', freq, freq)][:] = a
             sim[(self, 'n2.i->n1.o', freq, freq)][:] = a
 
@@ -179,14 +202,13 @@ class Space(Connector):
             if self.phase_sig.enabled:
                 self._fill_space_phase_signal(sim, carrier)
 
-        
     def _fill_space_phase_signal(self, sim, carrier):
         f0 = sim.model._CLIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
-        c_n1_i = carrier.out[carrier.field(self.n1.i)]        
+        c_n1_i = carrier.out[carrier.field(self.n1.i)]
         c_n2_i = carrier.out[carrier.field(self.n2.i)]
-        
+
         for freq in sim.frequencies:
             ks = kc * (1 + freq.order * sim.model.fsig / f0)
 
@@ -199,5 +221,9 @@ class Space(Connector):
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
 
-            np.multiply(c_n1_i * factor, self.__I, out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
-            np.multiply(c_n2_i * factor, self.__I, out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+            np.multiply(c_n1_i * factor,
+                        self.__I,
+                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+            np.multiply(c_n2_i * factor,
+                        self.__I,
+                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
