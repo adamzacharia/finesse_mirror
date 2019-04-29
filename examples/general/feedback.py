@@ -24,7 +24,6 @@ finesse.plotting.style.use('default')
 
 ifo = Model()
 ifo.fsig = 10
-ifo.homs.append('00')
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')

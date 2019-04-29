@@ -7,7 +7,7 @@ from .general import CouplingType, Connector, NodeDirection, NodeType
 class FilterZPK(Connector):
     def __init__(self, name, zpk):
         super().__init__(name)
-        
+
         self.zpk = list(zpk)
 
         self._add_port("p1", NodeType.ELECTRICAL)
@@ -26,12 +26,13 @@ class FilterZPK(Connector):
         return scipy.signal.freqs_zpk(*self.zpk, 2*np.pi*f)[1]
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
-            Hf = self.__I * self.eval(sim.model.fsig) 
-            
+            Hf = self.__I * self.eval(sim.model.fsig)
+
             for freq in sim.frequencies:
                 sim[(self, 'p1.i->p2.o', None, None)][:] = Hf
                 sim[(self, 'p2.i->p1.o', None, None)][:] = Hf

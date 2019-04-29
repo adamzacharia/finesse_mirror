@@ -149,6 +149,7 @@ def check_doc_files(files, parsed_docs, src_to_doc_path):
     for file in files:
         if not os.path.isfile(file):
             print("\x1b[0;30;41mNo documentation file: {} present\x1b[0m".format(file))
+            continue
         with open(file) as f:
             docfile_contents = f.read()
             # stores [name, (type_str, name in docfile, name has docstrings)]
@@ -191,20 +192,15 @@ def check_multiple(src_file, doc_files, src_to_doc_path):
     if check_doc_files(doc_files, pd, src_to_doc_path):
         print()
 
-# TODO: change paths here such that check_missing can be run
-#       from any directory
 def recurse_check(file, pre_path=""):
     if file.endswith(".py") and file != "__init__.py":
         src_file = os.path.abspath(finesse.__file__.replace("__init__.py", pre_path + file))
-        src_to_doc_path = os.path.abspath(
-            f"source/api/{pre_path + '/' if pre_path else ''}{file.split('.')[0]}"
-        )
-        this_doc_file = os.path.abspath(
-            "source/api{0}finesse.{1}{2}.rst".format(
-                '/' + pre_path if pre_path else '/',
-                pre_path.split('/')[0] + '.' if pre_path else '',
-                file.split('.')[0]
-            )
+        doc_real_path = os.path.dirname(os.path.realpath(__file__))
+        src_to_doc_path = doc_real_path + f"/source/api/{pre_path + '/' if pre_path else ''}{file.split('.')[0]}"
+        this_doc_file = doc_real_path + "/source/api{0}finesse.{1}{2}.rst".format(
+            '/' + pre_path if pre_path else '/',
+            pre_path.split('/')[0] + '.' if pre_path else '',
+            file.split('.')[0]
         )
         # check whether the documentation for the corresponding
         # source file is split into its own sub-directory

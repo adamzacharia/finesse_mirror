@@ -13,6 +13,7 @@ from .components import FrequencyGenerator
 from .components.node import NodeType
 from .freeze import canFreeze
 from .frequency import Frequency, SourceFrequency
+from .model import SpatialType
 from .utilities import check_name
 
 LOGGER = logging.getLogger(__name__)
@@ -257,6 +258,13 @@ class Simulation(object):
     @property
     def is_audio(self): return self.__audio_freq
 
+    # TODO: decide whether we want this - not strictly necessary as this can
+    #       be determined via the model anyway, but all _fill_matrix and _on_build
+    #       methods seem to reference attributes via the Simulation rather than
+    #       the Model right now so this is for convenience
+    @property
+    def is_modal(self): return self.model.spatial_type == SpatialType.MODAL
+
     @property
     def model(self):
         """A reference to the underlying :class:`.Model` instance.
@@ -480,7 +488,7 @@ class Simulation(object):
                 N += 2
 
         Nf   = len(self.__frequencies)
-        Nhom = len(self.__HOMs)
+        Nhom = len(self.__HOMs) if self.is_modal else 1
 
         assert(Nhom > 0)
         assert(Nf > 0)
@@ -543,7 +551,7 @@ class Simulation(object):
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
                         continue
-                        
+
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for i, ifreq in enumerate(self.frequencies):
@@ -583,7 +591,7 @@ class Simulation(object):
 
                         if tuple(key) not in self.__submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
-                        
+
                             #print(*iodx, self.name, smname, i, j)
                             # Then we get a view of the underlying matrix which
                             # we set the values with.

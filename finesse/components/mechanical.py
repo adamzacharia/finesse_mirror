@@ -100,7 +100,8 @@ class Joint(Connector):
                         self._register_node_coupling(na, nb)
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:
@@ -124,7 +125,8 @@ class PZT(Connector):
         self._register_node_coupling(self.p1.i, self.mech.o)
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:

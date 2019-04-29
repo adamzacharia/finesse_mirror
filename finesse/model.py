@@ -4,6 +4,7 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
+import enum
 import numpy as np
 import weakref
 import logging
@@ -27,6 +28,9 @@ from .utilities import check_name, pairwise
 
 LOGGER = logging.getLogger(__name__)
 
+class SpatialType(enum.Enum):
+    PLANE = 0
+    MODAL = 1
 
 @canFreeze
 class Model(object):
@@ -39,35 +43,57 @@ class Model(object):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    def __init__(self):
+    def __init__(self, spatial_type=SpatialType.PLANE, maxtem=None):
         """Constructs a new, empty `Model` instance."""
         import networkx as nx
+
+        # graph storage
         self.__nx = nx
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
+
+        # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__frequency_generators = []
+        self.__spaces = Freezable()
+
+        # attributes for running simulations
         self.__puts = []
         self.__xaxis = None
         self.__yaxis = None
+
+        # frequency storage
         self.__source_frequencies = dict()
         self.__frequencies = []
+
+        # HOM related attributes
         self.__homs = []
-        self.__spaces = Freezable()
-        self.__fsig = None
+        if spatial_type == SpatialType.MODAL:
+            if maxtem is None: maxtem = 0
+            self.maxtem = maxtem
+        else:
+            if maxtem is not None:
+                maxtem = None
+                LOGGER.warning(f"Disregarding maxtem value set in model: {model} constructor",
+                               subsystem=logging.OPTICS)
+        self.__spatial_type = spatial_type
+        self.maxtem = maxtem
         self.__tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
-        self.__lambda0 = 1064e-9
 
+        # signal attributes
+        self.__fsig = None
+
+        # constants
+        self.__lambda0 = 1064e-9
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
         self.__epsilon = self.__lambda0 / (2 * np.pi)
-
         # ratio of epsilon_0/c, used in converting
         # between power and optical fields. Typically
         # use just renormalise and use 1, putting
@@ -164,12 +190,51 @@ class Model(object):
         self.__epsilon = value
 
     @property
+    def spatial_type(self):
+        """The spatial type of the model - i.e. either plane wave or
+        modal based.
+
+        :getter: The model spatial type (read-only).
+        """
+        return self.__spatial_type
+
+    @property
     def homs(self):
         """A list of higher-order modes (HOMs) included in the model.
 
         :getter: Returns a list of the HOMs in the model (read-only).
         """
         return self.__homs
+
+    @property
+    def maxtem(self):
+        """The maximum Tranverse Electro-magnetic Mode (TEM) order
+        associated with the model.
+
+        :getter: Returns the maximum modal order of the model.
+        :setter: Sets the maximum modal order of the model by
+                 appending the necessary HOMs to :attr:`.Model.homs`.
+        """
+        if self.spatial_type == SpatialType.PLANE:
+            return None
+        return int(-1.5 + np.sqrt(2*self.Nhoms + 0.25))
+
+    @maxtem.setter
+    def maxtem(self, value):
+        self.__homs.clear()
+        if value is None or (isinstance(value, str) and value.casefold() == "off"):
+            if self.__spatial_type == SpatialType.MODAL:
+                self.__spatial_type = SpatialType.PLANE
+                LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves",
+                            subsystem=logging.OPTICS)
+        else:
+            if self.spatial_type == SpatialType.PLANE:
+                self.__spatial_type = SpatialType.MODAL
+                LOGGER.info(f"Turning on HOMs and switching model: {self} to modal",
+                            subsystem=logging.OPTICS)
+            for i in range(1+value):
+                for j in range(1+value):
+                    if i + j <= value: self.__homs.append(f"{i}{j}")
 
     @property
     def Nhoms(self):

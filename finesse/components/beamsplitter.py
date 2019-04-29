@@ -287,7 +287,7 @@ class Beamsplitter(Surface):
         )
 
     def _on_build(self, sim):
-        tmp = np.eye(len(sim.homs), dtype=np.complex128)
+        tmp = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
         self.K12 = tmp.copy()
         self.K21 = tmp.copy()
         self.K34 = tmp.copy()

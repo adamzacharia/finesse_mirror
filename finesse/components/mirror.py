@@ -170,11 +170,11 @@ class Mirror(Surface):
         )
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
-        self.K11 = np.eye(len(sim.homs), dtype=np.complex128)
-        self.K12 = np.eye(len(sim.homs), dtype=np.complex128)
-        self.K21 = np.eye(len(sim.homs), dtype=np.complex128)
-        self.K22 = np.eye(len(sim.homs), dtype=np.complex128)
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.K11 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.K12 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.K21 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.K22 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
@@ -239,7 +239,9 @@ class Mirror(Surface):
             factor *= 2 * (1 + freq.carrier.f / f0) * self._r
             ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
 
-            for i, hom in enumerate(sim.homs):
+            if sim.is_modal: homs = sim.homs
+            else: homs = ["00"]
+            for i, hom in enumerate(homs):
                 tn = int(hom[0])
                 turn = -1**tn
                 idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
@@ -250,7 +252,7 @@ class Mirror(Surface):
                     sig = sig.conj()
                 sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
 
-            for i, hom in enumerate(sim.homs):
+            for i, hom in enumerate(homs):
                 tn = int(hom[0])
                 turn = -1**tn
                 idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)

@@ -186,11 +186,11 @@ class Space(Connector):
 
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
         for freq in sim.frequencies:
             a = self.__I * np.exp(

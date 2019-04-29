@@ -9,7 +9,6 @@ from finesse.detectors import PowerDetector
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.homs.append('00')
 
 l1 = Laser('l1', P=1)
 m1 = Mirror('m1', T=0.5, R=0.5)

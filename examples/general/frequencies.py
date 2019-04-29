@@ -28,7 +28,6 @@ k.parse("""
 
 
 ifo = k.build()
-ifo.homs.append('00')
 
 carrier = ifo.build()
 

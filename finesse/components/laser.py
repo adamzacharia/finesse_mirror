@@ -107,7 +107,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__f = self.getf(self.__f.name)
-        self.__I = np.eye(len(sim.homs), dtype=np.complex128)
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:
@@ -157,8 +157,10 @@ class Laser(Connector, FrequencyGenerator):
         Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
                * np.exp(1j*np.deg2rad(self.phase)))
 
-        for i, hom in enumerate(sim.homs):
-            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
+        if sim.is_modal: homs = sim.homs
+        else: homs = ["00"]
+        for i, hom in enumerate(homs):
+                sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)
