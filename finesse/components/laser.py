@@ -5,9 +5,9 @@ Laser-type optical components for producing beams.
 import numpy as np
 
 from ..frequency import SourceFrequency, Frequency
+from ..utilities import z_rotate_phase
 from .general import Connector, FrequencyGenerator
 from .node import NodeType, NodeDirection
-
 
 class Laser(Connector, FrequencyGenerator):
     """
@@ -68,6 +68,7 @@ class Laser(Connector, FrequencyGenerator):
 
         self.__P = P
         self.__phase = phase
+        self.__power_coeffs = {}
 
     @property
     def P(self):
@@ -105,9 +106,36 @@ class Laser(Connector, FrequencyGenerator):
     @f.setter
     def f(self, value): self.__f.f = value
 
+    def tem(n, m, factor, phase):
+        if not self._model.is_modal:
+            raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
+        if n + m > self._model.maxtem:
+            raise ValueError("n + m larger than maximum order for TEM.")
+        self.__power_coeffs[(n, m)] = z_rotate_phase(complex(np.sqrt(factor), 0), np.radians(phase))
+
     def _on_build(self, sim):
         self.__f = self.getf(self.__f.name)
         self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+
+        # TODO: (sjr) should these normalisations happen in _on_build?
+
+        # normalise input fields to overall power
+        s = np.sum(np.array(self.__power_coeffs.values()))
+        for pc in self.__power_coeffs.values():
+            pc /= np.sqrt(s)
+
+        # set correct Gouy phase
+        if sim.is_modal:
+            qx, qy, _ = sim.model.last_trace.data.get(self.n1.o, (None, None, None))
+            if qx is None or qy is None:
+                raise RuntimeError(f"unable to retrieve beam parameters of node: {self.n1.o}"
+                                f"at laser: {self}")
+            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
+
+            for (n, m), pc in self.__power_coeffs.items():
+                phase = (n + 0.5) * qx.gouy() + (m + 0.5) * gouy(qy)
+                pc = z_rotate_phase(pc, phase - phase00)
+
 
     def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:

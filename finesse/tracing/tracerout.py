@@ -2,11 +2,13 @@
 Output data structure for non-utility beam trace executions.
 """
 
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
 from ..components.node import QSetMode
 from ..gaussian import BeamParam
+
+TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 class TracerOut(object):
     """
@@ -73,8 +75,3 @@ class TracerOut(object):
         for node, (_, qy, _) in self.data.items():
             qys[node] = qy
         return qys
-
-    def _reset(self, node):
-        for i in range(2):
-            self.__data[node][i].q = None
-        self.__data[node][2] = QSetMode.NOTSET

@@ -6,6 +6,7 @@ Finesse package.
 from enum import Enum
 import re
 from itertools import tee
+import numpy as np
 
 class SI(Enum):
     """Enum defining common SI unit constant names. Look-up
@@ -212,3 +213,12 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
         nr=nr2,
         q=nr2 * (Mabcd[0, 0] * q1/float(nr1) + Mabcd[0, 1]) / (Mabcd[1, 0] * q1/float(nr1) + Mabcd[1, 1])
     )
+
+def z_rotate_phase(z, ph):
+    """Rotation of the phase of a complex number by an amount in radians."""
+    cphr = np.cos(ph)
+    sphr = np.sin(ph)
+    zrot = complex(0, 0)
+    zrot.real = z.real * cphr - z.imag * sphr
+    zrot.imag = z.real * sphr + z.imag * cphr
+    return zrot

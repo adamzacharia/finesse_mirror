@@ -12,7 +12,7 @@ a brief description of the contents of each.
 
 from .beamtrace import BeamTrace
 from .tracer import Tracer, TraceType
-from .tracerout import TracerOut
+from .tracerout import TracerOut, TraceDataEntry
 
 if __doc__:
     def collect_submodules():

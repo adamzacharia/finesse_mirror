@@ -47,12 +47,8 @@ class BeamParam(object):
         self.__q = None
         self.__lambda = wavelength
         self.__nr = nr
-        self.__is_null = False
 
-        if not args and not kwargs:
-            self.__is_null = True
-
-        elif len(args) == 1:
+        if len(args) == 1:
             self.__q = complex(args[0])
 
         elif len(kwargs) == 1:
@@ -90,20 +86,7 @@ class BeamParam(object):
     def wavelength(self,value): self.__lambda = value
 
     def __repr__(self):
-        if self.__is_null:
-            return f"<{self.__class__.__name__} (NULL) at {hex(id(self))}>"
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (self.__class__.__name__, self.w0, self.w, self.z, hex(id(self)))
-
-    @property
-    def is_null(self):
-        """Flag indicating whether a beam parameter is null.
-
-        A null beam parameter is one which has not been set such that
-        :attr:`.BeamParam.q` is `None`.
-
-        :getter: Returns true if null, false otherwise.
-        """
-        return self.__is_null
 
     @property
     def nr(self):
@@ -120,18 +103,8 @@ class BeamParam(object):
         """The complex beam parameter value (:math:`q`).
 
         :getter: Returns the complex beam parameter value.
-        :setter: Sets the complex beam parameter value.
         """
         return self.__q
-
-    @q.setter
-    def q(self, value):
-        if value is None:
-            self.__q = None
-            self.__is_null = True
-        else:
-            self.__q = complex(value)
-            self.__is_null = False
 
     @property
     def z(self):

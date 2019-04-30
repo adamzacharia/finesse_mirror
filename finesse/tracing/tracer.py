@@ -17,6 +17,7 @@ from ..paths import OpticalPath
 from ..utilities import apply_ABCD, attached_refractive_indices
 
 from .beamtrace import BeamTrace
+from .tracerout import TraceDataEntry
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
@@ -318,7 +319,7 @@ class Tracer(object):
             # have been set with a gauss command - if so then stop this trace branch
             # and restart from that node (user traced qs take precedence)
             for n in opt_network.successors(nxt[0]):
-                if (n in trace_out.data and trace_out.data[n][2] == QSetMode.USER
+                if (n in trace_out.data and trace_out.data[n].set_mode == QSetMode.USER
                         and n.opposite not in opt_network.predecessors(current)):
                     successors.clear()
                     self.__run_simtrace(
@@ -358,7 +359,7 @@ class Tracer(object):
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
                 for p in pre:
-                    if trace_out.data[p][2] == QSetMode.USER_TRACED:
+                    if trace_out.data[p].set_mode == QSetMode.USER_TRACED:
                         current = p
                         break
 
@@ -403,17 +404,20 @@ class Tracer(object):
                 curr_node, next_node, to_comp
             )
 
-            if data[next_node][0].is_null or data[next_node][1].is_null:
-                qx = apply_ABCD(Mabcd_x, data[curr_node][0], curr_node_nr, next_node_nr)
-                qy = apply_ABCD(Mabcd_y, data[curr_node][1], curr_node_nr, next_node_nr)
-                data[next_node][0].q = qx.q
-                data[next_node][1].q = qy.q
-                data[next_node][2] = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+            if (not next_node in data.keys()
+                    or data[next_node].qx is None or data[next_node].qy is None):
+                qx = apply_ABCD(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                qy = apply_ABCD(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                data[next_node] = TraceDataEntry(
+                    qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                )
 
                 if set_symmetric:
-                    data[next_node.opposite][0].q = -qx.conjugate().q
-                    data[next_node.opposite][1].q = -qy.conjugate().q
-                    data[next_node.opposite][2] = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                    data[next_node.opposite] = TraceDataEntry(
+                        -qx.conjugate(),
+                        -qy.conjugate(),
+                        QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                    )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input

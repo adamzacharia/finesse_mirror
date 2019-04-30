@@ -17,7 +17,6 @@ Properties
 
     BeamParam.divergence
     BeamParam.imag
-    BeamParam.is_null
     BeamParam.nr
     BeamParam.q
     BeamParam.Rc

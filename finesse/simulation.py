@@ -449,6 +449,11 @@ class Simulation(object):
         self.__submatrices = OrderedDict()
         self.__node_info   = OrderedDict()
 
+        # TODO: (sjr) where should beam tracing be called? Here seems most sensible
+        #       place as _on_build methods may require use of beam params, but
+        #       need a way to pass args to beam_trace call
+        if self.is_modal: self.model.beam_trace()
+
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
             self.__nodes = self.__nx.get_node_attributes(self.model.network, 'optical').keys()
