@@ -57,7 +57,9 @@ higher-order-mode content and the frequencies present.
     Model.homs
     Model.last_trace
     Model.lambda0
+    Model.maxtem
     Model.Nhoms
+    Model.spatial_type
 
 .. rubric:: State of the model
 

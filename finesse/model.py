@@ -5,6 +5,7 @@ and manipulating interferometer systems.
 """
 
 import enum
+import numbers
 import numpy as np
 import weakref
 import logging
@@ -44,7 +45,18 @@ class Model(object):
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self, spatial_type=SpatialType.PLANE, maxtem=None):
-        """Constructs a new, empty `Model` instance."""
+        """Constructs a new, empty `Model` instance.
+
+        Parameters
+        ----------
+        spatial_type : :class:`.SpatialType`, optional
+            The spatial type of the model, defaults to ``PLANE`` for plane wave basis.
+
+        maxtem : int, optional
+            The maximum transverse electromagnetic mode order, defaults to `None`
+            indicating a plane wave model. If this value is specified, then the model
+            will automatically be switched to a modal basis.
+        """
         import networkx as nx
 
         # graph storage
@@ -74,11 +86,10 @@ class Model(object):
         self.__homs = []
         if spatial_type == SpatialType.MODAL:
             if maxtem is None: maxtem = 0
-            self.maxtem = maxtem
         else:
             if maxtem is not None:
-                maxtem = None
-                LOGGER.warning(f"Disregarding maxtem value set in model: {model} constructor",
+                spatial_type = SpatialType.MODAL
+                LOGGER.warning(f"Disregarding spatial_type set in model: {model} constructor",
                                subsystem=logging.OPTICS)
         self.__spatial_type = spatial_type
         self.maxtem = maxtem
@@ -221,17 +232,21 @@ class Model(object):
 
     @maxtem.setter
     def maxtem(self, value):
-        self.__homs.clear()
         if value is None or (isinstance(value, str) and value.casefold() == "off"):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
                 LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves",
                             subsystem=logging.OPTICS)
+            self.__homs.clear()
         else:
+            if value < 0 or not isinstance(value, numbers.Integral):
+                raise ValueError("maxtem must be a positive integer")
+            self.__homs.clear()
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
                 LOGGER.info(f"Turning on HOMs and switching model: {self} to modal",
                             subsystem=logging.OPTICS)
+            value = int(value)
             for i in range(1+value):
                 for j in range(1+value):
                     if i + j <= value: self.__homs.append(f"{i}{j}")
