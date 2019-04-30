@@ -6,6 +6,11 @@
 
 .. currentmodule:: finesse.model
 
+Enums
+=====
+
+.. autoclass:: SpatialType
+
 Overview
 ========
 

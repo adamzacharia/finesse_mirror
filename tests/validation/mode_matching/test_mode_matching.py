@@ -44,8 +44,8 @@ class TelescopeTestCase(TestCase):
         self.system.allow(self.model.l1.n2.o.attached_space, 'L', bounds=(0.1, 1.5))
 
         # Set target beam size at mirrors beyond lenses.
-        self.system.target(self.model.m1.n1.i.q, 'w', value=final_beam_size)
-        self.system.target(self.model.m2.n1.i.q, 'w', value=final_beam_size)
+        self.system.target(self.model.m1.n1.i, 'q', 'w', value=final_beam_size)
+        self.system.target(self.model.m2.n1.i, 'q', 'w', value=final_beam_size)
 
         # Solve.
         result = self.system.solve(tol=1e-10)

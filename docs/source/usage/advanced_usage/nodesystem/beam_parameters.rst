@@ -24,10 +24,10 @@ for nodes which have been set manually before the beam is traced.
 .. note::
 
     If a beam trace has not been performed yet on a model then :attr:`.Model.last_trace` will
-    return a :class:`.TracerOut` instance containing null beam parameters for every optical
-    node in the network (see :attr:`.BeamParam.is_null`). After a beam trace has been carried out
-    then the beam parameters set manually can be accessed either via :attr:`.Model.last_trace` or
-    :attr:`.Model.gauss_commands` - the resulting values will be the same.
+    return a :class:`.TracerOut` instance containing an empty dictionary as the :attr:`.TracerOut.data`
+    attribute. After a beam trace has been carried out then the beam parameters set manually can be
+    accessed either via :attr:`.Model.last_trace` or :attr:`.Model.gauss_commands` - the resulting
+    values will be the same.
 
 The type of :attr:`.Model.last_trace` is :class:`.TracerOut` which stores a Python dictionary
 in its attribute :attr:`.TracerOut.data`. The keys and mapped values of this dictionary are
