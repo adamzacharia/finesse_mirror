@@ -14,7 +14,8 @@ from ..components.general import InteractionType, Surface
 from ..components.node import QSetMode
 from ..exceptions import NodeException, TotalReflectionError
 from ..paths import OpticalPath
-from ..utilities import apply_ABCD, attached_refractive_indices
+from ..utilities import attached_refractive_indices
+from ..utilities.maths import apply_ABCD
 
 from .beamtrace import BeamTrace
 from .tracerout import TraceDataEntry

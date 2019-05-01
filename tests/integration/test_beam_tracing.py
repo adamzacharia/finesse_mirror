@@ -11,7 +11,7 @@ from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import NodeException
 from finesse.gaussian import BeamParam
 from finesse.parse import KatParser
-from finesse.utilities import apply_ABCD
+from finesse.utilities.maths import apply_ABCD
 
 class ModelTestCase(TestCase):
     """Resettable test case for model linked tests."""

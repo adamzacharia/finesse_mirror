@@ -5,7 +5,7 @@ Laser-type optical components for producing beams.
 import numpy as np
 
 from ..frequency import SourceFrequency, Frequency
-from ..utilities import z_rotate_phase
+from ..utilities.maths import z_rotate_phase
 from .general import Connector, FrequencyGenerator
 from .node import NodeType, NodeDirection
 
@@ -68,7 +68,7 @@ class Laser(Connector, FrequencyGenerator):
 
         self.__P = P
         self.__phase = phase
-        self.__power_coeffs = {}
+        self.__power_coeffs = {(0, 0) : 1.0 + 0j}
 
     @property
     def P(self):
@@ -106,7 +106,11 @@ class Laser(Connector, FrequencyGenerator):
     @f.setter
     def f(self, value): self.__f.f = value
 
-    def tem(n, m, factor, phase):
+    @property
+    def power_coeffs(self):
+        return self.__power_coeffs
+
+    def tem(self, n, m, factor, phase=0.0):
         if not self._model.is_modal:
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
         if n + m > self._model.maxtem:
@@ -119,13 +123,13 @@ class Laser(Connector, FrequencyGenerator):
 
         # TODO: (sjr) should these normalisations happen in _on_build?
 
-        # normalise input fields to overall power
-        s = np.sum(np.array(self.__power_coeffs.values()))
-        for pc in self.__power_coeffs.values():
-            pc /= np.sqrt(s)
-
-        # set correct Gouy phase
         if sim.is_modal:
+            # normalise input fields to overall power
+            s = np.sum(np.array(list(self.__power_coeffs.values())))
+            for pc in self.__power_coeffs.values():
+                pc /= np.sqrt(s)
+
+            # set correct Gouy phase
             qx, qy, _ = sim.model.last_trace.data.get(self.n1.o, (None, None, None))
             if qx is None or qy is None:
                 raise RuntimeError(f"unable to retrieve beam parameters of node: {self.n1.o}"
@@ -133,7 +137,7 @@ class Laser(Connector, FrequencyGenerator):
             phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
 
             for (n, m), pc in self.__power_coeffs.items():
-                phase = (n + 0.5) * qx.gouy() + (m + 0.5) * gouy(qy)
+                phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
                 pc = z_rotate_phase(pc, phase - phase00)
 
 
@@ -143,39 +147,49 @@ class Laser(Connector, FrequencyGenerator):
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
 
+        if sim.is_modal: homs = sim.homs
+        else: homs = ["00"]
+
         for freq in sim.frequencies:
-            if freq.carrier != self.__f:
-                continue
-            car = carrier.out[carrier.field(self.n1.o, self.__f.index)]
+            for i, hom in enumerate(homs):
+                if freq.carrier != self.__f:
+                    continue
+                car = carrier.out[carrier.field(self.n1.o, self.__f.index, i)]
+                #print(hom)
+                #print(f"\t{car}")
 
-            # As we carry the conjugate of the lower sideband everywhere, we
-            # have to use the conjugate of the carrier
-            if (freq.order < 0):
-                car = car.conj()
+                # As we carry the conjugate of the lower sideband everywhere, we
+                # have to use the conjugate of the carrier
+                if (freq.order < 0):
+                    car = car.conj()
 
-            # Common prefactor on modulations
-            # EPSILON0_C converts from volts to watts (TODO: check this)
-            # 0.5 comes from a common factor of m/2
-            factor = sim.model._EPSILON0_C * 0.5
+                # factor in power coefficient map corresponding to hom string
+                # defaulting to 0+0j if not in power_coeffs
+                pc = self.__power_coeffs.get((int(hom[0]), int(hom[1])), 0 + 0j)
 
-            # For explanations of the below equations, see in the manual
-            # "Input fields or the 'right hand side' vector".
-            amp_sig = 0.5
-            phase_sig = np.exp(1j * freq.order * np.pi / 2)
-            freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
-            freq_sig /= 4 * np.pi**2 * sim.model.fsig
+                # Common prefactor on modulations
+                # EPSILON0_C converts from volts to watts (TODO: check this)
+                # 0.5 comes from a common factor of m/2
+                factor = sim.model._EPSILON0_C * 0.5
 
-            np.multiply(car * factor * amp_sig,
-                        self.__I,
-                        out=sim[(self, "amp_sig.i->n1.o", None, freq)][:])
+                # For explanations of the below equations, see in the manual
+                # "Input fields or the 'right hand side' vector".
+                amp_sig = 0.5
+                phase_sig = np.exp(1j * freq.order * np.pi / 2)
+                freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
+                freq_sig /= 4 * np.pi**2 * sim.model.fsig
 
-            np.multiply(car * factor * phase_sig,
-                        self.__I,
-                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+                np.multiply(car * pc * factor * amp_sig,
+                            self.__I,
+                            out=sim[(self, "amp_sig.i->n1.o", None, freq)][:])
 
-            np.multiply(car * factor * freq_sig,
-                        self.__I,
-                        out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
+                np.multiply(car * factor * phase_sig,
+                            self.__I,
+                            out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+
+                np.multiply(car * factor * freq_sig,
+                            self.__I,
+                            out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
 
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
@@ -188,7 +202,7 @@ class Laser(Connector, FrequencyGenerator):
         if sim.is_modal: homs = sim.homs
         else: homs = ["00"]
         for i, hom in enumerate(homs):
-                sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
+            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

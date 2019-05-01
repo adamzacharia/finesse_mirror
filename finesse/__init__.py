@@ -22,7 +22,7 @@ from datetime import datetime
 # - below seem fine so far but will want to add more
 from .element import ModelElement
 from .gaussian import BeamParam
-from .model import Model
+from .model import Model, SpatialType
 from .simulation import Simulation, Output
 from .plotting import init as init_plotting
 

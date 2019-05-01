@@ -90,7 +90,7 @@ class Model(object):
         else:
             if maxtem is not None:
                 spatial_type = SpatialType.MODAL
-                LOGGER.warning(f"Disregarding spatial_type set in model: {model} constructor",
+                LOGGER.warning(f"Disregarding spatial_type set in model: {self} constructor",
                                subsystem=logging.OPTICS)
         self.__spatial_type = spatial_type
         self.maxtem = maxtem
@@ -624,6 +624,12 @@ class Model(object):
             [e for e in self.network.edges
              if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
         )
+        # if only a single component exists in the network then no edges will have
+        # been added, so add the optical nodes of that component directly here
+        if not len(self.__optical_network.nodes):
+            self.__optical_network.add_nodes_from([
+                n for n, attr_dict in self.network.nodes(data=True) if "optical" in attr_dict
+            ])
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate

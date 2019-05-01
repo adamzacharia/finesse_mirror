@@ -4,6 +4,7 @@ Single-frequency amplitude and phase detector.
 
 from .general import Detector
 from ..frequency import Frequency, SourceFrequency
+from ..utilities.misc import find
 import numpy as np
 
 
@@ -38,8 +39,12 @@ class AmplitudeDetector(Detector):
         Detector.__init__(self, name, node)
 
         self.f = f
-        self.n = n
-        self.m = m
+
+        # TODO: do this check here or in parser?
+        if n is None: n = 0
+        if m is None: m = 0
+        self.n = int(n)
+        self.m = int(m)
 
     @property
     def f(self):
@@ -71,7 +76,12 @@ class AmplitudeDetector(Detector):
             The output of this `AmplitudeDetector`.
         """
         # TODO: implement correct hom index once they're in
-        hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
+        #hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
+        hom = 0
+        if sim.is_modal:
+            hom = find(self._model.homs, f"{self.n}{self.m}")
+            if hom is None:
+                raise ValueError("HOM index not found")
         for freq in sim.frequencies:
             # TODO: There should really be a better way of getting a frequency
             # via value than this

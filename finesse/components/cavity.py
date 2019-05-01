@@ -10,7 +10,7 @@ import numpy as np
 
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
-from finesse.utilities import apply_ABCD
+from finesse.utilities.maths import apply_ABCD
 from .space import Space
 from .beamsplitter import Beamsplitter
 from .mirror import Mirror
