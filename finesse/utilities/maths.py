@@ -61,21 +61,73 @@ def apply_ABCD(Mabcd, q1, nr1, nr2):
     )
 
 def z_rotate_phase(z, ph):
-    """Rotation of the phase of a complex number by an amount in radians."""
+    """Rotation of the phase of a complex number by an amount in radians.
+
+    Parameters
+    ----------
+    z : complex
+        A complex number, this parameter is not modified in this method.
+
+    ph : float
+        The amount, in radians, to rotate the phase of `z` by.
+
+    Returns
+    -------
+    zrot : complex
+        A new complex number defined as the rotation of the phase of `z`
+        by `ph` radians.
+    """
     cph = np.cos(ph)
     sph = np.sin(ph)
     return complex(z.real * cph - z.imag * sph, z.real * sph + z.imag * cph)
 
 def z_multiply_real_phase(z, a, ph):
-    """Multiplication of complex number by real number and phase in radians."""
+    """Multiplication of complex number by real number and phase in radians.
+
+    Parameters
+    ----------
+    z : complex
+        A complex number, this parameter is not modified in this method.
+
+    a : float
+        Scaling factor to apply to the result.
+
+    ph : float
+        The phase, in radians.
+
+    Returns
+    -------
+    zrot : complex
+        A new complex number defined as the multiplication of `z` by
+        the phase `ph` and scaling factor `a`.
+    """
     cph = np.cos(ph)
     sph = np.sin(ph)
     return complex(a * (z.real * cph - z.imag * sph), a * (z.real * sph + z.imag * cph))
 
 def u_single(n, q, x, nr):
-    """Compute single plane of normalised HG function."""
-    # TODO: replace hard-coded wavelength with some init.lambda from config/constants file
-    k = 2*np.pi / (1064e-9 * nr)
+    """Compute single plane of normalised HG function.
+
+    Parameters
+    ----------
+    n : int
+        Mode index.
+
+    q : :class:`.BeamParam`
+        Beam parameter.
+
+    x : float
+        Spatial data point.
+
+    nr : float
+        Index of refraction.
+
+    Returns
+    -------
+    out : complex
+        Data point of HG function for a single plane.
+    """
+    k = 2*np.pi / (q.wavelength * nr)
 
     herm_coeffs = np.zeros(1+n)
     herm_coeffs[-1] = 1
@@ -96,9 +148,33 @@ def u_single(n, q, x, nr):
 
     return z4
 
-# TODO: add proper reference to Siegman's Lasers
+# TODO: add exact form of equations computed along with reference to Siegman's Lasers to docstrings
 def unm(n, m, qx, qy, x, y, nr):
-    """Compute normalised Hermite-Gauss function."""
+    """Compute normalised Hermite-Gauss function.
+
+    Parameters
+    ----------
+    n : int
+        Mode index for tangential plane.
+
+    m : int
+        Mode index for sagittal plane.
+
+    qx : :class:`.BeamParam`
+        Beam parameter for tangential plane.
+
+    qy : :class:`.BeamParam`
+        Beam parameter for sagittal plane.
+
+    x : float
+        Position on x-axis.
+
+    y : float
+        Position on y-axis.
+
+    nr : float
+        Index of refraction.
+    """
     zx = u_single(n, qx, x, nr)
     zy = u_single(m, qy, y, nr)
 

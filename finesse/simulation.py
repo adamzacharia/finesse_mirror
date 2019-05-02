@@ -7,7 +7,7 @@ import logging
 import weakref
 import numpy as np
 import re
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
 from .components.node import NodeType
@@ -356,7 +356,7 @@ class Simulation(object):
         index : int
             Index of the `node`.
         """
-        return self.__node_info[node][0]
+        return self.__node_info[node].index
 
     def findex(self, node, freq):
         """
@@ -374,8 +374,8 @@ class Simulation(object):
         index : int
             Index of the `node` for a given frequency.
         """
-        assert(freq < self.__node_info[node][3]) # Requested frequency not available for this node
-        return self.__node_info[node][2] + freq
+        assert(freq < self.__node_info[node].nfreqs) # Requested frequency not available for this node
+        return self.__node_info[node].freq_index + freq
 
     def field(self, node, freq=0, hom=0):
         """
@@ -391,11 +391,11 @@ class Simulation(object):
         hom : int, optional
             Higher Order Mode index, defaults to zero.
         """
-        Nf = self.__node_info[node][3]
-        Nh = self.__node_info[node][4]
+        Nf = self.__node_info[node].nfreqs
+        Nh = self.__node_info[node].nhoms
         assert(freq < Nf) # Requested frequency not available for this node
-        assert(hom < Nh)  # Requested frequency not available for this node
-        return self.__node_info[node][1] + freq * Nh + hom
+        assert(hom < Nh)  # Requested hom not available for this node
+        return self.__node_info[node].rhs_index + freq * Nh + hom
 
     def __getitem__(self, key):
         """
@@ -449,9 +449,12 @@ class Simulation(object):
         self.__submatrices = OrderedDict()
         self.__node_info   = OrderedDict()
 
+        NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
+
         # TODO: (sjr) where should beam tracing be called? Here seems most sensible
         #       place as _on_build methods may require use of beam params, but
-        #       need a way to pass args to beam_trace call
+        #       need a way to pass args to beam_trace call => some beam_trace_args
+        #       field of Model perhaps
         if self.is_modal: self.model.beam_trace()
 
         if not self.is_audio:
@@ -505,7 +508,7 @@ class Simulation(object):
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = (i, s_rhs_idx, s_f_idx, Nf, Nhom)
+                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
                     self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
@@ -515,7 +518,7 @@ class Simulation(object):
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = (i, s_rhs_idx, s_f_idx, 1, 1)
+                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
                 self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
                 s_rhs_idx += 1

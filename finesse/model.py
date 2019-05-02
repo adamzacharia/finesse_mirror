@@ -6,14 +6,14 @@ and manipulating interferometer systems.
 
 import enum
 import numbers
-import numpy as np
 import weakref
-import logging
-
 from copy import copy, deepcopy
 from collections import Iterable
 from collections import OrderedDict
 
+import numpy as np
+
+import logging
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
 from .components.node import QSetMode, NodeType
 from .components.general import CouplingType
@@ -90,8 +90,9 @@ class Model(object):
         else:
             if maxtem is not None:
                 spatial_type = SpatialType.MODAL
-                LOGGER.warning(f"Disregarding spatial_type set in model: {self} constructor",
-                               subsystem=logging.OPTICS)
+                # TODO: uncomment once logging import issue is fixed
+                #LOGGER.warning(f"Disregarding spatial_type set in model: {self} constructor",
+                #               subsystem=logging.OPTICS)
         self.__spatial_type = spatial_type
         self.maxtem = maxtem
         self.__tracer = Tracer(self)
@@ -240,17 +241,19 @@ class Model(object):
         if value is None or (isinstance(value, str) and value.casefold() == "off"):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
-                LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves",
-                            subsystem=logging.OPTICS)
+                # TODO: uncomment once logging import issue is fixed
+                #LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves",
+                #            subsystem=logging.OPTICS)
             self.__homs.clear()
         else:
-            if value < 0 or not isinstance(value, numbers.Integral):
+            if not isinstance(value, numbers.Integral) or value < 0:
                 raise ValueError("maxtem must be a positive integer")
             self.__homs.clear()
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
-                LOGGER.info(f"Turning on HOMs and switching model: {self} to modal",
-                            subsystem=logging.OPTICS)
+                # TODO: uncomment once logging import issue is fixed
+                #LOGGER.info(f"Turning on HOMs and switching model: {self} to modal",
+                #            subsystem=logging.OPTICS)
             value = int(value)
             for i in range(1+value):
                 for j in range(1+value):
