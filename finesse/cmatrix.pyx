@@ -29,6 +29,10 @@ cdef extern from "stdlib.h":
 
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
+    cdef int KLU_SINGULAR = 1
+    cdef int KLU_OUT_OF_MEMORY = -2
+    cdef int KLU_INVALID = -3
+    cdef int KLU_TOO_LARGE = -4
 
     ctypedef long SuiteSparse_long
 
@@ -76,7 +80,19 @@ cdef extern from "klu.h":
 
 cdef sortkey(x):
     return int(x.to)
-    
+
+cdef status_string(int status):
+    if status == KLU_SINGULAR:
+        return "KLU_SINGULAR"
+    elif status == KLU_OUT_OF_MEMORY:
+        return "KLU_OUT_OF_MEMORY"
+    elif status == KLU_INVALID:
+        return "KLU_INVALID"
+    elif status == KLU_TOO_LARGE:
+        return "KLU_TOO_LARGE"
+    else:
+        return "UNKNOWN"
+
 ctypedef np.complex128_t complex_t
 ctypedef np.npy_intp SIZE_t
 
@@ -442,7 +458,7 @@ cdef class KLUMatrix(CCSMatrix):
                                       &self.Common)
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+            raise Exception("An error occurred in KLU during analysis: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
         self.Numeric = klu_zl_factor(self.col_ptr,
                                      self.row_idx,
@@ -451,7 +467,7 @@ cdef class KLUMatrix(CCSMatrix):
                                      &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during analysis: STATUS={}".format(self.Common.status))
+            raise Exception("An error occurred in KLU during analysis: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
         klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
 
@@ -467,7 +483,7 @@ cdef class KLUMatrix(CCSMatrix):
                          &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during refactor: STATUS={}".format(self.Common.status))
+            raise Exception("An error occurred in KLU during refactor: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
 
 
@@ -481,4 +497,3 @@ cdef class KLUMatrix(CCSMatrix):
         rtn.flags.writeable = False
 
         return rtn
-
