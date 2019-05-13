@@ -713,6 +713,8 @@ class Surface(ABC, Connector):
     @Rcx.setter
     def Rcx(self, value):
         self._Rcx = value
+        if self._model is not None:
+            self._model._retrace_required = True
 
     @property
     def Rcy(self):
@@ -727,6 +729,8 @@ class Surface(ABC, Connector):
     @Rcy.setter
     def Rcy(self, value):
         self._Rcy = value
+        if self._model is not None:
+            self._model._retrace_required = True
 
     @property
     def mass(self):

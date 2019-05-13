@@ -127,6 +127,8 @@ class Space(Connector):
     @L.setter
     def L(self, value):
         self.__L = value
+        if self._model is not None:
+            self._model._retrace_required = True
 
     @property
     def nr(self):

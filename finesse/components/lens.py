@@ -55,6 +55,8 @@ class Lens(Connector):
         if value > -1e-15 and value < 1e-15:
             raise ValueError("Focal length of lens must be non-zero.")
         self.__f = value
+        if self._model is not None:
+            self._model._retrace_required = True
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the lens. This is

@@ -459,7 +459,8 @@ class Simulation(object):
 
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
-            self.__nodes = self.__nx.get_node_attributes(self.model.network, 'optical').keys()
+            #self.__nodes = self.__nx.get_node_attributes(self.model.network, 'optical').keys()
+            self.__nodes = self.model.optical_network.nodes
         else:
             # For audio matrix we solve all types
             self.__nodes = self.model.network.nodes
@@ -617,6 +618,7 @@ class Simulation(object):
             _done[owner] = True
 
         self.__M.construct()
+        #self.__M.print_matrix()
         self.__M.factor()
 
         return self
@@ -739,6 +741,13 @@ class Simulation(object):
             if xaxis is not None:
                 for comp, sign in xaxis["component"]:
                     setattr(comp, xaxis["parameter"], sign * point)
+
+            # retrace only if model is modal and a parameter has
+            # changed which would require a retrace (i.e. space
+            # lengths, surface radii of curvature, lens focal lengths)
+            if self.is_modal and self.model._retrace_required:
+                self.model.beam_trace()
+                self.model._retrace_required = False
 
             if fill_matrix:
                 self.fill(fill_all=False, carrier=carriers)

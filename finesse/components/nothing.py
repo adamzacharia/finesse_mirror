@@ -48,8 +48,10 @@ class Nothing(Connector):
         self._register_node_coupling(self.n2.i, self.n1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
+    def _on_build(self, sim):
+        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
-            a = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
-            sim[(self, 'n1.i->n2.o', freq, freq)][:] = a
-            sim[(self, 'n2.i->n1.o', freq, freq)][:] = a
+            sim[(self, 'n1.i->n2.o', freq, freq)][:] = self.__I
+            sim[(self, 'n2.i->n1.o', freq, freq)][:] = self.__I

@@ -1,9 +1,12 @@
+import numpy as np
+
 import finesse
 import finesse.components as fc
 import finesse.detectors as fd
 
 model = finesse.Model(maxtem=1)
-model.add(fc.Laser("L0"))
+L0_P = 1
+model.add(fc.Laser("L0", P=L0_P))
 model.add(fc.Nothing("END"))
 model.connect(model.L0.n1, model.END.n1, L=1)
 model.L0.n1.o.q = -1.4 + 0.8j
@@ -17,10 +20,8 @@ out = finesse.Output(carrier, 1)
 
 with carrier:
     carrier.run()
-    #carrier.M().print_matrix()
-    #carrier.M().print_rhs()
+    carrier.M().print_matrix()
+    carrier.M().print_rhs()
     out.update(0)
 
-print(out["ad00"])
-
-
+assert(np.isclose(L0_P, np.abs(out["ad00"])**2))

@@ -75,7 +75,7 @@ class BeamTrace(object):
         print(
             tabulate(data,
                 ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]", "RoC [m]", "Acc. Gouy [deg]", "q"],
-                tablefmt='psql'
+                tablefmt="fancy_grid"
             )
         )
 

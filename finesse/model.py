@@ -98,6 +98,7 @@ class Model(object):
         self.__tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
+        self._retrace_required = False
 
         # signal attributes
         self.__fsig = None
