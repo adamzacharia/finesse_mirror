@@ -57,18 +57,27 @@ class AmplitudeDetector(Detector):
 
     @f.setter
     def f(self, value):
-        if isinstance(value, Frequency) or isinstance(value, SourceFrequency):
-            self.__f = value.f
+        f = value
+        if isinstance(f, Frequency):
+            pass
+        elif isinstance(f, SourceFrequency):
+            f = Frequency.from_source(f)
         else:
-            self.__f = float(value)
+            f = SourceFrequency(self.name + "_carrier", f)
+            f = Frequency.from_source(f)
+        self.__f = f
 
-    def get_output(self, sim):
+    def get_output(self, sim, carrier=None):
         """Computes the output of the amplitude detector.
 
         Parameters
         ----------
         sim : :class:`.Simulation`
             The simulation object to probe.
+
+        carrier : :class:`.Simulation`, optional
+            The associated carrier object, if this is an audio
+            simulation.
 
         Returns
         -------
@@ -83,15 +92,8 @@ class AmplitudeDetector(Detector):
             if hom is None:
                 raise ValueError("HOM index not found")
         for freq in sim.frequencies:
-            # TODO: There should really be a better way of getting a frequency
-            # via value than this
-            if sim.is_audio:
-                f = freq.f.f
-            else:
-                f = freq.f
-            if sim.is_audio:
-                f += freq.order * sim.model.fsig
-            if np.isclose(f, self.f, rtol=1e-1, atol=0):
+            f = freq.f
+            if np.isclose(f, self.f.f, rtol=1e-1, atol=0):
                 res = sim.out[sim.field(self._node, freq.index, hom)]
                 if freq.order < 0:
                     res = res.conj()

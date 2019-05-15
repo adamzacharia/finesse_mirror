@@ -113,6 +113,7 @@ class Model(object):
         # use just renormalise and use 1, putting
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
+        self._UNIT_VACUUM = 1
         self._CLIGHT     = 299792458
 
         self._freeze()
@@ -189,6 +190,14 @@ class Model(object):
         :getter: Returns wavelength in meters
         """
         return self.__lambda0
+
+    @property
+    def f0(self):
+        """The default frequency to use for the model.
+
+        :getter: Returns frequency in Hertz
+        """
+        return self._CLIGHT / self.__lambda0
 
     @property
     def epsilon(self):

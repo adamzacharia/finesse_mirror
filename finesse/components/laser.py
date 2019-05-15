@@ -177,7 +177,7 @@ class Laser(Connector, FrequencyGenerator):
                 amp_sig = 0.5
                 phase_sig = np.exp(1j * freq.order * np.pi / 2)
                 freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
-                freq_sig /= 4 * np.pi**2 * sim.model.fsig
+                freq_sig /= 4 * np.pi**2 * sim.model.fsig.f
 
                 np.multiply(car * pc * factor * amp_sig,
                             self.__I,
@@ -207,6 +207,18 @@ class Laser(Connector, FrequencyGenerator):
             #       need to fix this with normalisations
             pc = self.__power_coeffs.get((int(hom[0]), int(hom[1])), 0 + 0j)
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein*pc)
+
+    def _fill_qnoise_rhs(self, sim):
+        if sim.is_modal:
+            Nhom = len(sim.homs)
+        else:
+            Nhom = 1
+        for freq in sim.frequencies:
+            for hom in range(Nhom):
+                idx = sim.field(self.n1.o, freq.index, hom)
+                # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
+                # laser noise attribute is implemented
+                sim.Mq[idx] = sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

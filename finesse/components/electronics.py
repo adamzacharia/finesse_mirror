@@ -31,7 +31,7 @@ class FilterZPK(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
-            Hf = self.__I * self.eval(sim.model.fsig)
+            Hf = self.__I * self.eval(sim.model.fsig.f)
 
             for freq in sim.frequencies:
                 sim[(self, 'p1.i->p2.o', None, None)][:] = Hf

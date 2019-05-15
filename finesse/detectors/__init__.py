@@ -20,6 +20,7 @@ sub-module of the Finesse package.
 from .general import Detector
 from .amplitude_detector import AmplitudeDetector
 from .powerdetector import PowerDetector
+from .quantum_noise_detector import QuantumNoiseDetector
 
 if __doc__:
     def collect_submodules():
@@ -52,6 +53,7 @@ if __doc__:
         ('Detectors', (
             AmplitudeDetector,
             PowerDetector,
+            QuantumNoiseDetector,
         )),
     )
 

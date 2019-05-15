@@ -170,19 +170,34 @@ class Mirror(Surface):
         )
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
-        self.K11 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
-        self.K12 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
-        self.K21 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
-        self.K22 = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        if sim.is_modal:
+            nhom = len(sim.homs)
+        else:
+            nhom = 1
+        self.__I = np.eye(nhom, dtype=np.complex128)
+        self.K11 = np.eye(nhom, dtype=np.complex128)
+        self.K12 = np.eye(nhom, dtype=np.complex128)
+        self.K21 = np.eye(nhom, dtype=np.complex128)
+        self.K22 = np.eye(nhom, dtype=np.complex128)
+
+        self.K11_loss = np.ones(nhom, dtype=np.float64)
+        self.K12_loss = np.ones(nhom, dtype=np.float64)
+        self.K21_loss = np.ones(nhom, dtype=np.float64)
+        self.K22_loss = np.ones(nhom, dtype=np.float64)
+        for n in range(nhom):
+            self.K11_loss[n] -= np.sum(np.abs(self.K11[n])**2)
+            self.K12_loss[n] -= np.sum(np.abs(self.K12[n])**2)
+            self.K21_loss[n] -= np.sum(np.abs(self.K21[n])**2)
+            self.K22_loss[n] -= np.sum(np.abs(self.K22[n])**2)
+
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
             # Optical to optical connections
             np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
             np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
-            np.multiply(self._it, self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
-            np.multiply(self._it, self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
+            np.multiply(self._it,                 self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
 
             # Need to conjugate lower sideband in audio calculations
             if sim.is_audio and freq.order == -1:
@@ -233,6 +248,13 @@ class Mirror(Surface):
                 # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
 
+                # For now, just zero signal inputs
+                np.multiply(
+                        self.__I,
+                        0,
+                        out=sim[(self, 'phase_sig.i->mech.z', None, None)][:]
+                    )
+
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
@@ -269,3 +291,16 @@ class Mirror(Surface):
                     # Conjugate lower sideband
                     sig = sig.conj()
                 sim.M().set_rhs(sim.field(self.n2.o, freq.index, i), sig)
+
+    def _fill_qnoise_rhs(self, sim):
+        if sim.is_modal:
+            for freq in sim.frequencies:
+                for k in range(len(sim.homs)):
+                    L1 = self.R * self.K11_loss[k] + self.T * self.K21_loss[k]
+                    L2 = self.R * self.K22_loss[k] + self.T * self.K12_loss[k]
+                    sim.Mq[sim.field(self.n1.o, freq.index, k)] = (L1 + self.L) / 2
+                    sim.Mq[sim.field(self.n2.o, freq.index, k)] = (L2 + self.L) / 2
+        else:
+            for freq in sim.frequencies:
+                sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2

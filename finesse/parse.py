@@ -106,6 +106,7 @@ class KatParser():
 
         detector_constructors = {
                 "amplitude_detectors": detectors.AmplitudeDetector,
+                "quantum_noise_detectors": detectors.QuantumNoiseDetector,
                 }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -184,14 +185,22 @@ class KatParser():
                     for k, v in det.items():
                         if v in consts:
                             det[k] = consts[v]
-                        elif k == "f":  # This is a frequency
+                        elif re.fullmatch("f[0-9]*", k) is not None:
+                            # This is a frequency
                             local = dict(map(lambda f: (f.name, f), model.source_frequencies))
                             freq = eval(f"{v}".replace("$", ""), local)
                             det[k] = freq
                     args = {}
+                    freqs = []
+                    phases = []
                     for k in det:
                         if k not in node_names:
-                            args[k] = det[k]
+                            if re.fullmatch("f[0-9]+", k) is not None:
+                                freqs.append(det[k])
+                            elif re.fullmatch("phase[0-9]+", k) is not None:
+                                phases.append(det[k])
+                            else:
+                                args[k] = det[k]
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -202,6 +211,10 @@ class KatParser():
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
+                    if len(freqs) > 0:
+                        args["freqs"] = freqs
+                    if len(phases) > 0:
+                        args["phases"] = phases
                     model.add(constructor(**args))
 
         # Apply attributes
@@ -234,19 +247,29 @@ class KatParser():
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
                 if model.fsig is None:
-                    model.fsig = fsig["f"]
-                elif model.fsig != fsig["f"]:
+                    local = dict(map(lambda f: (f.name, f), model.source_frequencies))
+                    freq = eval(f"{fsig['f']}".replace("$", ""), local)
+                    model.fsig = freq
+                    if not isinstance(model.fsig, SourceFrequency):
+                        model.fsig = SourceFrequency(fsig["f"], model.fsig)
+                elif model.fsig.name != fsig["f"]:
                     raise ValueError("Cannot have more than one signal frequency.")
                 signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
                 model.add(signal)
                 comp = getattr(model, fsig["component"])
-                if fsig["mod_type"] == "amp":
+                type = fsig["mod_type"]
+                if type == "amp":
                     node = comp.amp_sig
-                elif fsig["mod_type"] == "phase":
+                elif type == "phase":
                     node = comp.phase_sig
-                elif fsig["mod_type"] == "freq":
+                elif type == "freq":
                     node = comp.freq_sig
-                model.connect(signal.n1, node)
+                elif type is None:
+                    # TODO: determine this based on component type?
+                    node = comp.phase_sig
+                else:
+                    raise ValueError(f"Unkown signal type '{type}'.")
+                model.connect(signal.p1, node)
 
         # Puts
         for block, d in blocks.items():
@@ -277,13 +300,15 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "LASER",
               "LENS", "LOCK", "MIRROR", "MODULATOR", "NOPLOT",
-              "PHOTO_DETECTOR", "PUT", "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
+              "PHOTO_DETECTOR", "QUANTUM_NOISE_DETECTOR", "PUT", "SPACE",
+              "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
     # longest to shortest.
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
+    QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
     NOPLOT = r"noplot"
     XAXIS = r"xaxis"
@@ -399,6 +424,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def QUANTUM_NOISE_DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def SPACE(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -505,6 +534,7 @@ class _KatYACC(Parser):
                 "lenses": [],
                 "amplitude_detectors": [],
                 "photo_detectors": [],
+                "quantum_noise_detectors": [],
                 "cavities": [],
                 # Non-component commands
                 "frequencies": [],
@@ -692,6 +722,22 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["photo_detectors"].append(dict(zip(params, values)))
 
+    @_("QUANTUM_NOISE_DETECTOR STRING STRING",
+       "QUANTUM_NOISE_DETECTOR STRING number_list STRING")
+    def instruction(self, p):
+        # Parameters shared by all quantum noise detectors.
+        params = ["name", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        ps = ["f{}", "phase{}"]
+        if len(values) == 3:
+            for n in range(len(values[1])):
+                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+            values = [values[0], *values[1], values[2]]
+
+        block = self.block
+        self.blocks[block]["quantum_noise_detectors"].append(OrderedDict(zip(params, values)))
+
     @_("CAVITY STRING STRING STRING STRING STRING")
     def instruction(self, p):
         params = ["name", "component1", "node1", "component2", "node2"]
@@ -802,8 +848,11 @@ class _KatYACC(Parser):
         self.blocks[block]["yaxis"].append(dict(zip(params, values)))
 
     def error(self, p):
-        raise KatParserError(f"got unexpected token {p.value} of type {p.type}",
-                             line=p.lineno, pos=p.index)
+        if p is None:
+            msg = "expected a token"
+        else:
+            msg = f"got unexpected token {p.value} of type {p.type}"
+        raise KatParserError(msg, line=p.lineno, pos=p.index)
 
     @_('')
     def empty(self, p):

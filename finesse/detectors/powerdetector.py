@@ -45,7 +45,7 @@ class PowerDetector(Detector):
         self.freqs = freqs
         self.phases = phases
 
-    def get_output(self, sim):
+    def get_output(self, sim, carrier=None):
         # TODO: User-defined photodetectors
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]

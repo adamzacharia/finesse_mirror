@@ -287,7 +287,11 @@ class Beamsplitter(Surface):
         )
 
     def _on_build(self, sim):
-        tmp = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        if sim.is_modal:
+            nhom = len(sim.homs)
+        else:
+            nhom = 1
+        tmp = np.eye(nhom, dtype=np.complex128)
         self.K12 = tmp.copy()
         self.K21 = tmp.copy()
         self.K34 = tmp.copy()
@@ -296,6 +300,24 @@ class Beamsplitter(Surface):
         self.K24 = tmp.copy()
         self.K31 = tmp.copy()
         self.K42 = tmp.copy()
+
+        self.K12_loss = np.ones(nhom, dtype=np.float64)
+        self.K21_loss = np.ones(nhom, dtype=np.float64)
+        self.K34_loss = np.ones(nhom, dtype=np.float64)
+        self.K43_loss = np.ones(nhom, dtype=np.float64)
+        self.K13_loss = np.ones(nhom, dtype=np.float64)
+        self.K31_loss = np.ones(nhom, dtype=np.float64)
+        self.K24_loss = np.ones(nhom, dtype=np.float64)
+        self.K42_loss = np.ones(nhom, dtype=np.float64)
+        for n in range(nhom):
+            self.K12_loss[n] -= np.sum(np.abs(self.K12[n])**2)
+            self.K21_loss[n] -= np.sum(np.abs(self.K21[n])**2)
+            self.K34_loss[n] -= np.sum(np.abs(self.K34[n])**2)
+            self.K43_loss[n] -= np.sum(np.abs(self.K43[n])**2)
+            self.K13_loss[n] -= np.sum(np.abs(self.K13[n])**2)
+            self.K31_loss[n] -= np.sum(np.abs(self.K31[n])**2)
+            self.K24_loss[n] -= np.sum(np.abs(self.K24[n])**2)
+            self.K42_loss[n] -= np.sum(np.abs(self.K42[n])**2)
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
@@ -350,3 +372,20 @@ class Beamsplitter(Surface):
                 sim[(self, "n2.i->n4.o", freq, freq)][:].imag *= -1
                 sim[(self, "n3.i->n1.o", freq, freq)][:].imag *= -1
                 sim[(self, "n4.i->n2.o", freq, freq)][:].imag *= -1
+
+    def _fill_qnoise_rhs(self, sim):
+        if sim.is_modal:
+            for freq in sim.frequencies:
+                for k in range(len(sim.homs)):
+                    L1 = self.R * self.K21_loss[k] + self.T * self.K31_loss[k]
+                    L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
+                    L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]
+                    L4 = self.R * self.K34_loss[k] + self.T * self.K24_loss[k]
+                    sim.Mq[sim.field(self.n1.o, freq.index, k)] = (L1 + self.L) / 2
+                    sim.Mq[sim.field(self.n2.o, freq.index, k)] = (L2 + self.L) / 2
+                    sim.Mq[sim.field(self.n3.o, freq.index, k)] = (L3 + self.L) / 2
+                    sim.Mq[sim.field(self.n4.o, freq.index, k)] = (L4 + self.L) / 2
+        else:
+            for freq in sim.frequencies:
+                sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2

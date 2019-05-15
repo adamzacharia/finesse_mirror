@@ -47,18 +47,22 @@ class Output:
 
     Parameters
     ==========
-    sim : Simulation
-        Simulation object to get outputs from
-
     shape : np.array shape
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
+
+    sim : :class:`.Simulation`
+        Simulation object to get outputs from
+
+    carrier : :class:`.Simulation`, optional
+        Associated carrier simulation if running an audio simulation.
     """
 
-    def __init__(self, sim, shape):
+    def __init__(self, shape, sim, carrier=None):
         self.__num = -1
         self.__sim = sim
+        self.__carrier = carrier
         self.__units = []
         dtypes = []
 
@@ -128,7 +132,7 @@ class Output:
         self.__num += 1
 
         for det in self.__sim.model.detectors:
-            self.__outputs[det.name][index] = det.get_output(self.__sim)
+            self.__outputs[det.name][index] = det.get_output(self.__sim, self.__carrier)
 
     def plot(self, detectors=None, yscale=None, yaxis=None):
         """
@@ -252,6 +256,7 @@ class Simulation(object):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
+        self.__Mq          = None
         self._to_update    = []
         self.__audio_freq  = bool(is_audio)
 
@@ -324,6 +329,15 @@ class Simulation(object):
         :getter: Returns a weak reference to the underlying matrix (read-only).
         """
         return weakref.ref(self.__M)
+
+    @property
+    def Mq(self):
+        """
+        A reference to the underlying quantum Matrix object.
+
+        :getter: Returns a reference to the quantum matrix (read-only).
+        """
+        return self.__Mq
 
     @property
     def num_equations(self):
@@ -431,6 +445,24 @@ class Simulation(object):
         for fn in self.__fill_rhs:
             fn(self, carrier)
 
+    def fill_qnoise_rhs(self):
+        if self.is_modal:
+            Nhom = len(self.__HOMS)
+        else:
+            Nhom = 1
+        for comp in self.__components:
+            # Fill in all open port vacuum contributions
+            for port in comp.ports:
+                if port.type != NodeType.OPTICAL or port.is_connected:
+                    continue
+                for freq in self.frequencies:
+                    for hom in range(Nhom):
+                        idx = self.field(port.i, freq.index, hom)
+                        self.__Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
+            # Then ask components for their noise contributions
+            if hasattr(comp, "_fill_qnoise_rhs"):
+                comp._fill_qnoise_rhs(self)
+
 
     def __enter__(self):
         """
@@ -446,6 +478,7 @@ class Simulation(object):
         self.__components  = self.model.components
         self.__detectors   = self.model.detectors
         self.__submatrices = OrderedDict()
+        self.__qsubmatrices = OrderedDict()
         self.__node_info   = OrderedDict()
 
         NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
@@ -476,7 +509,7 @@ class Simulation(object):
             self.__source_frequencies = self.model.source_frequencies
         else:
             self.__frequencies = []
-            audio = SourceFrequency("audio", self.model.fsig)
+            audio = SourceFrequency("audio", self.model.fsig.f)
             self.__source_frequencies = self.model.source_frequencies
             self.__source_frequencies[audio] = set()
 
@@ -619,10 +652,14 @@ class Simulation(object):
         self.__M.construct()
         self.__M.factor()
 
+        if self.is_audio:
+            self.__Mq = np.zeros(self.__M.num_equations)
+
         return self
 
     def __exit__(self, type_, value, traceback):
         self.__M           = None
+        self.__Mq          = None
         self.__submatrices = None
 
     def print_matrix(self):
@@ -711,13 +748,13 @@ class Simulation(object):
 
         if self.model.xaxis is None:
             xaxis = None
-            out = Output(self, 1)
+            out = Output(1, self, carriers)
         else:
             xaxis = self.model.xaxis
             start = xaxis["min"]
             stop = xaxis["max"]
             steps = xaxis["steps"]
-            out = Output(self, steps + 1)
+            out = Output(steps + 1, self, carriers)
             if xaxis["scale"] == "lin":
                 out.x[:] = np.linspace(start, stop, steps + 1)
             elif xaxis["scale"] == "log":
@@ -761,6 +798,9 @@ class Simulation(object):
             # diagonal rather than for every non-diagonal element. Which means
             # equations are written as they are in math.
             self.out = -1*self.M().solve()
+
+            if self.is_audio:
+                self.fill_qnoise_rhs()
 
             out.update(i)
 

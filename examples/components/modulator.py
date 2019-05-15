@@ -9,7 +9,7 @@ ifo.homs.append('00')
 
 carrier = ifo.build()
 
-print(ifo.frequencies)
+#print(ifo.frequencies)
 
 with carrier:
     # Solve the carrier fields

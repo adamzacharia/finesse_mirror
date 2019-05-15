@@ -22,12 +22,13 @@ import numpy as np
 
 from finesse import Model
 from finesse.components import Laser, Photodiode, FilterZPK, SignalGenerator
+from finesse.frequency import SourceFrequency
 from scipy.signal import butter
 
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.fsig = 10
+ifo.fsig = SourceFrequency("audio", 10)  # [Hz]
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
@@ -58,7 +59,7 @@ ax2 = plt.subplot(212)
 
 def run():
     res = []
-    for ifo.fsig in f:
+    for ifo.fsig.f in f:
         signal.run(carrier)
         E = signal.out[signal.field(ifo.pd.n2.o)]  # Get photodiode output
         res.append(E)

@@ -5,12 +5,13 @@ generator at 1Hz
 from finesse import Model
 from finesse.components import Laser, Mirror, SignalGenerator
 from finesse.detectors import PowerDetector
+from finesse.frequency import SourceFrequency
 
 
 ifo = Model()
 
-ifo.fsig = 1 # [Hz]
-ifo.homs.append('00') # Use plane waves only
+ifo.fsig = SourceFrequency("audio", 1)  # [Hz]
+ifo.homs.append('00')  # Use plane waves only
 
 # Create componants
 l1 = Laser('l1')

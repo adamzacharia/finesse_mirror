@@ -212,7 +212,7 @@ class Space(Connector):
         c_n2_i = carrier.out[carrier.field(self.n2.i)]
 
         for freq in sim.frequencies:
-            ks = kc * (1 + freq.order * sim.model.fsig / f0)
+            ks = kc * (1 + freq.order * sim.model.fsig.f / f0)
 
             if freq.order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of

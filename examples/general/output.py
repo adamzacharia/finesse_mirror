@@ -20,7 +20,7 @@ ifo.add(PowerDetector('Pr', m1.n1.o))
 
 carrier = ifo.build()
 
-out1D = Output(carrier, 100)
+out1D = Output(100, carrier)
 
 with carrier:
     for i in range(100):
@@ -28,7 +28,7 @@ with carrier:
         # Set the ith entry of out1D to the current value of carrier.out
         out1D.update(i)
 
-out2D = Output(carrier, (10, 10))
+out2D = Output((10, 10), carrier)
 
 with carrier:
     for i in range(10):
@@ -36,7 +36,7 @@ with carrier:
             carrier.run()
             out2D.update((i, j))
 
-out3D = Output(carrier, (5, 5, 5))
+out3D = Output((5, 5, 5), carrier)
 
 with carrier:
     for i in range(5):

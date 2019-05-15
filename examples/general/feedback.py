@@ -16,14 +16,16 @@ gain, with varying phase.
 import finesse
 from finesse import Model
 from finesse.components import Laser, Photodiode, FilterZPK, SignalGenerator
+from finesse.frequency import SourceFrequency
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal as signal
 
+
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.fsig = 10
+ifo.fsig = SourceFrequency("audio", 10)  # [Hz]
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
