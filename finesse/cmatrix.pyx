@@ -467,12 +467,12 @@ cdef class KLUMatrix(CCSMatrix):
                                      &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during analysis: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
+            raise Exception("An error occurred in KLU during factoring: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
         klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("Sort failed. STATUS={}".format(self.Common.status))
+            raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
     def refactor(self):
         klu_zl_refactor(self.col_ptr,
