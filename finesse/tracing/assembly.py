@@ -3,6 +3,7 @@ Optimiser for geometric properties of optical components in a model.
 """
 
 import abc
+from collections import OrderedDict
 
 import numpy as np
 from scipy.optimize import minimize
@@ -121,7 +122,13 @@ class Assembly:
         else:
             raise Exception("unable to converge on solution: %s" % result.message)
 
-        return result.x
+        solutions = OrderedDict.fromkeys(
+            [fp.param[0].name +'.'+fp.param[1] for fp in self.free_parameters]
+        )
+        for k, r in zip(solutions, result.x):
+            solutions[k] = r
+
+        return solutions
 
 
 class FreeParameter:
