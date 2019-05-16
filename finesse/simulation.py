@@ -515,7 +515,7 @@ class Simulation(object):
                     self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
 
                 s_rhs_idx += Nf * Nhom
-                s_f_idx   += Nf
+                s_f_idx   += Nf * Nhom
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
@@ -565,6 +565,7 @@ class Simulation(object):
                 # submatrixes to the overall model
                 for i, ifreq in enumerate(self.frequencies):
                     for j, ofreq in enumerate(self.frequencies):
+                        #for k in range(Nhom):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
@@ -618,7 +619,6 @@ class Simulation(object):
             _done[owner] = True
 
         self.__M.construct()
-        #self.__M.print_matrix()
         self.__M.factor()
 
         return self
