@@ -14,14 +14,16 @@ model.L0.tem(1, 0, 0.5)
 model.L0.tem(0, 1, 0.25)
 
 model.add(fd.AmplitudeDetector("ad00", model.L0.n1.o, 0, 0, 0))
+model.add(fd.AmplitudeDetector("ad01", model.L0.n1.o, 0, 0, 1))
+model.add(fd.AmplitudeDetector("ad10", model.L0.n1.o, 0, 1, 0))
 
 carrier = model.build()
-out = finesse.Output(carrier, 1)
+out = finesse.Output(carrier, 100)
 
 with carrier:
-    carrier.run()
-    carrier.M().print_matrix()
-    carrier.M().print_rhs()
-    out.update(0)
+    for i in range(100):
+        carrier.run()
+        out.update(i)
 
-assert(np.isclose(L0_P, np.abs(out["ad00"])**2))
+print(out["ad10"])
+#assert(np.isclose(L0_P, np.abs(out["ad00"])**2))

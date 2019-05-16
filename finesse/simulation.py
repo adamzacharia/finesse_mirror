@@ -424,7 +424,6 @@ class Simulation(object):
             todo = self.__edge_owners
         else:
             todo = self._to_update
-
         for owner in todo:
             owner._fill_matrix(self, carrier=carrier)
 
@@ -459,7 +458,6 @@ class Simulation(object):
 
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
-            #self.__nodes = self.__nx.get_node_attributes(self.model.network, 'optical').keys()
             self.__nodes = self.model.optical_network.nodes
         else:
             # For audio matrix we solve all types

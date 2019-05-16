@@ -201,8 +201,12 @@ class Laser(Connector, FrequencyGenerator):
 
         if sim.is_modal: homs = sim.homs
         else: homs = ["00"]
+
         for i, hom in enumerate(homs):
-            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein)
+            # TODO: (sjr) I think this is adding power beyond Laser.P value,
+            #       need to fix this with normalisations
+            pc = self.__power_coeffs.get((int(hom[0]), int(hom[1])), 0 + 0j)
+            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein*pc)
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)
