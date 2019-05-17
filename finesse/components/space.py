@@ -228,4 +228,4 @@ class Space(Connector):
                         out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
             np.multiply(c_n2_i * factor,
                         self.__I,
-                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+                        out=sim[(self, "phase_sig.i->n2.o", None, freq)][:])
