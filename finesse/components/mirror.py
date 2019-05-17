@@ -181,8 +181,15 @@ class Mirror(Surface):
             # Optical to optical connections
             np.multiply(self._r * self.__tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
             np.multiply(self._r * self.__ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,                 self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,                 self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+            np.multiply(self._it, self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
+            np.multiply(self._it, self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+
+            # Need to conjugate lower sideband in audio calculations
+            if sim.is_audio and freq.order == -1:
+                sim[(self, 'n1.i->n1.o', freq, freq)][:].imag *= -1
+                sim[(self, 'n2.i->n2.o', freq, freq)][:].imag *= -1
+                sim[(self, 'n1.i->n2.o', freq, freq)][:].imag *= -1
+                sim[(self, 'n2.i->n1.o', freq, freq)][:].imag *= -1
 
             if sim.is_audio:
                 assert(carrier is not None)

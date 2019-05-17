@@ -339,3 +339,14 @@ class Beamsplitter(Surface):
                 self.K42,
                 out=sim[(self, "n4.i->n2.o", freq, freq)][:]
             )
+
+            # Need to conjugate lower sideband in audio calculations
+            if sim.is_audio and freq.order == -1:
+                sim[(self, "n1.i->n2.o", freq, freq)][:].imag *= -1
+                sim[(self, "n2.i->n1.o", freq, freq)][:].imag *= -1
+                sim[(self, "n3.i->n4.o", freq, freq)][:].imag *= -1
+                sim[(self, "n4.i->n3.o", freq, freq)][:].imag *= -1
+                sim[(self, "n1.i->n3.o", freq, freq)][:].imag *= -1
+                sim[(self, "n2.i->n4.o", freq, freq)][:].imag *= -1
+                sim[(self, "n3.i->n1.o", freq, freq)][:].imag *= -1
+                sim[(self, "n4.i->n2.o", freq, freq)][:].imag *= -1
