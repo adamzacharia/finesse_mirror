@@ -300,8 +300,9 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "LASER",
               "LENS", "LOCK", "MIRROR", "MODULATOR", "NOPLOT",
-              "PHOTO_DETECTOR", "QUANTUM_NOISE_DETECTOR", "PUT", "SPACE",
-              "VARIABLE", "XAXIS", "YAXIS"}
+              "PHOTO_DETECTOR", "QUANTUM_NOISE_DETECTOR",
+              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "VARIABLE",
+              "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -311,6 +312,7 @@ class _KatLEX(Lexer):
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
     NOPLOT = r"noplot"
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
     XAXIS = r"xaxis"
     YAXIS = r"yaxis"
     LOCK = r"lock\*?"
@@ -425,6 +427,10 @@ class _KatLEX(Lexer):
         return t
 
     def QUANTUM_NOISE_DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def QUANTUM_SHOT_NOISE_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -734,6 +740,25 @@ class _KatYACC(Parser):
             for n in range(len(values[1])):
                 params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
             values = [values[0], *values[1], values[2]]
+
+        block = self.block
+        self.blocks[block]["quantum_noise_detectors"].append(OrderedDict(zip(params, values)))
+
+    @_("QUANTUM_SHOT_NOISE_DETECTOR STRING STRING",
+       "QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING")
+    def instruction(self, p):
+        # Parameters shared by all quantum noise detectors.
+        params = ["name", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        ps = ["f{}", "phase{}"]
+        if len(values) == 3:
+            for n in range(len(values[1])):
+                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+            values = [values[0], *values[1], values[2]]
+
+        params.insert(-1, "shot_only")
+        values.insert(-1, True)
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(OrderedDict(zip(params, values)))
