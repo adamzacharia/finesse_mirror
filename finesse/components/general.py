@@ -541,7 +541,7 @@ class Surface(ABC, Connector):
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
-    def __init__(self, name, R, T, L, phi, Rc):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
         """
         Parameters
         ----------
@@ -595,6 +595,8 @@ class Surface(ABC, Connector):
         self.phi = phi
         self.Rc = Rc
         self.mass = np.inf
+        self.xbeta = xbeta
+        self.ybeta = ybeta
 
     @property
     def R(self):
@@ -744,3 +746,19 @@ class Surface(ABC, Connector):
     @mass.setter
     def mass(self, value):
         self._mass = value
+
+    @property
+    def xbeta(self):
+        return self._xbeta
+
+    @xbeta.setter
+    def xbeta(self, value):
+        self._xbeta = value
+
+    @property
+    def ybeta(self):
+        return self._ybeta
+
+    @ybeta.setter
+    def ybeta(self, value):
+        self._ybeta = value

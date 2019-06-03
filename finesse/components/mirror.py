@@ -4,14 +4,21 @@ Dielectric interface type components representing physical mirrors.
 
 import numpy as np
 from .general import InteractionType, NodeDirection, NodeType, Surface
+# TODO: uncomment once knm.pyx implemented and Knm extension created from it in setup.py
+#from .Knm import make_knm_matrix
 
+class KnmMirrorNodeDirection(Enum):
+    MR11 = 1
+    MR12 = 2
+    MR21 = 3
+    MR22 = 4
 
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf):
+    def __init__(self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf, xbeta=0, ybeta=0):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -37,7 +44,7 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `Rc=(Rcx, Rcy)`.
         """
-        super().__init__(name, R, T, L, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
         self._add_port('n1', NodeType.OPTICAL)
         self.n1._add_node("i",  NodeDirection.INPUT)
@@ -304,3 +311,6 @@ class Mirror(Surface):
             for freq in sim.frequencies:
                 sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
+
+    def make_knm_matrix(self):
+        raise NotImplementedError()

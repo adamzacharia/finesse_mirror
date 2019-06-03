@@ -155,8 +155,6 @@ class Laser(Connector, FrequencyGenerator):
                 if freq.carrier != self.__f:
                     continue
                 car = carrier.out[carrier.field(self.n1.o, self.__f.index, i)]
-                #print(hom)
-                #print(f"\t{car}")
 
                 # As we carry the conjugate of the lower sideband everywhere, we
                 # have to use the conjugate of the carrier
