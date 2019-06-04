@@ -2,51 +2,15 @@ import cython
 import numpy as np
 cimport numpy as np
 
-from libc.math cimport max
+from math cimport complex_t # type: np.complex128_t
+# complex functions
+from math cimport ceq, inv_complex
+# gaussian beam functions
+from math cimport w0_size, z_R, z_q
+# other (auxiliary) functions
+from math cimport msign
 
-ctypedef np.complex128_t complex_t
-
-# TODO: ceq, inv_complex and other functions of this ilk should probably
-#       go in a separate mathematical utilities cython file (look into .pxd files)
-
-cdef ceq(complex_t z1, complex_t z2):
-    cdef:
-        double maximum
-        int re = 0
-        int im = 0
-
-    maximum = max(
-        max(abs(z1.real), abs(z2.real)),
-        max(abs(z1.imag), abs(z2.imag))
-    )
-
-    if maximum < 1e-13: return True
-
-    if z1.real == 0.0 and z2.real == 0.0:
-        re = 1
-    else:
-        re = abs(z1.real - z2.real) / maximum < 1e-13
-
-    if z1.imag == 0.0 and z2.imag == 0.0:
-        im = 1
-    else:
-        im = abs(z1.imag - z2.imag) / maximum < 1e-13
-
-    return re & im
-
-cdef inv_complex(complex_t z):
-    cdef:
-        double tmp_d
-        complex_t tmp_c
-
-    tmp_d = abs(z)
-
-    # TODO: check if z == COMPLEX_0 and give error if so
-
-    tmp_c.real = z.real / tmp_d
-    tmp_c.imag = -z.imag / tmp_d
-
-    return tmp_c
+# TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
 cdef complex_t k_mm(
     int m1, int m2,
@@ -57,6 +21,7 @@ cdef complex_t k_mm(
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
         complex_t COMPLEX_1 = 1 + 0j
+        complex_t COMPLEX_i = 0 + 1j
         double Theta, K0
         double gg0, z2z0
         double zr
@@ -66,6 +31,9 @@ cdef complex_t k_mm(
         complex_t ex
         complex_t k1, x1, x2
         complex_t out2, out3
+
+    # TODO: (sjr) confusing set of computations, I need to document this properly (using Living
+    #       review Section 9.16 and/or Bayer-Helms coupling coeff. paper)
 
     if ceq(q1, q2):
         K = COMPLEX_0
@@ -82,7 +50,31 @@ cdef complex_t k_mm(
         FS = 0.5 * K / (1.0 + K0)
         F = 0.5 * K.conjugate()
 
-    # TODO: implement rest of function (see kat_aa.c lines 696 onwards)
+    Theta = w0_size(q2, nr) / z_R(q2)
+
+    if gamma == 0.0:
+        x1 = x2 = XS = X = ex = COMPLEX_0
+        gg0 = 0.0
+    else:
+        # gamma/gamma^hat_0
+        gg0 = gamma / Theta
+
+        # z^hat_2 / z^hat_0
+        z2z0 = z_q(q2) / z_R(q2)
+
+        # inner bracket of X^hat
+        x1 = complex_t(z2z0, 0.0) - COMPLEX_i
+        # inner bracket of X
+        x2 = complex_t(z2z0, 0.0) + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
+
+        # multiply by k1 which is (1 + K*)^(-0.5)
+        # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
+        XS = gg0 * x1 * k1 # X^hat
+        X = gg0 * x2 * k1 # X
+        ex = 0.5 * XS * X
+
+    out1 = msign(m2)
+    # TODO: (sjr) implement rest of function (see kat_aa.c lines 725 onwards)
 
 cdef complex_t k_nmnm(
     int n1, int m1,
@@ -109,7 +101,8 @@ cdef complex_t k_nmnm(
 
     return z1 * z2
 
-
+@cython.boundscheck(False) # disable bounds checking
+@cython.wraparound(False) # disable negative indexing
 cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
@@ -119,16 +112,19 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
 ):
     cdef:
         np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=np.complex128_t)
-        int n = 0
-        int m = 0
+        Py_ssize_t n = 0
+        Py_ssize_t m = 0
         int n1, n2, m1, m2
+
+    # declare knm_view as a contiguous memory view on knm
+    cdef complex_t[:, ::1] knm_view = knm
 
     while n < nhoms:
         while m < nhoms:
-            # TODO: need to get tem modes from field indices like in C code:
+            # TODO: (sjr) need to get tem modes from field indices like in C code:
             # n1, m1 = get_tem_modes_from_field_index(n)
             # n2, m2 = get_tem_modes_from_field_index(m)
-            knm[n][m] = k_nmnm(
+            knm_view[n][m] = k_nmnm(
                 n1, m1,
                 n2, m2,
                 qx1, qy1,
@@ -141,7 +137,7 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
 
     return knm
 
-# TODO: should I use SuiteSparse_long in arguments here (for xgamma etc.) as in cmatrix.pyx? might
+# TODO: (sjr) should I use SuiteSparse_long in arguments here (for xgamma etc.) as in cmatrix.pyx? might
 #       cause problems just using double
 cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     complex_t qx1, complex_t qy1,
@@ -152,7 +148,7 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     int nhoms
 ):
     # scaling for misalignment angles
-    BETA_SCALE = 2.0
+    cdef double BETA_SCALE = 2.0
     if knm_dir == 1: # n1 -> n1 (reflection at port n1)
         return run_bayer_helms(
             qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, BETA_SCALE * ygamma, nr1, nhoms

@@ -2,6 +2,7 @@
 Dielectric interface type components representing physical mirrors.
 """
 
+from enum import Enum
 import numpy as np
 from .general import InteractionType, NodeDirection, NodeType, Surface
 # TODO: uncomment once knm.pyx implemented and Knm extension created from it in setup.py

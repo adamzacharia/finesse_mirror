@@ -12,7 +12,14 @@ class Beamsplitter(Surface):
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """
-    def __init__(self, name, R=None, T=None, L=None, phi=0.0, alpha=0.0, Rc=np.inf):
+    def __init__(self,
+        name,
+        R=None, T=None, L=None,
+        phi=0,
+        alpha=0,
+        Rc=np.inf,
+        xbeta=0, ybeta=0
+    ):
         """
         Constructs a new `Beamsplitter` instance with
         the specified properties.
@@ -42,7 +49,7 @@ class Beamsplitter(Surface):
             indicate a planar surface.
         """
         self.alpha = alpha
-        super().__init__(name, R, T, L, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
         self._add_port("n1", NodeType.OPTICAL)
         self.n1._add_node('i', NodeDirection.INPUT)
