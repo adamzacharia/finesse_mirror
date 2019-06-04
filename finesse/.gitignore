@@ -1,4 +1,4 @@
 build/*
 SuiteSparse/bin
 SuiteSparse/lib
-cmatrix.c
+*.c

@@ -183,6 +183,9 @@ class Mirror(Surface):
         else:
             nhom = 1
         self.__I = np.eye(nhom, dtype=np.complex128)
+        # TODO: uncomment and get rid of self.K11 = etc. (but not losses) lines when
+        #       make_knm_matrices code has been tested
+        #self._make_knm_matrices()
         self.K11 = np.eye(nhom, dtype=np.complex128)
         self.K12 = np.eye(nhom, dtype=np.complex128)
         self.K21 = np.eye(nhom, dtype=np.complex128)
@@ -313,5 +316,98 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
 
-    def make_knm_matrix(self):
-        raise NotImplementedError()
+    def _make_knm_matrices(self):
+        # if no lengths, radii of curvature, focal lengths or refractive indices
+        # have changed in the model since last pass, then don't recompte Knm matrices
+        # TODO: (sjr) this is all well and good but _retrace_required will be True if
+        #       **ANY** one of these aforementioned parameters changes -- maybe we should
+        #       have a _retrace_required dictionary in Model which has entries for each
+        #       component (or port/node?) and whether these parameters have changed for each
+        #       of them. Then the check here could be done on the L, nr of spaces attached to
+        #       this mirror and the ROC of the mirror itself
+        #       => actually on second thoughts, maybe the check on **ANY** of these parameters
+        #          in the whole model does need to be done anyway as it will likely change the
+        #          value of beam parameters at the nodes of the mirrors when retracing. Needs some thought!
+        if not self._model._retrace_required:
+            return
+
+        from ..utilities.maths import apply_ABCD as apply
+
+        # get beam parameters...
+        NO_ENTRY = (None, None, None)
+        node_q_map = self._model.last_trace.data
+        qx_n1o, qy_n1o, _ = node_q_map.get(self.n1.o, NO_ENTRY)
+        qx_n1i, qy_n1i, _ = node_q_map.get(self.n1.i, NO_ENTRY)
+        qx_n2o, qy_n2o, _ = node_q_map.get(self.n2.o, NO_ENTRY)
+        qx_n2i, qy_n2i, _ = node_q_map.get(self.n2.i, NO_ENTRY)
+
+        # ... and refractive indices of spaces attached to mirror
+        nr1 = None if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
+        nr2 = None if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
+
+        # do checks
+        Nhoms = self._model.Nhoms
+
+        # TODO: (sjr) a few potential speed-ups here such as just checking for xbeta, ybeta != 0
+        #       once -- need to test and profile knm matrix construction before doing
+        #       optimisations here though
+        #       it might also be worth storing ABCD matrices once computed in self.ABCD
+        #       and only recomputing when the ROC of the mirror or refractive index of an
+        #       attached space has changed
+
+        # => Transmission n1 -> n2
+        if (self.xbeta != 0 or self.ybeta != 0 or
+            qx_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2) or
+            qy_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
+            self.K12 = make_knm_matrix(
+                qx_n1i, qy_n1i, qx_n2o, qy_n2o,
+                self.xbeta, self.ybeta,
+                nr1, nr2,
+                int(KnmMirrorNodeDirection.MR12),
+                Nhoms
+            )
+        else:
+            self.K12 = np.eye(Nhoms, dtype=np.complex128)
+
+        # => Transmission n2 -> n1
+        if (self.xbeta != 0 or self.ybeta != 0 or
+            qx_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2) or
+            qy_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)):
+            self.K21 = make_knm_matrix(
+                qx_n2i, qy_n2i, qx_n1o, qy_n1o,
+                self.xbeta, self.ybeta,
+                nr1, nr2,
+                int(KnmMirrorNodeDirection.MR21),
+                Nhoms
+            )
+        else:
+            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+
+        # => Reflection n1 -> n1
+        if (self.xbeta != 0 or self.ybeta != 0 or
+            qx_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2) or
+            qy_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)):
+            self.K11 = make_knm_matrix(
+                qx_n1i, qy_n1i, qx_n1o, qy_n1o,
+                self.xbeta, self.ybeta,
+                nr1, nr2,
+                int(KnmMirrorNodeDirection.MR11),
+                Nhoms
+            )
+        else:
+            self.K11 = np.eye(Nhoms, dtype=np.complex128)
+
+        # => Reflection n2 -> n2
+        if (self.xbeta != 0 or self.ybeta != 0 or
+            qx_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2) or
+            qy_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
+            self.K22 = make_knm_matrix(
+                qx_n2i, qy_n2i, qx_n2i, qy_n2o,
+                self.xbeta, self.ybeta,
+                nr1, nr2,
+                int(KnmMirrorNodeDirection.MR22),
+                Nhoms
+            )
+        else:
+            self.K22 = np.eye(Nhoms, dtype=np.complex128)
+

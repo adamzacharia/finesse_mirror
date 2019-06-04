@@ -1,4 +1,12 @@
-cdef ceq(complex_t z1, complex_t z2):
+cdef double factorial(int n):
+    cdef:
+        int i, ret
+    ret = 1
+    for i in range(n):
+        ret *= n
+    return ret
+
+cdef bint ceq(complex_t z1, complex_t z2):
     cdef:
         double maximum
         int re = 0
@@ -23,7 +31,7 @@ cdef ceq(complex_t z1, complex_t z2):
 
     return re & im
 
-cdef inv_complex(complex_t z):
+cdef complex_t inv_complex(complex_t z):
     cdef:
         double tmp_d
         complex_t tmp_c

@@ -143,6 +143,8 @@ class Space(Connector):
     @nr.setter
     def nr(self, value):
         self.__nr = value
+        if self._model is not None:
+            self._model._retrace_required = True
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space

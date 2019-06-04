@@ -2,16 +2,114 @@ import cython
 import numpy as np
 cimport numpy as np
 
+# TODO: (sjr) it might be worth using double complex throughout the various
+# functions in math.pxd/.pyx and in this file whilst only switching to np.complex128_t
+# for the dtype of the returned knm matrix -- there shouldn't be a problem with this
+# as long as we're careful, see:
+# https://stackoverflow.com/questions/30054019/complex-numbers-in-cython
+#
+# --> the reason for switching is that using this np.complex128_t everywhere results
+#     in Python interaction which can be avoided
 from math cimport complex_t # type: np.complex128_t
 # complex functions
-from math cimport ceq, inv_complex
+from math cimport ceq, inv_complex, z_by_xphr
 # gaussian beam functions
 from math cimport w0_size, z_R, z_q
 # other (auxiliary) functions
-from math cimport msign
+from math cimport factorial, msign, nmin
+# cmath functions (in "math.h")
+from math cimport exp, sqrt
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
+@cython.cdivision(True)
+cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
+    cdef:
+        complex_t COMPLEX_0 = 0 + 0j
+        int s1, s2
+        complex_t z, z1, z2
+        complex_t nom1, nom2
+        double denom1, denom2
+        int i, j, k # loop indices
+
+    if m1 == 0 or m1 == 1:
+        s1 = 0
+    else:
+        if m1 % 2: # m1 odd
+            s1 = int((m1 - 1) / 2)
+        else: # m1 even
+            s1 = int(m1 / 2)
+
+    if m2 == 0 or m2 == 1:
+        s2 = 0
+    else:
+        if m2 % 2: # m2 odd
+            s2 = int((m2 - 1) / 2)
+        else: # m2 even
+            s2 = int(m2 / 2)
+
+    z = COMPLEX_0
+    # optimised for-loop
+    # see: https://stackoverflow.com/questions/21382180/cython-pure-c-loop-optimization
+    for i in range(1 + s1):
+        for j in range(1 + s2):
+            nom1 = XS**(m1 - 2 * i) * X**(m2 - 2 * j)
+            denom1 = factorial(m1 - 2 * i) * factorial(m2 - 2 * j)
+            z1 = nom1 * msign(i) / denom1
+            z2 = COMPLEX_0
+            for k in range(1 + nmin(i , j)):
+                nom2 = FS**(i - k) * F**(j - k)
+                denom2 = factorial(2 * k) * factorial(i - k) * factorial(j - k)
+                z2 += nom2 * msign(k) / denom2
+            z += z1 * z2
+
+    return z
+
+@cython.cdivision(True)
+cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
+    cdef:
+        complex_t COMPLEX_0 = 0 + 0j
+        int s3, s4
+        complex_t z, z1, z2
+        complex_t nom1, nom2
+        double denom1, denom2
+        int i, j, k # loop indices
+
+    if m1 == 0 or m2 == 0:
+        return COMPLEX_0
+
+    if m1 == 1 or m1 == 2:
+        s3 = 0
+    else:
+        if m1 % 2: # m1 odd -> (m1 - 1) even
+            s3 = int((m1 - 1) / 2)
+        else: # m1 even -> (m1 - 1) odd
+            s3 = int((m1 - 2) / 2)
+
+    if m2 == 1 or m2 == 2:
+        s4 = 0
+    else:
+        if m2 % 2: # m2 off -> (m2 -1) even
+            s4 = int((m2 - 1) / 2)
+        else:
+            s4 = int((m2 - 2) / 2)
+
+    z = COMPLEX_0
+    for i in range(1 + s3):
+        for j in range(1 + s4):
+            nom1 = XS**(m1 - 2 * i - 1) * X**(m2 - 2 * j - 1)
+            denom1 = factorial(m1 - 2 * i - 1) * factorial(m2 - 2 * j - 1)
+            z1 = nom1 * msign(i) / denom1
+            z2 = COMPLEX_0
+            for k in range(1 + nmin(i, j)):
+                nom2 = FS**(i - k) * F**(j - k)
+                denom2 = factorial(2 * k + 1) * factorial(i - k) * factorial(j - k)
+                z2 += nom2 * msign(k) / denom2
+            z += z1 * z2
+
+    return z
+
+@cython.cdivision(True)
 cdef complex_t k_mm(
     int m1, int m2,
     complex_t q1, complex_t q2,
@@ -30,7 +128,8 @@ cdef complex_t k_mm(
         complex_t XS, X, FS, F
         complex_t ex
         complex_t k1, x1, x2
-        complex_t out2, out3
+        complex_t out2
+        complex_t sg, su
 
     # TODO: (sjr) confusing set of computations, I need to document this properly (using Living
     #       review Section 9.16 and/or Bayer-Helms coupling coeff. paper)
@@ -63,9 +162,9 @@ cdef complex_t k_mm(
         z2z0 = z_q(q2) / z_R(q2)
 
         # inner bracket of X^hat
-        x1 = complex_t(z2z0, 0.0) - COMPLEX_i
+        x1 = complex(z2z0, 0.0) - COMPLEX_i
         # inner bracket of X
-        x2 = complex_t(z2z0, 0.0) + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
+        x2 = complex(z2z0, 0.0) + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
 
         # multiply by k1 which is (1 + K*)^(-0.5)
         # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
@@ -74,13 +173,21 @@ cdef complex_t k_mm(
         ex = 0.5 * XS * X
 
     out1 = msign(m2)
-    # TODO: (sjr) implement rest of function (see kat_aa.c lines 725 onwards)
+    out2 = (
+        (COMPLEX_1 + K.conjugate())**(0.5*(-m1 - m2 - 1)) *
+        sqrt(factorial(m1) * factorial(m2) * (1 + K0)**(m1 + 0.5))
+    )
+
+    sg = S_g(X, XS, F, FS, m1, m2)
+    su = S_u(X, XS, F, FS, m1, m2)
+
+    return z_by_xphr(out2 * (sg - su), out1 * exp(-ex.real), ex.imag)
 
 cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
     complex_t qx1, complex_t qy1,
-    complex_t qy1, complex_t qy2,
+    complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr
 ):
@@ -111,7 +218,8 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     int nhoms
 ):
     cdef:
-        np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=np.complex128_t)
+        # FIXME: cython gives an error here: "'complex_t' is not a constant, variable or function identifier"
+        np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=complex_t)
         Py_ssize_t n = 0
         Py_ssize_t m = 0
         int n1, n2, m1, m2
@@ -137,8 +245,7 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
 
     return knm
 
-# TODO: (sjr) should I use SuiteSparse_long in arguments here (for xgamma etc.) as in cmatrix.pyx? might
-#       cause problems just using double
+@cython.cdivision(True)
 cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
@@ -147,6 +254,10 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     int knm_dir,
     int nhoms
 ):
+    if nr1 == 0:
+        raise ValueError("refractive index nr1 zero in make_knm_matrix.")
+    if nr2 == 0:
+        raise ValueError("refractive index nr2 zero in make_knm_matrix.")
     # scaling for misalignment angles
     cdef double BETA_SCALE = 2.0
     if knm_dir == 1: # n1 -> n1 (reflection at port n1)
