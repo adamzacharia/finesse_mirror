@@ -19,6 +19,8 @@ from math cimport w0_size, z_R, z_q
 from math cimport factorial, msign, nmin
 # cmath functions (in "math.h")
 from math cimport exp, sqrt
+# complex math functions (in "complex.h")
+from math cimport creal, cimag, csqrt
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
@@ -141,11 +143,14 @@ cdef complex_t k_mm(
         FS = COMPLEX_0
         F = COMPLEX_0
     else:
-        zr = 1.0 / q2.imag
-        K.real = 0.5 * (q1.imag - q2.imag) * zr
-        K.imag = 0.5 * (q1.real - q2.real) * zr
-        K0 = 2 * K.real
-        k1 = inv_complex(np.sqrt(COMPLEX_1 + K.conjugate()))
+        #zr = 1.0 / q2.imag
+        zr = 1.0 / cimag(q2)
+        #K.real = 0.5 * (q1.imag - q2.imag) * zr
+        #K.imag = 0.5 * (q1.real - q2.real) * zr
+        K = 0.5 * (cimag(q1) - cimag(q2)) * zr + 0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
+        #K0 = 2 * K.real
+        K0 = 2.0 * creal(K)
+        k1 = inv_complex(csqrt(COMPLEX_1 + K.conjugate()))
         FS = 0.5 * K / (1.0 + K0)
         F = 0.5 * K.conjugate()
 
@@ -162,9 +167,9 @@ cdef complex_t k_mm(
         z2z0 = z_q(q2) / z_R(q2)
 
         # inner bracket of X^hat
-        x1 = complex(z2z0, 0.0) - COMPLEX_i
+        x1 = z2z0 + 0.0j - COMPLEX_i
         # inner bracket of X
-        x2 = complex(z2z0, 0.0) + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
+        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
 
         # multiply by k1 which is (1 + K*)^(-0.5)
         # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
@@ -181,7 +186,8 @@ cdef complex_t k_mm(
     sg = S_g(X, XS, F, FS, m1, m2)
     su = S_u(X, XS, F, FS, m1, m2)
 
-    return z_by_xphr(out2 * (sg - su), out1 * exp(-ex.real), ex.imag)
+    #return z_by_xphr(out2 * (sg - su), out1 * exp(-ex.real), ex.imag)
+    return z_by_xphr(out2 * (sg - su), out1 * exp(-creal(ex)), cimag(ex))
 
 cdef complex_t k_nmnm(
     int n1, int m1,
@@ -215,11 +221,10 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int nhoms
+    int nhoms, int[::1] all_tem_HG
 ):
     cdef:
-        # FIXME: cython gives an error here: "'complex_t' is not a constant, variable or function identifier"
-        np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=complex_t)
+        np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=np.complex128)
         Py_ssize_t n = 0
         Py_ssize_t m = 0
         int n1, n2, m1, m2
@@ -229,9 +234,12 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
 
     while n < nhoms:
         while m < nhoms:
-            # TODO: (sjr) need to get tem modes from field indices like in C code:
-            # n1, m1 = get_tem_modes_from_field_index(n)
-            # n2, m2 = get_tem_modes_from_field_index(m)
+            # TODO: this will need to be changed when HOM n, m index storage
+            #       is altered in Model -- see TODO in Model.maxtem setter
+            n1 = all_tem_HG[2 * n]
+            m1 = all_tem_HG[2 * n + 1]
+            n2 = all_tem_HG[2 * m]
+            m2 = all_tem_HG[2 * m + 1]
             knm_view[n][m] = k_nmnm(
                 n1, m1,
                 n2, m2,
@@ -252,7 +260,7 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     double xgamma, double ygamma,
     double nr1, double nr2,
     int knm_dir,
-    int nhoms
+    int nhoms, int[::1] all_tem_HG
 ):
     if nr1 == 0:
         raise ValueError("refractive index nr1 zero in make_knm_matrix.")
@@ -262,19 +270,19 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     cdef double BETA_SCALE = 2.0
     if knm_dir == 1: # n1 -> n1 (reflection at port n1)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, BETA_SCALE * ygamma, nr1, nhoms
+            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, BETA_SCALE * ygamma, nr1, nhoms, all_tem_HG
         )
     elif knm_dir == 2: # n1 -> n2 (transmission from port n1 -> n2)
         gamma_factor = -(1 - nr1/nr2)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, gamma_factor * xgamma, gamma_factor * ygamma, nr2, nhoms
+            qx1, qy1, qx2, qy2, gamma_factor * xgamma, gamma_factor * ygamma, nr2, nhoms, all_tem_HG
         )
     elif knm_dir == 3: # n2 -> n1 (transmission from port n2 -> n1)
         gamma_factor = (1 - nr2/nr1)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, -gamma_factor * xgamma, gamma_factor * ygamma, nr1, nhoms
+            qx1, qy1, qx2, qy2, -gamma_factor * xgamma, gamma_factor * ygamma, nr1, nhoms, all_tem_HG
         )
     else: # n2 -> n2 (reflection at port n2)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, -BETA_SCALE * ygamma, nr2, nhoms
+            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, -BETA_SCALE * ygamma, nr2, nhoms, all_tem_HG
         )

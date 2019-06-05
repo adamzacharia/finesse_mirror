@@ -1,8 +1,13 @@
 cimport cython
 cimport numpy as np
 
-cdef extern from "math.h":
+cdef extern from "complex.h":
     double cabs(double complex z)
+    double cimag(double complex z)
+    double creal(double complex z)
+    double csqrt(double complex z)
+
+cdef extern from "math.h":
     double cos(double arg)
     double exp(double arg)
     double fabs(double arg)

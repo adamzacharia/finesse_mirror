@@ -251,23 +251,33 @@ class Model(object):
         if value is None or (isinstance(value, str) and value.casefold() == "off"):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
-                # TODO: uncomment once logging import issue is fixed
-                #LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves",
-                #            subsystem=logging.OPTICS)
+                LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves")
             self.__homs.clear()
+
         else:
             if not isinstance(value, numbers.Integral) or value < 0:
                 raise ValueError("maxtem must be a positive integer")
+
             self.__homs.clear()
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
-                # TODO: uncomment once logging import issue is fixed
-                #LOGGER.info(f"Turning on HOMs and switching model: {self} to modal",
-                #            subsystem=logging.OPTICS)
+                LOGGER.info(f"Turning on HOMs and switching model: {self} to modal")
+
+            # TODO: change the way we store HOM n, m indices -> want the user to have
+            #       the option of selecting which modes they want to model, should store
+            #       n,m in some look-up array to be passed onto knm.pyx when computing
+            #       couplings
             value = int(value)
-            for i in range(1+value):
-                for j in range(1+value):
-                    if i + j <= value: self.__homs.append(f"{i}{j}")
+            N = 2 * int((1+value) * (value + 2) / 2)
+            self._c_homs = np.zeros(N, dtype=np.intc)
+
+            for i in range(1 + value):
+                for j in range(1 + value):
+                    if i + j <= value:
+                        self.__homs.append(f"{i}{j}")
+                        field_idx = int(i * (value + 2) - (i * (i + 1)) / 2 + j)
+                        self._c_homs[2 * field_idx] = i
+                        self._c_homs[2 * field_idx + 1] = j
 
     @property
     def Nhoms(self):

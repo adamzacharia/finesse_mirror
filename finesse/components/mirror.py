@@ -364,7 +364,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR12),
-                Nhoms
+                Nhoms, self._model._c_homs
             )
         else:
             self.K12 = np.eye(Nhoms, dtype=np.complex128)
@@ -378,7 +378,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR21),
-                Nhoms
+                Nhoms, self._model._c_homs
             )
         else:
             self.K21 = np.eye(Nhoms, dtype=np.complex128)
@@ -392,7 +392,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR11),
-                Nhoms
+                Nhoms, self._model._c_homs
             )
         else:
             self.K11 = np.eye(Nhoms, dtype=np.complex128)
@@ -406,7 +406,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR22),
-                Nhoms
+                Nhoms, self._model._c_homs
             )
         else:
             self.K22 = np.eye(Nhoms, dtype=np.complex128)
