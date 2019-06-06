@@ -1,3 +1,5 @@
+#cython: language_level=3
+
 import cython
 import numpy as np
 cimport numpy as np
@@ -12,20 +14,22 @@ cimport numpy as np
 #     in Python interaction which can be avoided
 
 # FIXME: something is going wrong with imports / the CMath extension here as we get loads of errors
-#        when trying to compile the Cython file via setup.py stating
+#        when trying to compile the Cython file via setup.py (when using cimports here) stating
 #        "'CMath.pxd' not found, 'CMath/ceq.pxd' not found, ... etc."
 
-from CMath cimport complex_t # type: np.complex128_t
+ctypedef np.complex128_t complex_t
+
+#from CMath cimport complex_t # type: np.complex128_t
 # complex functions
-from CMath cimport ceq, inv_complex, z_by_xphr
+from CMath import ceq, inv_complex, z_by_xphr
 # gaussian beam functions
-from CMath cimport w0_size, z_R, z_q
+from CMath import w0_size, z_R, z_q
 # other (auxiliary) functions
-from CMath cimport factorial, msign, nmin
+from CMath import factorial, msign, nmin
 # cmath functions (in "math.h")
-from CMath cimport exp, sqrt
+from CMath import exp, sqrt
 # complex math functions (in "complex.h")
-from CMath cimport creal, cimag, csqrt
+from CMath import creal, cimag, csqrt
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 

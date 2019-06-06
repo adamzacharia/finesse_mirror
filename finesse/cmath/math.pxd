@@ -1,3 +1,5 @@
+#cython: language_level=3
+
 cimport cython
 cimport numpy as np
 
@@ -15,8 +17,8 @@ cdef extern from "math.h":
     double sin(double arg)
     double sqrt(double arg)
 
-# TODO: (sjr) better (correct) way to define constants?
-cdef long double PI = 3.14159265358979323846
+### Types
+
 ctypedef np.complex128_t complex_t
 
 # non-complex numeric type
@@ -27,16 +29,17 @@ ctypedef fused real_numeric_t:
     float
     double
 
+### Constants
+
+cdef long double PI
+
 ### Auxiliary functions
 
-cdef inline double msign(int n):
-    return -1.0 if n % 2 else 1.0
-
-# minimum of two real numbers
-cdef inline real_numeric_t nmin(real_numeric_t n, real_numeric_t m):
-    return n if n < m else m
-
 cdef double factorial(int n) # factorial of n
+
+cdef double msign(int n) # -1 if n odd, +1 if m even
+
+cdef real_numeric_t nmin(real_numeric_t n, real_numeric_t m) # minimum of two real numbers
 
 ### Complex number functions
 
@@ -44,27 +47,12 @@ cdef bint ceq(complex_t z1, complex_t z2) # are complex numbers equal
 
 cdef complex_t inv_complex(complex_t z) # compute inverse of complex number
 
-cdef inline complex_t z_by_xphr(complex_t z, double x, double ph):
-    cdef:
-        complex_t zz
-        double cph = cos(ph)
-        double sph = sin(ph)
-
-    zz.real = x * (z.real * cph - z.imag * sph)
-    zz.imag = x * (z.real * sph + z.imag * cph)
-
-    return zz
+cdef complex_t z_by_xphr(complex_t z, double x, double ph) # rotation by phase and real scaling
 
 ### Gaussian beam functions
 
-# radius of beam at waist for beam param q, index refraction nr
-cdef inline double w0_size(complex_t q, double nr):
-    return sqrt(1064e-9 * q.imag / PI * nr)
+cdef double w0_size(complex_t q, double nr) # radius of beam at waist for beam param q, index refraction nr
 
-# distance to waist for beam param q
-cdef inline double z_q(complex_t q):
-    return q.real
+cdef double z_q(complex_t q) # distance to waist for beam param q
 
-# Rayleigh range for beam param q
-cdef inline double z_R(complex_t q):
-    return q.imag
+cdef double z_R(complex_t q) # Rayleigh range for beam param q
