@@ -1,3 +1,16 @@
+# FIXME: for some reason, following lines are needed to build the CMath extension (see setup.py), it
+#        seems that somehow this file does not see the declarations of these already in math.pxd?!
+
+#cimport numpy as np
+#cdef extern from "complex.h":
+#    double cabs(double complex z)
+#
+#cdef extern from "math.h":
+#    double fabs(double arg)
+#    double fmax(double x, double y)
+#
+#ctypedef np.complex128_t complex_t
+
 cdef double factorial(int n):
     cdef:
         int i, ret

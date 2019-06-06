@@ -58,8 +58,31 @@ def ext_modules():
         define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
         language='c',
     )
+    # FIXME: uncomment these lines to try to build these cython extensions
+    #cmath_ext = Extension(
+    #    "CMath",
+    #    sources=[root_dir+"/finesse/cmath/math.pyx"],
+    #    include_dirs=include_dirs,
+    #    library_dirs=library_dirs,
+    #    extra_compile_args=['-O3'],
+    #    define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+    #    language='c',
+    #)
+    #knm_ext = Extension(
+    #    "Knm",
+    #    sources=[root_dir+"/finesse/knm.pyx"],
+    #    include_dirs=include_dirs,
+    #    library_dirs=library_dirs,
+    #    extra_compile_args=['-O3'],
+    #    define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+    #    language='c',
+    #)
 
-    exts = [cmatrix_ext]
+    exts = [
+        cmatrix_ext,
+        #cmath_ext,
+        #knm_ext
+    ]
     for e in exts:  # Needed for Sphinx documentation to work for cython
         e.cython_directives = {'embedsignature': True}
 
@@ -143,6 +166,7 @@ setup(
     ext_package='finesse',
     ext_modules=ext_modules(),
     cmdclass={'build_ext': build_ext},
+    zip_safe=False,
     package_data={'finesse': ['plotting/style/*.mplstyle']},
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,

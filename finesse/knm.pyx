@@ -10,17 +10,22 @@ cimport numpy as np
 #
 # --> the reason for switching is that using this np.complex128_t everywhere results
 #     in Python interaction which can be avoided
-from math cimport complex_t # type: np.complex128_t
+
+# FIXME: something is going wrong with imports / the CMath extension here as we get loads of errors
+#        when trying to compile the Cython file via setup.py stating
+#        "'CMath.pxd' not found, 'CMath/ceq.pxd' not found, ... etc."
+
+from CMath cimport complex_t # type: np.complex128_t
 # complex functions
-from math cimport ceq, inv_complex, z_by_xphr
+from CMath cimport ceq, inv_complex, z_by_xphr
 # gaussian beam functions
-from math cimport w0_size, z_R, z_q
+from CMath cimport w0_size, z_R, z_q
 # other (auxiliary) functions
-from math cimport factorial, msign, nmin
+from CMath cimport factorial, msign, nmin
 # cmath functions (in "math.h")
-from math cimport exp, sqrt
+from CMath cimport exp, sqrt
 # complex math functions (in "complex.h")
-from math cimport creal, cimag, csqrt
+from CMath cimport creal, cimag, csqrt
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
