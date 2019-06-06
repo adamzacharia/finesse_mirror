@@ -2,13 +2,13 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from enum import Enum
+from enum import IntEnum
 import numpy as np
 from .general import InteractionType, NodeDirection, NodeType, Surface
 # TODO: uncomment once knm.pyx implemented and Knm extension created from it in setup.py
 #from ..Knm import make_knm_matrix
 
-class KnmMirrorNodeDirection(Enum):
+class KnmMirrorNodeDirection(IntEnum):
     MR11 = 1
     MR12 = 2
     MR21 = 3
