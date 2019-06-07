@@ -40,7 +40,7 @@ def ext_modules():
 
     conda_include, conda_lib = get_conda_paths()
     print("Conda include: ", conda_include)
-    include_dirs = [np.get_include(), '/usr/include/suitesparse']
+    include_dirs = ['.', np.get_include(), '/usr/include/suitesparse']
     library_dirs = []
 
     if conda_include is not None:

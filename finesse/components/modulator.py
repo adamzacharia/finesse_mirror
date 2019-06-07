@@ -138,7 +138,7 @@ class Modulator(Connector, FrequencyGenerator):
         self.__phase = np.radians(value)
 
     def _on_build(self, sim):
-        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
         self.__coupling_orders = {}
         for f1 in sim.frequencies:
             self.__coupling_orders[f1, f1] = 0

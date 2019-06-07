@@ -91,6 +91,6 @@ class Wire(Connector):
         if not sim.is_audio:
             return
 
-        I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        I = np.eye(sim.homs.shape[0], dtype=np.complex128)
         sim[(self, "n1.i->n2.o", None, None)][:] = I
         sim[(self, "n2.i->n1.o", None, None)][:] = I

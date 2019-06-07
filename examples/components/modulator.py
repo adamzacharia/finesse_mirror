@@ -5,7 +5,6 @@ k = KatParser()
 k.parse(path="modulator.kat")
 
 ifo = k.build()
-ifo.homs.append('00')
 
 carrier = ifo.build()
 

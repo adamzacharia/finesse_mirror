@@ -45,18 +45,26 @@ class Model(object):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    def __init__(self, spatial_type=SpatialType.PLANE, maxtem=None):
+    def __init__(self, maxtem=None, selected_modes=None):
         """Constructs a new, empty `Model` instance.
+
+        If both `maxtem` and `selected_modes` are `None` then the model will
+        represent a plane-wave model, otherwise it will be a modal model. Note
+        that this can be altered after construction via :attr:`.Model.maxtem` or
+        :meth:`.Model.selected_modes`.
 
         Parameters
         ----------
-        spatial_type : :class:`.SpatialType`, optional
-            The spatial type of the model, defaults to ``PLANE`` for plane wave basis.
-
         maxtem : int, optional
             The maximum transverse electromagnetic mode order, defaults to `None`
             indicating a plane wave model. If this value is specified, then the model
             will automatically be switched to a modal basis.
+
+        selected_modes : sequence, optional
+            Specific HOMs to select for modelling. Can be given as a sequence of
+            strings (e.g: ``["00", "21"]`` to select the TEM00 and TEM21 modes), or
+            a sequence of two-element tuples (e.g: ``[(0,0), (1, 3)]`` to select the
+            TEM00 and TEM13 modes).
         """
         import networkx as nx
 
@@ -84,17 +92,19 @@ class Model(object):
         self.__frequencies = []
 
         # HOM related attributes
-        self.__homs = []
-        if spatial_type == SpatialType.MODAL:
-            if maxtem is None: maxtem = 0
-        else:
-            if maxtem is not None:
-                spatial_type = SpatialType.MODAL
-                # TODO: uncomment once logging import issue is fixed
-                #LOGGER.warning(f"Disregarding spatial_type set in model: {self} constructor",
-                #               subsystem=logging.OPTICS)
-        self.__spatial_type = spatial_type
-        self.maxtem = maxtem
+        self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
+        if maxtem is not None and selected_modes is not None:
+            raise ValueError(f"maxtem and selected_modes arguments cannot be "
+                             "specified simulataneously.")
+        # set to plane-wave model here just for initialisation reasons, this
+        # will be reset in either maxtem setter or self.select_modes method anyway
+        # if either of these arguments were specified
+        self.__spatial_type = SpatialType.PLANE
+        if maxtem is not None:
+            self.maxtem = maxtem
+        if selected_modes is not None:
+            self.select_modes(selected_modes)
+        ## beam tracing attributes
         self.__tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
@@ -227,9 +237,9 @@ class Model(object):
 
     @property
     def homs(self):
-        """A list of higher-order modes (HOMs) included in the model.
+        """An array of higher-order modes (HOMs) included in the model.
 
-        :getter: Returns a list of the HOMs in the model (read-only).
+        :getter: Returns an array of the HOMs in the model (read-only).
         """
         return self.__homs
 
@@ -242,9 +252,7 @@ class Model(object):
         :setter: Sets the maximum modal order of the model by
                  appending the necessary HOMs to :attr:`.Model.homs`.
         """
-        if self.spatial_type == SpatialType.PLANE:
-            return None
-        return int(-1.5 + np.sqrt(2*self.Nhoms + 0.25))
+        return self.__maxtem
 
     @maxtem.setter
     def maxtem(self, value):
@@ -252,13 +260,13 @@ class Model(object):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
                 LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves")
-            self.__homs.clear()
+            self.__homs = np.zeros(1, dtype=(np.intc, 2))
+            self.__maxtem = None
 
         else:
             if not isinstance(value, numbers.Integral) or value < 0:
                 raise ValueError("maxtem must be a positive integer")
 
-            self.__homs.clear()
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
                 LOGGER.info(f"Turning on HOMs and switching model: {self} to modal")
@@ -268,16 +276,32 @@ class Model(object):
             #       n,m in some look-up array to be passed onto knm.pyx when computing
             #       couplings
             value = int(value)
-            N = 2 * int((1+value) * (value + 2) / 2)
-            self._c_homs = np.zeros(N, dtype=np.intc)
+            N = int((1 + value) * (2 + value) / 2)
+            self.__homs = np.zeros(N, dtype=(np.intc, 2))
+            self._c_homs = np.zeros(2*N, dtype=np.intc)
 
-            for i in range(1 + value):
-                for j in range(1 + value):
-                    if i + j <= value:
-                        self.__homs.append(f"{i}{j}")
-                        field_idx = int(i * (value + 2) - (i * (i + 1)) / 2 + j)
-                        self._c_homs[2 * field_idx] = i
-                        self._c_homs[2 * field_idx + 1] = j
+            count = 0
+            for n in range(1 + value):
+                for m in range(1 + value):
+                    if n + m <= value:
+                        self.__homs[count] = (n, m)
+                        field_idx = int(n * (value + 2) - (n * (n + 1)) / 2 + m)
+                        self._c_homs[2 * field_idx] = n
+                        self._c_homs[2 * field_idx + 1] = m
+                        count += 1
+
+            self.__maxtem = value
+
+    def select_modes(self, modes):
+        self.__maxtem = None
+
+        if self.__spatial_type == SpatialType.PLANE:
+            self.__spatial_type = SpatialType.MODAL
+            LOGGER.info(f"Turning on HOMs and switching model: {self} to modal.")
+
+        self.__homs = np.zeros(len(modes), dtype=(np.intc, 2))
+        for i, mode in enumerate(modes):
+            self.__homs[i] = (int(mode[0]), int(mode[1]))
 
     @property
     def Nhoms(self):
@@ -285,7 +309,7 @@ class Model(object):
 
         :getter: Returns the number of HOMs in the model (read-only).
         """
-        return len(self.__homs)
+        return self.__homs.shape[0]
 
     @property
     def frequencies(self):

@@ -294,11 +294,7 @@ class Beamsplitter(Surface):
         )
 
     def _on_build(self, sim):
-        if sim.is_modal:
-            nhom = len(sim.homs)
-        else:
-            nhom = 1
-        tmp = np.eye(nhom, dtype=np.complex128)
+        tmp = np.eye(sim.homs.shape[0], dtype=np.complex128)
         self.K12 = tmp.copy()
         self.K21 = tmp.copy()
         self.K34 = tmp.copy()
@@ -383,7 +379,7 @@ class Beamsplitter(Surface):
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
             for freq in sim.frequencies:
-                for k in range(len(sim.homs)):
+                for k in range(sim.homs.shape[0]):
                     L1 = self.R * self.K21_loss[k] + self.T * self.K31_loss[k]
                     L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
                     L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]

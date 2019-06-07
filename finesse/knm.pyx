@@ -21,15 +21,15 @@ ctypedef np.complex128_t complex_t
 
 #from CMath cimport complex_t # type: np.complex128_t
 # complex functions
-from CMath import ceq, inv_complex, z_by_xphr
+from .CMath import ceq, inv_complex, z_by_xphr
 # gaussian beam functions
-from CMath import w0_size, z_R, z_q
+from .CMath import w0_size, z_R, z_q
 # other (auxiliary) functions
-from CMath import factorial, msign, nmin
+from .CMath import factorial, msign, nmin
 # cmath functions (in "math.h")
-from CMath import exp, sqrt
+from .CMath import exp, sqrt
 # complex math functions (in "complex.h")
-from CMath import creal, cimag, csqrt
+from .CMath import creal, cimag, csqrt
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 

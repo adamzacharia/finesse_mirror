@@ -178,10 +178,7 @@ class Mirror(Surface):
         )
 
     def _on_build(self, sim):
-        if sim.is_modal:
-            nhom = len(sim.homs)
-        else:
-            nhom = 1
+        nhom = sim.homs.shape[0]
         self.__I = np.eye(nhom, dtype=np.complex128)
         # TODO: uncomment and get rid of self.K11 = etc. (but not losses) lines when
         #       make_knm_matrices code has been tested
@@ -279,10 +276,8 @@ class Mirror(Surface):
             factor *= 2 * (1 + freq.carrier.f / f0) * self._r
             ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
 
-            if sim.is_modal: homs = sim.homs
-            else: homs = ["00"]
-            for i, hom in enumerate(homs):
-                tn = int(hom[0])
+            for i, (n, m) in enumerate(sim.homs):
+                tn = n
                 turn = -1**tn
                 idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
                 car = carrier_sim.out[idx]
@@ -292,8 +287,8 @@ class Mirror(Surface):
                     sig = sig.conj()
                 sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
 
-            for i, hom in enumerate(homs):
-                tn = int(hom[0])
+            for i, (n, m) in enumerate(sim.homs):
+                tn = n
                 turn = -1**tn
                 idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)
                 car = carrier_sim.out[idx]
@@ -306,7 +301,7 @@ class Mirror(Surface):
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
             for freq in sim.frequencies:
-                for k in range(len(sim.homs)):
+                for k in range(sim.homs.shape[0]):
                     L1 = self.R * self.K11_loss[k] + self.T * self.K21_loss[k]
                     L2 = self.R * self.K22_loss[k] + self.T * self.K12_loss[k]
                     sim.Mq[sim.field(self.n1.o, freq.index, k)] = (L1 + self.L) / 2
@@ -328,8 +323,8 @@ class Mirror(Surface):
         #       => actually on second thoughts, maybe the check on **ANY** of these parameters
         #          in the whole model does need to be done anyway as it will likely change the
         #          value of beam parameters at the nodes of the mirrors when retracing. Needs some thought!
-        if not self._model._retrace_required:
-            return
+        #if not self._model._retrace_required:
+        #    return
 
         from ..utilities.maths import apply_ABCD as apply
 
@@ -342,8 +337,8 @@ class Mirror(Surface):
         qx_n2i, qy_n2i, _ = node_q_map.get(self.n2.i, NO_ENTRY)
 
         # ... and refractive indices of spaces attached to mirror
-        nr1 = None if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
-        nr2 = None if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
+        nr1 = 1.0 if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
+        nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
 
         # do checks
         Nhoms = self._model.Nhoms

@@ -119,7 +119,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__f = self.getf(self.__f.name)
-        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
+        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
 
         # TODO: (sjr) should these normalisations happen in _on_build?
 
@@ -147,11 +147,8 @@ class Laser(Connector, FrequencyGenerator):
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
 
-        if sim.is_modal: homs = sim.homs
-        else: homs = ["00"]
-
         for freq in sim.frequencies:
-            for i, hom in enumerate(homs):
+            for i, (n, m) in enumerate(sim.homs):
                 if freq.carrier != self.__f:
                     continue
                 car = carrier.out[carrier.field(self.n1.o, self.__f.index, i)]
@@ -161,9 +158,9 @@ class Laser(Connector, FrequencyGenerator):
                 if (freq.order < 0):
                     car = car.conj()
 
-                # factor in power coefficient map corresponding to hom string
+                # factor in power coefficient map corresponding to hom
                 # defaulting to 0+0j if not in power_coeffs
-                pc = self.__power_coeffs.get((int(hom[0]), int(hom[1])), 0 + 0j)
+                pc = self.__power_coeffs.get((n, m), 0 + 0j)
 
                 # Common prefactor on modulations
                 # EPSILON0_C converts from volts to watts (TODO: check this)
@@ -197,22 +194,15 @@ class Laser(Connector, FrequencyGenerator):
         Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
                * np.exp(1j*np.deg2rad(self.phase)))
 
-        if sim.is_modal: homs = sim.homs
-        else: homs = ["00"]
-
-        for i, hom in enumerate(homs):
+        for i, (n, m) in enumerate(sim.homs):
             # TODO: (sjr) I think this is adding power beyond Laser.P value,
             #       need to fix this with normalisations
-            pc = self.__power_coeffs.get((int(hom[0]), int(hom[1])), 0 + 0j)
+            pc = self.__power_coeffs.get((n, m), 0 + 0j)
             sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein*pc)
 
     def _fill_qnoise_rhs(self, sim):
-        if sim.is_modal:
-            Nhom = len(sim.homs)
-        else:
-            Nhom = 1
         for freq in sim.frequencies:
-            for hom in range(Nhom):
+            for hom in range(sim.homs.shape[0]):
                 idx = sim.field(self.n1.o, freq.index, hom)
                 # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
                 # laser noise attribute is implemented

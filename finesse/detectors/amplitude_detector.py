@@ -4,7 +4,6 @@ Single-frequency amplitude and phase detector.
 
 from .general import Detector
 from ..frequency import Frequency, SourceFrequency
-from ..utilities.misc import find
 import numpy as np
 
 
@@ -84,13 +83,17 @@ class AmplitudeDetector(Detector):
         np.complex128
             The output of this `AmplitudeDetector`.
         """
-        # TODO: implement correct hom index once they're in
-        #hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
-        hom = 0
+        hom = None
         if sim.is_modal:
-            hom = find(self._model.homs, f"{self.n}{self.m}")
+            for i, (n, m) in enumerate(sim.homs):
+                if self.n == n and self.m == m:
+                    hom = i
+                    break
             if hom is None:
-                raise ValueError("HOM index not found")
+                raise ValueError(f"HOM index not found for (n, m) = ({self.n}, {self.m})")
+        else:
+            hom = 0
+
         for freq in sim.frequencies:
             f = freq.f
             if np.isclose(f, self.f.f, rtol=1e-1, atol=0):

@@ -11,7 +11,6 @@ from finesse.frequency import SourceFrequency
 ifo = Model()
 
 ifo.fsig = SourceFrequency("audio", 1)  # [Hz]
-ifo.homs.append('00')  # Use plane waves only
 
 # Create componants
 l1 = Laser('l1')
