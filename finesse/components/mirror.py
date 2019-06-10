@@ -182,7 +182,7 @@ class Mirror(Surface):
         self.__I = np.eye(nhom, dtype=np.complex128)
         # TODO: uncomment and get rid of self.K11 = etc. (but not losses) lines when
         #       make_knm_matrices code has been tested
-        #self._make_knm_matrices()
+        #self._make_knm_matrices(sim)
         self.K11 = np.eye(nhom, dtype=np.complex128)
         self.K12 = np.eye(nhom, dtype=np.complex128)
         self.K21 = np.eye(nhom, dtype=np.complex128)
@@ -311,7 +311,7 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
 
-    def _make_knm_matrices(self):
+    def _make_knm_matrices(self, sim):
         # if no lengths, radii of curvature, focal lengths or refractive indices
         # have changed in the model since last pass, then don't recompte Knm matrices
         # TODO: (sjr) this is all well and good but _retrace_required will be True if
@@ -330,7 +330,7 @@ class Mirror(Surface):
 
         # get beam parameters...
         NO_ENTRY = (None, None, None)
-        node_q_map = self._model.last_trace.data
+        node_q_map = self.sim.model.last_trace.data
         qx_n1o, qy_n1o, _ = node_q_map.get(self.n1.o, NO_ENTRY)
         qx_n1i, qy_n1i, _ = node_q_map.get(self.n1.i, NO_ENTRY)
         qx_n2o, qy_n2o, _ = node_q_map.get(self.n2.o, NO_ENTRY)
@@ -341,7 +341,7 @@ class Mirror(Surface):
         nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
 
         # do checks
-        Nhoms = self._model.Nhoms
+        Nhoms = self.sim.model.Nhoms
 
         # TODO: (sjr) a few potential speed-ups here such as just checking for xbeta, ybeta != 0
         #       once -- need to test and profile knm matrix construction before doing
@@ -359,7 +359,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR12),
-                Nhoms, self._model._c_homs
+                self.sim.homs
             )
         else:
             self.K12 = np.eye(Nhoms, dtype=np.complex128)
@@ -373,7 +373,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR21),
-                Nhoms, self._model._c_homs
+                self.sim.homs
             )
         else:
             self.K21 = np.eye(Nhoms, dtype=np.complex128)
@@ -387,7 +387,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR11),
-                Nhoms, self._model._c_homs
+                self.sim.homs
             )
         else:
             self.K11 = np.eye(Nhoms, dtype=np.complex128)
@@ -401,7 +401,7 @@ class Mirror(Surface):
                 self.xbeta, self.ybeta,
                 nr1, nr2,
                 int(KnmMirrorNodeDirection.MR22),
-                Nhoms, self._model._c_homs
+                self.sim.homs
             )
         else:
             self.K22 = np.eye(Nhoms, dtype=np.complex128)

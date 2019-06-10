@@ -271,13 +271,11 @@ class Model(object):
                 self.__spatial_type = SpatialType.MODAL
                 LOGGER.info(f"Turning on HOMs and switching model: {self} to modal")
 
-            # TODO: change the way we store HOM n, m indices -> want the user to have
-            #       the option of selecting which modes they want to model, should store
-            #       n,m in some look-up array to be passed onto knm.pyx when computing
-            #       couplings
             value = int(value)
             N = int((1 + value) * (2 + value) / 2)
             self.__homs = np.zeros(N, dtype=(np.intc, 2))
+            # TODO: (sjr) can probably get rid of _c_homs (once Knm extension is tested and
+            #              works properly)
             self._c_homs = np.zeros(2*N, dtype=np.intc)
 
             count = 0

@@ -16,6 +16,10 @@ cimport numpy as np
 # FIXME: something is going wrong with imports / the CMath extension here as we get loads of errors
 #        when trying to compile the Cython file via setup.py (when using cimports here) stating
 #        "'CMath.pxd' not found, 'CMath/ceq.pxd' not found, ... etc."
+#        -> the extension builds successfully when using normal imports rather than cimports here
+#           but that is definitely NOT what we want to do here as normal imports introduces lots
+#           of Python interaction. ALL functions in the CMath extension should only ever be cimported
+#           as they are just C functions really.
 
 ctypedef np.complex128_t complex_t
 
@@ -230,35 +234,48 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int nhoms, int[::1] all_tem_HG
+    int[:, ::1] all_tem_HG
 ):
     cdef:
-        np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=np.complex128)
-        Py_ssize_t n = 0
-        Py_ssize_t m = 0
+        Py_ssize_t N = all_tem_HG.shape[0]
+        #np.ndarray[complex_t, ndim=2] knm = np.zeros((nhoms, nhoms), dtype=np.complex128)
+        np.ndarray[complex_t, ndim=2] knm = np.zeros((N, N), dtype=np.complex128)
+        #Py_ssize_t n = 0
+        #Py_ssize_t m = 0
         int n1, n2, m1, m2
+        Py_ssize_t i, j
 
     # declare knm_view as a contiguous memory view on knm
     cdef complex_t[:, ::1] knm_view = knm
 
-    while n < nhoms:
-        while m < nhoms:
-            # TODO: this will need to be changed when HOM n, m index storage
-            #       is altered in Model -- see TODO in Model.maxtem setter
-            n1 = all_tem_HG[2 * n]
-            m1 = all_tem_HG[2 * n + 1]
-            n2 = all_tem_HG[2 * m]
-            m2 = all_tem_HG[2 * m + 1]
-            knm_view[n][m] = k_nmnm(
-                n1, m1,
-                n2, m2,
-                qx1, qy1,
-                qx2, qy2,
+    for i in range(N):
+        n1 = all_tem_HG[i][0]
+        m1 = all_tem_HG[i][1]
+        for j in range(N):
+            n2 = all_tem_HG[j][0]
+            m2 = all_tem_HG[j][1]
+            knm_view[i][j] = k_nmnm(
+                n1, m1, n2, m2,
+                qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr_out
             )
-            m += 1
-        n += 1
+
+    ## Old (Finesse 2) style method
+    #for n in range(nhoms):
+    #    for m in range(nhoms):
+    #        n1 = all_tem_HG[2 * n]
+    #        m1 = all_tem_HG[2 * n + 1]
+    #        n2 = all_tem_HG[2 * m]
+    #        m2 = all_tem_HG[2 * m + 1]
+    #        knm_view[n][m] = k_nmnm(
+    #            n1, m1,
+    #            n2, m2,
+    #            qx1, qy1,
+    #            qx2, qy2,
+    #            xgamma, ygamma,
+    #            nr_out
+    #        )
 
     return knm
 
@@ -269,7 +286,7 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     double xgamma, double ygamma,
     double nr1, double nr2,
     int knm_dir,
-    int nhoms, int[::1] all_tem_HG
+    int[:, ::1] all_tem_HG
 ):
     if nr1 == 0:
         raise ValueError("refractive index nr1 zero in make_knm_matrix.")
@@ -279,19 +296,19 @@ cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
     cdef double BETA_SCALE = 2.0
     if knm_dir == 1: # n1 -> n1 (reflection at port n1)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, BETA_SCALE * ygamma, nr1, nhoms, all_tem_HG
+            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, BETA_SCALE * ygamma, nr1, all_tem_HG
         )
     elif knm_dir == 2: # n1 -> n2 (transmission from port n1 -> n2)
         gamma_factor = -(1 - nr1/nr2)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, gamma_factor * xgamma, gamma_factor * ygamma, nr2, nhoms, all_tem_HG
+            qx1, qy1, qx2, qy2, gamma_factor * xgamma, gamma_factor * ygamma, nr2, all_tem_HG
         )
     elif knm_dir == 3: # n2 -> n1 (transmission from port n2 -> n1)
         gamma_factor = (1 - nr2/nr1)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, -gamma_factor * xgamma, gamma_factor * ygamma, nr1, nhoms, all_tem_HG
+            qx1, qy1, qx2, qy2, -gamma_factor * xgamma, gamma_factor * ygamma, nr1, all_tem_HG
         )
     else: # n2 -> n2 (reflection at port n2)
         return run_bayer_helms(
-            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, -BETA_SCALE * ygamma, nr2, nhoms, all_tem_HG
+            qx1, qy1, qx2, qy2, BETA_SCALE * xgamma, -BETA_SCALE * ygamma, nr2, all_tem_HG
         )
