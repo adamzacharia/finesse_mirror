@@ -59,21 +59,21 @@ cdef bint ceq(complex_t z1, complex_t z2):
         int im = 0
 
     maximum = fmax(
-        fmax(fabs(z1.real), fabs(z2.real)),
-        fmax(fabs(z1.imag), fabs(z2.imag))
+        fmax(fabs(creal(z1)), fabs(creal(z2))),
+        fmax(fabs(cimag(z1)), fabs(cimag(z2)))
     )
 
     if maximum < 1e-13: return True
 
-    if z1.real == 0.0 and z2.real == 0.0:
+    if creal(z1) == 0.0 and creal(z2) == 0.0:
         re = 1
     else:
-        re = fabs(z1.real - z2.real) / maximum < 1e-13
+        re = fabs(creal(z1) - creal(z2)) / maximum < 1e-13
 
-    if z1.imag == 0.0 and z2.imag == 0.0:
+    if cimag(z1) == 0.0 and cimag(z2) == 0.0:
         im = 1
     else:
-        im = fabs(z1.imag - z2.imag) / maximum < 1e-13
+        im = fabs(cimag(z1) - cimag(z2)) / maximum < 1e-13
 
     return re & im
 
@@ -81,13 +81,14 @@ cdef complex_t inv_complex(complex_t z):
     cdef:
         double tmp_d
         complex_t tmp_c
+        complex_t COMPLEX_0 = 0 + 0j
 
     tmp_d = cabs(z)
 
-    # TODO: (sjr) check if z == COMPLEX_0 and give error if so
+    if ceq(z, COMPLEX_0):
+        raise ValueError("Complex division by zero.")
 
-    tmp_c.real = z.real / tmp_d
-    tmp_c.imag = -z.imag / tmp_d
+    tmp_c = creal(z) / tmp_d - 1j * cimag(z) / tmp_d
 
     return tmp_c
 
@@ -97,8 +98,7 @@ cdef complex_t z_by_xphr(complex_t z, double x, double ph):
         double cph = cos(ph)
         double sph = sin(ph)
 
-    zz.real = x * (z.real * cph - z.imag * sph)
-    zz.imag = x * (z.real * sph + z.imag * cph)
+    zz = x * (creal(z) * cph - cimag(z) * sph) + 1j * x * (creal(z) * sph + cimag(z) * cph)
 
     return zz
 
@@ -106,12 +106,12 @@ cdef complex_t z_by_xphr(complex_t z, double x, double ph):
 
 # radius of beam at waist for beam param q, index refraction nr
 cdef double w0_size(complex_t q, double nr):
-    return sqrt(1064e-9 * q.imag / PI * nr)
+    return sqrt(1064e-9 * cimag(q) / PI * nr)
 
 # distance to waist for beam param q
 cdef double z_q(complex_t q):
-    return q.real
+    return creal(q)
 
 # Rayleigh range for beam param q
 cdef double z_R(complex_t q):
-    return q.imag
+    return cimag(q)

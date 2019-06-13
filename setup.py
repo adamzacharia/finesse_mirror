@@ -1,6 +1,6 @@
 """Setup file"""
 
-from Cython.Build import build_ext
+from Cython.Build import build_ext, cythonize
 import pkg_resources
 from setuptools import setup, Extension, find_packages
 import os
@@ -86,7 +86,8 @@ def ext_modules():
     for e in exts:  # Needed for Sphinx documentation to work for cython
         e.cython_directives = {'embedsignature': True}
 
-    return exts
+    # produce html files showing level of python interaction in each cython file
+    return cythonize(exts, annotate=True)
 
 
 REQUIREMENTS = [

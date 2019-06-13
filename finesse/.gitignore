@@ -2,3 +2,5 @@ build/*
 SuiteSparse/bin
 SuiteSparse/lib
 *.c
+
+*.html
