@@ -1,0 +1,124 @@
+cimport numpy as np
+
+cdef extern from "complex.h":
+    double cabs(double complex z)
+    double complex cpow(double complex x, double complex y)
+    double cimag(double complex z)
+    double creal(double complex z)
+    double csqrt(double complex z)
+
+cdef extern from "math.h":
+    double cos(double arg)
+    double exp(double arg)
+    double fabs(double arg)
+    double fmax(double x, double y)
+    double sin(double arg)
+    double sqrt(double arg)
+
+ctypedef np.complex128_t complex_t
+
+# non-complex numeric type
+#ctypedef fused real_numeric_t:
+#    short
+#    int
+#    long
+#    float
+#    double
+
+### Constants
+cdef long double PI = 3.14159265358979323846
+
+cdef class ComplexMath:
+    @staticmethod
+    cdef bint ceq(complex_t z1, complex_t z2):
+        cdef:
+            double maximum
+            int re = 0
+            int im = 0
+
+        maximum = fmax(
+            fmax(fabs(creal(z1)), fabs(creal(z2))),
+            fmax(fabs(cimag(z1)), fabs(cimag(z2)))
+        )
+
+        if maximum < 1e-13: return True
+
+        if creal(z1) == 0.0 and creal(z2) == 0.0:
+            re = 1
+        else:
+            re = fabs(creal(z1) - creal(z2)) / maximum < 1e-13
+
+        if cimag(z1) == 0.0 and cimag(z2) == 0.0:
+            im = 1
+        else:
+            im = fabs(cimag(z1) - cimag(z2)) / maximum < 1e-13
+
+        return re & im
+
+    @staticmethod
+    cdef complex_t pow_complex(complex_t z, double n):
+        cdef:
+            complex_t COMPLEX_1 = 1 + 0j
+        # NOTE cpow is implementation-dependent, so adding check here
+        #      first to avoid problems with (0+0i)^0
+        if n == 0:
+            return COMPLEX_1
+        return cpow(z, n)
+
+    @staticmethod
+    cdef complex_t inv_complex(complex_t z):
+        cdef:
+            double tmp_d
+            complex_t tmp_c
+            complex_t COMPLEX_0 = 0 + 0j
+
+        tmp_d = cabs(z)
+
+        if ComplexMath.ceq(z, COMPLEX_0):
+            raise ValueError("Complex division by zero.")
+
+        tmp_c = creal(z) / tmp_d - 1j * cimag(z) / tmp_d
+
+        return tmp_c
+
+    @staticmethod
+    cdef complex_t z_by_xphr(complex_t z, double x, double ph):
+        cdef:
+            complex_t zz
+            double cph = cos(ph)
+            double sph = sin(ph)
+
+        zz = x * (creal(z) * cph - cimag(z) * sph) + 1j * x * (creal(z) * sph + cimag(z) * cph)
+
+        return zz
+
+cdef class Gaussian:
+    @staticmethod
+    cdef double w0_size(complex_t q, double nr):
+        return sqrt(1064e-9 * cimag(q) / PI * nr)
+
+    @staticmethod
+    cdef double z_q(complex_t q):
+        return creal(q)
+
+    @staticmethod
+    cdef double z_R(complex_t q):
+        return cimag(q)
+
+cdef class Math:
+    @staticmethod
+    cdef double factorial(int n):
+        cdef:
+            int i, ret
+        ret = 1
+        for i in range(n):
+            ret *= n
+        return ret
+
+    @staticmethod
+    cdef double msign(int n):
+        return -1.0 if n % 2 else 1.0
+
+    @staticmethod
+    cdef int nmin(int n, int m):
+        return n if n < m else m
