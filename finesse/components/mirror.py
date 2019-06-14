@@ -322,6 +322,15 @@ class Mirror(Surface):
 
         from ..utilities.maths import apply_ABCD as apply
 
+        Nhoms = sim.model.Nhoms
+
+        if not sim.is_modal:
+            self.K11 = np.eye(Nhoms, dtype=np.complex128)
+            self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            self.K22 = np.eye(Nhoms, dtype=np.complex128)
+            return
+
         # get beam parameters...
         NO_ENTRY = (None, None, None)
         node_q_map = sim.model.last_trace.data
@@ -333,9 +342,6 @@ class Mirror(Surface):
         # ... and refractive indices of spaces attached to mirror
         nr1 = 1.0 if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
         nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
-
-        # do checks
-        Nhoms = sim.model.Nhoms
 
         # TODO: (sjr) a few potential speed-ups here such as just checking for xbeta, ybeta != 0
         #       once -- need to test and profile knm matrix construction before doing
