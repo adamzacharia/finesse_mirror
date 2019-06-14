@@ -5,7 +5,7 @@ Space-type objects representing physical distances between components.
 import numpy as np
 import logging
 
-from finesse.components import Connector, NodeType
+from finesse.components import Connector, NodeType, Surface
 from .general import InteractionType
 from .node import NodeDirection
 
@@ -127,6 +127,7 @@ class Space(Connector):
     @L.setter
     def L(self, value):
         self.__L = value
+        self._recompute_abcd = True
         if self._model is not None:
             self._model._retrace_required = True
 
@@ -143,7 +144,14 @@ class Space(Connector):
     @nr.setter
     def nr(self, value):
         self.__nr = value
+        self._recompute_abcd = True
+        # inform connected mirrors/beamsplitters that they
+        # need to recompute ABCD matrices now
         if self._model is not None:
+            if isinstance(self.n1.component, Surface):
+                self.n1.component._recompute_abcd = True
+            if isinstance(self.n2.component, Surface):
+                self.n2.component._recompute_abcd = True
             self._model._retrace_required = True
 
     def ABCD(self, from_node, to_node, direction='x'):
@@ -185,8 +193,13 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
+        if not self._recompute_abcd:
+            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+
         self._ABCD_prechecks(from_node, to_node)
-        return np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])
+        M = np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])
+        self._store_ABCD(M, from_node, to_node, direction)
+        return M
 
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??

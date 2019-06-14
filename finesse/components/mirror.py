@@ -147,6 +147,9 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
+        if not self._recompute_abcd:
+            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+
         self._ABCD_prechecks(from_node, to_node)
 
         if direction == 'x':
@@ -157,12 +160,15 @@ class Mirror(Surface):
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.attached_space
             nr = 1.0 if fn_space is None else fn_space.nr
-            return np.matrix(
+            M = np.matrix(
                 [
                     [1.0, 0.0],
                     [-2*nr/Rc if from_node.port is self.n1 else 2*nr/Rc, 1.0]
                 ]
             )
+            self._store_ABCD(M, from_node, to_node, direction)
+            return M
+
         # transmission
         fn_space = from_node.attached_space
         tn_space = to_node.attached_space
@@ -170,12 +176,14 @@ class Mirror(Surface):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
-        return np.matrix(
+        M = np.matrix(
             [
                 [1.0, 0.0],
                 [(nr2-nr1)/Rc if from_node.port is self.n1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
+        self._store_ABCD(M, from_node, to_node, direction)
+        return M
 
     def _on_build(self, sim):
         nhom = sim.homs.shape[0]
