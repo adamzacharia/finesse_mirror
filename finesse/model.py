@@ -109,6 +109,8 @@ class Model(object):
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
         self._retrace_required = False
+        
+        self.__simulations = [] # list of simulations this model is associated with
 
         # signal attributes
         self.__fsig = None
@@ -1035,7 +1037,7 @@ class Model(object):
             connector.connect(*ports)
 
         self.add(connector)
-
+        
     def plot_graph(self):
         """Plots the configuration with nodes positioned using the
         Fruchterman-Reingold force-directed algorithm."""
@@ -1045,10 +1047,31 @@ class Model(object):
         self.__nx.draw(self.network, pos)
         plt.show()
 
+    def _register_simulation(self, sim):
+        self.__simulations.append(weakref.ref(sim))
+
+    def unbuild(self):
+        """
+        If a model has been built then this function undoes the process so
+        the model can be changed and rebuilt if required.
+        """
+        
+        # determine if all simulations have finished before we unbuild
+        # the model
+        for sim in self.__simulations:
+            if sim() is not None and sim().active():
+                raise Exception(f"Simulation object {hex(id(sim))} is still active")
+            
+        self.__simulations.clear()
+        del self._carrier
+        del self._signal
+        # To unfreeze a graph you have to rebuild it
+        self.__network = nx.Graph(self.__network)
+            
 
     def build(self):
         """
-        Builds the Model. This is the first step required to run a
+        This is the first step required to run a
         simulation of the model. At this stage the layout and connections
         of the model must be finalised so that the underlying sparse matrix
         can be allocated and laid out. If this changes the model must be
@@ -1083,10 +1106,16 @@ class Model(object):
         # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
         self.update_frequencies()
 
+        self._unfreeze()
+        self._carrier = Simulation(self, "carrier") 
+        self._signal = None
+        self._freeze()
+        
         if self.fsig is not None:
-            return Simulation(self, "carrier"), Simulation(self, "signal", True)
+            self._signal  = Simulation(self, "signal", True)
+            return self._carrier, self._signal
         else:
-            return Simulation(self, "carrier")
+            return self._carrier
 
     def __node_exists_check(self, node):
         if not self.__network.has_node(node):

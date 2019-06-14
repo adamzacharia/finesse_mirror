@@ -5,6 +5,7 @@ Top-level objects which specific detectors should inherit from.
 import numpy as np
 
 from abc import ABC, abstractmethod
+from scipy.special import jn
 from finesse import ModelElement
 
 
@@ -13,8 +14,7 @@ class Detector(ABC, ModelElement):
     Components that produce a numerical output should inherit this class. The
     simulation will then generate a dictionary of output values.
     """
-
-    def __init__(self, name, node, dtype=np.complex128, unit="arb."):
+    def __init__(self, name, node, dtype=np.complex128, unit='arb.'):
         """
         Constructs a new `Detector` instance (only called by sub-class
         constructors).
@@ -30,33 +30,29 @@ class Detector(ABC, ModelElement):
         ModelElement.__init__(self, name)
         self._node = node
         self.__dtype = dtype
-        self.__unit = unit
+        self.__unit = unit  
 
     @property
-    def dtype(self):
-        return self.__dtype
-
+    def dtype(self): return self.__dtype
+    
     @property
-    def unit(self):
-        return self.__unit
+    def unit(self): return self.__unit
 
     @abstractmethod
-    def get_output(self, sim, carrier=None):
+    def get_output(self, model):
         """
-        Calculates the output of the detector. Detectors should override
-        this method with the relevant functions.
+        Calculates the output of the detector. Detectors should override this
+        method with the relevant functions.
 
         Parameters
         ----------
-        sim : :class:`.Simulation`
-            The simulation object to probe.
-
-        carrier : :class:`.Simulation`, optional
-            The associated carrier object, if this is an audio
-            simulation.
+        carrier : :class:`.Model`
+            The model to gets simulation outputs from
 
         Returns
         -------
         np.complex128
             The detector output.
         """
+        
+

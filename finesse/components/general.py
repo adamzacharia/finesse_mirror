@@ -4,16 +4,21 @@ should inherit from.
 """
 
 import enum
+import weakref
 import numpy as np
 
 from abc import ABC
 from copy import copy
 from collections import OrderedDict
+from scipy.special import jn
+
 from finesse import ModelElement
-from .node import NodeType, NodeDirection, Port
+from finesse.components.node import NodeType, NodeDirection, OpticalNode, MechanicalNode, Port
+from finesse.CMatrix import SubMatrixView
 from finesse.exceptions import NodeException
+from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
-from finesse.frequency import Frequency
+from finesse.element import model_parameter, Rebuild
 
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
@@ -77,16 +82,16 @@ class FrequencyGenerator(object):
     def __init__(self):
         """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
-        self.__frequencies = []
-        self.__requested_frequencies = []
+        self.__frequencies = OrderedDict()
+        self.__requested_frequencies = OrderedDict()
 
     def _couples_frequency(self, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
 
-        For example, a modulator would modulator frequencies when a field
-        passes through it. Or a suspended mirror would couple the upper and
+        For example, a modulator would modulator frequencies when a field passes
+        through it. Or a suspended mirror would couple the upper and
         lower sidebands on reflection due to radiation pressure effects.
 
         Parameters
@@ -105,7 +110,7 @@ class FrequencyGenerator(object):
         """
         return False
 
-    def _register_frequency(self, freq):
+    def _register_frequency(self, name, value, order=0):
         """ Register a frequency with the model when added.
 
         This registers the elements intent to either be a source
@@ -113,14 +118,23 @@ class FrequencyGenerator(object):
 
         Parameters
         ----------
-        freq : :class:`.Frequency`
-            Frequency object to register
+        name : str
+            Name of frequency
+        value : float
+            Frequency value [Hz]
+        order: int
+            0 if this is a source frequency, >0 if it is a
+            modulation.
 
         Returns
         -------
         None
         """
-        self.__requested_frequencies.append(freq)
+        if order > 0:
+            self.__requested_frequencies[f"{name}_psb{order}"] = (value, order)
+            self.__requested_frequencies[f"{name}_msb{order}"] = (-value, -order)
+        else:
+            self.__requested_frequencies[name] = (value, order)
 
     def _registered_frequencies(self):
         """ Returns the frequencies this element has registered.
@@ -133,7 +147,7 @@ class FrequencyGenerator(object):
         """
         return copy(self.__requested_frequencies)
 
-    def _on_response(self, freqWeakRef):
+    def _on_response(self, name, granted, freqWeakRef):
         """
         Callback function that model calls to say whether requested
         frequency was granted or not. If so a weak reference to the
@@ -141,6 +155,10 @@ class FrequencyGenerator(object):
 
         Parameters
         ----------
+        name: str
+            Name of the frequency that the element requested
+        granted : bool
+            False if frequency request denied by the model
         freqWeakRef: Weakref.ref
             Weak reference to the assigned Frequency object
 
@@ -150,26 +168,10 @@ class FrequencyGenerator(object):
             If passed a name to a frequency this element did not
             ask for originally.
         """
-        #if freqWeakRef() in self.__requested_frequencies:
-        self.__frequencies.append(freqWeakRef)
-        #else:
-        #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
-
-    def _update_source_frequency(self, sim, freq):
-        """
-        Callback function that the simulation calls to say that a
-        :class:`.SourceFrequency` object that this componenent depends on has
-        changed in frequency.
-
-        Parameters
-        ----------
-        sim: :class:`.Simulation`
-            The simulation object responsible for the change.
-        freq: :class:`.SourceFrequency`
-            The frequency that has changed.
-        """
-        pass
-
+        if name in self.__requested_frequencies:
+            self.__frequencies[name] = freqWeakRef
+        else:
+            raise Exception("{} never requested a frequency called {}".format(self, name))
 
     def _frequencies(self):
         """Return a list of all frequencies granted to the element.
@@ -178,7 +180,7 @@ class FrequencyGenerator(object):
         -------
         list(Frequency)
         """
-        return [x() for x in self.__frequencies]
+        return [x() for x in self.__frequencies.values()]
 
     def getf(self, name):
         """Get the Frequency object that has been requested.
@@ -197,9 +199,7 @@ class FrequencyGenerator(object):
         NotFound
             If name does not match any requested frequencies here
         """
-        for f in self.__frequencies:
-            if f().name == name:
-                return f()
+        return self.__frequencies[name]()
 
 
 class Connector(ModelElement):
@@ -536,12 +536,18 @@ class Connector(ModelElement):
         )
 
 
+@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
+@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
+@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
+@model_parameter('Rcx', np.inf, Rebuild.HOM)
+@model_parameter('Rcy', np.inf, Rebuild.HOM)
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
+    def __init__(self, name, R, T, L, phi, Rc):
         """
         Parameters
         ----------
@@ -595,52 +601,22 @@ class Surface(ABC, Connector):
         self.phi = phi
         self.Rc = Rc
         self.mass = np.inf
-        self.xbeta = xbeta
-        self.ybeta = ybeta
 
-    @property
-    def R(self):
-        """The reflectivity of the surface.
-
-        :getter: Returns the surface reflectivity.
-        :setter: Sets the surface transmissivity.
-        """
-        return self._r * self._r
-
-    @R.setter
-    def R(self, value):
+    def _check_R(self, value):
         self._r = np.sqrt(value)
         if 'T' in self.__which_specified:
             self._t = np.sqrt(1.0 - value)
             self._it = 1j * self._t
+        return value
 
-    @property
-    def T(self):
-        """The transmissivity of the surface.
-
-        :getter: Returns the surface transmissivity.
-        :setter: Sets the surface transmissivity.
-        """
-        return self._t * self._t
-
-    @T.setter
-    def T(self, value):
+    def _check_T(self, value):
         self._t = np.sqrt(value)
         self._it = 1j * self._t
         if 'R' in self.__which_specified:
             self._r = np.sqrt(1.0 - value)
-
-    @property
-    def L(self):
-        """The optical loss of the surface.
-
-        :getter: Returns the surface loss.
-        :setter: Sets the surface loss.
-        """
-        return 1.0 - self.R - self.T
-
-    @L.setter
-    def L(self, value):
+        return value
+        
+    def _check_L(self, value):
         # don't know which of R, T to adjust if L was not specified
         # at construction time - so throw exception instead
         if 'L' not in self.__which_specified:
@@ -651,19 +627,14 @@ class Surface(ABC, Connector):
         elif 'T' in self.__which_specified:
             self._t = np.sqrt(1.0 - value - self.R)
             self._it = 1j * self._t
+            
+        return value
 
-    @property
-    def phi(self):
-        """The microscopic tuning of the surface.
-
-        :getter: Returns the surface tuning.
-        :setter: Sets the surface tuning.
-        """
-        return self._phi
-
-    @phi.setter
-    def phi(self, value):
-        self._phi = value
+    def _check_phi(self, value):
+        rad_phi = np.radians(value)
+        self._tuning = np.exp(-2j * rad_phi)
+        self._ctuning = self._tuning.conj()
+        return value
 
     @property
     def Rc(self):
@@ -703,38 +674,6 @@ class Surface(ABC, Connector):
             self.Rcy = value
 
     @property
-    def Rcx(self):
-        """Radius of curvature of the mirror for the tangential
-        plane in metres.
-
-        :getter: Returns the tangential plane radius of curvature.
-        :setter: Sets the tangential plane radius of curvature.
-        """
-        return self._Rcx
-
-    @Rcx.setter
-    def Rcx(self, value):
-        self._Rcx = value
-        if self._model is not None:
-            self._model._retrace_required = True
-
-    @property
-    def Rcy(self):
-        """Radius of curvature of the mirror for the sagittal
-        plane in metres.
-
-        :getter: Returns the sagittal plane radius of curvature.
-        :setter: Sets the sagittal plane radius of curvature.
-        """
-        return self._Rcy
-
-    @Rcy.setter
-    def Rcy(self, value):
-        self._Rcy = value
-        if self._model is not None:
-            self._model._retrace_required = True
-
-    @property
     def mass(self):
         """Mass of the mirror in kg.
 
@@ -746,19 +685,3 @@ class Surface(ABC, Connector):
     @mass.setter
     def mass(self, value):
         self._mass = value
-
-    @property
-    def xbeta(self):
-        return self._xbeta
-
-    @xbeta.setter
-    def xbeta(self, value):
-        self._xbeta = value
-
-    @property
-    def ybeta(self):
-        return self._ybeta
-
-    @ybeta.setter
-    def ybeta(self, value):
-        self._ybeta = value

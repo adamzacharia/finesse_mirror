@@ -47,6 +47,9 @@ class Output:
 
     Parameters
     ==========
+    model : Model
+        Model object to get outputs from
+    
     shape : np.array shape
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
@@ -59,14 +62,14 @@ class Output:
         Associated carrier simulation if running an audio simulation.
     """
 
-    def __init__(self, shape, sim, carrier=None):
+    def __init__(self, model, shape):
+        self.__outputs = {}
         self.__num = -1
-        self.__sim = sim
-        self.__carrier = carrier
-        self.__units = []
+        self.__model = model
+        self.__units  = []
         dtypes = []
-
-        for det in self.__sim.model.detectors:
+        
+        for det in self.__model.detectors:
             dtypes.append((det.name, det.dtype))
 
         self.__dtype = np.dtype(dtypes)
@@ -95,7 +98,7 @@ class Output:
         """
         Returns all the outputs that have been stored.
         """
-        return self.__outputs.dtype.names
+        return self._Output__outputs.dtype.names
 
     def expand(self, shape):
         """
@@ -259,6 +262,8 @@ class Simulation(object):
         self.__Mq          = None
         self._to_update    = []
         self.__audio_freq  = bool(is_audio)
+        # register that this simulation is dependant on this model
+        model._register_simulation(self)
 
     @property
     def is_audio(self): return self.__audio_freq
@@ -664,6 +669,9 @@ class Simulation(object):
         self.__M           = None
         self.__Mq          = None
         self.__submatrices = None
+        
+    def active(self):
+        return self.__M is not None
 
     def print_matrix(self):
         self.__M.print_matrix()
@@ -764,6 +772,20 @@ class Simulation(object):
                 out.x[:] = np.logspace(np.log10(start), np.log10(stop), steps + 1)
             xaxis["component"] = [(self.__get_component(xaxis["component"]), 1)]
 
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            if put[2] == "$x1":
+                xaxis["component"].append((comp, 1))
+            elif put[2] == "$mx1":
+                xaxis["component"].append((comp, -1))
+            else:
+                value = int(put[2])
+                setattr(comp, put[1], value)
+
         if fill_matrix:
             self.fill(fill_all=True, carrier=carriers)
         if zero_rhs:
@@ -807,7 +829,7 @@ class Simulation(object):
 
             out.update(i)
 
-        return out
+        return self.out
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

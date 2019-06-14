@@ -31,36 +31,44 @@ class PowerDetector(Detector):
         phases : list[float], optional
             List of mixer demodulation phases (in Hz).
         """
-        Detector.__init__(self, name, node, dtype=np.float64, unit='W')
-
         if len(freqs) == 0:
             self.__mode = "dc"
+            dtype = np.float64
         elif len(phases) == len(freqs):
             self.__mode = "mixer"
+            dtype = np.complex128
         elif len(phases) == len(freqs) - 1:
             self.__mode = "network"
+            dtype = np.complex128
         else:
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
+
+        Detector.__init__(self, name, node, dtype=dtype, unit='W')
+            
         # TODO: Make these private / have getter & setter?
         self.freqs = freqs
         self.phases = phases
 
-    def get_output(self, sim, carrier=None):
+    def get_output(self, model):
         # TODO: User-defined photodetectors
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         power = 0
+        
+        carrier = model._carrier
+        signal  = model._signal
+        
         if self.__mode == "dc":
             # What did the original looping over fields do?
-            for f1 in sim.frequencies:
-                for f2 in sim.frequencies:
+            for f1 in carrier.frequencies.values():
+                for f2 in carrier.frequencies.values():
                     if f1.f != f2.f:
                         continue
-                    outer = sim.out[sim.field(self._node, f1.index, hom)]
-                    inner = sim.out[sim.field(self._node, f2.index, hom)]
+                    outer = carrier.out[carrier.field(self._node, f1.index, hom)]
+                    inner = carrier.out[carrier.field(self._node, f2.index, hom)]
                     power += outer * np.conj(inner)
                 # TODO: Beam masks
-            power *= self._model._EPSILON0_C / 2    # Watts
+            power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
             num_demod = len(self.freqs)
             num_mixes, fmix = self._create_mix_table(num_demod)
@@ -71,8 +79,8 @@ class PowerDetector(Detector):
                 z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, sim)
             z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes)
             power = self._get_demodulation_signal(num_demod, z_tmp)
-
-        return power
+            
+        return self.dtype(power)
 
     def _create_mix_table(self, num_demod):
         # TODO: Is the zeroth row/column important?
@@ -96,8 +104,8 @@ class PowerDetector(Detector):
         # TODO: Handle homs
         hom = 0
         amplitude_sum = 0
-        for f1 in sim.frequencies:
-            for f2 in sim.frequencies:
+        for f1 in sim.frequencies.values():
+            for f2 in sim.frequencies.values():
                 # TODO: check closeness?
                 if np.abs(f1.f - f2.f - f_ref) == 0:
                     # TODO: One signal, one carrier

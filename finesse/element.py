@@ -5,14 +5,151 @@ with a :class:`.Model` instance.
 """
 
 import weakref
-
+import numpy as np
 from .utilities import check_name
+from enum import Flag, auto
 
+class Rebuild(Flag):
+    PlaneWave = auto()
+    Frequencies = auto()
+    HOM = auto()
+
+
+class Parameter(object):
+    def __init__(self, name, value, flag, component):
+        self.__name  = name 
+        self.__value = value
+        self.__component = weakref.ref(component)
+        self._locked = False
+        self.__rebuild_flag = flag
+    
+    @property
+    def value(self): return self.__value
+    @value.setter
+    def value(self, value): self.__value = value
+    
+    @property
+    def name(self): return self.__name
+    
+    @property
+    def component(self): return self.__component()
+    
+    @property
+    def locked(self): return self._locked
+    
+    @property
+    def _model(self):
+        if self.__component() is None:
+            raise Exception("Lost weak reference")
+        else:
+            return self.__component()._model
+    
+    def _set(self, value):
+        self.__value = value
+    
+    def __repr__(self):
+        if self.__component() is None:
+            return f"<LOST WEAKREF.{self.name}={self.value}>"
+        else:
+            return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
+
+    def __pow__(self, power): return self.value**power
+    def __mul__(self, other): return  other * self.value
+    def __rmul__(self, other): return other * self.value
+    def __add__(self, other): return  other + self.value
+    def __radd__(self, other): return other + self.value
+    def __sub__(self, other): return  self.value - other
+    def __rsub__(self, other): return other - self.value
+    def __floordiv__(self, other): return self.value // other
+    def __truediv__(self, other): return self.value / other
+    def __rtruediv__(self, other): return other / self.value
+    def __complex__(self): return complex(self.value)
+    def __float__(self): return float(self.value)
+    def __int__(self): return int(self.value)
+    def __str__(self): return str(self.value)
+    
+    
+class parameter(object):
+    """
+    Descriptor class for declaring a simulation parameter. A simulation parameter
+    is one that can be changed during a simulation and affect the resulting outputs.
+    The idea is that output dependant variables should be marked as having been changed
+    or will be changed during a simulation run. This allows us to then optimise parts of
+    the model, as we can determine what will or will not be changing. This descriptor is
+    paired with the :class:Parameter.
+    
+    Parameters can then be superficially locked once a model has been built so accidentally
+    changing some parameter that isn't expected to change can flag a warning.
+    """
+    def __init__(self, fget, fset, flocked, doc=None):
+        self.fget = fget
+        self.fset = fset
+        self.flocked = flocked
+        
+        if doc is None and fget is not None:
+            doc = fget.__doc__
+        self.__doc__ = doc
+
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        else:
+            return self.fget(obj)
+
+    def __set__(self, obj, value):
+        if self.flocked(obj):
+            raise AttributeError("Parameter is locked")
+        else:
+            self.fset(obj, value)
+
+    def __delete__(self, obj):
+        raise AttributeError("can't delete parameter")
+
+    def getter(self, fget):
+        return type(self)(fget, self.fset, self.fdel, self.__doc__)
+
+    def setter(self, fset):
+        return type(self)(self.fget, fset, self.fdel, self.__doc__)
+    
+
+def model_parameter(name, default_value, rebuild_flag, validate=None):
+    if validate is None:
+        setter = lambda x,v: getattr(x, f'__param_{name}')._set(v)
+    else:
+        vld    = lambda x,v: getattr(x, validate)(v)
+        setter = lambda x,v: getattr(x, f'__param_{name}')._set(vld(x,v))
+        
+    def func(cls):
+        cls._param_list.append((name, default_value, rebuild_flag))
+        p = parameter(lambda x: getattr(x, f'__param_{name}'),
+                      lambda x, v: setter(x,v),
+                      lambda x: getattr(x, f'__param_{name}').locked
+                     )
+        
+        setattr(cls, name, p)
+        return cls
+    
+    return func
+    
+    
 class ModelElement(object):
     """
     The base class for any object which can be an element
     of a :class:`.Model`.
     """
+    _param_list = []
+    
+    def __new__(cls, *args, **kwargs):
+        instance = super(ModelElement, cls).__new__(cls)
+        
+        # Loop through each of the parameters that have been defined
+        # in the class and instantiate an object to represent them
+        # for this instance of the object
+        for name, val, flag in instance._param_list:
+            setattr(instance, f"__param_{name}", Parameter(name, val, flag, instance))
+                    
+        return instance
+        
     def __init__(self, name):
         """
         Constructs a new `ModelElement` instance.
