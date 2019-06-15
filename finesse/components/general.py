@@ -228,6 +228,10 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
+        self.__abcd_matrices = {}
+
+        # flag for recomputing ABCD (rather than grabbing from __abcd_matrices dict)
+        self._recompute_abcd = False
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
@@ -496,6 +500,9 @@ class Connector(ModelElement):
                 [from_node, to_node]
             )
 
+    def _store_ABCD(self, M, from_node, to_node, direction):
+        self.__abcd_matrices[(from_node, to_node, direction)] = M
+
     def ABCD(self, from_node, to_node, direction='x'):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
@@ -672,6 +679,40 @@ class Surface(ABC, Connector):
         except (IndexError, TypeError):
             self.Rcx = value
             self.Rcy = value
+
+    @property
+    def Rcx(self):
+        """Radius of curvature of the mirror for the tangential
+        plane in metres.
+
+        :getter: Returns the tangential plane radius of curvature.
+        :setter: Sets the tangential plane radius of curvature.
+        """
+        return self._Rcx
+
+    @Rcx.setter
+    def Rcx(self, value):
+        self._Rcx = value
+        if self._model is not None:
+            self._model._retrace_required = True
+        self._recompute_abcd = True
+
+    @property
+    def Rcy(self):
+        """Radius of curvature of the mirror for the sagittal
+        plane in metres.
+
+        :getter: Returns the sagittal plane radius of curvature.
+        :setter: Sets the sagittal plane radius of curvature.
+        """
+        return self._Rcy
+
+    @Rcy.setter
+    def Rcy(self, value):
+        self._Rcy = value
+        if self._model is not None:
+            self._model._retrace_required = True
+        self._recompute_abcd = True
 
     @property
     def mass(self):

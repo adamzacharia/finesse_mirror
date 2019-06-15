@@ -60,8 +60,8 @@ def ext_modules():
     )
     # FIXME: uncomment these lines to try to build these cython extensions
     cmath_ext = Extension(
-        "CMath",
-        sources=[root_dir+"/finesse/cmath/math.pyx"],
+        "cmath.cmath",
+        sources=[root_dir+"/finesse/cmath/cmath.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
         extra_compile_args=['-O3'],
@@ -69,7 +69,7 @@ def ext_modules():
         language='c',
     )
     knm_ext = Extension(
-        "Knm",
+        "knm",
         sources=[root_dir+"/finesse/knm.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
@@ -87,7 +87,7 @@ def ext_modules():
         e.cython_directives = {'embedsignature': True}
 
     # produce html files showing level of python interaction in each cython file
-    return cythonize(exts, annotate=True)
+    return cythonize(exts, annotate=True, language_level=3)
 
 
 REQUIREMENTS = [

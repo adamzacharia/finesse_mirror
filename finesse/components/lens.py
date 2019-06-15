@@ -52,9 +52,10 @@ class Lens(Connector):
 
     @f.setter
     def f(self, value):
-        if value > -1e-15 and value < 1e-15:
-            raise ValueError("Focal length of lens must be non-zero.")
+        if not value > 0.0:
+            raise ValueError("Focal length of lens must be positive, non-zero.")
         self.__f = value
+        self._recompute_abcd = True
         if self._model is not None:
             self._model._retrace_required = True
 

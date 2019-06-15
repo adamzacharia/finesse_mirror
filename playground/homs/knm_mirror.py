@@ -19,9 +19,4 @@ out = finesse.Output(1, carrier)
 with carrier:
     carrier.run()
     out.update(0)
-
-#for comp in model.components:
-#    for node in comp.nodes:
-#        if node.type == fc.NodeType.OPTICAL:
-#            print(node.full_name, carrier.findex(node, 0))
-
+    print(model.M1.K21)

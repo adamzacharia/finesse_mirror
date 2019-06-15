@@ -358,7 +358,7 @@ class Simulation(object):
 
         :getter: Returns the numbers of equations describing the system (read-only).
         """
-        return len(self.network.nodes) * len(self.__frequencies) * self.__HOMS.size
+        return len(self.network.nodes) * len(self.__frequencies) * self.__HOMS.shape[0]
 
     def nindex(self, node):
         """
@@ -452,7 +452,7 @@ class Simulation(object):
 
     def fill_qnoise_rhs(self):
         if self.is_modal:
-            Nhom = self.__HOMS.size
+            Nhom = self.__HOMS.shape[0]
         else:
             Nhom = 1
         for comp in self.__components:
@@ -534,7 +534,7 @@ class Simulation(object):
 
         Nf   = len(self.__frequencies)
         if self.is_modal:
-            Nhom = self.__HOMs.size
+            Nhom = self.__HOMs.shape[0]
         else:
             Nhom = 1
 

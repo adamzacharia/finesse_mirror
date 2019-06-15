@@ -21,7 +21,7 @@ sub-module of the Finesse package.
 {toc}
 """
 
-from .general import Connector, FrequencyGenerator
+from .general import Connector, FrequencyGenerator, Surface
 from .node import Node, NodeType, NodeDirection, Port
 from .beamsplitter import Beamsplitter
 from .cavity import Cavity

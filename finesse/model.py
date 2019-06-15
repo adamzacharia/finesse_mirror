@@ -276,18 +276,12 @@ class Model(object):
             value = int(value)
             N = int((1 + value) * (2 + value) / 2)
             self.__homs = np.zeros(N, dtype=(np.intc, 2))
-            # TODO: (sjr) can probably get rid of _c_homs (once Knm extension is tested and
-            #              works properly)
-            self._c_homs = np.zeros(2*N, dtype=np.intc)
 
             count = 0
             for n in range(1 + value):
                 for m in range(1 + value):
                     if n + m <= value:
                         self.__homs[count] = (n, m)
-                        field_idx = int(n * (value + 2) - (n * (n + 1)) / 2 + m)
-                        self._c_homs[2 * field_idx] = n
-                        self._c_homs[2 * field_idx + 1] = m
                         count += 1
 
             self.__maxtem = value

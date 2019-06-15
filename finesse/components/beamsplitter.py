@@ -118,6 +118,7 @@ class Beamsplitter(Surface):
     def alpha(self, value):
         self.__alpha = value
         self.__cos_alpha = np.cos(np.radians(value))
+        self._recompute_abcd = True
 
     @property
     def phi(self):
@@ -224,6 +225,9 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
+        if not self._recompute_abcd:
+            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+
         self._ABCD_prechecks(from_node, to_node)
 
         fn_space = from_node.attached_space
@@ -254,19 +258,22 @@ class Beamsplitter(Surface):
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
-                return np.matrix(
+                M = np.matrix(
                     [
                         [1.0, 0.0],
                         [-2.0*nr/(Rc*np.cos(alpha)), 1.0]
                     ]
                 )
-            # sagittal plane
-            return np.matrix(
-                [
-                    [1.0, 0.0],
-                    [-2.0*nr*np.cos(alpha)/Rc, 1.0]
-                ]
-            )
+            else: # sagittal plane
+                M = np.matrix(
+                    [
+                        [1.0, 0.0],
+                        [-2.0*nr*np.cos(alpha)/Rc, 1.0]
+                    ]
+                )
+            self._store_ABCD(M, from_node, to_node, direction)
+            return M
+
         # transmission
         cos_alpha1 = np.cos(alpha1)
         cos_alpha2 = np.cos(alpha2)
@@ -279,19 +286,21 @@ class Beamsplitter(Surface):
                 _A = _D
                 _D = _A
 
-            return np.matrix(
+            M = np.matrix(
                 [
                     [_A, 0.0],
                     [delta_n/Rc, _D]
                 ]
             )
-        # sagittal plane
-        return np.matrix(
-            [
-                [1.0, 0.0],
-                [delta_n/Rc, 1.0]
-            ]
-        )
+        else: # sagittal plane
+            M = np.matrix(
+                [
+                    [1.0, 0.0],
+                    [delta_n/Rc, 1.0]
+                ]
+            )
+        self._store_ABCD(M, from_node, to_node, direction)
+        return M
 
     def _on_build(self, sim):
         nhom = sim.homs.shape[0]
