@@ -60,13 +60,15 @@ class PowerDetector(Detector):
         
         if self.__mode == "dc":
             # What did the original looping over fields do?
-            for f1 in carrier.frequencies.values():
-                for f2 in carrier.frequencies.values():
+            for f1 in carrier.frequencies:
+                for f2 in carrier.frequencies:
                     if f1.f != f2.f:
                         continue
+                        
                     outer = carrier.out[carrier.field(self._node, f1.index, hom)]
                     inner = carrier.out[carrier.field(self._node, f2.index, hom)]
                     power += outer * np.conj(inner)
+                    
                 # TODO: Beam masks
             power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
