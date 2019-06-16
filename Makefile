@@ -2,10 +2,8 @@ default:
 	python3 setup.py build_ext --build-lib .
 	
 clean:
-	rm -f ./finesse/*.so
-	rm -f ./finesse/components/*.so
-	rm -f ./finesse/detectors/*.so
-	rm -f ./finesse/cmatrix.c
+	find . -name "*.so" -type f -delete
+	find . -name "*.dll" -type f -delete
 
 realclean: clean
 	rm -rf `grep -o '^[^#]*' .gitignore`
