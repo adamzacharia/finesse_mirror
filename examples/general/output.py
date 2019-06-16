@@ -6,7 +6,7 @@ from finesse import Model, Output
 from finesse.components import Laser, Mirror
 from finesse.detectors import PowerDetector
 
-finesse.plotting.style.use('default')
+finesse.LOGGER.setLevel("INFO")
 
 ifo = Model()
 
@@ -20,15 +20,15 @@ ifo.add(PowerDetector('Pr', m1.n1.o))
 
 carrier = ifo.build()
 
-out1D = Output(100, carrier)
+out1D = Output(ifo, 10)
 
 with carrier:
-    for i in range(100):
+    for i in range(10):
         carrier.run()
         # Set the ith entry of out1D to the current value of carrier.out
         out1D.update(i)
 
-out2D = Output((10, 10), carrier)
+out2D = Output(ifo, (10, 10))
 
 with carrier:
     for i in range(10):
@@ -36,7 +36,7 @@ with carrier:
             carrier.run()
             out2D.update((i, j))
 
-out3D = Output((5, 5, 5), carrier)
+out3D = Output(ifo, (5, 5, 5))
 
 with carrier:
     for i in range(5):

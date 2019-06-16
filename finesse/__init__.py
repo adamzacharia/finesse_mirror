@@ -26,7 +26,7 @@ from .model import Model, SpatialType
 from .simulation import Simulation, Output
 from .plotting import init as init_plotting
 
-def add_log_handler(logger, handler, format_str="%(name)-20s - %(levelname)-8s - %(message)s"):
+def add_log_handler(logger, handler, format_str="%(name)-20s:%(levelname)-8s: %(message)s"):
     """Add log handler to specified logger."""
     handler.setFormatter(logging.Formatter(format_str))
     logger.addHandler(handler)

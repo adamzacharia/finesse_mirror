@@ -7,6 +7,8 @@ import logging
 import weakref
 import numpy as np
 import re
+import networkx as nx
+
 from collections import OrderedDict, namedtuple
 from .CMatrix import KLUMatrix, SubMatrixView
 from .components import FrequencyGenerator
@@ -69,13 +71,15 @@ class Output:
         self.__units  = []
         dtypes = []
         
-        for det in self.__model.detectors:
+        for det in model.detectors:
             dtypes.append((det.name, det.dtype))
 
+        LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
+        
         self.__dtype = np.dtype(dtypes)
         self.__outputs = np.empty(shape, dtype=self.__dtype)
         self.x = np.empty(shape, dtype=np.float64)
-        self.__y = sim.model.yaxis
+        self.__y = model.yaxis
 
     def __getattr__(self, key):
         return self[key]
@@ -94,6 +98,7 @@ class Output:
     def shape(self):
         return self.__outputs.shape
 
+    @property
     def outputs(self):
         """
         Returns all the outputs that have been stored.
@@ -134,8 +139,9 @@ class Output:
         """
         self.__num += 1
 
-        for det in self.__sim.model.detectors:
-            self.__outputs[det.name][index] = det.get_output(self.__sim, self.__carrier)
+        for det in self.__model.detectors:
+            o = det.get_output(self.__model)
+            self[det][index] = o
 
     def plot(self, detectors=None, yscale=None, yaxis=None):
         """
@@ -254,8 +260,6 @@ class Simulation(object):
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self, model, name, is_audio=False):
-        import networkx as nx
-        self.__nx = nx
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
@@ -358,7 +362,7 @@ class Simulation(object):
 
         :getter: Returns the numbers of equations describing the system (read-only).
         """
-        return len(self.network.nodes) * len(self.__frequencies) * self.__HOMS.shape[0]
+        return len(self.model.network.nodes) * len(self.__frequencies) * self.__HOMS.shape[0]
 
     def nindex(self, node):
         """
@@ -455,6 +459,7 @@ class Simulation(object):
             Nhom = self.__HOMS.shape[0]
         else:
             Nhom = 1
+            
         for comp in self.__components:
             # Fill in all open port vacuum contributions
             for port in comp.ports:
@@ -478,13 +483,13 @@ class Simulation(object):
         that the model structure does not change after this until it has been
         exited.
         """
-        self.__M           = KLUMatrix(self.name)
-        self.__HOMs        = self.model.homs
-        self.__components  = self.model.components
-        self.__detectors   = self.model.detectors
-        self.__submatrices = OrderedDict()
+        self.__M            = KLUMatrix(self.name)
+        self.__HOMs         = self.model.homs
+        self.__components   = self.model.components
+        self.__detectors    = self.model.detectors
+        self.__submatrices  = OrderedDict()
         self.__qsubmatrices = OrderedDict()
-        self.__node_info   = OrderedDict()
+        self.__node_info    = OrderedDict()
 
         NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
@@ -514,7 +519,7 @@ class Simulation(object):
             self.__source_frequencies = self.model.source_frequencies
         else:
             self.__frequencies = []
-            audio = SourceFrequency("audio", self.model.fsig.f)
+            audio = self.model.fsig
             self.__source_frequencies = self.model.source_frequencies
             self.__source_frequencies[audio] = set()
 
@@ -571,7 +576,7 @@ class Simulation(object):
         # Store all the edge owners we'll need to loop over and call fill on
         self.__edge_owners = []
         # use set for unique edges
-        for el in set(self.__nx.get_edge_attributes(self.model.network, "owner").values()):
+        for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
             self.__edge_owners.append(el())
 
         # Store all the elements that might fill the RHS
@@ -677,7 +682,7 @@ class Simulation(object):
         self.__M.print_matrix()
 
     def solve(self):
-        if not self.__nx.is_frozen(self.model.network):
+        if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
         # As we put -1 on diagonals we actually solve the negative
@@ -731,6 +736,24 @@ class Simulation(object):
 
         # TODO: This should really be more efficient
 
+    def update_puts(self):
+        """
+        This runs through the put commands and sets all the relevant values
+        """
+        for put in self.model.puts:
+            comp = put[0]
+            if isinstance(comp, str):
+                comp = self.__get_component(comp)
+            # TODO: correct value handling, need to be able to get references
+            # to component attributes, variables etc.
+            if put[2] == "$x1":
+                xaxis["component"].append((comp, 1))
+            elif put[2] == "$mx1":
+                xaxis["component"].append((comp, -1))
+            else:
+                value = int(put[2])
+                setattr(comp, put[1], value)
+
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
 
@@ -748,86 +771,36 @@ class Simulation(object):
         carriers : :class:`Simulation`
             If running an audio sideband simulation then the carrier fields
             simulation object must be supplied.
-
+        zero_rhs : boolean
+            If true the input vector is not zeroed before filling. This is to enable you 
+            to inject custom intput vectors if desired.
+        fill_rhs: boolean
+            If True the input vector is filled, if not the current memory state will be used
+        fill_matrix: boolean
+            If True the matrix will be filled, if not the current memory state will be used
         Returns
         -------
         out : :class:`numpy.ndarray`
             The solved RHS vector.
         """
-        if not self.__nx.is_frozen(self.model.network):
+        if not self.model.is_built:
             raise Exception("Model has not been built")
 
-        if self.model.xaxis is None:
-            xaxis = None
-            out = Output(1, self, carriers)
-        else:
-            xaxis = self.model.xaxis
-            start = xaxis["min"]
-            stop = xaxis["max"]
-            steps = xaxis["steps"]
-            out = Output(steps + 1, self, carriers)
-            if xaxis["scale"] == "lin":
-                out.x[:] = np.linspace(start, stop, steps + 1)
-            elif xaxis["scale"] == "log":
-                out.x[:] = np.logspace(np.log10(start), np.log10(stop), steps + 1)
-            xaxis["component"] = [(self.__get_component(xaxis["component"]), 1)]
+        # fill_all True until we get a better method for detecting what stuff is being updated
+        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
+        if zero_rhs:    self.M().clear_rhs()
+        if fill_rhs:    self.fill_rhs(carriers)
 
-        for put in self.model.puts:
-            comp = put[0]
-            if isinstance(comp, str):
-                comp = self.__get_component(comp)
-            # TODO: correct value handling, need to be able to get references
-            # to component attributes, variables etc.
-            if put[2] == "$x1":
-                xaxis["component"].append((comp, 1))
-            elif put[2] == "$mx1":
-                xaxis["component"].append((comp, -1))
-            else:
-                value = int(put[2])
-                setattr(comp, put[1], value)
+        self.M().refactor()
 
-        if fill_matrix:
-            self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:
-            self.M().clear_rhs()
-        if fill_rhs:
-            self.fill_rhs(carriers)
+        # -1 here because we compute the negative of the interferometer
+        # matrix. Why? Because the -1 sign only gets applied once along the
+        # diagonal rather than for every non-diagonal element. Which means
+        # equations are written as they are in math.
+        self.out = -1*self.M().solve()
 
-        if xaxis is not None:
-            for comp, sign in xaxis["component"]:
-                self._to_update.append(comp)
-
-        for i, point in enumerate(out.x):
-            if xaxis is not None:
-                for comp, sign in xaxis["component"]:
-                    setattr(comp, xaxis["parameter"], sign * point)
-
-            # retrace only if model is modal and a parameter has
-            # changed which would require a retrace (i.e. space
-            # lengths, surface radii of curvature, lens focal lengths)
-            if self.is_modal and self.model._retrace_required:
-                self.model.beam_trace()
-                self.model._retrace_required = False
-
-            if fill_matrix:
-                self.fill(fill_all=False, carrier=carriers)
-            if zero_rhs:
-                self.M().clear_rhs()
-            if fill_rhs:
-                self.fill_rhs(carriers)
-
-            self.M().refactor()
-
-            # -1 here because we compute the negative of the interferometer
-            # matrix. Why? Because the -1 sign only gets applied once along the
-            # diagonal rather than for every non-diagonal element. Which means
-            # equations are written as they are in math.
-            self.out = -1*self.M().solve()
-
-            if self.is_audio:
-                self.fill_qnoise_rhs()
-
-            out.update(i)
+        if self.is_audio:
+            self.fill_qnoise_rhs()
 
         return self.out
 

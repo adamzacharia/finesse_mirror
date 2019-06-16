@@ -26,6 +26,12 @@ class Detector(ABC, ModelElement):
 
         node : :class:`.Node`
             Node to read output from.
+        
+        dtype : type, optional
+            The numpy datatype for which this output result will be stored in
+        
+        unit : str, optional
+            A human readable unit for the output. E.g. W, m, m/rtHz
         """
         ModelElement.__init__(self, name)
         self._node = node

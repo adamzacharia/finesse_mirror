@@ -12,6 +12,7 @@ from collections import Iterable
 from collections import OrderedDict
 
 import numpy as np
+import networkx as nx
 
 import logging
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
@@ -66,7 +67,6 @@ class Model(object):
             a sequence of two-element tuples (e.g: ``[(0,0), (1, 3)]`` to select the
             TEM00 and TEM13 modes).
         """
-        import networkx as nx
 
         # graph storage
         self.__nx = nx
@@ -93,6 +93,7 @@ class Model(object):
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
+        
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
@@ -390,7 +391,16 @@ class Model(object):
 
     @fsig.setter
     def fsig(self, value):
-        self.__fsig = value
+        if value is None:
+            raise NotImplementedError("This feature has not been checked")
+            # TODO, ddbs: Probably need to be careful in just willingly setting this to None
+            # as other components of the model might be linked to it.
+            self.__fsig = None
+        else:
+            if self.__fsig is None:
+                self.__fsig = SourceFrequency("audio", value)
+            else:
+                self.__fsig.f = value
 
     @property
     def last_trace(self):
@@ -756,6 +766,7 @@ class Model(object):
         N = 0
         for comp in self.__frequency_generators:
             freqs = comp._registered_frequencies()
+            
             for freq in freqs:
                 for source in freq.sources:
                     if source in self.__source_frequencies:
@@ -1049,6 +1060,8 @@ class Model(object):
         If a model has been built then this function undoes the process so
         the model can be changed and rebuilt if required.
         """
+        if not self.is_built:
+            raise Exception("Model has not been built")
         
         # determine if all simulations have finished before we unbuild
         # the model
@@ -1060,7 +1073,7 @@ class Model(object):
         del self._carrier
         del self._signal
         # To unfreeze a graph you have to rebuild it
-        self.__network = nx.Graph(self.__network)
+        self.__network = nx.DiGraph(self.__network)
             
 
     def build(self):

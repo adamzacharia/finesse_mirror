@@ -28,14 +28,13 @@ from scipy.signal import butter
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.fsig = SourceFrequency("audio", 10)  # [Hz]
+ifo.fsig = 10  # [Hz]
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
 
 # Some filter to scale the feedback
-F1 = FilterZPK('F1', butter(
-    2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
+F1 = FilterZPK('F1', butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 F2 = FilterZPK('F2', ([], [], 1))
 
 # Signal generator we'll use to drive the laser amplitude modulation
@@ -102,8 +101,7 @@ with carrier, signal:
     ax1.loglog(f, np.abs(res), label='G=-10, 4th order Butterworth, HP=100Hz')
     ax2.semilogx(f, np.angle(res, True))
 
-ax1.set_title(
-    'Closed loop RIN with varying feedback gain (G) and filter design')
+ax1.set_title('Closed loop RIN with varying feedback gain (G) and filter design')
 ax1.legend(ncol=2)
 
 ax1.set_xlabel("Frequency [Hz]")
