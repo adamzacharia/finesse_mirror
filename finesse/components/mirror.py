@@ -4,10 +4,10 @@ Dielectric interface type components representing physical mirrors.
 
 import numpy as np
 from .general import InteractionType, NodeDirection, NodeType, Surface
-# TODO: uncomment once knm.pyx implemented and Knm extension created from it in setup.py
 from ..knm import make_knm_matrix
+import enum
 
-class KnmMirrorNodeDirection(IntEnum):
+class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1
     MR12 = 2
     MR21 = 3
@@ -186,7 +186,7 @@ class Mirror(Surface):
 
 
     def _fill_matrix(self, sim, carrier=None):
-        for freq in sim.frequencies.values():
+        for freq in sim.frequencies:
             # Optical to optical connections
             np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
             np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
@@ -333,7 +333,7 @@ class Mirror(Surface):
         if (self.xbeta != 0 or self.ybeta != 0 or
             qx_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2) or
             qy_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
-            self.K12 = make_knm_matrix(
+            self.K12 =  make_knm_matrix(
                 qx_n1i, qy_n1i, qx_n2o, qy_n2o,
                 self.xbeta, self.ybeta,
                 nr1, nr2,
