@@ -27,8 +27,11 @@ class SourceFrequency():
         self._freeze()
 
     def __repr__(self):
-        return f"SourceFrequency('{self.name}', {self.f})"
-
+        return f"<SourceFrequency('{self.name}', {self.f})"
+        
+    def __repr__(self):
+        return f"<{self.__class__.__name__} (f={self.f:.g}) at { hex(id(self)) }>"
+        
     def __str__(self):
         return f"SourceFrequency {self.name} @ {self.f}Hz"
 
