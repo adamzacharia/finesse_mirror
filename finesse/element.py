@@ -6,8 +6,11 @@ with a :class:`.Model` instance.
 
 import weakref
 import numpy as np
+
+from .exceptions import ComponentNotConnected
 from .utilities import check_name
 from enum import Flag, auto
+
 
 class Rebuild(Flag):
     PlaneWave = auto()
@@ -39,6 +42,19 @@ class Parameter(object):
     
     @property
     def _model(self):
+        """
+        Returns the model that this component is connected to. Raises an exception if
+        it is not connected to anything to stop code accidently using unconnected 
+        components by accident.
+        
+        Returns
+        -------
+        :class:`.model.Model`
+        
+        Raises
+        ------
+        :class:`.exceptions.ComponentNotConnected`
+        """
         if self.__component() is None:
             raise Exception("Lost weak reference")
         else:
@@ -179,7 +195,7 @@ class ModelElement(object):
         Internal reference to the model this element has been added to.
         """
         if self.__model is None:
-            return None
+            raise ComponentNotConnected(f"{self.name} is not connected to a model")
         else:
             return self.__model()
 

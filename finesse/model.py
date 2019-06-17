@@ -20,7 +20,7 @@ from .components.node import QSetMode, NodeType
 from .components.general import CouplingType
 from .detectors import Detector
 from .element import ModelElement
-from .exceptions import NodeException
+from .exceptions import NodeException, ComponentNotConnected
 from .freeze import canFreeze, Freezable
 from .frequency import SourceFrequency, Frequency
 from .gaussian import BeamParam
@@ -513,10 +513,13 @@ class Model(object):
         if self.is_built:
             raise Exception("Matrix has been built")
 
-        if obj._model is not None:
-            raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
-
-        elif isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
+        try:
+            if obj._model is not None:
+                raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
+        except ComponentNotConnected:
+            pass
+            
+        if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
             if isinstance(obj, Space):
                 for node in obj.nodes:
                     if node.type == NodeType.ELECTRICAL:
@@ -1070,8 +1073,8 @@ class Model(object):
                 raise Exception(f"Simulation object {hex(id(sim))} is still active")
             
         self.__simulations.clear()
-        del self._carrier
-        del self._signal
+        del self.__carrier
+        del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
             
@@ -1092,7 +1095,7 @@ class Model(object):
 
         Returns
         -------
-        Carrier, Signal : :class:`.Simulation`, :class:`.Simulation`
+        tuple(Carrier, Signal) : :class:`.Simulation`, :class:`.Simulation`
             Two Simulation objects can be returned. The signal simulation
             is only returned if the Model is modelling signal or noise
             features.
@@ -1114,15 +1117,57 @@ class Model(object):
         self.update_frequencies()
 
         self._unfreeze()
-        self._carrier = Simulation(self, "carrier") 
-        self._signal = None
+        self.__carrier = Simulation(self, "carrier") 
+        self.__signal = None
         self._freeze()
         
         if self.fsig is not None:
             self._signal  = Simulation(self, "signal", True)
-            return self._carrier, self._signal
+            return (self.__carrier, self.__signal)
         else:
-            return self._carrier
+            return (self.__carrier,)
+     
+    @property
+    def carrier_simulation(self): 
+        """
+        When the model has been built this property returns the carrier simulation
+        
+        Returns
+        -------
+        sim : :class:`.Simulation`
+        
+        Raises
+        ------
+        If the carrier simulation isn't available an AttributeError is raised
+        """
+        if self.is_built:
+            try:
+                return self.__carrier
+            except AttributeError:
+                raise AttributeError("Model does not contain any carrier simulation")
+        else:
+            raise Exception("Model has not been built")
+            
+    @property
+    def signal_simulation(self):
+        """
+        When the model has been built this property returns the signal simulation
+        
+        Returns
+        -------
+        sim : :class:`.Simulation`
+        
+        Raises
+        ------
+        If the signal simulation isn't available an AttributeError is raised
+        """
+        if self.is_built:
+            try:
+                return self.__signal
+            except AttributeError:
+                raise AttributeError("Model does not contain any signal simulation")
+        else:
+            raise Exception("Model has not been built")
 
     def __node_exists_check(self, node):
         if not self.__network.has_node(node):

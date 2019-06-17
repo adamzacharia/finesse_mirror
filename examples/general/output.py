@@ -1,4 +1,4 @@
-"""WIP example of using multidimensional output objects in Finesse."""
+"""Example of using multidimensional output objects in Finesse."""
 
 import finesse
 

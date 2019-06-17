@@ -49,19 +49,15 @@ class Output:
 
     Parameters
     ==========
-    model : Model
-        Model object to get outputs from
+
+    model : :class:`.Model`
+        Model object to get simulation data from
     
-    shape : np.array shape
+    shape : np.array
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
 
-    sim : :class:`.Simulation`
-        Simulation object to get outputs from
-
-    carrier : :class:`.Simulation`, optional
-        Associated carrier simulation if running an audio simulation.
     """
 
     def __init__(self, model, shape):
@@ -73,19 +69,20 @@ class Output:
         
         for det in model.detectors:
             dtypes.append((det.name, det.dtype))
-
+        
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
         
-        self.__dtype = np.dtype(dtypes)
-        self.__outputs = np.empty(shape, dtype=self.__dtype)
-        self.x = np.empty(shape, dtype=np.float64)
-        self.__y = model.yaxis
+        self.__dtype   = np.dtype(dtypes)
+        self.__outputs = np.zeros(shape, dtype=self.__dtype)
 
     def __getattr__(self, key):
         return self[key]
 
     def __str__(self):
         return str(self.__outputs)
+
+    @property
+    def axes(self): return self.__axes
 
     @property
     def entries(self):
@@ -126,120 +123,22 @@ class Output:
 
     def update(self, index):
         """
-        Calling this will add an entry to the outputs stored. Calling it
-        multiple times without re-running the simulation will result in
-        duplicate entries.
+        Calling this will compute all detector outputs and add an entry to
+        the outputs stored. Calling it multiple times without re-running
+        the simulation will result in duplicate entries.
 
         Parameters
         ==========
-        index
-           Index to calculate outputs for, use tuples of N-size for
+        
+        index : (int, ...)
+           Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
-
         """
-        self.__num += 1
-
         for det in self.__model.detectors:
             o = det.get_output(self.__model)
             self[det][index] = o
-
-    def plot(self, detectors=None, yscale=None, yaxis=None):
-        """
-        Plot the results from all outputs on a graph.
-
-        Parameters
-        ==========
-        detectors : list of str or list of :class:`.Detector`, optional
-            List of detectors to plot output from, defaults to all detectors.
-
-        yscale : str, optional
-            yaxis scale, either 'lin' or 'log'. Defaults to value of `yaxis`
-            command, or 'lin'.
-
-        yaxis : str, optional
-            yaxes to plot. One of [abs, deg, re, im, db], or any two separated
-            by ':'.
-            Defaults to value of `yaxis` command, or 'abs'.
-        """
-        import matplotlib.pyplot as plt
-
-        def get_func(s):
-            if s == "abs":
-                func = np.abs
-                label = "Absolute [au]"
-            elif s == "deg":
-                def func(x): return np.angle(x, deg=True)
-                label = "Phase [deg]"
-            elif s == "db":
-                def func(x): return 10 * np.log10(np.abs(x))
-                label = "Absolute [db]"
-            elif s == "re":
-                func = np.real
-                label = "Real part [au]"
-            elif s == "im":
-                func = np.imag
-                label = "Imaginary part [au]"
-            else:
-                LOGGER.error(f"Unknown yaxis type '{s}'")
-                def func(x): return x
-            return func, label
-
-        if detectors is None:
-            detectors = self.outputs()
-        if yscale is None:
-            if self.__y is None:
-                yscale = "lin"
-            else:
-                yscale = self.__y["scale"]
-        if yaxis is None:
-            if self.__y is None:
-                yaxis = "abs"
-            else:
-                yaxis = self.__y["axes"]
-
-        if yscale == "log":
-            def plot_cmd(ax, *args, **kwargs): ax.semilogy(*args, **kwargs)
-        elif yscale == "lin":
-            def plot_cmd(ax, *args, **kwargs): ax.plot(*args, **kwargs)
-        else:
-            LOGGER.error(f"Unknown yaxis scale {yscale}")
-            return
-
-        fig = plt.figure()
-
-        if ":" in yaxis:
-            ax1 = fig.add_subplot(2, 1, 1)
-            ax2 = fig.add_subplot(2, 1, 2, sharex=ax1)
-
-            axes = yaxis.split(":")
-            func1, label1 = get_func(axes[0])
-            func2, label2 = get_func(axes[1])
-
-            ax1.set_ylabel(label1)
-            ax2.set_ylabel(label2)
-
-            def plot(det, *args, **kwargs):
-                plot_cmd(ax1, self.x, func1(det), *args, **kwargs)
-                plot_cmd(ax2, self.x, func2(det), *args, **kwargs)
-
-            def legend():
-                ax1.legend()
-                ax2.legend()
-        else:
-            ax1 = fig.add_subplot(1, 1, 1)
-            func, label = get_func(yaxis)
-            ax1.set_ylabel(label)
-
-            def plot(det, *args, **kwargs):
-                plot_cmd(ax1, self.x, func(det), *args, **kwargs)
-
-            def legend():
-                ax1.legend()
-
-        for out in detectors:
-            plot(self[out], label=out)
-        legend()
-        plt.show()
+            
+        self.__num += 1
 
 
 @canFreeze

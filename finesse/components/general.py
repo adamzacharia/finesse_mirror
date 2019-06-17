@@ -19,6 +19,7 @@ from finesse.exceptions import NodeException
 from finesse.freeze import canFreeze, Freezable
 from finesse.utilities import check_name
 from finesse.element import model_parameter, Rebuild
+from finesse.exceptions import ComponentNotConnected
 
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
@@ -424,8 +425,11 @@ class Connector(ModelElement):
         else:
             name = forced_name
 
-        if self._model is not None:
-            raise Exception("Component has already been added to a model")
+        try:
+            if self._model is not None:
+                raise Exception("Component has already been added to a model")
+        except ComponentNotConnected:
+            pass
 
         if name in self.__connections:
             raise Exception("Connection called {} already set at component {}".format(self.name, name))

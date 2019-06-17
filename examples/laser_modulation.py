@@ -16,12 +16,6 @@ sgen = SignalGenerator('sgen')
 m1 = Mirror('m1', R=0.9, T=0.1)
 pd = PowerDetector('refl', m1.n2.o)
 
-# add to model
-ifo.add(l1)
-ifo.add(m1)
-ifo.add(pd)
-ifo.add(sgen)
-
 # Model
 #           |Mirror
 # Laser ----|----------- D PowerDetector
@@ -38,7 +32,7 @@ with carrier, signal:
     out = carrier.run()
 
     # Then solve the audio sidebands
-    sigout = signal.run(carrier, fill_rhs=False, zero_rhs=False) # use a manual RHS vector
+    sigout = signal.run(carrier) # use a manual RHS vector
 
 print("Carrier:")
 print(out)

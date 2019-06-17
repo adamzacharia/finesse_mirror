@@ -2,6 +2,8 @@
 Finesse functions and class methods.
 """
 
+class ComponentNotConnected(Exception): pass
+
 class NodeException(Exception):
     """
     Custom exception type associated with :class:`.Node` related
