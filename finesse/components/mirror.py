@@ -18,7 +18,13 @@ class Mirror(Surface):
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf):
+    def __init__(self,
+        name,
+        R=None, T=None, L=None,
+        phi=0.0,
+        Rc=np.inf,
+        xbeta=0.0, ybeta=0.0
+    ):
         """
         Constructs a new `Mirror` instance with the specified properties.
 
@@ -44,7 +50,7 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `Rc=(Rcx, Rcy)`.
         """
-        super().__init__(name, R, T, L, phi, Rc)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
         self._add_port('n1', NodeType.OPTICAL)
         self.n1._add_node("i",  NodeDirection.INPUT)
@@ -130,7 +136,7 @@ class Mirror(Surface):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         if not self._recompute_abcd:
-            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+            return self._abcd_matrices.get((from_node, to_node, direction), None)
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -170,14 +176,14 @@ class Mirror(Surface):
     def _on_build(self, sim):
         nhom = sim.homs.shape[0]
         self.__I = np.eye(nhom, dtype=np.complex128)
-        
+
         # compute K11, K22, K12, K21
         self._make_knm_matrices(sim)
         self.K11_loss = np.ones(nhom, dtype=np.float64)
         self.K12_loss = np.ones(nhom, dtype=np.float64)
         self.K21_loss = np.ones(nhom, dtype=np.float64)
         self.K22_loss = np.ones(nhom, dtype=np.float64)
-        
+
         for n in range(nhom):
             self.K11_loss[n] -= np.sum(np.abs(self.K11[n])**2)
             self.K12_loss[n] -= np.sum(np.abs(self.K12[n])**2)

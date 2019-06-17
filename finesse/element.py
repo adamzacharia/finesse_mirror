@@ -20,37 +20,37 @@ class Rebuild(Flag):
 
 class Parameter(object):
     def __init__(self, name, value, flag, component):
-        self.__name  = name 
+        self.__name  = name
         self.__value = value
         self.__component = weakref.ref(component)
         self._locked = False
         self.__rebuild_flag = flag
-    
+
     @property
     def value(self): return self.__value
     @value.setter
     def value(self, value): self.__value = value
-    
+
     @property
     def name(self): return self.__name
-    
+
     @property
     def component(self): return self.__component()
-    
+
     @property
     def locked(self): return self._locked
-    
+
     @property
     def _model(self):
         """
         Returns the model that this component is connected to. Raises an exception if
-        it is not connected to anything to stop code accidently using unconnected 
+        it is not connected to anything to stop code accidently using unconnected
         components by accident.
-        
+
         Returns
         -------
         :class:`.model.Model`
-        
+
         Raises
         ------
         :class:`.exceptions.ComponentNotConnected`
@@ -59,10 +59,10 @@ class Parameter(object):
             raise Exception("Lost weak reference")
         else:
             return self.__component()._model
-    
+
     def _set(self, value):
         self.__value = value
-    
+
     def __repr__(self):
         if self.__component() is None:
             return f"<LOST WEAKREF.{self.name}={self.value}>"
@@ -83,8 +83,8 @@ class Parameter(object):
     def __float__(self): return float(self.value)
     def __int__(self): return int(self.value)
     def __str__(self): return str(self.value)
-    
-    
+
+
 class parameter(object):
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
@@ -93,7 +93,7 @@ class parameter(object):
     or will be changed during a simulation run. This allows us to then optimise parts of
     the model, as we can determine what will or will not be changing. This descriptor is
     paired with the :class:Parameter.
-    
+
     Parameters can then be superficially locked once a model has been built so accidentally
     changing some parameter that isn't expected to change can flag a warning.
     """
@@ -101,7 +101,7 @@ class parameter(object):
         self.fget = fget
         self.fset = fset
         self.flocked = flocked
-        
+
         if doc is None and fget is not None:
             doc = fget.__doc__
         self.__doc__ = doc
@@ -126,7 +126,7 @@ class parameter(object):
 
     def setter(self, fset):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
-    
+
 
 def model_parameter(name, default_value, rebuild_flag, validate=None):
     if validate is None:
@@ -134,38 +134,38 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
     else:
         vld    = lambda x,v: getattr(x, validate)(v)
         setter = lambda x,v: getattr(x, f'__param_{name}')._set(vld(x,v))
-        
+
     def func(cls):
         cls._param_list.append((name, default_value, rebuild_flag))
         p = parameter(lambda x: getattr(x, f'__param_{name}'),
                       lambda x, v: setter(x,v),
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
-        
+
         setattr(cls, name, p)
         return cls
-    
+
     return func
-    
-    
+
+
 class ModelElement(object):
     """
     The base class for any object which can be an element
     of a :class:`.Model`.
     """
     _param_list = []
-    
+
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
-        
+
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
         for name, val, flag in instance._param_list:
             setattr(instance, f"__param_{name}", Parameter(name, val, flag, instance))
-                    
+
         return instance
-        
+
     def __init__(self, name):
         """
         Constructs a new `ModelElement` instance.
@@ -198,6 +198,10 @@ class ModelElement(object):
             raise ComponentNotConnected(f"{self.name} is not connected to a model")
         else:
             return self.__model()
+
+    @property
+    def has_model(self):
+        return self.__model is not None
 
     def _set_model(self, model):
         """

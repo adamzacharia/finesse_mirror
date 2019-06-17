@@ -128,7 +128,7 @@ class Space(Connector):
     def L(self, value):
         self.__L = value
         self._recompute_abcd = True
-        if self._model is not None:
+        if self.has_model:
             self._model._retrace_required = True
 
     @property
@@ -147,12 +147,12 @@ class Space(Connector):
         self._recompute_abcd = True
         # inform connected mirrors/beamsplitters that they
         # need to recompute ABCD matrices now
-        if self._model is not None:
+        if self.has_model:
+            self._model._retrace_required = True
             if isinstance(self.n1.component, Surface):
                 self.n1.component._recompute_abcd = True
             if isinstance(self.n2.component, Surface):
                 self.n2.component._recompute_abcd = True
-            self._model._retrace_required = True
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space
@@ -194,7 +194,7 @@ class Space(Connector):
             outputs.
         """
         if not self._recompute_abcd:
-            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+            return self._abcd_matrices.get((from_node, to_node, direction), None)
 
         self._ABCD_prechecks(from_node, to_node)
         M = np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])

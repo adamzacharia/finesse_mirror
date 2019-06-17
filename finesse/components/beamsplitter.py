@@ -226,7 +226,7 @@ class Beamsplitter(Surface):
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
         if not self._recompute_abcd:
-            return self.__abcd_matrices.get((from_node, to_node, direction), None)
+            return self._abcd_matrices.get((from_node, to_node, direction), None)
 
         self._ABCD_prechecks(from_node, to_node)
 

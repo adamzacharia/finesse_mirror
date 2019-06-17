@@ -8,6 +8,7 @@ import finesse
 
 from collections import OrderedDict
 
+from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.utilities import check_name
@@ -304,10 +305,15 @@ class Node(object):
             True if `node` is connected to this node, False otherwise.
         """
         # if not associated with a model yet, check registered connections directly
-        if self._model is None:
+        try:
+            return (self._model.network.has_node(self) and
+                    node in self._model.network.neighbors(self))
+        except ComponentNotConnected:
             return (self, node) in self.__component()._registered_connections.values()
-        return (self._model.network.has_node(self) and
-                node in self._model.network.neighbors(self))
+        ##if not self.has_model():
+        ##    return (self, node) in self.__component()._registered_connections.values()
+        ##return (self._model.network.has_node(self) and
+        ##        node in self._model.network.neighbors(self))
 
 class MechanicalNode(Node):
     """
@@ -489,19 +495,19 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
-        if self._model is None:
-            return None
+        try:
+            if self.is_input:
+                edges = self._model.network.in_edges(self)
+            else:
+                edges = self._model.network.out_edges(self)
 
-        if self.is_input:
-            edges = self._model.network.in_edges(self)
-        else:
-            edges = self._model.network.out_edges(self)
+            for edge in edges:
+                edge_data = self._model.network.get_edge_data(*edge)
+                owner = edge_data['owner']()
 
-        for edge in edges:
-            edge_data = self._model.network.get_edge_data(*edge)
-            owner = edge_data['owner']()
-
-            if isinstance(owner, finesse.components.Space):
-                return owner
+                if isinstance(owner, finesse.components.Space):
+                    return owner
+        except ComponentNotConnected:
+            pass
 
         return None

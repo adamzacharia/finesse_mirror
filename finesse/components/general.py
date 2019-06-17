@@ -235,10 +235,10 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
-        self.__abcd_matrices = {}
+        self._abcd_matrices = {}
 
-        # flag for recomputing ABCD (rather than grabbing from __abcd_matrices dict)
-        self._recompute_abcd = False
+        # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
+        self._recompute_abcd = True
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
@@ -511,7 +511,7 @@ class Connector(ModelElement):
             )
 
     def _store_ABCD(self, M, from_node, to_node, direction):
-        self.__abcd_matrices[(from_node, to_node, direction)] = M
+        self._abcd_matrices[(from_node, to_node, direction)] = M
 
     def ABCD(self, from_node, to_node, direction='x'):
         """ABCD matrix computation for a generic component, simply returns
@@ -559,12 +559,14 @@ class Connector(ModelElement):
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
 @model_parameter('Rcx', np.inf, Rebuild.HOM)
 @model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM)
+@model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
     """
-    def __init__(self, name, R, T, L, phi, Rc):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
         """
         Parameters
         ----------
@@ -618,6 +620,8 @@ class Surface(ABC, Connector):
         self.phi = phi
         self.Rc = Rc
         self.mass = np.inf
+        self.xbeta = xbeta
+        self.ybeta = ybeta
 
     def _check_R(self, value):
         self._r = np.sqrt(value)
@@ -632,7 +636,7 @@ class Surface(ABC, Connector):
         if 'R' in self.__which_specified:
             self._r = np.sqrt(1.0 - value)
         return value
-        
+
     def _check_L(self, value):
         # don't know which of R, T to adjust if L was not specified
         # at construction time - so throw exception instead
@@ -644,7 +648,7 @@ class Surface(ABC, Connector):
         elif 'T' in self.__which_specified:
             self._t = np.sqrt(1.0 - value - self.R)
             self._it = 1j * self._t
-            
+
         return value
 
     def _check_phi(self, value):
@@ -703,7 +707,7 @@ class Surface(ABC, Connector):
     @Rcx.setter
     def Rcx(self, value):
         self._Rcx = value
-        if self._model is not None:
+        if self.has_model:
             self._model._retrace_required = True
         self._recompute_abcd = True
 
@@ -720,7 +724,7 @@ class Surface(ABC, Connector):
     @Rcy.setter
     def Rcy(self, value):
         self._Rcy = value
-        if self._model is not None:
+        if self.has_model:
             self._model._retrace_required = True
         self._recompute_abcd = True
 
@@ -736,3 +740,20 @@ class Surface(ABC, Connector):
     @mass.setter
     def mass(self, value):
         self._mass = value
+
+    @property
+    def xbeta(self):
+        return self._xbeta
+
+    @xbeta.setter
+    def xbeta(self, value):
+        self._xbeta = value
+
+    @property
+    def ybeta(self):
+        return self._ybeta
+
+    @ybeta.setter
+    def ybeta(self, value):
+        self._ybeta = value
+

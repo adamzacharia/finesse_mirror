@@ -13,8 +13,8 @@ model.L0.n1.o.q = -1.4 + 0.8j
 
 model.add(fd.AmplitudeDetector("ad00", model.M1.n2.o, 0, 0, 0))
 
-carrier = model.build()
-out = finesse.Output(1, carrier)
+carrier = model.build()[0]
+out = finesse.Output(model, 1)
 
 with carrier:
     carrier.run()

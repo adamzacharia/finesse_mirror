@@ -93,7 +93,7 @@ class Model(object):
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
-        
+
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
@@ -110,7 +110,7 @@ class Model(object):
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
         self._retrace_required = False
-        
+
         self.__simulations = [] # list of simulations this model is associated with
 
         # signal attributes
@@ -518,7 +518,7 @@ class Model(object):
                 raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
         except ComponentNotConnected:
             pass
-            
+
         if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
             if isinstance(obj, Space):
                 for node in obj.nodes:
@@ -769,7 +769,7 @@ class Model(object):
         N = 0
         for comp in self.__frequency_generators:
             freqs = comp._registered_frequencies()
-            
+
             for freq in freqs:
                 for source in freq.sources:
                     if source in self.__source_frequencies:
@@ -1001,7 +1001,9 @@ class Model(object):
 
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
-            if item._model is None:
+            #if item._model is None:
+            try: _ = item._model
+            except ComponentNotConnected:
                 if hasattr(item, 'component'):
                     # In case some port or node has been provided instead
                     # get the actual component to add
@@ -1045,7 +1047,7 @@ class Model(object):
             connector.connect(*ports)
 
         self.add(connector)
-        
+
     def plot_graph(self):
         """Plots the configuration with nodes positioned using the
         Fruchterman-Reingold force-directed algorithm."""
@@ -1065,19 +1067,19 @@ class Model(object):
         """
         if not self.is_built:
             raise Exception("Model has not been built")
-        
+
         # determine if all simulations have finished before we unbuild
         # the model
         for sim in self.__simulations:
             if sim() is not None and sim().active():
                 raise Exception(f"Simulation object {hex(id(sim))} is still active")
-            
+
         self.__simulations.clear()
         del self.__carrier
         del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
-            
+
 
     def build(self):
         """
@@ -1117,25 +1119,25 @@ class Model(object):
         self.update_frequencies()
 
         self._unfreeze()
-        self.__carrier = Simulation(self, "carrier") 
+        self.__carrier = Simulation(self, "carrier")
         self.__signal = None
         self._freeze()
-        
+
         if self.fsig is not None:
             self._signal  = Simulation(self, "signal", True)
             return (self.__carrier, self.__signal)
         else:
             return (self.__carrier,)
-     
+
     @property
-    def carrier_simulation(self): 
+    def carrier_simulation(self):
         """
         When the model has been built this property returns the carrier simulation
-        
+
         Returns
         -------
         sim : :class:`.Simulation`
-        
+
         Raises
         ------
         If the carrier simulation isn't available an AttributeError is raised
@@ -1147,16 +1149,16 @@ class Model(object):
                 raise AttributeError("Model does not contain any carrier simulation")
         else:
             raise Exception("Model has not been built")
-            
+
     @property
     def signal_simulation(self):
         """
         When the model has been built this property returns the signal simulation
-        
+
         Returns
         -------
         sim : :class:`.Simulation`
-        
+
         Raises
         ------
         If the signal simulation isn't available an AttributeError is raised

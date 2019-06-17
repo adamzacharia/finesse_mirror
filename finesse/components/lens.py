@@ -56,7 +56,7 @@ class Lens(Connector):
             raise ValueError("Focal length of lens must be positive, non-zero.")
         self.__f = value
         self._recompute_abcd = True
-        if self._model is not None:
+        if self.has_model:
             self._model._retrace_required = True
 
     def ABCD(self, from_node, to_node, direction='x'):
