@@ -1438,7 +1438,6 @@ class Model(object):
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
-                self.__last_trace = tmpcpy
                 raise RuntimeError("Cavity {} is unstable, unable to continue "
                                    "with tracing".format(cav))
             # don't set the node to cavities' eigenmode if this node

@@ -4,7 +4,7 @@ Dielectric interface type components representing physical mirrors.
 
 import numpy as np
 from .general import InteractionType, NodeDirection, NodeType, Surface
-from ..knm import make_knm_matrix
+from ..knm import run_bayer_helms
 import enum
 
 class KnmMirrorNodeDirection(enum.IntEnum):
@@ -290,18 +290,60 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
 
+    def _make_singular_knm_matrix(
+        self, sim,
+        qx1, qy1, qx2, qy2,
+        nr1, nr2,
+        direction
+    ):
+        # TODO (sjr) where does this factor come from?
+        BETA_SCALE = 2.0
+        # node n1.i -> n1.o (reflection port n1 -> n1)
+        if direction == KnmMirrorNodeDirection.MR11:
+            xgamma = BETA_SCALE * self.xbeta
+            ygamma = BETA_SCALE * self.ybeta
+            self.K11 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                xgamma, ygamma,
+                nr1,
+                sim.homs
+            )
+        # node n2.i -> n2.o (reflection port n2 -> n2)
+        elif direction == KnmMirrorNodeDirection.MR22:
+            xgamma = BETA_SCALE * self.xbeta
+            ygamma = -BETA_SCALE * self.ybeta
+            self.K22 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                xgamma, ygamma,
+                nr2,
+                sim.homs
+            )
+        # node n1.i -> n2.o (transmission port n1 -> n2)
+        elif direction == KnmMirrorNodeDirection.MR12:
+            GAMMA_FACTOR = -(1 - nr1/nr2)
+            xgamma = GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            self.K12 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                xgamma, ygamma,
+                nr2,
+                sim.homs
+            )
+        # node n2.i -> n1.o (transmission port n2 -> n1)
+        elif direction == KnmMirrorNodeDirection.MR21:
+            GAMMA_FACTOR = (1 - nr2/nr1)
+            xgamma = -GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            self.K21 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                xgamma, ygamma,
+                nr1,
+                sim.homs
+            )
+
     def _make_knm_matrices(self, sim):
         # if no lengths, radii of curvature, focal lengths or refractive indices
         # have changed in the model since last pass, then don't recompte Knm matrices
-        # TODO: (sjr) this is all well and good but _retrace_required will be True if
-        #       **ANY** one of these aforementioned parameters changes -- maybe we should
-        #       have a _retrace_required dictionary in Model which has entries for each
-        #       component (or port/node?) and whether these parameters have changed for each
-        #       of them. Then the check here could be done on the L, nr of spaces attached to
-        #       this mirror and the ROC of the mirror itself
-        #       => actually on second thoughts, maybe the check on **ANY** of these parameters
-        #          in the whole model does need to be done anyway as it will likely change the
-        #          value of beam parameters at the nodes of the mirrors when retracing. Needs some thought!
         #if not self._model._retrace_required:
         #    return
 
@@ -309,6 +351,7 @@ class Mirror(Surface):
 
         Nhoms = sim.model.Nhoms
 
+        # plane-wave simulation, set knm matrices to identity
         if not sim.is_modal:
             self.K11 = np.eye(Nhoms, dtype=np.complex128)
             self.K12 = np.eye(Nhoms, dtype=np.complex128)
@@ -317,76 +360,84 @@ class Mirror(Surface):
             return
 
         # get beam parameters...
-        NO_ENTRY = (None, None, None)
         node_q_map = sim.model.last_trace.data
-        qx_n1o, qy_n1o, _ = node_q_map.get(self.n1.o, NO_ENTRY)
-        qx_n1i, qy_n1i, _ = node_q_map.get(self.n1.i, NO_ENTRY)
-        qx_n2o, qy_n2o, _ = node_q_map.get(self.n2.o, NO_ENTRY)
-        qx_n2i, qy_n2i, _ = node_q_map.get(self.n2.i, NO_ENTRY)
+        qx_n1o, qy_n1o, _ = node_q_map[self.n1.o]
+        qx_n1i, qy_n1i, _ = node_q_map[self.n1.i]
+        qx_n2o, qy_n2o, _ = node_q_map[self.n2.o]
+        qx_n2i, qy_n2i, _ = node_q_map[self.n2.i]
 
         # ... and refractive indices of spaces attached to mirror
         nr1 = 1.0 if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
         nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
 
-        # TODO: (sjr) a few potential speed-ups here such as just checking for xbeta, ybeta != 0
-        #       once -- need to test and profile knm matrix construction before doing
-        #       optimisations here though
-        #       it might also be worth storing ABCD matrices once computed in self.ABCD
-        #       and only recomputing when the ROC of the mirror or refractive index of an
-        #       attached space has changed
+        if nr1 == 0:
+            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+        if nr2 == 0:
+            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
 
-        # => Transmission n1 -> n2
-        if (self.xbeta != 0 or self.ybeta != 0 or
-            qx_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2) or
-            qy_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
-            self.K12 =  make_knm_matrix(
-                qx_n1i, qy_n1i, qx_n2o, qy_n2o,
-                self.xbeta, self.ybeta,
+        # re-compute all knm matrices if either misalignment angle is non-zero
+        if (self.xbeta != 0 or self.ybeta != 0):
+            self._make_singular_knm_matrix(
+                sim, qx_n1i, qy_n1i, qx_n1o, qy_n1o,
                 nr1, nr2,
-                int(KnmMirrorNodeDirection.MR12),
-                sim.homs
+                KnmMirrorNodeDirection.MR11
+            )
+            self._make_singular_knm_matrix(
+                sim, qx_n2i, qy_n2i, qx_n2o, qy_n2o,
+                nr1, nr2,
+                KnmMirrorNodeDirection.MR22
+            )
+            self._make_singular_knm_matrix(
+                sim, qx_n1i, qy_n1i, qx_n2o, qy_n2o,
+                nr1, nr2,
+                KnmMirrorNodeDirection.MR12
+            )
+            self._make_singular_knm_matrix(
+                sim, qx_n2i, qy_n2i, qx_n1o, qy_n1o,
+                nr1, nr2,
+                KnmMirrorNodeDirection.MR21
             )
         else:
-            self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            # mismatch from n1 -> n1
+            if (qx_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2) or
+                qy_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)):
+                self._make_singular_knm_matrix(
+                    sim, qx_n1i, qy_n1i, qx_n1o, qy_n1o,
+                    nr1, nr2,
+                    KnmMirrorNodeDirection.MR11
+                )
+            else:
+                self.K11 = np.eye(Nhoms, dtype=np.complex128)
 
-        # => Transmission n2 -> n1
-        if (self.xbeta != 0 or self.ybeta != 0 or
-            qx_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2) or
-            qy_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)):
-            self.K21 = make_knm_matrix(
-                qx_n2i, qy_n2i, qx_n1o, qy_n1o,
-                self.xbeta, self.ybeta,
-                nr1, nr2,
-                int(KnmMirrorNodeDirection.MR21),
-                sim.homs
-            )
-        else:
-            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            # mismatch from n2 -> n2
+            if (qx_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2) or
+                qy_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
+                self._make_singular_knm_matrix(
+                    sim, qx_n2i, qy_n2i, qx_n2o, qy_n2o,
+                    nr1, nr2,
+                    KnmMirrorNodeDirection.MR22
+                )
+            else:
+                self.K22 = np.eye(Nhoms, dtype=np.complex128)
 
-        # => Reflection n1 -> n1
-        if (self.xbeta != 0 or self.ybeta != 0 or
-            qx_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2) or
-            qy_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)):
-            self.K11 = make_knm_matrix(
-                qx_n1i, qy_n1i, qx_n1o, qy_n1o,
-                self.xbeta, self.ybeta,
-                nr1, nr2,
-                int(KnmMirrorNodeDirection.MR11),
-                sim.homs
-            )
-        else:
-            self.K11 = np.eye(Nhoms, dtype=np.complex128)
+            # mismatch from n1 -> n2
+            if (qx_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2) or
+                qy_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
+                self._make_singular_knm_matrix(
+                    sim, qx_n1i, qy_n1i, qx_n2o, qy_n2o,
+                    nr1, nr2,
+                    KnmMirrorNodeDirection.MR12
+                )
+            else:
+                self.K12 = np.eye(Nhoms, dtype=np.complex128)
 
-        # => Reflection n2 -> n2
-        if (self.xbeta != 0 or self.ybeta != 0 or
-            qx_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2) or
-            qy_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
-            self.K22 = make_knm_matrix(
-                qx_n2i, qy_n2i, qx_n2i, qy_n2o,
-                self.xbeta, self.ybeta,
-                nr1, nr2,
-                int(KnmMirrorNodeDirection.MR22),
-                sim.homs
-            )
-        else:
-            self.K22 = np.eye(Nhoms, dtype=np.complex128)
+            # mismatch from n2 -> n1
+            if (qx_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2) or
+                qy_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)):
+                self._make_singular_knm_matrix(
+                    sim, qx_n2i, qy_n2i, qx_n1o, qy_n1o,
+                    nr1, nr2,
+                    KnmMirrorNodeDirection.MR21
+                )
+            else:
+                self.K21 = np.eye(Nhoms, dtype=np.complex128)

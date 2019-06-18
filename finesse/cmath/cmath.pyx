@@ -72,13 +72,12 @@ cdef class ComplexMath:
             complex_t tmp_c
             complex_t COMPLEX_0 = 0 + 0j
 
-        tmp_d = cabs(z)
-
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
 
-        tmp_c = creal(z) / tmp_d - 1j * cimag(z) / tmp_d
+        tmp_d = 1.0 / cabs(z)
 
+        tmp_c = creal(z) * tmp_d - 1j * cimag(z) * tmp_d
         return tmp_c
 
     @staticmethod

@@ -223,7 +223,7 @@ cdef complex_t k_nmnm(
 
 @cython.boundscheck(False) # disable bounds checking
 @cython.wraparound(False) # disable negative indexing
-cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
+cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
@@ -254,48 +254,48 @@ cdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
 
     return knm
 
-@cython.cdivision(True)
-cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    double xgamma, double ygamma,
-    double nr1, double nr2,
-    int knm_dir,
-    int[:, ::1] all_tem_HG
-):
-    if nr1 == 0:
-        raise ValueError("refractive index nr1 zero in make_knm_matrix.")
-    if nr2 == 0:
-        raise ValueError("refractive index nr2 zero in make_knm_matrix.")
-    # scaling for misalignment angles
-    cdef double BETA_SCALE = 2.0
-    if knm_dir == 1: # n1 -> n1 (reflection at port n1)
-        return run_bayer_helms(
-            qx1, qy1, qx2, qy2,
-            BETA_SCALE * xgamma, BETA_SCALE * ygamma,
-            nr1,
-            all_tem_HG
-        )
-    elif knm_dir == 2: # n1 -> n2 (transmission from port n1 -> n2)
-        gamma_factor = -(1 - nr1/nr2)
-        return run_bayer_helms(
-            qx1, qy1, qx2, qy2,
-            gamma_factor * xgamma, gamma_factor * ygamma,
-            nr2,
-            all_tem_HG
-        )
-    elif knm_dir == 3: # n2 -> n1 (transmission from port n2 -> n1)
-        gamma_factor = (1 - nr2/nr1)
-        return run_bayer_helms(
-            qx1, qy1, qx2, qy2,
-            -gamma_factor * xgamma, gamma_factor * ygamma,
-            nr1,
-            all_tem_HG
-        )
-    else: # n2 -> n2 (reflection at port n2)
-        return run_bayer_helms(
-            qx1, qy1, qx2, qy2,
-            BETA_SCALE * xgamma, -BETA_SCALE * ygamma,
-            nr2,
-            all_tem_HG
-        )
+#@cython.cdivision(True)
+#cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(
+#    complex_t qx1, complex_t qy1,
+#    complex_t qx2, complex_t qy2,
+#    double xgamma, double ygamma,
+#    double nr1, double nr2,
+#    int knm_dir,
+#    int[:, ::1] all_tem_HG
+#):
+#    if nr1 == 0:
+#        raise ValueError("refractive index nr1 zero in make_knm_matrix.")
+#    if nr2 == 0:
+#        raise ValueError("refractive index nr2 zero in make_knm_matrix.")
+#    # scaling for misalignment angles
+#    cdef double BETA_SCALE = 2.0
+#    if knm_dir == 1: # n1 -> n1 (reflection at port n1)
+#        return run_bayer_helms(
+#            qx1, qy1, qx2, qy2,
+#            BETA_SCALE * xgamma, BETA_SCALE * ygamma,
+#            nr1,
+#            all_tem_HG
+#        )
+#    elif knm_dir == 2: # n1 -> n2 (transmission from port n1 -> n2)
+#        gamma_factor = -(1 - nr1/nr2)
+#        return run_bayer_helms(
+#            qx1, qy1, qx2, qy2,
+#            gamma_factor * xgamma, gamma_factor * ygamma,
+#            nr2,
+#            all_tem_HG
+#        )
+#    elif knm_dir == 3: # n2 -> n1 (transmission from port n2 -> n1)
+#        gamma_factor = (1 - nr2/nr1)
+#        return run_bayer_helms(
+#            qx1, qy1, qx2, qy2,
+#            -gamma_factor * xgamma, gamma_factor * ygamma,
+#            nr1,
+#            all_tem_HG
+#        )
+#    else: # n2 -> n2 (reflection at port n2)
+#        return run_bayer_helms(
+#            qx1, qy1, qx2, qy2,
+#            BETA_SCALE * xgamma, -BETA_SCALE * ygamma,
+#            nr2,
+#            all_tem_HG
+#        )
