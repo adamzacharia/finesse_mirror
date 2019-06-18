@@ -1124,7 +1124,7 @@ class Model(object):
         self._freeze()
 
         if self.fsig is not None:
-            self._signal  = Simulation(self, "signal", True)
+            self.__signal  = Simulation(self, "signal", True)
             return (self.__carrier, self.__signal)
         else:
             return (self.__carrier,)
