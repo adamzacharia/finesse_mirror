@@ -150,8 +150,10 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
 
 class ModelElement(object):
     """
-    The base class for any object which can be an element
-    of a :class:`.Model`.
+    The base class for any object which can be an element of a :class:`.Model`.
+    
+    When added to a model it will attempt to call the method `_on_add` so that
+    the element can do some initialisation if required.
     """
     _param_list = []
 
@@ -193,6 +195,10 @@ class ModelElement(object):
     def _model(self):
         """
         Internal reference to the model this element has been added to.
+        
+        Raises
+        ------
+        ComponentNotConnected when not connected
         """
         if self.__model is None:
             raise ComponentNotConnected(f"{self.name} is not connected to a model")

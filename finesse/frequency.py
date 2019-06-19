@@ -1,13 +1,13 @@
 import numbers
 import weakref
 
-from .freeze import canFreeze
+from .element import ModelElement, model_parameter, Rebuild
 
-
-@canFreeze
-class SourceFrequency():
-    """An object representation of a frequency input to the simulation, with a
-    given name and value.
+@model_parameter('f', None, Rebuild.PlaneWave)
+class SourceFrequency(ModelElement):
+    """
+    An object representation of a frequency source in a model, with a given name and value.
+    The frequency value of the source can be tuned or altered during a simulation run.
     """
     def __init__(self, name, f):
         """Constructs a new :class:`SourceFrequency` object with the
@@ -21,16 +21,14 @@ class SourceFrequency():
         f : float
             Value of the frequency in Hz.
         """
-        self._unfreeze()
-        self.__f = f
-        self.name = name
-        self._freeze()
+        super().__init__(name)
+        self.f = f
 
     def __repr__(self):
         return f"<SourceFrequency('{self.name}', {self.f})"
         
     def __repr__(self):
-        return f"<{self.__class__.__name__} (f={self.f:.g}) at { hex(id(self)) }>"
+        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
         
     def __str__(self):
         return f"SourceFrequency {self.name} @ {self.f}Hz"
@@ -76,17 +74,6 @@ class SourceFrequency():
 
     def __neg__(self):
         return self * -1
-
-    @property
-    def f(self):
-        """The value of this frequency in Hz."""
-        return self.__f
-
-    @f.setter
-    def f(self, value):
-        self._unfreeze()
-        self.__f = float(value)
-        self._freeze()
 
 
 class Frequency():
@@ -150,7 +137,7 @@ class Frequency():
         return order * f
 
     def __repr__(self):
-        return f"Frequency('{self.name}')"
+        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>" 
 
     def __str__(self):
         return f"<{self.name} @ {self.f}Hz (Frequency)>"

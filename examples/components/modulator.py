@@ -1,18 +1,12 @@
 import finesse
 from finesse.parse import KatParser
+from finesse.utilities.xaxis import noxaxis
 
 k = KatParser()
 k.parse(path="modulator.kat")
 
 ifo = k.build()
+out = noxaxis(ifo)
 
-carrier = ifo.build()
-
-#print(ifo.frequencies)
-
-with carrier:
-    # Solve the carrier fields
-    out = carrier.run()
-
-finesse.init_plotting()
-out.plot()
+#finesse.init_plotting()
+#out.plot()

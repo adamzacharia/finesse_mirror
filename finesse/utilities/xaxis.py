@@ -6,7 +6,14 @@ run_axes
 import numpy as np
 import finesse
 
-def run_axes(*args):
+def step(carrier, signal):
+    carrier.run()
+    
+    if signal is not None:
+        signal.run(carrier)
+    
+
+def run_axes(model, *args):
     """
     This function will run the model by scanning multiple parameters over individual axes.
     This is similar in functionality to the xaxis, x2axis, x3axis commands in Finesse v2
@@ -16,22 +23,24 @@ def run_axes(*args):
     The axis values will be stored in the returned output object in the variables out.x1,
     out.x2, ..., out.xN.
     
+    Parameters
+    ----------
+    model : :class:`finesse.model.Model`
+        Model to run
+    *args
+        pair of parameter and array to scan it over
+    
     Example
     -------
     
-        ifo = Model()
-
-        l1 = Laser('l1',  P=1)
-        pd = Photodiode('pd')
-
-        ifo.connect(l1, pd)
-
-        ifo.add( PowerDetector('P', pd.n1.i) )
-
-        out = ifo.run_axes(l1.P, np.linspace(0,1,3),
-                           l1.phase, np.linspace(90,180,5))
-        
-        print(out.P, out.x1, out.x2)
+    >>> ifo = Model()
+    >>> l1 = Laser('l1',  P=1)
+    >>> pd = Photodiode('pd')
+    >>> ifo.connect(l1, pd)
+    >>> ifo.add( PowerDetector('P', pd.n1.i) )
+    >>> out = ifo.run_axes(ifo, l1.P, np.linspace(0,1,3),
+    >>>                    l1.phase, np.linspace(90,180,5))
+    >>> print(out.P, out.x1, out.x2)
     
     """
     from finesse.simulation import Output
@@ -44,12 +53,16 @@ def run_axes(*args):
     
     finesse.LOGGER.info("Scaning parameters %s", list(params))
     
-    models = [p._model for p in np.atleast_1d(params)]
+    if len(args) > 0:
+        models = [p._model for p in np.atleast_1d(params)]
+
+        if models.count(models[0]) != len(models):
+            raise Exception("Parameters provided are associated with different models")
     
-    if models.count(models[0]) != len(models):
-        raise Exception("Parameters provided are associated with different models")
+        if models[0] is not model:
+            raise Exception("Parameters provided are associated with the provided model")
             
-    ifo = models[0]
+    ifo = model
     out_shape = tuple(np.size(_) for _ in axes)
 
     if ifo.is_built:
@@ -87,10 +100,7 @@ def run_axes(*args):
             for p, ax, i in zip(params, axes, idx):
                 p.value = ax[i]
                 
-            carrier.run()
-            
-            if signal is not None:
-                signal.run(carrier)
+            step(carrier, signal)
             
             out.update(idx)
     finally:
@@ -105,6 +115,8 @@ def run_axes(*args):
     
     return out
     
+def noxaxis(model):
+    return run_axes(model)
     
 def xaxis(param, start, stop, steps):
     """
@@ -126,7 +138,7 @@ def xaxis(param, start, stop, steps):
     -------
     output : :class:`finesse.simulation.Output`
     """
-    return run_axes(param, np.linspace(start, stop, steps))
+    return run_axes(param._model, param, np.linspace(start, stop, steps))
     
     
 def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
@@ -151,7 +163,8 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
     -------
     output : :class:`finesse.simulation.Output`
     """
-    return run_axes(param1, np.linspace(start1, stop1, steps1),
+    return run_axes(param1._model,
+                    param1, np.linspace(start1, stop1, steps1),
                     param2, np.linspace(start2, stop2, steps2))
     
     

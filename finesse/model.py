@@ -8,8 +8,7 @@ import enum
 import numbers
 import weakref
 from copy import copy, deepcopy
-from collections import Iterable
-from collections import OrderedDict
+from collections import Iterable, OrderedDict, defaultdict
 
 import numpy as np
 import networkx as nx
@@ -79,6 +78,7 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
+        self.__freq_map = None
         self.__frequency_generators = []
         self.__spaces = Freezable()
 
@@ -90,6 +90,7 @@ class Model(object):
         # frequency storage
         self.__source_frequencies = dict()
         self.__frequencies = []
+        self.__frequency_change_callbacks = []
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
@@ -313,7 +314,7 @@ class Model(object):
 
         :getter: Returns a list of the model frequencies (read-only).
         """
-        return self.__frequencies
+        return tuple(self.__frequencies)
 
     @property
     def source_frequencies(self):
@@ -323,7 +324,7 @@ class Model(object):
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
-        return self.__source_frequencies
+        return tuple(self.__source_frequencies.keys())
 
     @property
     def spaces(self):
@@ -332,7 +333,7 @@ class Model(object):
 
         :getter: Returns an ordered dictionary of the spaces in the model (read-only).
         """
-        return self.__spaces
+        return tuple(self.__spaces)
 
     @property
     def components(self):
@@ -519,6 +520,8 @@ class Model(object):
         except ComponentNotConnected:
             pass
 
+        obj._set_model(self)
+
         if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
             if isinstance(obj, Space):
                 for node in obj.nodes:
@@ -528,8 +531,6 @@ class Model(object):
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
                 self.__add_connection_to_graph(key, From, To, obj)
-
-            obj._set_model(self)
 
             # coupling type attributes must be set after adding edges
             # so that neighbour checking is allowed
@@ -557,7 +558,7 @@ class Model(object):
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
 
             self.__detectors[obj] = len(self.__detectors)
-            obj._set_model(self)
+            
             self._unfreeze()
 
             if hasattr(self, obj.name):
@@ -572,7 +573,7 @@ class Model(object):
                 raise Exception("Cavity with name {} already added to this model".format(obj.name))
 
             self.__cavities[obj] = len(self.__cavities)
-            obj._set_model(self)
+            
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
@@ -586,7 +587,7 @@ class Model(object):
             setattr(self, obj.name, obj)
             self._freeze()
 
-        elif isinstance(obj, ModelElement):
+        elif isinstance(obj, Connector):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
 
@@ -596,8 +597,6 @@ class Model(object):
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
                 self.__add_connection_to_graph(key, From, To, obj)
-
-            obj._set_model(self)
 
             # coupling type attributes must be set after adding edges
             # so that neighbour checking is allowed
@@ -611,8 +610,6 @@ class Model(object):
             if isinstance(obj, FrequencyGenerator):
                 self.__frequency_generators.append(obj)
 
-            if hasattr(obj, "_on_add"): obj._on_add(self)
-
             self._unfreeze()
 
             if hasattr(self, obj.name):
@@ -621,8 +618,22 @@ class Model(object):
 
             setattr(self, obj.name, obj)
             self._freeze()
+            
+        elif type(obj) is SourceFrequency:
+            self.__source_frequencies[freq] = set()
+            
+        elif isinstance(obj, ModelElement):
+            # Model elements come in a variety of forms, which are dealt with above
+            # if the object isn't any of these the bare minimum contract is that we
+            # tell it to associate itself with this model and call _on_add to let it
+            # do some initialisation if necessary
+            pass
         else:
             raise Exception("Could not add object {}".format(str(obj)))
+            
+
+        if hasattr(obj, "_on_add"): obj._on_add(self)
+        if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
     def put(self, component, parameter, variable, add=False):
         """Set a component parameter to a variable.
@@ -746,18 +757,24 @@ class Model(object):
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
-    def add_source_frequency(self, freq):
-        """Add a :class:`.SourceFrequency` to the model description.
+    # def add_source_frequency(self, freq):
+    #     """Add a :class:`.SourceFrequency` to the model description.
+    #
+    #     Parameters
+    #     ----------
+    #     freq: :class:`.SourceFrequency`
+    #         The frequency to add.
+    #     """
+    #     if freq in self.__source_frequencies:
+    #         LOGGER.warn(f"SourceFrequency {freq.name} already added to model")
+    #     else:
+    #         self.__source_frequencies[freq] = set()
 
-        Parameters
-        ----------
-        freq: :class:`.SourceFrequency`
-            The frequency to add.
-        """
-        if freq in self.__source_frequencies:
-            LOGGER.warn(f"SourceFrequency {freq.name} already added to model")
+    def get_frequency_object(self, frequency_value):
+        if frequency_value in self.__freq_map:
+            return self.__freq_map[frequency_value][0]
         else:
-            self.__source_frequencies[freq] = set()
+            return None
 
     def update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as
@@ -803,6 +820,14 @@ class Model(object):
                     idx = self.__frequencies.index(f)
                     comp._on_response(weakref.ref(self.__frequencies[idx]))
 
+        # create mapping from frequency value ot object
+        self.__freq_map = defaultdict(list)
+        for _ in self.frequencies:
+            self.__freq_map[_.f].append(_)
+            
+        # inform any object that cares the frequency vector has updated
+        for _ in self.__frequency_change_callbacks: _()
+        
     def chain(self, *args, start=None, port=None):
         """
         Utility function for connecting multiple connectable objects in
@@ -816,7 +841,7 @@ class Model(object):
         Make a quick 1m cavity and store the added components into
         variables::
 
-            l1, m1, m2 = ifo.chain(Laser('l1'),
+        >>> l1, m1, m2 = ifo.chain(Laser('l1'),
                                    Mirror('m1'),
                                    1,
                                    Mirror('m2'))
@@ -827,7 +852,7 @@ class Model(object):
         options you can specify. For optical connections we can set
         lengths and refractive index of the space::
 
-            ifo.chain(Laser('l1'),
+        >>> ifo.chain(Laser('l1'),
                       Mirror('AR'),
                       {'L':1e-2, 'nr':1.45},
                       Mirror('HR'))
@@ -835,7 +860,7 @@ class Model(object):
         A pre-constructed :class:`.Space`, :class:`.Wire` or
         :class:`.Joint` can also be used::
 
-            ifo.chain(Laser('l1'),
+        >>> ifo.chain(Laser('l1'),
                       Mirror('AR'),
                       Space('scav', L=1e-2, nr=1.45),
                       Mirror('HR'))
@@ -843,10 +868,10 @@ class Model(object):
         The starting point of the chain can be specfied for more
         complicated setups like a Michelson::
 
-            ifo = Model()
-            ifo.chain(Laser('lsr'), Beamsplitter('bs'))
+        >>> ifo = Model()
+        >>> ifo.chain(Laser('lsr'), Beamsplitter('bs'))
 
-            ifo.chain(
+        >>> ifo.chain(
                 1,
                 Mirror('itmy'),
                 1,
@@ -855,7 +880,7 @@ class Model(object):
                 port=2,
             )
 
-            ifo.chain(
+        >>> ifo.chain(
                 1,
                 Mirror('itmx'),
                 1,
@@ -1587,3 +1612,5 @@ class Model(object):
             from_node=from_node, to_node=to_node, via_node=via_node,
             q_in=q_in,
             datax=datax, datay=datay)
+
+    

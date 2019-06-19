@@ -3,7 +3,7 @@ s s1 0 n0 n1
 # laser P=1W f_offset=0Hz
 mod eo1 40k .05 5 pm n1 n3
 s s2 0 n3 n4
-mod eo2 40k .5 5 pm n4 n2
+mod eo2 1M .5 5 pm n4 n2
 # phase modulator f_mod=40kHz
 # midx=0.05 order=5
 ad bessel0 0 n2
