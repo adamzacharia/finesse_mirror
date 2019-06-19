@@ -296,12 +296,10 @@ class Mirror(Surface):
         nr1, nr2,
         direction
     ):
-        # TODO (sjr) where does this factor come from?
-        BETA_SCALE = 2.0
         # node n1.i -> n1.o (reflection port n1 -> n1)
         if direction == KnmMirrorNodeDirection.MR11:
-            xgamma = BETA_SCALE * self.xbeta
-            ygamma = BETA_SCALE * self.ybeta
+            xgamma = self.xbeta
+            ygamma = self.ybeta
             self.K11 = run_bayer_helms(
                 qx1.q, qy1.q, qx2.q, qy2.q,
                 xgamma, ygamma,
@@ -310,8 +308,8 @@ class Mirror(Surface):
             )
         # node n2.i -> n2.o (reflection port n2 -> n2)
         elif direction == KnmMirrorNodeDirection.MR22:
-            xgamma = BETA_SCALE * self.xbeta
-            ygamma = -BETA_SCALE * self.ybeta
+            xgamma = self.xbeta
+            ygamma = -1 * self.ybeta
             self.K22 = run_bayer_helms(
                 qx1.q, qy1.q, qx2.q, qy2.q,
                 xgamma, ygamma,
@@ -370,74 +368,47 @@ class Mirror(Surface):
         nr1 = 1.0 if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
         nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
 
+        # compute propagations of q -> q' for each coupling
+        # to be used as the input bases for computing knm
+        qx_n1i_prefl = apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2)
+        qy_n1i_prefl = apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)
+        qx_n2i_prefl = apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2)
+        qy_n2i_prefl = apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n2i, nr1, nr2)
+        qx_n1i_ptrns = apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2)
+        qy_n1i_ptrns = apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)
+        qx_n2i_ptrns = apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2)
+        qy_n2i_ptrns = apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)
+
         if nr1 == 0:
             raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
         if nr2 == 0:
             raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
 
-        # re-compute all knm matrices if either misalignment angle is non-zero
-        if (self.xbeta != 0 or self.ybeta != 0):
-            self._make_singular_knm_matrix(
-                sim, qx_n1i, qy_n1i, qx_n1o, qy_n1o,
-                nr1, nr2,
-                KnmMirrorNodeDirection.MR11
-            )
-            self._make_singular_knm_matrix(
-                sim, qx_n2i, qy_n2i, qx_n2o, qy_n2o,
-                nr1, nr2,
-                KnmMirrorNodeDirection.MR22
-            )
-            self._make_singular_knm_matrix(
-                sim, qx_n1i, qy_n1i, qx_n2o, qy_n2o,
-                nr1, nr2,
-                KnmMirrorNodeDirection.MR12
-            )
-            self._make_singular_knm_matrix(
-                sim, qx_n2i, qy_n2i, qx_n1o, qy_n1o,
-                nr1, nr2,
-                KnmMirrorNodeDirection.MR21
-            )
-        else:
-            # mismatch from n1 -> n1
-            if (qx_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2) or
-                qy_n1o != apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)):
-                self._make_singular_knm_matrix(
-                    sim, qx_n1i, qy_n1i, qx_n1o, qy_n1o,
-                    nr1, nr2,
-                    KnmMirrorNodeDirection.MR11
-                )
-            else:
-                self.K11 = np.eye(Nhoms, dtype=np.complex128)
+        # NOTE checks for zero xbeta, ybeta and zero mismatches done in knm.pyx
+        #      -> probably faster in the C code, even after a couple of function
+        #         calls, than doing the checks directly here
 
-            # mismatch from n2 -> n2
-            if (qx_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2) or
-                qy_n2o != apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
-                self._make_singular_knm_matrix(
-                    sim, qx_n2i, qy_n2i, qx_n2o, qy_n2o,
-                    nr1, nr2,
-                    KnmMirrorNodeDirection.MR22
-                )
-            else:
-                self.K22 = np.eye(Nhoms, dtype=np.complex128)
-
-            # mismatch from n1 -> n2
-            if (qx_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2) or
-                qy_n2o != apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)):
-                self._make_singular_knm_matrix(
-                    sim, qx_n1i, qy_n1i, qx_n2o, qy_n2o,
-                    nr1, nr2,
-                    KnmMirrorNodeDirection.MR12
-                )
-            else:
-                self.K12 = np.eye(Nhoms, dtype=np.complex128)
-
-            # mismatch from n2 -> n1
-            if (qx_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2) or
-                qy_n1o != apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)):
-                self._make_singular_knm_matrix(
-                    sim, qx_n2i, qy_n2i, qx_n1o, qy_n1o,
-                    nr1, nr2,
-                    KnmMirrorNodeDirection.MR21
-                )
-            else:
-                self.K21 = np.eye(Nhoms, dtype=np.complex128)
+        # K11
+        self._make_singular_knm_matrix(
+            sim, qx_n1i_prefl, qy_n1i_prefl, qx_n1o, qy_n1o,
+            nr1, nr2,
+            KnmMirrorNodeDirection.MR11
+        )
+        # K22
+        self._make_singular_knm_matrix(
+            sim, qx_n2i_prefl, qy_n2i_prefl, qx_n2o, qy_n2o,
+            nr1, nr2,
+            KnmMirrorNodeDirection.MR22
+        )
+        # K12
+        self._make_singular_knm_matrix(
+            sim, qx_n1i_ptrns, qy_n1i_ptrns, qx_n2o, qy_n2o,
+            nr1, nr2,
+            KnmMirrorNodeDirection.MR12
+        )
+        # K21
+        self._make_singular_knm_matrix(
+            sim, qx_n2i_ptrns, qy_n2i_ptrns, qx_n1o, qy_n1o,
+            nr1, nr2,
+            KnmMirrorNodeDirection.MR21
+        )
