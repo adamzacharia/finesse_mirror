@@ -5,6 +5,9 @@ run_axes
 """
 import numpy as np
 import finesse
+import logging
+
+LOGGER = logging.getLogger(__name__)
 
 def step(carrier, signal):
     carrier.run()
@@ -51,7 +54,7 @@ def run_axes(model, *args):
     params = args[::2]
     axes   = tuple(np.atleast_1d(_) for _  in args[1::2])
     
-    finesse.LOGGER.info("Scaning parameters %s", list(params))
+    LOGGER.info("Scaning parameters %s", list(params))
     
     if len(args) > 0:
         models = [p._model for p in np.atleast_1d(params)]
