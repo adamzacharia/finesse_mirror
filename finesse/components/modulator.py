@@ -53,6 +53,7 @@ class Modulator(Connector, FrequencyGenerator):
         else:
             f = SourceFrequency(self.name + "_modulation", f)
             f = Frequency.from_source(f)
+            
         self.__f = f
         self.midx = midx
         self.order = order
@@ -145,8 +146,9 @@ class Modulator(Connector, FrequencyGenerator):
             for f2 in self._frequencies():
                 df = f2.f - f1.f
                 order = df / self.f.f
-                if not order.is_integer():
-                    continue
+                
+                if not order.is_integer(): continue
+                    
                 order = round(order)
                 if abs(order) <= self.order:
                     self.__coupling_orders[f1, f2] = order
@@ -156,11 +158,14 @@ class Modulator(Connector, FrequencyGenerator):
         for f2 in self._frequencies():
             if (freq, f2) not in self.__coupling_orders:
                 continue
+                
             df = f2.f - freq.f
             order = df / self.f.f
-            if not order.is_integer():
-                continue
+            
+            if not order.is_integer(): continue
+                
             order = round(order)
+            
             if abs(order) <= self.order:
                 self.__coupling_orders[freq, f2] = order
                 self.__coupling_orders[f2, freq] = -order
@@ -171,14 +176,18 @@ class Modulator(Connector, FrequencyGenerator):
         n1n2 = "n1.i->n2.o"
         n2n1 = "n2.i->n1.o"
         orders = np.zeros(2 * self.order + 1)
+    
         for i in range(-self.order, self.order + 1):
             orders[i] = i
+            
         if self.mod_type == "am":
             factors = (self.midx / 4) * np.exp(1j * self.__phase * orders)
             factors[0] = 1 - self.midx / 2
+            
         if self.mod_type == "pm":
             factors = np.array(jn(orders, self.midx), dtype=np.complex128)
             factors *= np.exp(-1j * (self.__phase - np.pi / 2) * orders)
+            
         factors = np.multiply.outer(factors, self.__I)
         for (f1, f2), order in self.__coupling_orders.items():
             sim[(self, n1n2, f1, f2)][:] = factors[order][:]

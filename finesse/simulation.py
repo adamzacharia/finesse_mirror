@@ -65,6 +65,8 @@ class Output:
         self.__num = -1
         self.__model = model
         self.__units  = []
+        self.__axes = None
+        
         dtypes = []
         
         for det in model.detectors:

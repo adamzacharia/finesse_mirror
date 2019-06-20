@@ -298,8 +298,8 @@ class Mirror(Surface):
     ):
         # node n1.i -> n1.o (reflection port n1 -> n1)
         if direction == KnmMirrorNodeDirection.MR11:
-            xgamma = self.xbeta
-            ygamma = self.ybeta
+            xgamma = 2*self.xbeta
+            ygamma = 2*self.ybeta
             self.K11 = run_bayer_helms(
                 qx1.q, qy1.q, qx2.q, qy2.q,
                 xgamma, ygamma,
@@ -308,8 +308,8 @@ class Mirror(Surface):
             )
         # node n2.i -> n2.o (reflection port n2 -> n2)
         elif direction == KnmMirrorNodeDirection.MR22:
-            xgamma = self.xbeta
-            ygamma = -1 * self.ybeta
+            xgamma =  2*self.xbeta
+            ygamma = -2*self.ybeta
             self.K22 = run_bayer_helms(
                 qx1.q, qy1.q, qx2.q, qy2.q,
                 xgamma, ygamma,

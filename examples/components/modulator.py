@@ -9,4 +9,4 @@ ifo = k.build()
 out = noxaxis(ifo)
 
 #finesse.init_plotting()
-#out.plot()
+#out.plot() 
