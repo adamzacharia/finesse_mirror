@@ -1,3 +1,5 @@
+#cython: cdivision=True
+
 import cython
 import numpy as np
 cimport numpy as np
@@ -11,7 +13,6 @@ from finesse.cmath.cmath cimport Gaussian # namespace of Gaussian beam routines
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
-@cython.cdivision(True)
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -67,7 +68,6 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-@cython.cdivision(True)
 cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -121,7 +121,6 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-@cython.cdivision(True)
 cdef complex_t k_mm(
     int m1, int m2,
     complex_t q1, complex_t q2,

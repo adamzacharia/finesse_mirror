@@ -1,3 +1,5 @@
+#cython: cdivision=True
+
 cimport numpy as np
 
 cdef extern from "complex.h":

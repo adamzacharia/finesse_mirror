@@ -1,8 +1,9 @@
 """Setup file"""
 
 from Cython.Build import build_ext, cythonize
+from Cython.Distutils import Extension
 import pkg_resources
-from setuptools import setup, Extension, find_packages
+from setuptools import setup, find_packages
 import os
 import sys
 
@@ -83,9 +84,16 @@ def ext_modules():
         cmath_ext,
         knm_ext
     ]
-    for e in exts:  # Needed for Sphinx documentation to work for cython
-        e.cython_directives = {'embedsignature': True}
-
+    for e in exts:
+        e.cython_directives = {
+            # Needed for Sphinx documentation to work for cython
+            "embedsignature" : True,
+            # All division operations should be C based - no division-by-zero checking
+            # -> see: https://github.com/cython/cython/wiki/enhancements-division for more details
+            # TODO: (sjr) this isn't getting applied for some reason, using "#cython: cdivision=True"
+            #             at the top of .pyx files instead for now
+            "cdivision" : True
+        }
     # produce html files showing level of python interaction in each cython file
     return cythonize(exts, annotate=True, language_level=3)
 
