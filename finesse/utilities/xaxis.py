@@ -49,7 +49,7 @@ def run_axes(model, *args):
         raise Exception("Arguments must be pairs of parameter followed by an array of values to scan over")
         
     params = args[::2]
-    axes   = (np.atleast_1d(_) for _  in args[1::2])
+    axes   = tuple(np.atleast_1d(_) for _  in args[1::2])
     
     finesse.LOGGER.info("Scaning parameters %s", list(params))
     
@@ -61,10 +61,18 @@ def run_axes(model, *args):
     
         if models[0] is not model:
             raise Exception("Parameters provided are associated with the provided model")
-            
+          
+        if model.is_built: 
+            for p in params:
+                if not p.is_tunable:
+                    raise ParameterLocked(f"{repr(p)} must set as tunable before buulding the simulation")
+        else:
+            for p in params:
+                p.is_tunable = True
+                
     ifo = model
     out_shape = tuple(np.size(_) for _ in axes)
-
+    
     if ifo.is_built:
         allocated = True
         carrier = ifo.carrier_simulation
@@ -96,6 +104,7 @@ def run_axes(model, *args):
         
         # Now we loop over the actual simulation and run each point
         shapes = tuple(np.size(_) for _ in axes)
+        
         for idx in np.ndindex(shapes):
             for p, ax, i in zip(params, axes, idx):
                 p.value = ax[i]
@@ -112,6 +121,9 @@ def run_axes(model, *args):
                 signal.__exit__(None, None, None)
                 
             ifo.unbuild()   
+        
+            for p in params:
+                p.is_tunable = False
     
     return out
     

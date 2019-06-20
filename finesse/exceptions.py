@@ -3,6 +3,7 @@ Finesse functions and class methods.
 """
 
 class ComponentNotConnected(Exception): pass
+class ParameterLocked(Exception): pass
 
 class NodeException(Exception):
     """

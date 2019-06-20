@@ -73,7 +73,10 @@ class Model(object):
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
-
+        
+        # list of all model elements
+        self.__elements = []
+        
         # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
@@ -519,6 +522,8 @@ class Model(object):
                 raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
         except ComponentNotConnected:
             pass
+            
+        assert(isinstance(obj, ModelElement))
 
         obj._set_model(self)
 
@@ -635,6 +640,8 @@ class Model(object):
         if hasattr(obj, "_on_add"): obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
+        self.__elements.append(obj)
+        
     def put(self, component, parameter, variable, add=False):
         """Set a component parameter to a variable.
 
@@ -1085,6 +1092,20 @@ class Model(object):
     def _register_simulation(self, sim):
         self.__simulations.append(weakref.ref(sim))
 
+    def __toggle_param_locks(self, state):
+        """
+        Togglin
+        """
+        LOGGER.info(f"Toggle parameter lock to {state}")
+        for el in self.__elements:
+            for p in el._ModelElement__params:
+                # if this is marked as tunable then don't lock it
+                if p.is_tunable and state == True:
+                    p._locked = False
+                    LOGGER.info(f"{repr(p)} is not being locked")
+                else:
+                    p._locked = state
+                
     def unbuild(self):
         """
         If a model has been built then this function undoes the process so
@@ -1104,6 +1125,7 @@ class Model(object):
         del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
+        self.__toggle_param_locks(False)
 
 
     def build(self):
@@ -1142,7 +1164,8 @@ class Model(object):
 
         # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
         self.update_frequencies()
-
+        self.__toggle_param_locks(True)
+        
         self._unfreeze()
         self.__carrier = Simulation(self, "carrier")
         self.__signal = None

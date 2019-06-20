@@ -5,6 +5,8 @@ from finesse.components import Laser, Photodiode
 from finesse.detectors import PowerDetector
 from finesse.utilities.xaxis import xaxis, x2axis
 
+finesse.LOGGER.setLevel("INFO")
+
 ifo = Model()
 
 l1 = Laser('l1', P=1)

@@ -7,7 +7,8 @@ with a :class:`.Model` instance.
 import weakref
 import numpy as np
 
-from .exceptions import ComponentNotConnected
+from collections import defaultdict
+from .exceptions import ComponentNotConnected, ParameterLocked
 from .utilities import check_name
 from enum import Flag, auto
 
@@ -25,11 +26,21 @@ class Parameter(object):
         self.__component = weakref.ref(component)
         self._locked = False
         self.__rebuild_flag = flag
+        self.__is_tunable = False
 
+    @property
+    def is_tunable(self): return self.__is_tunable
+    @is_tunable.setter
+    def is_tunable(self, value):
+        if self.locked: raise ParameterLocked()
+        self.__is_tunable = value
+            
     @property
     def value(self): return self.__value
     @value.setter
-    def value(self, value): self.__value = value
+    def value(self, value):
+        if self.locked: raise ParameterLocked()
+        self.__value = value
 
     @property
     def name(self): return self.__name
@@ -38,7 +49,8 @@ class Parameter(object):
     def component(self): return self.__component()
 
     @property
-    def locked(self): return self._locked
+    def locked(self):
+        return self._locked
 
     @property
     def _model(self):
@@ -56,12 +68,11 @@ class Parameter(object):
         :class:`.exceptions.ComponentNotConnected`
         """
         if self.__component() is None:
-            raise Exception("Lost weak reference")
+            raise ComponentNotConnected("Lost weak reference")
         else:
             return self.__component()._model
 
-    def _set(self, value):
-        self.__value = value
+    def _set(self, value): self.value = value
 
     def __repr__(self):
         if self.__component() is None:
@@ -114,7 +125,7 @@ class parameter(object):
 
     def __set__(self, obj, value):
         if self.flocked(obj):
-            raise AttributeError("Parameter is locked")
+            raise ParameterLocked()
         else:
             self.fset(obj, value)
 
@@ -136,12 +147,12 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
         setter = lambda x,v: getattr(x, f'__param_{name}')._set(vld(x,v))
 
     def func(cls):
-        cls._param_list.append((name, default_value, rebuild_flag))
         p = parameter(lambda x: getattr(x, f'__param_{name}'),
                       lambda x, v: setter(x,v),
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
-
+        cls._param_dict[cls].append((name, default_value, rebuild_flag))
+        
         setattr(cls, name, p)
         return cls
 
@@ -155,16 +166,19 @@ class ModelElement(object):
     When added to a model it will attempt to call the method `_on_add` so that
     the element can do some initialisation if required.
     """
-    _param_list = []
+    _param_dict = defaultdict(list)
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
-
+        instance.__params = []
+        
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, flag in instance._param_list:
-            setattr(instance, f"__param_{name}", Parameter(name, val, flag, instance))
+        for name, val, flag in instance._param_dict[cls]:
+            p = Parameter(name, val, flag, instance)
+            setattr(instance, f"__param_{name}", p)
+            instance.__params.append(p)
 
         return instance
 
