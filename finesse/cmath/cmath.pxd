@@ -27,8 +27,6 @@ ctypedef np.complex128_t complex_t
 #    float
 #    double
 
-### Constants
-
 cdef class ComplexMath:
     @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2)
