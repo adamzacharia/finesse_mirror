@@ -458,6 +458,35 @@ class Model(object):
     def yaxis(self, value):
         self.__yaxis = value
 
+    def tag_node(self, node, tag):
+        """Tag a node with a unique name.
+
+        Access to this node can then be performed with:
+
+            node = model.<tag_name>
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            An instance of a node already present in the model.
+
+        tag : str
+            Unique tag name of the node.
+        """
+        self.__node_exists_check(node)
+
+        if hasattr(self, tag):
+            raise Exception(f"Tagged name: {tag} already exists in the model.")
+
+        node._set_tag(tag)
+
+        self._unfreeze()
+        setattr(self, tag, node)
+        self._freeze()
+
+        # TODO (sjr) set an attribute of the component that the node belongs to
+        #            as well (i.e. setattr(node.component, tag, node))?
+
     def remove(self, obj):
         """Removes an object from the model.
 

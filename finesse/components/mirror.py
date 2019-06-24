@@ -2,10 +2,14 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-import numpy as np
-from .general import InteractionType, NodeDirection, NodeType, Surface
-from ..knm import run_bayer_helms
 import enum
+
+import numpy as np
+
+from ..element import model_parameter, Rebuild
+from ..knm import run_bayer_helms
+
+from .general import InteractionType, NodeDirection, NodeType, Surface
 
 class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1
@@ -13,6 +17,16 @@ class KnmMirrorNodeDirection(enum.IntEnum):
     MR21 = 3
     MR22 = 4
 
+# TODO (sjr) these have to be repeated currently as the descriptors
+#            are not inherited from Surface
+@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
+@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
+@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
+@model_parameter('Rcx', np.inf, Rebuild.HOM)
+@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM)
+@model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated

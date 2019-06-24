@@ -215,6 +215,7 @@ class Node(object):
         self.__direction = direction
         self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
         self.__port_name = "{}.{}".format(port.name, name)
+        self.__tag_name = None
 
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
@@ -279,6 +280,17 @@ class Node(object):
         :getter: Returns the name of the node (read-only).
         """
         return self.__name
+
+    @property
+    def tag(self):
+        """Tagged name of the node object.
+
+        :getter: Returns the tagged (user-defined) name of the node (read-only).
+        """
+        return self.__tag_name
+
+    def _set_tag(self, tag):
+        self.__tag_name = tag
 
     @property
     def _model(self): return self.__component()._model

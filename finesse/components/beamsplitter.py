@@ -3,9 +3,22 @@ Optical components representing physical beamsplitters.
 """
 
 import numpy as np
+
 from finesse.exceptions import TotalReflectionError
+from finesse.element import model_parameter, Rebuild
+
 from .general import CouplingType, InteractionType, NodeDirection, NodeType, Surface
 
+# TODO (sjr) these have to be repeated currently as the descriptors
+#            are not inherited from Surface
+@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
+@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
+@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
+@model_parameter('Rcx', np.inf, Rebuild.HOM)
+@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM)
+@model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Beamsplitter(Surface):
     """
     A class representing a beamsplitter optical component with
