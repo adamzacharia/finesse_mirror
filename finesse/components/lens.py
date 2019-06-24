@@ -27,18 +27,18 @@ class Lens(Connector):
 
         self.f = f
 
-        self._add_port("n1", NodeType.OPTICAL)
-        self.n1._add_node('i', NodeDirection.INPUT)
-        self.n1._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p1", NodeType.OPTICAL)
+        self.p1._add_node('i', NodeDirection.INPUT)
+        self.p1._add_node('o', NodeDirection.OUTPUT)
 
-        self._add_port("n2", NodeType.OPTICAL)
-        self.n2._add_node('i', NodeDirection.INPUT)
-        self.n2._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p2", NodeType.OPTICAL)
+        self.p2._add_node('i', NodeDirection.INPUT)
+        self.p2._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o,
+        self._register_node_coupling(self.p1.i, self.p2.o,
                                      interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o,
+        self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
     @property
@@ -102,5 +102,5 @@ class Lens(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
-            sim[(self, "n1.i->n2.o", freq, freq)][:] = self.__I
-            sim[(self, "n2.i->n1.o", freq, freq)][:] = self.__I
+            sim[(self, "p1.i->p2.o", freq, freq)][:] = self.__I
+            sim[(self, "p2.i->p1.o", freq, freq)][:] = self.__I

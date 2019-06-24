@@ -66,8 +66,8 @@ class Space(Connector):
         self.nr = nr
         self.L = L
 
-        self._add_port('n1', NodeType.OPTICAL)
-        self._add_port('n2', NodeType.OPTICAL)
+        self._add_port('p1', NodeType.OPTICAL)
+        self._add_port('p2', NodeType.OPTICAL)
 
         # Modulation input
         self._add_port('phase_sig', NodeType.ELECTRICAL)
@@ -91,29 +91,29 @@ class Space(Connector):
         """
         # From the Space's perspective the input and output
         # nodes are swapped around for its ports
-        self.n1._add_node('i', None, portA.o)
-        self.n1._add_node('o', None, portA.i)
-        self.n2._add_node('i', None, portB.o)
-        self.n2._add_node('o', None, portB.i)
+        self.p1._add_node('i', None, portA.o)
+        self.p1._add_node('o', None, portA.i)
+        self.p2._add_node('i', None, portB.o)
+        self.p2._add_node('o', None, portB.i)
 
         self._register_node_coupling(
-            self.n1.i,
-            self.n2.o,
+            self.p1.i,
+            self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f'{self.name}.n1.i->{self.name}.n2.o')
+            forced_name=f'{self.name}.p1.i->{self.name}.p2.o')
         self._register_node_coupling(
-            self.n2.i,
-            self.n1.o,
+            self.p2.i,
+            self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f'{self.name}.n2.i->{self.name}.n1.o')
+            forced_name=f'{self.name}.p2.i->{self.name}.p1.o')
 
         base_conn_str = f'{self.name}.{self.phase_sig.name}.i->{self.name}'
         self._register_node_coupling(self.phase_sig.i,
-                                     self.n1.o,
-                                     forced_name=f'{base_conn_str}.n1.o')
+                                     self.p1.o,
+                                     forced_name=f'{base_conn_str}.p1.o')
         self._register_node_coupling(self.phase_sig.i,
-                                     self.n2.o,
-                                     forced_name=f'{base_conn_str}.n2.o')
+                                     self.p2.o,
+                                     forced_name=f'{base_conn_str}.p2.o')
 
     @property
     def L(self):
@@ -149,10 +149,10 @@ class Space(Connector):
         # need to recompute ABCD matrices now
         if self.has_model:
             self._model._retrace_required = True
-            if isinstance(self.n1.component, Surface):
-                self.n1.component._recompute_abcd = True
-            if isinstance(self.n2.component, Surface):
-                self.n2.component._recompute_abcd = True
+            if isinstance(self.p1.component, Surface):
+                self.p1.component._recompute_abcd = True
+            if isinstance(self.p2.component, Surface):
+                self.p2.component._recompute_abcd = True
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of this space
@@ -212,8 +212,8 @@ class Space(Connector):
         for freq in sim.frequencies:
             a = self.__I * np.exp(
                 -2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
-            sim[(self, 'n1.i->n2.o', freq, freq)][:] = a
-            sim[(self, 'n2.i->n1.o', freq, freq)][:] = a
+            sim[(self, 'p1.i->p2.o', freq, freq)][:] = a
+            sim[(self, 'p2.i->p1.o', freq, freq)][:] = a
 
         if sim.is_audio:
             if self.phase_sig.enabled:
@@ -223,8 +223,8 @@ class Space(Connector):
         f0 = sim.model._CLIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
-        c_n1_i = carrier.out[carrier.field(self.n1.i)]
-        c_n2_i = carrier.out[carrier.field(self.n2.i)]
+        c_p1_i = carrier.out[carrier.field(self.p1.i)]
+        c_p2_i = carrier.out[carrier.field(self.p2.i)]
 
         for freq in sim.frequencies:
             ks = kc * (1 + freq.order * sim.model.fsig.f / f0)
@@ -232,15 +232,15 @@ class Space(Connector):
             if freq.order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of
                 # the lower sideband everywhere.
-                c_n1_i = c_n1_i.conj()
-                c_n2_i = c_n2_i.conj()
+                c_p1_i = c_p1_i.conj()
+                c_p2_i = c_p2_i.conj()
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
 
-            np.multiply(c_n1_i * factor,
+            np.multiply(c_p1_i * factor,
                         self.__I,
-                        out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
-            np.multiply(c_n2_i * factor,
+                        out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
+            np.multiply(c_p2_i * factor,
                         self.__I,
-                        out=sim[(self, "phase_sig.i->n2.o", None, freq)][:])
+                        out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])

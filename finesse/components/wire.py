@@ -53,8 +53,8 @@ class Wire(Connector):
 
         super().__init__(name)
 
-        self._add_port('n1', NodeType.ELECTRICAL)
-        self._add_port('n2', NodeType.ELECTRICAL)
+        self._add_port('p1', NodeType.ELECTRICAL)
+        self._add_port('p2', NodeType.ELECTRICAL)
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
@@ -73,24 +73,24 @@ class Wire(Connector):
         """
         # From the Wire's perspective the input and output
         # nodes are swapped around for its ports
-        self.n1._add_node('i', None, portA.o)
-        self.n1._add_node('o', None, portA.i)
-        self.n2._add_node('i', None, portB.o)
-        self.n2._add_node('o', None, portB.i)
+        self.p1._add_node('i', None, portA.o)
+        self.p1._add_node('o', None, portA.i)
+        self.p2._add_node('i', None, portB.o)
+        self.p2._add_node('o', None, portB.i)
 
         self._register_node_coupling(
-            self.n1.i,
-            self.n2.o,
-            forced_name=f'{self.name}.n1.i->{self.name}.n2.o')
+            self.p1.i,
+            self.p2.o,
+            forced_name=f'{self.name}.p1.i->{self.name}.p2.o')
         self._register_node_coupling(
-            self.n2.i,
-            self.n1.o,
-            forced_name=f'{self.name}.n2.i->{self.name}.n1.o')
+            self.p2.i,
+            self.p1.o,
+            forced_name=f'{self.name}.p2.i->{self.name}.p1.o')
 
     def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:
             return
 
         I = np.eye(sim.homs.shape[0], dtype=np.complex128)
-        sim[(self, "n1.i->n2.o", None, None)][:] = I
-        sim[(self, "n2.i->n1.o", None, None)][:] = I
+        sim[(self, "p1.i->p2.o", None, None)][:] = I
+        sim[(self, "p2.i->p1.o", None, None)][:] = I

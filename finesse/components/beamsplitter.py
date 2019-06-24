@@ -51,39 +51,39 @@ class Beamsplitter(Surface):
         self.alpha = alpha
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
-        self._add_port("n1", NodeType.OPTICAL)
-        self.n1._add_node('i', NodeDirection.INPUT)
-        self.n1._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p1", NodeType.OPTICAL)
+        self.p1._add_node('i', NodeDirection.INPUT)
+        self.p1._add_node('o', NodeDirection.OUTPUT)
 
-        self._add_port("n2", NodeType.OPTICAL)
-        self.n2._add_node('i', NodeDirection.INPUT)
-        self.n2._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p2", NodeType.OPTICAL)
+        self.p2._add_node('i', NodeDirection.INPUT)
+        self.p2._add_node('o', NodeDirection.OUTPUT)
 
-        self._add_port("n3", NodeType.OPTICAL)
-        self.n3._add_node('i', NodeDirection.INPUT)
-        self.n3._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p3", NodeType.OPTICAL)
+        self.p3._add_node('i', NodeDirection.INPUT)
+        self.p3._add_node('o', NodeDirection.OUTPUT)
 
-        self._add_port("n4", NodeType.OPTICAL)
-        self.n4._add_node('i', NodeDirection.INPUT)
-        self.n4._add_node('o', NodeDirection.OUTPUT)
+        self._add_port("p4", NodeType.OPTICAL)
+        self.p4._add_node('i', NodeDirection.INPUT)
+        self.p4._add_node('o', NodeDirection.OUTPUT)
 
         # optic to optic couplings => reflections
-        self._register_node_coupling(self.n1.i, self.n2.o,
+        self._register_node_coupling(self.p1.i, self.p2.o,
                                      interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n2.i, self.n1.o,
+        self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n3.i, self.n4.o,
+        self._register_node_coupling(self.p3.i, self.p4.o,
                                      interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n4.i, self.n3.o,
+        self._register_node_coupling(self.p4.i, self.p3.o,
                                      interaction_type=InteractionType.REFLECTION)
         # optic to optic couplings => transmissions
-        self._register_node_coupling(self.n1.i, self.n3.o,
+        self._register_node_coupling(self.p1.i, self.p3.o,
                                      interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n4.o,
+        self._register_node_coupling(self.p2.i, self.p4.o,
                                      interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n3.i, self.n1.o,
+        self._register_node_coupling(self.p3.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n4.i, self.n2.o,
+        self._register_node_coupling(self.p4.i, self.p2.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
         # mirror motion couplings
@@ -91,19 +91,19 @@ class Beamsplitter(Surface):
         self.mech._add_node('z')
 
         # optic to motion couplings
-        self._register_node_coupling(self.n1.i, self.mech.z)
-        self._register_node_coupling(self.n2.i, self.mech.z)
-        self._register_node_coupling(self.n3.i, self.mech.z)
-        self._register_node_coupling(self.n4.i, self.mech.z)
-        self._register_node_coupling(self.n1.o, self.mech.z)
-        self._register_node_coupling(self.n2.o, self.mech.z)
-        self._register_node_coupling(self.n3.o, self.mech.z)
-        self._register_node_coupling(self.n4.o, self.mech.z)
+        self._register_node_coupling(self.p1.i, self.mech.z)
+        self._register_node_coupling(self.p2.i, self.mech.z)
+        self._register_node_coupling(self.p3.i, self.mech.z)
+        self._register_node_coupling(self.p4.i, self.mech.z)
+        self._register_node_coupling(self.p1.o, self.mech.z)
+        self._register_node_coupling(self.p2.o, self.mech.z)
+        self._register_node_coupling(self.p3.o, self.mech.z)
+        self._register_node_coupling(self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
-        self._register_node_coupling(self.mech.z, self.n1.o)
-        self._register_node_coupling(self.mech.z, self.n2.o)
-        self._register_node_coupling(self.mech.z, self.n3.o)
-        self._register_node_coupling(self.mech.z, self.n4.o)
+        self._register_node_coupling(self.mech.z, self.p1.o)
+        self._register_node_coupling(self.mech.z, self.p2.o)
+        self._register_node_coupling(self.mech.z, self.p3.o)
+        self._register_node_coupling(self.mech.z, self.p4.o)
 
     @property
     def alpha(self):
@@ -230,8 +230,8 @@ class Beamsplitter(Surface):
 
         self._ABCD_prechecks(from_node, to_node)
 
-        fn_space = from_node.attached_space
-        tn_space = to_node.attached_space
+        fn_space = from_node.space
+        tn_space = to_node.space
 
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
@@ -240,7 +240,7 @@ class Beamsplitter(Surface):
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
-        if from_node.port is self.n3 or from_node.port is self.n4:
+        if from_node.port is self.p3 or from_node.port is self.p4:
             sin_alpha2 = (nr2/nr1)*np.sin(alpha1)
         else:
             sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
@@ -253,7 +253,7 @@ class Beamsplitter(Surface):
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
-            if (from_node.port is self.n3 or from_node.port is self.n4) and Rc > 0.0:
+            if (from_node.port is self.p3 or from_node.port is self.p4) and Rc > 0.0:
                 Rc *= -1
                 alpha = -alpha2
             else: alpha = alpha1
@@ -282,7 +282,7 @@ class Beamsplitter(Surface):
             _A = cos_alpha2/cos_alpha1
             _D = cos_alpha1/cos_alpha2
             # propagation direction reversed
-            if from_node.port is self.n3 or from_node.port is self.n4:
+            if from_node.port is self.p3 or from_node.port is self.p4:
                 _A = _D
                 _D = _A
 
@@ -337,54 +337,54 @@ class Beamsplitter(Surface):
             np.multiply(
                 self._r * self.__tuning,
                 self.K12,
-                out=sim[(self, "n1.i->n2.o", freq, freq)][:]
+                out=sim[(self, "p1.i->p2.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__tuning,
                 self.K21,
-                out=sim[(self, "n2.i->n1.o", freq, freq)][:]
+                out=sim[(self, "p2.i->p1.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K34,
-                out=sim[(self, "n3.i->n4.o", freq, freq)][:]
+                out=sim[(self, "p3.i->p4.o", freq, freq)][:]
             )
             np.multiply(
                 self._r * self.__ctuning,
                 self.K43,
-                out=sim[(self, "n4.i->n3.o", freq, freq)][:]
+                out=sim[(self, "p4.i->p3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K13,
-                out=sim[(self, "n1.i->n3.o", freq, freq)][:]
+                out=sim[(self, "p1.i->p3.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K24,
-                out=sim[(self, "n2.i->n4.o", freq, freq)][:]
+                out=sim[(self, "p2.i->p4.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K31,
-                out=sim[(self, "n3.i->n1.o", freq, freq)][:]
+                out=sim[(self, "p3.i->p1.o", freq, freq)][:]
             )
             np.multiply(
                 self._it,
                 self.K42,
-                out=sim[(self, "n4.i->n2.o", freq, freq)][:]
+                out=sim[(self, "p4.i->p2.o", freq, freq)][:]
             )
 
             # Need to conjugate lower sideband in audio calculations
             if sim.is_audio and freq.order == -1:
-                sim[(self, "n1.i->n2.o", freq, freq)][:].imag *= -1
-                sim[(self, "n2.i->n1.o", freq, freq)][:].imag *= -1
-                sim[(self, "n3.i->n4.o", freq, freq)][:].imag *= -1
-                sim[(self, "n4.i->n3.o", freq, freq)][:].imag *= -1
-                sim[(self, "n1.i->n3.o", freq, freq)][:].imag *= -1
-                sim[(self, "n2.i->n4.o", freq, freq)][:].imag *= -1
-                sim[(self, "n3.i->n1.o", freq, freq)][:].imag *= -1
-                sim[(self, "n4.i->n2.o", freq, freq)][:].imag *= -1
+                sim[(self, "p1.i->p2.o", freq, freq)][:].imag *= -1
+                sim[(self, "p2.i->p1.o", freq, freq)][:].imag *= -1
+                sim[(self, "p3.i->p4.o", freq, freq)][:].imag *= -1
+                sim[(self, "p4.i->p3.o", freq, freq)][:].imag *= -1
+                sim[(self, "p1.i->p3.o", freq, freq)][:].imag *= -1
+                sim[(self, "p2.i->p4.o", freq, freq)][:].imag *= -1
+                sim[(self, "p3.i->p1.o", freq, freq)][:].imag *= -1
+                sim[(self, "p4.i->p2.o", freq, freq)][:].imag *= -1
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
@@ -394,11 +394,11 @@ class Beamsplitter(Surface):
                     L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
                     L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]
                     L4 = self.R * self.K34_loss[k] + self.T * self.K24_loss[k]
-                    sim.Mq[sim.field(self.n1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.n2.o, freq.index, k)] = (L2 + self.L) / 2
-                    sim.Mq[sim.field(self.n3.o, freq.index, k)] = (L3 + self.L) / 2
-                    sim.Mq[sim.field(self.n4.o, freq.index, k)] = (L4 + self.L) / 2
+                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
+                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
+                    sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
+                    sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
         else:
             for freq in sim.frequencies:
-                sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2

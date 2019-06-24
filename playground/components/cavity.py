@@ -20,16 +20,16 @@ def make_PRY_model():
     model = Model()
     model.add([PRM, PR2, PR3, BS, BSAR1, BSAR2, ITMY_lens, ITMYAR, ITMY])
     # connect
-    model.connect(model.PRM.n2, model.PR2.n1, name="lp1", L=16.6107)
-    model.connect(model.PR2.n2, model.PR3.n1, name="lp2", L=16.1647)
-    model.connect(model.PR3.n2, model.BS.n1, name="lp3", L=19.5381)
-    model.connect(model.BS.n3, model.BSAR1.n1, name="BSsub1", L=0.0687, nr=nsilica)
-    model.connect(model.BS.n4, model.BSAR2.n1, name="BSsub2", L=0.0687, nr=nsilica)
-    model.connect(model.BS.n2, model.ITMY_lens.n1, name="ly1", L=5.0126)
-    model.connect(model.ITMY_lens.n2, model.ITMYAR.n1, name="sITMY_th2")
-    model.connect(model.ITMYAR.n2, model.ITMY.n1, name="ITMYsub", L=0.2, nr=nsilica)
+    model.connect(model.PRM.p2, model.PR2.p1, name="lp1", L=16.6107)
+    model.connect(model.PR2.p2, model.PR3.p1, name="lp2", L=16.1647)
+    model.connect(model.PR3.p2, model.BS.p1, name="lp3", L=19.5381)
+    model.connect(model.BS.p3, model.BSAR1.p1, name="BSsub1", L=0.0687, nr=nsilica)
+    model.connect(model.BS.p4, model.BSAR2.p1, name="BSsub2", L=0.0687, nr=nsilica)
+    model.connect(model.BS.p2, model.ITMY_lens.p1, name="ly1", L=5.0126)
+    model.connect(model.ITMY_lens.p2, model.ITMYAR.p1, name="sITMY_th2")
+    model.connect(model.ITMYAR.p2, model.ITMY.p1, name="ITMYsub", L=0.2, nr=nsilica)
     # make cavity
-    model.add(Cavity("cavPRY", model.PRM.n2.o, model.PRM.n2.i, model.ITMY.n1.i))
+    model.add(Cavity("cavPRY", model.PRM.p2.o, model.PRM.p2.i, model.ITMY.p1.i))
     return model
 
 def make_model(itmRc, etmRc, L):
@@ -38,12 +38,12 @@ def make_model(itmRc, etmRc, L):
     ITM = Mirror("ITM", T=0.014, L=37.5e-6, Rc=itmRc)
     ETM = Mirror("ETM", T=5e-6, L=37.5e-6, Rc=etmRc)
     model.add([L0, ITM, ETM])
-    model.connect(L0.n1, ITM.n1)
-    model.connect(ITM.n2, ETM.n1, L=L)
+    model.connect(L0.p1, ITM.p1)
+    model.connect(ITM.p2, ETM.p1, L=L)
     return model
 
 def add_cavity(model):
-    model.add(Cavity("cav", model.ITM.n2.o, model.ITM.n2.i))
+    model.add(Cavity("cav", model.ITM.p2.o, model.ITM.p2.i))
 
 def analytic_rt_abcd(itmRc, etmRc, L):
     Ms = np.matrix([[1.0, L], [0.0, 1.0]])

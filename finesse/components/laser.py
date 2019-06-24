@@ -41,9 +41,9 @@ class Laser(Connector, FrequencyGenerator):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
-        self._add_port('n1', NodeType.OPTICAL)
-        self.n1._add_node("i", NodeDirection.INPUT)
-        self.n1._add_node("o", NodeDirection.OUTPUT)
+        self._add_port('p1', NodeType.OPTICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
         self._add_port('amp_sig', NodeType.ELECTRICAL)
@@ -56,9 +56,9 @@ class Laser(Connector, FrequencyGenerator):
         self.freq_sig._add_node("i", NodeDirection.INPUT)
         self.freq_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.amp_sig.i, self.n1.o)
-        self._register_node_coupling(self.phase_sig.i, self.n1.o)
-        self._register_node_coupling(self.freq_sig.i, self.n1.o)
+        self._register_node_coupling(self.amp_sig.i, self.p1.o)
+        self._register_node_coupling(self.phase_sig.i, self.p1.o)
+        self._register_node_coupling(self.freq_sig.i, self.p1.o)
 
         if isinstance(f, Frequency):
             pass
@@ -67,7 +67,7 @@ class Laser(Connector, FrequencyGenerator):
         else:
             f = SourceFrequency(self.name + "_carrier", f)
             f = Frequency.from_source(f)
-            
+
         self._register_frequency(f)
         self.__f = f
 
@@ -111,9 +111,9 @@ class Laser(Connector, FrequencyGenerator):
                 pc /= np.sqrt(s)
 
             # set correct Gouy phase
-            qx, qy, _ = sim.model.last_trace.data.get(self.n1.o, (None, None, None))
+            qx, qy, _ = sim.model.last_trace.data.get(self.p1.o, (None, None, None))
             if qx is None or qy is None:
-                raise RuntimeError(f"unable to retrieve beam parameters of node: {self.n1.o}"
+                raise RuntimeError(f"unable to retrieve beam parameters of node: {self.p1.o}"
                                    f"at laser: {self}")
             phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
 
@@ -132,7 +132,7 @@ class Laser(Connector, FrequencyGenerator):
             for i, (n, m) in enumerate(sim.homs):
                 if freq.carrier != self.__f:
                     continue
-                car = carrier.out[carrier.field(self.n1.o, self.__f.index, i)]
+                car = carrier.out[carrier.field(self.p1.o, self.__f.index, i)]
 
                 # As we carry the conjugate of the lower sideband everywhere, we
                 # have to use the conjugate of the carrier
@@ -157,15 +157,15 @@ class Laser(Connector, FrequencyGenerator):
 
                 np.multiply(car * pc * factor * amp_sig,
                             self.__I,
-                            out=sim[(self, "amp_sig.i->n1.o", None, freq)][:])
+                            out=sim[(self, "amp_sig.i->p1.o", None, freq)][:])
 
                 np.multiply(car * factor * phase_sig,
                             self.__I,
-                            out=sim[(self, "phase_sig.i->n1.o", None, freq)][:])
+                            out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
 
                 np.multiply(car * factor * freq_sig,
                             self.__I,
-                            out=sim[(self, "freq_sig.i->n1.o", None, freq)][:])
+                            out=sim[(self, "freq_sig.i->p1.o", None, freq)][:])
 
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
@@ -179,12 +179,12 @@ class Laser(Connector, FrequencyGenerator):
             # TODO: (sjr) I think this is adding power beyond Laser.P value,
             #       need to fix this with normalisations
             pc = self.__power_coeffs.get((n, m), 0 + 0j)
-            sim.M().set_rhs(sim.field(self.n1.o, self.__f.index, i), Ein*pc)
+            sim.M().set_rhs(sim.field(self.p1.o, self.__f.index, i), Ein*pc)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:
             for hom in range(sim.homs.shape[0]):
-                idx = sim.field(self.n1.o, freq.index, hom)
+                idx = sim.field(self.p1.o, freq.index, hom)
                 # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
                 # laser noise attribute is implemented
                 sim.Mq[idx] = sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)

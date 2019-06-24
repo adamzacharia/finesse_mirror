@@ -37,10 +37,10 @@ def finesse_triangular():
     m2 = Beamsplitter('m2', Rc=27.24, alpha=0.82)
     m3 = Beamsplitter('m3', alpha=44.59)
     ifo.add([lsr, m1, m2, m3])
-    ifo.connect(lsr.n1, m1.n1, L=1.0)
-    ifo.connect(m1.n2, m2.n1, L=16.24057)
-    ifo.connect(m2.n2, m3.n1, L=16.24057)
-    ifo.connect(m3.n2, m1.n4, L=0.465)
+    ifo.connect(lsr.p1, m1.p1, L=1.0)
+    ifo.connect(m1.p2, m2.p1, L=16.24057)
+    ifo.connect(m2.p2, m3.p1, L=16.24057)
+    ifo.connect(m3.p2, m1.p4, L=0.465)
     return ifo
 
 def pykat_triangular():
@@ -66,8 +66,8 @@ ft = finesse_triangular()
 q_in = BeamParam(w0=5e-4, z=-11.0)
 trace_f = ft.beam_trace_path(
     q_in=q_in,
-    from_node=ft.lsr.n1.o,
-    to_node=ft.m1.n4.i
+    from_node=ft.lsr.p1.o,
+    to_node=ft.m1.p4.i
 )[0]
 zs_f, ws_f, gs_f = trace_f.plot(show=False, filename="finesse3_trace_triangular.png")
 

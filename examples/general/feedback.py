@@ -35,7 +35,7 @@ F = FilterZPK('F', signal.butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=T
 sg = SignalGenerator('sg', 1, 0)
 
 ifo.connect(l1, pd)
-ifo.connect(pd.n2, F.p1)
+ifo.connect(pd.p2, F.p1)
 ifo.connect(sg.p1, l1.amp_sig)
 ifo.connect(F.p2, l1.amp_sig)
 
@@ -60,7 +60,7 @@ with carrier, signal:
             # Scale the filter gain
             F.zpk[2] = _k * i * np.exp(1j * np.rad2deg(p))
             signal.run(carrier)
-            E = signal.out[signal.field(ifo.pd.n2.o)]  # Get photodiode output
+            E = signal.out[signal.field(ifo.pd.p2.o)]  # Get photodiode output
             res.append(E)
 
         ax1.loglog(G, np.abs(res), label='%i deg' % p)

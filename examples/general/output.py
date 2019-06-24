@@ -15,8 +15,8 @@ m1 = Mirror('m1', T=0.5, R=0.5)
 
 ifo.connect(l1, m1)
 
-ifo.add(PowerDetector('Pt', m1.n2.o))
-ifo.add(PowerDetector('Pr', m1.n1.o))
+ifo.add(PowerDetector('Pt', m1.p2.o))
+ifo.add(PowerDetector('Pr', m1.p1.o))
 
 carrier = ifo.build()
 

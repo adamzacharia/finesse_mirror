@@ -30,8 +30,8 @@ def attached_refractive_indices(curr_node, next_node, to_comp):
     curr_node_nr = 1.0
     next_node_nr = 1.0
     if not isinstance(to_comp, Space):
-        curr_space = curr_node.attached_space
-        next_space = next_node.attached_space
+        curr_space = curr_node.space
+        next_space = next_node.space
 
         if curr_space is not None:
             curr_node_nr = curr_space.nr

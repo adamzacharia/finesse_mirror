@@ -52,19 +52,19 @@ class Mirror(Surface):
         """
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
-        self._add_port('n1', NodeType.OPTICAL)
-        self.n1._add_node("i",  NodeDirection.INPUT)
-        self.n1._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port('p1', NodeType.OPTICAL)
+        self.p1._add_node("i",  NodeDirection.INPUT)
+        self.p1._add_node("o",  NodeDirection.OUTPUT)
 
-        self._add_port('n2', NodeType.OPTICAL)
-        self.n2._add_node("i",  NodeDirection.INPUT)
-        self.n2._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port('p2', NodeType.OPTICAL)
+        self.p2._add_node("i",  NodeDirection.INPUT)
+        self.p2._add_node("o",  NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n1.o, interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n2.i, self.n2.o, interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.n1.i, self.n2.o, interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o, interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION)
 
         # Mirror motion couplings
         self._add_port('mech', NodeType.MECHANICAL)
@@ -80,13 +80,13 @@ class Mirror(Surface):
         self._register_node_coupling(self.phase_sig.i, self.mech.z)
 
         # Optic to motion couplings
-        # self._register_node_coupling(self.n1.i, self.mech.z)
-        # self._register_node_coupling(self.n2.i, self.mech.z)
-        # self._register_node_coupling(self.n1.o, self.mech.z)
-        # self._register_node_coupling(self.n2.o, self.mech.z)
+        # self._register_node_coupling(self.p1.i, self.mech.z)
+        # self._register_node_coupling(self.p2.i, self.mech.z)
+        # self._register_node_coupling(self.p1.o, self.mech.z)
+        # self._register_node_coupling(self.p2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
-        self._register_node_coupling(self.mech.z, self.n1.o)
-        self._register_node_coupling(self.mech.z, self.n2.o)
+        self._register_node_coupling(self.mech.z, self.p1.o)
+        self._register_node_coupling(self.mech.z, self.p2.o)
 
 
     def ABCD(self, from_node, to_node, direction='x'):
@@ -146,20 +146,20 @@ class Mirror(Surface):
             Rc = self.Rcy
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            fn_space = from_node.attached_space
+            fn_space = from_node.space
             nr = 1.0 if fn_space is None else fn_space.nr
             M = np.matrix(
                 [
                     [1.0, 0.0],
-                    [-2*nr/Rc if from_node.port is self.n1 else 2*nr/Rc, 1.0]
+                    [-2*nr/Rc if from_node.port is self.p1 else 2*nr/Rc, 1.0]
                 ]
             )
             self._store_ABCD(M, from_node, to_node, direction)
             return M
 
         # transmission
-        fn_space = from_node.attached_space
-        tn_space = to_node.attached_space
+        fn_space = from_node.space
+        tn_space = to_node.space
 
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
@@ -167,7 +167,7 @@ class Mirror(Surface):
         M = np.matrix(
             [
                 [1.0, 0.0],
-                [(nr2-nr1)/Rc if from_node.port is self.n1 else -(nr2-nr1)/Rc, 1.0]
+                [(nr2-nr1)/Rc if from_node.port is self.p1 else -(nr2-nr1)/Rc, 1.0]
             ]
         )
         self._store_ABCD(M, from_node, to_node, direction)
@@ -194,10 +194,10 @@ class Mirror(Surface):
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
             # Optical to optical connections
-            np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'n1.i->n1.o', freq, freq)][:])
-            np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'n2.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K12, out=sim[(self, 'n1.i->n2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K21, out=sim[(self, 'n2.i->n1.o', freq, freq)][:])
+            np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
+            np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
+            np.multiply(self._it,                self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
+            np.multiply(self._it,                self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
 
             if sim.is_audio:
                 assert(carrier is not None)
@@ -212,22 +212,22 @@ class Mirror(Surface):
                 # Need to modulate the reflected carrier field
                 # TODO: not quite right yet for HOMs as we need to grab
                 # the N_hom x 1 matrix to multiply by the scattering matrix
-                c_n1_i = carrier.out[carrier.field(self.n1.i)]
-                c_n2_i = carrier.out[carrier.field(self.n2.i)]
+                c_p1_i = carrier.out[carrier.field(self.p1.i)]
+                c_p2_i = carrier.out[carrier.field(self.p2.i)]
 
                 fac = 1j * k * self._r # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
-                np.multiply(fac * c_n1_i,
-                            sim[(self, 'n1.i->n1.o', freq, freq)][:],
-                            out=sim[(self, 'mech.z->n1.o', None, freq)][:])
+                np.multiply(fac * c_p1_i,
+                            sim[(self, 'p1.i->p1.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->p1.o', None, freq)][:])
 
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.multiply(- fac * c_n2_i,
-                            sim[(self, 'n2.i->n2.o', freq, freq)][:],
-                            out=sim[(self, 'mech.z->n2.o', None, freq)][:])
+                np.multiply(- fac * c_p2_i,
+                            sim[(self, 'p2.i->p2.o', freq, freq)][:],
+                            out=sim[(self, 'mech.z->p2.o', None, freq)][:])
                 # -------------------------------------------------
 
                 # -------------------------------------------------
@@ -235,10 +235,10 @@ class Mirror(Surface):
                 # -------------------------------------------------
                 # - Longitudinal
                 # -------------------------------------------------
-                # np.multiply(0, 0, out=sim[(self, 'n1.i->mech.z', freq, None)][:])
-                # np.multiply(0, 0, out=sim[(self, 'n1.o->mech.z', freq, None)][:])
-                # np.multiply(0, 0, out=sim[(self, 'n2.i->mech.z', freq, None)][:])
-                # np.multiply(0, 0, out=sim[(self, 'n2.o->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'p1.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'p1.o->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'p2.i->mech.z', freq, None)][:])
+                # np.multiply(0, 0, out=sim[(self, 'p2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
 
 
@@ -257,24 +257,24 @@ class Mirror(Surface):
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
                 turn = -1**tn
-                idx = carrier_sim.field(self.n1.i, freq.carrier.index, i)
+                idx = carrier_sim.field(self.p1.i, freq.carrier.index, i)
                 car = carrier_sim.out[idx]
                 sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
                 if (freq.order < 0):
                     # Conjugate lower sideband
                     sig = sig.conj()
-                sim.M().set_rhs(sim.field(self.n1.o, freq.index, i), sig)
+                sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
 
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
                 turn = -1**tn
-                idx = carrier_sim.field(self.n2.i, freq.carrier.index, i)
+                idx = carrier_sim.field(self.p2.i, freq.carrier.index, i)
                 car = carrier_sim.out[idx]
                 sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
                 if (freq.order < 0):
                     # Conjugate lower sideband
                     sig = sig.conj()
-                sim.M().set_rhs(sim.field(self.n2.o, freq.index, i), sig)
+                sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
 
 
     def _fill_qnoise_rhs(self, sim):
@@ -283,12 +283,12 @@ class Mirror(Surface):
                 for k in range(sim.homs.shape[0]):
                     L1 = self.R * self.K11_loss[k] + self.T * self.K21_loss[k]
                     L2 = self.R * self.K22_loss[k] + self.T * self.K12_loss[k]
-                    sim.Mq[sim.field(self.n1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.n2.o, freq.index, k)] = (L2 + self.L) / 2
+                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
+                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
         else:
             for freq in sim.frequencies:
-                sim.Mq[sim.field(self.n1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.n2.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
     def _make_singular_knm_matrix(
         self, sim,
@@ -296,7 +296,7 @@ class Mirror(Surface):
         nr1, nr2,
         direction
     ):
-        # node n1.i -> n1.o (reflection port n1 -> n1)
+        # node p1.i -> p1.o (reflection port p1 -> p1)
         if direction == KnmMirrorNodeDirection.MR11:
             xgamma = 2*self.xbeta
             ygamma = 2*self.ybeta
@@ -306,7 +306,7 @@ class Mirror(Surface):
                 nr1,
                 sim.homs
             )
-        # node n2.i -> n2.o (reflection port n2 -> n2)
+        # node p2.i -> p2.o (reflection port p2 -> p2)
         elif direction == KnmMirrorNodeDirection.MR22:
             xgamma =  2*self.xbeta
             ygamma = -2*self.ybeta
@@ -316,7 +316,7 @@ class Mirror(Surface):
                 nr2,
                 sim.homs
             )
-        # node n1.i -> n2.o (transmission port n1 -> n2)
+        # node p1.i -> p2.o (transmission port p1 -> p2)
         elif direction == KnmMirrorNodeDirection.MR12:
             GAMMA_FACTOR = -(1 - nr1/nr2)
             xgamma = GAMMA_FACTOR * self.xbeta
@@ -327,7 +327,7 @@ class Mirror(Surface):
                 nr2,
                 sim.homs
             )
-        # node n2.i -> n1.o (transmission port n2 -> n1)
+        # node p2.i -> p1.o (transmission port p2 -> p1)
         elif direction == KnmMirrorNodeDirection.MR21:
             GAMMA_FACTOR = (1 - nr2/nr1)
             xgamma = -GAMMA_FACTOR * self.xbeta
@@ -359,25 +359,25 @@ class Mirror(Surface):
 
         # get beam parameters...
         node_q_map = sim.model.last_trace.data
-        qx_n1o, qy_n1o, _ = node_q_map[self.n1.o]
-        qx_n1i, qy_n1i, _ = node_q_map[self.n1.i]
-        qx_n2o, qy_n2o, _ = node_q_map[self.n2.o]
-        qx_n2i, qy_n2i, _ = node_q_map[self.n2.i]
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
+        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
+        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
         # ... and refractive indices of spaces attached to mirror
-        nr1 = 1.0 if self.n1.i.attached_space is None else self.n1.i.attached_space.nr
-        nr2 = 1.0 if self.n2.o.attached_space is None else self.n2.o.attached_space.nr
+        nr1 = 1.0 if self.p1.i.space is None else self.p1.i.space.nr
+        nr2 = 1.0 if self.p2.o.space is None else self.p2.o.space.nr
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_n1i_prefl = apply(self.ABCD(self.n1.i, self.n1.o, 'x'), qx_n1i, nr1, nr2)
-        qy_n1i_prefl = apply(self.ABCD(self.n1.i, self.n1.o, 'y'), qy_n1i, nr1, nr2)
-        qx_n2i_prefl = apply(self.ABCD(self.n2.i, self.n2.o, 'x'), qx_n2i, nr1, nr2)
-        qy_n2i_prefl = apply(self.ABCD(self.n2.i, self.n2.o, 'y'), qy_n2i, nr1, nr2)
-        qx_n1i_ptrns = apply(self.ABCD(self.n1.i, self.n2.o, 'x'), qx_n1i, nr1, nr2)
-        qy_n1i_ptrns = apply(self.ABCD(self.n1.i, self.n2.o, 'y'), qy_n1i, nr1, nr2)
-        qx_n2i_ptrns = apply(self.ABCD(self.n2.i, self.n1.o, 'x'), qx_n2i, nr1, nr2)
-        qy_n2i_ptrns = apply(self.ABCD(self.n2.i, self.n1.o, 'y'), qy_n2i, nr1, nr2)
+        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'x'), qx_p1i, nr1, nr2)
+        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'y'), qy_p1i, nr1, nr2)
+        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'x'), qx_p2i, nr1, nr2)
+        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'y'), qy_p2i, nr1, nr2)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr1, nr2)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr1, nr2)
 
         if nr1 == 0:
             raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
@@ -390,25 +390,25 @@ class Mirror(Surface):
 
         # K11
         self._make_singular_knm_matrix(
-            sim, qx_n1i_prefl, qy_n1i_prefl, qx_n1o, qy_n1o,
+            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p1o, qy_p1o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR11
         )
         # K22
         self._make_singular_knm_matrix(
-            sim, qx_n2i_prefl, qy_n2i_prefl, qx_n2o, qy_n2o,
+            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p2o, qy_p2o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR22
         )
         # K12
         self._make_singular_knm_matrix(
-            sim, qx_n1i_ptrns, qy_n1i_ptrns, qx_n2o, qy_n2o,
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR12
         )
         # K21
         self._make_singular_knm_matrix(
-            sim, qx_n2i_ptrns, qy_n2i_ptrns, qx_n1o, qy_n1o,
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR21
         )

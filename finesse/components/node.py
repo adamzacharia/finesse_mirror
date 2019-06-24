@@ -167,7 +167,7 @@ class Port(Freezable):
                  if no such connected component exists (read-only).
         """
         if self.type == NodeType.OPTICAL:
-            spaces = [_.attached_space for _ in self.nodes]
+            spaces = [_.space for _ in self.nodes]
             if all([spaces[0] == _ for _ in spaces]):
                 return spaces[0]
             else:
@@ -488,7 +488,7 @@ class OpticalNode(Node):
         except TypeError: raise
 
     @property
-    def attached_space(self):
+    def space(self):
         """A reference to the :class:`.Space`
         object attached to this node.
 

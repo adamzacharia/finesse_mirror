@@ -9,8 +9,8 @@ ifo = k.build()
 
 trace_ETMY_PRM = ifo.beam_trace_path(
     q_in=ifo.cavYARM.eigenmode,
-    from_node=ifo.ITMY.n1.o,
-    to_node=ifo.PRM.n2.i
+    from_node=ifo.ITMY.p1.o,
+    to_node=ifo.PRM.p2.i
 )[0]
 
 trace_ETMY_PRM.print()
