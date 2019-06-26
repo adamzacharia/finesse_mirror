@@ -8,7 +8,7 @@ import cython
 import numpy as np
 cimport numpy as np
 
-from finesse.cmath.cmath cimport creal, cimag, csqrt # complex.h functions
+from finesse.cmath.cmath cimport carg, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath.cmath cimport Math # namespace of common mathematical routines
@@ -231,7 +231,8 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int[:, ::1] all_tem_HG
+    int[:, ::1] all_tem_HG,
+    double phase=0.0
 ):
     """
     Compute the knmn'm' matrix using the Bayer-Helms analytic method.
@@ -263,6 +264,10 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
+    phase : float, optional
+        Optional phase by which to rotate each computed coupling coefficient,
+        in radians. Defaults to zero.
+
     Returns
     -------
     out : np.ndarray
@@ -274,6 +279,7 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
         np.ndarray[complex_t, ndim=2] knm = np.zeros((N, N), dtype=np.complex128)
         int n1, n2, m1, m2
         Py_ssize_t i, j
+        complex_t knm_single
 
     # declare knm_view as a contiguous memory view on knm
     cdef complex_t[:, ::1] knm_view = knm
@@ -284,14 +290,31 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
         for j in range(N):
             n2 = all_tem_HG[j][0]
             m2 = all_tem_HG[j][1]
-            knm_view[i][j] = k_nmnm(
+            knm_single = k_nmnm(
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr_out
             )
+            if phase == 0.0:
+                knm_view[i][j] = knm_single
+            else:
+                knm_view[i][j] = ComplexMath.z_by_phr(knm_single, phase)
 
     return knm
+
+cpdef double knm_phase(
+    int n1, int m1,
+    int n2, int m2,
+    complex_t qx1, complex_t qy1,
+    complex_t qx2, complex_t qy2,
+    double xgamma, double ygamma,
+    double nr_out
+):
+    """Compute the phase of a single coupling coefficient."""
+    return carg(
+        k_nmnm(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
+    )
 
 #@cython.cdivision(True)
 #cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(

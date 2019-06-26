@@ -177,6 +177,16 @@ class Port(Freezable):
             raise NotImplementedError()
 
     @property
+    def space(self):
+        """Space that the port is attached to. Equivalent to :attr:`.Port.attached_to`.
+
+        :getter: Returns the space that this port is attached to (read-only).
+        """
+        if self.type != NodeType.OPTICAL:
+            raise Exception("Port type is not optical, cannot retrieve attached space.")
+        return self.attached_to
+
+    @property
     def nodes(self):
         """Nodes associated with the port.
 

@@ -6,6 +6,8 @@ import numpy as np
 import logging
 
 from finesse.components import Connector, NodeType, Surface
+from finesse.knm import run_bayer_helms, knm_phase
+
 from .general import InteractionType
 from .node import NodeDirection
 
@@ -244,3 +246,92 @@ class Space(Connector):
             np.multiply(c_p2_i * factor,
                         self.__I,
                         out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])
+
+    def _make_singular_knm_matrix(
+        self, sim,
+        qx1, qy1, qx2, qy2,
+        nr, direction,
+        phase
+    ):
+        if direction == 1:
+            self.K12 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                0.0, 0.0,
+                nr,
+                sim.homs,
+                phase
+            )
+        elif direction == 2:
+            self.K21 = run_bayer_helms(
+                qx1.q, qy1.q, qx2.q, qy2.q,
+                0.0, 0.0,
+                nr,
+                sim.homs,
+                phase
+            )
+
+    def _make_knm_matrices(self, sim):
+        from ..utilities.maths import apply_ABCD as apply
+
+        Nhoms = sim.model.Nhoms
+
+        if not sim.is_modal:
+            self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+
+        # get beam parameters
+        node_q_map = sim.model.last_trace.data
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
+        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
+        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
+
+        nr = self.nr
+
+        # compute propagations of q -> q' for each coupling
+        # to be used as the input bases for computing knm
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr, nr)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr, nr)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr, nr)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr, nr)
+
+        # TODO (sjr) see function set_k_space (line 2387 in kat_aa.c) of Finesse 2
+        #            -> looks like there's some technicalities with Gouy phases to
+        #               take into account here (most notably the fact that k_nmnm
+        #               function is used instead of k_nmnm_new - the former applies
+        #               rev_gouy function to the coupling coefficient computed before
+        #               returning it)
+
+        # compute the phase of k_0000 on transmission from port 1 to port 2
+        phase_12 = knm_phase(
+            0, 0, 0, 0, # (0, 0) -> (0, 0)
+            qx_p1i_ptrns, qy_p1i_ptrns,
+            qx_p2o, qy_p2o,
+            0.0, 0.0, # zero misalignment as we're in a space
+            nr
+        )
+
+        # compute the phase of k_0000 on transmission from port 2 to port 1
+        phase_21 = knm_phase(
+            0, 0, 0, 0, # (0, 0) -> (0, 0)
+            qx_p2i_ptrns, qy_p2i_ptrns,
+            qx_p1o, qy_p1o,
+            0.0, 0.0, # zero misalignment as we're in a space
+            nr
+        )
+
+        # TODO (sjr) should probably replace with KnmSpaceNodeDirection enum ala Mirror
+        T12 = 1 # transmission direction from port 1 to port 2
+        T21 = 2 # transmission direction from port 2 to port 1
+
+        # K12
+        self._make_singular_knm_matrix(
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
+            nr, T12, phase_12
+        )
+
+        # K21
+        self._make_singular_knm_matrix(
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
+            nr, T21, phase_21
+        )

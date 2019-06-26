@@ -86,6 +86,17 @@ cdef class ComplexMath:
         return tmp_c
 
     @staticmethod
+    cdef complex_t z_by_phr(complex_t z, double ph):
+        cdef:
+            complex_t zz
+            double cph = cos(ph)
+            double sph = sin(ph)
+
+        zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
+
+        return zz
+
+    @staticmethod
     cdef complex_t z_by_xphr(complex_t z, double x, double ph):
         cdef:
             complex_t zz
