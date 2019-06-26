@@ -27,7 +27,7 @@ clean:
 sourcecode:
 	$(MAKE) -C ../
 
-html: sourcecode
+html:
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."

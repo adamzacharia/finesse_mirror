@@ -3,4 +3,22 @@
 =====================================
 
 .. automodule:: finesse.CMatrix
-    :members:
+
+.. currentmodule:: finesse.CMatrix
+
+Overview
+========
+
+.. autoclass:: KLUMatrix
+
+Methods
+=======
+
+.. rubric:: Factoring
+
+.. autosummary::
+    :toctree: generated/
+
+    KLUMatrix.factor
+    KLUMatrix.refactor
+    KLUMatrix.solve

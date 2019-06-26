@@ -1,5 +1,9 @@
 #cython: cdivision=True
 
+"""
+Functions for the computation of coupling coefficients.
+"""
+
 import cython
 import numpy as np
 cimport numpy as np
@@ -229,6 +233,42 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     double nr_out,
     int[:, ::1] all_tem_HG
 ):
+    """
+    Compute the knmn'm' matrix using the Bayer-Helms analytic method.
+
+    Parameters
+    ----------
+    qx1 : np.complex128
+        Input beam parameter in tangential plane.
+
+    qy1 : np.complex128
+        Input beam parameter in sagittal plane.
+
+    qx2 : np.complex128
+        Output beam parameter in tangential plane.
+
+    qy2 : np.complex128
+        Output beam parameter in sagittal plane.
+
+    xgamma : float
+        Misalignment angle from optical axis in tangential plane.
+
+    ygamma : float
+        Misalignment angle from optical axis in sagittal plane.
+
+    nr_out : float
+        Index of refraction of output section.
+
+    all_tem_HG : np.ndarray
+        Array of HG modes to compute couplings between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    Returns
+    -------
+    out : np.ndarray
+        An array with `shape = all_tem_HG.shape` containing the complex
+        coupling coefficients between each mode.
+    """
     cdef:
         Py_ssize_t N = all_tem_HG.shape[0]
         np.ndarray[complex_t, ndim=2] knm = np.zeros((N, N), dtype=np.complex128)

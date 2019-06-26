@@ -1,10 +1,6 @@
 """
-Testing CMatrix documentation.
-
-.. note::
-    Only classes/methods declared with ``cpdef`` or ``def`` will
-    be documented - any class declared as ``cdef`` will not generate
-    documentation (even if it contains ``cpdef`` or ``def`` methods)!
+Sparse matrix objects with factorisation and solving routines performed
+via KLU.
 """
 
 import numpy as np
@@ -104,7 +100,7 @@ class _Column(object):
         self.name = name
         self.submatrices = []
 
-        
+
 class _SubMatrix(object):
     def __init__(self, type_, size, to, name):
         assert(size>0)
@@ -112,7 +108,7 @@ class _SubMatrix(object):
         self.type = type_
         self.name = name
         self.size = size
-        
+
 cdef class CCSMatrix(object):
     cdef:
         unicode __name
@@ -167,7 +163,7 @@ cdef class CCSMatrix(object):
         in the matrix, the submatrix values cannot be changed after this, they are always `1`
         Before other submatrices can be added to the matrix the diagonal must be specfied and
         how many equations it represents.
-    
+
         Parameters
         ----------
         Neqs : Py_ssize_t
@@ -179,10 +175,10 @@ cdef class CCSMatrix(object):
         """
         if index in self.sub_columns:
             raise Exception("Diagonal elements already specified at index {}".format(index))
-        
+
         self.sub_columns[index] = _Column(Neqs, index, name)
         self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, index, name))
-        
+
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=None, type_='m'):
         """
@@ -190,7 +186,7 @@ cdef class CCSMatrix(object):
         dependency of the equations this submatrix represents, i.e. the equations in submatrix
         `_to` depends on the values in `-from`. Therefore `_from` is the subcolumn index and `_to`
         is the subrow index.
-    
+
         Parameters
         ----------
         _from : long
@@ -212,9 +208,9 @@ cdef class CCSMatrix(object):
         _to_size = self.sub_columns[_from].size
 
         self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _to_size, _to, name))
-        
+
         if callback: self.__callbacks.append(callback)
-        
+
     cpdef set_rhs(self, index, value):
         self.rhs_view[index] = value
 
@@ -234,13 +230,13 @@ cdef class CCSMatrix(object):
         cdef SuiteSparse_long nnz    = 0
 
         self.num_eqs = 0
-        
+
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             col.submatrices.sort(key=sortkey)
             assert(col.size > 0)
             self.num_eqs += col.size
-            
+
             for sm in col.submatrices:
                 # count how many elements per column...
                 if sm.type == 'm': # matrix
@@ -251,7 +247,7 @@ cdef class CCSMatrix(object):
                     raise Exception("Unhandled")
 
         assert(self.num_eqs > 0)
-        
+
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
@@ -260,21 +256,21 @@ cdef class CCSMatrix(object):
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
             col.start = cnnz
-            
+
             for j in range(col.size): # then for each actual column in the subcolum
                 # set the starting location of the column in the pointer vector
-                self.col_ptr[ccol] = cnnz 
-                
+                self.col_ptr[ccol] = cnnz
+
                 for sm in col.submatrices: # select each submatrix...
                     crow = sm.to
-                    
+
                     # then set the elements in the column for...
                     if sm.type == 'm': # a matrix
                         for k in range(sm.size):
                             self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
                             self.values[cnnz+k] = complex(ccol, crow+k)
-                            
+
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.size
                     elif sm.type == 'd': # a diagonal
@@ -287,7 +283,7 @@ cdef class CCSMatrix(object):
                         raise Exception("Unhandled")
 
                     crow += 1
-                    
+
                 # increment to the next column
                 ccol += 1
 
@@ -306,10 +302,10 @@ cdef class CCSMatrix(object):
             SuiteSparse_long sdx = 0 # actual row index where submatrix starts
 
             complex_t[:] ptr
-        
+
         # actual index in sparse format where this subcolumn starts
         cdx = self.sub_columns[_from].start
-        
+
         # Loop over each submatrix in the subcolumn
         for _ in self.sub_columns[_from].submatrices:
             if _.to == _to:
@@ -322,7 +318,7 @@ cdef class CCSMatrix(object):
                 rowcount += _.size
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
-                
+
         size = self.sub_columns[_from].size
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*size)]>(self.values + cdx)
@@ -432,6 +428,9 @@ cdef class MatrixViewDiagonal:
 
 
 cdef class KLUMatrix(CCSMatrix):
+    """An object representation of a CCS matrix with methods to factor
+    and solve the matrix via KLU.
+    """
     cdef klu_l_common Common
     cdef klu_l_numeric* Numeric
     cdef klu_l_symbolic* Symbolic
@@ -452,6 +451,7 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
 
     def factor(self):
+        """Factor the matrix."""
         self.Symbolic = klu_l_analyze(self.num_eqs,
                                       self.col_ptr,
                                       self.row_idx,
@@ -475,6 +475,7 @@ cdef class KLUMatrix(CCSMatrix):
             raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
     def refactor(self):
+        """Re-factor the matrix."""
         klu_zl_refactor(self.col_ptr,
                         self.row_idx,
                          <double*>self.values,
@@ -488,6 +489,18 @@ cdef class KLUMatrix(CCSMatrix):
 
 
     cpdef solve(self, int transpose=False, conjugate=False):
+        """Solve the matrix with options for transposing and conjugating.
+
+        Parameters
+        ----------
+        transpose : int
+            Flag determining whether to solve the transpose of the matrix.
+
+        Returns
+        -------
+        out : np.ndarray
+            The (negative) solution vector.
+        """
         if transpose:
             klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, conjugate, &self.Common);
         else:

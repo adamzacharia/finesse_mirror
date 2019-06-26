@@ -59,7 +59,6 @@ def ext_modules():
         define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
         language='c',
     )
-    # FIXME: uncomment these lines to try to build these cython extensions
     cmath_ext = Extension(
         "cmath.cmath",
         sources=[root_dir+"/finesse/cmath/cmath.pyx"],
