@@ -14,4 +14,5 @@ Functions
 .. autosummary::
     :toctree: generated/
 
+    knm_phase
     run_bayer_helms

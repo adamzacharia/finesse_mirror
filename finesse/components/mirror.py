@@ -8,6 +8,8 @@ import numpy as np
 
 from ..element import model_parameter, Rebuild
 from ..knm import run_bayer_helms
+from finesse.utilities import refractive_indices
+from finesse.utilities.maths import apply_ABCD as apply
 
 from .general import InteractionType, NodeDirection, NodeType, Surface
 
@@ -355,11 +357,9 @@ class Mirror(Surface):
 
     def _make_knm_matrices(self, sim):
         # if no lengths, radii of curvature, focal lengths or refractive indices
-        # have changed in the model since last pass, then don't recompte Knm matrices
+        # have changed in the model since last pass, then don't recompute Knm matrices
         #if not self._model._retrace_required:
         #    return
-
-        from ..utilities.maths import apply_ABCD as apply
 
         Nhoms = sim.model.Nhoms
 
@@ -379,8 +379,12 @@ class Mirror(Surface):
         qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
         # ... and refractive indices of spaces attached to mirror
-        nr1 = 1.0 if self.p1.i.space is None else self.p1.i.space.nr
-        nr2 = 1.0 if self.p2.o.space is None else self.p2.o.space.nr
+        nr1, nr2 = refractive_indices(self.p1, self.p2)
+
+        if nr1 == 0:
+            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+        if nr2 == 0:
+            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
@@ -392,11 +396,6 @@ class Mirror(Surface):
         qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr2)
         qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr1, nr2)
         qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr1, nr2)
-
-        if nr1 == 0:
-            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
-        if nr2 == 0:
-            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
 
         # NOTE checks for zero xbeta, ybeta and zero mismatches done in knm.pyx
         #      -> probably faster in the C code, even after a couple of function

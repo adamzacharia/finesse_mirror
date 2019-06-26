@@ -271,7 +271,7 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     Returns
     -------
     out : np.ndarray
-        An array with `shape = all_tem_HG.shape` containing the complex
+        An array with `shape = N * N` where `N = all_tem_HG.shape[0]` containing the complex
         coupling coefficients between each mode.
     """
     cdef:

@@ -14,7 +14,7 @@ from ..components.general import InteractionType, Surface
 from ..components.node import QSetMode
 from ..exceptions import NodeException, TotalReflectionError
 from ..paths import OpticalPath
-from ..utilities import attached_refractive_indices
+from ..utilities import refractive_indices
 from ..utilities.maths import apply_ABCD
 
 from .beamtrace import BeamTrace
@@ -401,9 +401,13 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            curr_node_nr, next_node_nr = attached_refractive_indices(
-                curr_node, next_node, to_comp
-            )
+            if isinstance(to_comp, Space):
+                curr_node_nr = to_comp.nr
+                next_node_nr = to_comp.nr
+            else:
+                curr_node_nr, next_node_nr = refractive_indices(
+                    curr_node, next_node
+                )
 
             if (not next_node in data.keys()
                     or data[next_node].qx is None or data[next_node].qy is None):
@@ -453,9 +457,13 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            curr_node_nr, next_node_nr = attached_refractive_indices(
-                curr_node, next_node, to_comp
-            )
+            if isinstance(to_comp, Space):
+                curr_node_nr = to_comp.nr
+                next_node_nr = to_comp.nr
+            else:
+                curr_node_nr, next_node_nr = refractive_indices(
+                    curr_node, next_node, to_comp
+                )
 
             qx_new = apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr)
             qy_new = apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr)
