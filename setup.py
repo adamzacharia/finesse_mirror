@@ -43,6 +43,8 @@ def ext_modules():
     print("Conda include: ", conda_include)
     include_dirs = ['.', np.get_include(), '/usr/include/suitesparse']
     library_dirs = []
+    # Stops numpy version warning, cython uses an older API on purpose
+    define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
 
     if conda_include is not None:
         include_dirs.append(conda_include)
@@ -55,8 +57,7 @@ def ext_modules():
         include_dirs=include_dirs,
         library_dirs=library_dirs,
         extra_compile_args=['-O3'],
-        # Stops numpy version warning, cython uses an older API on purpose
-        define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+        define_macros=define_macros,
         language='c',
     )
     cmath_ext = Extension(
@@ -65,7 +66,7 @@ def ext_modules():
         include_dirs=include_dirs,
         library_dirs=library_dirs,
         extra_compile_args=['-O3'],
-        define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+        define_macros=define_macros,
         language='c',
     )
     knm_ext = Extension(
@@ -74,14 +75,24 @@ def ext_modules():
         include_dirs=include_dirs,
         library_dirs=library_dirs,
         extra_compile_args=['-O3'],
-        define_macros=[('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')],
+        define_macros=define_macros,
         language='c'
+    )
+    util_math_ext = Extension(
+        "utilities.maths",
+        sources=[root_dir+"/finesse/utilities/maths.pyx"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=['-O3'],
+        define_macros=define_macros,
+        language='c',
     )
 
     exts = [
         cmatrix_ext,
         cmath_ext,
-        knm_ext
+        knm_ext,
+        util_math_ext
     ]
     for e in exts:
         e.cython_directives = {

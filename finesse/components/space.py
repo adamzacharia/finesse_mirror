@@ -7,6 +7,7 @@ import logging
 
 from finesse.components import Connector, NodeType, Surface
 from finesse.knm import run_bayer_helms, knm_phase
+from finesse.utilities.maths import apply_ABCD as apply
 
 from .general import InteractionType
 from .node import NodeDirection
@@ -255,7 +256,7 @@ class Space(Connector):
     ):
         if direction == 1:
             self.K12 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
                 sim.homs,
@@ -263,7 +264,7 @@ class Space(Connector):
             )
         elif direction == 2:
             self.K21 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
                 sim.homs,
@@ -271,8 +272,6 @@ class Space(Connector):
             )
 
     def _make_knm_matrices(self, sim):
-        from ..utilities.maths import apply_ABCD as apply
-
         Nhoms = sim.model.Nhoms
 
         if not sim.is_modal:

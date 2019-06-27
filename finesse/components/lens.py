@@ -3,6 +3,10 @@ Transmissive optical components which focus or disperse light beams.
 """
 
 import numpy as np
+
+from finesse.knm import run_bayer_helms, knm_phase
+from finesse.utilities.maths import apply_ABCD as apply
+
 from .general import CouplingType, InteractionType, Connector, NodeDirection, NodeType
 
 class Lens(Connector):
@@ -104,3 +108,88 @@ class Lens(Connector):
         for freq in sim.frequencies:
             sim[(self, "p1.i->p2.o", freq, freq)][:] = self.__I
             sim[(self, "p2.i->p1.o", freq, freq)][:] = self.__I
+
+    def _make_singular_knm_matrix(
+        self, sim,
+        qx1, qy1, qx2, qy2,
+        nr, direction,
+        phase
+    ):
+        if direction == 1:
+            self.K12 = run_bayer_helms(
+                qx1, qy1, qx2, qy2,
+                0.0, 0.0,
+                nr,
+                sim.homs,
+                phase
+            )
+        elif direction == 2:
+            self.K21 = run_bayer_helms(
+                qx1, qy1, qx2, qy2,
+                0.0, 0.0,
+                nr,
+                sim.homs,
+                phase
+            )
+
+    def _make_knm_matrices(self, sim):
+        Nhoms = sim.model.Nhoms
+
+        if not sim.is_modal:
+            self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+
+        # get beam parameters...
+        node_q_map = sim.model.last_trace.data
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
+        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
+        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
+
+        # ... and refractive indices of spaces attached to lens
+        nr1, nr2 = refractive_indices(self.p1, self.p2)
+
+        if nr1 == 0:
+            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+        if nr2 == 0:
+            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
+
+        # compute propagations of q -> q' for each coupling
+        # to be used as the input bases for computing knm
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr2, nr1)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr2, nr1)
+
+        # compute the phase of k_0000 on transmission from port 1 to port 2
+        phase_12 = knm_phase(
+            0, 0, 0, 0, # (0, 0) -> (0, 0)
+            qx_p1i_ptrns, qy_p1i_ptrns,
+            qx_p2o, qy_p2o,
+            0.0, 0.0, # zero misalignment as we're in a space
+            nr2
+        )
+
+        # compute the phase of k_0000 on transmission from port 2 to port 1
+        phase_21 = knm_phase(
+            0, 0, 0, 0, # (0, 0) -> (0, 0)
+            qx_p2i_ptrns, qy_p2i_ptrns,
+            qx_p1o, qy_p1o,
+            0.0, 0.0, # zero misalignment as we're in a space
+            nr1
+        )
+
+        T12 = 1
+        T21 = 2
+
+        # K12
+        self._make_singular_knm_matrix(
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
+            nr2, T12, phase_12
+        )
+
+        # K21
+        self._make_singular_knm_matrix(
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
+            nr1, T21, phase_21
+        )

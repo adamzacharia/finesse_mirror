@@ -10,11 +10,9 @@ cdef extern from "complex.h":
     double complex cpow(double complex x, double complex y)
     double cimag(double complex z)
     double creal(double complex z)
-    double csqrt(double complex z)
 
 cdef extern from "math.h":
     double cos(double arg)
-    double exp(double arg)
     double fabs(double arg)
     double fmax(double x, double y)
     double sin(double arg)
@@ -22,8 +20,7 @@ cdef extern from "math.h":
 
 ctypedef np.complex128_t complex_t
 
-# non-complex numeric type
-#ctypedef fused real_numeric_t:
+#ctypedef fused real_numeric_t: # non-complex numeric type
 #    short
 #    int
 #    long
@@ -93,17 +90,6 @@ cdef class ComplexMath:
             double sph = sin(ph)
 
         zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
-
-        return zz
-
-    @staticmethod
-    cdef complex_t z_by_xphr(complex_t z, double x, double ph):
-        cdef:
-            complex_t zz
-            double cph = cos(ph)
-            double sph = sin(ph)
-
-        zz = x * (creal(z) * cph - cimag(z) * sph) + 1j * x * (creal(z) * sph + cimag(z) * cph)
 
         return zz
 

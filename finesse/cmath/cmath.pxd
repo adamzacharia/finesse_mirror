@@ -23,8 +23,7 @@ cdef extern from "math.h":
 
 ctypedef np.complex128_t complex_t
 
-# non-complex numeric type
-#ctypedef fused real_numeric_t:
+#ctypedef fused real_numeric_t: # non-complex numeric type
 #    short
 #    int
 #    long
@@ -43,9 +42,6 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t z_by_phr(complex_t z, double ph)
-
-    @staticmethod
-    cdef complex_t z_by_xphr(complex_t z, double x, double ph)
 
 cdef class Gaussian:
     @staticmethod

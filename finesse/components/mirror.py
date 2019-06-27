@@ -6,8 +6,8 @@ import enum
 
 import numpy as np
 
-from ..element import model_parameter, Rebuild
-from ..knm import run_bayer_helms
+from finesse.element import model_parameter, Rebuild
+from finesse.knm import run_bayer_helms
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -317,7 +317,7 @@ class Mirror(Surface):
             xgamma = 2*self.xbeta
             ygamma = 2*self.ybeta
             self.K11 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
                 sim.homs
@@ -327,7 +327,7 @@ class Mirror(Surface):
             xgamma =  2*self.xbeta
             ygamma = -2*self.ybeta
             self.K22 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
                 sim.homs
@@ -338,7 +338,7 @@ class Mirror(Surface):
             xgamma = GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             self.K12 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
                 sim.homs
@@ -349,7 +349,7 @@ class Mirror(Surface):
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             self.K21 = run_bayer_helms(
-                qx1.q, qy1.q, qx2.q, qy2.q,
+                qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
                 sim.homs
@@ -388,14 +388,14 @@ class Mirror(Surface):
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'x'), qx_p1i, nr1, nr2)
-        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'y'), qy_p1i, nr1, nr2)
-        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'x'), qx_p2i, nr1, nr2)
-        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'y'), qy_p2i, nr1, nr2)
+        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'x'), qx_p1i, nr1, nr1)
+        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'y'), qy_p1i, nr1, nr1)
+        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'x'), qx_p2i, nr2, nr2)
+        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'y'), qy_p2i, nr2, nr2)
         qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr1, nr2)
         qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr1, nr2)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr2, nr1)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr2, nr1)
 
         # NOTE checks for zero xbeta, ybeta and zero mismatches done in knm.pyx
         #      -> probably faster in the C code, even after a couple of function

@@ -5,7 +5,7 @@ Laser-type optical components for producing beams.
 import numpy as np
 
 from ..frequency import SourceFrequency, Frequency
-from ..utilities.maths import z_rotate_phase
+from ..utilities.maths import z_by_ph
 from ..element import model_parameter, Rebuild
 from .general import Connector, FrequencyGenerator
 from .node import NodeType, NodeDirection
@@ -96,7 +96,7 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
         if n + m > self._model.maxtem:
             raise ValueError("n + m larger than maximum order for TEM.")
-        self.__power_coeffs[(n, m)] = z_rotate_phase(complex(np.sqrt(factor), 0), np.radians(phase))
+        self.__power_coeffs[(n, m)] = z_by_ph(complex(np.sqrt(factor), 0), np.radians(phase))
 
     def _on_build(self, sim):
         self.__f = self.getf(self.__f.name)
@@ -119,7 +119,7 @@ class Laser(Connector, FrequencyGenerator):
 
             for (n, m), pc in self.__power_coeffs.items():
                 phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
-                pc = z_rotate_phase(pc, phase - phase00)
+                pc = z_by_ph(pc, phase - phase00)
 
 
     def _fill_matrix(self, sim, carrier=None):

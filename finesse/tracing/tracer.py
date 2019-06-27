@@ -411,6 +411,9 @@ class Tracer(object):
 
             if (not next_node in data.keys()
                     or data[next_node].qx is None or data[next_node].qy is None):
+                # TODO (sjr) now that apply_ABCD has been Cythonised, qx and qy are complex
+                #            rather than BeamParam -- probably want to convert these to
+                #            BeamParam instances for storage in the tracer out dictionary
                 qx = apply_ABCD(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
                 qy = apply_ABCD(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
                 data[next_node] = TraceDataEntry(

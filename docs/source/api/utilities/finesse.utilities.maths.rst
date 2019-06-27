@@ -14,8 +14,7 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    z_multiply_real_phase
-    z_rotate_phase
+    z_by_ph
 
 .. rubric:: Higher Order Modes
 
@@ -23,5 +22,3 @@ Functions
     :toctree: generated/
 
     apply_ABCD
-    unm
-    u_single
