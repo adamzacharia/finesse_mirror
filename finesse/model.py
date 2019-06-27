@@ -625,7 +625,7 @@ class Model(object):
             self._freeze()
             
         elif type(obj) is SourceFrequency:
-            self.__source_frequencies[freq] = set()
+            self.__source_frequencies[obj] = set()
             
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above

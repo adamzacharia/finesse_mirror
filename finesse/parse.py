@@ -127,7 +127,7 @@ class KatParser():
         # Next grab source frequencies
         for block, d in blocks.items():
             for f in d["frequencies"]:
-                model.add_source_frequency(SourceFrequency(f["name"], f["f"]))
+                model.add(SourceFrequency(f["name"], f["f"]))
 
         # Next construct all frequencies & normal components,
         # and get node names
