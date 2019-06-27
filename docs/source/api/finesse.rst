@@ -3,4 +3,3 @@
 ===========
 
 .. automodule:: finesse
-    :members:

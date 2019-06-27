@@ -235,6 +235,8 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     double phase=0.0
 ):
     """
+    run_bayer_helms(qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, phase)
+
     Compute the knmn'm' matrix using the Bayer-Helms analytic method.
 
     Parameters
@@ -311,7 +313,51 @@ cpdef double knm_phase(
     double xgamma, double ygamma,
     double nr_out
 ):
-    """Compute the phase of a single coupling coefficient."""
+    """
+    knm_phase(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
+
+    Compute the phase of a single coupling coefficient.
+
+    Parameters
+    ----------
+    n1 : int
+        Tangential input mode index.
+
+    m1 : int
+        Sagittal input mode index.
+
+    n2 : int
+        Tangential output mode index.
+
+    m2 : int
+        Sagittal output mode index.
+
+    qx1 : np.complex128
+        Input beam parameter in tangential plane.
+
+    qy1 : np.complex128
+        Input beam parameter in sagittal plane.
+
+    qx2 : np.complex128
+        Output beam parameter in tangential plane.
+
+    qy2 : np.complex128
+        Output beam parameter in sagittal plane.
+
+    xgamma : float
+        Misalignment angle from optical axis in tangential plane.
+
+    ygamma : float
+        Misalignment angle from optical axis in sagittal plane.
+
+    nr_out : float
+        Index of refraction of output section.
+
+    Returns
+    -------
+    out : float
+        The phase of the coupling coefficient.
+    """
     return carg(
         k_nmnm(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
     )

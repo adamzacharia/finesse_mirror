@@ -8,23 +8,68 @@ The API documentation provides in-depth descriptions of Finesse's classes
 and functions. Included in these descriptions, where necessary, are mathematical
 details of the underlying methods used.
 
+.. rubric:: The top-level module
+
 .. autosummary::
     :toctree: .
 
     finesse
+
+.. rubric:: Components, detectors and probes
+
+.. autosummary::
+    :toctree: .
+
     finesse.components
-    finesse.CMatrix
     finesse.detectors
+
+.. rubric:: The model and simulation
+
+.. autosummary::
+    :toctree: .
+
     finesse.element
-    finesse.exceptions
-    finesse.freeze
     finesse.frequency
+    finesse.model
+    finesse.simulation
+
+.. rubric:: Matrix construction and solving
+
+.. autosummary::
+    :toctree: .
+
+    finesse.CMatrix
+
+.. rubric:: Higher Order Modes
+
+.. autosummary::
+    :toctree: .
+
     finesse.gaussian
     finesse.knm
-    finesse.model
-    finesse.paths
-    finesse.parse
-    finesse.plotting
-    finesse.simulation
     finesse.tracing
+
+.. rubric:: Parsing `.kat` files
+
+.. autosummary::
+    :toctree: .
+
+    finesse.parse
+
+.. rubric:: Auxiliary classes and functions
+
+.. autosummary::
+    :toctree: .
+
+    finesse.exceptions
+    finesse.freeze
+    finesse.paths
+    finesse.plotting
     finesse.utilities
+
+.. rubric:: Pure Cython utilities
+
+.. autosummary::
+    :toctree: .
+
+    finesse.cmath

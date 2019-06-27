@@ -12,6 +12,8 @@
     This is the principle behind the separation of ``finesse.utilities.maths`` and
     ``finesse.cmath``. The latter only exposes `cdef` functions and therefore cannot
     be used from within the pure Python parts of Finesse.
+
+    See :ref:`cython_guide` for further details.
 """
 
 ### NOTE the functions in here should be ones which are used frequently enough
@@ -27,7 +29,10 @@ cdef complex_t apply_ABCD_c(double[:, ::1] Mabcd, complex_t q1, double nr1, doub
     return nr2 * (Mabcd[0][0] * q1 / nr1 + Mabcd[0][1]) / (Mabcd[1][0] * q1 / nr1 + Mabcd[1][1])
 
 def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
-    r"""Applies an ABCD matrix to the beam parameter `q1`.
+    r"""
+    apply_ABCD(Mabcd, q1, nr1, nr2)
+
+    Applies an ABCD matrix to the beam parameter `q1`.
 
     Uses a source medium index of refraction `nr1` and
     a target medium index of refraction `nr2` when computing
@@ -46,7 +51,7 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     Mabcd : :class:`numpy.matrix`
         The ABCD matrix with which to transform `q1`.
 
-    q1 : complex_t
+    q1 : np.complex128
         The input beam parameter.
 
     nr1 : float
@@ -57,7 +62,7 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
 
     Returns
     -------
-    out : complex_t
+    out : np.complex128
         A new beam parameter equal to the transformation
         of `q1` with `Mabcd`.
     """
@@ -65,11 +70,14 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     return q2
 
 def z_by_ph(complex_t z, double ph):
-    """Rotation of the phase of a complex number by an amount in radians.
+    """
+    z_by_ph(z, ph)
+
+    Rotation of the phase of a complex number by an amount in radians.
 
     Parameters
     ----------
-    z : complex_t
+    z : np.complex128
         A complex number, this parameter is not modified in this method.
 
     ph : float
@@ -77,7 +85,7 @@ def z_by_ph(complex_t z, double ph):
 
     Returns
     -------
-    out : complex_t
+    out : np.complex128
         A new complex number defined as the rotation of the phase of `z`
         by `ph` radians.
     """

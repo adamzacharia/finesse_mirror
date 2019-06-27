@@ -8,10 +8,6 @@ are listed in the table below.
     {contents}
 
 --------
-
-The sections below detail the available classes and functions exposed by this module.
-
-{toc}
 """
 
 import logging
@@ -62,59 +58,41 @@ PROGRAM = "finesse"
 DESCRIPTION = "Simulation program for laser interferometers."
 
 if __doc__:
-    def collect_submodules():
-        import os
-        #import finesse
-        autodocs = ''
-        submod_list = []
-        for file in os.listdir(__file__.replace('__init__.py', '')):
-            if file.endswith(".pyx") or (file.endswith('.py') and file != '__init__.py'):
-                submod_list.append(file.split('.')[0])
-            elif not '.' in file and file != '__pycache__':
-                if '__init__.py' in os.listdir(__file__.replace('__init__.py', file+'/')):
-                    submod_list.append(file)
-        # alphabetically sort sub-module list
-        submod_list.sort()
-        for submod in submod_list:
-            autodocs += '\n\tfinesse.{}'.format(submod)
-        return autodocs
+    from finesse.utilities.misc import _collect_submodules
 
     def compile_toc(entries):
         toc = ''
         for section, objs in entries:
             toc += '\n\n.. rubric:: {}\n\n'.format(section)
-            #toc += '\n\n{}\n{}\n\n'.format(section, section_marker*len(section))
             toc += '.. autosummary::\n\n'
             for obj in objs:
                 toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
         return toc
 
-    # TODO: decide which of these, if any, are to be exposed
-    # by "import finesse" - remove the ones which aren't from
-    # the toc (anything not exposed by this module import should
-    # not appear in the toc below)
-    from finesse.utilities import check_name
-    from finesse.components import Node, Connector
+    # TODO redo the summary of key exposed classes, functions in the documentation
+    #      when the code is in a more stable state
+    #from finesse.utilities import check_name
+    #from finesse.components import Node, Connector
 
-    toc = (
-        ('Components', (
-            Node, Connector,
-        )),
-        ('Element of a Model', (
-            ModelElement,
-        )),
-        ('Gaussian Beams', (
-            BeamParam,
-        )),
-        ('Configuration and Simulation Handlers', (
-            Model, Simulation,
-        )),
-        ('Utilities', (
-            check_name,
-        )),
-    )
+    #toc = (
+    #    ('Components', (
+    #        Node, Connector,
+    #    )),
+    #    ('Element of a Model', (
+    #        ModelElement,
+    #    )),
+    #    ('Gaussian Beams', (
+    #        BeamParam,
+    #    )),
+    #    ('Configuration and Simulation Handlers', (
+    #        Model, Simulation,
+    #    )),
+    #    ('Utilities', (
+    #        check_name,
+    #    )),
+    #)
 
     __doc__ = __doc__.format(
-        contents=collect_submodules(),
-        toc=compile_toc(toc)
+        contents=_collect_submodules(),
+        #toc=compile_toc(toc)
     )

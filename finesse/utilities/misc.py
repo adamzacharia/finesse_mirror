@@ -50,3 +50,33 @@ def find(x, value):
         return x.index(value)
     except ValueError:
         return None
+
+def _collect_submodules(name=''):
+    import os
+    import finesse
+
+    if name and not name.endswith('/'): name += '/'
+    autodocs = ''
+    submods = []
+
+    exclude = ("__init__.py", "__main__.py", "version.py")
+
+    for file in os.listdir(finesse.__file__.replace("__init__.py", name)):
+        if file.endswith(".pyx") or (file.endswith(".py") and file not in exclude):
+            submods.append(file.split('.')[0])
+        elif not '.' in file and file != "__pycache__":
+            if not name:
+                if "__init__.py" in os.listdir(finesse.__file__.replace("__init__.py", file + '/')):
+                    submods.append(file)
+
+    # alphabetically sort sub-module list
+    submods.sort()
+    for submod in submods:
+        if name:
+            autodocs += "\n\tfinesse.{}.{}".format(
+               name.split('/')[0], submod
+            )
+        else:
+            autodocs += f"\n\tfinesse.{submod}"
+
+    return autodocs

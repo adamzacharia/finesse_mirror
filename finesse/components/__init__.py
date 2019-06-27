@@ -37,21 +37,9 @@ from .space import Space
 from .wire import Wire
 from .electronics import FilterZPK
 from .mechanical import PZT, Joint
-    
+
 if __doc__:
-    def collect_submodules():
-        import os
-        import finesse
-        autodocs = ''
-        submod_list = []
-        for file in os.listdir(finesse.__file__.replace('__init__.py', 'components/')):
-            if file.endswith('.py') and file != '__init__.py':
-                submod_list.append(file.split('.')[0])
-        # alphabetically sort sub-module list
-        submod_list.sort()
-        for submod in submod_list:
-            autodocs += '\n\tfinesse.components.{}'.format(submod)
-        return autodocs
+    from finesse.utilities.misc import _collect_submodules
 
     def compile_toc(entries):
         toc = ''
@@ -105,6 +93,6 @@ if __doc__:
     )
 
     __doc__ = __doc__.format(
-        contents=collect_submodules(),
+        contents=_collect_submodules("components"),
         toc=compile_toc(toc)
     )

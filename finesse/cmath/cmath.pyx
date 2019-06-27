@@ -1,7 +1,25 @@
 #cython: cdivision=True
 
 """Fast C functions for common mathematical routines
-used across all the various Cython extensions of Finesse."""
+used across all the various Cython extensions of Finesse.
+
+**This pure Cython extension is for those working on their own
+Cython extensions for Finesse only. There are no Python functions
+exposed by this sub-module, users of Finesse can safely ignore
+this extension.**
+
+.. note::
+    **For developers:**
+
+    The functions in this extension are to be used by the Cython extensions
+    of Finesse, as they are optimised C-based functions only - no Python API
+    is exposed.
+
+    If a function you are writing requires exposure to Python such that it can be
+    called from the non-Cython parts of Finesse, then use :mod:`finesse.utilities.maths`.
+
+    See :ref:`cython_guide` for further details.
+"""
 
 cimport numpy as np
 
@@ -31,6 +49,7 @@ ctypedef np.complex128_t complex_t
 cdef long double PI = 3.14159265358979323846
 
 cdef class ComplexMath:
+    """A namespace of functions for complex mathematical routines."""
     @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2):
         cdef:
@@ -94,6 +113,7 @@ cdef class ComplexMath:
         return zz
 
 cdef class Gaussian:
+    """A namespace of functions for Gaussian beam physics."""
     @staticmethod
     cdef double w0_size(complex_t q, double nr):
         return sqrt(1064e-9 * cimag(q) / PI * nr)
@@ -107,6 +127,7 @@ cdef class Gaussian:
         return cimag(q)
 
 cdef class Math:
+    """A namespace of functions for non-complex mathematical routines."""
     @staticmethod
     cdef double factorial(int n):
         cdef:
