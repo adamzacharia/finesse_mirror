@@ -1,3 +1,8 @@
+#cython: cdivision=True
+
+"""Fast C functions for common mathematical routines
+used across all the various Cython extensions of Finesse."""
+
 cimport numpy as np
 
 cdef extern from "complex.h":
@@ -79,6 +84,17 @@ cdef class ComplexMath:
 
         tmp_c = creal(z) * tmp_d - 1j * cimag(z) * tmp_d
         return tmp_c
+
+    @staticmethod
+    cdef complex_t z_by_phr(complex_t z, double ph):
+        cdef:
+            complex_t zz
+            double cph = cos(ph)
+            double sph = sin(ph)
+
+        zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
+
+        return zz
 
     @staticmethod
     cdef complex_t z_by_xphr(complex_t z, double x, double ph):

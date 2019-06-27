@@ -27,7 +27,7 @@ class SimpleTracesTestCase(ModelTestCase):
     def test_broken_connection_trace(self):
         """Test beam tracing for a configuration with a broken connection."""
         self.model.add([Laser("L0"), Mirror("M")])
-        self.model.L0.n1.o.q = BeamParam(q=(-1 + 1j))
+        self.model.L0.p1.o.q = BeamParam(q=(-1 + 1j))
         # don't connect the components - try a beam trace
         self.assertRaises(
             RuntimeError,
@@ -48,24 +48,24 @@ class SimpleTracesTestCase(ModelTestCase):
             callable=self.model.beam_trace
         )
 
-        self.model.L0.n1.o.q = L0_q
+        self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
 
         # TODO: write generic function to compute the target trace
         # results for any given simple config
         target = OrderedDict()
-        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
-        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
-        target[self.model.M.n1.i] = apply_ABCD(
-            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.M.n1.i),
-            target[self.model.L0.n1.o], 1, 1
+        target[self.model.L0.p1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
+        target[self.model.M.p1.i] = apply_ABCD(
+            self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.M.p1.i),
+            target[self.model.L0.p1.o], 1, 1
         )
-        target[self.model.M.n1.o] = -target[self.model.M.n1.i].conjugate()
-        target[self.model.M.n2.o] = apply_ABCD(
-            self.model.M.ABCD(self.model.M.n1.i, self.model.M.n2.o),
-            target[self.model.M.n1.i], 1, 1
+        target[self.model.M.p1.o] = -target[self.model.M.p1.i].conjugate()
+        target[self.model.M.p2.o] = apply_ABCD(
+            self.model.M.ABCD(self.model.M.p1.i, self.model.M.p2.o),
+            target[self.model.M.p1.i], 1, 1
         )
-        target[self.model.M.n2.i] = -target[self.model.M.n2.o].conjugate()
+        target[self.model.M.p2.i] = -target[self.model.M.p2.o].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])
@@ -76,39 +76,39 @@ class SimpleTracesTestCase(ModelTestCase):
         m_roc = 2.5
         L0_q = -0.9 + 1.3j
         self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
-        self.model.L0.n1.o.q = L0_q
+        self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
 
         # TODO: write generic function to compute the target trace
         # results for any given simple config
         target = OrderedDict()
-        # L0 n1
-        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
-        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
-        # ITM n1
-        target[self.model.ITM.n1.i] = apply_ABCD(
-            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.ITM.n1.i),
-            target[self.model.L0.n1.o], 1, 1
+        # L0 p1
+        target[self.model.L0.p1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
+        # ITM p1
+        target[self.model.ITM.p1.i] = apply_ABCD(
+            self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.ITM.p1.i),
+            target[self.model.L0.p1.o], 1, 1
         )
-        target[self.model.ITM.n1.o] = -target[self.model.ITM.n1.i].conjugate()
-        # ITM n2
-        target[self.model.ITM.n2.o] = apply_ABCD(
-            self.model.ITM.ABCD(self.model.ITM.n1.i, self.model.ITM.n2.o),
-            target[self.model.ITM.n1.i], 1, 1
+        target[self.model.ITM.p1.o] = -target[self.model.ITM.p1.i].conjugate()
+        # ITM p2
+        target[self.model.ITM.p2.o] = apply_ABCD(
+            self.model.ITM.ABCD(self.model.ITM.p1.i, self.model.ITM.p2.o),
+            target[self.model.ITM.p1.i], 1, 1
         )
-        target[self.model.ITM.n2.i] = -target[self.model.ITM.n2.o].conjugate()
-        # ETM n1
-        target[self.model.ETM.n1.i] = apply_ABCD(
-            self.model.ITM.n2.o.attached_space.ABCD(self.model.ITM.n2.o, self.model.ETM.n1.i),
-            target[self.model.ITM.n2.o], 1, 1
+        target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
+        # ETM p1
+        target[self.model.ETM.p1.i] = apply_ABCD(
+            self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
+            target[self.model.ITM.p2.o], 1, 1
         )
-        target[self.model.ETM.n1.o] = -target[self.model.ETM.n1.i].conjugate()
-        # ETM n2
-        target[self.model.ETM.n2.o] = apply_ABCD(
-            self.model.ETM.ABCD(self.model.ETM.n1.i, self.model.ETM.n2.o),
-            target[self.model.ETM.n1.i], 1, 1
+        target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
+        # ETM p2
+        target[self.model.ETM.p2.o] = apply_ABCD(
+            self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
+            target[self.model.ETM.p1.i], 1, 1
         )
-        target[self.model.ETM.n2.i] = -target[self.model.ETM.n2.o].conjugate()
+        target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])
@@ -118,39 +118,39 @@ class SimpleTracesTestCase(ModelTestCase):
         a cavity object added."""
         m_roc = 2.5
         self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
-        self.model.add(Cavity("FPC", self.model.ITM.n2.o, self.model.ITM.n2.i))
+        self.model.add(Cavity("FPC", self.model.ITM.p2.o, self.model.ITM.p2.i))
         result = self.model.beam_trace().data_qx
 
         # TODO: write generic function to compute the target trace
         # results for any given simple config
         target = OrderedDict()
-        # ITM n2
-        target[self.model.ITM.n2.o] = self.model.FPC.eigenmode
-        target[self.model.ITM.n2.i] = -target[self.model.ITM.n2.o].conjugate()
-        # ETM n1
-        target[self.model.ETM.n1.i] = apply_ABCD(
-            self.model.ITM.n2.o.attached_space.ABCD(self.model.ITM.n2.o, self.model.ETM.n1.i),
-            target[self.model.ITM.n2.o], 1, 1
+        # ITM p2
+        target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
+        target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
+        # ETM p1
+        target[self.model.ETM.p1.i] = apply_ABCD(
+            self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
+            target[self.model.ITM.p2.o], 1, 1
         )
-        target[self.model.ETM.n1.o] = -target[self.model.ETM.n1.i].conjugate()
-        # ETM n2
-        target[self.model.ETM.n2.o] = apply_ABCD(
-            self.model.ETM.ABCD(self.model.ETM.n1.i, self.model.ETM.n2.o),
-            target[self.model.ETM.n1.i], 1, 1
+        target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
+        # ETM p2
+        target[self.model.ETM.p2.o] = apply_ABCD(
+            self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
+            target[self.model.ETM.p1.i], 1, 1
         )
-        target[self.model.ETM.n2.i] = -target[self.model.ETM.n2.o].conjugate()
-        # ITM n1
-        target[self.model.ITM.n1.o] = apply_ABCD(
-            self.model.ITM.ABCD(self.model.ITM.n2.i, self.model.ITM.n1.o),
-            target[self.model.ITM.n2.i], 1, 1
+        target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
+        # ITM p1
+        target[self.model.ITM.p1.o] = apply_ABCD(
+            self.model.ITM.ABCD(self.model.ITM.p2.i, self.model.ITM.p1.o),
+            target[self.model.ITM.p2.i], 1, 1
         )
-        target[self.model.ITM.n1.i] = -target[self.model.ITM.n1.o].conjugate()
-        # L0 n1
-        target[self.model.L0.n1.i] = apply_ABCD(
-            self.model.ITM.n1.o.attached_space.ABCD(self.model.ITM.n1.o, self.model.L0.n1.i),
-            target[self.model.ITM.n1.o], 1, 1
+        target[self.model.ITM.p1.i] = -target[self.model.ITM.p1.o].conjugate()
+        # L0 p1
+        target[self.model.L0.p1.i] = apply_ABCD(
+            self.model.ITM.p1.o.space.ABCD(self.model.ITM.p1.o, self.model.L0.p1.i),
+            target[self.model.ITM.p1.o], 1, 1
         )
-        target[self.model.L0.n1.o] = -target[self.model.L0.n1.i].conjugate()
+        target[self.model.L0.p1.o] = -target[self.model.L0.p1.i].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])
@@ -161,37 +161,37 @@ class SimpleTracesTestCase(ModelTestCase):
         m_roc = 2.5
         L0_q = -1.1 + 1.6j
         self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
-        self.model.L0.n1.o.q = L0_q
-        self.model.add(Cavity("FPC", self.model.ITM.n2.o, self.model.ITM.n2.i))
+        self.model.L0.p1.o.q = L0_q
+        self.model.add(Cavity("FPC", self.model.ITM.p2.o, self.model.ITM.p2.i))
         result = self.model.beam_trace().data_qx
 
         # TODO: write generic function to compute the target trace
         # results for any given simple config
         target = OrderedDict()
-        # L0 n1
-        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
-        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
-        # ITM n2
-        target[self.model.ITM.n2.o] = self.model.FPC.eigenmode
-        target[self.model.ITM.n2.i] = -target[self.model.ITM.n2.o].conjugate()
-        # ETM n1
-        target[self.model.ETM.n1.i] = apply_ABCD(
-            self.model.ITM.n2.o.attached_space.ABCD(self.model.ITM.n2.o, self.model.ETM.n1.i),
-            target[self.model.ITM.n2.o], 1, 1
+        # L0 p1
+        target[self.model.L0.p1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
+        # ITM p2
+        target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
+        target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
+        # ETM p1
+        target[self.model.ETM.p1.i] = apply_ABCD(
+            self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
+            target[self.model.ITM.p2.o], 1, 1
         )
-        target[self.model.ETM.n1.o] = -target[self.model.ETM.n1.i].conjugate()
-        # ETM n2
-        target[self.model.ETM.n2.o] = apply_ABCD(
-            self.model.ETM.ABCD(self.model.ETM.n1.i, self.model.ETM.n2.o),
-            target[self.model.ETM.n1.i], 1, 1
+        target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
+        # ETM p2
+        target[self.model.ETM.p2.o] = apply_ABCD(
+            self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
+            target[self.model.ETM.p1.i], 1, 1
         )
-        target[self.model.ETM.n2.i] = -target[self.model.ETM.n2.o].conjugate()
-        # ITM n1
-        target[self.model.ITM.n1.i] = apply_ABCD(
-            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.ITM.n1.i),
-            target[self.model.L0.n1.o], 1, 1
+        target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
+        # ITM p1
+        target[self.model.ITM.p1.i] = apply_ABCD(
+            self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.ITM.p1.i),
+            target[self.model.L0.p1.o], 1, 1
         )
-        target[self.model.ITM.n1.o] = -target[self.model.ITM.n1.i].conjugate()
+        target[self.model.ITM.p1.o] = -target[self.model.ITM.p1.i].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])
@@ -221,61 +221,61 @@ class AdvancedTracesTestCase(ModelTestCase):
         kp = KatParser()
         kp.parse(MODEL)
         self.model = kp.build()
-        self.model.L0.n1.o.q = L0_q
+        self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
 
         target = OrderedDict()
-        # L0 n1
-        target[self.model.L0.n1.o] = BeamParam(q=L0_q)
-        target[self.model.L0.n1.i] = -target[self.model.L0.n1.o].conjugate()
-        # BS n1
-        target[self.model.BS.n1.i] = apply_ABCD(
-            self.model.L0.n1.o.attached_space.ABCD(self.model.L0.n1.o, self.model.BS.n1.i),
-            target[self.model.L0.n1.o], 1, 1
+        # L0 p1
+        target[self.model.L0.p1.o] = BeamParam(q=L0_q)
+        target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
+        # BS p1
+        target[self.model.BS.p1.i] = apply_ABCD(
+            self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.BS.p1.i),
+            target[self.model.L0.p1.o], 1, 1
         )
-        target[self.model.BS.n1.o] = -target[self.model.BS.n1.i].conjugate()
-        # BS n3
-        target[self.model.BS.n3.o] = apply_ABCD(
-            self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n3.o),
-            target[self.model.BS.n1.i], 1, 1
+        target[self.model.BS.p1.o] = -target[self.model.BS.p1.i].conjugate()
+        # BS p3
+        target[self.model.BS.p3.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.p1.i, self.model.BS.p3.o),
+            target[self.model.BS.p1.i], 1, 1
         )
-        target[self.model.BS.n3.i] = -target[self.model.BS.n3.o].conjugate()
-        # MX n1
-        target[self.model.MX.n1.i] = apply_ABCD(
-            self.model.BS.n3.o.attached_space.ABCD(self.model.BS.n3.o, self.model.MX.n1.i),
-            target[self.model.BS.n3.o], 1, 1
+        target[self.model.BS.p3.i] = -target[self.model.BS.p3.o].conjugate()
+        # MX p1
+        target[self.model.MX.p1.i] = apply_ABCD(
+            self.model.BS.p3.o.space.ABCD(self.model.BS.p3.o, self.model.MX.p1.i),
+            target[self.model.BS.p3.o], 1, 1
         )
-        target[self.model.MX.n1.o] = -target[self.model.MX.n1.i].conjugate()
-        # MX n2
-        target[self.model.MX.n2.o] = apply_ABCD(
-            self.model.MX.ABCD(self.model.MX.n1.i, self.model.MX.n2.o),
-            target[self.model.MX.n1.i], 1, 1
+        target[self.model.MX.p1.o] = -target[self.model.MX.p1.i].conjugate()
+        # MX p2
+        target[self.model.MX.p2.o] = apply_ABCD(
+            self.model.MX.ABCD(self.model.MX.p1.i, self.model.MX.p2.o),
+            target[self.model.MX.p1.i], 1, 1
         )
-        target[self.model.MX.n2.i] = -target[self.model.MX.n2.o].conjugate()
-        # BS n2
-        target[self.model.BS.n2.o] = apply_ABCD(
-            self.model.BS.ABCD(self.model.BS.n1.i, self.model.BS.n2.o),
-            target[self.model.BS.n1.i], 1, 1
+        target[self.model.MX.p2.i] = -target[self.model.MX.p2.o].conjugate()
+        # BS p2
+        target[self.model.BS.p2.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.p1.i, self.model.BS.p2.o),
+            target[self.model.BS.p1.i], 1, 1
         )
-        target[self.model.BS.n2.i] = -target[self.model.BS.n2.o].conjugate()
-        # MY n1
-        target[self.model.MY.n1.i] = apply_ABCD(
-            self.model.BS.n2.o.attached_space.ABCD(self.model.BS.n2.o, self.model.MY.n1.i),
-            target[self.model.BS.n2.o], 1, 1
+        target[self.model.BS.p2.i] = -target[self.model.BS.p2.o].conjugate()
+        # MY p1
+        target[self.model.MY.p1.i] = apply_ABCD(
+            self.model.BS.p2.o.space.ABCD(self.model.BS.p2.o, self.model.MY.p1.i),
+            target[self.model.BS.p2.o], 1, 1
         )
-        target[self.model.MY.n1.o] = -target[self.model.MY.n1.i].conjugate()
-        # MY n2
-        target[self.model.MY.n2.o] = apply_ABCD(
-            self.model.MY.ABCD(self.model.MY.n1.i, self.model.MY.n2.o),
-            target[self.model.MY.n1.i], 1, 1
+        target[self.model.MY.p1.o] = -target[self.model.MY.p1.i].conjugate()
+        # MY p2
+        target[self.model.MY.p2.o] = apply_ABCD(
+            self.model.MY.ABCD(self.model.MY.p1.i, self.model.MY.p2.o),
+            target[self.model.MY.p1.i], 1, 1
         )
-        target[self.model.MY.n2.i] = -target[self.model.MY.n2.o].conjugate()
-        # BS n4
-        target[self.model.BS.n4.o] = apply_ABCD(
-            self.model.BS.ABCD(self.model.BS.n2.i, self.model.BS.n4.o),
-            target[self.model.BS.n2.i], 1, 1
+        target[self.model.MY.p2.i] = -target[self.model.MY.p2.o].conjugate()
+        # BS p4
+        target[self.model.BS.p4.o] = apply_ABCD(
+            self.model.BS.ABCD(self.model.BS.p2.i, self.model.BS.p4.o),
+            target[self.model.BS.p2.i], 1, 1
         )
-        target[self.model.BS.n4.i] = -target[self.model.BS.n4.o].conjugate()
+        target[self.model.BS.p4.i] = -target[self.model.BS.p4.o].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])

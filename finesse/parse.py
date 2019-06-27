@@ -149,13 +149,18 @@ class KatParser():
                         else:
                             args.append(comp[k])
                     model.add(constructor(*args))
-                    for n in ns:
+                    for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
                             LOGGER.error(f"In block '{block}': {args[0]}: "
                                          f"Node '{n}' already assigned to"
                                          f"'{nodes[n][0]}'.")
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
+                            # get the output node object corresponding to this node and tag it
+                            _ni = getattr(
+                                getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
+                            )
+                            model.tag_node(_ni, n)
 
         # Connect all of the components up with spaces
         for block, d in blocks.items():
@@ -169,8 +174,8 @@ class KatParser():
                 except KeyError:
                     LOGGER.warn(f"Ignoring unconnected space {space['name']}")
                     continue
-                node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
+                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
+                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
                 args = []
                 for k in space:
                     if k not in node_names:
@@ -235,8 +240,8 @@ class KatParser():
                     comp2 = nodes[cav["node2"]]
                 except KeyError:
                     raise KeyError(f"Node '{cav['node2']}' not in model.")
-                node1 = getattr(getattr(model, comp1[0]), f"n{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"n{comp2[1]}")
+                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
+                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
                 if (comp1[0] != comp2[0]):
                     model.add(components.Cavity(cav["name"],
                                                 node1.o, node1.i, node2.i))

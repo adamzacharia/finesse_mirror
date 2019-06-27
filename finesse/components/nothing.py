@@ -34,18 +34,18 @@ class Nothing(Connector):
         # Here we register that fact this component will
         # want to have some ports and nodes as well as
         # the couplings between them
-        self._add_port('n1', NodeType.OPTICAL) # front
-        self._add_port('n2', NodeType.OPTICAL) # back
+        self._add_port('p1', NodeType.OPTICAL) # front
+        self._add_port('p2', NodeType.OPTICAL) # back
         # input and output optical fields at port 1 (Front face)
-        self.n1._add_node("i", NodeDirection.INPUT)
-        self.n1._add_node("o", NodeDirection.OUTPUT)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
         # input and output optical fields at port 2 (Back face)
-        self.n2._add_node("i", NodeDirection.INPUT)
-        self.n2._add_node("o", NodeDirection.OUTPUT)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
         # Optic to optic couplings
-        self._register_node_coupling(self.n1.i, self.n2.o,
+        self._register_node_coupling(self.p1.i, self.p2.o,
                                      interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.n2.i, self.n1.o,
+        self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
     def _on_build(self, sim):
@@ -53,5 +53,5 @@ class Nothing(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
-            sim[(self, 'n1.i->n2.o', freq, freq)][:] = self.__I
-            sim[(self, 'n2.i->n1.o', freq, freq)][:] = self.__I
+            sim[(self, 'p1.i->p2.o', freq, freq)][:] = self.__I
+            sim[(self, 'p2.i->p1.o', freq, freq)][:] = self.__I

@@ -40,11 +40,11 @@ def finesse_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2):
     etmy = Mirror('etmy', Rc=Rcy2)
     comps = [lsr, bsp, itmx, etmx, itmy, etmy]
     ifo.add(comps)
-    ifo.connect(lsr.n1, bsp.n1, L=L1)
-    ifo.connect(bsp.n2, itmy.n1, L=Ly0)
-    ifo.connect(bsp.n3, itmx.n1, L=Lx0)
-    ifo.connect(itmy.n2, etmy.n1, L=Lycav)
-    ifo.connect(itmx.n2, etmx.n1, L=Lxcav)
+    ifo.connect(lsr.p1, bsp.p1, L=L1)
+    ifo.connect(bsp.p2, itmy.p1, L=Ly0)
+    ifo.connect(bsp.p3, itmx.p1, L=Lx0)
+    ifo.connect(itmy.p2, etmy.p1, L=Lycav)
+    ifo.connect(itmx.p2, etmx.p1, L=Lxcav)
     return ifo
 
 def pykat_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2):
@@ -56,15 +56,15 @@ def pykat_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2):
     s s1 {l1} n0 n1
     bs bsp 0.5 0.5 0 0 n1 n2 n3 n4
     # YArm
-    s sn {ly0} n2 nn1
-    m itmy 0.5 0.5 0 nn1 nn2
-    s sy {lycav} nn2 nn3
-    m etmy 0.5 0.5 0 nn3 nn4
+    s sn {ly0} n2 nITMY1
+    m itmy 0.5 0.5 0 nITMY1 nITMY2
+    s sy {lycav} nITMY2 nETMY1
+    m etmy 0.5 0.5 0 nETMY1 nETMY2
     # XArm
-    s se {lx0} n3 ne1
-    m itmx 0.5 0.5 0 ne1 ne2
-    s sx {lxcav} ne2 ne3
-    m etmx 0.5 0.5 0 ne3 ne4
+    s se {lx0} n3 nITMX1
+    m itmx 0.5 0.5 0 nITMX1 nITMX2
+    s sx {lxcav} nITMX2 nETMX1
+    m etmx 0.5 0.5 0 nETMX1 nETMX2
 
     attr itmx Rc {Rcx1}
     attr itmy Rc {Rcy1}
@@ -91,21 +91,21 @@ def main():
     q_in = BeamParam(w0=5e-4, z=-1.0)
     trace_lsr_to_etmx = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=m_finesse.lsr.n1.o,
-        to_node=m_finesse.etmx.n1.i
+        from_node=m_finesse.lsr.p1.o,
+        to_node=m_finesse.etmx.p1.i
     )[0]
     zsx_f, wsx_f, gsx_f = trace_lsr_to_etmx.plot(show=False)
     trace_lsr_to_etmy = m_finesse.beam_trace_path(
         q_in=q_in,
-        from_node=m_finesse.lsr.n1.o,
-        to_node=m_finesse.etmy.n1.i
+        from_node=m_finesse.lsr.p1.o,
+        to_node=m_finesse.etmy.p1.i
     )[0]
     zsy_f, wsy_f, gsy_f = trace_lsr_to_etmy.plot(show=False)
     ### pykat
     m_pykat = pykat_michelson(L1, Lx0, Lxcav, Ly0, Lycav, Rcx1, Rcx2, Rcy1, Rcy2)
     q_in_ = gb.BeamParam(w0=5e-4, z=-1.0)
-    zsx_p, wsx_p, gsx_p = m_pykat.beamTrace(q_in_, 'n0', 'ne3').plot()
-    zsy_p, wsy_p, gsy_p = m_pykat.beamTrace(q_in_, 'n0', 'nn3').plot()
+    zsx_p, wsx_p, gsx_p = m_pykat.beamTrace(q_in_, 'n0', 'nETMX1').plot()
+    zsy_p, wsy_p, gsy_p = m_pykat.beamTrace(q_in_, 'n0', 'nETMY1').plot()
     ### compare
     figx = comparison_plot(zsx_f, wsx_f, gsx_f, wsx_p, gsx_p)[0]
     figy = comparison_plot(zsy_f, wsy_f, gsy_f, wsy_p, gsy_p)[0]

@@ -25,7 +25,7 @@ from .gaussian import BeamParam
 from .model import Model, SpatialType
 from .simulation import Simulation, Output
 from .plotting import init as init_plotting
-    
+
 def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
     """Add log handler to specified logger."""
     handler.setFormatter(logging.Formatter(format_str))
@@ -68,9 +68,9 @@ if __doc__:
         autodocs = ''
         submod_list = []
         for file in os.listdir(__file__.replace('__init__.py', '')):
-            if file.endswith('.py') and file != '__init__.py':
+            if file.endswith(".pyx") or (file.endswith('.py') and file != '__init__.py'):
                 submod_list.append(file.split('.')[0])
-            elif not '.' in file and file != 'SuiteSparse' and file != '__pycache__':
+            elif not '.' in file and file != '__pycache__':
                 if '__init__.py' in os.listdir(__file__.replace('__init__.py', file+'/')):
                     submod_list.append(file)
         # alphabetically sort sub-module list

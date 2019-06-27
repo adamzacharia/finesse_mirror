@@ -15,7 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    OpticalNode.attached_space
+    OpticalNode.space
     OpticalNode.is_input
     OpticalNode.opposite
     OpticalNode.port

@@ -11,7 +11,7 @@ a brief description of the contents of each.
 """
 
 # TODO: sort out which things get imported at the module level here
-from .components import attached_refractive_indices
+from .components import refractive_indices
 from .units import SI, SI_LABEL, SI_VALUE
 from .misc import check_name, pairwise
 

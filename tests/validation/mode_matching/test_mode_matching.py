@@ -33,26 +33,26 @@ class TelescopeTestCase(TestCase):
         final_beam_size = 1.5e-3
 
         # Set beam waist to be at the laser.
-        self.model.lsr.n1.o.q = BeamParam(w0=initial_beam_size, z=0)
+        self.model.lsr.p1.o.q = BeamParam(w0=initial_beam_size, z=0)
 
         # Set lens focal lengths.
         self.model.l1.f = -1
         self.model.l2.f = 1
 
         # Set parameters that can be varied.
-        self.system.allow(self.model.lsr.n1.o.attached_space, 'L', bounds=(0.1, 1.5))
-        self.system.allow(self.model.l1.n2.o.attached_space, 'L', bounds=(0.1, 1.5))
+        self.system.allow(self.model.lsr.p1.o.space, 'L', bounds=(0.1, 1.5))
+        self.system.allow(self.model.l1.p2.o.space, 'L', bounds=(0.1, 1.5))
 
         # Set target beam size at mirrors beyond lenses.
-        self.system.target(self.model.m1.n1.i, 'q', 'w', value=final_beam_size)
-        self.system.target(self.model.m2.n1.i, 'q', 'w', value=final_beam_size)
+        self.system.target(self.model.m1.p1.i, 'q', 'w', value=final_beam_size)
+        self.system.target(self.model.m2.p1.i, 'q', 'w', value=final_beam_size)
 
         # Solve.
         result = self.system.solve(tol=1e-10)
 
         # Check final beam is collimated.
-        assert_allclose(self.model.m1.n1.i.q.w, final_beam_size)
-        assert_allclose(self.model.m2.n1.i.q.w, final_beam_size)
+        assert_allclose(self.model.m1.p1.i.q.w, final_beam_size)
+        assert_allclose(self.model.m2.p1.i.q.w, final_beam_size)
 
 
 if __name__ == '__main__':

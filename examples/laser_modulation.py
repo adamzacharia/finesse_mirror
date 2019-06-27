@@ -14,7 +14,7 @@ ifo.fsig = 1  # [Hz]
 l1 = Laser('l1')
 sgen = SignalGenerator('sgen')
 m1 = Mirror('m1', R=0.9, T=0.1)
-pd = PowerDetector('refl', m1.n2.o)
+pd = PowerDetector('refl', m1.p2.o)
 
 # Model
 #           |Mirror
@@ -22,7 +22,7 @@ pd = PowerDetector('refl', m1.n2.o)
 #  |        |
 # Sig
 
-ifo.connect(l1.n1, m1.n1)
+ifo.connect(l1.p1, m1.p1)
 ifo.connect(sgen.p1, l1.amp_sig)
 
 carrier, signal = ifo.build()

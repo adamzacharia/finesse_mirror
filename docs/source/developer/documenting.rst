@@ -210,11 +210,11 @@ An example of this is shown below for the :meth:`.Model.path` method::
             if node.is_input:
                 nodes_comps_spaces.append((node, comp))
             else:
-                attached_space = node.attached_space
-                if attached_space is None:
+                space = node.space
+                if space is None:
                     nodes_comps_spaces.append((node, trace_end))
                 else:
-                    nodes_comps_spaces.append((node, attached_space))
+                    nodes_comps_spaces.append((node, space))
         return nodes_comps_spaces
 
 Linking to objects in external modules is just as simple but requires a change to the ``conf.py`` file

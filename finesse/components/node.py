@@ -167,7 +167,7 @@ class Port(Freezable):
                  if no such connected component exists (read-only).
         """
         if self.type == NodeType.OPTICAL:
-            spaces = [_.attached_space for _ in self.nodes]
+            spaces = [_.space for _ in self.nodes]
             if all([spaces[0] == _ for _ in spaces]):
                 return spaces[0]
             else:
@@ -175,6 +175,16 @@ class Port(Freezable):
                                 "spaces which should not happen")
         else:
             raise NotImplementedError()
+
+    @property
+    def space(self):
+        """Space that the port is attached to. Equivalent to :attr:`.Port.attached_to`.
+
+        :getter: Returns the space that this port is attached to (read-only).
+        """
+        if self.type != NodeType.OPTICAL:
+            raise Exception("Port type is not optical, cannot retrieve attached space.")
+        return self.attached_to
 
     @property
     def nodes(self):
@@ -215,6 +225,7 @@ class Node(object):
         self.__direction = direction
         self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
         self.__port_name = "{}.{}".format(port.name, name)
+        self.__tag_name = None
 
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
@@ -279,6 +290,17 @@ class Node(object):
         :getter: Returns the name of the node (read-only).
         """
         return self.__name
+
+    @property
+    def tag(self):
+        """Tagged name of the node object.
+
+        :getter: Returns the tagged (user-defined) name of the node (read-only).
+        """
+        return self.__tag_name
+
+    def _set_tag(self, tag):
+        self.__tag_name = tag
 
     @property
     def _model(self): return self.__component()._model
@@ -488,7 +510,7 @@ class OpticalNode(Node):
         except TypeError: raise
 
     @property
-    def attached_space(self):
+    def space(self):
         """A reference to the :class:`.Space`
         object attached to this node.
 

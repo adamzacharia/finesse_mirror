@@ -73,10 +73,10 @@ class Model(object):
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
-        
+
         # list of all model elements
         self.__elements = []
-        
+
         # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
@@ -458,6 +458,35 @@ class Model(object):
     def yaxis(self, value):
         self.__yaxis = value
 
+    def tag_node(self, node, tag):
+        """Tag a node with a unique name.
+
+        Access to this node can then be performed with:
+
+            node = model.<tag_name>
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            An instance of a node already present in the model.
+
+        tag : str
+            Unique tag name of the node.
+        """
+        self.__node_exists_check(node)
+
+        if hasattr(self, tag):
+            raise Exception(f"Tagged name: {tag} already exists in the model.")
+
+        node._set_tag(tag)
+
+        self._unfreeze()
+        setattr(self, tag, node)
+        self._freeze()
+
+        # TODO (sjr) set an attribute of the component that the node belongs to
+        #            as well (i.e. setattr(node.component, tag, node))?
+
     def remove(self, obj):
         """Removes an object from the model.
 
@@ -522,7 +551,7 @@ class Model(object):
                 raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
         except ComponentNotConnected:
             pass
-            
+
         assert(isinstance(obj, ModelElement))
 
         obj._set_model(self)
@@ -563,7 +592,7 @@ class Model(object):
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
 
             self.__detectors[obj] = len(self.__detectors)
-            
+
             self._unfreeze()
 
             if hasattr(self, obj.name):
@@ -578,7 +607,7 @@ class Model(object):
                 raise Exception("Cavity with name {} already added to this model".format(obj.name))
 
             self.__cavities[obj] = len(self.__cavities)
-            
+
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
@@ -623,7 +652,7 @@ class Model(object):
 
             setattr(self, obj.name, obj)
             self._freeze()
-            
+
         elif type(obj) is SourceFrequency:
             self.__source_frequencies[obj] = set()
             
@@ -635,13 +664,13 @@ class Model(object):
             pass
         else:
             raise Exception("Could not add object {}".format(str(obj)))
-            
+
 
         if hasattr(obj, "_on_add"): obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements.append(obj)
-        
+
     def put(self, component, parameter, variable, add=False):
         """Set a component parameter to a variable.
 
@@ -752,7 +781,7 @@ class Model(object):
         # combine spaces
         for edge_tuple in list(other.network.edges):
             for edge in edge_tuple:
-                try: self.add(edge.attached_space)
+                try: self.add(edge.space)
                 except Exception: continue
 
         # combine cavities
@@ -831,10 +860,10 @@ class Model(object):
         self.__freq_map = defaultdict(list)
         for _ in self.frequencies:
             self.__freq_map[_.f].append(_)
-            
+
         # inform any object that cares the frequency vector has updated
         for _ in self.__frequency_change_callbacks: _()
-        
+
     def chain(self, *args, start=None, port=None):
         """
         Utility function for connecting multiple connectable objects in
@@ -969,15 +998,15 @@ class Model(object):
                 del conn['port']
             else:
                 if len(a.optical_nodes) == 2:
-                    port = a.n1
+                    port = a.p1
                 elif len(a.optical_nodes) == 4:
-                    port = a.n2
+                    port = a.p2
                 elif len(a.optical_nodes) > 4:
                     break
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
 
-            self.connect(port, b.n1, **conn)
+            self.connect(port, b.p1, **conn)
 
         # Don't return the starting point the user specified
         if start is None:
@@ -1105,7 +1134,7 @@ class Model(object):
                     LOGGER.info(f"{repr(p)} is not being locked")
                 else:
                     p._locked = state
-                
+
     def unbuild(self):
         """
         If a model has been built then this function undoes the process so
@@ -1165,7 +1194,7 @@ class Model(object):
         # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
         self.update_frequencies()
         self.__toggle_param_locks(True)
-        
+
         self._unfreeze()
         self.__carrier = Simulation(self, "carrier")
         self.__signal = None
@@ -1273,7 +1302,7 @@ class Model(object):
                 if node.is_input:
                     fullpath.append((node, comp))
                 else:
-                    fullpath.append((node, node.attached_space))
+                    fullpath.append((node, node.space))
 
             return OpticalPath(fullpath)
 
@@ -1313,7 +1342,7 @@ class Model(object):
             if node.is_input:
                 fullpath.append((node, comp))
             else:
-                fullpath.append((node, node.attached_space))
+                fullpath.append((node, node.space))
 
         return OpticalPath(fullpath)
 
@@ -1636,4 +1665,3 @@ class Model(object):
             q_in=q_in,
             datax=datax, datay=datay)
 
-    

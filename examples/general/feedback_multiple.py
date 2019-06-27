@@ -41,7 +41,7 @@ F2 = FilterZPK('F2', ([], [], 1))
 sg = SignalGenerator('sg', 1, 0)
 
 ifo.connect(l1, pd)
-ifo.connect(pd.n2, F1.p1)
+ifo.connect(pd.p2, F1.p1)
 ifo.connect(F1.p2, F2.p1)
 ifo.connect(F2.p2, l1.amp_sig)
 
@@ -60,7 +60,7 @@ def run():
     res = []
     for ifo.fsig.f in f:
         signal.run(carrier)
-        E = signal.out[signal.field(ifo.pd.n2.o)]  # Get photodiode output
+        E = signal.out[signal.field(ifo.pd.p2.o)]  # Get photodiode output
         res.append(E)
     return res
 

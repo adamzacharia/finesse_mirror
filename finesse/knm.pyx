@@ -1,8 +1,14 @@
+#cython: cdivision=True
+
+"""
+Functions for the computation of coupling coefficients.
+"""
+
 import cython
 import numpy as np
 cimport numpy as np
 
-from finesse.cmath.cmath cimport creal, cimag, csqrt # complex.h functions
+from finesse.cmath.cmath cimport carg, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath.cmath cimport Math # namespace of common mathematical routines
@@ -11,7 +17,6 @@ from finesse.cmath.cmath cimport Gaussian # namespace of Gaussian beam routines
 
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
-@cython.cdivision(True)
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -67,7 +72,6 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-@cython.cdivision(True)
 cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -121,7 +125,6 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-@cython.cdivision(True)
 cdef complex_t k_mm(
     int m1, int m2,
     complex_t q1, complex_t q2,
@@ -228,13 +231,55 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int[:, ::1] all_tem_HG
+    int[:, ::1] all_tem_HG,
+    double phase=0.0
 ):
+    """
+    Compute the knmn'm' matrix using the Bayer-Helms analytic method.
+
+    Parameters
+    ----------
+    qx1 : np.complex128
+        Input beam parameter in tangential plane.
+
+    qy1 : np.complex128
+        Input beam parameter in sagittal plane.
+
+    qx2 : np.complex128
+        Output beam parameter in tangential plane.
+
+    qy2 : np.complex128
+        Output beam parameter in sagittal plane.
+
+    xgamma : float
+        Misalignment angle from optical axis in tangential plane.
+
+    ygamma : float
+        Misalignment angle from optical axis in sagittal plane.
+
+    nr_out : float
+        Index of refraction of output section.
+
+    all_tem_HG : np.ndarray
+        Array of HG modes to compute couplings between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    phase : float, optional
+        Optional phase by which to rotate each computed coupling coefficient,
+        in radians. Defaults to zero.
+
+    Returns
+    -------
+    out : np.ndarray
+        An array with `shape = N * N` where `N = all_tem_HG.shape[0]` containing the complex
+        coupling coefficients between each mode.
+    """
     cdef:
         Py_ssize_t N = all_tem_HG.shape[0]
         np.ndarray[complex_t, ndim=2] knm = np.zeros((N, N), dtype=np.complex128)
         int n1, n2, m1, m2
         Py_ssize_t i, j
+        complex_t knm_single
 
     # declare knm_view as a contiguous memory view on knm
     cdef complex_t[:, ::1] knm_view = knm
@@ -245,14 +290,31 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
         for j in range(N):
             n2 = all_tem_HG[j][0]
             m2 = all_tem_HG[j][1]
-            knm_view[i][j] = k_nmnm(
+            knm_single = k_nmnm(
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr_out
             )
+            if phase == 0.0:
+                knm_view[i][j] = knm_single
+            else:
+                knm_view[i][j] = ComplexMath.z_by_phr(knm_single, phase)
 
     return knm
+
+cpdef double knm_phase(
+    int n1, int m1,
+    int n2, int m2,
+    complex_t qx1, complex_t qy1,
+    complex_t qx2, complex_t qy2,
+    double xgamma, double ygamma,
+    double nr_out
+):
+    """Compute the phase of a single coupling coefficient."""
+    return carg(
+        k_nmnm(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
+    )
 
 #@cython.cdivision(True)
 #cpdef np.ndarray[complex_t, ndim=2] make_knm_matrix(

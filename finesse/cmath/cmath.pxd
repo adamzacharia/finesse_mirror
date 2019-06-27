@@ -1,8 +1,12 @@
+"""Fast C functions for common mathematical routines
+used across all the various Cython extensions of Finesse."""
+
 cimport cython
 cimport numpy as np
 
 cdef extern from "complex.h":
     double cabs(double complex z)
+    double carg(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
     double csqrt(double complex z)
@@ -27,8 +31,6 @@ ctypedef np.complex128_t complex_t
 #    float
 #    double
 
-### Constants
-
 cdef class ComplexMath:
     @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2)
@@ -38,6 +40,9 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t inv_complex(complex_t z)
+
+    @staticmethod
+    cdef complex_t z_by_phr(complex_t z, double ph)
 
     @staticmethod
     cdef complex_t z_by_xphr(complex_t z, double x, double ph)

@@ -2,7 +2,7 @@ import finesse
 import matplotlib.pyplot as plt
 import numpy as np
 import h5py
-    
+
 from finesse import Model, Output
 from finesse.components import Laser, Mirror, Photodiode
 from scipy.signal import butter
@@ -19,11 +19,11 @@ pd1 = Photodiode('pd1')
 ifo.connect(l1, m1)
 ifo.connect(m1, pd1)
 
-ifo.add( PowerDetector('Pt', m1.n2.o) )
-ifo.add( PowerDetector('Pr', m1.n1.o) )
+ifo.add( PowerDetector('Pt', m1.p2.o) )
+ifo.add( PowerDetector('Pr', m1.p1.o) )
 
-carrier, = ifo.build()            
-        
+carrier, = ifo.build()
+
 out1D = Output(ifo, 10)
 out1D.x = np.linspace(0, 1, 10)
 
@@ -32,7 +32,7 @@ with carrier:
         l1.P = x
         carrier.run()
         out1D.update(i)
-        
+
 out2D = Output(ifo, (10,10))
 out2D.x = np.linspace(0, 1, 10)
 out2D.y = np.linspace(3, 100, 5)
