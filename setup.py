@@ -1,9 +1,8 @@
 """Setup file"""
-
+from setuptools import setup, find_packages
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 import pkg_resources
-from setuptools import setup, find_packages
 import os
 import sys
 
