@@ -320,7 +320,8 @@ class Mirror(Surface):
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
-                sim.homs
+                sim.homs,
+                sim.model.constants
             )
         # node p2.i -> p2.o (reflection port p2 -> p2)
         elif direction == KnmMirrorNodeDirection.MR22:
@@ -330,7 +331,8 @@ class Mirror(Surface):
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
-                sim.homs
+                sim.homs,
+                sim.model.constants
             )
         # node p1.i -> p2.o (transmission port p1 -> p2)
         elif direction == KnmMirrorNodeDirection.MR12:
@@ -341,7 +343,8 @@ class Mirror(Surface):
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
-                sim.homs
+                sim.homs,
+                sim.model.constants
             )
         # node p2.i -> p1.o (transmission port p2 -> p1)
         elif direction == KnmMirrorNodeDirection.MR21:
@@ -352,7 +355,8 @@ class Mirror(Surface):
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
-                sim.homs
+                sim.homs,
+                sim.model.constants
             )
 
     def _make_knm_matrices(self, sim):

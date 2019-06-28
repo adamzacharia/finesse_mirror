@@ -23,6 +23,8 @@ this extension.**
 
 cimport numpy as np
 
+from finesse.constants.constants cimport constants
+
 cdef extern from "complex.h":
     double cabs(double complex z)
     double complex cpow(double complex x, double complex y)
@@ -115,8 +117,8 @@ cdef class ComplexMath:
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
     @staticmethod
-    cdef double w0_size(complex_t q, double nr):
-        return sqrt(1064e-9 * cimag(q) / PI * nr)
+    cdef double w0_size(complex_t q, double nr, constants* consts):
+        return sqrt(consts.lambda0 * cimag(q) / consts.pi * nr)
 
     @staticmethod
     cdef double z_q(complex_t q):

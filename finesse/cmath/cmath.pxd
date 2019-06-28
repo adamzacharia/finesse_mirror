@@ -4,6 +4,8 @@ used across all the various Cython extensions of Finesse."""
 cimport cython
 cimport numpy as np
 
+from finesse.constants.constants cimport constants
+
 cdef extern from "complex.h":
     double cabs(double complex z)
     double carg(double complex z)
@@ -45,7 +47,7 @@ cdef class ComplexMath:
 
 cdef class Gaussian:
     @staticmethod
-    cdef double w0_size(complex_t q, double nr)
+    cdef double w0_size(complex_t q, double nr, constants* consts)
 
     @staticmethod
     cdef double z_q(complex_t q)

@@ -121,6 +121,7 @@ class Lens(Connector):
                 0.0, 0.0,
                 nr,
                 sim.homs,
+                sim.model.constants,
                 phase
             )
         elif direction == 2:
@@ -129,6 +130,7 @@ class Lens(Connector):
                 0.0, 0.0,
                 nr,
                 sim.homs,
+                sim.model.constants,
                 phase
             )
 
@@ -167,7 +169,8 @@ class Lens(Connector):
             qx_p1i_ptrns, qy_p1i_ptrns,
             qx_p2o, qy_p2o,
             0.0, 0.0, # zero misalignment as we're in a space
-            nr2
+            nr2,
+            sim.model.constants
         )
 
         # compute the phase of k_0000 on transmission from port 2 to port 1
@@ -176,7 +179,8 @@ class Lens(Connector):
             qx_p2i_ptrns, qy_p2i_ptrns,
             qx_p1o, qy_p1o,
             0.0, 0.0, # zero misalignment as we're in a space
-            nr1
+            nr1,
+            sim.model.constants
         )
 
         T12 = 1

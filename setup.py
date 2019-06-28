@@ -60,6 +60,15 @@ def ext_modules():
         define_macros=define_macros,
         language='c',
     )
+    constants_ext = Extension(
+        "constants.constants",
+        sources=[root_dir+"/finesse/constants/constants.pyx"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=['-O3'],
+        define_macros=define_macros,
+        language='c',
+    )
     cmath_ext = Extension(
         "cmath.cmath",
         sources=[root_dir+"/finesse/cmath/cmath.pyx"],
@@ -90,6 +99,7 @@ def ext_modules():
 
     exts = [
         cmatrix_ext,
+        constants_ext,
         cmath_ext,
         knm_ext,
         util_math_ext
@@ -187,7 +197,7 @@ setup(
     cmdclass={'build_ext': build_ext},
     zip_safe=False,
     package_data={
-        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd']
+        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd', 'constants/*.pxd']
     },
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,

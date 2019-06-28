@@ -14,6 +14,8 @@ import numpy as np
 import networkx as nx
 
 import logging
+
+from finesse.constants.constants import Constants
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
 from .components.node import QSetMode, NodeType
 from .components.general import CouplingType
@@ -121,6 +123,8 @@ class Model(object):
         self.__fsig = None
 
         # constants
+        self.constants = Constants()
+        # TODO remove below once constants class is working
         self.__lambda0 = 1064e-9
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -655,7 +659,7 @@ class Model(object):
 
         elif type(obj) is SourceFrequency:
             self.__source_frequencies[obj] = set()
-            
+
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
             # if the object isn't any of these the bare minimum contract is that we
