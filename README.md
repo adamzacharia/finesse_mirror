@@ -1,15 +1,11 @@
 # Finesse 3
 
-Finesse 3 is a Python based interferometer
-simulation software. It is currently in an early development stage. For
-modelling interferometers we currenlty recommend that
-you use our mature packages: 
-* Finesse 2 http://www.gwoptics.org/finesse 
+Finesse 3 is a Python based interferometer simulation software. It is currently in an early
+development stage. For modelling interferometers we currently recommend that you use our mature packages:
+* Finesse 2 http://www.gwoptics.org/finesse
 * Pykat http://www.gwoptics.org/pykat
 
-At the same time we invite participation to the development of Finesse. You can
-find the Finesse
-3 resources at:
+At the same time we invite participation to the development of Finesse. You can find the Finesse 3 resources at:
 * Source code, issue tracker etc. https://git.ligo.org/finesse/finesse3
 * Documentation https://finesse.readthedocs.io/
 
@@ -18,21 +14,25 @@ find the Finesse
 For example, using Anaconda you could install the required packages as shown below.
 
 Into a new conda environment:<br>
-```conda env create -n finesse3 -f finesse/environment.yml```
+```conda env create -n finesse3 -f environment.yml```
 
 Or into your existing conda environment:<br>
-```conda env update -f finesse/environment.yml```
+```conda env update -f environment.yml```
 
 Finally you could collect the dependencies manually:<br>
 ```conda install numpy cython```<br>
-```conda install -c conda-forge suitesparse``` 
+```conda install -c conda-forge suitesparse```
 
 For building the documentation:<br>
 ```conda install sphinx sphinx_rtd_theme numpydoc```<br>
 ```conda install -c conda-forge sphinxcontrib-bibtex```<br>
 ```pip install sphinxcontrib-katex```
 
-## Some guiding principles for the development 
+To install Finesse 3 (from the above conda environment) do:
+```make```
+```pip install -e .```
+
+## Some guiding principles for the development
 
 1. Don't fix what isn't broken: Finesse has wide user base and people know it's "quirks"
 2. Backward compatiability: Should aim to keep everything working and giving the same results as before where possible. In the previous rewrite all the test files were withing 1e-10 relative error of the previous version (Unless something was physically incorrect)
@@ -44,7 +44,7 @@ For building the documentation:<br>
 The following list collects new features that have been suggested or discussed:
 
 * Dummy and pro mode:
-    - Dummy mode: 
+    - Dummy mode:
         Runs like Finesse does now, specify xaxis, funcs, parse the same files
     - Pro mode
         Run with more indepth tuning possible, custom stepping of simulation, performing analysis before next step, etc.
@@ -64,7 +64,7 @@ The following list collects new features that have been suggested or discussed:
         ```
 * Also interesting syntax we could use here `m1->1` for field leaving, `m1<-1` for field incoming, less confusion over node * directions?
 
-* HOM include list. Ability to decide which specific HOMs you want. Say you only want to model 00, 20, 40, and don't want all the Y modes. 
+* HOM include list. Ability to decide which specific HOMs you want. Say you only want to model 00, 20, 40, and don't want all the Y modes.
 
 * Customisable frequency list. Have this already in Finesse but would be nice to have names for frequencies and have those names accesible throughout the syntax, which would remove the need for `put` with changing frequencies, or `func` when trying to readout an `ad` with a changing frequency of a RF carrier audio sideband
 
@@ -82,7 +82,7 @@ The following list collects new features that have been suggested or discussed:
 
 * Aperture effects: Apertures have an ABCD matrix apparently, we could also do with having analytic coupling calculations for the scattering matrices too, as currently they are done with numerical integration which is slow
     - https://www.ncbi.nlm.nih.gov/pubmed/20700323
-    
+
 * Further detailed ABCD matrices for displacements and misalignments: Generalized Beam Matrices: Gaussian Beam Propagation in Misaligned Complex Optical Systems, 1995
 
 ## TODO
@@ -131,7 +131,7 @@ This could be vary barebones, doesn't need to know any physics. Really just a wr
 * Set number of frequencies
 
 * Set frequency coupling
-    
+
 * Rust based
     pros
         - Speed, fast as C apparently...
@@ -142,7 +142,7 @@ This could be vary barebones, doesn't need to know any physics. Really just a wr
         - We don't use it much
         - Will it still be around in 20 years?
         - Still being developed so might change a bit still, good or bad I guess
-    
+
 * C/C++ based
     pros
         - Speed (hopefully)
@@ -155,7 +155,7 @@ This could be vary barebones, doesn't need to know any physics. Really just a wr
 
 * Python based matrix builder/solver
     Have a class that builds and makes a matrix
-    - networkx has ability to generate sparse matrix 
+    - networkx has ability to generate sparse matrix
 
 ### Layout  library
 
@@ -179,7 +179,7 @@ The coupling matrix calculations in Finesse currently could do with tidying up. 
 
 * Can we incorporate OpenCL, GPU, OpenMP to speed up calculations here?
 
-### Overseer library 
+### Overseer library
 
 This should be the main one. It will handle the parsing of commands and general user interaction with the simulation. This in turn will then go and call the various aspects of the other libraries to run an actual simulation.
 
