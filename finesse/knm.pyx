@@ -15,11 +15,15 @@ from finesse.cmath.cmath cimport Math # namespace of common mathematical routine
 from finesse.cmath.cmath cimport ComplexMath # namespace of complex mathematical routines
 from finesse.cmath.cmath cimport Gaussian # namespace of Gaussian beam routines
 
+cdef extern from "constants.h":
+    double complex COMPLEX_0 # 0 + 0i
+    double complex COMPLEX_1 # 1 + 0i
+    double complex COMPLEX_I # 0 + 1i
+
 # TODO: (sjr) define COMPLEX_0, COMPLEX_1 etc. in math.pxd and cimport here?
 
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
-        complex_t COMPLEX_0 = 0 + 0j
         int s1, s2
         complex_t z, z1, z2
         complex_t nom1, nom2
@@ -74,7 +78,6 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
 cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
-        complex_t COMPLEX_0 = 0 + 0j
         int s3, s4
         complex_t z, z1, z2
         complex_t nom1, nom2
@@ -132,9 +135,6 @@ cdef complex_t k_mm(
     double nr, double lambda0
 ):
     cdef:
-        complex_t COMPLEX_0 = 0 + 0j
-        complex_t COMPLEX_1 = 1 + 0j
-        complex_t COMPLEX_i = 0 + 1j
         double Theta, K0
         double gg0, z2z0
         double zr
@@ -178,9 +178,9 @@ cdef complex_t k_mm(
         z2z0 = Gaussian.z_q(q2) / Gaussian.z_R(q2)
 
         # inner bracket of X^hat
-        x1 = z2z0 + 0.0j - COMPLEX_i
+        x1 = z2z0 + 0.0j - COMPLEX_I
         # inner bracket of X
-        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_i
+        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_I
 
         # multiply by k1 which is (1 + K*)^(-0.5)
         # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
@@ -208,8 +208,6 @@ cdef complex_t k_nmnm(
     double nr, double lambda0
 ):
     cdef:
-        complex_t COMPLEX_0 = 0 + 0j
-        complex_t COMPLEX_1 = 1 + 0j
         complex_t z1, z2
 
     if xgamma == 0 and ygamma == 0:

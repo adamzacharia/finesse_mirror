@@ -38,6 +38,8 @@ cdef extern from "math.h":
 
 cdef extern from "../constants.h":
     long double PI
+    double complex COMPLEX_0 # 0 + 0i
+    double complex COMPLEX_1 # 1 + 0i
 
 ctypedef np.complex128_t complex_t
 
@@ -78,11 +80,9 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t pow_complex(complex_t z, double n):
-        cdef:
-            complex_t COMPLEX_1 = 1 + 0j
         # NOTE cpow is implementation-dependent, so adding check here
         #      first to avoid problems with (0+0i)^0
-        if n == 0:
+        if n == 0.0:
             return COMPLEX_1
         return cpow(z, n)
 
@@ -91,7 +91,6 @@ cdef class ComplexMath:
         cdef:
             double tmp_d
             complex_t tmp_c
-            complex_t COMPLEX_0 = 0 + 0j
 
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
