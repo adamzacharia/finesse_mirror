@@ -34,6 +34,8 @@ To install Finesse 3 (from the above conda environment) do:
 
 ## Some guiding principles for the development
 
+In-depth guide for developers (WIP): https://finesse.readthedocs.io/en/latest/developer/index.html
+
 1. Don't fix what isn't broken: Finesse has wide user base and people know it's "quirks"
 2. Backward compatiability: Should aim to keep everything working and giving the same results as before where possible. In the previous rewrite all the test files were withing 1e-10 relative error of the previous version (Unless something was physically incorrect)
 3. Both physical and code development conventions will be stuck to at all times!! Hopefully less spurious -1 throughout the code
