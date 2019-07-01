@@ -3,8 +3,10 @@ A components sub-module containing classes for detecting power at
 a physical point in a configuration.
 """
 
-from .general import Connector, NodeDirection, NodeType, Surface
 import numpy as np
+
+from finesse.components.general import Connector, Surface
+from finesse.components.node import NodeDirection, NodeType
 
 class Photodiode(Connector):
     def __init__(self, name, qeff=1):

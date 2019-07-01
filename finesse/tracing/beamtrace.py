@@ -4,9 +4,10 @@ results.
 """
 
 from collections import OrderedDict
+
 import numpy as np
 
-from ..utilities import SI, SI_VALUE, SI_LABEL
+from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
 class BeamTrace(object):
     """A class for storing and displaying traced beam data from

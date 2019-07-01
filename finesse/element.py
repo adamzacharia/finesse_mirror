@@ -4,14 +4,14 @@ used as a base for any object type which is associated
 with a :class:`.Model` instance.
 """
 
+from collections import defaultdict
+from enum import Flag, auto
 import weakref
+
 import numpy as np
 
-from collections import defaultdict
-from .exceptions import ComponentNotConnected, ParameterLocked
-from .utilities import check_name
-from enum import Flag, auto
-
+from finesse.exceptions import ComponentNotConnected, ParameterLocked
+from finesse.utilities import check_name
 
 class Rebuild(Flag):
     PlaneWave = auto()
@@ -34,7 +34,7 @@ class Parameter(object):
     def is_tunable(self, value):
         if self.locked: raise ParameterLocked()
         self.__is_tunable = value
-            
+
     @property
     def value(self): return self.__value
     @value.setter
@@ -152,7 +152,7 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
         cls._param_dict[cls].append((name, default_value, rebuild_flag))
-        
+
         setattr(cls, name, p)
         return cls
 
@@ -162,7 +162,7 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
 class ModelElement(object):
     """
     The base class for any object which can be an element of a :class:`.Model`.
-    
+
     When added to a model it will attempt to call the method `_on_add` so that
     the element can do some initialisation if required.
     """
@@ -171,7 +171,7 @@ class ModelElement(object):
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance.__params = []
-        
+
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
@@ -209,7 +209,7 @@ class ModelElement(object):
     def _model(self):
         """
         Internal reference to the model this element has been added to.
-        
+
         Raises
         ------
         ComponentNotConnected when not connected

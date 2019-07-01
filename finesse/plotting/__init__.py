@@ -4,8 +4,10 @@ Plotting tools for Finesse, providing convenient style templates for
 and/or probe outputs.
 """
 
-from .style import list_styles, use, context
 import logging
+
+from finesse.plotting.style import list_styles, use, context
+
 LOGGER = logging.getLogger(__name__)
 
 def _in_ipython():

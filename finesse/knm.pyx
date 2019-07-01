@@ -8,9 +8,6 @@ import cython
 import numpy as np
 cimport numpy as np
 
-# NOTE
-# - Constants is the cdef class (instantiated and owned by Model)
-# - constants is the cdef struct, containing the actual values, owned by Constants
 from finesse.cmath.cmath cimport carg, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)

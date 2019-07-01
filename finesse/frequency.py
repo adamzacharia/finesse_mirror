@@ -1,7 +1,7 @@
 import numbers
 import weakref
 
-from .element import ModelElement, model_parameter, Rebuild
+from finesse.element import ModelElement, model_parameter, Rebuild
 
 @model_parameter('f', None, Rebuild.PlaneWave)
 class SourceFrequency(ModelElement):
@@ -26,10 +26,10 @@ class SourceFrequency(ModelElement):
 
     def __repr__(self):
         return f"<SourceFrequency('{self.name}', {self.f})"
-        
+
     def __repr__(self):
         return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
-        
+
     def __str__(self):
         return f"SourceFrequency {self.name} @ {self.f}Hz"
 
@@ -137,7 +137,7 @@ class Frequency():
         return order * f
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>" 
+        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
 
     def __str__(self):
         return f"<{self.name} @ {self.f}Hz (Frequency)>"

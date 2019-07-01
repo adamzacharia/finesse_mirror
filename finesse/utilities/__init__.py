@@ -11,9 +11,9 @@ a brief description of the contents of each.
 """
 
 # TODO: sort out which things get imported at the module level here
-from .components import refractive_indices
-from .units import SI, SI_LABEL, SI_VALUE
-from .misc import check_name, pairwise
+from finesse.utilities.components import refractive_indices
+from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
+from finesse.utilities.misc import check_name, pairwise
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

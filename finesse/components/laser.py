@@ -4,11 +4,12 @@ Laser-type optical components for producing beams.
 
 import numpy as np
 
-from ..frequency import SourceFrequency, Frequency
-from ..utilities.maths import z_by_ph
-from ..element import model_parameter, Rebuild
-from .general import Connector, FrequencyGenerator
-from .node import NodeType, NodeDirection
+from finesse.frequency import SourceFrequency, Frequency
+from finesse.utilities.maths import z_by_ph
+from finesse.element import model_parameter, Rebuild
+
+from finesse.components.general import Connector, FrequencyGenerator
+from finesse.components.node import NodeType, NodeDirection
 
 
 @model_parameter('P', 1, Rebuild.PlaneWave)

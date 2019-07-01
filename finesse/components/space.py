@@ -6,12 +6,11 @@ import numpy as np
 import logging
 
 from finesse import constants
-from finesse.components import Connector, NodeType, Surface
 from finesse.knm import run_bayer_helms, knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
 
-from .general import InteractionType
-from .node import NodeDirection
+from finesse.components.general import Connector, Surface, InteractionType
+from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 

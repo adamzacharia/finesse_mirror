@@ -17,10 +17,10 @@ sub-module of the Finesse package.
 {toc}
 """
 
-from .general import Detector
-from .amplitude_detector import AmplitudeDetector
-from .powerdetector import PowerDetector
-from .quantum_noise_detector import QuantumNoiseDetector
+from finesse.detectors.general import Detector
+from finesse.detectors.amplitude_detector import AmplitudeDetector
+from finesse.detectors.powerdetector import PowerDetector
+from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

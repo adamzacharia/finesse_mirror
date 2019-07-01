@@ -2,10 +2,12 @@
 Photodiode quantum noise detector.
 """
 
-from ..frequency import SourceFrequency, Frequency
-from .general import Detector
 import numpy as np
 import scipy.constants as constants
+
+from finesse.frequency import SourceFrequency, Frequency
+
+from finesse.detectors.general import Detector
 
 
 class QuantumNoiseDetector(Detector):

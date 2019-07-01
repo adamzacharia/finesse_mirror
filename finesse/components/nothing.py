@@ -3,9 +3,10 @@ Contains the class :class:`.Nothing` which represents an empty/null
 point in a configuration.
 """
 
-from .general import Connector, CouplingType, InteractionType
-from .node import NodeType, NodeDirection
 import numpy as np
+
+from finesse.components.general import Connector, CouplingType, InteractionType
+from finesse.components.node import NodeType, NodeDirection
 
 class Nothing(Connector):
     """

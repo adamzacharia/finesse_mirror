@@ -9,16 +9,17 @@ from functools import reduce
 
 import numpy as np
 
-from ..components import Beamsplitter, Space
-from ..components.general import InteractionType, Surface
-from ..components.node import QSetMode
-from ..exceptions import NodeException, TotalReflectionError
-from ..paths import OpticalPath
-from ..utilities import refractive_indices
-from ..utilities.maths import apply_ABCD
+from finesse.components import Beamsplitter, Space
+from finesse.components.general import InteractionType, Surface
+from finesse.components.node import QSetMode
 
-from .beamtrace import BeamTrace
-from .tracerout import TraceDataEntry
+from finesse.exceptions import NodeException, TotalReflectionError
+from finesse.paths import OpticalPath
+from finesse.utilities import refractive_indices
+from finesse.utilities.maths import apply_ABCD
+
+from finesse.tracing.beamtrace import BeamTrace
+from finesse.tracing.tracerout import TraceDataEntry
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm

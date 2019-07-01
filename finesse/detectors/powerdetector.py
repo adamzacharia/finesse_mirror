@@ -2,9 +2,9 @@
 Computes the laser power in an interferometer output or the power from an electrical signal.
 """
 
-from .general import Detector
 import numpy as np
 
+from finesse.detectors.general import Detector
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
 class PowerDetector(Detector):
@@ -44,7 +44,7 @@ class PowerDetector(Detector):
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
 
         Detector.__init__(self, name, node, dtype=dtype, unit='W')
-            
+
         # TODO: Make these private / have getter & setter?
         self.freqs = freqs
         self.phases = phases
@@ -54,24 +54,24 @@ class PowerDetector(Detector):
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         power = 0
-        
+
         carrier = model.carrier_simulation
         try:
             signal  = model.signal_simulation
         except:
             signal = None
-        
+
         if self.__mode == "dc":
             # What did the original looping over fields do?
             for f1 in carrier.frequencies:
                 for f2 in carrier.frequencies:
                     if f1.f != f2.f:
                         continue
-                        
+
                     outer = carrier.out[carrier.field(self._node, f1.index, hom)]
                     inner = carrier.out[carrier.field(self._node, f2.index, hom)]
                     power += outer * np.conj(inner)
-                    
+
                 # TODO: Beam masks
             power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
@@ -84,7 +84,7 @@ class PowerDetector(Detector):
                 z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, sim)
             z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes)
             power = self._get_demodulation_signal(num_demod, z_tmp)
-            
+
         return self.dtype(power)
 
     def _create_mix_table(self, num_demod):

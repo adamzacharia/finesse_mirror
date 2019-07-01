@@ -1,8 +1,8 @@
 import numpy as np
 import signal
 
-from .general import CouplingType, Connector, NodeDirection, NodeType
-
+from finesse.components.general import Connector
+from finesse.components.node import NodeDirection, NodeType
 
 class FilterZPK(Connector):
     def __init__(self, name, zpk):

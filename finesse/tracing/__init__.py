@@ -10,9 +10,9 @@ a brief description of the contents of each.
     {contents}
 """
 
-from .beamtrace import BeamTrace
-from .tracer import Tracer, TraceType
-from .tracerout import TracerOut, TraceDataEntry
+from finesse.tracing.beamtrace import BeamTrace
+from finesse.tracing.tracer import Tracer, TraceType
+from finesse.tracing.tracerout import TracerOut, TraceDataEntry
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

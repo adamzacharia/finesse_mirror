@@ -21,22 +21,22 @@ sub-module of the Finesse package.
 {toc}
 """
 
-from .general import Connector, FrequencyGenerator, Surface
-from .node import Node, NodeType, NodeDirection, Port
-from .beamsplitter import Beamsplitter
-from .cavity import Cavity
-from .isolator import Isolator
-from .laser import Laser
-from .lens import Lens
-from .mirror import Mirror
-from .modulator import Modulator
-from .nothing import Nothing
-from .photodiode import Photodiode
-from .signal import SignalGenerator
-from .space import Space
-from .wire import Wire
-from .electronics import FilterZPK
-from .mechanical import PZT, Joint
+from finesse.components.general import Connector, FrequencyGenerator, Surface
+from finesse.components.node import Node, NodeType, NodeDirection, Port
+from finesse.components.beamsplitter import Beamsplitter
+from finesse.components.cavity import Cavity
+from finesse.components.isolator import Isolator
+from finesse.components.laser import Laser
+from finesse.components.lens import Lens
+from finesse.components.mirror import Mirror
+from finesse.components.modulator import Modulator
+from finesse.components.nothing import Nothing
+from finesse.components.photodiode import Photodiode
+from finesse.components.signal import SignalGenerator
+from finesse.components.space import Space
+from finesse.components.wire import Wire
+from finesse.components.electronics import FilterZPK
+from finesse.components.mechanical import PZT, Joint
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

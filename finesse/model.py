@@ -16,18 +16,18 @@ import networkx as nx
 import logging
 
 from finesse import constants
-from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
-from .components.node import QSetMode, NodeType
-from .components.general import CouplingType
-from .detectors import Detector
-from .element import ModelElement
-from .exceptions import NodeException, ComponentNotConnected
-from .freeze import canFreeze, Freezable
-from .frequency import SourceFrequency, Frequency
-from .gaussian import BeamParam
-from .paths import OpticalPath
-from .tracing import Tracer, TracerOut, TraceType, TraceDataEntry
-from .utilities import check_name, pairwise
+from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
+from finesse.components.node import QSetMode, NodeType
+from finesse.components.general import CouplingType
+from finesse.detectors import Detector
+from finesse.element import ModelElement
+from finesse.exceptions import NodeException, ComponentNotConnected
+from finesse.freeze import canFreeze, Freezable
+from finesse.frequency import SourceFrequency, Frequency
+from finesse.gaussian import BeamParam
+from finesse.paths import OpticalPath
+from finesse.tracing import Tracer, TracerOut, TraceType, TraceDataEntry
+from finesse.utilities import check_name, pairwise
 
 LOGGER = logging.getLogger(__name__)
 

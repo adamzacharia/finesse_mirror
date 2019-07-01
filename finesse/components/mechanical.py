@@ -1,7 +1,8 @@
 import numpy as np
 import logging
 
-from .general import Connector, NodeDirection, NodeType
+from finesse.components.general import Connector
+from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 

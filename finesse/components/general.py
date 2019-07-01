@@ -3,23 +3,20 @@ Top-level objects which specific optical, and otherwise, components
 should inherit from.
 """
 
-import enum
-import weakref
-import numpy as np
-
 from abc import ABC
 from copy import copy
 from collections import OrderedDict
-from scipy.special import jn
+import enum
+import weakref
+
+import numpy as np
 
 from finesse import ModelElement
-from finesse.components.node import NodeType, NodeDirection, OpticalNode, MechanicalNode, Port
+from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
 from finesse.CMatrix import SubMatrixView
-from finesse.exceptions import NodeException
-from finesse.freeze import canFreeze, Freezable
-from finesse.utilities import check_name
 from finesse.element import model_parameter, Rebuild
-from finesse.exceptions import ComponentNotConnected
+from finesse.exceptions import ComponentNotConnected, NodeException
+from finesse.utilities import check_name
 
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
@@ -681,9 +678,9 @@ class Surface(ABC, Connector):
 
         >>> obj.Rc = (2.5, 2.7)
         """
-        if self._Rcx == self._Rcy:
-            return self._Rcx
-        return (self._Rcx, self._Rcy)
+        if np.isclose(self.Rcx.value, self.Rcy.value):
+            return self.Rcx
+        return (self.Rcx, self.Rcy)
 
     @Rc.setter
     def Rc(self, value):
@@ -702,11 +699,11 @@ class Surface(ABC, Connector):
         :getter: Returns the tangential plane radius of curvature.
         :setter: Sets the tangential plane radius of curvature.
         """
-        return self._Rcx
+        return self.Rcx
 
     @Rcx.setter
     def Rcx(self, value):
-        self._Rcx = value
+        self.Rcx = value
         if self.has_model:
             self._model._retrace_required = True
         self._recompute_abcd = True
@@ -719,11 +716,11 @@ class Surface(ABC, Connector):
         :getter: Returns the sagittal plane radius of curvature.
         :setter: Sets the sagittal plane radius of curvature.
         """
-        return self._Rcy
+        return self.Rcy
 
     @Rcy.setter
     def Rcy(self, value):
-        self._Rcy = value
+        self.Rcy = value
         if self.has_model:
             self._model._retrace_required = True
         self._recompute_abcd = True

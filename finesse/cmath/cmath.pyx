@@ -48,9 +48,6 @@ ctypedef np.complex128_t complex_t
 #    float
 #    double
 
-### Constants
-#cdef long double PI = 3.14159265358979323846
-
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
     @staticmethod

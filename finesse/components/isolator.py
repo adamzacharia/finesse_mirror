@@ -3,7 +3,9 @@ Optical components performing directional suppression of beams.
 """
 
 import numpy as np
-from .general import CouplingType, Connector, InteractionType, NodeDirection, NodeType
+
+from finesse.components.general import Connector, InteractionType
+from finesse.components.node import NodeDirection, NodeType
 
 
 class Isolator(Connector):

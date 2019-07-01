@@ -3,9 +3,11 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
-from .general import InteractionType, Connector, FrequencyGenerator
-from .node import NodeType, NodeDirection
-from ..frequency import SourceFrequency, Frequency
+
+from finesse.frequency import SourceFrequency, Frequency
+
+from finesse.components.general import InteractionType, Connector, FrequencyGenerator
+from finesse.components.node import NodeType, NodeDirection
 
 
 class Modulator(Connector, FrequencyGenerator):

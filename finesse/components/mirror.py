@@ -12,7 +12,8 @@ from finesse.knm import run_bayer_helms
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from .general import InteractionType, NodeDirection, NodeType, Surface
+from finesse.components.general import Surface, InteractionType
+from finesse.components.node import NodeDirection, NodeType
 
 class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1

@@ -12,9 +12,10 @@ from finesse import constants
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
 from finesse.utilities.maths import apply_ABCD
-from .space import Space
-from .beamsplitter import Beamsplitter
-from .mirror import Mirror
+
+from finesse.components.space import Space
+from finesse.components.beamsplitter import Beamsplitter
+from finesse.components.mirror import Mirror
 
 class Cavity(ModelElement):
     """

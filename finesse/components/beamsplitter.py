@@ -7,7 +7,8 @@ import numpy as np
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
 
-from .general import CouplingType, InteractionType, NodeDirection, NodeType, Surface
+from finesse.components.general import Surface, InteractionType
+from finesse.components.node import NodeDirection, NodeType
 
 # TODO (sjr) these have to be repeated currently as the descriptors
 #            are not inherited from Surface

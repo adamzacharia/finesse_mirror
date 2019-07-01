@@ -3,10 +3,12 @@ Contains the :class:`.KatParser` class, which is used for
 constructing a :class:`.Model` from kat code.
 """
 
+from collections import OrderedDict
 import logging
 import re
+
 from sly import Lexer, Parser
-from collections import OrderedDict
+
 import finesse.components as components
 import finesse.detectors as detectors
 from finesse.model import Model

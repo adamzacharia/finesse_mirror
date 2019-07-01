@@ -7,7 +7,8 @@ import numpy as np
 from finesse.knm import run_bayer_helms, knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
 
-from .general import CouplingType, InteractionType, Connector, NodeDirection, NodeType
+from finesse.components.general import Connector, InteractionType
+from finesse.components.node import NodeDirection, NodeType
 
 class Lens(Connector):
     """

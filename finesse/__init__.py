@@ -17,11 +17,11 @@ from datetime import datetime
 # TODO: decide what is to be exposed by "import finesse"
 # - below seem fine so far but will want to add more
 from finesse.constants import values as constants
-from .element import ModelElement, Parameter, model_parameter, Rebuild
-from .gaussian import BeamParam
-from .model import Model, SpatialType
-from .simulation import Simulation, Output
-from .plotting import init as init_plotting
+from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
+from finesse.gaussian import BeamParam
+from finesse.model import Model, SpatialType
+from finesse.simulation import Simulation, Output
+from finesse.plotting import init as init_plotting
 
 def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
     """Add log handler to specified logger."""

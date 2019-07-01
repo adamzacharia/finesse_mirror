@@ -2,12 +2,12 @@
 Top-level objects which specific detectors should inherit from.
 """
 
-import numpy as np
-
 from abc import ABC, abstractmethod
-from scipy.special import jn
-from finesse import ModelElement
 
+import numpy as np
+from scipy.special import jn
+
+from finesse import ModelElement
 
 class Detector(ABC, ModelElement):
     """
@@ -26,21 +26,21 @@ class Detector(ABC, ModelElement):
 
         node : :class:`.Node`
             Node to read output from.
-        
+
         dtype : type, optional
             The numpy datatype for which this output result will be stored in
-        
+
         unit : str, optional
             A human readable unit for the output. E.g. W, m, m/rtHz
         """
         ModelElement.__init__(self, name)
         self._node = node
         self.__dtype = dtype
-        self.__unit = unit  
+        self.__unit = unit
 
     @property
     def dtype(self): return self.__dtype
-    
+
     @property
     def unit(self): return self.__unit
 
@@ -60,5 +60,5 @@ class Detector(ABC, ModelElement):
         np.complex128
             The detector output.
         """
-        
+
 

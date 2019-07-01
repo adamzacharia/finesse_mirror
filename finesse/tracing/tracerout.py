@@ -5,8 +5,8 @@ Output data structure for non-utility beam trace executions.
 from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
-from ..components.node import QSetMode
-from ..gaussian import BeamParam
+from finesse.components.node import QSetMode
+from finesse.gaussian import BeamParam
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 

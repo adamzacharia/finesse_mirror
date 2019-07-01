@@ -4,8 +4,8 @@ Signal-type electrical component for producing signal inputs.
 
 import numpy as np
 
-from .general import Connector
-from .node import NodeType, NodeDirection
+from finesse.components.general import Connector
+from finesse.components.node import NodeType, NodeDirection
 
 
 class SignalGenerator(Connector):
