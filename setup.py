@@ -60,8 +60,8 @@ def ext_modules():
         language='c',
     )
     constants_ext = Extension(
-        "constants.constants",
-        sources=[root_dir+"/finesse/constants/constants.pyx"],
+        "constants",
+        sources=[root_dir+"/finesse/constants.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
         extra_compile_args=['-O3'],
@@ -196,7 +196,7 @@ setup(
     cmdclass={'build_ext': build_ext},
     zip_safe=False,
     package_data={
-        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd', 'constants/*.pxd']
+        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd']
     },
     install_requires=REQUIREMENTS,
     extras_require=EXTRAS,

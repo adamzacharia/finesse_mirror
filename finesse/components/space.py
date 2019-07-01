@@ -5,6 +5,7 @@ Space-type objects representing physical distances between components.
 import numpy as np
 import logging
 
+from finesse import constants
 from finesse.components import Connector, NodeType, Surface
 from finesse.knm import run_bayer_helms, knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
@@ -214,7 +215,7 @@ class Space(Connector):
 
         for freq in sim.frequencies:
             a = self.__I * np.exp(
-                -2j * np.pi * self.nr * self.L * freq.f / sim.model._CLIGHT)
+                -2j * np.pi * self.nr * self.L * freq.f / constants.C_LIGHT)
             sim[(self, 'p1.i->p2.o', freq, freq)][:] = a
             sim[(self, 'p2.i->p1.o', freq, freq)][:] = a
 
@@ -223,7 +224,7 @@ class Space(Connector):
                 self._fill_space_phase_signal(sim, carrier)
 
     def _fill_space_phase_signal(self, sim, carrier):
-        f0 = sim.model._CLIGHT / sim.model.lambda0
+        f0 = constants.C_LIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
         c_p1_i = carrier.out[carrier.field(self.p1.i)]
@@ -261,6 +262,7 @@ class Space(Connector):
                 nr,
                 sim.homs,
                 sim.model.constants,
+                sim.model.lambda0,
                 phase
             )
         elif direction == 2:
@@ -270,6 +272,7 @@ class Space(Connector):
                 nr,
                 sim.homs,
                 sim.model.constants,
+                sim.model.lambda0,
                 phase
             )
 
@@ -310,7 +313,8 @@ class Space(Connector):
             qx_p2o, qy_p2o,
             0.0, 0.0, # zero misalignment as we're in a space
             nr,
-            sim.model.constants
+            sim.model.constants,
+            sim.model.lambda0
         )
 
         # compute the phase of k_0000 on transmission from port 2 to port 1
@@ -320,7 +324,8 @@ class Space(Connector):
             qx_p1o, qy_p1o,
             0.0, 0.0, # zero misalignment as we're in a space
             nr,
-            sim.model.constants
+            sim.model.constants,
+            sim.model.lambda0
         )
 
         # TODO (sjr) should probably replace with KnmSpaceNodeDirection enum ala Mirror

@@ -6,6 +6,7 @@ import enum
 
 import numpy as np
 
+from finesse import constants
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms
 from finesse.utilities import refractive_indices
@@ -266,7 +267,7 @@ class Mirror(Surface):
             # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
             factor = amp * 1 * 0.5
             # TODO: Remove hardcoded f0 value
-            f0 = sim.model._CLIGHT / 1064e-9
+            f0 = constants.C_LIGHT / 1064e-9
             factor *= 2 * (1 + freq.carrier.f / f0) * self._r
             ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
 
@@ -321,7 +322,7 @@ class Mirror(Surface):
                 xgamma, ygamma,
                 nr1,
                 sim.homs,
-                sim.model.constants
+                sim.model.lambda0
             )
         # node p2.i -> p2.o (reflection port p2 -> p2)
         elif direction == KnmMirrorNodeDirection.MR22:
@@ -332,7 +333,7 @@ class Mirror(Surface):
                 xgamma, ygamma,
                 nr2,
                 sim.homs,
-                sim.model.constants
+                sim.model.lambda0
             )
         # node p1.i -> p2.o (transmission port p1 -> p2)
         elif direction == KnmMirrorNodeDirection.MR12:
@@ -344,7 +345,7 @@ class Mirror(Surface):
                 xgamma, ygamma,
                 nr2,
                 sim.homs,
-                sim.model.constants
+                sim.model.lambda0
             )
         # node p2.i -> p1.o (transmission port p2 -> p1)
         elif direction == KnmMirrorNodeDirection.MR21:
@@ -356,7 +357,7 @@ class Mirror(Surface):
                 xgamma, ygamma,
                 nr1,
                 sim.homs,
-                sim.model.constants
+                sim.model.lambda0
             )
 
     def _make_knm_matrices(self, sim):

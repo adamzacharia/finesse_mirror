@@ -8,6 +8,7 @@ import cmath
 
 import numpy as np
 
+from finesse import constants
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
 from finesse.utilities.maths import apply_ABCD
@@ -425,7 +426,7 @@ class Cavity(ModelElement):
         self.__rt_gouy_y = 2.0 * np.arccos(np.sign(_B_y) * np.sqrt(self.__stability_y))
 
     def _update_FSR(self):
-        self.__FSR = self._model._CLIGHT/self.__length
+        self.__FSR = constants.C_LIGHT / self.__length
 
     def _update_power(self):
         from finesse.tracing import TraceType, Tracer

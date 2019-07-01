@@ -16,6 +16,7 @@ from datetime import datetime
 
 # TODO: decide what is to be exposed by "import finesse"
 # - below seem fine so far but will want to add more
+from finesse.constants import values as constants
 from .element import ModelElement, Parameter, model_parameter, Rebuild
 from .gaussian import BeamParam
 from .model import Model, SpatialType

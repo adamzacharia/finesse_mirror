@@ -8,8 +8,9 @@ import cython
 import numpy as np
 cimport numpy as np
 
-from finesse.constants.constants cimport constants
-from finesse.constants.constants cimport Constants
+# NOTE
+# - Constants is the cdef class (instantiated and owned by Model)
+# - constants is the cdef struct, containing the actual values, owned by Constants
 from finesse.cmath.cmath cimport carg, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
@@ -131,8 +132,7 @@ cdef complex_t k_mm(
     int m1, int m2,
     complex_t q1, complex_t q2,
     double gamma,
-    double nr,
-    constants* consts
+    double nr, double lambda0
 ):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -169,7 +169,7 @@ cdef complex_t k_mm(
         FS = 0.5 * K / (1.0 + K0)
         F = 0.5 * K.conjugate()
 
-    Theta = Gaussian.w0_size(q2, nr, consts) / Gaussian.z_R(q2)
+    Theta = Gaussian.w0_size(q2, nr, lambda0) / Gaussian.z_R(q2)
 
     if gamma == 0.0:
         x1 = x2 = XS = X = ex = COMPLEX_0
@@ -208,8 +208,7 @@ cdef complex_t k_nmnm(
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
-    double nr,
-    constants* consts
+    double nr, double lambda0
 ):
     cdef:
         complex_t COMPLEX_0 = 0 + 0j
@@ -223,8 +222,8 @@ cdef complex_t k_nmnm(
             else:
                 return COMPLEX_0
 
-    z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, consts)
-    z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, consts)
+    z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
+    z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
 
     return z1 * z2
 
@@ -236,7 +235,7 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
     double xgamma, double ygamma,
     double nr_out,
     int[:, ::1] all_tem_HG,
-    Constants consts_cls,
+    double lambda0,
     double phase=0.0
 ):
     """
@@ -287,7 +286,6 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
         int n1, n2, m1, m2
         Py_ssize_t i, j
         complex_t knm_single
-        constants* consts = &consts_cls.consts
 
     # declare knm_view as a contiguous memory view on knm
     cdef complex_t[:, ::1] knm_view = knm
@@ -303,7 +301,7 @@ cpdef np.ndarray[complex_t, ndim=2] run_bayer_helms(
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr_out,
-                consts
+                lambda0
             )
             if phase == 0.0:
                 knm_view[i][j] = knm_single
@@ -319,7 +317,7 @@ cpdef double knm_phase(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    Constants consts_cls
+    double lambda0
 ):
     """
     knm_phase(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
@@ -371,6 +369,6 @@ cpdef double knm_phase(
             n1, m1, n2, m2,
             qx1, qy1, qx2, qy2,
             xgamma, ygamma, nr_out,
-            &consts_cls.consts
+            lambda0
         )
     )

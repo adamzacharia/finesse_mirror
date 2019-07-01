@@ -15,7 +15,7 @@ import networkx as nx
 
 import logging
 
-from finesse.constants.constants import Constants
+from finesse import constants
 from .components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
 from .components.node import QSetMode, NodeType
 from .components.general import CouplingType
@@ -123,8 +123,7 @@ class Model(object):
         self.__fsig = None
 
         # constants
-        self.constants = Constants()
-        # TODO remove below once constants class is working
+        # TODO (sjr) determine where to store and set these properly
         self.__lambda0 = 1064e-9
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -135,7 +134,6 @@ class Model(object):
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
-        self._CLIGHT     = 299792458
 
         self._freeze()
 
@@ -218,7 +216,7 @@ class Model(object):
 
         :getter: Returns frequency in Hertz
         """
-        return self._CLIGHT / self.__lambda0
+        return constants.C_LIGHT / self.__lambda0
 
     @property
     def epsilon(self):
