@@ -38,7 +38,7 @@ cdef class ComplexMath:
     cdef complex_t pow_complex(complex_t z, double n)
 
     @staticmethod
-    cdef complex_t inv_complex(complex_t z)
+    cdef int inv_complex(complex_t* res, complex_t z) except -1
 
     @staticmethod
     cdef complex_t z_by_phr(complex_t z, double ph)

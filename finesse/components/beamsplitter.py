@@ -240,7 +240,9 @@ class Beamsplitter(Surface):
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
         if not self._recompute_abcd:
-            return self._abcd_matrices.get((from_node, to_node, direction), None)
+            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+            if stored_M is not None:
+                return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -250,7 +252,7 @@ class Beamsplitter(Surface):
         nr1 = 1.0 if fn_space is None else fn_space.nr
         nr2 = 1.0 if tn_space is None else tn_space.nr
 
-        Rc = self.Rcx if direction == 'x' else self.Rcy
+        Rc = self.Rcx.value if direction == 'x' else self.Rcy.value
 
         alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law

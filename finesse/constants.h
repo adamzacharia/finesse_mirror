@@ -1,7 +1,8 @@
 #ifndef FINESSE_CONSTANTS_H_
 #define FINESSE_CONSTANTS_H_
 
-#include "complex.h"
+#include <complex.h>
+#include <float.h>
 
 double C_LIGHT = 299792458.0;
 long double PI = 3.14159265358979323846;

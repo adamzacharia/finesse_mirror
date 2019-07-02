@@ -87,18 +87,16 @@ cdef class ComplexMath:
         return cpow(z, n)
 
     @staticmethod
-    cdef complex_t inv_complex(complex_t z):
-        cdef:
-            double tmp_d
-            complex_t tmp_c
+    cdef int inv_complex(complex_t* res, complex_t z) except -1:
+        cdef double tmp_d
 
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
 
         tmp_d = 1.0 / cabs(z)
 
-        tmp_c = creal(z) * tmp_d - 1j * cimag(z) * tmp_d
-        return tmp_c
+        res[0] = creal(z) * tmp_d - 1j * cimag(z) * tmp_d
+        return 0
 
     @staticmethod
     cdef complex_t z_by_phr(complex_t z, double ph):

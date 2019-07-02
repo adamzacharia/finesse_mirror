@@ -197,7 +197,9 @@ class Space(Connector):
             outputs.
         """
         if not self._recompute_abcd:
-            return self._abcd_matrices.get((from_node, to_node, direction), None)
+            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+            if stored_M is not None:
+                return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
         M = np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])
@@ -207,6 +209,9 @@ class Space(Connector):
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??
         self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        # TODO (sjr) K12, K21 initialisations should only happen once
+        self.K12 = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.K21 = np.eye(sim.homs.shape[0], dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
@@ -255,7 +260,8 @@ class Space(Connector):
         phase
     ):
         if direction == 1:
-            self.K12 = run_bayer_helms(
+            run_bayer_helms(
+                self.K12,
                 qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
@@ -265,7 +271,8 @@ class Space(Connector):
                 phase
             )
         elif direction == 2:
-            self.K21 = run_bayer_helms(
+            run_bayer_helms(
+                self.K21,
                 qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
@@ -279,8 +286,9 @@ class Space(Connector):
         Nhoms = sim.model.Nhoms
 
         if not sim.is_modal:
-            self.K12 = np.eye(Nhoms, dtype=np.complex128)
-            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            return
 
         # get beam parameters
         node_q_map = sim.model.last_trace.data

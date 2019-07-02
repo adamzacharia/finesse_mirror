@@ -104,6 +104,9 @@ class Lens(Connector):
 
     def _on_build(self, sim):
         self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        # TODO (sjr) K12, K21 initialisations should only happen once
+        self.K12 = np.eye(Nhoms, dtype=np.complex128)
+        self.K21 = np.eye(Nhoms, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
@@ -117,7 +120,8 @@ class Lens(Connector):
         phase
     ):
         if direction == 1:
-            self.K12 = run_bayer_helms(
+            run_bayer_helms(
+                self.K12,
                 qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
@@ -126,7 +130,8 @@ class Lens(Connector):
                 phase
             )
         elif direction == 2:
-            self.K21 = run_bayer_helms(
+            run_bayer_helms(
+                self.K21,
                 qx1, qy1, qx2, qy2,
                 0.0, 0.0,
                 nr,
@@ -139,8 +144,9 @@ class Lens(Connector):
         Nhoms = sim.model.Nhoms
 
         if not sim.is_modal:
-            self.K12 = np.eye(Nhoms, dtype=np.complex128)
-            self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            return
 
         # get beam parameters...
         node_q_map = sim.model.last_trace.data

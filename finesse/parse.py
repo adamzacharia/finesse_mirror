@@ -162,7 +162,8 @@ class KatParser():
                             _ni = getattr(
                                 getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
                             )
-                            model.tag_node(_ni, n)
+                            try: model.tag_node(_ni, n)
+                            except: pass
 
         # Connect all of the components up with spaces
         for block, d in blocks.items():

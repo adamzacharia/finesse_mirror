@@ -509,6 +509,7 @@ class Connector(ModelElement):
 
     def _store_ABCD(self, M, from_node, to_node, direction):
         self._abcd_matrices[(from_node, to_node, direction)] = M
+        self._recompute_abcd = False
 
     def ABCD(self, from_node, to_node, direction='x'):
         """ABCD matrix computation for a generic component, simply returns

@@ -154,7 +154,9 @@ class Mirror(Surface):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         if not self._recompute_abcd:
-            return self._abcd_matrices.get((from_node, to_node, direction), None)
+            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+            if stored_M is not None:
+                return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -194,6 +196,11 @@ class Mirror(Surface):
     def _on_build(self, sim):
         nhom = sim.homs.shape[0]
         self.__I = np.eye(nhom, dtype=np.complex128)
+        # TODO (sjr) K11, K12, K21, K22 initialisations should only happen once
+        self.K11 = np.eye(nhom, dtype=np.complex128)
+        self.K12 = np.eye(nhom, dtype=np.complex128)
+        self.K21 = np.eye(nhom, dtype=np.complex128)
+        self.K22 = np.eye(nhom, dtype=np.complex128)
 
         # compute K11, K22, K12, K21
         self._make_knm_matrices(sim)
@@ -318,7 +325,8 @@ class Mirror(Surface):
         if direction == KnmMirrorNodeDirection.MR11:
             xgamma = 2*self.xbeta
             ygamma = 2*self.ybeta
-            self.K11 = run_bayer_helms(
+            run_bayer_helms(
+                self.K11,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
@@ -329,7 +337,8 @@ class Mirror(Surface):
         elif direction == KnmMirrorNodeDirection.MR22:
             xgamma =  2*self.xbeta
             ygamma = -2*self.ybeta
-            self.K22 = run_bayer_helms(
+            run_bayer_helms(
+                self.K22,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
@@ -341,7 +350,8 @@ class Mirror(Surface):
             GAMMA_FACTOR = -(1 - nr1/nr2)
             xgamma = GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
-            self.K12 = run_bayer_helms(
+            run_bayer_helms(
+                self.K12,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr2,
@@ -353,7 +363,8 @@ class Mirror(Surface):
             GAMMA_FACTOR = (1 - nr2/nr1)
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
-            self.K21 = run_bayer_helms(
+            run_bayer_helms(
+                self.K21,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
                 nr1,
@@ -371,10 +382,10 @@ class Mirror(Surface):
 
         # plane-wave simulation, set knm matrices to identity
         if not sim.is_modal:
-            self.K11 = np.eye(Nhoms, dtype=np.complex128)
-            self.K12 = np.eye(Nhoms, dtype=np.complex128)
-            self.K21 = np.eye(Nhoms, dtype=np.complex128)
-            self.K22 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K11 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K12 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K21 = np.eye(Nhoms, dtype=np.complex128)
+            #self.K22 = np.eye(Nhoms, dtype=np.complex128)
             return
 
         # get beam parameters...
