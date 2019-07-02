@@ -61,6 +61,7 @@ details of the underlying methods used.
 .. autosummary::
     :toctree: .
 
+    finesse.constants
     finesse.exceptions
     finesse.freeze
     finesse.paths

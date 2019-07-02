@@ -8,7 +8,7 @@ import cython
 import numpy as np
 cimport numpy as np
 
-from finesse.cmath.cmath cimport carg, creal, cimag, csqrt # complex.h functions
+from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
@@ -132,7 +132,7 @@ cdef int k_mm(
     complex_t q1, complex_t q2,
     double gamma,
     double nr, double lambda0
-):
+) except -1:
     cdef:
         double Theta, K0
         double gg0, z2z0
@@ -161,9 +161,9 @@ cdef int k_mm(
             0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
         )
         K0 = 2.0 * creal(K)
-        ComplexMath.inv_complex(&k1, csqrt(COMPLEX_1 + K.conjugate()))
+        ComplexMath.inv_complex(&k1, csqrt(COMPLEX_1 + conj(K)))
         FS = 0.5 * K / (1.0 + K0)
-        F = 0.5 * K.conjugate()
+        F = 0.5 * conj(K)
 
     Theta = Gaussian.w0_size(q2, nr, lambda0) / Gaussian.z_R(q2)
 
@@ -179,7 +179,7 @@ cdef int k_mm(
         # inner bracket of X^hat
         x1 = z2z0 + 0.0j - COMPLEX_I
         # inner bracket of X
-        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * K.conjugate())*COMPLEX_I
+        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * conj(K))*COMPLEX_I
 
         # multiply by k1 which is (1 + K*)^(-0.5)
         # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
@@ -189,7 +189,7 @@ cdef int k_mm(
 
     out1 = Math.msign(m2)
     out2 = (
-        ComplexMath.pow_complex(COMPLEX_1 + K.conjugate(), 0.5 * (-m1 - m2 -1)) *
+        ComplexMath.pow_complex(COMPLEX_1 + conj(K), 0.5 * (-m1 - m2 -1)) *
         sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + K0)**(m1 + 0.5))
     )
 
@@ -208,7 +208,7 @@ cdef int k_nmnm(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr, double lambda0
-):
+) except -1:
     cdef:
         complex_t z1, z2
 
@@ -247,6 +247,9 @@ cpdef int run_bayer_helms(
 
     Parameters
     ----------
+    out : np.ndarray
+        Array (2D) to which the coupling coefficient matrix is saved.
+
     qx1 : np.complex128
         Input beam parameter in tangential plane.
 

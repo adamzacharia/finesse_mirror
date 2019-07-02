@@ -4,7 +4,7 @@ containing the constant values.
 
 This tuple is imported in the top-level Finesse module via
 ``from finesse.constants import values as constants``, allowing
-access to this structure with:
+access to this structure with::
 
     from finesse import constants
 

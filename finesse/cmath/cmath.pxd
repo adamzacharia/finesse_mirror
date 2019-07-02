@@ -7,6 +7,7 @@ cimport numpy as np
 cdef extern from "complex.h":
     double cabs(double complex z)
     double carg(double complex z)
+    double complex conj(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
     double csqrt(double complex z)
