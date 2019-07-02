@@ -214,7 +214,7 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            node = f"{nodes[v][0]}.n{nodes[v][1]}.{direction}"
+                            node = f"{nodes[v][0]}.p{nodes[v][1]}.{direction}"
                             n = model
                             for attr in node.split("."):
                                 n = getattr(n, attr)
