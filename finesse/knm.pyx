@@ -5,8 +5,6 @@ Functions for the computation of coupling coefficients.
 """
 
 import cython
-import numpy as np
-cimport numpy as np
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
@@ -241,7 +239,7 @@ cpdef int run_bayer_helms(
     double lambda0
 ) except -1:
     """
-    run_bayer_helms(qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG)
+    run_bayer_helms(out, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, lambda0)
 
     Compute the knmn'm' matrix using the Bayer-Helms analytic method.
 
@@ -306,6 +304,26 @@ cpdef int run_bayer_helms(
 @cython.wraparound(False) # disable negative indexing
 @cython.initializedcheck(False) # disable checks for memory view initialisation on every access
 cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn):
+    """
+    rotate_knm_phase(knm_mat, all_tem_HG, turn)
+
+    Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
+    the :math:`k_{0000}` coupling coefficient.
+
+    Parameters
+    ----------
+    knm_mat : np.ndarray
+        The array (2D) of coupling coefficients.
+
+    all_tem_HG : np.ndarray
+        Array of HG modes that the couplings were computed between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    turn : bool
+        Flag indicating whether to check for the need to flip specific elements
+        of the coupling coefficient matrix; set to `True` for any :class:`.Mirror`
+        or :class:`.Beamsplitter` reflection couplings.
+    """
     cdef:
         Py_ssize_t i, j
         int n2

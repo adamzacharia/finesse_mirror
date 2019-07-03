@@ -244,12 +244,7 @@ class::
 Documenting cython extensions
 -----------------------------
 
-Module, class, method and attribute docstrings work almost identically in Cython files (``.pyx`` extension)
-to pure Python files. There are a few important exceptions to note however:
-
-- only classes/methods declared with ``cpdef`` of ``def`` will be documented,
-- any class or method declared as ``cdef`` will **not** generate documentation (if a class is declared
-  as ``cdef`` but contains ``cpdef`` or ``def`` methods then these will also **not** be documented).
+See :ref:`cython_documenting`.
 
 Building the Documentation
 ==========================

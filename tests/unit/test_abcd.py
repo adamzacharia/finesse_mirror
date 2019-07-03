@@ -143,6 +143,9 @@ class MirrorABCDTestCase(ModelTestCase):
         # radius of curvature = -5.5m, nr1 = nr2 = 1.0
         RoC = -5.5
         mirror.Rc = RoC
+        # FIXME (sjr) this line allows test to pass, but mirror.Rc should set _recompute_abcd to
+        #             True anyway --- seems somehow not being set
+        #mirror._recompute_abcd = True
         result_neg_roc = mirror.ABCD(mirror.p1.i, mirror.p1.o)
         target_neg_roc = abcd_mirror_r(1.0, RoC)
         self.assertListEqual(result_neg_roc.tolist(), target_neg_roc.tolist())

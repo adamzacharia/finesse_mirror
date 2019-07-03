@@ -85,7 +85,7 @@ defining your own or redefining from elsewhere.* To do this, simply add the foll
 If the fast function you need in your extension is one defined in these C headers then you can
 simply import this function in your `.pyx` file(s) with::
 
-    from finesse.cmath cimport <function_name>
+    from finesse.cmath.cmath cimport <function_name>
 
 And if this function is not yet included in the ``cdef extern`` block of ``finesse/cmath/cmath.pxd``
 then simply add it as a declaration using the function signature given in the `Common Mathematical Functions C reference <https://en.cppreference.com/w/c/numeric/math>`_ or
@@ -213,7 +213,7 @@ for all `.pyx` files which show the level of interaction each line has with the 
 
 TODO include image (e.g. screenshot from knm.html)
 
-.. _cython_resources:
+.. _cython_documenting
 
 Documenting Cython extensions
 -----------------------------
@@ -224,7 +224,9 @@ to note is that any `cdef` functions (regardless of whether they exist as part o
 not) with docstrings will not be documented during the Sphinx build process - this should be fairly
 obvious given that `cdef` functions are not exposed to the Python API. This is not a problem for the
 most part, as only Finesse developers involved with writing Cython extensions will use `cdef` functions;
-everything accessible by Finesse users (i.e. everything but `cdef` functions) is documentable.
+everything accessible by Finesse users (i.e. everything *but* `cdef` functions) is documentable.
+
+.. _cython_resources:
 
 Useful resources
 ----------------

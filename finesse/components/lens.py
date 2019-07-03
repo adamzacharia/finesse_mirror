@@ -119,23 +119,18 @@ class Lens(Connector):
         nr, direction,
     ):
         if direction == 1:
-            run_bayer_helms(
-                self.K12,
-                qx1, qy1, qx2, qy2,
-                0.0, 0.0,
-                nr,
-                sim.homs,
-                sim.model.lambda0
-            )
+            Knm = self.K12
         elif direction == 2:
-            run_bayer_helms(
-                self.K21,
-                qx1, qy1, qx2, qy2,
-                0.0, 0.0,
-                nr,
-                sim.homs,
-                sim.model.lambda0
-            )
+            Knm = self.K21
+
+        run_bayer_helms(
+            Knm,
+            qx1, qy1, qx2, qy2,
+            0.0, 0.0,
+            nr,
+            sim.homs,
+            sim.model.lambda0
+        )
 
     def _make_knm_matrices(self, sim):
         if not sim.is_modal:
