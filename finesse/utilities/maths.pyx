@@ -16,9 +16,6 @@
     See :ref:`cython_guide` for further details.
 """
 
-### NOTE the functions in here should be ones which are used frequently enough
-###      from the pure Python parts of Finesse to justify cythonising them
-
 import cython
 from finesse.cmath.cmath cimport complex_t
 from finesse.cmath.cmath cimport ComplexMath

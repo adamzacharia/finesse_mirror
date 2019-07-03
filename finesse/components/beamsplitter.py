@@ -2,13 +2,28 @@
 Optical components representing physical beamsplitters.
 """
 
+import enum
+
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
+from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.utilities import refractive_indices
+from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
+
+class KnmBSNodeDirection(enum.IntEnum):
+    BS12 = 1
+    BS21 = 2
+    BS34 = 3
+    BS43 = 4
+    BS13 = 5
+    BS31 = 6
+    BS24 = 7
+    BS42 = 8
 
 # TODO (sjr) these have to be repeated currently as the descriptors
 #            are not inherited from Surface
@@ -330,6 +345,7 @@ class Beamsplitter(Surface):
         self.K31 = tmp.copy()
         self.K42 = tmp.copy()
 
+        self._make_knm_matrices(sim)
         self.K12_loss = np.ones(nhom, dtype=np.float64)
         self.K21_loss = np.ones(nhom, dtype=np.float64)
         self.K34_loss = np.ones(nhom, dtype=np.float64)
@@ -418,3 +434,182 @@ class Beamsplitter(Surface):
             for freq in sim.frequencies:
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
+
+    def _make_singular_knm_matrix(
+        self, sim,
+        qx1, qy1, qx2, qy2,
+        nr1, nr2, co2,
+        direction
+    ):
+        # port p1 -> p2 (reflection)
+        if direction == KnmBSNodeDirection.BS12:
+            Knm = self.K12
+            xgamma = 2.0 * self.xbeta
+            ygamma = 2.0 * self.__cos_alpha * self.ybeta
+            nr = nr1
+        # port p2 -> p1 (reflection)
+        elif direction == KnmBSNodeDirection.BS21:
+            Knm = self.K21
+            xgamma = 2.0 * self.xbeta
+            ygamma = 2.0 * self.__cos_alpha * self.ybeta
+            nr = nr1
+        # port p3 -> p4 (reflection)
+        elif direction == KnmBSNodeDirection.BS34:
+            Knm = self.K34
+            xgamma = 2.0 * self.xbeta
+            ygamma = -2.0 * co2 * self.ybeta
+            nr = nr2
+        # port p4 -> p3 (reflection)
+        elif direction == KnmBSNodeDirection.BS43:
+            Knm = self.K43
+            xgamma = 2.0 * self.xbeta
+            ygamma = -2.0 * co2 * self.ybeta
+            nr = nr2
+        # port p1 -> p3 (transmission)
+        elif direction == KnmBSNodeDirection.BS13:
+            Knm = self.K13
+            GAMMA_FACTOR = -(1 - nr1 / nr2)
+            xgamma = GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            nr = nr2
+        # port p3 -> p1 (transmission)
+        elif direction == KnmBSNodeDirection.BS31:
+            Knm = self.K31
+            GAMMA_FACTOR = (1 - nr2 / nr1)
+            xgamma = -GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            nr = nr1
+        # port p2 -> p4 (transmission)
+        elif direction == KnmBSNodeDirection.BS24:
+            Knm = self.K24
+            GAMMA_FACTOR = -(1 - nr1 / nr2)
+            xgamma = GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            nr = nr2
+        # port p4 -> p2 (transmission)
+        elif direction == KnmBSNodeDirection.BS42:
+            Knm = self.K42
+            GAMMA_FACTOR = (1 - nr2 / nr1)
+            xgamma = -GAMMA_FACTOR * self.xbeta
+            ygamma = GAMMA_FACTOR * self.ybeta
+            nr = nr1
+
+        run_bayer_helms(
+            Knm,
+            qx1, qy1, qx2, qy2,
+            xgamma, ygamma,
+            nr,
+            sim.homs,
+            sim.model.lambda0
+        )
+
+    def _make_knm_matrices(self, sim):
+        if not sim.is_modal:
+            return
+
+        # get beam parameters...
+        node_q_map = sim.model.last_trace.data
+        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
+        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+        qx_p3i, qy_p3i, _ = node_q_map[self.p3.i]
+        qx_p3o, qy_p3o, _ = node_q_map[self.p3.o]
+        qx_p4i, qy_p4i, _ = node_q_map[self.p4.i]
+        qx_p4o, qy_p4o, _ = node_q_map[self.p4.o]
+
+        # ... and refractive indices of spaces
+        nr1, nr2 = refractive_indices(self.p1, self.p3)
+
+        if nr1 == 0:
+            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+        if nr2 == 0:
+            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
+
+        # compute propagations of q -> q' for each coupling
+        # to be used as the input bases for computing knm
+        # -> reflections
+        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr1, nr1)
+        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr1)
+        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr1, nr1)
+        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr1, nr1)
+        qx_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'x'), qx_p3i, nr2, nr2)
+        qy_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'y'), qy_p3i, nr2, nr2)
+        qx_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'x'), qx_p4i, nr2, nr2)
+        qy_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'y'), qy_p4i, nr2, nr2)
+        # -> transmissions
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'x'), qx_p1i, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'y'), qy_p1i, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'x'), qx_p2i, nr1, nr2)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'y'), qy_p2i, nr1, nr2)
+        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'x'), qx_p3i, nr2, nr1)
+        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'y'), qy_p3i, nr2, nr1)
+        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'x'), qx_p4i, nr2, nr1)
+        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i, nr2, nr1)
+
+        # angle coefficient that scales depending on beam rotation
+        co2 = np.cos(np.arcsin(np.sin(np.radians(self.__alpha) * (nr1 / nr2))))
+
+        # K12
+        self._make_singular_knm_matrix(
+            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p2o, qy_p2o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS12
+        )
+        rotate_knm_phase(self.K12, sim.homs, turn=True)
+
+        # K21
+        self._make_singular_knm_matrix(
+            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p1o, qy_p1o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS21
+        )
+        rotate_knm_phase(self.K21, sim.homs, turn=True)
+
+        # K34
+        self._make_singular_knm_matrix(
+            sim, qx_p3i_prefl, qy_p3i_prefl, qx_p4o, qy_p4o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS34
+        )
+        rotate_knm_phase(self.K34, sim.homs, turn=True)
+
+        # K43
+        self._make_singular_knm_matrix(
+            sim, qx_p4i_prefl, qy_p4i_prefl, qx_p3o, qy_p3o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS43
+        )
+        rotate_knm_phase(self.K43, sim.homs, turn=True)
+
+        # K13
+        self._make_singular_knm_matrix(
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p3o, qy_p3o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS13
+        )
+        rotate_knm_phase(self.K13, sim.homs, turn=False)
+
+        # K31
+        self._make_singular_knm_matrix(
+            sim, qx_p3i_ptrns, qy_p3i_ptrns, qx_p1o, qy_p1o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS31
+        )
+        rotate_knm_phase(self.K31, sim.homs, turn=False)
+
+        # K24
+        self._make_singular_knm_matrix(
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p4o, qy_p4o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS24
+        )
+        rotate_knm_phase(self.K24, sim.homs, turn=False)
+
+        # K42
+        self._make_singular_knm_matrix(
+            sin, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o, qy_p2o,
+            nr1, nr2, co2,
+            KnmBSNodeDirection.BS42
+        )
+        rotate_knm_phase(self.K42, sim.homs, turn=False)

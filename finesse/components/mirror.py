@@ -8,7 +8,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms
+from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -161,9 +161,9 @@ class Mirror(Surface):
         self._ABCD_prechecks(from_node, to_node)
 
         if direction == 'x':
-            Rc = self.Rcx
+            Rc = self.Rcx.value
         else:
-            Rc = self.Rcy
+            Rc = self.Rcy.value
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.space
@@ -321,56 +321,41 @@ class Mirror(Surface):
         nr1, nr2,
         direction
     ):
-        # node p1.i -> p1.o (reflection port p1 -> p1)
+        # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
-            xgamma = 2*self.xbeta
-            ygamma = 2*self.ybeta
-            run_bayer_helms(
-                self.K11,
-                qx1, qy1, qx2, qy2,
-                xgamma, ygamma,
-                nr1,
-                sim.homs,
-                sim.model.lambda0
-            )
-        # node p2.i -> p2.o (reflection port p2 -> p2)
+            Knm = self.K11
+            xgamma = 2.0 * self.xbeta
+            ygamma = 2.0 * self.ybeta
+            nr = nr1
+        # port p2 -> p2 (reflection)
         elif direction == KnmMirrorNodeDirection.MR22:
-            xgamma =  2*self.xbeta
-            ygamma = -2*self.ybeta
-            run_bayer_helms(
-                self.K22,
-                qx1, qy1, qx2, qy2,
-                xgamma, ygamma,
-                nr2,
-                sim.homs,
-                sim.model.lambda0
-            )
-        # node p1.i -> p2.o (transmission port p1 -> p2)
+            Knm = self.K22
+            xgamma = 2.0 * self.xbeta
+            ygamma = -2.0 * self.ybeta
+            nr = nr2
+        # port p1 -> p2 (transmission)
         elif direction == KnmMirrorNodeDirection.MR12:
-            GAMMA_FACTOR = -(1 - nr1/nr2)
+            Knm = self.K12
+            GAMMA_FACTOR = -(1 - nr1 / nr2)
             xgamma = GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
-            run_bayer_helms(
-                self.K12,
-                qx1, qy1, qx2, qy2,
-                xgamma, ygamma,
-                nr2,
-                sim.homs,
-                sim.model.lambda0
-            )
-        # node p2.i -> p1.o (transmission port p2 -> p1)
+            nr = nr2
+        # port p2 -> p1 (transmission)
         elif direction == KnmMirrorNodeDirection.MR21:
-            GAMMA_FACTOR = (1 - nr2/nr1)
+            Knm = self.K21
+            GAMMA_FACTOR = (1 - nr2 / nr1)
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
-            run_bayer_helms(
-                self.K21,
-                qx1, qy1, qx2, qy2,
-                xgamma, ygamma,
-                nr1,
-                sim.homs,
-                sim.model.lambda0
-            )
+            nr = nr1
+
+        run_bayer_helms(
+            Knm,
+            qx1, qy1, qx2, qy2,
+            xgamma, ygamma,
+            nr,
+            sim.homs,
+            sim.model.lambda0
+        )
 
     def _make_knm_matrices(self, sim):
         # if no lengths, radii of curvature, focal lengths or refractive indices
@@ -378,14 +363,7 @@ class Mirror(Surface):
         #if not self._model._retrace_required:
         #    return
 
-        Nhoms = sim.model.Nhoms
-
-        # plane-wave simulation, set knm matrices to identity
         if not sim.is_modal:
-            #self.K11 = np.eye(Nhoms, dtype=np.complex128)
-            #self.K12 = np.eye(Nhoms, dtype=np.complex128)
-            #self.K21 = np.eye(Nhoms, dtype=np.complex128)
-            #self.K22 = np.eye(Nhoms, dtype=np.complex128)
             return
 
         # get beam parameters...
@@ -424,21 +402,36 @@ class Mirror(Surface):
             nr1, nr2,
             KnmMirrorNodeDirection.MR11
         )
+        rotate_knm_phase(
+            self.K11, sim.homs, turn=True
+        )
+
         # K22
         self._make_singular_knm_matrix(
             sim, qx_p2i_prefl, qy_p2i_prefl, qx_p2o, qy_p2o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR22
         )
+        rotate_knm_phase(
+            self.K22, sim.homs, turn=True
+        )
+
         # K12
         self._make_singular_knm_matrix(
             sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR12
         )
+        rotate_knm_phase(
+            self.K12, sim.homs, turn=False
+        )
+
         # K21
         self._make_singular_knm_matrix(
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
             nr1, nr2,
             KnmMirrorNodeDirection.MR21
+        )
+        rotate_knm_phase(
+            self.K21, sim.homs, turn=False
         )

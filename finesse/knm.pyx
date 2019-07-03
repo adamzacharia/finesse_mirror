@@ -230,6 +230,7 @@ cdef int k_nmnm(
 
 @cython.boundscheck(False) # disable bounds checking
 @cython.wraparound(False) # disable negative indexing
+@cython.initializedcheck(False) # disable checks for memory view initialisation on every access
 cpdef int run_bayer_helms(
     complex_t[:, ::1] out,
     complex_t qx1, complex_t qy1,
@@ -237,18 +238,17 @@ cpdef int run_bayer_helms(
     double xgamma, double ygamma,
     double nr_out,
     int[:, ::1] all_tem_HG,
-    double lambda0,
-    double phase=0.0
+    double lambda0
 ) except -1:
     """
-    run_bayer_helms(qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, phase)
+    run_bayer_helms(qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG)
 
     Compute the knmn'm' matrix using the Bayer-Helms analytic method.
 
     Parameters
     ----------
     out : np.ndarray
-        Array (2D) to which the coupling coefficient matrix is saved.
+        Array (2D) in which the coupling coefficient matrix is stored.
 
     qx1 : np.complex128
         Input beam parameter in tangential plane.
@@ -275,25 +275,14 @@ cpdef int run_bayer_helms(
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
-    phase : float, optional
-        Optional phase by which to rotate each computed coupling coefficient,
-        in radians. Defaults to zero.
-
-    Returns
-    -------
-    out : np.ndarray
-        An array with `shape = N * N` where `N = all_tem_HG.shape[0]` containing the complex
-        coupling coefficients between each mode.
+    lambda0 : float
+        Default wavelength of the light field, in metres.
     """
     cdef:
         Py_ssize_t N = all_tem_HG.shape[0]
-        #np.ndarray[complex_t, ndim=2] knm = np.zeros((N, N), dtype=np.complex128)
         int n1, n2, m1, m2
         Py_ssize_t i, j
         complex_t knm_single
-
-    # declare knm_view as a contiguous memory view on knm
-    #cdef complex_t[:, ::1] knm_view = out
 
     for i in range(N):
         n1 = all_tem_HG[i][0]
@@ -309,75 +298,27 @@ cpdef int run_bayer_helms(
                 nr_out,
                 lambda0
             )
-            if phase == 0.0:
-                out[i][j] = knm_single
-            else:
-                out[i][j] = ComplexMath.z_by_phr(knm_single, phase)
+            out[i][j] = knm_single
 
     return 0
 
-# TODO (sjr) arbitrary except target of -1000.0 is a bit ugly, would like to
-#            use DBL_MAX from <float.h> but Cython complains. Need alternative.
-cpdef double knm_phase(
-    int n1, int m1,
-    int n2, int m2,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    double xgamma, double ygamma,
-    double nr_out,
-    double lambda0
-) except? -1000.0:
-    """
-    knm_phase(n1, m1, n2, m2, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out)
+@cython.boundscheck(False) # disable bounds checking
+@cython.wraparound(False) # disable negative indexing
+@cython.initializedcheck(False) # disable checks for memory view initialisation on every access
+cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn):
+    cdef:
+        Py_ssize_t i, j
+        int n2
+        Py_ssize_t N = knm_mat.shape[0]
+        double phase_k0000 = carg(knm_mat[0][0])
 
-    Compute the phase of a single coupling coefficient.
+    for i in range(N):
+        for j in range(N):
+            knm_mat[i][j] = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
 
-    Parameters
-    ----------
-    n1 : int
-        Tangential input mode index.
-
-    m1 : int
-        Sagittal input mode index.
-
-    n2 : int
-        Tangential output mode index.
-
-    m2 : int
-        Sagittal output mode index.
-
-    qx1 : np.complex128
-        Input beam parameter in tangential plane.
-
-    qy1 : np.complex128
-        Input beam parameter in sagittal plane.
-
-    qx2 : np.complex128
-        Output beam parameter in tangential plane.
-
-    qy2 : np.complex128
-        Output beam parameter in sagittal plane.
-
-    xgamma : float
-        Misalignment angle from optical axis in tangential plane.
-
-    ygamma : float
-        Misalignment angle from optical axis in sagittal plane.
-
-    nr_out : float
-        Index of refraction of output section.
-
-    Returns
-    -------
-    out : float
-        The phase of the coupling coefficient.
-    """
-    cdef complex_t knmnm
-    k_nmnm(
-        &knmnm,
-        n1, m1, n2, m2,
-        qx1, qy1, qx2, qy2,
-        xgamma, ygamma, nr_out,
-        lambda0
-    )
-    return carg(knmnm)
+            # for mirrors and beamsplitters...
+            if turn:
+                n2 = all_tem_HG[j][0]
+                # ... check if we need to flip the left and right
+                if Math.msign(n2) == -1:
+                    knm_mat[i][j] = -knm_mat[i][j]

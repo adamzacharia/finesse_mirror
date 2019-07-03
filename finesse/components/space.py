@@ -6,7 +6,7 @@ import numpy as np
 import logging
 
 from finesse import constants
-from finesse.knm import run_bayer_helms, knm_phase
+from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, Surface, InteractionType
@@ -256,8 +256,7 @@ class Space(Connector):
     def _make_singular_knm_matrix(
         self, sim,
         qx1, qy1, qx2, qy2,
-        nr, direction,
-        phase
+        nr, direction
     ):
         if direction == 1:
             run_bayer_helms(
@@ -267,8 +266,7 @@ class Space(Connector):
                 nr,
                 sim.homs,
                 sim.model.constants,
-                sim.model.lambda0,
-                phase
+                sim.model.lambda0
             )
         elif direction == 2:
             run_bayer_helms(
@@ -278,16 +276,11 @@ class Space(Connector):
                 nr,
                 sim.homs,
                 sim.model.constants,
-                sim.model.lambda0,
-                phase
+                sim.model.lambda0
             )
 
     def _make_knm_matrices(self, sim):
-        Nhoms = sim.model.Nhoms
-
         if not sim.is_modal:
-            #self.K12 = np.eye(Nhoms, dtype=np.complex128)
-            #self.K21 = np.eye(Nhoms, dtype=np.complex128)
             return
 
         # get beam parameters
@@ -313,28 +306,6 @@ class Space(Connector):
         #               rev_gouy function to the coupling coefficient computed before
         #               returning it)
 
-        # compute the phase of k_0000 on transmission from port 1 to port 2
-        phase_12 = knm_phase(
-            0, 0, 0, 0, # (0, 0) -> (0, 0)
-            qx_p1i_ptrns, qy_p1i_ptrns,
-            qx_p2o, qy_p2o,
-            0.0, 0.0, # zero misalignment as we're in a space
-            nr,
-            sim.model.constants,
-            sim.model.lambda0
-        )
-
-        # compute the phase of k_0000 on transmission from port 2 to port 1
-        phase_21 = knm_phase(
-            0, 0, 0, 0, # (0, 0) -> (0, 0)
-            qx_p2i_ptrns, qy_p2i_ptrns,
-            qx_p1o, qy_p1o,
-            0.0, 0.0, # zero misalignment as we're in a space
-            nr,
-            sim.model.constants,
-            sim.model.lambda0
-        )
-
         # TODO (sjr) should probably replace with KnmSpaceNodeDirection enum ala Mirror
         T12 = 1 # transmission direction from port 1 to port 2
         T21 = 2 # transmission direction from port 2 to port 1
@@ -342,11 +313,17 @@ class Space(Connector):
         # K12
         self._make_singular_knm_matrix(
             sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
-            nr, T12, phase_12
+            nr, T12
+        )
+        rotate_knm_phase(
+            self.K12, sim.homs, turn=False
         )
 
         # K21
         self._make_singular_knm_matrix(
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
-            nr, T21, phase_21
+            nr, T21
+        )
+        rotate_knm_phase(
+            self.K21, sim.homs, turn=False
         )
