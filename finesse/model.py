@@ -657,7 +657,15 @@ class Model(object):
 
         elif type(obj) is SourceFrequency:
             self.__source_frequencies[obj] = set()
+            self._unfreeze()
 
+            if hasattr(self, obj.name):
+                raise Exception(f"Not a valid SourceFrequency name. An attribute"
+                                "called `{obj.name}` already exists for the Model")
+
+            setattr(self, obj.name, obj)
+            self._freeze()
+            
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
             # if the object isn't any of these the bare minimum contract is that we
@@ -814,7 +822,7 @@ class Model(object):
         else:
             return None
 
-    def update_frequencies(self):
+    def __update_frequencies(self):
         """Iterate through all components, adding frequencies to the model as
         necessary and informing the components.
         """

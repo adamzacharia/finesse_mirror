@@ -3,21 +3,20 @@ Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
 """
 
-from collections import OrderedDict, namedtuple
 import logging
-import re
 import weakref
-
-import networkx as nx
 import numpy as np
+import re
+import networkx as nx
 
-from finesse.CMatrix import KLUMatrix, SubMatrixView
-from finesse.components import FrequencyGenerator
-from finesse.components.node import NodeType
-from finesse.freeze import canFreeze
-from finesse.frequency import Frequency, SourceFrequency
-from finesse.model import SpatialType
-from finesse.utilities import check_name
+from collections import OrderedDict, namedtuple
+from .CMatrix import KLUMatrix, SubMatrixView
+from .components import FrequencyGenerator
+from .components.node import NodeType
+from .freeze import canFreeze
+from .frequency import Frequency, SourceFrequency
+from .model import SpatialType
+from .utilities import check_name
 
 LOGGER = logging.getLogger(__name__)
 
@@ -53,7 +52,7 @@ class Output:
 
     model : :class:`.Model`
         Model object to get simulation data from
-
+    
     shape : np.array
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
@@ -67,14 +66,14 @@ class Output:
         self.__model = model
         self.__units  = []
         self.__axes = None
-
+        
         dtypes = []
-
+        
         for det in model.detectors:
             dtypes.append((det.name, det.dtype))
-
+        
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
-
+        
         self.__dtype   = np.dtype(dtypes)
         self.__outputs = np.zeros(shape, dtype=self.__dtype)
 
@@ -132,7 +131,7 @@ class Output:
 
         Parameters
         ==========
-
+        
         index : (int, ...)
            Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
@@ -140,7 +139,7 @@ class Output:
         for det in self.__model.detectors:
             o = det.get_output(self.__model)
             self[det][index] = o
-
+            
         self.__num += 1
 
 
@@ -361,7 +360,7 @@ class Simulation(object):
             Nhom = self.__HOMS.shape[0]
         else:
             Nhom = 1
-
+            
         for comp in self.__components:
             # Fill in all open port vacuum contributions
             for port in comp.ports:
@@ -576,7 +575,7 @@ class Simulation(object):
         self.__M           = None
         self.__Mq          = None
         self.__submatrices = None
-
+        
     def active(self):
         return self.__M is not None
 
@@ -674,7 +673,7 @@ class Simulation(object):
             If running an audio sideband simulation then the carrier fields
             simulation object must be supplied.
         zero_rhs : boolean
-            If true the input vector is not zeroed before filling. This is to enable you
+            If true the input vector is not zeroed before filling. This is to enable you 
             to inject custom intput vectors if desired.
         fill_rhs: boolean
             If True the input vector is filled, if not the current memory state will be used

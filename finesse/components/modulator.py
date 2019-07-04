@@ -3,13 +3,15 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
+from .general import InteractionType, Connector, FrequencyGenerator
+from .node import NodeType, NodeDirection
+from ..frequency import SourceFrequency, Frequency
 
-from finesse.frequency import SourceFrequency, Frequency
+from finesse.element import ModelElement, model_parameter, Rebuild
 
-from finesse.components.general import InteractionType, Connector, FrequencyGenerator
-from finesse.components.node import NodeType, NodeDirection
-
-
+@model_parameter('f',     None, Rebuild.PlaneWave)
+@model_parameter('midx',  None, Rebuild.PlaneWave)
+@model_parameter('phase', None, Rebuild.PlaneWave)      
 class Modulator(Connector, FrequencyGenerator):
     """
     A class representing a modulator optical component with associated
@@ -47,20 +49,13 @@ class Modulator(Connector, FrequencyGenerator):
 
         if mod_type == "am" and order > 1:
             raise ValueError("Amplitude modulation can only have order 1")
-
-        if isinstance(f, Frequency):
-            pass
-        elif isinstance(f, SourceFrequency):
-            f = Frequency.from_source(f)
-        else:
-            f = SourceFrequency(self.name + "_modulation", f)
-            f = Frequency.from_source(f)
-
-        self.__f = f
+            
+        self.f = f
         self.midx = midx
+        self.phase = phase
+        
         self.order = order
         self.mod_type = mod_type
-        self.phase = phase
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node('i', NodeDirection.INPUT)
@@ -89,10 +84,10 @@ class Modulator(Connector, FrequencyGenerator):
             return True
         return False
 
-    def _on_add(self, model):
-        for order in range(1, self.order + 1):
-            self._register_frequency(Frequency.modulation(self.__f, order))
-            self._register_frequency(Frequency.modulation(self.__f, -order))
+    # def _on_add(self, model):
+    #     for order in range(1, self.order + 1):
+    #         self._register_frequency(Frequency.modulation(self.f, order))
+    #         self._register_frequency(Frequency.modulation(self.f, -order))
 
     @property
     def f(self):

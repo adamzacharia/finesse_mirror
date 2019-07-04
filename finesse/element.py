@@ -13,20 +13,110 @@ import numpy as np
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 
+import operator
+import finesse.element
+
+MAKE_LOP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, self, other)
+MAKE_ROP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, other, self)
+
+op_repr = {
+        operator.add :  '({}+{})',
+        operator.sub :  '({}-{})',
+        operator.mul :  '{}*{}',
+        operator.pow :  '{}**{}',
+        operator.truediv :  '{}/{}',
+        operator.floordiv :  '{}//{}',
+        operator.mod :  '({}%{})',
+    }
+    
+def display(a):
+    if hasattr(a, 'op'):
+        if a.op in op_repr:
+            sop = op_repr[a.op]    
+        else:
+            sop = a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(',') + ")"            
+        sargs = (display(_) for _ in a.args)
+
+        return sop.format(*sargs)
+    elif hasattr(a, 'name'):
+        return a.name
+    else:
+        return a
+        
+class Symbol(object):  
+    __add__  = MAKE_LOP(operator.add)
+    __sub__  = MAKE_LOP(operator.sub)
+    __mul__  = MAKE_LOP(operator.mul)
+    __radd__ = MAKE_ROP(operator.add)
+    __rsub__ = MAKE_ROP(operator.sub)
+    __rmul__ = MAKE_ROP(operator.mul)
+    __truediv__ = MAKE_LOP(operator.truediv)
+    __rtruediv__ = MAKE_ROP(operator.truediv)
+    __floordiv__ = MAKE_LOP(operator.floordiv)
+    __rfloordiv__ = MAKE_ROP(operator.floordiv) 
+    
+    def __neg__(self): return Operation(lambda x:-x, self)
+    def __pos__(self): return Operation(lambda x: x, self)
+    def __float__(self): return float(self.eval())
+    
+    @property
+    def value(self):
+        return self.eval()
+            
+    def __repr__(self):
+        return display(self)
+
+class Constant(Symbol):
+    def __init__(self, value):
+        self.__value = value
+
+    def __str__(self):
+        return str(self.__value)
+
+    def eval(self):
+        return self.__value
+
+class Operation(Symbol):
+    def __init__(self, operation, *args):
+        self.args = tuple(asSymbol(_) for _ in args)
+        self.op   = operation
+
+    def eval(self):
+        return self.op(*(_.eval() for _ in self.args))
+        
+class ParameterRef(Symbol):
+    def __init__(self, param):
+        self.__param = weakref.ref(param)
+    
+    @property
+    def name(self):
+        p = self.__param()
+        return f"{p.component.name}.{p.name}"
+    
+    def eval(self):
+        return self.__param().value
+
+
+asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
+
+
 class Rebuild(Flag):
     PlaneWave = auto()
     Frequencies = auto()
     HOM = auto()
-
-
+        
+    
 class Parameter(object):
     def __init__(self, name, value, flag, component):
-        self.__name  = name
         self.__value = value
+        self.__name  = name
         self.__component = weakref.ref(component)
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+
+    @property
+    def ref(self): return ParameterRef(self)
 
     @property
     def is_tunable(self): return self.__is_tunable
@@ -36,7 +126,9 @@ class Parameter(object):
         self.__is_tunable = value
 
     @property
-    def value(self): return self.__value
+    def value(self):
+        return self.__value
+        
     @value.setter
     def value(self, value):
         if self.locked: raise ParameterLocked()
@@ -78,7 +170,7 @@ class Parameter(object):
         if self.__component() is None:
             return f"<LOST WEAKREF.{self.name}={self.value}>"
         else:
-            return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
+            return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"        
 
     def __pow__(self, power): return self.value**power
     def __mul__(self, other): return  other * self.value

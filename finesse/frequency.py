@@ -9,7 +9,7 @@ class SourceFrequency(ModelElement):
     An object representation of a frequency source in a model, with a given name and value.
     The frequency value of the source can be tuned or altered during a simulation run.
     """
-    def __init__(self, name, f):
+    def __init__(self, name, f, sources=None):
         """Constructs a new :class:`SourceFrequency` object with the
         specified values.
 
@@ -22,34 +22,19 @@ class SourceFrequency(ModelElement):
             Value of the frequency in Hz.
         """
         super().__init__(name)
+        self.__sourced_from = []
+        
         self.f = f
 
-    def __repr__(self):
-        return f"<SourceFrequency('{self.name}', {self.f})"
+    def __repr__(self): return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+    def __str__(self):  return f"SourceFrequency {self.name} @ {self.f}Hz"
+    def __hash__(self): return hash((self.name, self.f))
 
-    def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
-
-    def __str__(self):
-        return f"SourceFrequency {self.name} @ {self.f}Hz"
-
-    def __hash__(self):
-        return hash((self.name, self.f))
-
-    def __lt__(self, other):
-        return self.f < other.f
-
-    def __le__(self, other):
-        return not self > other
-
-    def __eq__(self, other):
-        return self.f == other.f
-
-    def __gt__(self, other):
-        return self.f > other.f
-
-    def __ge__(self, other):
-        return not self < other
+    def __lt__(self, other): return self.f < other.f
+    def __le__(self, other): return not self > other
+    def __eq__(self, other): return self.f == other.f
+    def __gt__(self, other): return self.f > other.f
+    def __ge__(self, other): return not self < other
 
     def __add__(self, other):
         if isinstance(other, SourceFrequency):
@@ -65,18 +50,11 @@ class SourceFrequency(ModelElement):
         assert(isinstance(other, numbers.Number))
         return Frequency.from_source(self)*other
 
-    def __rmul__(self, other):
-        return self * other
-
-    # def __truediv__(self, other):
-    #     assert(isinstance(other, numbers.Number))
-    #     return Frequency(f"({self.name})/other", sources=[self])
-
-    def __neg__(self):
-        return self * -1
+    def __rmul__(self, other): return self * other
+    def __neg__(self): return self * -1
 
 
-class Frequency():
+class Frequency(object):
     """An object representation of a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the
