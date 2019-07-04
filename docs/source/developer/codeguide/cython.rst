@@ -66,7 +66,7 @@ Using fast mathematical routines
 
 The sub-module :mod:`.finesse.cmath` is a Cython extension containing external declarations from
 the C headers ``"math.h"`` and ``"complex.h"`` as well as namespaces (implemented as `cdef` classes
-consisting of only static-methods) defining "pure Cython" functions for use by other Cython extensions
+consisting purely of static-methods) defining "pure Cython" functions for use by other Cython extensions
 in Finesse.
 
 .. rubric:: The complex data type
@@ -213,7 +213,7 @@ for all `.pyx` files which show the level of interaction each line has with the 
 
 TODO include image (e.g. screenshot from knm.html)
 
-.. _cython_documenting
+.. _cython_documenting:
 
 Documenting Cython extensions
 -----------------------------

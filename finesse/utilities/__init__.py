@@ -7,12 +7,7 @@ a brief description of the contents of each.
 
 .. autosummary::
     :toctree: utilities/
-
-    finesse.utilities.components
-    finesse.utilities.maths
-    finesse.utilities.misc
-    finesse.utilities.units
-    finesse.utilities.xaxis
+    {contents}
 """
 
 # TODO: sort out which things get imported at the module level here
@@ -23,4 +18,4 @@ from finesse.utilities.misc import check_name, pairwise
 if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
-    #__doc__ = __doc__.format(contents=_collect_submodules("utilities"))
+    __doc__ = __doc__.format(contents=_collect_submodules("utilities"))

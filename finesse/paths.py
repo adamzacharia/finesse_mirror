@@ -16,7 +16,7 @@ class OpticalPath(object):
     `from_node` is then an input node to `to_comp`.
 
     A handle to the underlying list can be obtained through accessing the
-    property :attr:`.OpticalPath.data`. This is not required for iterating
+    property :attr:`OpticalPath.data`. This is not required for iterating
     through the path entries however, as this class provides iterator access
     itself.
     """

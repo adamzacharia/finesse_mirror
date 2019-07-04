@@ -44,14 +44,12 @@ def run_autogen():
     for file in os.listdir(path):
         recurse_api_source(file, path)
 
-run_autogen()
+# -- Project information -----------------------------------------------------
 
 def reformat_authors(names):
     if len(names) >= 2:
         return '{} and {}'.format(', '.join(names[:-1]), names[-1])
     return '{}'.format(names[0])
-
-# -- Project information -----------------------------------------------------
 
 project = 'Finesse 3.0'
 authors = ['Andreas Freise', 'Daniel Brown', 'the Finesse team']
@@ -163,6 +161,8 @@ def skip(app, what, name, obj, skip, options):
 def setup(app):
     app.add_stylesheet('theme_overrides.css')
     app.connect("autodoc-skip-member", skip)
+    # recursively run sphinx-autogen through docs/api/
+    run_autogen()
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,

@@ -196,7 +196,7 @@ class TargetParameter:
         Returns
         -------
         out : float
-            Absolute difference between :attr:`.TargetParameter.value` and
+            Absolute difference between :attr:`TargetParameter.value` and
             the target value of the parameter.
         """
         return np.abs(self.value - self.target_value)

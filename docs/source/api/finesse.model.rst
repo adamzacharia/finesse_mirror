@@ -106,6 +106,15 @@ are responsible for creating the :class:`.Space` instances in the model.
     Model.chain
     Model.connect
 
+.. rubric:: Selecting Higher Order Modes (HOMs)
+
+Select specific HOMs to include in the model.
+
+.. autosummary::
+    :toctree: generated/
+
+    Model.select_modes
+
 .. rubric:: Building and updating
 
 Use these methods to add the necessary frequencies to the model and finalise

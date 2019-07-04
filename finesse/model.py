@@ -52,8 +52,8 @@ class Model(object):
 
         If both `maxtem` and `selected_modes` are `None` then the model will
         represent a plane-wave model, otherwise it will be a modal model. Note
-        that this can be altered after construction via :attr:`.Model.maxtem` or
-        :meth:`.Model.selected_modes`.
+        that this can be altered after construction via :attr:`Model.maxtem` or
+        :meth:`Model.select_modes`.
 
         Parameters
         ----------
@@ -144,7 +144,7 @@ class Model(object):
 
         The `network` stores :class:`.Node` instances as nodes and
         :class:`.Space` instances as edges, where the former has
-        access to its associated component via :attr:`.Node.component`.
+        access to its associated component via :attr:`Node.component`.
 
         See the :mod:`networkx` documentation for further details and
         a reference to the data structures and algorithms within this
@@ -157,7 +157,7 @@ class Model(object):
 
     @property
     def optical_network(self):
-        """A copy of the directed graph object stored by :attr:`.Model.network`
+        """A copy of the directed graph object stored by :attr:`Model.network`
         but only containing nodes of type :class:`.OpticalNode` and only with
         edges that have couplings to optical nodes.
 
@@ -259,7 +259,7 @@ class Model(object):
 
         :getter: Returns the maximum modal order of the model.
         :setter: Sets the maximum modal order of the model by
-                 appending the necessary HOMs to :attr:`.Model.homs`.
+                 appending the necessary HOMs to :attr:`Model.homs`.
         """
         return self.__maxtem
 
@@ -1385,7 +1385,7 @@ class Model(object):
 
         This method is similar in functionality to the Finesse 2.x
         `gauss` command. Any node beam parameters set either via
-        this method directly, or using the setter of :attr:`.OpticalNode.q`,
+        this method directly, or using the setter of :attr:`OpticalNode.q`,
         will notify the beam tracing routine accordingly.
 
         Parameters
@@ -1461,9 +1461,9 @@ class Model(object):
 
     def beam_trace(self, startnode=None, order=None, set_symmetric=True):
         """Performs a beam trace setting/updating entries for all optical
-        nodes in the :attr:`.Model.last_trace` dictionary.
+        nodes in the :attr:`Model.last_trace` dictionary.
 
-        Sets the entries for all node-parameter pairs in :attr:`.Model.gauss_commands`
+        Sets the entries for all node-parameter pairs in :attr:`Model.gauss_commands`
         first and computes eigenmodes for all the cavities within the model. Then the
         beam is propagated from the starting point through the rest of the optical
         configuration - see :ref:`tracing_manual` for details on the beam tracing

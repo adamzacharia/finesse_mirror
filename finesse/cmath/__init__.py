@@ -4,11 +4,10 @@ used across all the various Cython extensions of Finesse.
 
 .. autosummary::
     :toctree: cmath/
-
-    finesse.cmath.cmath
+    {contents}
 """
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
-    #__doc__ = __doc__.format(contents=_collect_submodules("cmath"))
+    __doc__ = __doc__.format(contents=_collect_submodules("cmath"))

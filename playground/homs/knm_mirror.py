@@ -3,7 +3,7 @@ import numpy as np
 import finesse
 import finesse.components as fc
 import finesse.detectors as fd
-from finesse.utilities.xaxis import xaxis
+from finesse.utilities.xaxis import noxaxis
 
 model = finesse.Model(maxtem=1)
 L0_P = 1
@@ -12,6 +12,6 @@ model.add(fc.Mirror("M1", Rc=-2.5, xbeta=1e-6))
 model.connect(model.L0.p1, model.M1.p1, L=1)
 model.L0.p1.o.q = -1.4 + 0.8j
 
-out = xaxis(model.L0.P, 1, 1, 1)
+out = noxaxis(model)
 
 print(model.M1.K11)
