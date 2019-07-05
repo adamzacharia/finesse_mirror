@@ -1,5 +1,6 @@
-finesse.cmath.cmath
-===================
+======================================================
+``finesse.cmath.cmath`` --- Fast mathematical routines
+======================================================
 
 .. automodule:: finesse.cmath.cmath
 
@@ -14,8 +15,9 @@ The result is that all the functions in this extension are effectively in the sc
 where there were defined. The "classes" below should thus be treated as such, see :ref:`cython_guide`
 for usage details.
 
-.. autoclass:: Math
+.. autosummary::
+    :toctree: .
 
-.. autoclass:: ComplexMath
-
-.. autoclass:: Gaussian
+    Math
+    ComplexMath
+    Gaussian

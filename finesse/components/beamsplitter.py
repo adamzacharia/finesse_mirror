@@ -12,7 +12,7 @@ from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from finesse.components.general import Surface, InteractionType
+from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.node import NodeDirection, NodeType
 
 class KnmBSNodeDirection(enum.IntEnum):
@@ -25,8 +25,8 @@ class KnmBSNodeDirection(enum.IntEnum):
     BS24 = 7
     BS42 = 8
 
-# TODO (sjr) these have to be repeated currently as the descriptors
-#            are not inherited from Surface
+# FIXME (sjr) these have to be repeated currently as the descriptors
+#             are not inherited from Surface
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
@@ -78,7 +78,7 @@ class Beamsplitter(Surface):
             indicate a planar surface.
         """
         self.alpha = alpha
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.BEAMSPLITTER)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node('i', NodeDirection.INPUT)
@@ -146,27 +146,8 @@ class Beamsplitter(Surface):
     @alpha.setter
     def alpha(self, value):
         self.__alpha = value
-        self.__cos_alpha = np.cos(np.radians(value))
+        self._cos_alpha = np.cos(np.radians(value))
         self._recompute_abcd = True
-
-    @property
-    def phi(self):
-        r"""The microscopic tuning of the beam splitter (in degrees).
-
-        Also stores :math:`\exp{(2\phi i \cos{\alpha})}` for convenience.
-
-        :getter: Returns the beam splitter tuning.
-        :setter: Sets the beam splitter tuning.
-        """
-        return self._phi
-
-    @phi.setter
-    def phi(self, value):
-        self._phi = value
-        rad_phi = np.radians(self._phi)
-        self.__tuning = np.exp(2j * rad_phi * self.__cos_alpha)
-        self.__ctuning = self.__tuning.conj()
-
 
     def ABCD(self, from_node, to_node, direction='x'):
         r"""Computes and returns the ABCD matrix of the beam splitter in
@@ -367,22 +348,22 @@ class Beamsplitter(Surface):
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
             np.multiply(
-                self._r * self.__tuning,
+                self._r * self._tuning,
                 self.K12,
                 out=sim[(self, "p1.i->p2.o", freq, freq)][:]
             )
             np.multiply(
-                self._r * self.__tuning,
+                self._r * self._tuning,
                 self.K21,
                 out=sim[(self, "p2.i->p1.o", freq, freq)][:]
             )
             np.multiply(
-                self._r * self.__ctuning,
+                self._r * self._ctuning,
                 self.K34,
                 out=sim[(self, "p3.i->p4.o", freq, freq)][:]
             )
             np.multiply(
-                self._r * self.__ctuning,
+                self._r * self._ctuning,
                 self.K43,
                 out=sim[(self, "p4.i->p3.o", freq, freq)][:]
             )
@@ -445,13 +426,13 @@ class Beamsplitter(Surface):
         if direction == KnmBSNodeDirection.BS12:
             Knm = self.K12
             xgamma = 2.0 * self.xbeta
-            ygamma = 2.0 * self.__cos_alpha * self.ybeta
+            ygamma = 2.0 * self._cos_alpha * self.ybeta
             nr = nr1
         # port p2 -> p1 (reflection)
         elif direction == KnmBSNodeDirection.BS21:
             Knm = self.K21
             xgamma = 2.0 * self.xbeta
-            ygamma = 2.0 * self.__cos_alpha * self.ybeta
+            ygamma = 2.0 * self._cos_alpha * self.ybeta
             nr = nr1
         # port p3 -> p4 (reflection)
         elif direction == KnmBSNodeDirection.BS34:

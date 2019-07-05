@@ -11,7 +11,7 @@ import weakref
 import networkx as nx
 import numpy as np
 
-from finesse.CMatrix import KLUMatrix, SubMatrixView
+from finesse.cmatrix import KLUMatrix, SubMatrixView
 from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze

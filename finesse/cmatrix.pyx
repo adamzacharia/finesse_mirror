@@ -489,12 +489,25 @@ cdef class KLUMatrix(CCSMatrix):
 
 
     cpdef solve(self, int transpose=False, conjugate=False):
-        """Solve the matrix with options for transposing and conjugating.
+        """
+        solve(self, transpose, conjugate)
+
+        Solve the matrix with options for transposing and conjugating.
+
+        If `transpose` is False, solves the linear system :math:`Ax = b` using the
+        ``Symbolic`` and ``Numeric`` objects stored by this class.
+
+        Otherwise, solves the linear system :math:`A^T x = b` or :math:`A^H x = b`. The
+        `conjugate` option is zero for :math:`A^T x = b` or non-zero for :math:`A^H x = b`.
 
         Parameters
         ----------
-        transpose : int
+        transpose : bool
             Flag determining whether to solve the transpose of the matrix.
+
+        conjugate : bool
+            Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
+            for the transposed linear system.
 
         Returns
         -------

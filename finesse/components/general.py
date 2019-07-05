@@ -13,7 +13,7 @@ import numpy as np
 
 from finesse import ModelElement
 from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
-from finesse.CMatrix import SubMatrixView
+from finesse.cmatrix import SubMatrixView
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
@@ -31,6 +31,12 @@ class CouplingType(enum.Enum):
     MECHANICAL_TO_MECHANICAL = 6
     MECHANICAL_TO_OPTICAL = 7
     MECHANICAL_TO_ELECTRICAL = 8
+
+class SurfaceType(enum.Enum):
+    """The type of a :class:`.Surface` - either MIRROR or BEAMSPLITTER."""
+    MIRROR = 1
+    BEAMSPLITTER = 2
+
 
 def determine_coupling_type(from_node, to_node):
     """Retrieves the type of coupling (see :class:`.CouplingType`)
@@ -555,16 +561,36 @@ class Connector(ModelElement):
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM)
-@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
+@model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('xbeta', 0.0, Rebuild.HOM)
 @model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
     for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
+
+    Attributes
+    ----------
+    R : :class:`.parameter`
+        Reflectivity of the surface.
+
+    T : :class:`.parameter`
+        Transmittance of the surface.
+
+    L : :class:`.parameter`
+        Optical loss of the surface.
+
+    phi : :class:`.parameter`
+        Detunining (in degrees).
+
+    Rcx : :class:`.parameter`
+        Radius of curvature in tangential plane (in metres).
+
+    Rcy : :class:`.parameter`
+        Radius of curvature in sagittal plane (in metres).
     """
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, stype):
         """
         Parameters
         ----------
@@ -615,6 +641,8 @@ class Surface(ABC, Connector):
             raise ValueError("Incorrect combination of R, T, L values. You must "
                              "specify one of: R and T, R and L or T and L.")
 
+        self._type = stype
+
         self.phi = phi
         self.Rc = Rc
         self.mass = np.inf
@@ -651,9 +679,24 @@ class Surface(ABC, Connector):
 
     def _check_phi(self, value):
         rad_phi = np.radians(value)
-        self._tuning = np.exp(-2j * rad_phi)
+        if self.type == SurfaceType.MIRROR:
+            self._tuning = np.exp(-2j * rad_phi)
+        else:
+            self._tuning = np.exp(2j * rad_phi * self._cos_alpha)
         self._ctuning = self._tuning.conj()
+
         return value
+
+    def _check_Rc(self, value):
+        if self.has_model:
+            self._model._retrace_required = True
+        self._recompute_abcd = True
+
+        return value
+
+    @property
+    def type(self):
+        return self._type
 
     @property
     def Rc(self):
@@ -692,39 +735,7 @@ class Surface(ABC, Connector):
             self.Rcx = value
             self.Rcy = value
 
-    @property
-    def Rcx(self):
-        """Radius of curvature of the mirror for the tangential
-        plane in metres.
-
-        :getter: Returns the tangential plane radius of curvature.
-        :setter: Sets the tangential plane radius of curvature.
-        """
-        return self.Rcx
-
-    @Rcx.setter
-    def Rcx(self, value):
-        self.Rcx = value
-        if self.has_model:
-            self._model._retrace_required = True
-        self._recompute_abcd = True
-
-    @property
-    def Rcy(self):
-        """Radius of curvature of the mirror for the sagittal
-        plane in metres.
-
-        :getter: Returns the sagittal plane radius of curvature.
-        :setter: Sets the sagittal plane radius of curvature.
-        """
-        return self.Rcy
-
-    @Rcy.setter
-    def Rcy(self, value):
-        self.Rcy = value
-        if self.has_model:
-            self._model._retrace_required = True
-        self._recompute_abcd = True
+        self._check_Rc(value)
 
     @property
     def mass(self):

@@ -15,11 +15,5 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Surface.L
     Surface.mass
-    Surface.phi
-    Surface.R
     Surface.Rc
-    Surface.Rcx
-    Surface.Rcy
-    Surface.T

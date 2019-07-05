@@ -38,7 +38,7 @@ details of the underlying methods used.
 .. autosummary::
     :toctree: .
 
-    finesse.CMatrix
+    finesse.cmatrix
 
 .. rubric:: Higher Order Modes
 

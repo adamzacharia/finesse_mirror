@@ -143,15 +143,6 @@ class MirrorABCDTestCase(ModelTestCase):
         # radius of curvature = -5.5m, nr1 = nr2 = 1.0
         RoC = -5.5
         mirror.Rc = RoC
-        # FIXME (sjr) this line allows test to pass, but mirror.Rc should set _recompute_abcd to
-        #             True anyway --- seems somehow not being set
-        #        => turns out this is because of the way model_parameter works right now, Rc is
-        #           not a model_parameter of Surface whilst Rcx and Rcy are -- when setting Rc,
-        #           Rc setter is being called which then does self.Rcx = ... and self.Rcy = ...
-        #           but these aren't calling the setters Rcx and Rcy, they are being bypassed and
-        #           Rcx and Rcy are being set directly as attributes of Surface (so self._recompute_abcd
-        #           is not being reset to True)
-        #mirror._recompute_abcd = True
         result_neg_roc = mirror.ABCD(mirror.p1.i, mirror.p1.o)
         target_neg_roc = abcd_mirror_r(1.0, RoC)
         self.assertListEqual(result_neg_roc.tolist(), target_neg_roc.tolist())

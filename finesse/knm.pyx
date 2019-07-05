@@ -260,10 +260,8 @@ cdef int k_nmnm(
         if ComplexMath.ceq(qx1, qx2) and ComplexMath.ceq(qy1, qy2):
             if n1 == n2 and m1 == m2:
                 res[0] = COMPLEX_1
-                #return COMPLEX_1
             else:
                 res[0] = COMPLEX_0
-                #return COMPLEX_0
 
     k_mm(&z1, n1, n2, qx1, qx2, xgamma, nr, lambda0)
     k_mm(&z2, m1, m2, qy1, qy2, -ygamma, nr, lambda0)

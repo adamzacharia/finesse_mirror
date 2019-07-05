@@ -15,24 +15,10 @@ Overview
 Properties
 ==========
 
-.. rubric:: Inherited
-
-.. currentmodule:: finesse.components.general
-.. autosummary::
-    :toctree: generated/
-
-    Surface.R
-    Surface.Rc
-    Surface.T
-
-.. rubric:: Owned
-
-.. currentmodule:: finesse.components.beamsplitter
 .. autosummary::
     :toctree: generated/
 
     Beamsplitter.alpha
-    Beamsplitter.phi
 
 Methods
 =======

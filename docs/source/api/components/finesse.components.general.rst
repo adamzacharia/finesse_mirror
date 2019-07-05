@@ -12,6 +12,7 @@ Enums
 
 .. autoclass:: CouplingType
 .. autoclass:: InteractionType
+.. autoclass:: SurfaceType
 
 Functions
 =========

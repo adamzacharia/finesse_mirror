@@ -1,10 +1,10 @@
-=====================================
-``finesse.CMatrix`` --- Cython matrix
-=====================================
+======================================================
+``finesse.cmatrix`` --- Sparse matrix solving with KLU
+======================================================
 
-.. automodule:: finesse.CMatrix
+.. automodule:: finesse.cmatrix
 
-.. currentmodule:: finesse.CMatrix
+.. currentmodule:: finesse.cmatrix
 
 Overview
 ========

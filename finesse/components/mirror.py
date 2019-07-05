@@ -12,7 +12,7 @@ from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from finesse.components.general import Surface, InteractionType
+from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.node import NodeDirection, NodeType
 
 class KnmMirrorNodeDirection(enum.IntEnum):
@@ -21,8 +21,8 @@ class KnmMirrorNodeDirection(enum.IntEnum):
     MR21 = 3
     MR22 = 4
 
-# TODO (sjr) these have to be repeated currently as the descriptors
-#            are not inherited from Surface
+# FIXME (sjr) these have to be repeated currently as the descriptors
+#             are not inherited from Surface
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
@@ -68,7 +68,7 @@ class Mirror(Surface):
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `Rc=(Rcx, Rcy)`.
         """
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.MIRROR)
 
         self._add_port('p1', NodeType.OPTICAL)
         self.p1._add_node("i",  NodeDirection.INPUT)
