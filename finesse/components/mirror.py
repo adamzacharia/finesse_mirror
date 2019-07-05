@@ -354,7 +354,8 @@ class Mirror(Surface):
             xgamma, ygamma,
             nr,
             sim.homs,
-            sim.model.lambda0
+            sim.model.lambda0,
+            reverse_gouy=True
         )
 
     def _make_knm_matrices(self, sim):

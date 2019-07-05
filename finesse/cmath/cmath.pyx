@@ -30,6 +30,7 @@ cdef extern from "complex.h":
     double creal(double complex z)
 
 cdef extern from "math.h":
+    double atan2(double y, double x)
     double cos(double arg)
     double fabs(double arg)
     double fmax(double x, double y)
@@ -111,6 +112,10 @@ cdef class ComplexMath:
 
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
+    @staticmethod
+    cdef double gouy(complex_t q):
+        return atan2(creal(q), cimag(q))
+
     @staticmethod
     cdef double w0_size(complex_t q, double nr, double lambda0):
         return sqrt(lambda0 * cimag(q) / PI * nr)

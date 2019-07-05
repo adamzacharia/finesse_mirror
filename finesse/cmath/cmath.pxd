@@ -46,6 +46,9 @@ cdef class ComplexMath:
 
 cdef class Gaussian:
     @staticmethod
+    cdef double gouy(complex_t q)
+
+    @staticmethod
     cdef double w0_size(complex_t q, double nr, double lambda0)
 
     @staticmethod

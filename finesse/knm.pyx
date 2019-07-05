@@ -1,4 +1,11 @@
 #cython: cdivision=True
+#cython: boundscheck=False
+#cython: wraparound=False
+#cython: initializedcheck=False
+
+## no bounds-checking performed on arrays / memoryviews
+## no negative indexing of arrays
+## no checks for memoryview initialisation on every access operation
 
 """
 Functions for the computation of coupling coefficients.
@@ -17,6 +24,45 @@ cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
     double complex COMPLEX_I # 0 + 1i
+
+cdef complex_t rev_gouy(
+    complex_t k,
+    int n1, int m1, int n2, int m2,
+    complex_t qx1, complex_t qy1,
+    complex_t qx2, complex_t qy2
+):
+    cdef:
+        double gouy_qx1 = Gaussian.gouy(qx1)
+        double gouy_qy1 = Gaussian.gouy(qy1)
+        double gouy_qx2 = Gaussian.gouy(qx2)
+        double gouy_qy2 = Gaussian.gouy(qy2)
+        double phase, phase1, phase2
+
+    phase1 = (n1 + 0.5) * gouy_qx1 + (m1 + 0.5) * gouy_qy1
+    phase2 = (n2 + 0.5) * gouy_qx2 + (m2 + 0.5) * gouy_qy2
+    phase = phase2 - phase1
+
+    return ComplexMath.z_by_phr(k, phase)
+
+# NOTE not used currently, but will likely be required for modulator knm
+#      setting; and maybe also for when maps are implemented
+cdef complex_t rev_all_gouy(
+    complex_t[:, ::1] knmnm,
+    int n1, int m1, int n2, int m2,
+    complex_t qx1, complex_t qy1,
+    complex_t qx2, complex_t qy2
+):
+    cdef:
+        Py_ssize_t i, j
+        Py_ssize_t N = knmnm.shape[0]
+
+    for i in range(N):
+        for j in range(N):
+            knmnm[i][j] = rev_gouy(
+                knmnm[i][j],
+                n1, m1, n2, m2,
+                qx1, qy1, qx2, qy2
+            )
 
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
@@ -226,9 +272,6 @@ cdef int k_nmnm(
 
     return 0
 
-@cython.boundscheck(False) # disable bounds checking
-@cython.wraparound(False) # disable negative indexing
-@cython.initializedcheck(False) # disable checks for memory view initialisation on every access
 cpdef int run_bayer_helms(
     complex_t[:, ::1] out,
     complex_t qx1, complex_t qy1,
@@ -236,7 +279,8 @@ cpdef int run_bayer_helms(
     double xgamma, double ygamma,
     double nr_out,
     int[:, ::1] all_tem_HG,
-    double lambda0
+    double lambda0,
+    bint reverse_gouy
 ) except -1:
     """
     run_bayer_helms(out, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, lambda0)
@@ -296,13 +340,16 @@ cpdef int run_bayer_helms(
                 nr_out,
                 lambda0
             )
+            if reverse_gouy:
+                knm_single = rev_gouy(
+                    knm_single,
+                    n1, m1, n2, m2,
+                    qx1, qy1, qx2, qy2
+                )
             out[i][j] = knm_single
 
     return 0
 
-@cython.boundscheck(False) # disable bounds checking
-@cython.wraparound(False) # disable negative indexing
-@cython.initializedcheck(False) # disable checks for memory view initialisation on every access
 cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn):
     """
     rotate_knm_phase(knm_mat, all_tem_HG, turn)
