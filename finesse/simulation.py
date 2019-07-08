@@ -199,7 +199,12 @@ class Simulation(object):
         return self.__nodes
 
     @property
-    def homs(self): return self.__HOMs
+    def homs(self):
+        return self.__HOMs
+
+    @property
+    def nhoms(self):
+        return self.__HOMs.shape[0]
 
     @property
     def frequencies(self):
@@ -264,7 +269,7 @@ class Simulation(object):
 
         :getter: Returns the numbers of equations describing the system (read-only).
         """
-        return len(self.model.network.nodes) * len(self.__frequencies) * self.__HOMS.shape[0]
+        return len(self.model.network.nodes) * len(self.__frequencies) * self.__HOMs.shape[0]
 
     def nindex(self, node):
         """
@@ -358,7 +363,7 @@ class Simulation(object):
 
     def fill_qnoise_rhs(self):
         if self.is_modal:
-            Nhom = self.__HOMS.shape[0]
+            Nhom = self.__HOMs.shape[0]
         else:
             Nhom = 1
 
@@ -386,7 +391,7 @@ class Simulation(object):
         exited.
         """
         self.__M            = KLUMatrix(self.name)
-        self.__HOMs         = self.model.homs
+        self.__HOMs         = self.model.homs.copy()
         self.__components   = self.model.components
         self.__detectors    = self.model.detectors
         self.__submatrices  = OrderedDict()

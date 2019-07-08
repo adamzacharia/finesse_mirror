@@ -101,7 +101,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__f = self.getf(self.__f.name)
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
         # TODO: (sjr) should these normalisations happen in _on_build?
 
@@ -184,7 +184,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:
-            for hom in range(sim.homs.shape[0]):
+            for hom in range(sim.nhoms):
                 idx = sim.field(self.p1.o, freq.index, hom)
                 # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
                 # laser noise attribute is implemented

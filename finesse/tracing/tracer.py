@@ -13,6 +13,7 @@ from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
 from finesse.components.node import QSetMode
 
+from finesse.gaussian import BeamParam
 from finesse.exceptions import NodeException, TotalReflectionError
 from finesse.paths import OpticalPath
 from finesse.utilities import refractive_indices
@@ -50,7 +51,7 @@ class Tracer(object):
             The model to be associated with the tracer.
         """
         self.__model = model
-        self.__identity = np.matrix([[1.0, 0.0], [0.0, 1.0]])
+        self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
 
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
@@ -228,12 +229,12 @@ class Tracer(object):
 
         Returns
         -------
-        out : tuple of :class:`numpy.matrix`
+        out : tuple of :class:`numpy.ndarray`
             The round-trip ABCD matrices in both directions.
         """
         matrices_x = []
         matrices_y = []
-        reflection_transform = np.matrix([[-1.0, 0.0], [0.0, -1.0]])
+        reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
@@ -252,7 +253,7 @@ class Tracer(object):
             # to rotation around vertical axis (inversion)
             if isinstance(to_comp, Surface):
                 if to_comp.interaction_type(curr_node, next_node) == InteractionType.REFLECTION:
-                    Mabcd_x = reflection_transform*Mabcd_x
+                    Mabcd_x = reflection_transform @ Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
 
@@ -412,20 +413,20 @@ class Tracer(object):
 
             if (not next_node in data.keys()
                     or data[next_node].qx is None or data[next_node].qy is None):
-                # TODO (sjr) now that apply_ABCD has been Cythonised, qx and qy are complex
-                #            rather than BeamParam -- probably want to convert these to
-                #            BeamParam instances for storage in the tracer out dictionary
-                qx = apply_ABCD(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
-                qy = apply_ABCD(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
-                data[next_node] = TraceDataEntry(
-                    qx, qy, QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                qx = BeamParam(
+                    q=apply_ABCD(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
                 )
+                qy = BeamParam(
+                    q=apply_ABCD(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                )
+                q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
                 if set_symmetric:
                     data[next_node.opposite] = TraceDataEntry(
                         -qx.conjugate(),
                         -qy.conjugate(),
-                        QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                        q_set_mode
                     )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
@@ -465,12 +466,10 @@ class Tracer(object):
                 curr_node_nr = to_comp.nr
                 next_node_nr = to_comp.nr
             else:
-                curr_node_nr, next_node_nr = refractive_indices(
-                    curr_node, next_node, to_comp
-                )
+                curr_node_nr, next_node_nr = refractive_indices(curr_node, next_node)
 
-            qx_new = apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr)
-            qy_new = apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr)
+            qx_new = BeamParam(q=apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr))
+            qy_new = BeamParam(q=apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr))
 
             if not Mabcd_x[1, 0]:
                 gouy_x = _gouys_x[-1]

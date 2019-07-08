@@ -29,7 +29,7 @@ class Photodiode(Connector):
         # Probably need to do some bullseye, QPD calculations/setup here
         # This vector should describe how all the HOM beat to produce a
         # photocurrent
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:

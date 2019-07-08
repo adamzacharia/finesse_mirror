@@ -46,9 +46,9 @@ def add_cavity(model):
     model.add(Cavity("cav", model.ITM.p2.o, model.ITM.p2.i))
 
 def analytic_rt_abcd(itmRc, etmRc, L):
-    Ms = np.matrix([[1.0, L], [0.0, 1.0]])
-    Metm_refl = np.matrix([[1.0, 0.0], [-2.0/etmRc, 1.0]])
-    Mitm_refl = np.matrix([[1.0, 0.0], [2.0/itmRc, 1.0]])
+    Ms = np.array([[1.0, L], [0.0, 1.0]])
+    Metm_refl = np.array([[1.0, 0.0], [-2.0/etmRc, 1.0]])
+    Mitm_refl = np.array([[1.0, 0.0], [2.0/itmRc, 1.0]])
     return Ms * Metm_refl * Ms * Mitm_refl
 
 def main():

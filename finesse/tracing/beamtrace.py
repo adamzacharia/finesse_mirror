@@ -23,7 +23,7 @@ class BeamTrace(object):
             `BeamTrace` objects should not typically happen directly.
         """
         self.data = OrderedDict()
-        self.Mabcd = np.matrix([])
+        self.Mabcd = np.array([])
 
     def print(self):
         """Prints a tabular form of the beam trace, showing values for the

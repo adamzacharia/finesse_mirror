@@ -50,7 +50,7 @@ class Nothing(Connector):
                                      interaction_type=InteractionType.TRANSMISSION)
 
     def _on_build(self, sim):
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:

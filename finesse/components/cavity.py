@@ -407,7 +407,7 @@ class Cavity(ModelElement):
     def is_stable(self):
         """Flag indicating whether the cavity is stable or not.
 
-        :getter: Returns `True` if `0.0 <= self.stability <= 1.0 <= 1.0`,
+        :getter: Returns `True` if `0.0 <= self.stability <= 1.0`,
                  `False` otherwise (for both tangential, sagittal planes).
         """
         return not (self.__stability_x < 0.0 or self.__stability_x > 1.0
@@ -430,10 +430,9 @@ class Cavity(ModelElement):
         self.__FSR = constants.C_LIGHT / self.__length
 
     def _update_power(self):
-        from finesse.tracing import TraceType, Tracer
+        from finesse.tracing import TraceType
 
-        tracer = Tracer(self._model)
-        power = tracer.run(TraceType.CAVPOWER, cavity_path=self.__path.data)
+        power = self._model._tracer.run(TraceType.CAVPOWER, cavity_path=self.__path.data)
         self.__power = power
         self.__loss = 1.0 - power
 
@@ -468,10 +467,9 @@ class Cavity(ModelElement):
             self.__resolution_y = self.__finesse*0.5*self.__rt_gouy_y/np.pi
 
     def _update_ABCD(self):
-        from finesse.tracing import TraceType, Tracer
+        from finesse.tracing import TraceType
 
-        tracer = Tracer(self._model)
-        self.__rt_ABCD_x, self.__rt_ABCD_y = tracer.run(
+        self.__rt_ABCD_x, self.__rt_ABCD_y = self._model._tracer.run(
             TraceType.RT_ABCD, cavity_path=self.__path.data
         )
 

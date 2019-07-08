@@ -223,7 +223,7 @@ class Beamsplitter(Surface):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The ABCD matrix for the beam splitter in the given `direction`.
 
         Raises
@@ -270,14 +270,14 @@ class Beamsplitter(Surface):
                 alpha = -alpha2
             else: alpha = alpha1
             if direction == 'x': # tangential plane
-                M = np.matrix(
+                M = np.array(
                     [
                         [1.0, 0.0],
                         [-2.0*nr/(Rc*np.cos(alpha)), 1.0]
                     ]
                 )
             else: # sagittal plane
-                M = np.matrix(
+                M = np.array(
                     [
                         [1.0, 0.0],
                         [-2.0*nr*np.cos(alpha)/Rc, 1.0]
@@ -298,14 +298,14 @@ class Beamsplitter(Surface):
                 _A = _D
                 _D = _A
 
-            M = np.matrix(
+            M = np.array(
                 [
                     [_A, 0.0],
                     [delta_n/Rc, _D]
                 ]
             )
         else: # sagittal plane
-            M = np.matrix(
+            M = np.array(
                 [
                     [1.0, 0.0],
                     [delta_n/Rc, 1.0]
@@ -315,18 +315,19 @@ class Beamsplitter(Surface):
         return M
 
     def _on_build(self, sim):
-        nhom = sim.homs.shape[0]
-        tmp = np.eye(nhom, dtype=np.complex128)
-        self.K12 = tmp.copy()
-        self.K21 = tmp.copy()
-        self.K34 = tmp.copy()
-        self.K43 = tmp.copy()
-        self.K13 = tmp.copy()
-        self.K24 = tmp.copy()
-        self.K31 = tmp.copy()
-        self.K42 = tmp.copy()
+        nhom = sim.nhoms
+        self.K12 = np.eye(nhom, dtype=np.complex128)
+        self.K21 = np.eye(nhom, dtype=np.complex128)
+        self.K34 = np.eye(nhom, dtype=np.complex128)
+        self.K43 = np.eye(nhom, dtype=np.complex128)
+        self.K13 = np.eye(nhom, dtype=np.complex128)
+        self.K24 = np.eye(nhom, dtype=np.complex128)
+        self.K31 = np.eye(nhom, dtype=np.complex128)
+        self.K42 = np.eye(nhom, dtype=np.complex128)
 
+        # compute K12, K21, K34, K43, K13, K24, K31, K42
         self._make_knm_matrices(sim)
+
         self.K12_loss = np.ones(nhom, dtype=np.float64)
         self.K21_loss = np.ones(nhom, dtype=np.float64)
         self.K34_loss = np.ones(nhom, dtype=np.float64)
@@ -402,7 +403,7 @@ class Beamsplitter(Surface):
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
             for freq in sim.frequencies:
-                for k in range(sim.homs.shape[0]):
+                for k in range(sim.nhoms):
                     L1 = self.R * self.K21_loss[k] + self.T * self.K31_loss[k]
                     L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
                     L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]
@@ -511,30 +512,30 @@ class Beamsplitter(Surface):
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
         # -> reflections
-        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr1, nr1)
-        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr1, nr1)
-        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr1, nr1)
-        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr1, nr1)
-        qx_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'x'), qx_p3i, nr2, nr2)
-        qy_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'y'), qy_p3i, nr2, nr2)
-        qx_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'x'), qx_p4i, nr2, nr2)
-        qy_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'y'), qy_p4i, nr2, nr2)
+        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr1, nr1)
+        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr1, nr1)
+        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr1, nr1)
+        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr1, nr1)
+        qx_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'x'), qx_p3i.q, nr2, nr2)
+        qy_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'y'), qy_p3i.q, nr2, nr2)
+        qx_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'x'), qx_p4i.q, nr2, nr2)
+        qy_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'y'), qy_p4i.q, nr2, nr2)
         # -> transmissions
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'x'), qx_p1i, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'y'), qy_p1i, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'x'), qx_p2i, nr1, nr2)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'y'), qy_p2i, nr1, nr2)
-        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'x'), qx_p3i, nr2, nr1)
-        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'y'), qy_p3i, nr2, nr1)
-        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'x'), qx_p4i, nr2, nr1)
-        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i, nr2, nr1)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'x'), qx_p1i.q, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'y'), qy_p1i.q, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'x'), qx_p2i.q, nr1, nr2)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'y'), qy_p2i.q, nr1, nr2)
+        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'x'), qx_p3i.q, nr2, nr1)
+        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'y'), qy_p3i.q, nr2, nr1)
+        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'x'), qx_p4i.q, nr2, nr1)
+        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
         co2 = np.cos(np.arcsin(np.sin(np.radians(self.__alpha) * (nr1 / nr2))))
 
         # K12
         self._make_singular_knm_matrix(
-            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p2o, qy_p2o,
+            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p2o.q, qy_p2o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS12
         )
@@ -542,7 +543,7 @@ class Beamsplitter(Surface):
 
         # K21
         self._make_singular_knm_matrix(
-            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p1o, qy_p1o,
+            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p1o.q, qy_p1o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS21
         )
@@ -550,7 +551,7 @@ class Beamsplitter(Surface):
 
         # K34
         self._make_singular_knm_matrix(
-            sim, qx_p3i_prefl, qy_p3i_prefl, qx_p4o, qy_p4o,
+            sim, qx_p3i_prefl, qy_p3i_prefl, qx_p4o.q, qy_p4o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS34
         )
@@ -558,7 +559,7 @@ class Beamsplitter(Surface):
 
         # K43
         self._make_singular_knm_matrix(
-            sim, qx_p4i_prefl, qy_p4i_prefl, qx_p3o, qy_p3o,
+            sim, qx_p4i_prefl, qy_p4i_prefl, qx_p3o.q, qy_p3o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS43
         )
@@ -566,7 +567,7 @@ class Beamsplitter(Surface):
 
         # K13
         self._make_singular_knm_matrix(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p3o, qy_p3o,
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p3o.q, qy_p3o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS13
         )
@@ -574,7 +575,7 @@ class Beamsplitter(Surface):
 
         # K31
         self._make_singular_knm_matrix(
-            sim, qx_p3i_ptrns, qy_p3i_ptrns, qx_p1o, qy_p1o,
+            sim, qx_p3i_ptrns, qy_p3i_ptrns, qx_p1o.q, qy_p1o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS31
         )
@@ -582,7 +583,7 @@ class Beamsplitter(Surface):
 
         # K24
         self._make_singular_knm_matrix(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p4o, qy_p4o,
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p4o.q, qy_p4o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS24
         )
@@ -590,7 +591,7 @@ class Beamsplitter(Surface):
 
         # K42
         self._make_singular_knm_matrix(
-            sin, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o, qy_p2o,
+            sin, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o.q, qy_p2o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS42
         )

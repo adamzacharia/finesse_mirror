@@ -44,26 +44,6 @@ cdef complex_t rev_gouy(
 
     return ComplexMath.z_by_phr(k, phase)
 
-# NOTE not used currently, but will likely be required for modulator knm
-#      setting; and maybe also for when maps are implemented
-cdef complex_t rev_all_gouy(
-    complex_t[:, ::1] knmnm,
-    int n1, int m1, int n2, int m2,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2
-):
-    cdef:
-        Py_ssize_t i, j
-        Py_ssize_t N = knmnm.shape[0]
-
-    for i in range(N):
-        for j in range(N):
-            knmnm[i][j] = rev_gouy(
-                knmnm[i][j],
-                n1, m1, n2, m2,
-                qx1, qy1, qx2, qy2
-            )
-
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
     cdef:
         int s1, s2
@@ -348,7 +328,8 @@ cpdef int run_bayer_helms(
 
     return 0
 
-cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn):
+cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn,
+                            complex_t[:, ::1] out=None):
     """
     rotate_knm_phase(knm_mat, all_tem_HG, turn)
 
@@ -372,16 +353,56 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
     cdef:
         Py_ssize_t i, j
         int n2
+        complex_t rotated_knm
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
     for i in range(N):
         for j in range(N):
-            knm_mat[i][j] = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
+            rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
+
+            if out is None:
+                knm_mat[i][j] = rotated_knm
+            else:
+                out[i][j] = rotated_knm
 
             # for mirrors and beamsplitters...
             if turn:
                 n2 = all_tem_HG[j][0]
                 # ... check if we need to flip the left and right
                 if Math.msign(n2) == -1:
-                    knm_mat[i][j] = -knm_mat[i][j]
+                    if out is None:
+                        knm_mat[i][j] = -knm_mat[i][j]
+                    else:
+                        out[i][j] = -knm_mat[i][j]
+
+cpdef void rev_all_gouy(
+    complex_t[:, ::1] knmnm,
+    int[:, ::1] all_tem_HG,
+    complex_t qx1, complex_t qy1,
+    complex_t qx2, complex_t qy2,
+    complex_t[:, ::1] out=None
+):
+    cdef:
+        Py_ssize_t i, j
+        int n1, m1, n2, m2
+        complex_t gouy_rev_knm
+        Py_ssize_t N = knmnm.shape[0]
+
+    for i in range(N):
+        n1 = all_tem_HG[i][0]
+        m1 = all_tem_HG[i][1]
+        for j in range(N):
+            n2 = all_tem_HG[j][0]
+            m2 = all_tem_HG[j][1]
+
+            gouy_rev_knm = rev_gouy(
+                knmnm[i][j],
+                n1, m1, n2, m2,
+                qx1, qy1, qx2, qy2
+            )
+
+            if out is None:
+                knmnm[i][j] = gouy_rev_knm
+            else:
+                out[i][j] = gouy_rev_knm

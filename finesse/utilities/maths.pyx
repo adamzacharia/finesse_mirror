@@ -29,7 +29,7 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     r"""
     apply_ABCD(Mabcd, q1, nr1, nr2)
 
-    Applies an ABCD matrix to the beam parameter `q1`.
+    Applies the ABCD matrix `Mabcd` to the beam parameter `q1`.
 
     Uses a source medium index of refraction `nr1` and
     a target medium index of refraction `nr2` when computing
@@ -45,7 +45,7 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
 
     Parameters
     ----------
-    Mabcd : :class:`numpy.matrix`
+    Mabcd : :class:`numpy.ndarray`
         The ABCD matrix with which to transform `q1`.
 
     q1 : np.complex128

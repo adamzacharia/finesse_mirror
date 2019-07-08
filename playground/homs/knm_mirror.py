@@ -12,7 +12,7 @@ model.add(fc.Mirror("M1", Rc=-2.5, xbeta=1e-6))
 model.connect(model.L0.p1, model.M1.p1, L=1)
 model.L0.p1.o.q = -1.4 + 0.8j
 
-print(model.beam_trace())
+model.tag_node(model.M1.p1.o, "nREFL")
 
 out = noxaxis(model)
 

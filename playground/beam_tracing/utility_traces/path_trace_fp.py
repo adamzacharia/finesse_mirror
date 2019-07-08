@@ -75,10 +75,11 @@ def main():
     ### pykat
     fp_pykat = pykat_fabry_perot(L1, L2, Rc1, Rc2)
     q_in_ = gb.BeamParam(w0=5e-4, z=-1.0)
-    zs_p, ws_p, gs_p = fp_pykat.beamTrace(q_in_, 'n0', 'p3').plot()
+    zs_p, ws_p, gs_p = fp_pykat.beamTrace(q_in_, 'n0', 'n3').plot()
     ### compare
     fig = comparison_plot(zs_f, ws_f, gs_f, ws_p, gs_p)[0]
-    fig.savefig('pykat_finesse_fp_test.png')
+    plt.show()
+    #fig.savefig('pykat_finesse_fp_test.png')
 
 if __name__ == "__main__":
     main()

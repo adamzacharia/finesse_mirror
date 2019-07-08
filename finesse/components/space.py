@@ -186,7 +186,7 @@ class Space(Connector):
 
         Returns
         -------
-        out : :class:`numpy.matrix`
+        out : :class:`numpy.ndarray`
             The ABCD matrix for this space object.
 
         Raises
@@ -202,20 +202,22 @@ class Space(Connector):
                 return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
-        M = np.matrix([[1.0, self.L / self.nr], [0.0, 1.0]])
+        M = np.array([[1.0, self.L / self.nr], [0.0, 1.0]])
         self._store_ABCD(M, from_node, to_node, direction)
         return M
 
     def _on_build(self, sim):
         # TODO: ddb why doesn't this get called??
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
-        # TODO (sjr) K12, K21 initialisations should only happen once
-        self.K12 = np.eye(sim.homs.shape[0], dtype=np.complex128)
-        self.K21 = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+
+        self.K12 = np.eye(sim.nhoms, dtype=np.complex128)
+        self.K21 = np.eye(sim.nhoms, dtype=np.complex128)
+
+        self._make_knm_matrices(sim)
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
         for freq in sim.frequencies:
             a = self.__I * np.exp(
@@ -289,10 +291,10 @@ class Space(Connector):
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i, nr, nr)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i, nr, nr)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i, nr, nr)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i, nr, nr)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr, nr)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr, nr)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr, nr)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr, nr)
 
         # TODO (sjr) see function set_k_space (line 2387 in kat_aa.c) of Finesse 2
         #            -> looks like there's some technicalities with Gouy phases to
@@ -307,7 +309,7 @@ class Space(Connector):
 
         # K12
         self._make_singular_knm_matrix(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o, qy_p2o,
+            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
             nr, T12
         )
         rotate_knm_phase(
@@ -316,7 +318,7 @@ class Space(Connector):
 
         # K21
         self._make_singular_knm_matrix(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o, qy_p1o,
+            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
             nr, T21
         )
         rotate_knm_phase(

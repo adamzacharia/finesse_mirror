@@ -109,8 +109,9 @@ def main():
     ### compare
     figx = comparison_plot(zsx_f, wsx_f, gsx_f, wsx_p, gsx_p)[0]
     figy = comparison_plot(zsy_f, wsy_f, gsy_f, wsy_p, gsy_p)[0]
-    figx.savefig('pykat_finesse_michelson_xarm_test.png')
-    figy.savefig('pykat_finesse_michelson_yarm_test.png')
+    plt.show()
+    #figx.savefig('pykat_finesse_michelson_xarm_test.png')
+    #figy.savefig('pykat_finesse_michelson_yarm_test.png')
 
 if __name__ == "__main__":
     main()

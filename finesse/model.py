@@ -112,7 +112,7 @@ class Model(object):
         if selected_modes is not None:
             self.select_modes(selected_modes)
         ## beam tracing attributes
-        self.__tracer = Tracer(self)
+        self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = TracerOut()
         self._retrace_required = False
@@ -1445,11 +1445,11 @@ class Model(object):
 
         Returns
         -------
-        matrix : :class:`numpy.matrix` (or two element tuple of)
+        matrix : :class:`numpy.ndarray` (or two element tuple of)
             ABCD matrix between the specified nodes (or a tuple of
             matrices for both planes if `direction` is `None`).
         """
-        ABCD_x, ABCD_y = self.__tracer.run(
+        ABCD_x, ABCD_y = self._tracer.run(
             TraceType.ABCD,
             from_node=from_node, to_node=to_node, via_node=via_node
         )
@@ -1475,14 +1475,15 @@ class Model(object):
             The node from which to start the trace, defaults to `None`.
 
         order : array like, optional
-            A list of cavity instances on which to perform traces
+            A list of cavity instances or names on which to perform traces
             first (items appearing earlier in this sequence take
             precendence over later instances). Defaults to `None`.
 
         set_symmetric : bool, optional
             Flag to determine whether opposite node direction
             beam parameters get set to `-q.conjugate()` when
-            tracing.
+            tracing (i.e. flipping the sign of the distance
+            to the waist).
 
         Raises
         ------
@@ -1517,8 +1518,8 @@ class Model(object):
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
-                raise RuntimeError("Cavity {} is unstable, unable to continue "
-                                   "with tracing".format(cav))
+                raise RuntimeError("Cavity {} is unstable (g = {}), unable to continue "
+                                   "with tracing".format(cav, cav.stability))
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
             if cav.source in self.__gauss_commands.keys(): continue
@@ -1534,7 +1535,7 @@ class Model(object):
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
-            self.__tracer.run(
+            self._tracer.run(
                 TraceType.SIMULATION,
                 current=startnode,
                 trace_out=trace_out,
@@ -1550,7 +1551,12 @@ class Model(object):
             if not hasattr(order, '__getitem__'): order = [order]
 
             for cav in order:
-                self.__tracer.run(
+                # user can provide cavity names rather than instances
+                # so convert them to a Cavity object here
+                if not isinstance(cav, Cavity):
+                    cav = getattr(self, cav)
+
+                self._tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
                     trace_out=trace_out,
@@ -1562,7 +1568,7 @@ class Model(object):
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
-            self.__tracer.run(
+            self._tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
                 trace_out=trace_out,
@@ -1573,7 +1579,7 @@ class Model(object):
 
         # ... finally trace from user defined node q values
         for node in self.__gauss_commands.keys():
-            self.__tracer.run(
+            self._tracer.run(
                 TraceType.SIMULATION,
                 current=node,
                 trace_out=trace_out,
@@ -1661,7 +1667,7 @@ class Model(object):
             datay = OrderedDict()
         else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        return self.__tracer.run(
+        return self._tracer.run(
             TraceType.UTILITY,
             from_node=from_node, to_node=to_node, via_node=via_node,
             q_in=q_in,

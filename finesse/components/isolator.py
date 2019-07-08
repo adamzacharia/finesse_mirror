@@ -59,7 +59,7 @@ class Isolator(Connector):
 
 
     def _on_build(self, sim):
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
     def _fill_matrix(self, sim):
         con = list(self._registered_connections)
