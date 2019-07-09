@@ -1,0 +1,78 @@
+Optimising Cython code
+----------------------
+
+Writing fast Cython code is a large topic, with many options and tricks available to users, so we
+will not cover everything here. See the links in :ref:`cython_resources` for more details. Only the
+key aspects of Cython optimising with be detailed here.
+
+.. rubric:: Typing variables and returns
+
+One of the major reasons why Python is slow compared to statically typed languages is that *all*
+variables, function arguments and function return types are ``PyObject*`` instances in CPython (unless
+otherwise stated). Python then requires that various book-keeping tasks must be performed on these
+objects (updating reference counters and adding tracebacks) when they are instantiated and returned from
+functions.
+
+To avoid requiring these tasks to be performed if they don't need to be, then one can (and should) explicitly
+type any variable and/or return type where possible. Types of variables can be declared inside function
+bodies::
+
+    cimport numpy as np # required for ndarray
+    import numpy as np # for zeros function
+
+    def foo():
+        cdef:
+            # declare x as an int
+            int x
+
+            # declare y and z as double-precision floating point
+            double y, z
+
+            # declare eps as a double and initialise
+            double eps = 1e-10
+
+            # declare mat as a NumPy array with 2 dimensions and initialise as a 10x10 matrix of zeros
+            np.ndarray[int, ndim=2] mat = np.zeros((10, 10), dtype=np.intc)
+
+        # ...
+
+And as arguments to any function (*note: passing arrays in this way is generally not the preferred
+method for Finesse Cython code - typed memory views are preferred, see* :ref:`cython_memoryviews`)::
+
+    cimport numpy as np
+
+    def bar(int x, double y, np.ndarray[double, ndim=2] mat)
+
+And, finally, also as return types of ``cdef`` and ``cpdef`` functions (``def`` *functions cannot have
+typed returns as they must always return* ``PyObject*``)::
+
+    cpdef double mean(np.ndarray[double, ndim=1] a):
+        cdef:
+            Py_ssize_t i
+            Py_ssize_t N = a.shape[0]
+            double sum
+
+        for i in range(N):
+            sum += a[i]
+
+        return sum / N
+
+Note the use of the type ``Py_ssize_t`` here - this type should always be given to variables which
+are used for indexing arrays.
+
+.. rubric:: Writing fast for-loops
+
+In order to allow Cython to convert a for-loop into pure C, all loop incrementing and limit variables
+should be declared with ``cdef`` (if any of these are left untyped then they are assumed to be Python objects and
+so the loop cannot be translated to a simple, pure C loop). An example of this is shown in the ``mean``
+function above - both ``i`` and ``N`` (which are used as the incrementing/indexing and limit variables,
+respectively) are declared as the type ``Py_ssize_t``. As a result of this, the loop is optimised as
+shown in the annotation image below.
+
+TODO add image of annotated html of mean function above
+
+.. _cython_memoryviews:
+
+.. rubric:: Typed memory-views
+
+

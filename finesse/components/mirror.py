@@ -37,13 +37,18 @@ class MirrorKnmMatrices:
     K21_bh: np.ndarray
     K22_bh: np.ndarray
 
-    # coupling coefficients with no reverse gouy or phase adjustments
-    K11_no_rgouy: np.ndarray
-    K12_no_rgouy: np.ndarray
-    K21_no_rgouy: np.ndarray
-    K22_no_rgouy: np.ndarray
+    # coupling coefficients for maps
+    K11_map: np.ndarray
+    K12_map: np.ndarray
+    K21_map: np.ndarray
+    K22_map: np.ndarray
 
-    # TODO (sjr) add fields for maps and apertures
+    # coupling coefficients for apertures
+    K11_aperture: np.ndarray
+    K12_aperture: np.ndarray
+    K21_aperture: np.ndarray
+    K22_aperture: np.ndarray
+
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
@@ -344,7 +349,8 @@ class Mirror(Surface):
         self.knm_matrices = MirrorKnmMatrices(
             K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
             K11_bh=I.copy(), K12_bh=I.copy(), K21_bh=I.copy(), K22_bh=I.copy(),
-            K11_no_rgouy=I.copy(), K12_no_rgouy=I.copy(), K21_no_rgouy=I.copy(), K22_no_rgouy=I.copy()
+            K11_map=I.copy(), K12_map=I.copy(), K21_map=I.copy(), K22_map=I.copy(),
+            K11_aperture=I.copy(), K12_aperture=I.copy(), K21_aperture=I.copy(), K22_aperture=I.copy(),
         )
 
     def _compute_knm_matrix_bayer_helms(
@@ -393,53 +399,47 @@ class Mirror(Surface):
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         """Compute the coupling coefficient matrices in the correct order."""
         # Get the correct knm matrices
-        # FIXME (sjr) the fields in self.knm_matrices are not modified in this
-        #             method --- some unnecessary copying seems to be happening
-        #             this is why I am returning Knm from this method right now,
-        #             otherwise nothing gets updated outside
         if direction == KnmMirrorNodeDirection.MR11:
             Knm = self.knm_matrices.K11
             Knm_bh = self.knm_matrices.K11_bh
-            Knm_no_rgouy = self.knm_matrices.K11_no_rgouy
+            Knm_map = self.knm_matrices.K11_map
+            Knm_aperture = self.knm_matrices.K11_aperture
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
             Knm = self.knm_matrices.K22
             Knm_bh = self.knm_matrices.K22_bh
-            Knm_no_rgouy = self.knm_matrices.K22_no_rgouy
+            Knm_map = self.knm_matrices.K22_map
+            Knm_aperture = self.knm_matrices.K22_aperture
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
             Knm = self.knm_matrices.K12
             Knm_bh = self.knm_matrices.K12_bh
-            Knm_no_rgouy = self.knm_matrices.K12_no_rgouy
+            Knm_map = self.knm_matrices.K12_map
+            Knm_aperture = self.knm_matrices.K12_aperture
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
             Knm = self.knm_matrices.K21
             Knm_bh = self.knm_matrices.K21_bh
-            Knm_no_rgouy = self.knm_matrices.K21_no_rgouy
+            Knm_map = self.knm_matrices.K21_map
+            Knm_aperture = self.knm_matrices.K21_aperture
             turn = False
 
         # TODO (sjr) map calculations
-        ## -> need Knm_map fields in MirrorKnmMatrices
-        ## -> multiply this Knm_map with Knm_no_rgouy (i.e. Knm_no_rgouy = Knm_map @ Knm_no_rgouy)
 
         # compute coupling coefficients via Bayer-Helms
         self._compute_knm_matrix_bayer_helms(
             sim, qx1, qy1, qx2, qy2, nr1, nr2, direction
         )
-        # multiply this with Knm_no_rgouy
-        Knm_no_rgouy = Knm_bh @ Knm_no_rgouy
 
         # TODO (sjr) aperture calculations
-        ## -> need Knm_aperture fields in MirrorKnmMatrices
-        ## -> multiply this with Knm_no_rgouy (i.e. Knm_no_rgouy = Knm_aperture @ Knm_no_rgouy)
 
-        # apply the reverse Gouy phase
+        # compute combined Knm matrix
+        Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
+
+        # apply the reverse gouy phase then rotate each coupling
+        # coefficient by a phase equal to the phase of k0000
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
-
-        # apply phase rotations
-        rotate_knm_phase(Knm_no_rgouy, sim.homs, turn, out=Knm)
-
-        return Knm
+        rotate_knm_phase(Knm, sim.homs, turn)
 
     def _compute_knm_matrices(self, sim):
         # if no lengths, radii of curvature, focal lengths or refractive indices
@@ -477,28 +477,28 @@ class Mirror(Surface):
         qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr2, nr1)
 
         # K11 calculations
-        self.knm_matrices.K11 = self._apply_knm_sequence(
+        self._apply_knm_sequence(
             sim, qx_p1i_prefl, qy_p1i_prefl, qx_p1o.q, qy_p1o.q,
             nr1, nr2,
             KnmMirrorNodeDirection.MR11
         )
 
         # K22 calculations
-        self.knm_matrices.K22 = self._apply_knm_sequence(
+        self._apply_knm_sequence(
             sim, qx_p2i_prefl, qy_p2i_prefl, qx_p2o.q, qy_p2o.q,
             nr1, nr2,
             KnmMirrorNodeDirection.MR22
         )
 
         # K12 calculations
-        self.knm_matrices.K12 = self._apply_knm_sequence(
+        self._apply_knm_sequence(
             sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
             nr1, nr2,
             KnmMirrorNodeDirection.MR12
         )
 
         # K21 calculations
-        self.knm_matrices.K21 = self._apply_knm_sequence(
+        self._apply_knm_sequence(
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
             nr1, nr2,
             KnmMirrorNodeDirection.MR21

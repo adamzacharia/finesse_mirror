@@ -377,17 +377,28 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
                         out[i][j] = -knm_mat[i][j]
 
 cpdef void rev_all_gouy(
-    complex_t[:, ::1] knmnm,
+    complex_t[:, ::1] knm_mat,
     int[:, ::1] all_tem_HG,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     complex_t[:, ::1] out=None
 ):
+    """
+    rev_all_gouy(knm_mat, all_tem_HG, qx1, qy1, qx2, qy2, out)
+
+    Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
+    respect to the Gouy phases.
+
+    This is required for k_nmnm calculations because in Finesse the Gouy phase
+    is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
+    the coupling coefficients are derived using a formula in which the Gouy phase
+    resides in the equation for the spatial profile.
+    """
     cdef:
         Py_ssize_t i, j
         int n1, m1, n2, m2
         complex_t gouy_rev_knm
-        Py_ssize_t N = knmnm.shape[0]
+        Py_ssize_t N = knm_mat.shape[0]
 
     for i in range(N):
         n1 = all_tem_HG[i][0]
@@ -397,12 +408,12 @@ cpdef void rev_all_gouy(
             m2 = all_tem_HG[j][1]
 
             gouy_rev_knm = rev_gouy(
-                knmnm[i][j],
+                knm_mat[i][j],
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2
             )
 
             if out is None:
-                knmnm[i][j] = gouy_rev_knm
+                knm_mat[i][j] = gouy_rev_knm
             else:
                 out[i][j] = gouy_rev_knm
