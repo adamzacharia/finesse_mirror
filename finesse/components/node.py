@@ -480,7 +480,7 @@ class OpticalNode(Node):
         """
         qx, _, _ = self._model.gauss_commands.get(self, (None, None, None))
         if qx is None:
-            qx, _, _ = self._model.last_trace.data.get(self, (None, None, None))
+            qx, _, _ = self._model.last_trace.get(self, (None, None, None))
         return qx
 
     @qx.setter
@@ -500,7 +500,7 @@ class OpticalNode(Node):
         """
         _, qy, _ = self._model.gauss_commands.get(self, (None, None, None))
         if qy is None:
-            _, qy, _ = self._model.last_trace.data.get(self, (None, None, None))
+            _, qy, _ = self._model.last_trace.get(self, (None, None, None))
         return qy
 
     @qy.setter

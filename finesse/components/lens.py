@@ -2,6 +2,9 @@
 Transmissive optical components which focus or disperse light beams.
 """
 
+from dataclasses import dataclass
+import enum
+
 import numpy as np
 
 from finesse.knm import run_bayer_helms, rotate_knm_phase
@@ -9,6 +12,19 @@ from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
+
+class KnmLensNodeDirection(enum.IntEnum):
+    LS12 = 1
+    LS21 = 2
+
+@dataclass
+class LensKnmMatrices:
+    K12: np.ndarray
+    K21: np.ndarray
+
+    K12_bh: np.ndarray
+    K21_bh: np.ndarray
+
 
 class Lens(Connector):
     """
@@ -103,27 +119,29 @@ class Lens(Connector):
         )
 
     def _on_build(self, sim):
-        nhom = sim.nhoms
-        self.K12 = np.eye(nhom, dtype=np.complex128)
-        self.K21 = np.eye(nhom, dtype=np.complex128)
-
-        self._make_knm_matrices(sim)
+        self._allocate_knm_matrices(sim)
+        self._compute_knm_matrices(sim)
+        self.K12 = self.knm_matrices.K12
+        self.K21 = self.knm_matrices.K21
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
             sim[(self, "p1.i->p2.o", freq, freq)][:] = self.K12
             sim[(self, "p2.i->p1.o", freq, freq)][:] = self.K21
 
-    def _make_singular_knm_matrix(
+    def _allocate_knm_matrices(self, sim):
+        I = np.eye(sim.nhoms, dtype=np.complex128)
+
+        self.knm_matrices = LensKnmMatrices(
+            K12=I.copy(), K21=I.copy(),
+            K12_bh=I.copy(), K21_bh=I.copy()
+        )
+
+    def _compute_knm_matrix_bayer_helms(
         self, sim,
         qx1, qy1, qx2, qy2,
-        nr, direction,
+        nr, Knm
     ):
-        if direction == 1:
-            Knm = self.K12
-        elif direction == 2:
-            Knm = self.K21
-
         run_bayer_helms(
             Knm,
             qx1, qy1, qx2, qy2,
@@ -134,12 +152,28 @@ class Lens(Connector):
             reverse_gouy=True
         )
 
-    def _make_knm_matrices(self, sim):
+    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+        if direction == KnmLensNodeDirection.LS12:
+            Knm = self.knm_matrices.K12
+            Knm_bh = self.knm_matrices.K12_bh
+            nr = nr2
+        elif direction == KnmLensNodeDirection.LS21:
+            Knm = self.knm_matrices.K21
+            Knm_bh = self.knm_matrices.K21_bh
+            nr = nr1
+
+        self._compute_knm_matrix_bayer_helms(
+            sim, qx1, qy1, qx2, qy2, nr, Knm_bh
+        )
+
+        rotate_knm_phase(Knm_bh, sim.homs, turn=False, out=Knm)
+
+    def _compute_knm_matrices(self, sim):
         if not sim.is_modal:
             return
 
         # get beam parameters...
-        node_q_map = sim.model.last_trace.data
+        node_q_map = sim.model.last_trace
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
         qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
         qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
@@ -149,9 +183,9 @@ class Lens(Connector):
         nr1, nr2 = refractive_indices(self.p1, self.p2)
 
         if nr1 == 0:
-            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+            raise ValueError(f"refractive index nr1 zero in _compute_knm_matrices of {self}")
         if nr2 == 0:
-            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
+            raise ValueError(f"refractive index nr2 zero in _compute_knm_matrices of {self}")
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
@@ -160,23 +194,14 @@ class Lens(Connector):
         qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr2, nr1)
         qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr2, nr1)
 
-        T12 = 1
-        T21 = 2
-
-        # K12
-        self._make_singular_knm_matrix(
+        # K12 calculations
+        self._apply_knm_sequence(
             sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr2, T12
-        )
-        rotate_knm_phase(
-            self.K12, sim.homs, turn=False
+            nr1, nr2, KnmLensNodeDirection.LS12
         )
 
         # K21
-        self._make_singular_knm_matrix(
+        self._apply_knm_sequence(
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr1, T21
-        )
-        rotate_knm_phase(
-            self.K21, sim.homs, turn=False
+            nr1, nr2, KnmLensNodeDirection.LS21
         )

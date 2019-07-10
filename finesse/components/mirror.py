@@ -225,7 +225,7 @@ class Mirror(Surface):
     def _on_build(self, sim):
         nhom = sim.nhoms
 
-        self._initialise_knm_matrices(sim)
+        self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
         self.K11 = self.knm_matrices.K11
         self.K12 = self.knm_matrices.K12
@@ -343,7 +343,7 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
-    def _initialise_knm_matrices(self, sim):
+    def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
 
         self.knm_matrices = MirrorKnmMatrices(
@@ -357,30 +357,26 @@ class Mirror(Surface):
         self, sim,
         qx1, qy1, qx2, qy2,
         nr1, nr2,
-        direction
+        direction, Knm
     ):
         # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
-            Knm = self.knm_matrices.K11_bh
             xgamma = 2.0 * self.xbeta
             ygamma = 2.0 * self.ybeta
             nr = nr1
         # port p2 -> p2 (reflection)
         elif direction == KnmMirrorNodeDirection.MR22:
-            Knm = self.knm_matrices.K22_bh
             xgamma = 2.0 * self.xbeta
             ygamma = -2.0 * self.ybeta
             nr = nr2
         # port p1 -> p2 (transmission)
         elif direction == KnmMirrorNodeDirection.MR12:
-            Knm = self.knm_matrices.K12_bh
             GAMMA_FACTOR = -(1 - nr1 / nr2)
             xgamma = GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             nr = nr2
         # port p2 -> p1 (transmission)
         elif direction == KnmMirrorNodeDirection.MR21:
-            Knm = self.knm_matrices.K21_bh
             GAMMA_FACTOR = (1 - nr2 / nr1)
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
@@ -424,11 +420,11 @@ class Mirror(Surface):
             Knm_aperture = self.knm_matrices.K21_aperture
             turn = False
 
-        # TODO (sjr) map calculations
+        # TODO (sjr) map coupling coefficient calculations
 
         # compute coupling coefficients via Bayer-Helms
         self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction
+            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
         )
 
         # TODO (sjr) aperture calculations
@@ -451,7 +447,7 @@ class Mirror(Surface):
             return
 
         # get beam parameters...
-        node_q_map = sim.model.last_trace.data
+        node_q_map = sim.model.last_trace
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
         qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
         qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
@@ -461,9 +457,9 @@ class Mirror(Surface):
         nr1, nr2 = refractive_indices(self.p1, self.p2)
 
         if nr1 == 0:
-            raise ValueError(f"refractive index nr1 zero in _make_knm_matrices of {self}")
+            raise ValueError(f"refractive index nr1 zero in _compute_knm_matrices of {self}")
         if nr2 == 0:
-            raise ValueError(f"refractive index nr2 zero in _make_knm_matrices of {self}")
+            raise ValueError(f"refractive index nr2 zero in _compute_knm_matrices of {self}")
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm

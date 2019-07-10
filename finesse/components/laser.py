@@ -112,7 +112,7 @@ class Laser(Connector, FrequencyGenerator):
                 pc /= np.sqrt(s)
 
             # set correct Gouy phase
-            qx, qy, _ = sim.model.last_trace.data.get(self.p1.o, (None, None, None))
+            qx, qy, _ = sim.model.last_trace.get(self.p1.o, (None, None, None))
             if qx is None or qy is None:
                 raise RuntimeError(f"unable to retrieve beam parameters of node: {self.p1.o}"
                                    f"at laser: {self}")

@@ -24,22 +24,20 @@ for nodes which have been set manually before the beam is traced.
 .. note::
 
     If a beam trace has not been performed yet on a model then :attr:`.Model.last_trace` will
-    return a :class:`.TracerOut` instance containing an empty dictionary as the :attr:`.TracerOut.data`
-    attribute. After a beam trace has been carried out then the beam parameters set manually can be
-    accessed either via :attr:`.Model.last_trace` or :attr:`.Model.gauss_commands` - the resulting
+    return ``None``. After a beam trace has been carried out then the beam parameters set manually can
+    be accessed either via :attr:`.Model.last_trace` or :attr:`.Model.gauss_commands` - the resulting
     values will be the same.
 
-The type of :attr:`.Model.last_trace` is :class:`.TracerOut` which stores a Python dictionary
-in its attribute :attr:`.TracerOut.data`. The keys and mapped values of this dictionary are
+The type of :attr:`.Model.last_trace` is :class:`.TraceSolution` which acts as a wrapper around a Python ordered dictionary. The keys and mapped values of this dictionary are
 identical for this attribute and the :attr:`.Model.gauss_commands` dictionary. Keys are
 :class:`.OpticalNode` instances and mapped values are a 3-element list formatted as
 [qx, qx, :class:`.QSetMode`]. Therefore, one can acess a specific nodes beam parameter in
 the following way (where ``L0`` is a :class:`.Laser` instance owned by the model)::
 
     # model has had a beam trace performed on it in this case
-    L0_q = model.last_trace.data[model.L0.n1.o]
-    # then can access the individual parameters via indexing, e.g:
-    L0_qx = L0_q[0]
+    L0_q = model.last_trace[model.L0.n1.o]
+    # then can access the individual parameters with, e.g:
+    L0_qx = L0_q.qx
 
 Note that the last element of the mapped tuple is always ``QSetMode.USER`` in the case
 of :attr:`.Model.gauss_commands`.

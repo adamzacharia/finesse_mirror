@@ -75,4 +75,33 @@ TODO add image of annotated html of mean function above
 
 .. rubric:: Typed memory-views
 
+Typed memoryviews are the preferred objects for interacting with NumPy arrays in the Finesse Cython
+extensions. They provide efficient access to the memory buffers underlying NumPy arrays without
+incurring any Python overhead, and have more features and a cleaner syntax than using ``ndarray[Ty,
+ndim=n]`` the style syntax we saw above.  For more information, and a full feature list, see the
+`Typed memoryview documentation <https://cython.readthedocs.io/en/latest/src/userguide/memoryviews.html>`_.
+
+The most important aspects of memoryviews are summarised here:
+
+- Declare as ``cdef Ty[:] view_1D = exporting_object`` for a one-dimensional memoryview on some
+  array of the same type `Ty`.
+- For a higher-dimensional view use, e.g, ``cdef Ty[:, :] view_2D = exporting_object``.
+- Pass a view as an argument with::
+
+    def do_array_operation(double[:, :] matrix_view):
+        ...
+
+- All the arrays that we work with will have a contiguous C layout (the default memory structure
+  of NumPy arrays). This means we should declare memoryviews with the ``cdef Ty[::1] contig_view =
+  exporting_contig_object`` syntax - where this creates a 1D contiguous view on the memory buffer
+  assigned to.
+- This, of course, works for higher dimensional arrays too (here the elements in the second-dimension
+  are one element, `sizeof(double)`, apart in memory - which is true for multi-dimensional C arrays)::
+
+    def operation_on_matrix(double[:, ::1] contig_matrix_view):
+        ...
+
+.. rubric:: Cython directives
+
+
 

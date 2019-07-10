@@ -26,7 +26,7 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.frequency import SourceFrequency, Frequency
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
-from finesse.tracing import Tracer, TracerOut, TraceType, TraceDataEntry
+from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
 
 LOGGER = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ class Model(object):
         ## beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
-        self.__last_trace = TracerOut()
+        self.__last_trace = None
         self._retrace_required = False
 
         self.__simulations = [] # list of simulations this model is associated with
@@ -410,8 +410,8 @@ class Model(object):
 
     @property
     def last_trace(self):
-        """A dictionary containing the output of the most recent beam
-        trace performed on the model. Stores nodes as keys and tuples
+        """An instance of :class:`.TraceSolution` containing the output of the
+        most recent beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy, QSetMode) as values.
 
         :getter: Returns the most recent beam trace output (read-only).
@@ -1497,7 +1497,7 @@ class Model(object):
 
         Returns
         -------
-        out : :class:`.TracerOut`
+        out : :class:`.TraceSolution`
             An object representing the results of the tracing routine.
         """
         if not len(self.__cavities) and not len(self.__gauss_commands):
@@ -1506,12 +1506,12 @@ class Model(object):
                                 "must add a Cavity to the model or manually "
                                 "set q at any node in the model.")
 
-        trace_out = TracerOut()
+        trace_results = OrderedDict()
 
         for node, tde in self.__gauss_commands.items():
-            trace_out.data[node] = tde
+            trace_results[node] = tde
             if set_symmetric:
-                trace_out.data[node.opposite] = TraceDataEntry(
+                trace_results[node.opposite] = TraceDataEntry(
                     -tde.qx.conjugate(), -tde.qy.conjugate(), tde.set_mode
                 )
 
@@ -1523,11 +1523,11 @@ class Model(object):
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
             if cav.source in self.__gauss_commands.keys(): continue
-            trace_out.data[cav.source] = TraceDataEntry(
+            trace_results[cav.source] = TraceDataEntry(
                 cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO
             )
             if set_symmetric:
-                trace_out.data[cav.source.opposite] = TraceDataEntry(
+                trace_results[cav.source.opposite] = TraceDataEntry(
                     -cav.eigenmode_x.conjugate(),
                     -cav.eigenmode_y.conjugate(),
                     QSetMode.AUTO
@@ -1538,7 +1538,7 @@ class Model(object):
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=startnode,
-                trace_out=trace_out,
+                trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric
             )
@@ -1559,7 +1559,7 @@ class Model(object):
                 self._tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
-                    trace_out=trace_out,
+                    trace_results=trace_results,
                     from_cav=cav,
                     traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric
@@ -1571,7 +1571,7 @@ class Model(object):
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
-                trace_out=trace_out,
+                trace_results=trace_results,
                 from_cav=cav,
                 traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric
@@ -1582,25 +1582,25 @@ class Model(object):
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=node,
-                trace_out=trace_out,
+                trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric
             )
 
-        if len(trace_out.data) != len(self.optical_nodes):
-            diff = list(set(self.optical_nodes).difference(trace_out.data.keys()))
+        if len(trace_results) != len(self.optical_nodes):
+            diff = list(set(self.optical_nodes).difference(trace_results.keys()))
             # if we're not setting opposite node qs to -q* ...
             if not set_symmetric:
                 for node in diff:
                     # ... but we've encountered a node which has no successors,
                     # then set node.opposite.q to -q* as it's the only option
                     if not list(self.optical_network.successors(node.opposite)):
-                        tde = trace_out.data[node.opposite]
-                        trace_out.data[node] = TraceDataEntry(
+                        tde = trace_results[node.opposite]
+                        trace_results[node] = TraceDataEntry(
                             -tde.qx.conjugate(), -tde.qy.conjugate(), QSetMode.AUTO
                         )
                         diff.remove(node)
-            for node, tde in trace_out.data.items():
+            for node, tde in trace_results.items():
                 if tde.qx is None or tde.qy is None:
                     diff.append(node)
             if diff:
@@ -1608,7 +1608,7 @@ class Model(object):
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
-        self.__last_trace = trace_out
+        self.__last_trace = TraceSolution(trace_results)
         return self.__last_trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

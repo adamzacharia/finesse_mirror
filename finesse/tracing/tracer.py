@@ -20,7 +20,7 @@ from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD
 
 from finesse.tracing.beamtrace import BeamTrace
-from finesse.tracing.tracerout import TraceDataEntry
+from finesse.tracing.tracesolution import TraceDataEntry
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
@@ -69,8 +69,7 @@ class Tracer(object):
             Compulsory arguments:
 
             * `current` (current optical node in the trace)
-            * `trace_out` (a reference to the :class:`.TracerOut` object for storing the
-              trace output)
+            * `trace_results` (an ordered dictionary storing the results of a beam trace so far)
 
             Optional arguments:
 
@@ -139,12 +138,12 @@ class Tracer(object):
                 raise KeyError("current node arg must be specified when performing "
                                "a {} trace.".format(trace_type))
 
-            if "trace_out" not in kwargs:
-                raise KeyError("trace_out arg must be specified when performing "
+            if "trace_results" not in kwargs:
+                raise KeyError("trace_results arg must be specified when performing "
                                "a {} trace.".format(trace_type))
 
             current = kwargs["current"]
-            trace_out = kwargs["trace_out"]
+            trace_results = kwargs["trace_results"]
 
             if "traced" in kwargs:
                 traced = kwargs["traced"]
@@ -173,13 +172,12 @@ class Tracer(object):
 
             self.__run_simtrace(
                 current,
-                trace_out,
+                trace_results,
                 traced, branched_beamsplitters,
                 from_user, from_cav,
                 traced_cavs,
                 set_symmetric
             )
-            return trace_out
 
         if (trace_type == TraceType.UTILITY or
                 trace_type == TraceType.ABCD):
@@ -286,7 +284,7 @@ class Tracer(object):
         return cav_power
 
     def __run_simtrace(
-            self, current, trace_out,
+            self, current, trace_results,
             traced, branched_beamsplitters,
             from_user, from_cav, traced_cavs,
             set_symmetric):
@@ -322,12 +320,12 @@ class Tracer(object):
             # have been set with a gauss command - if so then stop this trace branch
             # and restart from that node (user traced qs take precedence)
             for n in opt_network.successors(nxt[0]):
-                if (n in trace_out.data and trace_out.data[n].set_mode == QSetMode.USER
+                if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
                         and n.opposite not in opt_network.predecessors(current)):
                     successors.clear()
                     self.__run_simtrace(
                         n.opposite,
-                        trace_out,
+                        trace_results,
                         traced,
                         branched_beamsplitters=set(),
                         from_user=True,
@@ -362,14 +360,14 @@ class Tracer(object):
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
                 for p in pre:
-                    if trace_out.data[p].set_mode == QSetMode.USER_TRACED:
+                    if trace_results[p].set_mode == QSetMode.USER_TRACED:
                         current = p
                         break
 
             # now compute the ABCD transformations and fill tracer.out accordingly
             self.__simtrace_step(
                 path=self.__model.path(current, nxt[0]).data,
-                data=trace_out.data,
+                data=trace_results,
                 from_user=from_user,
                 set_symmetric=set_symmetric
             )
@@ -377,7 +375,7 @@ class Tracer(object):
             traced.add(current)
             self.__run_simtrace(
                 nxt[0],
-                trace_out,
+                trace_results,
                 traced, branched_beamsplitters,
                 from_user, from_cav,
                 traced_cavs,

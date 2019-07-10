@@ -2,8 +2,11 @@
 Space-type objects representing physical distances between components.
 """
 
-import numpy as np
+from dataclasses import dataclass
+import enum
 import logging
+
+import numpy as np
 
 from finesse import constants
 from finesse.knm import run_bayer_helms, rotate_knm_phase
@@ -13,6 +16,18 @@ from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
+
+class KnmSpaceNodeDirection(enum.IntEnum):
+    SP12 = 1
+    SP21 = 2
+
+@dataclass
+class SpaceKnmMatrices:
+    K12: np.ndarray
+    K21: np.ndarray
+
+    K12_bh: np.ndarray
+    K21_bh: np.ndarray
 
 
 class Space(Connector):
@@ -210,10 +225,10 @@ class Space(Connector):
         # TODO: ddb why doesn't this get called??
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-        self.K12 = np.eye(sim.nhoms, dtype=np.complex128)
-        self.K21 = np.eye(sim.nhoms, dtype=np.complex128)
-
-        self._make_knm_matrices(sim)
+        self._allocate_knm_matrices(sim)
+        self._compute_knm_matrices(sim)
+        self.K12 = self.knm_matrices.K12
+        self.K21 = self.knm_matrices.K21
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
@@ -255,16 +270,19 @@ class Space(Connector):
                         self.__I,
                         out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])
 
-    def _make_singular_knm_matrix(
+    def _allocate_knm_matrices(self, sim):
+        I = np.eye(sim.nhoms, dtype=np.complex128)
+
+        self.knm_matrices = SpaceKnmMatrices(
+            K12=I.copy(), K21=I.copy(),
+            K12_bh=I.copy(), K21_bh=I.copy()
+        )
+
+    def _compute_knm_matrix_bayer_helms(
         self, sim,
         qx1, qy1, qx2, qy2,
-        nr, direction
+        nr, Knm
     ):
-        if direction == 1:
-            Knm = self.K12
-        elif direction == 2:
-            Knm = self.K21
-
         run_bayer_helms(
             Knm,
             qx1, qy1, qx2, qy2,
@@ -276,12 +294,26 @@ class Space(Connector):
             reverse_gouy=True
         )
 
-    def _make_knm_matrices(self, sim):
+    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr, direction):
+        if direction == KnmSpaceNodeDirection.SP12:
+            Knm = self.knm_matrices.K12
+            Knm_bh = self.knm_matrices.K12_bh
+        elif direction == KnmSpaceNodeDirection.SP21:
+            Knm = self.knm_matrices.K21
+            Knm_bh = self.knm_matrices.K21_bh
+
+        self._compute_knm_matrix_bayer_helms(
+            sim, qx1, qy1, qx2, qy2, nr, Knm_bh
+        )
+
+        rotate_knm_phase(Knm_bh, sim.homs, turn=False, out=Knm)
+
+    def _compute_knm_matrices(self, sim):
         if not sim.is_modal:
             return
 
         # get beam parameters
-        node_q_map = sim.model.last_trace.data
+        node_q_map = sim.model.last_trace
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
         qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
         qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
@@ -296,31 +328,14 @@ class Space(Connector):
         qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr, nr)
         qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr, nr)
 
-        # TODO (sjr) see function set_k_space (line 2387 in kat_aa.c) of Finesse 2
-        #            -> looks like there's some technicalities with Gouy phases to
-        #               take into account here (most notably the fact that k_nmnm
-        #               function is used instead of k_nmnm_new - the former applies
-        #               rev_gouy function to the coupling coefficient computed before
-        #               returning it)
-
-        # TODO (sjr) should probably replace with KnmSpaceNodeDirection enum ala Mirror
-        T12 = 1 # transmission direction from port 1 to port 2
-        T21 = 2 # transmission direction from port 2 to port 1
-
-        # K12
-        self._make_singular_knm_matrix(
+        # K12 calculations
+        self._apply_knm_sequence(
             sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr, T12
-        )
-        rotate_knm_phase(
-            self.K12, sim.homs, turn=False
+            nr, KnmSpaceNodeDirection.SP12
         )
 
-        # K21
-        self._make_singular_knm_matrix(
+        # K21 calculations
+        self._apply_knm_sequence(
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr, T21
-        )
-        rotate_knm_phase(
-            self.K21, sim.homs, turn=False
+            nr, KnmSpaceNodeDirection.SP21
         )
