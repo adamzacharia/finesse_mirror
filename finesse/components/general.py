@@ -10,6 +10,7 @@ import enum
 import weakref
 
 import numpy as np
+import sympy
 
 from finesse import ModelElement
 from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
@@ -517,7 +518,7 @@ class Connector(ModelElement):
         self._abcd_matrices[(from_node, to_node, direction)] = M
         self._recompute_abcd = False
 
-    def ABCD(self, from_node, to_node, direction='x'):
+    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
 
@@ -549,12 +550,11 @@ class Connector(ModelElement):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        return np.array(
-            [
-                [1.0, 0.0],
-                [0.0, 1.0]
-            ]
-        )
+
+        if symbolic:
+            return sympy.Matrix([[1.0, 0.0],[0.0, 1.0]])
+
+        return np.eye(2)
 
 
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")

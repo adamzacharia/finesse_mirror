@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import enum
 
 import numpy as np
+import sympy
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
@@ -64,8 +65,9 @@ class BeamsplitterKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM)
-@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter("alpha", 0.0, Rebuild.HOM, "_check_alpha", make_symbol=True)
+@model_parameter('Rcx', np.inf, Rebuild.HOM, make_symbol=True)
+@model_parameter('Rcy', np.inf, Rebuild.HOM, make_symbol=True)
 @model_parameter('xbeta', 0.0, Rebuild.HOM)
 @model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Beamsplitter(Surface):
@@ -167,22 +169,13 @@ class Beamsplitter(Surface):
         self._register_node_coupling(self.mech.z, self.p3.o)
         self._register_node_coupling(self.mech.z, self.p4.o)
 
-    @property
-    def alpha(self):
-        """The angle of incidence of the beam splitter (in degrees).
-
-        :getter: Returns the beam splitters angle of incidence.
-        :setter: Sets the angle of incidence of the beamsplitter.
-        """
-        return self.__alpha
-
-    @alpha.setter
-    def alpha(self, value):
-        self.__alpha = value
+    def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
         self._recompute_abcd = True
 
-    def ABCD(self, from_node, to_node, direction='x'):
+        return value
+
+    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of the beam splitter in
         the specified direction ('x' is the tangential plane and 'y' is
         the sagittal plane).
@@ -275,27 +268,44 @@ class Beamsplitter(Surface):
 
         self._ABCD_prechecks(from_node, to_node)
 
-        fn_space = from_node.space
-        tn_space = to_node.space
+        nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
 
-        nr1 = 1.0 if fn_space is None else fn_space.nr
-        nr2 = 1.0 if tn_space is None else tn_space.nr
+        if direction == 'x':
+            param_Rc = self.Rcx
+        else:
+            param_Rc = self.Rcy
 
-        Rc = self.Rcx.value if direction == 'x' else self.Rcy.value
+        if symbolic:
+            Rc = param_Rc.symbol
+            alpha = self.alpha.symbol
+        else:
+            Rc = param_Rc.value
+            alpha = self.alpha.value
+            alpha1 = np.radians(alpha)
 
-        alpha1 = np.radians(self.__alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2/nr1)*np.sin(alpha1)
+            if symbolic:
+                sin_alpha2 = (nr2 / nr1) * sympy.sin(alpha)
+            else:
+                sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
         else:
-            sin_alpha2 = (nr1/nr2)*np.sin(alpha1)
+            if symbolic:
+                sin_alpha2 = (nr1 / nr2) * sympy.sin(alpha)
+            else:
+                sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
 
-        if sin_alpha2 > 1.0:
-            raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
-                                       "tracing from {} to {}".format(self, from_node, to_node),
-                                       from_node, to_node)
-        alpha2 = np.arcsin(sin_alpha2)
+        if symbolic:
+            alpha2 = sympy.asin(sin_alpha2)
+        else:
+            if sin_alpha2 > 1.0:
+                raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
+                                        "tracing from {} to {}".format(self, from_node, to_node),
+                                        from_node, to_node)
+            alpha2 = np.arcsin(sin_alpha2)
 
+        # TODO (sjr) continue symbolic vs numeric implementation --- need to figure out what
+        #            to do about numeric conditions on Rc for symbolic case
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
             if (from_node.port is self.p3 or from_node.port is self.p4) and Rc > 0.0:
@@ -625,7 +635,7 @@ class Beamsplitter(Surface):
         qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
-        co2 = np.cos(np.arcsin(np.sin(np.radians(self.__alpha) * (nr1 / nr2))))
+        co2 = np.cos(np.arcsin(np.sin(np.radians(self.alpha) * (nr1 / nr2))))
 
         # K12 calculations
         self._apply_knm_sequence(

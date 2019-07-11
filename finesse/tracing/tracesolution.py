@@ -5,8 +5,11 @@ Output data structure for non-utility beam trace executions.
 from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
+import numpy as np
+
 from finesse.components.node import QSetMode
 from finesse.gaussian import BeamParam
+from finesse.utilities import SI, SI_VALUE
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
@@ -24,21 +27,39 @@ class TraceSolution(object):
     def __init__(self, trace_results):
         """Constructs a new instance of `TraceSolution`."""
         self.__data = trace_results # stores nodes as keys and (qx, qy, QSetMode) as values
+        self.__informative = OrderedDict()
+        self.__astigmatism = any([qx != qy for qx, qy, _ in self.__data.values()])
+        for node, (qx, qy, _) in self.__data.items():
+            if self.__astigmatism:
+                self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+            else:
+                self.__informative[node] = (qx, qx.w, qx.gouy())
 
     def __str__(self):
         from tabulate import tabulate
         table = []
-        for node, (qx, qy, qsm) in self.data.items():
-            table.append([node, qx, qy, qsm])
-        return tabulate(
-            table,
-            ["Optical node", "qx", "qy", "Set mode"],
-            tablefmt="fancy_grid",
-            missingval="None"
-        )
+        headers = ["Optical node"]
+        if self.__astigmatism:
+            headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
+                            "Beam parameter qy (sagittal)", "Beam size [cm]", "Gouy phase [deg]"])
+            for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in self.__informative.items():
+                gouy_x = np.degrees(gouy_x)
+                gouy_y = np.degrees(gouy_y)
+                w_x /= SI_VALUE[SI.CENTI]
+                w_y /= SI_VALUE[SI.CENTI]
+                table.append([node, qx, w_x, gouy_x, qy, w_y, gouy_y])
+        else:
+            headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
+
+            for node, (q, w, gouy) in self.__informative.items():
+                gouy_x = np.degrees(gouy)
+                w /= SI_VALUE[SI.CENTI]
+                table.append([node, q, w, gouy])
+
+        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def __deepcopy__(self, memo):
-        result = type(self)()
+        result = type(self)(deepcopy(self.__data))
         memo[id(self)] = result
         for k, v in self.__dict__.items():
             setattr(result, k, deepcopy(v, memo))

@@ -14,6 +14,9 @@ model.L0.p1.o.q = -1.4 + 0.8j
 
 model.tag_node(model.M1.p1.o, "nREFL")
 
+model.beam_trace()
+print(model.last_trace)
+
 out = noxaxis(model)
 
 print(model.M1.K11)

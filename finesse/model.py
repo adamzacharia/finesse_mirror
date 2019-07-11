@@ -116,6 +116,7 @@ class Model(object):
         self.__gauss_commands = OrderedDict()
         self.__last_trace = None
         self._retrace_required = False
+        self._symbolic_trace = False
 
         self.__simulations = [] # list of simulations this model is associated with
 
@@ -1459,7 +1460,7 @@ class Model(object):
             return ABCD_y
         return ABCD_x, ABCD_y
 
-    def beam_trace(self, startnode=None, order=None, set_symmetric=True):
+    def beam_trace(self, startnode=None, order=None, set_symmetric=True, symbolic=False):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
 
@@ -1508,6 +1509,11 @@ class Model(object):
 
         trace_results = OrderedDict()
 
+        if symbolic:
+            raise NotImplementedError()
+
+        self._symbolic_trace = symbolic
+
         for node, tde in self.__gauss_commands.items():
             trace_results[node] = tde
             if set_symmetric:
@@ -1518,6 +1524,7 @@ class Model(object):
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
+                self._symbolic_trace = False
                 raise RuntimeError("Cavity {} is unstable (g = {}), unable to continue "
                                    "with tracing".format(cav, cav.stability))
             # don't set the node to cavities' eigenmode if this node
@@ -1604,11 +1611,13 @@ class Model(object):
                 if tde.qx is None or tde.qy is None:
                     diff.append(node)
             if diff:
+                self._symbolic_trace = False
                 raise RuntimeError("Fatal error in beam tracing, not all "
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
         self.__last_trace = TraceSolution(trace_results)
+        self._symbolic_trace = False
         return self.__last_trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

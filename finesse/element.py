@@ -9,6 +9,7 @@ from enum import Flag, auto
 import weakref
 
 import numpy as np
+import sympy
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
@@ -20,10 +21,11 @@ class Rebuild(Flag):
 
 
 class Parameter(object):
-    def __init__(self, name, value, flag, component):
+    def __init__(self, name, value, flag, component, symbol):
         self.__name  = name
         self.__value = value
         self.__component = weakref.ref(component)
+        self.__symbol = symbol
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
@@ -49,6 +51,9 @@ class Parameter(object):
     def component(self): return self.__component()
 
     @property
+    def symbol(self): return self.__symbol
+
+    @property
     def locked(self):
         return self._locked
 
@@ -72,7 +77,8 @@ class Parameter(object):
         else:
             return self.__component()._model
 
-    def _set(self, value): self.value = value
+    def _set(self, value):
+        self.value = value
 
     def __repr__(self):
         if self.__component() is None:
@@ -139,7 +145,7 @@ class parameter(object):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(name, default_value, rebuild_flag, validate=None):
+def model_parameter(name, default_value, rebuild_flag, validate=None, make_symbol=False):
     if validate is None:
         setter = lambda x,v: getattr(x, f'__param_{name}')._set(v)
     else:
@@ -151,7 +157,15 @@ def model_parameter(name, default_value, rebuild_flag, validate=None):
                       lambda x, v: setter(x,v),
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
-        cls._param_dict[cls].append((name, default_value, rebuild_flag))
+        symbol = None
+
+        # TODO (sjr) need unique name for symbols - at the moment two spaces will both create symbols 'L' and 'nr',
+        #            instead these names should be given according to the component instance somehow (e.g. could
+        #            make the Symbol instance in ModelElement.__new__); only thing is that the symbol names could get ugly!
+        if make_symbol:
+            symbol = sympy.Symbol(name)
+
+        cls._param_dict[cls].append((name, default_value, rebuild_flag, symbol))
 
         setattr(cls, name, p)
         return cls
@@ -175,8 +189,8 @@ class ModelElement(object):
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, flag in instance._param_dict[cls]:
-            p = Parameter(name, val, flag, instance)
+        for name, val, flag, symbol in instance._param_dict[cls]:
+            p = Parameter(name, val, flag, instance, symbol)
             setattr(instance, f"__param_{name}", p)
             instance.__params.append(p)
 

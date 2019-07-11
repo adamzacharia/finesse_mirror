@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import enum
 
 import numpy as np
+import sympy
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
@@ -56,8 +57,8 @@ class MirrorKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM)
-@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('Rcx', np.inf, Rebuild.HOM, make_symbol=True)
+@model_parameter('Rcy', np.inf, Rebuild.HOM, make_symbol=True)
 @model_parameter('xbeta', 0.0, Rebuild.HOM)
 @model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Mirror(Surface):
@@ -136,7 +137,7 @@ class Mirror(Surface):
         self._register_node_coupling(self.mech.z, self.p2.o)
 
 
-    def ABCD(self, from_node, to_node, direction='x'):
+    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
         this is given by,
 
@@ -190,35 +191,53 @@ class Mirror(Surface):
         self._ABCD_prechecks(from_node, to_node)
 
         if direction == 'x':
-            Rc = self.Rcx.value
+            if symbolic:
+                Rc = self.Rcx.symbol
+            else:
+                Rc = self.Rcx.value
         else:
-            Rc = self.Rcy.value
+            if symbolic:
+                Rc = self.Rcy.symbol
+            else:
+                Rc = self.Rcy.value
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.space
-            nr = 1.0 if fn_space is None else fn_space.nr
-            M = np.array(
-                [
-                    [1.0, 0.0],
-                    [-2*nr/Rc if from_node.port is self.p1 else 2*nr/Rc, 1.0]
-                ]
-            )
+            if fn_space is None:
+                nr = 1.0
+            else:
+                if symbolic:
+                    nr = fn_space.nr.symbol
+                else:
+                    nr = fn_space.nr.value
+
+            underlying = [
+                [1.0, 0.0],
+                [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0]
+            ]
+
+            if symbolic:
+                M = sympy.Matrix(underlying)
+            else:
+                M = np.array(underlying)
+
             self._store_ABCD(M, from_node, to_node, direction)
             return M
 
         # transmission
-        fn_space = from_node.space
-        tn_space = to_node.space
 
-        nr1 = 1.0 if fn_space is None else fn_space.nr
-        nr2 = 1.0 if tn_space is None else tn_space.nr
+        nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
 
-        M = np.array(
-            [
-                [1.0, 0.0],
-                [(nr2-nr1)/Rc if from_node.port is self.p1 else -(nr2-nr1)/Rc, 1.0]
-            ]
-        )
+        underlying = [
+            [1.0, 0.0],
+            [(nr2-nr1)/Rc if from_node.port is self.p1 else -(nr2-nr1)/Rc, 1.0]
+        ]
+
+        if symbolic:
+            M = sympy.Matrix(underlying)
+        else:
+            M = np.array(underlying)
+
         self._store_ABCD(M, from_node, to_node, direction)
         return M
 

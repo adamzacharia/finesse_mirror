@@ -123,6 +123,7 @@ REQUIREMENTS = [
     'matplotlib',
     'cython>=0.29',
     'networkx',
+    'sympy',
     'sly',
     'h5py',
     'click',

@@ -1,15 +1,15 @@
 """Utility functions related to component objects."""
 
-def refractive_indices(curr, next):
+def refractive_indices(curr, nxt, symbols=False):
     """Obtains the refractive indices of the spaces attached to
-    the ports/nodes `curr` and `next`.
+    the ports/nodes `curr` and `nxt`.
 
     Parameters
     ----------
     curr : :class:`.Port` or :class:`.Node`
         Current port or node.
 
-    next : :class:`.Port` or :class:`.Node`
+    nxt : :class:`.Port` or :class:`.Node`
         Next port or node.
 
     Returns
@@ -22,11 +22,17 @@ def refractive_indices(curr, next):
     nr2 = 1.0
 
     curr_space = curr.space
-    next_space = next.space
+    next_space = nxt.space
 
     if curr_space is not None:
-        nr1 = curr_space.nr
+        if symbols:
+            nr1 = curr_space.nr.symbol
+        else:
+            nr1 = curr_space.nr.value
     if next_space is not None:
-        nr2 = next_space.nr
+        if symbols:
+            nr2 = next_space.nr.symbol
+        else:
+            nr2 = next_space.nr.value
 
     return nr1, nr2
