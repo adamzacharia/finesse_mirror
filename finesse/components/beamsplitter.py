@@ -261,10 +261,11 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        if not self._recompute_abcd:
-            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
-            if stored_M is not None:
-                return stored_M
+        if not symbolic:
+            if not self._recompute_abcd:
+                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                if stored_M is not None:
+                    return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -326,7 +327,9 @@ class Beamsplitter(Surface):
                         [-2.0*nr*np.cos(alpha)/Rc, 1.0]
                     ]
                 )
-            self._store_ABCD(M, from_node, to_node, direction)
+            if not symbolic:
+                self._store_ABCD(M, from_node, to_node, direction)
+
             return M
 
         # transmission
@@ -354,7 +357,9 @@ class Beamsplitter(Surface):
                     [delta_n/Rc, 1.0]
                 ]
             )
-        self._store_ABCD(M, from_node, to_node, direction)
+        if not symbolic:
+            self._store_ABCD(M, from_node, to_node, direction)
+
         return M
 
     def _on_build(self, sim):

@@ -316,6 +316,7 @@ class Tracer(object):
             return
         successors.reverse() # want to do transmissions first
 
+        # TODO (sjr) add more logging info to tracing
         LOGGER.info(f"Propagating trace from {current} with successors: {successors}")
 
         # if current node is at a beam splitter then the beam needs to be propagated
@@ -436,15 +437,6 @@ class Tracer(object):
                 if self.symbolic:
                     qx = apply_sym(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
                     qy = apply_sym(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
-                    q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
-                    data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
-
-                    if set_symmetric:
-                        data[next_node.opposite] = TraceDataEntry(
-                            -qx.conjugate(),
-                            -qy.conjugate(),
-                            q_set_mode
-                        )
                 else:
                     qx = BeamParam(
                         q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
@@ -452,15 +444,15 @@ class Tracer(object):
                     qy = BeamParam(
                         q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
                     )
-                    q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
-                    data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
+                q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
-                    if set_symmetric:
-                        data[next_node.opposite] = TraceDataEntry(
-                            -qx.conjugate(),
-                            -qy.conjugate(),
-                            q_set_mode
-                        )
+                if set_symmetric:
+                    data[next_node.opposite] = TraceDataEntry(
+                        -qx.conjugate(),
+                        -qy.conjugate(),
+                        q_set_mode
+                    )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input

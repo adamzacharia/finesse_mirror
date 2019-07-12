@@ -195,10 +195,11 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        #if not self._recompute_abcd:
-        #    stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
-        #    if stored_M is not None:
-        #        return stored_M
+        if not symbolic:
+            if not self._recompute_abcd:
+                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                if stored_M is not None:
+                    return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -219,7 +220,8 @@ class Space(Connector):
         else:
             M = np.array(underlying)
 
-        self._store_ABCD(M, from_node, to_node, direction)
+        if not symbolic:
+            self._store_ABCD(M, from_node, to_node, direction)
         return M
 
     def _on_build(self, sim):
