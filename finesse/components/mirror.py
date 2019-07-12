@@ -57,8 +57,10 @@ class MirrorKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM, make_symbol=True)
-@model_parameter('Rcy', np.inf, Rebuild.HOM, make_symbol=True)
+@model_parameter('Rcx', np.inf, Rebuild.HOM,
+                 make_symbol=True, symbol_domain={"real" : True})
+@model_parameter('Rcy', np.inf, Rebuild.HOM,
+                 make_symbol=True, symbol_domain={"real" : True})
 @model_parameter('xbeta', 0.0, Rebuild.HOM)
 @model_parameter('ybeta', 0.0, Rebuild.HOM)
 class Mirror(Surface):
@@ -183,10 +185,10 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if not self._recompute_abcd:
-            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
-            if stored_M is not None:
-                return stored_M
+        #if not self._recompute_abcd:
+        #    stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+        #    if stored_M is not None:
+        #        return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 

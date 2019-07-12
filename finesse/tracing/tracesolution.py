@@ -24,19 +24,31 @@ class TraceSolution(object):
     of a model as keys and tuples of (qx, qy, :class:`.QSetMode`) as
     values.
     """
-    def __init__(self, trace_results):
+    def __init__(self, trace_results, symbolic, model):
         """Constructs a new instance of `TraceSolution`."""
         self.__data = trace_results # stores nodes as keys and (qx, qy, QSetMode) as values
-        self.__informative = OrderedDict()
-        self.__astigmatism = any([qx != qy for qx, qy, _ in self.__data.values()])
-        for node, (qx, qy, _) in self.__data.items():
-            if self.__astigmatism:
-                self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
-            else:
-                self.__informative[node] = (qx, qx.w, qx.gouy())
+        self.__symbolic = symbolic
+        self.__model = model
+        if not self.__symbolic:
+            self.__informative = OrderedDict()
+            self.__astigmatism = any([qx != qy for qx, qy, _ in self.__data.values()])
+            for node, (qx, qy, _) in self.__data.items():
+                if self.__astigmatism:
+                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+                else:
+                    self.__informative[node] = (qx, qx.w, qx.gouy())
 
     def __str__(self):
         from tabulate import tabulate
+        if self.__symbolic:
+            s = ""
+            for node, (qx, qy, _) in self.__data.items():
+                qx = qx.simplify()
+                qy = qy.simplify()
+                s += f"{node}\n\tqx = {qx}\n\tqy = {qy}"
+
+            return s
+
         table = []
         headers = ["Optical node"]
         if self.__astigmatism:
@@ -59,7 +71,7 @@ class TraceSolution(object):
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def __deepcopy__(self, memo):
-        result = type(self)(deepcopy(self.__data))
+        result = type(self)(deepcopy(self.__data), self.__symbolic, self.__model)
         memo[id(self)] = result
         for k, v in self.__dict__.items():
             setattr(result, k, deepcopy(v, memo))
@@ -70,6 +82,45 @@ class TraceSolution(object):
 
     def get(self, node, default=None):
         return self.__data.get(node, default)
+
+    def evaluate(self, params=None):
+        if not self.__symbolic:
+            raise RuntimeError("evalulate can only be called on symbolic Trace Solution objects.")
+
+        as_symbols = params is None
+        if params is None:
+            params = {}
+            for comp in self.__model.components:
+                for p in comp._params:
+                    if p.symbol is not None:
+                        params[p.symbol] = p.value
+            for space in self.__model.spaces:
+                for p in space._params:
+                    if p.symbol is not None:
+                        params[p.symbol] = p.value
+
+        numeric = OrderedDict()
+
+        for node, (qx, qy, q_set_mode) in self.__data.items():
+            sub_params_x = {}
+            sub_params_y = {}
+            for sx in qx.free_symbols:
+                if as_symbols:
+                    sub_params_x[sx] = params[sx]
+                else:
+                    sub_params_x[sx] = params[str(sx)]
+            for sy in qy.free_symbols:
+                if as_symbols:
+                    sub_params_y[sy] = params[sy]
+                else:
+                    sub_params_y[sy] = params[str(sy)]
+            numeric[node] = TraceDataEntry(
+                BeamParam(q=qx.subs(sub_params_x)),
+                BeamParam(q=qy.subs(sub_params_y)),
+                q_set_mode
+            )
+
+        return TraceSolution(numeric, False, self.__model)
 
     @property
     def data_qx(self):

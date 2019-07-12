@@ -31,8 +31,10 @@ class SpaceKnmMatrices:
     K12_bh: np.ndarray
     K21_bh: np.ndarray
 
-@model_parameter('L', 0.0, Rebuild.HOM, "_check_L", make_symbol=True)
-@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr", make_symbol=True)
+@model_parameter('L', 0.0, Rebuild.HOM, "_check_L",
+                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
+@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr",
+                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -193,10 +195,10 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        if not self._recompute_abcd:
-            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
-            if stored_M is not None:
-                return stored_M
+        #if not self._recompute_abcd:
+        #    stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+        #    if stored_M is not None:
+        #        return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
 

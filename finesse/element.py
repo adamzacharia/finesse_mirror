@@ -21,11 +21,15 @@ class Rebuild(Flag):
 
 
 class Parameter(object):
-    def __init__(self, name, value, flag, component, symbol):
+    def __init__(self, name, value, flag, component, symbol, symbol_domain):
         self.__name  = name
         self.__value = value
         self.__component = weakref.ref(component)
-        self.__symbol = symbol
+        if symbol:
+            self._symbol = symbol
+        else:
+            self._symbol = None
+        self.__sym_domain = symbol_domain
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
@@ -51,7 +55,10 @@ class Parameter(object):
     def component(self): return self.__component()
 
     @property
-    def symbol(self): return self.__symbol
+    def symbol(self): return self._symbol
+
+    @property
+    def symbol_domain(self): return self.__sym_domain
 
     @property
     def locked(self):
@@ -145,7 +152,10 @@ class parameter(object):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(name, default_value, rebuild_flag, validate=None, make_symbol=False):
+def model_parameter(
+    name, default_value, rebuild_flag,
+    validate=None, make_symbol=False, symbol_domain=None
+):
     if validate is None:
         setter = lambda x,v: getattr(x, f'__param_{name}')._set(v)
     else:
@@ -157,15 +167,8 @@ def model_parameter(name, default_value, rebuild_flag, validate=None, make_symbo
                       lambda x, v: setter(x,v),
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
-        symbol = None
 
-        # TODO (sjr) need unique name for symbols - at the moment two spaces will both create symbols 'L' and 'nr',
-        #            instead these names should be given according to the component instance somehow (e.g. could
-        #            make the Symbol instance in ModelElement.__new__); only thing is that the symbol names could get ugly!
-        if make_symbol:
-            symbol = sympy.Symbol(name)
-
-        cls._param_dict[cls].append((name, default_value, rebuild_flag, symbol))
+        cls._param_dict[cls].append((name, default_value, rebuild_flag, make_symbol, symbol_domain))
 
         setattr(cls, name, p)
         return cls
@@ -184,15 +187,15 @@ class ModelElement(object):
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
-        instance.__params = []
+        instance._params = []
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, flag, symbol in instance._param_dict[cls]:
-            p = Parameter(name, val, flag, instance, symbol)
+        for name, val, flag, make_symbol, symbol_domain in instance._param_dict[cls]:
+            p = Parameter(name, val, flag, instance, make_symbol, symbol_domain)
             setattr(instance, f"__param_{name}", p)
-            instance.__params.append(p)
+            instance._params.append(p)
 
         return instance
 
@@ -207,6 +210,12 @@ class ModelElement(object):
         """
         self.__model = None
         self.__name  = check_name(name)
+        for p in self._params:
+            if p.symbol:
+                if p.symbol_domain is not None:
+                    p._symbol = sympy.Symbol(f"{self.__name}_{p.name}", **p.symbol_domain)
+                else:
+                    p._symbol = sympy.Symbol(f"{self.__name}_{p.name}")
 
     @property
     def name(self):

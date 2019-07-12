@@ -6,8 +6,10 @@ beam parameters at nodes of a :class:`.Model`.
 import enum
 from collections import OrderedDict
 from functools import reduce
+import logging
 
 import numpy as np
+import sympy
 
 from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
@@ -16,11 +18,14 @@ from finesse.components.node import QSetMode
 from finesse.gaussian import BeamParam
 from finesse.exceptions import NodeException, TotalReflectionError
 from finesse.paths import OpticalPath
+from finesse.symbolic import apply_ABCD as apply_sym, dot as dot_sym
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import apply_ABCD
+from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.tracing.beamtrace import BeamTrace
 from finesse.tracing.tracesolution import TraceDataEntry
+
+LOGGER = logging.getLogger(__name__)
 
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
@@ -52,6 +57,7 @@ class Tracer(object):
         """
         self.__model = model
         self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
+        self.symbolic = False
 
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
@@ -232,7 +238,10 @@ class Tracer(object):
         """
         matrices_x = []
         matrices_y = []
-        reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
+        if self.symbolic:
+            reflection_transform = sympy.Matrix([[-1.0, 0.0], [0.0, -1.0]])
+        else:
+            reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
@@ -245,18 +254,24 @@ class Tracer(object):
                 else:
                     break
 
-            Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
+            Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x', symbolic=self.symbolic)
 
             # co-ordinate system transformation on reflection due
             # to rotation around vertical axis (inversion)
             if isinstance(to_comp, Surface):
                 if to_comp.interaction_type(curr_node, next_node) == InteractionType.REFLECTION:
-                    Mabcd_x = reflection_transform @ Mabcd_x
+                    if self.symbolic:
+                        Mabcd_x = reflection_transform * Mabcd_x
+                    else:
+                        Mabcd_x = reflection_transform @ Mabcd_x
 
-            Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+            Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y', symbolic=self.symbolic)
 
             matrices_x.append(Mabcd_x)
             matrices_y.append(Mabcd_y)
+
+        if self.symbolic:
+            return reduce(dot_sym, matrices_x), reduce(dot_sym, matrices_y)
 
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
@@ -300,6 +315,9 @@ class Tracer(object):
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
+
+        LOGGER.info(f"Propagating trace from {current} with successors: {successors}")
+
         # if current node is at a beam splitter then the beam needs to be propagated
         # along all branches - grab the branch that the beam cannot physically reach
         # from the current node and add it to successors for future tracing
@@ -390,8 +408,8 @@ class Tracer(object):
             if to_comp != path[-1][1]:
                 next_node = path[i+1][0]
                 try:
-                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
-                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
+                    Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x', symbolic=self.symbolic)
+                    Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y', symbolic=self.symbolic)
                 except TotalReflectionError:
                     raise
             else:
@@ -402,30 +420,47 @@ class Tracer(object):
             # get the refractive indices of the spaces attached
             # to the current and next node
             if isinstance(to_comp, Space):
-                curr_node_nr = to_comp.nr.value
-                next_node_nr = to_comp.nr.value
+                if self.symbolic:
+                    curr_node_nr = to_comp.nr.symbol
+                    next_node_nr = to_comp.nr.symbol
+                else:
+                    curr_node_nr = to_comp.nr.value
+                    next_node_nr = to_comp.nr.value
             else:
                 curr_node_nr, next_node_nr = refractive_indices(
-                    curr_node, next_node
+                    curr_node, next_node, symbols=self.symbolic
                 )
 
             if (not next_node in data.keys()
                     or data[next_node].qx is None or data[next_node].qy is None):
-                qx = BeamParam(
-                    q=apply_ABCD(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
-                )
-                qy = BeamParam(
-                    q=apply_ABCD(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
-                )
-                q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
-                data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
+                if self.symbolic:
+                    qx = apply_sym(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                    qy = apply_sym(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                    q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                    data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
-                if set_symmetric:
-                    data[next_node.opposite] = TraceDataEntry(
-                        -qx.conjugate(),
-                        -qy.conjugate(),
-                        q_set_mode
+                    if set_symmetric:
+                        data[next_node.opposite] = TraceDataEntry(
+                            -qx.conjugate(),
+                            -qy.conjugate(),
+                            q_set_mode
+                        )
+                else:
+                    qx = BeamParam(
+                        q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
                     )
+                    qy = BeamParam(
+                        q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                    )
+                    q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+                    data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
+
+                    if set_symmetric:
+                        data[next_node.opposite] = TraceDataEntry(
+                            -qx.conjugate(),
+                            -qy.conjugate(),
+                            q_set_mode
+                        )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input
@@ -466,8 +501,8 @@ class Tracer(object):
             else:
                 curr_node_nr, next_node_nr = refractive_indices(curr_node, next_node)
 
-            qx_new = BeamParam(q=apply_ABCD(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr))
-            qy_new = BeamParam(q=apply_ABCD(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr))
+            qx_new = BeamParam(q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr))
+            qy_new = BeamParam(q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr))
 
             if not Mabcd_x[1, 0]:
                 gouy_x = _gouys_x[-1]
