@@ -12,6 +12,7 @@ from collections import Iterable, OrderedDict, defaultdict
 
 import numpy as np
 import networkx as nx
+import sympy
 
 import logging
 
@@ -338,7 +339,9 @@ class Model(object):
 
         :getter: Returns an ordered dictionary of the spaces in the model (read-only).
         """
-        return tuple(self.__spaces)
+        spaces = vars(self.__spaces)
+        spaces.pop("____FROZEN____")
+        return spaces.values()
 
     @property
     def components(self):
@@ -1459,7 +1462,7 @@ class Model(object):
             return ABCD_y
         return ABCD_x, ABCD_y
 
-    def beam_trace(self, startnode=None, order=None, set_symmetric=True):
+    def beam_trace(self, startnode=None, order=None, set_symmetric=True, symbolic=False):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
 
@@ -1508,6 +1511,8 @@ class Model(object):
 
         trace_results = OrderedDict()
 
+        self._tracer.symbolic = symbolic
+
         for node, tde in self.__gauss_commands.items():
             trace_results[node] = tde
             if set_symmetric:
@@ -1518,6 +1523,7 @@ class Model(object):
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
+                self._tracer.symbolic = False
                 raise RuntimeError("Cavity {} is unstable (g = {}), unable to continue "
                                    "with tracing".format(cav, cav.stability))
             # don't set the node to cavities' eigenmode if this node
@@ -1604,11 +1610,18 @@ class Model(object):
                 if tde.qx is None or tde.qy is None:
                     diff.append(node)
             if diff:
+                self._tracer.symbolic = False
                 raise RuntimeError("Fatal error in beam tracing, not all "
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
-        self.__last_trace = TraceSolution(trace_results)
+        self.__last_trace = TraceSolution(trace_results, symbolic, self)
+        self._tracer.symbolic = False
+        # all cavities will have symbolic properties at this point if symbolic is True
+        # so recalculate the properties with the numeric values
+        if symbolic:
+            for cav in self.__cavities.keys():
+                cav.update()
         return self.__last_trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):

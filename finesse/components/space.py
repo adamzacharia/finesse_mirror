@@ -7,8 +7,10 @@ import enum
 import logging
 
 import numpy as np
+import sympy
 
 from finesse import constants
+from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -29,7 +31,10 @@ class SpaceKnmMatrices:
     K12_bh: np.ndarray
     K21_bh: np.ndarray
 
-
+@model_parameter('L', 0.0, Rebuild.HOM, "_check_L",
+                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
+@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr",
+                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -133,38 +138,15 @@ class Space(Connector):
                                      self.p2.o,
                                      forced_name=f'{base_conn_str}.p2.o')
 
-    @property
-    def L(self):
-        """Length of the space (in metres).
-
-        :getter: Returns the length of the space.
-        :setter: Sets the length of the space.
-        """
-        return self.__L
-
-    @L.setter
-    def L(self, value):
-        self.__L = value
+    def _check_L(self, value):
         self._recompute_abcd = True
         if self.has_model:
             self._model._retrace_required = True
 
-    @property
-    def nr(self):
-        """
-        Index of refraction of the space.
+        return value
 
-        :getter: Returns the refractive index of the space.
-        :setter: Sets the refractive index of the space.
-        """
-        return self.__nr
-
-    @nr.setter
-    def nr(self, value):
-        self.__nr = value
+    def _check_nr(self, value):
         self._recompute_abcd = True
-        # inform connected mirrors/beamsplitters that they
-        # need to recompute ABCD matrices now
         if self.has_model:
             self._model._retrace_required = True
             if isinstance(self.p1.component, Surface):
@@ -172,7 +154,9 @@ class Space(Connector):
             if isinstance(self.p2.component, Surface):
                 self.p2.component._recompute_abcd = True
 
-    def ABCD(self, from_node, to_node, direction='x'):
+        return value
+
+    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of this space
         component. This is given by,
 
@@ -211,14 +195,33 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        if not self._recompute_abcd:
-            stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
-            if stored_M is not None:
-                return stored_M
+        if not symbolic:
+            if not self._recompute_abcd:
+                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                if stored_M is not None:
+                    return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
-        M = np.array([[1.0, self.L / self.nr], [0.0, 1.0]])
-        self._store_ABCD(M, from_node, to_node, direction)
+
+        if symbolic:
+            L = self.L.symbol
+            nr = self.nr.symbol
+        else:
+            L = self.L.value
+            nr = self.nr.value
+
+        underlying = [
+            [1.0, L / nr],
+            [0.0, 1.0]
+        ]
+
+        if symbolic:
+            M = sympy.Matrix(underlying)
+        else:
+            M = np.array(underlying)
+
+        if not symbolic:
+            self._store_ABCD(M, from_node, to_node, direction)
         return M
 
     def _on_build(self, sim):

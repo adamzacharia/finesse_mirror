@@ -6,12 +6,16 @@ from dataclasses import dataclass
 import enum
 
 import numpy as np
+import sympy
 
 from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
+from finesse.element import model_parameter, Rebuild
+from finesse.utilities import refractive_indices
+
 
 class KnmLensNodeDirection(enum.IntEnum):
     LS12 = 1
@@ -25,7 +29,8 @@ class LensKnmMatrices:
     K12_bh: np.ndarray
     K21_bh: np.ndarray
 
-
+@model_parameter('f', np.inf, Rebuild.HOM, "_check_f",
+                 make_symbol=True, symbol_domain={"real" : True})
 class Lens(Connector):
     """
     A class representing a thin lens optical component with
@@ -62,25 +67,16 @@ class Lens(Connector):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
-    @property
-    def f(self):
-        """The focal length in metres.
-
-        :getter: Returns the focal length of the lens (in metres).
-        :setter: Sets the focal length of the lens.
-        """
-        return self.__f
-
-    @f.setter
-    def f(self, value):
-        if not value > 0.0:
-            raise ValueError("Focal length of lens must be positive, non-zero.")
-        self.__f = value
+    def _check_f(self, value):
+        if np.isclose(value, 0.0):
+            raise ValueError("Focal length of lens must be non-zero.")
         self._recompute_abcd = True
         if self.has_model:
             self._model._retrace_required = True
 
-    def ABCD(self, from_node, to_node, direction='x'):
+        return value
+
+    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of the lens. This is
         given by,
 
@@ -111,12 +107,22 @@ class Lens(Connector):
         """
         self._ABCD_prechecks(from_node, to_node)
 
-        return np.array(
-            [
-                [1.0, 0.0],
-                [-1.0/self.__f, 1.0]
-            ]
-        )
+        if symbolic:
+            f = self.f.symbol
+        else:
+            f = self.f.value
+
+        underlying = [
+            [1.0, 0.0],
+            [-1.0 / f, 1.0]
+        ]
+
+        if symbolic:
+            M = sympy.Matrix(underlying)
+        else:
+            M = np.array(underlying)
+
+        return M
 
     def _on_build(self, sim):
         self._allocate_knm_matrices(sim)

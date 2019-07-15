@@ -12,6 +12,7 @@ dependencies:
   - networkx
   - h5py
   - pylint
+  - sympy
   - pip:
     - sly
     - sphinx>=2.1.1
