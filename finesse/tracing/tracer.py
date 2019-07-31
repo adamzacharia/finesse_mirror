@@ -428,6 +428,11 @@ class Tracer(object):
                 Mabcd_x = self.__identity
                 Mabcd_y = self.__identity
 
+            if (next_node in data and
+                data[next_node].qx is not None and data[next_node].qy is not None):
+                LOGGER.info(f"\t\tBeam parameter at node: {next_node} already set, skipping.")
+                continue
+
             # get the refractive indices of the spaces attached
             # to the current and next node
             if isinstance(to_comp, Space):
@@ -442,44 +447,40 @@ class Tracer(object):
                     curr_node, next_node, symbols=self.symbolic
                 )
 
-            if (not next_node in data.keys()
-                    or data[next_node].qx is None or data[next_node].qy is None):
-                if self.symbolic:
-                    qx = apply_sym(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
-                    qy = apply_sym(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
-                else:
-                    qx = BeamParam(
-                        q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
-                    )
-                    qy = BeamParam(
-                        q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
-                    )
-                    LOGGER.info(f"\t\tSetting tangential beam parameter of {next_node.full_name} ...")
-                    LOGGER.info(f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}")
-                    LOGGER.info(f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
-                                f"-> {next_node.full_name} = {Mabcd_x.tolist()}")
-                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
-
-                    LOGGER.info(f"\t\tSetting sagittal beam parameter of {next_node.full_name} ...")
-                    LOGGER.info(f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}")
-                    LOGGER.info(f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
-                                f"-> {next_node.full_name} = {Mabcd_y.tolist()}")
-                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
-
-                q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
-                data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
-
-                if set_symmetric:
-                    LOGGER.info(f"\t\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
-                    data[next_node.opposite] = TraceDataEntry(
-                        -qx.conjugate(),
-                        -qy.conjugate(),
-                        q_set_mode
-                    )
+            if self.symbolic:
+                qx = apply_sym(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                qy = apply_sym(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
             else:
-                LOGGER.info(f"\t\tBeam parameter at node: {next_node} already set, skipping.")
+                qx = BeamParam(
+                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                )
+                qy = BeamParam(
+                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                )
+                LOGGER.info(f"\t\tSetting tangential beam parameter of {next_node.full_name} ...")
+                LOGGER.info(f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}")
+                LOGGER.info(f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
+                            f"-> {next_node.full_name} = {Mabcd_x.tolist()}")
+                LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
+                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
+
+                LOGGER.info(f"\t\tSetting sagittal beam parameter of {next_node.full_name} ...")
+                LOGGER.info(f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}")
+                LOGGER.info(f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
+                            f"-> {next_node.full_name} = {Mabcd_y.tolist()}")
+                LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
+                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
+
+            q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+            data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
+
+            if set_symmetric:
+                LOGGER.info(f"\t\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
+                data[next_node.opposite] = TraceDataEntry(
+                    -qx.conjugate(),
+                    -qy.conjugate(),
+                    q_set_mode
+                )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input
