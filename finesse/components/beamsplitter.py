@@ -302,8 +302,8 @@ class Beamsplitter(Surface):
         else:
             if sin_alpha2 > 1.0:
                 raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
-                                        "tracing from {} to {}".format(self, from_node, to_node),
-                                        from_node, to_node)
+                                          "tracing from {} to {}".format(self, from_node, to_node),
+                                           from_node, to_node)
             alpha2 = np.arcsin(sin_alpha2)
 
         # TODO (sjr) continue symbolic vs numeric implementation --- need to figure out what

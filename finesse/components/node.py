@@ -509,6 +509,8 @@ class OpticalNode(Node):
             self._model.set_q_at(self, self.__q_set_check(value), direction='y')
         except TypeError: raise
 
+    # FIXME (sjr) this is quite slow (run playground/beam_tracing/simulation_traces/aligo/trace_aligo.py
+    #             to get the profiling results - OpticalNode.space consumes ~40% of the cumulative time)
     @property
     def space(self):
         """A reference to the :class:`.Space`

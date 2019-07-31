@@ -1512,12 +1512,15 @@ class Model(object):
         """
         if not self._retrace_required:
             self._trace_changed = False
+            LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")
 
         if not len(self.__cavities) and not len(self.__gauss_commands):
             raise NodeException("A beam parameter must be defined at a "
                                 "node in order to complete a beam trace. You "
                                 "must add a Cavity to the model or manually "
                                 "set q at any node in the model.")
+
+        LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
 
         trace_results = OrderedDict()
 
@@ -1551,6 +1554,7 @@ class Model(object):
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
+            LOGGER.info(f"Starting beam trace from user-defined node: {startnode}")
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=startnode,
@@ -1572,6 +1576,7 @@ class Model(object):
                 if not isinstance(cav, Cavity):
                     cav = getattr(self, cav)
 
+                LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
                 self._tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
@@ -1584,6 +1589,7 @@ class Model(object):
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
+            LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
@@ -1595,6 +1601,7 @@ class Model(object):
 
         # ... finally trace from user defined node q values
         for node in self.__gauss_commands.keys():
+            LOGGER.info(f"Tracing the beam from user-set beam parameter node: {node}")
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=node,
@@ -1625,6 +1632,7 @@ class Model(object):
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
+        LOGGER.info("Writing beam trace results to a TraceSolution object.")
         trace = TraceSolution(trace_results, symbolic, self)
         self._tracer.symbolic = False
         if symbolic:
