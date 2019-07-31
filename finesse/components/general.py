@@ -563,8 +563,8 @@ class Connector(ModelElement):
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
 @model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter('xbeta', 0.0, Rebuild.HOM)
-@model_parameter('ybeta', 0.0, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
+@model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
@@ -648,6 +648,8 @@ class Surface(ABC, Connector):
         self.mass = np.inf
         self.xbeta = xbeta
         self.ybeta = ybeta
+
+        self._angle_changed = False
 
     def _check_R(self, value):
         self._r = np.sqrt(value)
@@ -750,19 +752,10 @@ class Surface(ABC, Connector):
     def mass(self, value):
         self._mass = value
 
-    @property
-    def xbeta(self):
-        return self._xbeta
+    def _check_xbeta(self, value):
+        self._angle_changed = True
+        return value
 
-    @xbeta.setter
-    def xbeta(self, value):
-        self._xbeta = value
-
-    @property
-    def ybeta(self):
-        return self._ybeta
-
-    @ybeta.setter
-    def ybeta(self, value):
-        self._ybeta = value
-
+    def _check_ybeta(self, value):
+        self._angle_changed = True
+        return value

@@ -26,7 +26,7 @@ class TraceSolution(object):
     """
     def __init__(self, trace_results, symbolic, model):
         """Constructs a new instance of `TraceSolution`."""
-        self.__data = trace_results # stores nodes as keys and (qx, qy, QSetMode) as values
+        self.__data = trace_results
         self.__symbolic = symbolic
         self.__model = model
         if not self.__symbolic:
@@ -85,7 +85,7 @@ class TraceSolution(object):
 
     def evaluate(self, params=None):
         if not self.__symbolic:
-            raise RuntimeError("evalulate can only be called on symbolic Trace Solution objects.")
+            raise RuntimeError("evalulate can only be called on symbolic TraceSolution objects.")
 
         as_symbols = params is None
         if params is None:

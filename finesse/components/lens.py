@@ -175,7 +175,7 @@ class Lens(Connector):
         rotate_knm_phase(Knm_bh, sim.homs, turn=False, out=Knm)
 
     def _compute_knm_matrices(self, sim):
-        if not sim.is_modal:
+        if not sim.is_modal or not self._model._trace_changed:
             return
 
         # get beam parameters...

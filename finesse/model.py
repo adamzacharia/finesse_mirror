@@ -116,7 +116,8 @@ class Model(object):
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = None
-        self._retrace_required = False
+        self._retrace_required = True
+        self._trace_changed = False
 
         self.__simulations = [] # list of simulations this model is associated with
 
@@ -340,7 +341,7 @@ class Model(object):
         :getter: Returns an ordered dictionary of the spaces in the model (read-only).
         """
         spaces = vars(self.__spaces)
-        spaces.pop("____FROZEN____")
+        if "____FROZEN____" in spaces: spaces.pop("____FROZEN____")
         return spaces.values()
 
     @property
@@ -1488,6 +1489,12 @@ class Model(object):
             tracing (i.e. flipping the sign of the distance
             to the waist).
 
+        symbolic : bool, optional
+            Flag determining whether to perform the beam trace symbolically,
+            returning a :class:`.TraceSolution` object with analytic solutions
+            for the trace at each node. Note that if `symbolic` is true, then
+            then the :attr:`Model.last_trace` attribute is NOT updated.
+
         Raises
         ------
         e1 : :class:`.NodeException`
@@ -1503,6 +1510,9 @@ class Model(object):
         out : :class:`.TraceSolution`
             An object representing the results of the tracing routine.
         """
+        if not self._retrace_required:
+            self._trace_changed = False
+
         if not len(self.__cavities) and not len(self.__gauss_commands):
             raise NodeException("A beam parameter must be defined at a "
                                 "node in order to complete a beam trace. You "
@@ -1615,14 +1625,19 @@ class Model(object):
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
-        self.__last_trace = TraceSolution(trace_results, symbolic, self)
+        trace = TraceSolution(trace_results, symbolic, self)
         self._tracer.symbolic = False
-        # all cavities will have symbolic properties at this point if symbolic is True
-        # so recalculate the properties with the numeric values
         if symbolic:
+            # all cavities will have symbolic properties at this point if symbolic is True
+            # so recalculate the properties with the numeric values
             for cav in self.__cavities.keys():
                 cav.update()
-        return self.__last_trace
+        else:
+            self.__last_trace = trace
+            self._retrace_required = False
+            self._trace_changed = True
+
+        return trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Finds the nodes and components along the path `from_node`

@@ -61,8 +61,8 @@ class MirrorKnmMatrices:
                  make_symbol=True, symbol_domain={"real" : True})
 @model_parameter('Rcy', np.inf, Rebuild.HOM,
                  make_symbol=True, symbol_domain={"real" : True})
-@model_parameter('xbeta', 0.0, Rebuild.HOM)
-@model_parameter('ybeta', 0.0, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
+@model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
@@ -223,8 +223,6 @@ class Mirror(Surface):
                 M = sympy.Matrix(underlying)
             else:
                 M = np.array(underlying)
-
-            if not symbolic:
                 self._store_ABCD(M, from_node, to_node, direction)
 
             return M
@@ -242,8 +240,8 @@ class Mirror(Surface):
             M = sympy.Matrix(underlying)
         else:
             M = np.array(underlying)
+            self._store_ABCD(M, from_node, to_node, direction)
 
-        self._store_ABCD(M, from_node, to_node, direction)
         return M
 
     def _on_build(self, sim):
@@ -462,12 +460,7 @@ class Mirror(Surface):
         rotate_knm_phase(Knm, sim.homs, turn)
 
     def _compute_knm_matrices(self, sim):
-        # if no lengths, radii of curvature, focal lengths or refractive indices
-        # have changed in the model since last pass, then don't recompute Knm matrices
-        #if not self._model._retrace_required:
-        #    return
-
-        if not sim.is_modal:
+        if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
             return
 
         # get beam parameters...

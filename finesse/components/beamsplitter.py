@@ -10,7 +10,7 @@ import sympy
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.knm import run_bayer_helms, rotate_knm_phase, rev_all_gouy
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -68,8 +68,8 @@ class BeamsplitterKnmMatrices:
 @model_parameter("alpha", 0.0, Rebuild.HOM, "_check_alpha", make_symbol=True)
 @model_parameter('Rcx', np.inf, Rebuild.HOM, make_symbol=True)
 @model_parameter('Rcy', np.inf, Rebuild.HOM, make_symbol=True)
-@model_parameter('xbeta', 0.0, Rebuild.HOM)
-@model_parameter('ybeta', 0.0, Rebuild.HOM)
+@model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
+@model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Beamsplitter(Surface):
     """
     A class representing a beamsplitter optical component with
@@ -172,6 +172,7 @@ class Beamsplitter(Surface):
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
         self._recompute_abcd = True
+        self._angle_changed = True
 
         return value
 
@@ -596,7 +597,7 @@ class Beamsplitter(Surface):
         rotate_knm_phase(Knm, sim.homs, turn)
 
     def _compute_knm_matrices(self, sim):
-        if not sim.is_modal:
+        if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
             return
 
         # get beam parameters...
@@ -693,7 +694,7 @@ class Beamsplitter(Surface):
 
         # K42 calculations
         self._apply_knm_sequence(
-            sin, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o.q, qy_p2o.q,
+            sim, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o.q, qy_p2o.q,
             nr1, nr2, co2,
             KnmBSNodeDirection.BS42
         )
