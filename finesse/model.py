@@ -1133,7 +1133,7 @@ class Model(object):
         """
         LOGGER.info(f"Toggle parameter lock to {state}")
         for el in self.__elements:
-            for p in el._ModelElement__params:
+            for p in el._params:
                 # if this is marked as tunable then don't lock it
                 if p.is_tunable and state == True:
                     p._locked = False

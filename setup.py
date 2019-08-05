@@ -104,15 +104,12 @@ def ext_modules():
         util_math_ext
     ]
     for e in exts:
-        e.cython_directives = {
-            # Needed for Sphinx documentation to work for cython
-            "embedsignature" : True,
-            # All division operations should be C based - no division-by-zero checking
-            # -> see: https://github.com/cython/cython/wiki/enhancements-division for more details
-            # TODO: (sjr) this isn't getting applied for some reason, using "#cython: cdivision=True"
-            #             at the top of .pyx files instead for now
-            "cdivision" : True
-        }
+        # TODO (sjr) these aren't getting applied somehow,
+        # using #cython: cdivision=True at top of .pyx files for now
+        e.cython_directives["embedsignature"] = True
+        #    # All division operations should be C based - no division-by-zero checking
+        #    # -> see: https://github.com/cython/cython/wiki/enhancements-division for more details
+        e.cython_directives["cdivision"] = True
     # produce html files showing level of python interaction in each cython file
     return cythonize(exts, annotate=True, language_level=3)
 

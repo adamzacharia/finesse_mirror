@@ -90,4 +90,22 @@ def z_by_ph(complex_t z, double ph):
     return z2
 
 def complex_equal(complex_t z1, complex_t z2):
+    """
+    complex_equal(z1, z2)
+
+    Determines whether the two complex numbers, `z1` and `z2`, are equal.
+
+    Parameters
+    ----------
+    z1 : np.complex128
+        A complex number.
+
+    z2 : np.complex128
+        A complex number.
+
+    Returns
+    -------
+    out : bool
+        True if z1 == z2 (to within `1e-13`), otherwise False.
+    """
     return ComplexMath.ceq(z1, z2)

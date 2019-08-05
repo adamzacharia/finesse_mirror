@@ -12,6 +12,12 @@ Functions for the computation of coupling coefficients.
 """
 
 import cython
+# TODO (sjr) look into parellelising some for loops if this
+#            knm code is a bottleneck - can be done for rev_all_gouy
+#            and rotate_knm_phase easily by declaring functions
+#            called in the loops as nogil. Likely not possible for
+#            run_bayer_helms itself as ComplexMath.inv_complex can throw
+#from cython.parallel import prange
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
@@ -349,6 +355,11 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
         Flag indicating whether to check for the need to flip specific elements
         of the coupling coefficient matrix; set to `True` for any :class:`.Mirror`
         or :class:`.Beamsplitter` reflection couplings.
+
+    out : np.ndarray, optional
+        Optional array in which store the computed results. Defaults
+        to `None` such that `knm_mat` itself is modified. Note that,
+        if specified, `out.shape` must be identical to `knm_mat.shape`.
     """
     cdef:
         Py_ssize_t i, j
@@ -357,6 +368,7 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
+    #for i in prange(N, nogil=True):
     for i in range(N):
         for j in range(N):
             rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
@@ -393,6 +405,32 @@ cpdef void rev_all_gouy(
     is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
     the coupling coefficients are derived using a formula in which the Gouy phase
     resides in the equation for the spatial profile.
+
+    Parameters
+    ----------
+    knm_mat : np.ndarray
+        The matrix of coupling coefficients.
+
+    all_tem_HG
+        Array of HG modes that the couplings were computed between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    qx1 : np.complex128
+        Input beam parameter in tangential plane.
+
+    qy1 : np.complex128
+        Input beam parameter in sagittal plane.
+
+    qx2 : np.complex128
+        Output beam parameter in tangential plane.
+
+    qy2 : np.complex128
+        Output beam parameter in sagittal plane.
+
+    out : np.ndarray, optional
+        Optional array in which store the computed results. Defaults
+        to `None` such that `knm_mat` itself is modified. Note that,
+        if specified, `out.shape` must be identical to `knm_mat.shape`.
     """
     cdef:
         Py_ssize_t i, j

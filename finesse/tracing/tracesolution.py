@@ -17,13 +17,29 @@ TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 class TraceSolution(object):
     """
-    A class storing the output of a simulation beam trace. Primarily
-    a wrapper around a dictionary, `data`, which stores the nodes
-    of a model as keys and tuples of (qx, qy, :class:`.QSetMode`) as
-    values.
+    Stores the results of a beam trace.
+
+    This class is used for both simulation beam traces (i.e. calls
+    to :meth:`.Model.beam_trace`) and utility beam traces (i.e.
+    calls to :meth:`.Model.beam_trace_path`).
     """
     def __init__(self, trace_results, symbolic, model, trace_type, **kwargs):
-        """Constructs a new instance of `TraceSolution`."""
+        """Constructs a new instance of `TraceSolution`.
+
+        Parameters
+        ----------
+        trace_results : OrderedDict
+            The results of the beam trace.
+
+        symbolic : bool
+            Flag notifying whether the trace was symbolic or not.
+
+        model : :class:`.Model`
+            The model instance associated with the trace.
+
+        trace_type : :class:`.TraceType`
+            The type of trace that was performed.
+        """
         self.__data = trace_results
         self.__symbolic = symbolic
         self.__model = model
