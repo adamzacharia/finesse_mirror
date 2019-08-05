@@ -5,6 +5,8 @@ Gaussian beam related tools and utilities.
 import math
 import numpy as np
 
+from finesse.utilities.maths import complex_equal
+
 class BeamParam(object):
     """
     Gaussian beam complex parameter.
@@ -483,7 +485,7 @@ class BeamParam(object):
         if q is None:
             return False
 
-        return complex(q) == self.__q
+        return complex_equal(complex(q), self.__q)
 
     @property
     def real(self):

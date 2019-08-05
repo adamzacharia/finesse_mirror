@@ -3,7 +3,6 @@ Beam traces used by models and simulations for setting
 beam parameters at nodes of a :class:`.Model`.
 """
 
-import enum
 from collections import OrderedDict
 from functools import reduce
 import logging
@@ -22,20 +21,10 @@ from finesse.symbolic import apply_ABCD as apply_sym, dot as dot_sym
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from finesse.tracing.beamtrace import BeamTrace
-from finesse.tracing.tracesolution import TraceDataEntry
+from finesse.tracing import TraceType
+from finesse.tracing.tracesolution import TraceDataEntry, TraceSolution
 
 LOGGER = logging.getLogger(__name__)
-
-class TraceType(enum.Enum):
-    """Enum determining the type of tracing algorithm
-    to be run by a :class:`.Tracer` object.
-    """
-    SIMULATION = 0
-    UTILITY = 1
-    RT_ABCD = 2
-    ABCD = 3
-    CAVPOWER = 4
 
 
 class Tracer(object):
@@ -196,7 +185,7 @@ class Tracer(object):
             except KeyError: via_node = None
 
             import networkx as nx
-            try: path = self.__model.path(from_node, to_node, via_node=via_node).data
+            try: path = self.__model.path(from_node, to_node, via_node=via_node)
             except (NodeException, nx.exception.NetworkXNoPath): raise
 
             if trace_type == TraceType.UTILITY:
@@ -211,7 +200,7 @@ class Tracer(object):
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
             elif trace_type == TraceType.ABCD:
-                return self.__run_abcd(path, round_trip=False)
+                return self.__run_abcd(path.data, round_trip=False)
 
         # use the path already stored by Cavity instances rather
         # than recomputing it for RT ABCD and cavity power tracing
@@ -475,7 +464,7 @@ class Tracer(object):
             data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
             if set_symmetric:
-                LOGGER.info(f"\t\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
+                LOGGER.info(f"\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
                 data[next_node.opposite] = TraceDataEntry(
                     -qx.conjugate(),
                     -qy.conjugate(),
@@ -496,16 +485,19 @@ class Tracer(object):
         gouy_ref_x = None
         gouy_ref_y = None
 
+        path_nodes = path.nodes_only
+        path_comps = path.components_only
+
         if datax is not None:
-            datax['nodes'] = [pair[0] for pair in path]
-            datax['components'] = [pair[1] for pair in path]
+            datax['nodes'] = path_nodes
+            datax['components'] = path_comps
         if datay is not None:
-            datax['nodes'] = [pair[0] for pair in path]
-            datax['components'] = [pair[1] for pair in path]
+            datay['nodes'] = path_nodes
+            datay['components'] = path_comps
 
         for i, (curr_node, to_comp) in enumerate(path):
-            if to_comp != path[-1][1]:
-                next_node = path[i+1][0]
+            if to_comp != path_comps[-1]:
+                next_node = path_nodes[i + 1]
                 Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
                 Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y')
             else:
@@ -585,18 +577,18 @@ class Tracer(object):
                 if datay is not None: datay[to_comp]['L'] = to_comp.L
 
         if datax is not None:
-            trace_x = BeamTrace()
-            trace_x.data = datax
-            trace_x.q_in = q_in
-            trace_x.q_out = qx_new
-            trace_x.Mabcd = Mabcd_x
+            trace_x = TraceSolution(
+                datax, False, self.__model,
+                TraceType.UTILITY,
+                q_in=q_in, q_out=qx_new
+            )
 
         if datay is not None:
-            trace_y = BeamTrace()
-            trace_y.data = datay
-            trace_y.q_in = q_in
-            trace_y.q_out = qy_new
-            trace_y.Mabcd = Mabcd_y
+            trace_y = TraceSolution(
+                datay, False, self.__model,
+                TraceType.UTILITY,
+                q_in=q_in, q_out=qy_new
+            )
 
         if datax is not None and datay is not None:
             return trace_x, trace_y

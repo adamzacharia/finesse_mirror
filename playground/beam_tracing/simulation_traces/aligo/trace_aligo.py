@@ -13,7 +13,7 @@ k.parse(katfile)
 ifo = k.build()
 cProfile.run("ifo.beam_trace()", "aligo_bt_prof")
 p = pstats.Stats("aligo_bt_prof")
-p.sort_stats("cumulative")
+p.sort_stats("time")
 p.print_stats(25)
 
 #ifo.beam_trace()

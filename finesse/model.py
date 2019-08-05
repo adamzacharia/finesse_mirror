@@ -1633,7 +1633,7 @@ class Model(object):
                                     "nodes have not been set: {}".format(diff))
 
         LOGGER.info("Writing beam trace results to a TraceSolution object.")
-        trace = TraceSolution(trace_results, symbolic, self)
+        trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
         self._tracer.symbolic = False
         if symbolic:
             # all cavities will have symbolic properties at this point if symbolic is True
@@ -1648,8 +1648,8 @@ class Model(object):
         return trace
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
-        """Finds the nodes and components along the path `from_node`
-        to `to_node` and traces a beam through them.
+        """Traces a beam of arbitrary geometry (specified with `q_in`) through
+        the path defined by `from_node, `to_node` and `via_node`.
 
         This method returns an object of type :class:`.BeamTrace` which
         contains a dictionary (`data`) consisting of the beam parameter,

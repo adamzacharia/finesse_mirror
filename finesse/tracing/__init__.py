@@ -10,8 +10,19 @@ a brief description of the contents of each.
     {contents}
 """
 
-from finesse.tracing.beamtrace import BeamTrace
-from finesse.tracing.tracer import Tracer, TraceType
+import enum
+
+class TraceType(enum.Enum):
+    """Enum determining the type of tracing algorithm
+    to be run by a :class:`.Tracer` object.
+    """
+    SIMULATION = 0
+    UTILITY = 1
+    RT_ABCD = 2
+    ABCD = 3
+    CAVPOWER = 4
+
+from finesse.tracing.tracer import Tracer
 from finesse.tracing.tracesolution import TraceSolution, TraceDataEntry
 
 if __doc__:

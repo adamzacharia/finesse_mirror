@@ -88,3 +88,6 @@ def z_by_ph(complex_t z, double ph):
     """
     cdef complex_t z2 = ComplexMath.z_by_phr(z, ph)
     return z2
+
+def complex_equal(complex_t z1, complex_t z2):
+    return ComplexMath.ceq(z1, z2)
