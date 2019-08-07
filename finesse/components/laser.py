@@ -14,6 +14,7 @@ from finesse.components.node import NodeType, NodeDirection
 
 @model_parameter('P', 1, Rebuild.PlaneWave)
 @model_parameter('phase', 0, Rebuild.PlaneWave)
+@model_parameter('f', 0, Rebuild.PlaneWave)
 class Laser(Connector, FrequencyGenerator):
     """
     An object which produces a beam with associated
@@ -61,32 +62,12 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling(self.phase_sig.i, self.p1.o)
         self._register_node_coupling(self.freq_sig.i, self.p1.o)
 
-        if isinstance(f, Frequency):
-            pass
-        elif isinstance(f, SourceFrequency):
-            f = Frequency.from_source(f)
-        else:
-            f = SourceFrequency(self.name + "_carrier", f)
-            f = Frequency.from_source(f)
-
+        self.f = f
         self._register_frequency(f)
-        self.__f = f
 
         self.P = P
         self.phase = phase
         self.__power_coeffs = {(0, 0) : 1.0 + 0j}
-
-    @property
-    def f(self):
-        """The frequency-offset of the laser (in Hz).
-
-        :getter: Returns the laser frequency-offset.
-        :setter: Sets the laser frequency-offset.
-        """
-        return self.__f.f
-
-    @f.setter
-    def f(self, value): self.__f.f = value
 
     @property
     def power_coeffs(self):

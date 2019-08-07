@@ -88,6 +88,22 @@ class Symbol(object):
         
     def __repr__(self):
         return display(self)
+        
+    def is_changing(self, debug=False):
+        """
+        Returns True if one of the arguements of this symbolic object 
+        is varying whilst the model is running.
+        """
+        res = False
+    
+        if hasattr(self, 'op'):          
+            res = any([_.is_changing(debug) for _ in self.args])
+        elif hasattr(self, 'parameter'):
+            res = self.parameter.is_tunable
+    
+        if debug: print(self, res, type(self))
+        
+        return res
 
 class Constant(Symbol):
     def __init__(self, value):
@@ -115,6 +131,10 @@ class ParameterRef(Symbol):
     """
     def __init__(self, param):
         self.__param = weakref.ref(param)
+    
+    @property
+    def parameter(self):
+        return self.__param()
     
     @property
     def name(self):
