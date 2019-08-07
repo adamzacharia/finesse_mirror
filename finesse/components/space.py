@@ -13,8 +13,7 @@ from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
-
-
+    
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -66,6 +65,9 @@ class Space(Connector):
 
         super().__init__(name)
 
+        self._add_to_model_namespace = True
+        self._namespace = '.spaces'
+        
         self.nr = nr
         self.L = L
 

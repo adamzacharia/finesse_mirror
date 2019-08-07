@@ -55,6 +55,7 @@ class Joint(Connector):
                                  "providing a name")
 
         super().__init__(name)
+        self._add_to_model_namespace = False
         """
         The mechanical ports have nodes that are the motion degrees of
         freedom, so there can potentially be many, but the usual are z,

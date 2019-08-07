@@ -30,7 +30,7 @@ from finesse.tracing import Tracer, TracerOut, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
 
 LOGGER = logging.getLogger(__name__)
-
+    
 class SpatialType(enum.Enum):
     """The spatial type of the model - i.e. either plane wave or modal based."""
     PLANE = 0
@@ -85,8 +85,7 @@ class Model(object):
         self.__detectors = OrderedDict()
         self.__freq_map = None
         self.__frequency_generators = []
-        self.__spaces = Freezable()
-
+        
         # attributes for running simulations
         self.__puts = []
         self.__xaxis = None
@@ -332,15 +331,6 @@ class Model(object):
         return tuple(self.__source_frequencies.keys())
 
     @property
-    def spaces(self):
-        """The spaces stored in the model as a :class:`collections.OrderedDict`
-        instance.
-
-        :getter: Returns an ordered dictionary of the spaces in the model (read-only).
-        """
-        return tuple(self.__spaces)
-
-    @property
     def components(self):
         """The components stored in the model as a tuple object.
 
@@ -576,17 +566,13 @@ class Model(object):
 
             self.__update_optical_network()
 
-            self.__spaces._unfreeze()
-
-            if hasattr(self.__spaces, obj.name):
-                raise Exception("Space name {} already added".format(obj.name))
-
-            setattr(self.__spaces, obj.name, obj)
-            self.__spaces._freeze()
-
-            self._unfreeze()
-            setattr(self, obj.name, obj)
-            self._freeze()
+            # self.__spaces._unfreeze()
+            #
+            # if hasattr(self.__spaces, obj.name):
+            #     raise Exception("Space name {} already added".format(obj.name))
+            #
+            # setattr(self.__spaces, obj.name, obj)
+            # self.__spaces._freeze()
 
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model
@@ -594,15 +580,6 @@ class Model(object):
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
 
             self.__detectors[obj] = len(self.__detectors)
-
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid component name. An attribute"
-                                "called {} already exists for the Model".format( obj.name ))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
@@ -614,14 +591,6 @@ class Model(object):
             # cavity itself as previous q values required for the trace are not
             # yet computed
             obj.update()
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid cavity name. An attribute"
-                                "called {} already exists for the Model".format(obj.name))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
@@ -643,28 +612,12 @@ class Model(object):
             self.__update_optical_network()
 
             self.__components[obj] = len(self.__components)
+            
             if isinstance(obj, FrequencyGenerator):
                 self.__frequency_generators.append(obj)
 
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid component name. An attribute"
-                                "called {} already exists for the Model".format(obj.name))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
-
         elif type(obj) is SourceFrequency:
             self.__source_frequencies[obj] = set()
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception(f"Not a valid SourceFrequency name. An attribute"
-                                "called `{obj.name}` already exists for the Model")
-
-            setattr(self, obj.name, obj)
-            self._freeze()
             
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
@@ -675,6 +628,25 @@ class Model(object):
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
+        if obj._add_to_model_namespace:
+            # If the elment requests asks it will be added to the model namespace
+            if hasattr(self, obj.name):
+                raise Exception(f"Not a valid {obj.__class__.__name__} name. An attribute"
+                                "called `{obj.name}` already exists in the Model")
+            
+            parent = self
+            
+            for _ in obj._namespace.split('.'):
+                if len(_)>0:
+                    curr = Freezable()
+                    parent._unfreeze()
+                    setattr(parent, _, curr)
+                    parent._freeze()
+                    parent = curr
+
+            parent._unfreeze()
+            setattr(parent, obj.name, obj)
+            parent._freeze()
 
         if hasattr(obj, "_on_add"): obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)

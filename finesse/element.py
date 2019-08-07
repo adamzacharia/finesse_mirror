@@ -69,6 +69,7 @@ class Symbol(object):
     __radd__ = MAKE_ROP(operator.add)
     __rsub__ = MAKE_ROP(operator.sub)
     __rmul__ = MAKE_ROP(operator.mul)
+    __pow__  = MAKE_LOP(operator.pow)
     __truediv__ = MAKE_LOP(operator.truediv)
     __rtruediv__ = MAKE_ROP(operator.truediv)
     __floordiv__ = MAKE_LOP(operator.floordiv)
@@ -189,7 +190,7 @@ class Parameter(object):
     def is_tunable(self, value):
         if self.locked: raise ParameterLocked()
         if value and isinstance(self.__value, Symbol):
-            raise Exception(f"Tunable state of {repr(self)} cannot be changed when its value is symbolic.")
+            raise Exception(f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic.")
             
         self.__is_tunable = value
 
@@ -202,7 +203,7 @@ class Parameter(object):
         of a model.
         """
         if hasattr(self.value, 'eval'):
-            return self.value.eval
+            return self.value.eval()
         else:
             return self.value    
     
@@ -215,7 +216,7 @@ class Parameter(object):
         if self.locked: raise ParameterLocked()
         if self.__is_tunable and isinstance(value, Symbol):
             LOGGER.warn(f"{repr(self)}: Setting `is_tunable` to False as new "
-                                 "value is symbolic, is_tunable was True.")
+                                 "value is symbolic, is_tunable was previously True.")
             self.__is_tunable = False
             
         self.__value = value
@@ -375,6 +376,8 @@ class ModelElement(object):
         """
         self.__model = None
         self.__name  = check_name(name)
+        self._add_to_model_namespace = True
+        self._namespace = "."
 
     @property
     def parameters(self):

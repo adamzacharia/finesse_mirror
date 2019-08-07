@@ -552,8 +552,9 @@ class Connector(ModelElement):
 
 @model_parameter('value', 1, Rebuild.NA)
 class Variable(ModelElement):
-    def __init__(self, name):
+    def __init__(self, name, value):
         super().__init__(name)
+        self.value = value
         
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
