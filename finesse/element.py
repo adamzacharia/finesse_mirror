@@ -27,18 +27,34 @@ op_repr = {
         operator.truediv :  '{}/{}',
         operator.floordiv :  '{}//{}',
         operator.mod :  '({}%{})',
+        operator.matmul :  '({}@{})',
     }
     
 def display(a):
+    """
+    For a given Symbol this method will return a human readable string
+    representing the various operations it contains.
+    
+    Parameters
+    ----------
+    a : :class:`.Symbol`
+        Symbol to print
+        
+    Returns
+    -------
+    String form of Symbol
+    """
     if hasattr(a, 'op'):
+        # Check if operation has a predefined string format
         if a.op in op_repr:
             sop = op_repr[a.op]    
-        else:
+        else: # if not just treat it as a function
             sop = a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(',') + ")"            
+            
         sargs = (display(_) for _ in a.args)
 
         return sop.format(*sargs)
-    elif hasattr(a, 'name'):
+    elif hasattr(a, 'name'): # Anything with a name attribute just display that
         return a.name
     else:
         return a
@@ -54,15 +70,22 @@ class Symbol(object):
     __rtruediv__ = MAKE_ROP(operator.truediv)
     __floordiv__ = MAKE_LOP(operator.floordiv)
     __rfloordiv__ = MAKE_ROP(operator.floordiv) 
-    
+    __matmul__  = MAKE_LOP(operator.matmul)
+
+    def __abs__(self): return Operation(abs, self)
     def __neg__(self): return Operation(lambda x:-x, self)
     def __pos__(self): return Operation(lambda x: x, self)
+    
     def __float__(self): return float(self.eval())
+    def __complex__(self): return complex(sself.eval())
     
     @property
     def value(self):
         return self.eval()
-            
+    
+    def __str__(self):
+        return display(self)
+        
     def __repr__(self):
         return display(self)
 
@@ -85,6 +108,11 @@ class Operation(Symbol):
         return self.op(*(_.eval() for _ in self.args))
         
 class ParameterRef(Symbol):
+    """
+    A symbolic instance of a parameter in the model. A parameter
+    is owned by some model element, which can be used to connect
+    its value to other aspects of the simulation.
+    """
     def __init__(self, param):
         self.__param = weakref.ref(param)
     
@@ -92,6 +120,11 @@ class ParameterRef(Symbol):
     def name(self):
         p = self.__param()
         return f"{p.component.name}.{p.name}"
+    
+    @property
+    def owner(self):
+        p = self.__param()
+        return p.component
     
     def eval(self):
         return self.__param().value
