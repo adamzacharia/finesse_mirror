@@ -83,8 +83,6 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-        self.__freq_map = None
-        self.__frequency_generators = []
         
         # attributes for running simulations
         self.__puts = []
@@ -95,6 +93,8 @@ class Model(object):
         self.__source_frequencies = dict()
         self.__frequencies = []
         self.__frequency_change_callbacks = []
+        self.__freq_map = None
+        self._frequency_generators = []
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
@@ -614,7 +614,7 @@ class Model(object):
             self.__components[obj] = len(self.__components)
             
             if isinstance(obj, FrequencyGenerator):
-                self.__frequency_generators.append(obj)
+                self._frequency_generators.append(obj)
 
         elif type(obj) is SourceFrequency:
             self.__source_frequencies[obj] = set()
@@ -793,58 +793,6 @@ class Model(object):
             return self.__freq_map[frequency_value][0]
         else:
             return None
-
-    def __update_frequencies(self):
-        """Iterate through all components, adding frequencies to the model as
-        necessary and informing the components.
-        """
-
-        source_comp = []
-
-        N = 0
-        for comp in self.__frequency_generators:
-            freqs = comp._registered_frequencies()
-
-            for freq in freqs:
-                for source in freq.sources:
-                    if source in self.__source_frequencies:
-                        self.__source_frequencies[source].add(comp)
-                    else:
-                        self.__source_frequencies[source] = {comp}
-                if freq.order == 0:
-                    freq.index = N
-                    N += 1
-                    source_comp.append((comp, freq))
-                    self.__frequencies.append(freq)
-
-        for comp, freq in source_comp:
-            comp._on_response(weakref.ref(freq))
-
-        for comp in self.__frequency_generators:
-            freqs = comp._registered_frequencies()
-            for freq in freqs:
-                if freq.order == 0:
-                    continue
-                # This is a modulation
-                for carrier in copy(self.__frequencies):
-                    if carrier.order != 0:
-                        continue
-                    f = carrier + freq
-                    f.order = freq.order
-                    f.index = N
-                    if f not in self.__frequencies:
-                        self.__frequencies.append(f)
-                        N += 1
-                    idx = self.__frequencies.index(f)
-                    comp._on_response(weakref.ref(self.__frequencies[idx]))
-
-        # create mapping from frequency value ot object
-        self.__freq_map = defaultdict(list)
-        for _ in self.frequencies:
-            self.__freq_map[_.f].append(_)
-
-        # inform any object that cares the frequency vector has updated
-        for _ in self.__frequency_change_callbacks: _()
 
     def chain(self, *args, start=None, port=None):
         """
@@ -1172,9 +1120,6 @@ class Model(object):
             raise Exception("Model has already been built")
 
         self.__nx.freeze(self.network)
-
-        # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
-        self.update_frequencies()
         self.__toggle_param_locks(True)
 
         self._unfreeze()

@@ -71,6 +71,12 @@ class Modulator(Connector, FrequencyGenerator):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
+    def _modulation_frequencies(self):
+        orders = list(range(-self.order, 1+self.order))
+        orders.pop(self.order) # remove 0
+        fm = np.dot(self.f.ref, orders)
+        return fm
+        
     def _couples_frequency(self, connection, f_in, f_out):
         if f_in == f_out:
             return True
@@ -180,8 +186,7 @@ class Modulator(Connector, FrequencyGenerator):
         if self.mod_type == "am":
             factors = (self.midx / 4) * np.exp(1j * self.__phase * orders)
             factors[0] = 1 - self.midx / 2
-
-        if self.mod_type == "pm":
+        elif self.mod_type == "pm":
             factors = np.array(jn(orders, self.midx), dtype=np.complex128)
             factors *= np.exp(-1j * (self.__phase - np.pi / 2) * orders)
 

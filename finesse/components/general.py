@@ -68,6 +68,7 @@ class InteractionType(enum.Enum):
     """
     REFLECTION = 0
     TRANSMISSION = 1
+    
 
 class FrequencyGenerator(object):
     """
@@ -107,6 +108,12 @@ class FrequencyGenerator(object):
             True if frequencies couple at this element
         """
         return False
+
+    def _modulation_frequencies(self):
+        return []
+        
+    def _source_frequencies(self):
+        return []
 
     def _register_frequency(self, freq):
         """ Register a frequency with the model when added.

@@ -21,7 +21,7 @@ from .utilities import check_name
 LOGGER = logging.getLogger(__name__)
 
 
-class Output:
+class Output(object):
     """
     This in an object that holds outputs from running a simulation. It is
     essentially a wrapped up Numpy structured array whose named elements are
@@ -320,6 +320,72 @@ class Simulation(object):
         assert(freq < Nf) # Requested frequency not available for this node
         assert(hom < Nh)  # Requested hom not available for this node
         return self.__node_info[node].rhs_index + freq * Nh + hom
+
+    def _generate_frequencies(self):
+        """Iterate through all components, adding frequencies to the simulation as
+        necessary and informing the components.
+        """
+        model = self._model
+        
+        source_frequencies = []
+        modulation_frequencies = []
+        
+        for comp in self._frequency_generators:
+            s = comp._source_frequencies()
+            source_frequencies.extend(s)
+            
+            m = comp._modulation_frequencies()
+            modulation_frequencies.extend(m)
+                
+        
+        
+        
+        # source_comp = []
+        #
+        # N = 0
+        # for comp in self._frequency_generators:
+        #     freqs = comp._registered_frequencies()
+        #
+        #     for freq in freqs:
+        #         for source in freq.sources:
+        #             if source in self.__source_frequencies:
+        #                 self.__source_frequencies[source].add(comp)
+        #             else:
+        #                 self.__source_frequencies[source] = {comp}
+        #         if freq.order == 0:
+        #             freq.index = N
+        #             N += 1
+        #             source_comp.append((comp, freq))
+        #             self.__frequencies.append(freq)
+        #
+        # for comp, freq in source_comp:
+        #     comp._on_response(weakref.ref(freq))
+        #
+        # for comp in self.__frequency_generators:
+        #     freqs = comp._registered_frequencies()
+        #     for freq in freqs:
+        #         if freq.order == 0:
+        #             continue
+        #         # This is a modulation
+        #         for carrier in copy(self.__frequencies):
+        #             if carrier.order != 0:
+        #                 continue
+        #             f = carrier + freq
+        #             f.order = freq.order
+        #             f.index = N
+        #             if f not in self.__frequencies:
+        #                 self.__frequencies.append(f)
+        #                 N += 1
+        #             idx = self.__frequencies.index(f)
+        #             comp._on_response(weakref.ref(self.__frequencies[idx]))
+        #
+        # # create mapping from frequency value ot object
+        # self.__freq_map = defaultdict(list)
+        # for _ in self.frequencies:
+        #     self.__freq_map[_.f].append(_)
+        #
+        # # inform any object that cares the frequency vector has updated
+        # for _ in self.__frequency_change_callbacks: _()
 
     def __getitem__(self, key):
         """

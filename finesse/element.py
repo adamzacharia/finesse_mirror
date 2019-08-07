@@ -86,7 +86,7 @@ class Symbol(object):
     @property
     def value(self):
         return self.eval()
-    
+        
     def __str__(self):
         return display(self)
         
@@ -107,6 +107,21 @@ class Symbol(object):
             res = self.parameter.is_tunable
         
         return res
+        
+    def parameters(self, memo=set()):
+        """
+        Returns all the parameters that are present in this symbolic statement
+        """
+        if hasattr(self, 'op'):         
+            for _ in self.args: _.parameters(memo) 
+        elif hasattr(self, 'parameter'):
+            memo.add(self)
+    
+        return list(memo)
+        
+    def changing_parameters(self):
+        p = np.array(self.parameters())
+        return list(p[list(map(lambda x: x.is_changing, p))])
 
 class Constant(Symbol):
     def __init__(self, value):
@@ -115,7 +130,7 @@ class Constant(Symbol):
     def __str__(self):
         return str(self.__value)
 
-    def eval(self):
+    def eval(self, **kwargs):
         return self.__value
 
 class Operation(Symbol):
@@ -123,8 +138,8 @@ class Operation(Symbol):
         self.args = tuple(asSymbol(_) for _ in args)
         self.op   = operation
 
-    def eval(self):
-        return self.op(*(_.eval() for _ in self.args))
+    def eval(self, **kwargs):
+        return self.op(*(_.eval(**kwargs) for _ in self.args))
         
 class ParameterRef(Symbol):
     """
@@ -149,8 +164,25 @@ class ParameterRef(Symbol):
         p = self.__param()
         return p.component
     
-    def eval(self):
-        return self.__param().value
+    def __eq__(self, obj):
+        if isinstance(obj, ParameterRef):
+            if obj.parameter is self.parameter: return True
+        elif isinstance(obj, Parameter):
+            if obj is self.parameter: return True
+    
+    def __hash__(self):
+        return hash(self.parameter)
+        
+    def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
+        p = self.__param()
+        
+        if keep_changing_symbols and p.is_changing:
+            return self
+        else:
+            if self in subs:
+                return subs[self]
+            else:
+                return p.value
 
 
 asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
@@ -194,7 +226,7 @@ class Parameter(object):
             
         self.__is_tunable = value
 
-    def eval(self):
+    def eval(self, keep_changing_symbols=False):
         """
         Evaluates the value of this parameter. If the parameter
         is dependant on some symbolic statement this will evaluate
@@ -203,7 +235,7 @@ class Parameter(object):
         of a model.
         """
         if hasattr(self.value, 'eval'):
-            return self.value.eval()
+            return self.value.eval(keep_changing_symbols)
         else:
             return self.value    
     
