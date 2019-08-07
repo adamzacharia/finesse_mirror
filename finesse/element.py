@@ -15,6 +15,9 @@ from finesse.utilities import check_name
 
 import operator
 import finesse.element
+import logging
+
+LOGGER = logging.getLogger(__name__)
 
 MAKE_LOP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, self, other)
 MAKE_ROP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, other, self)
@@ -89,19 +92,18 @@ class Symbol(object):
     def __repr__(self):
         return display(self)
         
-    def is_changing(self, debug=False):
+    @property   
+    def is_changing(self):
         """
         Returns True if one of the arguements of this symbolic object 
-        is varying whilst the model is running.
+        is varying whilst a :class:`` is running.
         """
         res = False
     
         if hasattr(self, 'op'):          
-            res = any([_.is_changing(debug) for _ in self.args])
+            res = any([_.is_changing for _ in self.args])
         elif hasattr(self, 'parameter'):
             res = self.parameter.is_tunable
-    
-        if debug: print(self, res, type(self))
         
         return res
 
@@ -154,8 +156,9 @@ asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
 
 
 class Rebuild(Flag):
+    NA = auto() # No rebuild required
     PlaneWave = auto()
-    Frequencies = auto()
+    Frequencies = auto() 
     HOM = auto()
         
     
@@ -172,12 +175,37 @@ class Parameter(object):
     def ref(self): return ParameterRef(self)
 
     @property
-    def is_tunable(self): return self.__is_tunable
+    def is_changing(self):
+        if isinstance(self.value, Symbol):
+            return self.value.is_changing
+        else:
+            return self.is_tunable
+
+    @property
+    def is_tunable(self):
+        return self.__is_tunable
+            
     @is_tunable.setter
     def is_tunable(self, value):
         if self.locked: raise ParameterLocked()
+        if value and isinstance(self.__value, Symbol):
+            raise Exception(f"Tunable state of {repr(self)} cannot be changed when its value is symbolic.")
+            
         self.__is_tunable = value
 
+    def eval(self):
+        """
+        Evaluates the value of this parameter. If the parameter
+        is dependant on some symbolic statement this will evaluate
+        that. If it is not the value itself is returned. This method
+        should be used when filling in matrices for computing solutions
+        of a model.
+        """
+        if hasattr(self.value, 'eval'):
+            return self.value.eval
+        else:
+            return self.value    
+    
     @property
     def value(self):
         return self.__value
@@ -185,6 +213,11 @@ class Parameter(object):
     @value.setter
     def value(self, value):
         if self.locked: raise ParameterLocked()
+        if self.__is_tunable and isinstance(value, Symbol):
+            LOGGER.warn(f"{repr(self)}: Setting `is_tunable` to False as new "
+                                 "value is symbolic, is_tunable was True.")
+            self.__is_tunable = False
+            
         self.__value = value
 
     @property
@@ -311,6 +344,10 @@ class ModelElement(object):
     When added to a model it will attempt to call the method `_on_add` so that
     the element can do some initialisation if required.
     """
+    
+    # A global dictionary to keep a record of all the declared 
+    # model parameters, this does not store actual references to 
+    #
     _param_dict = defaultdict(list)
 
     def __new__(cls, *args, **kwargs):
@@ -338,6 +375,10 @@ class ModelElement(object):
         """
         self.__model = None
         self.__name  = check_name(name)
+
+    @property
+    def parameters(self):
+        return self.__params.copy()
 
     @property
     def name(self):

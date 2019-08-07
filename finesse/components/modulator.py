@@ -9,7 +9,7 @@ from ..frequency import SourceFrequency, Frequency
 
 from finesse.element import ModelElement, model_parameter, Rebuild
 
-@model_parameter('f',     None, Rebuild.PlaneWave)
+@model_parameter('f',     None, Rebuild.Frequencies & Rebuild.PlaneWave)
 @model_parameter('midx',  None, Rebuild.PlaneWave)
 @model_parameter('phase', None, Rebuild.PlaneWave)      
 class Modulator(Connector, FrequencyGenerator):

@@ -550,6 +550,13 @@ class Connector(ModelElement):
             ]
         )
 
+@model_parameter('value', 1, Rebuild.NA)
+class Variable(ModelElement):
+    def __init__(self, name):
+        super().__init__(name)
+        
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
