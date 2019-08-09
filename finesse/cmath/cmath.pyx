@@ -24,18 +24,18 @@ this extension.**
 cimport numpy as np
 
 cdef extern from "complex.h":
-    double cabs(double complex z)
-    double complex cpow(double complex x, double complex y)
-    double cimag(double complex z)
-    double creal(double complex z)
+    double cabs(double complex z) nogil
+    double complex cpow(double complex x, double complex y) nogil
+    double cimag(double complex z) nogil
+    double creal(double complex z) nogil
 
 cdef extern from "math.h":
-    double atan2(double y, double x)
-    double cos(double arg)
-    double fabs(double arg)
-    double fmax(double x, double y)
-    double sin(double arg)
-    double sqrt(double arg)
+    double atan2(double y, double x) nogil
+    double cos(double arg) nogil
+    double fabs(double arg) nogil
+    double fmax(double x, double y) nogil
+    double sin(double arg) nogil
+    double sqrt(double arg) nogil
 
 cdef extern from "../constants.h":
     long double PI
@@ -54,7 +54,7 @@ ctypedef np.complex128_t complex_t
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
     @staticmethod
-    cdef bint ceq(complex_t z1, complex_t z2):
+    cdef bint ceq(complex_t z1, complex_t z2) nogil:
         cdef:
             double maximum
             int re = 0
@@ -80,7 +80,7 @@ cdef class ComplexMath:
         return re & im
 
     @staticmethod
-    cdef complex_t pow_complex(complex_t z, double n):
+    cdef complex_t pow_complex(complex_t z, double n) nogil:
         # NOTE cpow is implementation-dependent, so adding check here
         #      first to avoid problems with (0+0i)^0
         if n == 0.0:
@@ -100,7 +100,15 @@ cdef class ComplexMath:
         return 0
 
     @staticmethod
-    cdef complex_t z_by_phr(complex_t z, double ph):
+    cdef complex_t inv_complex_unsafe(complex_t z) nogil:
+        cdef double tmp_d
+
+        tmp_d = 1.0 / cabs(z)
+
+        return creal(z) * tmp_d - 1.0j * cimag(z) * tmp_d
+
+    @staticmethod
+    cdef complex_t z_by_phr(complex_t z, double ph) nogil:
         cdef:
             complex_t zz
             double cph = cos(ph)
@@ -113,25 +121,25 @@ cdef class ComplexMath:
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
     @staticmethod
-    cdef double gouy(complex_t q):
+    cdef double gouy(complex_t q) nogil:
         return atan2(creal(q), cimag(q))
 
     @staticmethod
-    cdef double w0_size(complex_t q, double nr, double lambda0):
+    cdef double w0_size(complex_t q, double nr, double lambda0) nogil:
         return sqrt(lambda0 * cimag(q) / PI * nr)
 
     @staticmethod
-    cdef double z_q(complex_t q):
+    cdef double z_q(complex_t q) nogil:
         return creal(q)
 
     @staticmethod
-    cdef double z_R(complex_t q):
+    cdef double z_R(complex_t q) nogil:
         return cimag(q)
 
 cdef class Math:
     """A namespace of functions for non-complex mathematical routines."""
     @staticmethod
-    cdef double factorial(int n):
+    cdef double factorial(int n) nogil:
         cdef:
             int i, ret
         ret = 1
@@ -140,9 +148,9 @@ cdef class Math:
         return ret
 
     @staticmethod
-    cdef double msign(int n):
+    cdef double msign(int n) nogil:
         return -1.0 if n % 2 else 1.0
 
     @staticmethod
-    cdef int nmin(int n, int m):
+    cdef int nmin(int n, int m) nogil:
         return n if n < m else m

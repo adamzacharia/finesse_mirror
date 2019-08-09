@@ -17,7 +17,7 @@ import cython
 #            and rotate_knm_phase easily by declaring functions
 #            called in the loops as nogil. Likely not possible for
 #            run_bayer_helms itself as ComplexMath.inv_complex can throw
-#from cython.parallel import prange
+from cython.parallel import prange
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
@@ -36,7 +36,7 @@ cdef complex_t rev_gouy(
     int n1, int m1, int n2, int m2,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2
-):
+) nogil:
     cdef:
         double gouy_qx1 = Gaussian.gouy(qx1)
         double gouy_qy1 = Gaussian.gouy(qy1)
@@ -50,7 +50,7 @@ cdef complex_t rev_gouy(
 
     return ComplexMath.z_by_phr(k, phase)
 
-cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
+cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
@@ -104,7 +104,7 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2):
+cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2
@@ -156,13 +156,12 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
     return z
 
-cdef int k_mm(
-    complex_t* res,
+cdef complex_t k_mm(
     int m1, int m2,
     complex_t q1, complex_t q2,
     double gamma,
     double nr, double lambda0
-) except -1:
+) nogil:
     cdef:
         double Theta, K0
         double gg0, z2z0
@@ -191,7 +190,10 @@ cdef int k_mm(
             0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
         )
         K0 = 2.0 * creal(K)
-        ComplexMath.inv_complex(&k1, csqrt(COMPLEX_1 + conj(K)))
+        #ComplexMath.inv_complex(&k1, csqrt(COMPLEX_1 + conj(K)))
+        # NOTE not possible for COMPLEX_1 + conj(K) to be -1 * COMPLEX_1,
+        #      so we're fine to use unsafe version of inv_complex here
+        k1 = ComplexMath.inv_complex_unsafe(csqrt(COMPLEX_1 + conj(K)))
         FS = 0.5 * K / (1.0 + K0)
         F = 0.5 * conj(K)
 
@@ -226,37 +228,38 @@ cdef int k_mm(
     sg = S_g(X, XS, F, FS, m1, m2)
     su = S_u(X, XS, F, FS, m1, m2)
 
-    res[0] = out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
+    #res[0] = out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
 
-    return 0
+    return out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
 
-cdef int k_nmnm(
-    complex_t* res,
+cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr, double lambda0
-) except -1:
+) nogil:
     cdef:
         complex_t z1, z2
 
     if xgamma == 0 and ygamma == 0:
         if ComplexMath.ceq(qx1, qx2) and ComplexMath.ceq(qy1, qy2):
             if n1 == n2 and m1 == m2:
-                res[0] = COMPLEX_1
+                return COMPLEX_1
+                #res[0] = COMPLEX_1
             else:
-                res[0] = COMPLEX_0
+                return COMPLEX_0
+                #res[0] = COMPLEX_0
 
-    k_mm(&z1, n1, n2, qx1, qx2, xgamma, nr, lambda0)
-    k_mm(&z2, m1, m2, qy1, qy2, -ygamma, nr, lambda0)
+    z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
+    z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
 
-    res[0] = z1 * z2
+    #res[0] = z1 * z2
 
-    return 0
+    return z1 * z2
 
-cpdef int run_bayer_helms(
+cpdef void run_bayer_helms(
     complex_t[:, ::1] out,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
@@ -265,7 +268,7 @@ cpdef int run_bayer_helms(
     int[:, ::1] all_tem_HG,
     double lambda0,
     bint reverse_gouy
-) except -1:
+):
     """
     run_bayer_helms(out, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, lambda0)
 
@@ -310,14 +313,13 @@ cpdef int run_bayer_helms(
         Py_ssize_t i, j
         complex_t knm_single
 
-    for i in range(N):
+    for i in prange(N, nogil=True):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):
             n2 = all_tem_HG[j][0]
             m2 = all_tem_HG[j][1]
-            k_nmnm(
-                &knm_single,
+            knm_single = k_nmnm(
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2,
                 xgamma, ygamma,
@@ -331,8 +333,6 @@ cpdef int run_bayer_helms(
                     qx1, qy1, qx2, qy2
                 )
             out[i][j] = knm_single
-
-    return 0
 
 cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn,
                             complex_t[:, ::1] out=None):
@@ -368,8 +368,8 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
-    #for i in prange(N, nogil=True):
-    for i in range(N):
+    for i in prange(N, nogil=True):
+    #for i in range(N):
         for j in range(N):
             rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
 
@@ -438,7 +438,8 @@ cpdef void rev_all_gouy(
         complex_t gouy_rev_knm
         Py_ssize_t N = knm_mat.shape[0]
 
-    for i in range(N):
+    #for i in range(N):
+    for i in prange(N, nogil=True):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):

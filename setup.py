@@ -82,7 +82,9 @@ def ext_modules():
         sources=[root_dir+"/finesse/knm.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=['-O3'],
+        # TODO (sjr) detect if we are on Windows, if so use '/openmp' instead of '-fopenmp' here
+        extra_compile_args=['-O3', '-fopenmp'],
+        extra_link_args=['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
