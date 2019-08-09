@@ -63,11 +63,14 @@ class Model(object):
             indicating a plane wave model. If this value is specified, then the model
             will automatically be switched to a modal basis.
 
-        selected_modes : sequence, optional
+        selected_modes : sequence or str, optional
             Specific HOMs to select for modelling. Can be given as a sequence of
             strings (e.g: ``["00", "21"]`` to select the TEM00 and TEM21 modes), or
             a sequence of two-element tuples (e.g: ``[(0,0), (1, 3)]`` to select the
             TEM00 and TEM13 modes).
+
+            OR a string identifier for the type of modes to include. This can
+            be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
         """
 
         # graph storage
@@ -108,6 +111,7 @@ class Model(object):
         # will be reset in either maxtem setter or self.select_modes method anyway
         # if either of these arguments were specified
         self.__spatial_type = SpatialType.PLANE
+        self.__maxtem = None
         if maxtem is not None:
             self.maxtem = maxtem
         if selected_modes is not None:
@@ -261,7 +265,8 @@ class Model(object):
 
         :getter: Returns the maximum modal order of the model.
         :setter: Sets the maximum modal order of the model by
-                 appending the necessary HOMs to :attr:`Model.homs`.
+                 filling :attr:`Model.homs` with all the mode indices
+                 up to the specified order.
         """
         return self.__maxtem
 
@@ -295,16 +300,102 @@ class Model(object):
 
             self.__maxtem = value
 
-    def select_modes(self, modes):
-        self.__maxtem = None
+    def select_modes(self, select, maxtem=None):
+        """Select the HOMs to include in the model.
+
+        Either an iterable of mode indices (`modes` arg) or a string (`stype` arg)
+        indicating which modes to include, can be specified.
+
+        Parameters
+        ----------
+        select : sequence or str
+            An iterable of mode indices formatted as `[(n1, m1), (n2, m2), ...]`. This
+            can also be given as a list of strings, e.g. `["00", "11", ...]`.
+
+            OR a string identifier for the type of modes to include. This can
+            be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
+
+        maxtem : int
+            Optional maximum mode order, applicable only for when `select` is a string.
+            If this is not given when `select` is a string, then the maximum mode order
+            will be `self.maxtem`.
+        """
+        if select is None:
+            raise ValueError("Argument: select must not be None.")
 
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs and switching model: {self} to modal.")
 
-        self.__homs = np.zeros(len(modes), dtype=(np.intc, 2))
-        for i, mode in enumerate(modes):
-            self.__homs[i] = (int(mode[0]), int(mode[1]))
+        if isinstance(select, str):
+            switch = {
+                "even" : self.select_even_modes, "odd" : self.select_odd_modes,
+                "tangential" : self.select_tangential_modes,
+                "sagittal" : self.select_sagittal_modes,
+                "x" : self.select_tangential_modes, "y" : self.select_sagittal_modes
+            }
+            if select.casefold() not in switch:
+                raise ValueError("Unrecognised select string given - see the Model.select_modes "
+                                 "documentation for all of the available options.")
+
+            switch[select.casefold()](maxtem)
+        else:
+            if maxtem is not None:
+                LOGGER.warn("Ignoring maxtem argument given to select_modes.")
+
+            self.__homs = np.zeros(len(select), dtype=(np.intc, 2))
+            for i, mode in enumerate(select):
+                self.__homs[i] = (int(mode[0]), int(mode[1]))
+
+            self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+
+    def __select_modes_check(self, maxtem=None):
+        if maxtem is None:
+            if self.maxtem is None:
+                raise ValueError("No maxtem has been specified yet for this model.")
+            maxtem = self.maxtem
+
+        if not isinstance(maxtem, numbers.Integral) or maxtem < 0:
+            raise ValueError("maxtem must be a positive integer")
+
+        if self.__spatial_type == SpatialType.PLANE:
+            self.__spatial_type = SpatialType.MODAL
+            LOGGER.info(f"Turning on HOMs and switching model: {self} to modal.")
+
+        return maxtem
+
+    def select_tangential_modes(self, maxtem=None):
+        self.__maxtem = self.__select_modes_check(maxtem)
+
+        N = 1 + self.maxtem
+        self.__homs = np.zeros(N, dtype=(np.intc, 2))
+
+        for n in range(N):
+            self.__homs[n] = (n, 0)
+
+    def select_sagittal_modes(self, maxtem=None):
+        self.__maxtem = self.__select_modes_check(maxtem)
+
+        N = 1 + self.maxtem
+        self.__homs = np.zeros(N, dtype=(np.intc, 2))
+
+        for n in range(N):
+            self.__homs[n] = (0, n)
+
+    def select_even_modes(self, maxtem=None):
+        self.maxtem = self.__select_modes_check(maxtem)
+
+        self.__homs = np.array([(n, m) for n, m in self.__homs
+                                if not n % 2 and not m % 2])
+        self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+
+    def select_odd_modes(self, maxtem=None):
+        self.maxtem = self.__select_modes_check(maxtem)
+
+        self.__homs = np.array([(n, m) for n, m in self.__homs
+                                if (n % 2 or not n) and (m % 2 or not m)])
+        self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+
 
     @property
     def Nhoms(self):
