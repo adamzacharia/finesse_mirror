@@ -59,17 +59,23 @@ def generate_frequency_list(model):
 
     # Take all the frequency values which definitely won't be changing
     not_changing = Fsym[np.bitwise_not(fn_is_changing(Fsym))]
-    # ... and select all those which are unique
-    values, idx, rev, counts = np.unique(fn_eval(not_changing), True, True, True)
-    not_changing = not_changing[idx]
+    if len(not_changing) == 0:
+        not_changing = []
+    else:
+        # ... and select all those which are unique
+        values, idx, rev, counts = np.unique(fn_eval(not_changing), True, True, True)
+        not_changing = not_changing[idx]
 
     # First select only the changing frequency bins
     changing = Fsym[fn_is_changing(Fsym)]
-    # We need to use a different unique finding function that doesn't rely on
-    # using > or < than comparisons like np.unique. I'm not sure how to implement
-    # > and < for Symbols sensibly
-    idx = unique_indices(fn_eval2(changing))
-    changing = changing[idx]
+    if len(changing) == 0:
+        changing = []
+    else:
+        # We need to use a different unique finding function that doesn't rely on
+        # using > or < than comparisons like np.unique. I'm not sure how to implement
+        # > and < for Symbols sensibly
+        idx = unique_indices(fn_eval2(changing))
+        changing = changing[idx]
 
     # Finally sort the indicies so that upper and lower sidebands are grouped together. This
     # help with numerical errors when iterating outputs later so that similarly sized elements are grouped
@@ -78,31 +84,31 @@ def generate_frequency_list(model):
     srt_idx = np.argsort(abs(fn_eval(final)))
     return final[srt_idx]
     
-
-@model_parameter('f', 0, Rebuild.PlaneWave & Rebuild.Frequencies)
-class SourceFrequency(ModelElement):
-    """
-    An object representation of a frequency source in a model, with a given name and value.
-    The frequency value of the source can be tuned or altered during a simulation run.
-    """
-    def __init__(self, name, f):
-        """Constructs a new :class:`SourceFrequency` object with the
-        specified values.
-
-        Parameters
-        ----------
-        name : str
-            Name of the frequency.
-
-        f : float
-            Value of the frequency in Hz.
-        """
-        super().__init__(name)
-        
-        self.f = f
-
-    def __repr__(self): return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
-    def __str__(self):  return f"SourceFrequency {self.name} @ {self.f}Hz"
+#
+# @model_parameter('f', 0, Rebuild.PlaneWave & Rebuild.Frequencies)
+# class SourceFrequency(ModelElement):
+#     """
+#     An object representation of a frequency source in a model, with a given name and value.
+#     The frequency value of the source can be tuned or altered during a simulation run.
+#     """
+#     def __init__(self, name, f):
+#         """Constructs a new :class:`SourceFrequency` object with the
+#         specified values.
+#
+#         Parameters
+#         ----------
+#         name : str
+#             Name of the frequency.
+#
+#         f : float
+#             Value of the frequency in Hz.
+#         """
+#         super().__init__(name)
+#
+#         self.f = f
+#
+#     def __repr__(self): return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+#     def __str__(self):  return f"SourceFrequency {self.name} @ {self.f}Hz"
 
 
 class Frequency(object):
@@ -111,7 +117,7 @@ class Frequency(object):
     The value of the frequency is calculated from the name of the
     frequency and any :class:`.SourceFrequency` objects present.
     """
-    def __init__(self, name, index=None, audio=False, audio_carrier=None, audio_order=0):
+    def __init__(self, name, sim, symbol, index=None, audio=False, audio_carrier=None, audio_order=0):
         """Constructs a new :class:`Frequency` object with the specified
         values.
 
@@ -124,8 +130,10 @@ class Frequency(object):
             The order of the frequency, defaults to zero.
         """
         self.__name = name
+        self.__symbol = symbol
         self.__index = index
         self.__is_audio = audio
+        self.__sim = sim
         
         if audio:
             if audio_carrier is None:
@@ -141,11 +149,20 @@ class Frequency(object):
             self.__carrier = None
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+        return f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at { hex(id(self)) }>"
 
     def __str__(self):
-        return f"<{self.name} @ {self.f}Hz (Frequency)>"
+        return f"<{self.name} is {self.f}Hz (Frequency)>"
 
+    @property
+    def simulation(self): return self.__sim
+    
+    @property
+    def symbol(self): return self.__symbol
+
+    @property
+    def f(self): return self.__symbol.eval()
+        
     @property
     def is_audio(self):
         """Is this an audio sideband frequency?"""

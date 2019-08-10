@@ -23,7 +23,6 @@ from finesse.detectors import Detector
 from finesse.element import ModelElement
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.frequency import SourceFrequency, Frequency
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TracerOut, TraceType, TraceDataEntry

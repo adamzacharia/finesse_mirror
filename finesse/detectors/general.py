@@ -45,20 +45,15 @@ class Detector(ABC, ModelElement):
     def unit(self): return self.__unit
 
     @abstractmethod
-    def get_output(self, model):
+    def get_output(self, DC, AC):
         """
         Calculates the output of the detector. Detectors should override this
         method with the relevant functions.
 
-        Parameters
-        ----------
-        carrier : :class:`.Model`
-            The model to gets simulation outputs from
-
         Returns
         -------
-        np.complex128
-            The detector output.
+        self.dtype
+            The detectors output.
         """
 
 

@@ -3,10 +3,9 @@ Optical components performing modulation of beams.
 """
 
 import numpy as np
-from .general import InteractionType, Connector, FrequencyGenerator
-from .node import NodeType, NodeDirection
-from ..frequency import SourceFrequency, Frequency
 
+from finesse.components.general import InteractionType, Connector, FrequencyGenerator
+from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
 
 @model_parameter('f',     None, Rebuild.Frequencies & Rebuild.PlaneWave)
@@ -17,7 +16,7 @@ class Modulator(Connector, FrequencyGenerator):
     A class representing a modulator optical component with associated
     properties such as modulation frequency, index and order.
     """
-    def __init__(self, name, f, midx, order=1, mod_type="am", phase=0):
+    def __init__(self, name, f, midx, order=1, mod_type="pm", phase=0):
         """Constructs a new `Modulator` with the specified properties.
 
         Parameters
@@ -65,6 +64,8 @@ class Modulator(Connector, FrequencyGenerator):
         self.p2._add_node('i', NodeDirection.INPUT)
         self.p2._add_node('o', NodeDirection.OUTPUT)
 
+        self.__coupling_orders = {}
+        
         # optic to optic couplings
         self._register_node_coupling(self.p1.i, self.p2.o,
                                      interaction_type=InteractionType.TRANSMISSION)
@@ -77,18 +78,15 @@ class Modulator(Connector, FrequencyGenerator):
         fm = np.dot(self.f.ref, orders)
         return fm
         
-    def _couples_frequency(self, connection, f_in, f_out):
+    def _couples_frequency(self, sim, connection, f_in, f_out):
         if f_in == f_out:
             return True
-        if f_in.carrier is not None:
-            # This is a signal simulation, so don't do any modulation of
-            # sidebands
+        elif (f_in, f_out) in self.__coupling_orders[sim]:
+            return True
+        elif (f_out, f_in) in self.__coupling_orders[sim]:
+            return True
+        else:
             return False
-        if (f_in, f_out) in self.__coupling_orders:
-            return True
-        if (f_out, f_in) in self.__coupling_orders:
-            return True
-        return False
 
     # def _on_add(self, model):
     #     for order in range(1, self.order + 1):
@@ -142,24 +140,28 @@ class Modulator(Connector, FrequencyGenerator):
         self.__phase = np.radians(value)
 
     def _on_build(self, sim):
+        self.__coupling_orders[sim] = {}
+        
         self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
-        self.__coupling_orders = {}
+        
         for f1 in sim.frequencies:
-            self.__coupling_orders[f1, f1] = 0
-            for f2 in self._frequencies():
+            self.__coupling_orders[sim][f1, f1] = 0
+            for f2 in sim.frequencies:
                 df = f2.f - f1.f
-                order = df / self.f.f
+                order = df / float(self.f)
 
                 if not order.is_integer(): continue
 
                 order = round(order)
                 if abs(order) <= self.order:
-                    self.__coupling_orders[f1, f2] = order
-                    self.__coupling_orders[f2, f1] = -order
-
+                    self.__coupling_orders[sim][f1, f2] = order
+                    self.__coupling_orders[sim][f2, f1] = -order
+                    
     def _update_source_frequency(self, sim, freq):
+        cporder = self.__coupling_orders[sim]
+        
         for f2 in self._frequencies():
-            if (freq, f2) not in self.__coupling_orders:
+            if (freq, f2) not in cporder:
                 continue
 
             df = f2.f - freq.f
@@ -170,8 +172,8 @@ class Modulator(Connector, FrequencyGenerator):
             order = round(order)
 
             if abs(order) <= self.order:
-                self.__coupling_orders[freq, f2] = order
-                self.__coupling_orders[f2, freq] = -order
+                cporder[freq, f2] = order
+                cporder[f2, freq] = -orders
 
     def _fill_matrix(self, sim, carrier=None):
         from scipy.special import jn
@@ -179,18 +181,20 @@ class Modulator(Connector, FrequencyGenerator):
         p1p2 = "p1.i->p2.o"
         p2p1 = "p2.i->p1.o"
         orders = np.zeros(2 * self.order + 1)
+        cporders  = self.__coupling_orders[sim]
 
         for i in range(-self.order, self.order + 1):
             orders[i] = i
 
         if self.mod_type == "am":
-            factors = (self.midx / 4) * np.exp(1j * self.__phase * orders)
+            factors = (self.midx.value / 4) * np.exp(1j * self.phase.value * orders)
             factors[0] = 1 - self.midx / 2
         elif self.mod_type == "pm":
-            factors = np.array(jn(orders, self.midx), dtype=np.complex128)
-            factors *= np.exp(-1j * (self.__phase - np.pi / 2) * orders)
+            factors = np.array(jn(orders, self.midx.value), dtype=np.complex128)
+            factors *= np.exp(-1j * (self.phase.value - np.pi / 2) * orders)
 
         factors = np.multiply.outer(factors, self.__I)
-        for (f1, f2), order in self.__coupling_orders.items():
+        
+        for (f1, f2), order in cporders.items():
             sim[(self, p1p2, f1, f2)][:] = factors[order][:]
             sim[(self, p2p1, f1, f2)][:] = factors[order][:]

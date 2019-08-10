@@ -81,10 +81,8 @@ class FrequencyGenerator(object):
     def __init__(self):
         """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
-        self.__frequencies = []
-        self.__requested_frequencies = []
 
-    def _couples_frequency(self, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
@@ -115,34 +113,6 @@ class FrequencyGenerator(object):
     def _source_frequencies(self):
         return []
 
-    def _register_frequency(self, freq):
-        """ Register a frequency with the model when added.
-
-        This registers the elements intent to either be a source
-        of a frequency or do some kind of modulation.
-
-        Parameters
-        ----------
-        freq : :class:`.Frequency`
-            Frequency object to register
-
-        Returns
-        -------
-        None
-        """
-        self.__requested_frequencies.append(freq)
-
-    def _registered_frequencies(self):
-        """ Returns the frequencies this element has registered.
-
-        Returns
-        -------
-        dict
-            keys are the names of the frequencies, the values a tuple
-            of (value, isModulation)
-        """
-        return copy(self.__requested_frequencies)
-
     def _on_response(self, freqWeakRef):
         """
         Callback function that model calls to say whether requested
@@ -164,53 +134,6 @@ class FrequencyGenerator(object):
         self.__frequencies.append(freqWeakRef)
         #else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
-
-    def _update_source_frequency(self, sim, freq):
-        """
-        Callback function that the simulation calls to say that a
-        :class:`.SourceFrequency` object that this componenent depends on has
-        changed in frequency.
-
-        Parameters
-        ----------
-        sim: :class:`.Simulation`
-            The simulation object responsible for the change.
-        freq: :class:`.SourceFrequency`
-            The frequency that has changed.
-        """
-        pass
-
-
-    def _frequencies(self):
-        """Return a list of all frequencies granted to the element.
-
-        Returns
-        -------
-        list(Frequency)
-        """
-        return [x() for x in self.__frequencies]
-
-    def getf(self, name):
-        """Get the Frequency object that has been requested.
-
-        Once the model has been built and the frequency list has
-        been constructed the Frequency objects will be sent to
-        each element. The Frequency object reference can be
-        fetched by name using this.
-
-        Returns
-        -------
-        Frequency
-
-        Raises
-        ------
-        NotFound
-            If name does not match any requested frequencies here
-        """
-        for f in self.__frequencies:
-            if f().name == name:
-                return f()
-
 
 
 class Connector(ModelElement):

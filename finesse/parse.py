@@ -12,7 +12,6 @@ from sly import Lexer, Parser
 import finesse.components as components
 import finesse.detectors as detectors
 from finesse.model import Model
-from finesse.frequency import SourceFrequency
 
 LOGGER = logging.getLogger(__name__)
 
