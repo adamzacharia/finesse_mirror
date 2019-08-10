@@ -307,14 +307,21 @@ class Parameter(object):
             LOGGER.warn(f"{repr(self)}: Setting `is_tunable` to False as new "
                                  "value is symbolic, is_tunable was previously True.")
             self.__is_tunable = False
-            
-        self.__value = value
+
+        fn = ModelElement._validators[type(self.owner)][self.name]
+        if fn is None:
+            self.__value = value
+        else:
+            self.__value = fn(self.owner, value)
 
     @property
     def name(self): return self.__name
 
     @property
     def component(self): return self.__component()
+
+    @property
+    def owner(self): return self.__component()
 
     @property
     def locked(self):
@@ -409,18 +416,18 @@ class parameter(object):
 
 def model_parameter(name, default_value, rebuild_flag, validate=None):
     if validate is None:
-        setter = lambda x,v: getattr(x, f'__param_{name}')._set(v)
+        vld    = None
     else:
         vld    = lambda x,v: getattr(x, validate)(v)
-        setter = lambda x,v: getattr(x, f'__param_{name}')._set(vld(x,v))
 
     def func(cls):
         p = parameter(lambda x: getattr(x, f'__param_{name}'),
-                      lambda x, v: setter(x,v),
+                      lambda x, v: getattr(x, f'__param_{name}')._set(v),
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
         cls._param_dict[cls].append((name, default_value, rebuild_flag))
-
+        cls._validators[cls][name] = vld
+        
         setattr(cls, name, p)
         return cls
 
@@ -439,6 +446,7 @@ class ModelElement(object):
     # model parameters, this does not store actual references to 
     #
     _param_dict = defaultdict(list)
+    _validators = defaultdict(dict)
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
