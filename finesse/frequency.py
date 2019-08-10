@@ -1,7 +1,83 @@
 import numbers
 import weakref
+import numpy as np
 
 from finesse.element import ModelElement, model_parameter, Rebuild
+
+def generate_frequency_list(model):
+    """
+    For a given model a symbolic list of frequencies is generated. 
+    The result can be used to generate a set of frequencies bins to
+    be modelled in a simulation.
+    
+    This method relies on using :class:`finesse.element.Symbol`. Using
+    symbolic statements this method attempts to isolate uniqe frequency
+    bins whilst leaving those changing during a simulation present.
+    
+    Returns
+    -------
+    List of :class:`finesse.element.Symbol` 
+    """
+    
+    def unique_indices(arr):
+        """
+        Simple unique element finder which doesn't require any
+        greater or less than operations. This isn't tuned for
+        efficiency at all.
+        """
+        lst  = list(arr)
+        lst2 = list(arr)
+        for i in range(len(lst)):
+            if lst.count(lst2[i]) > 1:
+                lst[i] = None
+           
+        return [_ for _,__ in enumerate(lst) if __ is not None]
+
+    fn_eval  = np.vectorize(lambda x: x.eval())
+    fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
+    fn_subs = np.vectorize(lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs))
+    fn_is_changing = np.vectorize(lambda x: x.is_changing)
+
+    source_frequencies = []
+    source_components  = []
+    modulation_frequencies = []
+
+    for comp in model._frequency_generators:
+        s = comp._source_frequencies()
+        source_frequencies.extend(s)
+        source_components.extend((comp,)*len(s))
+
+        m = comp._modulation_frequencies()
+        modulation_frequencies.extend(m)
+
+    # Now to prune the frequency list
+    Nm = len(modulation_frequencies)
+    Ns = len(source_frequencies)
+    # First we make a list with all possible combinations of frequencies
+    Fsym = (np.vstack((np.atleast_2d(modulation_frequencies),)*Ns) + np.hstack((np.atleast_2d(source_frequencies).T, )*Nm)).flatten()
+    Fsym = np.hstack((source_frequencies, Fsym))
+
+    # Take all the frequency values which definitely won't be changing
+    not_changing = Fsym[np.bitwise_not(fn_is_changing(Fsym))]
+    # ... and select all those which are unique
+    values, idx, rev, counts = np.unique(fn_eval(not_changing), True, True, True)
+    not_changing = not_changing[idx]
+
+    # First select only the changing frequency bins
+    changing = Fsym[fn_is_changing(Fsym)]
+    # We need to use a different unique finding function that doesn't rely on
+    # using > or < than comparisons like np.unique. I'm not sure how to implement
+    # > and < for Symbols sensibly
+    idx = unique_indices(fn_eval2(changing))
+    changing = changing[idx]
+
+    # Finally sort the indicies so that upper and lower sidebands are grouped together. This
+    # help with numerical errors when iterating outputs later so that similarly sized elements are grouped
+    # this isn't always true though, just generally in regards to upper and lower sidebands.
+    final = np.hstack((changing, not_changing))
+    srt_idx = np.argsort(abs(fn_eval(final)))
+    return final[srt_idx]
+    
 
 @model_parameter('f', 0, Rebuild.PlaneWave & Rebuild.Frequencies)
 class SourceFrequency(ModelElement):

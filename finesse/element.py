@@ -31,6 +31,10 @@ op_repr = {
         operator.floordiv :  '{}//{}',
         operator.mod :  '({}%{})',
         operator.matmul :  '({}@{})',
+        operator.neg : '-{}',
+        operator.pos : '-{}',
+        operator.abs : '|{}|',
+        np.conj : 'conj{}',
     }
     
 def display(a):
@@ -60,7 +64,7 @@ def display(a):
     elif hasattr(a, 'name'): # Anything with a name attribute just display that
         return a.name
     else:
-        return a
+        return str(a)
         
 class Symbol(object):  
     __add__  = MAKE_LOP(operator.add)
@@ -76,12 +80,19 @@ class Symbol(object):
     __rfloordiv__ = MAKE_ROP(operator.floordiv) 
     __matmul__  = MAKE_LOP(operator.matmul)
 
-    def __abs__(self): return Operation(abs, self)
-    def __neg__(self): return Operation(lambda x:-x, self)
-    def __pos__(self): return Operation(lambda x: x, self)
+    def conjugate(self): return Operation(np.conj, self)
+    def conj(self): return Operation(np.conj, self)
+    def exp(self):  return Operation(np.exp, self)
+    def sin(self):  return Operation(np.sin, self)
+    def cos(self):  return Operation(np.cos, self)
+    def tan(self):  return Operation(np.tan, self)
+    
+    def __abs__(self): return Operation(operator.abs, self)
+    def __neg__(self): return Operation(operator.neg, self)
+    def __pos__(self): return Operation(operator.pos, self)
     
     def __float__(self): return float(self.eval())
-    def __complex__(self): return complex(sself.eval())
+    def __complex__(self): return complex(self.eval())
     
     @property
     def value(self):
@@ -108,10 +119,13 @@ class Symbol(object):
         
         return res
         
-    def parameters(self, memo=set()):
+    def parameters(self, memo=None):
         """
         Returns all the parameters that are present in this symbolic statement
         """
+        if memo is None:
+            memo = set()
+            
         if hasattr(self, 'op'):         
             for _ in self.args: _.parameters(memo) 
         elif hasattr(self, 'parameter'):
@@ -130,16 +144,59 @@ class Constant(Symbol):
     def __str__(self):
         return str(self.__value)
 
+    def __eq__(self, obj):
+        if isinstance(obj, Constant):
+            return obj.value == self.value
+        else:
+            return False
+
     def eval(self, **kwargs):
         return self.__value
 
 class Operation(Symbol):
+    """
+    This is a symbol to represent a mathematical operation. This could be
+    a simple addition, or a more complicated multi-argument function.
+    
+    It supports creating new mathematical operations:
+    
+    import math
+    import cmath
+
+    cos   = lambda x: finesse.element.Operation(math.cos, x)
+    sin   = lambda x: finesse.element.Operation(math.sin, x)
+    atan2 = lambda y, x: finesse.element.Operation(math.atan2, y, x)
+    
+    Complex math can also be used:
+    
+    import numpy as np
+    angle = lambda x: finesse.element.Operation(np.angle, x)
+    print(f"{angle(1+1j)} = {angle(1+1j).eval()}")
+    
+    The equality operator is overridden to provide a very basic
+    symbolic equality test. It only tests whether two symbolic
+    statements are *exactly* the same, e.g.:
+    
+        >>> y+x == y+x # True
+        >>> y+x == x+y # False
+    
+    This could be fixed by making operators more 
+    """
     def __init__(self, operation, *args):
         self.args = tuple(asSymbol(_) for _ in args)
         self.op   = operation
 
     def eval(self, **kwargs):
         return self.op(*(_.eval(**kwargs) for _ in self.args))
+    
+    def __eq__(self, obj):
+        if isinstance(obj, Operation):
+            if self.op == obj.op:
+                return all([a==b for a,b in zip(self.args, obj.args)])
+            else:
+                return False
+        else:
+            return False
         
 class ParameterRef(Symbol):
     """

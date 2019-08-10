@@ -167,6 +167,7 @@ class Simulation(object):
         self.__Mq          = None
         self._to_update    = []
         self.__audio_freq  = bool(is_audio)
+        
         # register that this simulation is dependant on this model
         model._register_simulation(self)
 
@@ -206,18 +207,7 @@ class Simulation(object):
 
         :getter: Returns a list of the simulation's frequencies (read-only).
         """
-        return self.__frequencies
-
-    @property
-    def source_frequencies(self):
-        """The :class:`.SourceFrequency` objects that each component
-        depends on.
-
-        :getter: Returns a :class:`dict`, with
-                 :class:`.SourceFrequency` as the key, and
-                 :class:`set` of components as the value.
-        """
-        return self.__source_frequencies
+        return self.__frequenciess
 
     @property
     def name(self):
@@ -320,25 +310,7 @@ class Simulation(object):
         assert(freq < Nf) # Requested frequency not available for this node
         assert(hom < Nh)  # Requested hom not available for this node
         return self.__node_info[node].rhs_index + freq * Nh + hom
-
-    def _generate_frequencies(self):
-        """Iterate through all components, adding frequencies to the simulation as
-        necessary and informing the components.
-        """
-        model = self._model
-        
-        source_frequencies = []
-        modulation_frequencies = []
-        
-        for comp in self._frequency_generators:
-            s = comp._source_frequencies()
-            source_frequencies.extend(s)
-            
-            m = comp._modulation_frequencies()
-            modulation_frequencies.extend(m)
                 
-        
-        
         
         # source_comp = []
         #
