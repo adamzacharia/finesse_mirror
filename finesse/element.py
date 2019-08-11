@@ -35,6 +35,7 @@ op_repr = {
         operator.pos : '-{}',
         operator.abs : '|{}|',
         np.conj : 'conj{}',
+        np.sqrt : '√({})'
     }
     
 def display(a):
@@ -86,6 +87,7 @@ class Symbol(object):
     def sin(self):  return Operation(np.sin, self)
     def cos(self):  return Operation(np.cos, self)
     def tan(self):  return Operation(np.tan, self)
+    def sqrt(self): return Operation(np.sqrt, self)
     
     def __abs__(self): return Operation(operator.abs, self)
     def __neg__(self): return Operation(operator.neg, self)
@@ -292,7 +294,7 @@ class Parameter(object):
         of a model.
         """
         if hasattr(self.value, 'eval'):
-            return self.value.eval(keep_changing_symbols)
+            return self.value.eval(keep_changing_symbols=keep_changing_symbols)
         else:
             return self.value    
     
