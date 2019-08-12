@@ -12,7 +12,8 @@ import numpy as np
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
-
+from copy import deepcopy
+        
 import operator
 import finesse.element
 import logging
@@ -105,7 +106,7 @@ class Symbol(object):
         
     def __repr__(self):
         return display(self)
-        
+      
     @property   
     def is_changing(self):
         """
@@ -211,17 +212,22 @@ class ParameterRef(Symbol):
     
     @property
     def parameter(self):
+        if self.__param is None:
+            self.__param = weakref.ref(getattr(self.__new_comp(), self.__param_name))
+        
         return self.__param()
     
     @property
     def name(self):
-        p = self.__param()
-        return f"{p.component.name}.{p.name}"
+        if self.__param is None:
+            return f"{self.__new_comp.name}.{self.__param_name}"
+        else:
+            p = self.__param()
+            return f"{p.component.name}.{p.name}"
     
     @property
     def owner(self):
-        p = self.__param()
-        return p.component
+        return self.parameter.component
     
     def __eq__(self, obj):
         if isinstance(obj, ParameterRef):
@@ -231,9 +237,25 @@ class ParameterRef(Symbol):
     
     def __hash__(self):
         return hash(self.parameter)
+      
+    def __deepcopy__(self, memo):
+        cls = self.__class__
+        result = cls.__new__(cls)
+        memo[id(self)] = result
+        result.__dict__.update(deepcopy(self.__dict__, memo))
+            
+        if id(self.parameter.owner) in memo:
+            comp = memo[id(self.parameter.owner)]
+            result.__new_comp = weakref.ref(comp)
+            result.__param_name = self.parameter.name
+            result.__param = None
+        else:
+            raise Exception(f"Symbol {self.name} could not find a new deepcopied parameter for {self.parameter.name}")
+        
+        return result
         
     def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
-        p = self.__param()
+        p = self.parameter
         
         if keep_changing_symbols and p.is_changing:
             return self
@@ -262,6 +284,14 @@ class Parameter(object):
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        new.__component = weakref.ref(memo[id(self.component)])
+        return new
 
     @property
     def ref(self): return ParameterRef(self)
@@ -478,6 +508,14 @@ class ModelElement(object):
         self._add_to_model_namespace = True
         self._namespace = "."
 
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        new.__model = weakref.ref(memo[id(self.__model())])
+        return new
+        
     @property
     def parameters(self):
         return self.__params.copy()

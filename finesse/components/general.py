@@ -4,7 +4,7 @@ should inherit from.
 """
 
 from abc import ABC
-from copy import copy
+from copy import copy, deepcopy
 from collections import OrderedDict
 import enum
 import weakref
@@ -158,7 +158,6 @@ class Connector(ModelElement):
         """
         super().__init__(name)
 
-        #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -166,7 +165,7 @@ class Connector(ModelElement):
 
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = True
-
+        
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
@@ -375,10 +374,10 @@ class Connector(ModelElement):
             if to_node.port.name not in self.__ports:
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
-        self.__connections[name] = (from_node, to_node)
+        self.__connections[name] = (weakref.ref(from_node), weakref.ref(to_node))
 
         if interaction_type is not None:
-            self.__interaction_types[(from_node, to_node)] = interaction_type
+            self.__interaction_types[(from_node.full_name, to_node.full_name)] = interaction_type
 
 
     def _ABCD_prechecks(self, from_node, to_node):

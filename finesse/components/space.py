@@ -81,7 +81,7 @@ class Space(Connector):
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
-
+        
     def connect(self, portA, portB):
         """
         Sets the ports of this `Space`.

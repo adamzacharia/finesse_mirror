@@ -18,6 +18,7 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.model import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
+from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -315,54 +316,6 @@ class Simulation(object):
         assert(freq < Nf) # Requested frequency not available for this node
         assert(hom < Nh)  # Requested hom not available for this node
         return self.__node_info[node].rhs_index + freq * Nh + hom
-                
-        
-        # source_comp = []
-        #
-        # N = 0
-        # for comp in self._frequency_generators:
-        #     freqs = comp._registered_frequencies()
-        #
-        #     for freq in freqs:
-        #         for source in freq.sources:
-        #             if source in self.__source_frequencies:
-        #                 self.__source_frequencies[source].add(comp)
-        #             else:
-        #                 self.__source_frequencies[source] = {comp}
-        #         if freq.order == 0:
-        #             freq.index = N
-        #             N += 1
-        #             source_comp.append((comp, freq))
-        #             self.__frequencies.append(freq)
-        #
-        # for comp, freq in source_comp:
-        #     comp._on_response(weakref.ref(freq))
-        #
-        # for comp in self.__frequency_generators:
-        #     freqs = comp._registered_frequencies()
-        #     for freq in freqs:
-        #         if freq.order == 0:
-        #             continue
-        #         # This is a modulation
-        #         for carrier in copy(self.__frequencies):
-        #             if carrier.order != 0:
-        #                 continue
-        #             f = carrier + freq
-        #             f.order = freq.order
-        #             f.index = N
-        #             if f not in self.__frequencies:
-        #                 self.__frequencies.append(f)
-        #                 N += 1
-        #             idx = self.__frequencies.index(f)
-        #             comp._on_response(weakref.ref(self.__frequencies[idx]))
-        #
-        # # create mapping from frequency value ot object
-        # self.__freq_map = defaultdict(list)
-        # for _ in self.frequencies:
-        #     self.__freq_map[_.f].append(_)
-        #
-        # # inform any object that cares the frequency vector has updated
-        # for _ in self.__frequency_change_callbacks: _()
 
     def __getitem__(self, key):
         """

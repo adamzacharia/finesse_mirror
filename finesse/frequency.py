@@ -154,6 +154,15 @@ class Frequency(object):
     def __str__(self):
         return f"<{self.name} is {self.f}Hz (Frequency)>"
 
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        if self.__carrier is not None:
+            new.__carrier = weakref.ref(memo[id(self.__carrier())])
+        return new
+        
     @property
     def simulation(self): return self.__sim
     
