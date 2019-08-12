@@ -105,15 +105,13 @@ def ext_modules():
         knm_ext,
         util_math_ext
     ]
-    for e in exts:
-        # TODO (sjr) these aren't getting applied somehow,
-        # using #cython: cdivision=True at top of .pyx files for now
-        e.cython_directives["embedsignature"] = True
-        #    # All division operations should be C based - no division-by-zero checking
-        #    # -> see: https://github.com/cython/cython/wiki/enhancements-division for more details
-        e.cython_directives["cdivision"] = True
-    # produce html files showing level of python interaction in each cython file
-    return cythonize(exts, annotate=True, language_level=3)
+
+    # annotate flag produces html files showing level of python interaction in each cython file
+    return cythonize(exts, annotate=True, language_level=3,
+                     compiler_directives={
+                         "embedsignature" : True,
+                         "cdivision" : True
+                     })
 
 
 REQUIREMENTS = [

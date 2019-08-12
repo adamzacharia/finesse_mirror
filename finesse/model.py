@@ -1600,6 +1600,9 @@ class Model(object):
         out : :class:`.TraceSolution`
             An object representing the results of the tracing routine.
         """
+        if symbolic:
+            raise NotImplementedError()
+
         if not self._retrace_required:
             self._trace_changed = False
             LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")

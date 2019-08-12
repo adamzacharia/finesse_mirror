@@ -1,4 +1,3 @@
-#cython: cdivision=True
 #cython: boundscheck=False
 #cython: wraparound=False
 #cython: initializedcheck=False

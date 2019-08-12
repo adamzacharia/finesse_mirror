@@ -51,9 +51,13 @@ documentation.
 
         - put it in the correct `cdef` class / namespace (or create a new one if necessary),
         - use the ``@staticmethod`` decorator and define it as a `cdef` function,
-        - and only use code which will be translated directly into C with ideally no CPython
+        - only use code which will be translated directly into C with ideally no CPython
           API interaction (you can check this by looking at the generated `cmath.html` file in
-          ``finesse/cmath/`` which is produced when building the Cython extensions).
+          ``finesse/cmath/`` which is produced when building the Cython extensions),
+        - and if the function needs to be called in a multi-threaded environment (i.e. within
+          scope of a Cython ``prange``) then declare it as `nogil`. Note that such a function
+          can *only* operate on C data types and cannot interact with Python objects in any way.
+
 
 You can import these custom functions you need into another Cython extension via their namespaces, e.g::
 

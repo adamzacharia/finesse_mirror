@@ -83,25 +83,142 @@ ndim=n]`` the style syntax we saw above.  For more information, and a full featu
 
 The most important aspects of memoryviews are summarised here:
 
-- Declare as ``cdef Ty[:] view_1D = exporting_object`` for a one-dimensional memoryview on some
-  array of the same type `Ty`.
-- For a higher-dimensional view use, e.g, ``cdef Ty[:, :] view_2D = exporting_object``.
+- Declare as::
+
+    cdef Ty[:] view_1D = exporting_object
+
+  for a one-dimensional memoryview on some array of the same type `Ty`.
+
+- For a higher-dimensional view use, e.g::
+
+    cdef Ty[:, :] view_2D = exporting_object
+
 - Pass a view as an argument with::
 
-    def do_array_operation(double[:, :] matrix_view):
+    def do_array_operation(double[:] array_view):
         ...
 
 - All the arrays that we work with will have a contiguous C layout (the default memory structure
-  of NumPy arrays). This means we should declare memoryviews with the ``cdef Ty[::1] contig_view =
-  exporting_contig_object`` syntax - where this creates a 1D contiguous view on the memory buffer
-  assigned to.
+  of NumPy arrays). This means we should declare memoryviews with the::
+
+    cdef Ty[::1] contig_view = exporting_contig_object
+
+  syntax - where this creates a 1D contiguous view on the memory buffer assigned to.
+
 - This, of course, works for higher dimensional arrays too (here the elements in the second-dimension
   are one element, `sizeof(double)`, apart in memory - which is true for multi-dimensional C arrays)::
 
     def operation_on_matrix(double[:, ::1] contig_matrix_view):
         ...
 
-.. rubric:: Cython directives
+.. rubric:: Multi-threading
 
+Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains convenient
+wrappers such as the function `prange <https://cython.readthedocs.io/en/latest/src/userguide/parallelism.html#cython.parallel.prange>`_. Since
+we perform a lot of elementwise operations in Finesse, we can make use of this feature of Cython to distribute
+the work among multiple threads.
 
+A simple example of using Cython parallelism is shown here, this silly example
+was chosen just to highlight which dependencies need to be declared `nogil`::
 
+    cimport numpy as np
+    import numpy as np
+    from cython.parallel import prange
+
+    cdef extern from "math.h":
+        # functions from C headers must also be declared with nogil
+        # for use in multi-threaded Cython code
+        double cos(double arg) nogil
+        double sin(double arg) nogil
+
+    # declare this plain C function nogil as it is
+    # used within the body of a prange for loop
+    cdef double sin_cos_square(double x) nogil:
+        return sin(x) * sin(x) + cos(x) * cos(x)
+
+    cpdef np.ndarray[double, ndim=2] transform(double[:, ::1] mat):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = mat.shape[0]
+            np.ndarray[double, ndim=2] out = np.zeros(mat.shape)
+
+        # we use a prange here, with nogil flag set to True to indicate
+        # that the loop body must be executed with the GIL released
+        for i in prange(N, nogil=True):
+            for j in range(N):
+                out[i][j] = sin_cos_square(mat[i][j])
+
+        return out
+
+.. rubric:: Compiler directives
+
+Compiler directives are instructions which can be passed to Cython which modify the behaviour of
+certain parts of the code. Some of the available options (`listed here <https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives>`_) can be used to improve performance.
+
+One of the key directives which we apply by default to all Cython extensions in Finesse is the `cdivision` directive. This
+has the effect of translating all division operations in the Cython code to C style divisions - most importantly, this means
+that no zero-checking is performed on the denominator.
+
+Other performance improving directives, which are used in certain extensions or as decorators to specific functions in Finesse,
+are listed here for convenience:
+
+- `boundscheck = False`: no checks on indices being out of bounds are carried out on arrays or memory-views.
+- `wraparound = False`: disables the use of negative indices being passed to arrays and memory-views. If a negative
+   index *is* passed then no checks are performed resulting in *Undefined Behaviour* (likely manifesting as segfaults).
+- `initializedcheck = False`: disables checks on whether memory-views have been initialised on every access operation.
+
+To apply a directive to a body of code within a function::
+
+    cimport cython
+
+    def foo(double[:, ::1] mat):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = mat.shape[0]
+
+        with cython.boundscheck(False):
+            for i in range(N):
+                for j in range(N):
+                    double element = mat[i][j]
+                    # ...
+
+Or to a function as a whole::
+
+    cimport cython
+
+    @cython.boundscheck(False)
+    def foo(double[:, ::1] mat):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = mat.shape[0]
+
+        for i in range(N):
+            for j in range(N):
+                double element = mat[i][j]
+                # ...
+
+Or to an extension (`.pyx` file) in entirety::
+
+    #cython: boundscheck=False
+
+    def foo(double[:, ::1] mat):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = mat.shape[0]
+
+        for i in range(N):
+            for j in range(N):
+                double element = mat[i][j]
+                # ...
+
+And, finally, to all extensions (globally) via `setup.py`::
+
+    # exts is a list of Cython Extension objects
+    cythonize(exts,
+              compiler_directives={
+                  "boundscheck" : False
+              })
+
+Note that this is not recommended for arbitrary directives unless it is agreed upon by the
+Finesse development team as a whole. Only directives which improve performance without
+having unexpected side-effects should be applied globally (e.g. `cdivision`).

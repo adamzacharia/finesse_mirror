@@ -1,5 +1,3 @@
-#cython: cdivision=True
-
 """Common mathematical routines used by several sub-modules of the Finesse package.
 
 .. note::
