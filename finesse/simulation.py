@@ -420,13 +420,18 @@ class Simulation(object):
         #       field of Model perhaps
         if self.is_modal: self.model.beam_trace()
 
+        network = self.model.network
+        
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
-            self.__nodes = self.model.optical_network.nodes
+            # convert from weakrefs
+            self.__nodes = [network.nodes[n]['weakref']()
+                            for n in network.nodes
+                            if 'optical' in network.nodes[n]]
         else:
             # For audio matrix we solve all types
-            self.__nodes = self.model.network.nodes
-
+            self.__nodes = [network.nodes[n]['weakref']() for n in network.nodes]
+            
         # If no frequencies were specified then generate a default set
         if self.__input_frequencies is None:
             self.__input_frequencies = generate_frequency_list(self.model)
@@ -464,7 +469,6 @@ class Simulation(object):
         #         N += 2
 
         Nf   = len(self.__frequencies)
-        
         if self.is_modal:
             Nhom = self.__HOMs.shape[0]
         else:
@@ -530,7 +534,7 @@ class Simulation(object):
 
             # For each connection this element wants...
             for name in owner._registered_connections:
-                nio = owner._registered_connections[name]  # (input, output)
+                nio = tuple((_() for _ in owner._registered_connections[name])) # convert weak ref (input, output)                        
                 # If we are a carrier matrix only compute optics, no AC
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):

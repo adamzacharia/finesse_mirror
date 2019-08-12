@@ -139,8 +139,8 @@ class Model(object):
             new.network.nodes[n]['owner'] = weakref.ref(memo[id(self.network.nodes[n]['owner']())])
             
         for e in new.network.edges:
-            new.network.edges[e]['from_ref'] = weakref.ref(memo[id(self.network.edges[e]['from_ref']())])
-            new.network.edges[e]['to_ref'] = weakref.ref(memo[id(self.network.edges[e]['to_ref']())])
+            new.network.edges[e]['in_ref'] = weakref.ref(memo[id(self.network.edges[e]['in_ref']())])
+            new.network.edges[e]['out_ref'] = weakref.ref(memo[id(self.network.edges[e]['out_ref']())])
             new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
             
         return new
@@ -615,8 +615,10 @@ class Model(object):
             else:
                 raise Exception("Type unhandled")
         else:
+            # Spaces have duplicate optical nodes so don't complain about them
             if not(isinstance(owner, Space) or isinstance(owner, Wire) or isinstance(owner, Joint)):
-                raise Exception("Node {} already added".format(node))
+                if node.type == NodeType.OPTICAL:
+                    raise Exception("Node {} already added".format(node))
 
     def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:
@@ -627,7 +629,7 @@ class Model(object):
                 raise Exception("Node {} hasn't been added".format(_))
 
         self.network.add_edge(From.full_name, To.full_name, name=name,
-                                    from_ref=weakref.ref(From), to_ref=weakref.ref(To),
+                                    in_ref=weakref.ref(From), out_ref=weakref.ref(To),
                                     owner=weakref.ref(owner), length=1,
                                     coupling_type= owner.coupling_type(From, To))
         

@@ -53,9 +53,16 @@ def generate_frequency_list(model):
     # Now to prune the frequency list
     Nm = len(modulation_frequencies)
     Ns = len(source_frequencies)
-    # First we make a list with all possible combinations of frequencies
-    Fsym = (np.vstack((np.atleast_2d(modulation_frequencies),)*Ns) + np.hstack((np.atleast_2d(source_frequencies).T, )*Nm)).flatten()
-    Fsym = np.hstack((source_frequencies, Fsym))
+    
+    if Ns == 0:
+        raise Exception("There are no source frequencies present in the model")
+        
+    if Nm == 0:
+        Fsym = np.array(source_frequencies)
+    else:
+        # First we make a list with all possible combinations of frequencies
+        Fsym = (np.vstack((np.atleast_2d(modulation_frequencies),)*Ns) + np.hstack((np.atleast_2d(source_frequencies).T, )*Nm)).flatten()
+        Fsym = np.hstack((source_frequencies, Fsym))
 
     # Take all the frequency values which definitely won't be changing
     not_changing = Fsym[np.bitwise_not(fn_is_changing(Fsym))]
