@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import enum
 
 import numpy as np
-import sympy
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
@@ -65,9 +64,9 @@ class BeamsplitterKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter("alpha", 0.0, Rebuild.HOM, "_check_alpha", make_symbol=True)
-@model_parameter('Rcx', np.inf, Rebuild.HOM, make_symbol=True)
-@model_parameter('Rcy', np.inf, Rebuild.HOM, make_symbol=True)
+@model_parameter("alpha", 0.0, Rebuild.HOM, "_check_alpha")
+@model_parameter('Rcx', np.inf, Rebuild.HOM)
+@model_parameter('Rcy', np.inf, Rebuild.HOM)
 @model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
 @model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Beamsplitter(Surface):
@@ -262,6 +261,8 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
+        if symbolic:
+            raise NotImplementedError()
         if not symbolic:
             if not self._recompute_abcd:
                 stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
@@ -277,37 +278,22 @@ class Beamsplitter(Surface):
         else:
             param_Rc = self.Rcy
 
-        if symbolic:
-            Rc = param_Rc.symbol
-            alpha = self.alpha.symbol
-        else:
-            Rc = param_Rc.value
-            alpha = self.alpha.value
-            alpha1 = np.radians(alpha)
+        Rc = param_Rc.value
+        alpha = self.alpha.value
+        alpha1 = np.radians(alpha)
 
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            if symbolic:
-                sin_alpha2 = (nr2 / nr1) * sympy.sin(alpha)
-            else:
-                sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
+            sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
         else:
-            if symbolic:
-                sin_alpha2 = (nr1 / nr2) * sympy.sin(alpha)
-            else:
-                sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
+            sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
 
-        if symbolic:
-            alpha2 = sympy.asin(sin_alpha2)
-        else:
-            if sin_alpha2 > 1.0:
-                raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
-                                          "tracing from {} to {}".format(self, from_node, to_node),
-                                           from_node, to_node)
-            alpha2 = np.arcsin(sin_alpha2)
+        if sin_alpha2 > 1.0:
+            raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
+                                        "tracing from {} to {}".format(self, from_node, to_node),
+                                        from_node, to_node)
+        alpha2 = np.arcsin(sin_alpha2)
 
-        # TODO (sjr) continue symbolic vs numeric implementation --- need to figure out what
-        #            to do about numeric conditions on Rc for symbolic case
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
             if (from_node.port is self.p3 or from_node.port is self.p4) and Rc > 0.0:

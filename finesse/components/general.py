@@ -10,7 +10,6 @@ import enum
 import weakref
 
 import numpy as np
-import sympy
 
 from finesse import ModelElement
 from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
@@ -550,9 +549,6 @@ class Connector(ModelElement):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-
-        if symbolic:
-            return sympy.Matrix([[1.0, 0.0],[0.0, 1.0]])
 
         return np.eye(2)
 

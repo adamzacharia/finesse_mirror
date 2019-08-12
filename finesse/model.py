@@ -12,7 +12,6 @@ from collections import Iterable, OrderedDict, defaultdict
 
 import numpy as np
 import networkx as nx
-import sympy
 
 import logging
 

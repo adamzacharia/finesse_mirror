@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import enum
 
 import numpy as np
-import sympy
 
 from finesse.knm import run_bayer_helms, rotate_knm_phase
 from finesse.utilities.maths import apply_ABCD as apply
@@ -29,8 +28,7 @@ class LensKnmMatrices:
     K12_bh: np.ndarray
     K21_bh: np.ndarray
 
-@model_parameter('f', np.inf, Rebuild.HOM, "_check_f",
-                 make_symbol=True, symbol_domain={"real" : True})
+@model_parameter('f', np.inf, Rebuild.HOM, "_check_f")
 class Lens(Connector):
     """
     A class representing a thin lens optical component with
@@ -108,7 +106,7 @@ class Lens(Connector):
         self._ABCD_prechecks(from_node, to_node)
 
         if symbolic:
-            f = self.f.symbol
+            raise NotImplementedError()
         else:
             f = self.f.value
 
@@ -117,10 +115,7 @@ class Lens(Connector):
             [-1.0 / f, 1.0]
         ]
 
-        if symbolic:
-            M = sympy.Matrix(underlying)
-        else:
-            M = np.array(underlying)
+        M = np.array(underlying)
 
         return M
 

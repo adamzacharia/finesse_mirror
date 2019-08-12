@@ -12,11 +12,6 @@ Functions for the computation of coupling coefficients.
 """
 
 import cython
-# TODO (sjr) look into parellelising some for loops if this
-#            knm code is a bottleneck - can be done for rev_all_gouy
-#            and rotate_knm_phase easily by declaring functions
-#            called in the loops as nogil. Likely not possible for
-#            run_bayer_helms itself as ComplexMath.inv_complex can throw
 from cython.parallel import prange
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
@@ -190,7 +185,6 @@ cdef complex_t k_mm(
             0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
         )
         K0 = 2.0 * creal(K)
-        #ComplexMath.inv_complex(&k1, csqrt(COMPLEX_1 + conj(K)))
         # NOTE not possible for COMPLEX_1 + conj(K) to be -1 * COMPLEX_1,
         #      so we're fine to use unsafe version of inv_complex here
         k1 = ComplexMath.inv_complex_unsafe(csqrt(COMPLEX_1 + conj(K)))
@@ -228,8 +222,6 @@ cdef complex_t k_mm(
     sg = S_g(X, XS, F, FS, m1, m2)
     su = S_u(X, XS, F, FS, m1, m2)
 
-    #res[0] = out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
-
     return out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
 
 cdef complex_t k_nmnm(
@@ -247,15 +239,11 @@ cdef complex_t k_nmnm(
         if ComplexMath.ceq(qx1, qx2) and ComplexMath.ceq(qy1, qy2):
             if n1 == n2 and m1 == m2:
                 return COMPLEX_1
-                #res[0] = COMPLEX_1
             else:
                 return COMPLEX_0
-                #res[0] = COMPLEX_0
 
     z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
     z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
-
-    #res[0] = z1 * z2
 
     return z1 * z2
 
@@ -369,7 +357,6 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
         double phase_k0000 = carg(knm_mat[0][0])
 
     for i in prange(N, nogil=True):
-    #for i in range(N):
         for j in range(N):
             rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
 
@@ -438,7 +425,6 @@ cpdef void rev_all_gouy(
         complex_t gouy_rev_knm
         Py_ssize_t N = knm_mat.shape[0]
 
-    #for i in range(N):
     for i in prange(N, nogil=True):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]

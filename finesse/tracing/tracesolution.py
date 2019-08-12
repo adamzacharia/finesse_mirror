@@ -40,6 +40,8 @@ class TraceSolution(object):
         trace_type : :class:`.TraceType`
             The type of trace that was performed.
         """
+        if symbolic:
+            raise NotImplementedError()
         self.__data = trace_results
         self.__symbolic = symbolic
         self.__model = model
@@ -74,15 +76,6 @@ class TraceSolution(object):
         table = []
         headers = []
         if self.__trace_type == TraceType.SIMULATION:
-            if self.__symbolic:
-                s = ""
-                for node, (qx, qy, _) in self.__data.items():
-                    qx = qx.simplify()
-                    qy = qy.simplify()
-                    s += f"{node}\n\tqx = {qx}\n\tqy = {qy}"
-
-                return s
-
             headers.append("Optical node")
             if self.__astigmatism:
                 headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
@@ -181,38 +174,39 @@ class TraceSolution(object):
         if self.__trace_type == TraceType.UTILITY:
             raise NotImplementedError()
 
-        as_symbols = params is None
-        if params is None:
-            params = {}
-            for comp in self.__model.components:
-                for p in comp._params:
-                    if p.symbol is not None:
-                        params[p.symbol] = p.value
-            for space in self.__model.spaces:
-                for p in space._params:
-                    if p.symbol is not None:
-                        params[p.symbol] = p.value
+        # TODO (sjr) might be able to re-use some of this for non-sympy symbolic evaluations
+        #as_symbols = params is None
+        #if params is None:
+        #    params = {}
+        #    for comp in self.__model.components:
+        #        for p in comp._params:
+        #            if p.symbol is not None:
+        #                params[p.symbol] = p.value
+        #    for space in self.__model.spaces:
+        #        for p in space._params:
+        #            if p.symbol is not None:
+        #                params[p.symbol] = p.value
 
-        numeric = OrderedDict()
+        #numeric = OrderedDict()
 
-        for node, (qx, qy, q_set_mode) in self.__data.items():
-            sub_params_x = {}
-            sub_params_y = {}
-            for sx in qx.free_symbols:
-                if as_symbols:
-                    sub_params_x[sx] = params[sx]
-                else:
-                    sub_params_x[sx] = params[str(sx)]
-            for sy in qy.free_symbols:
-                if as_symbols:
-                    sub_params_y[sy] = params[sy]
-                else:
-                    sub_params_y[sy] = params[str(sy)]
-            numeric[node] = TraceDataEntry(
-                BeamParam(q=qx.subs(sub_params_x)),
-                BeamParam(q=qy.subs(sub_params_y)),
-                q_set_mode
-            )
+        #for node, (qx, qy, q_set_mode) in self.__data.items():
+        #    sub_params_x = {}
+        #    sub_params_y = {}
+        #    for sx in qx.free_symbols:
+        #        if as_symbols:
+        #            sub_params_x[sx] = params[sx]
+        #        else:
+        #            sub_params_x[sx] = params[str(sx)]
+        #    for sy in qy.free_symbols:
+        #        if as_symbols:
+        #            sub_params_y[sy] = params[sy]
+        #        else:
+        #            sub_params_y[sy] = params[str(sy)]
+        #    numeric[node] = TraceDataEntry(
+        #        BeamParam(q=qx.subs(sub_params_x)),
+        #        BeamParam(q=qy.subs(sub_params_y)),
+        #        q_set_mode
+        #    )
 
         return TraceSolution(numeric, False, self.__model, TraceType.SIMULATION)
 

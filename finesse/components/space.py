@@ -7,7 +7,6 @@ import enum
 import logging
 
 import numpy as np
-import sympy
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
@@ -31,10 +30,8 @@ class SpaceKnmMatrices:
     K12_bh: np.ndarray
     K21_bh: np.ndarray
 
-@model_parameter('L', 0.0, Rebuild.HOM, "_check_L",
-                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
-@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr",
-                 make_symbol=True, symbol_domain={"real" : True, "positive" : True})
+@model_parameter('L', 0.0, Rebuild.HOM, "_check_L")
+@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -195,6 +192,8 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
+        if symbolic:
+            raise NotImplementedError()
         if not symbolic:
             if not self._recompute_abcd:
                 stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
@@ -203,22 +202,15 @@ class Space(Connector):
 
         self._ABCD_prechecks(from_node, to_node)
 
-        if symbolic:
-            L = self.L.symbol
-            nr = self.nr.symbol
-        else:
-            L = self.L.value
-            nr = self.nr.value
+        L = self.L.value
+        nr = self.nr.value
 
         underlying = [
             [1.0, L / nr],
             [0.0, 1.0]
         ]
 
-        if symbolic:
-            M = sympy.Matrix(underlying)
-        else:
-            M = np.array(underlying)
+        M = np.array(underlying)
 
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)

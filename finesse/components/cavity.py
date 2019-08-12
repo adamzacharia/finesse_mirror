@@ -7,7 +7,6 @@ from copy import copy
 import cmath
 
 import numpy as np
-import sympy
 
 from finesse import constants
 from finesse.element import ModelElement
@@ -430,12 +429,8 @@ class Cavity(ModelElement):
     def _update_round_trip_gouy(self):
         _B_x = self.ABCDx[0, 1]
         _B_y = self.ABCDy[0, 1]
-        if self._model._tracer.symbolic:
-            self.__rt_gouy_x = 2.0 * sympy.acos(sympy.sign(_B_x) * sympy.sqrt(self.__stability_x))
-            self.__rt_gouy_y = 2.0 * sympy.acos(sympy.sign(_B_y) * sympy.sqrt(self.__stability_y))
-        else:
-            self.__rt_gouy_x = 2.0 * np.arccos(np.sign(_B_x) * np.sqrt(self.__stability_x))
-            self.__rt_gouy_y = 2.0 * np.arccos(np.sign(_B_y) * np.sqrt(self.__stability_y))
+        self.__rt_gouy_x = 2.0 * np.arccos(np.sign(_B_x) * np.sqrt(self.__stability_x))
+        self.__rt_gouy_y = 2.0 * np.arccos(np.sign(_B_y) * np.sqrt(self.__stability_y))
 
     def _update_FSR(self):
         self.__FSR = constants.C_LIGHT / self.__length
@@ -458,8 +453,6 @@ class Cavity(ModelElement):
         self.__pole = 0.5*self.__FWHM
 
     def _update_mode_separation(self):
-        # FIXME (sjr) figure out what to do for symbolic
-        if self._model._tracer.symbolic: return
         if self.__rt_gouy_x > np.pi:
             self.__mode_separation_x = (1.0 - 0.5*self.__rt_gouy_x/np.pi)*self.__FSR
         else:
@@ -470,8 +463,6 @@ class Cavity(ModelElement):
             self.__mode_separation_y = self.__FSR*0.5*self.__rt_gouy_y/np.pi
 
     def _update_resolution(self):
-        # FIXME (sjr) figure out what to do for symbolic
-        if self._model._tracer.symbolic: return
         if self.__rt_gouy_x > np.pi:
             self.__resolution_x = (1.0 - 0.5*self.__rt_gouy_x/np.pi)*self.__finesse
         else:
@@ -496,29 +487,18 @@ class Cavity(ModelElement):
             _D_minus_A = rt[1, 1] - rt[0, 0]
             _minus_B = -rt[0, 1]
 
-            if self._model._tracer.symbolic:
-                _sqrt_term = sympy.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
-            else:
-                _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
+            _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
             upper = 0.5*(_D_minus_A + _sqrt_term)/_C
             lower = 0.5*(_D_minus_A - _sqrt_term)/_C
 
             if not i:
                 self.__eigenmode_x = None
-                # FIXME (sjr) how to handle +/- sqrt term for symbolics?
-                if self._model._tracer.symbolic:
-                    self.__eigenmode_x = upper
-                else:
-                    if np.imag(upper) > 0.0: self.__eigenmode_x = upper
-                    elif np.imag(lower) > 0.0: self.__eigenmode_x = lower
+                if np.imag(upper) > 0.0: self.__eigenmode_x = upper
+                elif np.imag(lower) > 0.0: self.__eigenmode_x = lower
             else:
                 self.__eigenmode_y = None
-                # FIXME (sjr) how to handle +/- sqrt term for symbolics?
-                if self._model._tracer.symbolic:
-                    self.__eigenmode_y = upper
-                else:
-                    if np.imag(upper) > 0.0: self.__eigenmode_y = upper
-                    elif np.imag(lower) > 0.0: self.__eigenmode_y = lower
+                if np.imag(upper) > 0.0: self.__eigenmode_y = upper
+                elif np.imag(lower) > 0.0: self.__eigenmode_y = lower
 
     def _update_stability(self):
         matrices = [self.ABCDx, self.ABCDy]

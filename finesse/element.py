@@ -9,7 +9,6 @@ from enum import Flag, auto
 import weakref
 
 import numpy as np
-import sympy
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
@@ -21,15 +20,10 @@ class Rebuild(Flag):
 
 
 class Parameter(object):
-    def __init__(self, name, value, flag, component, symbol, symbol_domain):
+    def __init__(self, name, value, flag, component):
         self.__name  = name
         self.__value = value
         self.__component = weakref.ref(component)
-        if symbol:
-            self._symbol = symbol
-        else:
-            self._symbol = None
-        self.__sym_domain = symbol_domain
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
@@ -53,12 +47,6 @@ class Parameter(object):
 
     @property
     def component(self): return self.__component()
-
-    @property
-    def symbol(self): return self._symbol
-
-    @property
-    def symbol_domain(self): return self.__sym_domain
 
     @property
     def locked(self):
@@ -154,7 +142,7 @@ class parameter(object):
 
 def model_parameter(
     name, default_value, rebuild_flag,
-    validate=None, make_symbol=False, symbol_domain=None
+    validate=None
 ):
     if validate is None:
         setter = lambda x,v: getattr(x, f'__param_{name}')._set(v)
@@ -168,7 +156,7 @@ def model_parameter(
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
 
-        cls._param_dict[cls].append((name, default_value, rebuild_flag, make_symbol, symbol_domain))
+        cls._param_dict[cls].append((name, default_value, rebuild_flag))
 
         setattr(cls, name, p)
         return cls
@@ -192,8 +180,8 @@ class ModelElement(object):
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, flag, make_symbol, symbol_domain in instance._param_dict[cls]:
-            p = Parameter(name, val, flag, instance, make_symbol, symbol_domain)
+        for name, val, flag in instance._param_dict[cls]:
+            p = Parameter(name, val, flag, instance)
             setattr(instance, f"__param_{name}", p)
             instance._params.append(p)
 
@@ -210,12 +198,6 @@ class ModelElement(object):
         """
         self.__model = None
         self.__name  = check_name(name)
-        for p in self._params:
-            if p.symbol:
-                if p.symbol_domain is not None:
-                    p._symbol = sympy.Symbol(f"{self.__name}_{p.name}", **p.symbol_domain)
-                else:
-                    p._symbol = sympy.Symbol(f"{self.__name}_{p.name}")
 
     @property
     def name(self):

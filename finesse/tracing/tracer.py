@@ -8,7 +8,6 @@ from functools import reduce
 import logging
 
 import numpy as np
-import sympy
 
 from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
@@ -17,7 +16,6 @@ from finesse.components.node import QSetMode
 from finesse.gaussian import BeamParam
 from finesse.exceptions import NodeException, TotalReflectionError
 from finesse.paths import OpticalPath
-from finesse.symbolic import apply_ABCD as apply_sym, dot as dot_sym
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -228,7 +226,7 @@ class Tracer(object):
         matrices_x = []
         matrices_y = []
         if self.symbolic:
-            reflection_transform = sympy.Matrix([[-1.0, 0.0], [0.0, -1.0]])
+            raise NotImplementedError()
         else:
             reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
@@ -249,18 +247,15 @@ class Tracer(object):
             # to rotation around vertical axis (inversion)
             if isinstance(to_comp, Surface):
                 if to_comp.interaction_type(curr_node, next_node) == InteractionType.REFLECTION:
-                    if self.symbolic:
-                        Mabcd_x = reflection_transform * Mabcd_x
-                    else:
-                        Mabcd_x = reflection_transform @ Mabcd_x
+                    Mabcd_x = reflection_transform @ Mabcd_x
 
             Mabcd_y = to_comp.ABCD(curr_node, next_node, direction='y', symbolic=self.symbolic)
 
             matrices_x.append(Mabcd_x)
             matrices_y.append(Mabcd_y)
 
-        if self.symbolic:
-            return reduce(dot_sym, matrices_x), reduce(dot_sym, matrices_y)
+        #if self.symbolic:
+        #    return reduce(dot_sym, matrices_x), reduce(dot_sym, matrices_y)
 
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
@@ -425,20 +420,15 @@ class Tracer(object):
             # get the refractive indices of the spaces attached
             # to the current and next node
             if isinstance(to_comp, Space):
-                if self.symbolic:
-                    curr_node_nr = to_comp.nr.symbol
-                    next_node_nr = to_comp.nr.symbol
-                else:
-                    curr_node_nr = to_comp.nr.value
-                    next_node_nr = to_comp.nr.value
+                curr_node_nr = to_comp.nr.value
+                next_node_nr = to_comp.nr.value
             else:
                 curr_node_nr, next_node_nr = refractive_indices(
                     curr_node, next_node, symbols=self.symbolic
                 )
 
             if self.symbolic:
-                qx = apply_sym(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
-                qy = apply_sym(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                raise NotImplementedError()
             else:
                 qx = BeamParam(
                     q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
