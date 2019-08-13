@@ -11,7 +11,9 @@ from sly import Lexer, Parser
 
 import finesse.components as components
 import finesse.detectors as detectors
+import finesse.element as element
 from finesse.model import Model
+from finesse.frequency import Frequency
 
 LOGGER = logging.getLogger(__name__)
 
@@ -128,7 +130,7 @@ class KatParser():
         # Next grab source frequencies
         for block, d in blocks.items():
             for f in d["frequencies"]:
-                model.add(SourceFrequency(f["name"], f["f"]))
+                model.add_frequency(Frequency(f["name"], model, element.Constant(f["f"])))
 
         # Next construct all frequencies & normal components,
         # and get node names
@@ -139,8 +141,13 @@ class KatParser():
                         if v in consts:
                             comp[k] = consts[v]
                         elif k == "f":  # This is a frequency
-                            local = dict(map(lambda f: (f.name, f), model.source_frequencies))
-                            freq = eval(f"{v}".replace("$", ""), local)
+                            local = dict(map(lambda f: (f.name, f), model.frequencies))
+                            local["model"] = model
+                            if type(v) is str and v.endswith("$"):
+                                freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
+                            else:
+                                freq = v
+                            freq = eval(f"{freq}".replace("$", ""), local)
                             comp[k] = freq
                     args = []
                     ns = []
@@ -194,8 +201,13 @@ class KatParser():
                             det[k] = consts[v]
                         elif re.fullmatch("f[0-9]*", k) is not None:
                             # This is a frequency
-                            local = dict(map(lambda f: (f.name, f), model.source_frequencies))
-                            freq = eval(f"{v}".replace("$", ""), local)
+                            local = dict(map(lambda f: (f.name, f), model.frequencies))
+                            local["model"] = model
+                            if type(v) is str and v.endswith("$"):
+                                freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
+                            else:
+                                freq = v
+                            freq = eval(f"{freq}".replace("$", ""), local)
                             det[k] = freq
                     args = {}
                     freqs = []
@@ -255,7 +267,12 @@ class KatParser():
             for fsig in d["fsigs"]:
                 if model.fsig is None:
                     local = dict(map(lambda f: (f.name, f), model.source_frequencies))
-                    freq = eval(f"{fsig['f']}".replace("$", ""), local)
+                    local["model"] = model
+                    if type(v) is str and v.endswith("$"):
+                        freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
+                    else:
+                        freq = v
+                    freq = eval(f"{freq}".replace("$", ""), local)
                     model.fsig = freq
                     if not isinstance(model.fsig, SourceFrequency):
                         model.fsig = SourceFrequency(fsig["f"], model.fsig)
@@ -264,18 +281,18 @@ class KatParser():
                 signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
                 model.add(signal)
                 comp = getattr(model, fsig["component"])
-                type = fsig["mod_type"]
-                if type == "amp":
+                mod_type = fsig["mod_mod_type"]
+                if mod_type == "amp":
                     node = comp.amp_sig
-                elif type == "phase":
+                elif mod_type == "phase":
                     node = comp.phase_sig
-                elif type == "freq":
+                elif mod_type == "freq":
                     node = comp.freq_sig
-                elif type is None:
+                elif mod_type is None:
                     # TODO: determine this based on component type?
                     node = comp.phase_sig
                 else:
-                    raise ValueError(f"Unkown signal type '{type}'.")
+                    raise ValueError(f"Unkown signal type '{mod_type}'.")
                 model.connect(signal.p1, node)
 
         # Puts

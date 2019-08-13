@@ -148,7 +148,9 @@ class Modulator(Connector, FrequencyGenerator):
             self.__coupling_orders[sim][f1, f1] = 0
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
-                order = df / float(self.f)
+                order = df / self.f
+                if type(order) is not float:
+                    order = order.eval()
 
                 if not order.is_integer(): continue
 

@@ -215,4 +215,3 @@ class Frequency(object):
         :getter: Returns the index of the frequency (read-only).
         """
         return self.__index
-        

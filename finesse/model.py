@@ -82,8 +82,7 @@ class Model(object):
         self.__detectors = OrderedDict()
 
         # frequency storage
-        self.__source_frequencies = dict()
-        self.__frequencies = []
+        self.__frequencies = set()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
@@ -330,16 +329,6 @@ class Model(object):
         return tuple(self.__frequencies)
 
     @property
-    def source_frequencies(self):
-        """The source frequencies stored in the model as a
-        :class:`Dictionary` instance, with frequencies as keys, and a list of
-        components that depend on a given frequency as values.
-
-        :getter: Returns a dict of the model source frequencies (read-only).
-        """
-        return tuple(self.__source_frequencies.keys())
-
-    @property
     def components(self):
         """The components stored in the model as a tuple object.
 
@@ -561,9 +550,6 @@ class Model(object):
             if isinstance(obj, FrequencyGenerator):
                 self._frequency_generators.append(obj)
 
-        elif type(obj) is SourceFrequency:
-            self.__source_frequencies[obj] = set()
-            
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
             # if the object isn't any of these the bare minimum contract is that we
@@ -706,18 +692,18 @@ class Model(object):
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
-    # def add_source_frequency(self, freq):
-    #     """Add a :class:`.SourceFrequency` to the model description.
-    #
-    #     Parameters
-    #     ----------
-    #     freq: :class:`.SourceFrequency`
-    #         The frequency to add.
-    #     """
-    #     if freq in self.__source_frequencies:
-    #         LOGGER.warn(f"SourceFrequency {freq.name} already added to model")
-    #     else:
-    #         self.__source_frequencies[freq] = set()
+    def add_frequency(self, freq):
+        """Add a :class:`.SourceFrequency` to the model description.
+
+        Parameters
+        ----------
+        freq: :class:`.SourceFrequency`
+            The frequency to add.
+        """
+        if freq in self.__frequencies:
+            LOGGER.warn(f"Frequency {freq.name} already added to model")
+        else:
+            self.__frequencies.add(freq)
 
     def get_frequency_object(self, frequency_value):
         if frequency_value in self.__freq_map:
