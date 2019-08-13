@@ -4,7 +4,7 @@ should inherit from.
 """
 
 from abc import ABC
-from copy import copy
+from copy import copy, deepcopy
 from collections import OrderedDict
 import enum
 import weakref
@@ -74,6 +74,7 @@ class InteractionType(enum.Enum):
     """
     REFLECTION = 0
     TRANSMISSION = 1
+    
 
 class FrequencyGenerator(object):
     """
@@ -86,10 +87,8 @@ class FrequencyGenerator(object):
     def __init__(self):
         """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
-        self.__frequencies = []
-        self.__requested_frequencies = []
 
-    def _couples_frequency(self, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
@@ -114,33 +113,11 @@ class FrequencyGenerator(object):
         """
         return False
 
-    def _register_frequency(self, freq):
-        """ Register a frequency with the model when added.
-
-        This registers the elements intent to either be a source
-        of a frequency or do some kind of modulation.
-
-        Parameters
-        ----------
-        freq : :class:`.Frequency`
-            Frequency object to register
-
-        Returns
-        -------
-        None
-        """
-        self.__requested_frequencies.append(freq)
-
-    def _registered_frequencies(self):
-        """ Returns the frequencies this element has registered.
-
-        Returns
-        -------
-        dict
-            keys are the names of the frequencies, the values a tuple
-            of (value, isModulation)
-        """
-        return copy(self.__requested_frequencies)
+    def _modulation_frequencies(self):
+        return []
+        
+    def _source_frequencies(self):
+        return []
 
     def _on_response(self, freqWeakRef):
         """
@@ -163,53 +140,6 @@ class FrequencyGenerator(object):
         self.__frequencies.append(freqWeakRef)
         #else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
-
-    def _update_source_frequency(self, sim, freq):
-        """
-        Callback function that the simulation calls to say that a
-        :class:`.SourceFrequency` object that this componenent depends on has
-        changed in frequency.
-
-        Parameters
-        ----------
-        sim: :class:`.Simulation`
-            The simulation object responsible for the change.
-        freq: :class:`.SourceFrequency`
-            The frequency that has changed.
-        """
-        pass
-
-
-    def _frequencies(self):
-        """Return a list of all frequencies granted to the element.
-
-        Returns
-        -------
-        list(Frequency)
-        """
-        return [x() for x in self.__frequencies]
-
-    def getf(self, name):
-        """Get the Frequency object that has been requested.
-
-        Once the model has been built and the frequency list has
-        been constructed the Frequency objects will be sent to
-        each element. The Frequency object reference can be
-        fetched by name using this.
-
-        Returns
-        -------
-        Frequency
-
-        Raises
-        ------
-        NotFound
-            If name does not match any requested frequencies here
-        """
-        for f in self.__frequencies:
-            if f().name == name:
-                return f()
-
 
 
 class Connector(ModelElement):
@@ -234,7 +164,6 @@ class Connector(ModelElement):
         """
         super().__init__(name)
 
-        #self.__nodes = Nodes()
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -242,7 +171,7 @@ class Connector(ModelElement):
 
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = True
-
+        
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
@@ -451,10 +380,10 @@ class Connector(ModelElement):
             if to_node.port.name not in self.__ports:
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
-        self.__connections[name] = (from_node, to_node)
+        self.__connections[name] = (weakref.ref(from_node), weakref.ref(to_node))
 
         if interaction_type is not None:
-            self.__interaction_types[(from_node, to_node)] = interaction_type
+            self.__interaction_types[(from_node.full_name, to_node.full_name)] = interaction_type
 
 
     def _ABCD_prechecks(self, from_node, to_node):
@@ -552,6 +481,14 @@ class Connector(ModelElement):
 
         return np.eye(2)
 
+@model_parameter('value', 1, Rebuild.NA)
+class Variable(ModelElement):
+    def __init__(self, name, value):
+        super().__init__(name)
+        self.value = value
+        
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")

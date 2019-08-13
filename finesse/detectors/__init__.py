@@ -17,7 +17,7 @@ sub-module of the Finesse package.
 {toc}
 """
 
-from finesse.detectors.general import Detector
+from finesse.detectors.general import Detector, SymbolDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.powerdetector import PowerDetector
 from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector

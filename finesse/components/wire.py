@@ -53,6 +53,7 @@ class Wire(Connector):
 
         super().__init__(name)
 
+        self._add_to_model_namespace = False
         self._add_port('p1', NodeType.ELECTRICAL)
         self._add_port('p2', NodeType.ELECTRICAL)
 

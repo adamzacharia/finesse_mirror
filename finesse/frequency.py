@@ -1,88 +1,130 @@
 import numbers
 import weakref
+import numpy as np
 
 from finesse.element import ModelElement, model_parameter, Rebuild
 
-@model_parameter('f', None, Rebuild.PlaneWave)
-class SourceFrequency(ModelElement):
+def generate_frequency_list(model):
     """
-    An object representation of a frequency source in a model, with a given name and value.
-    The frequency value of the source can be tuned or altered during a simulation run.
+    For a given model a symbolic list of frequencies is generated. 
+    The result can be used to generate a set of frequencies bins to
+    be modelled in a simulation.
+    
+    This method relies on using :class:`finesse.element.Symbol`. Using
+    symbolic statements this method attempts to isolate uniqe frequency
+    bins whilst leaving those changing during a simulation present.
+    
+    Returns
+    -------
+    List of :class:`finesse.element.Symbol` 
     """
-    def __init__(self, name, f):
-        """Constructs a new :class:`SourceFrequency` object with the
-        specified values.
-
-        Parameters
-        ----------
-        name : str
-            Name of the frequency.
-
-        f : float
-            Value of the frequency in Hz.
+    
+    def unique_indices(arr):
         """
-        super().__init__(name)
-        self.f = f
+        Simple unique element finder which doesn't require any
+        greater or less than operations. This isn't tuned for
+        efficiency at all.
+        """
+        lst  = list(arr)
+        lst2 = list(arr)
+        for i in range(len(lst)):
+            if lst.count(lst2[i]) > 1:
+                lst[i] = None
+           
+        return [_ for _,__ in enumerate(lst) if __ is not None]
 
-    def __repr__(self):
-        return f"<SourceFrequency('{self.name}', {self.f})"
+    fn_eval  = np.vectorize(lambda x: x.eval())
+    fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
+    fn_subs = np.vectorize(lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs))
+    fn_is_changing = np.vectorize(lambda x: x.is_changing)
 
-    def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+    source_frequencies = []
+    source_components  = []
+    modulation_frequencies = []
 
-    def __str__(self):
-        return f"SourceFrequency {self.name} @ {self.f}Hz"
+    for comp in model._frequency_generators:
+        s = comp._source_frequencies()
+        source_frequencies.extend(s)
+        source_components.extend((comp,)*len(s))
 
-    def __hash__(self):
-        return hash((self.name, self.f))
+        m = comp._modulation_frequencies()
+        modulation_frequencies.extend(m)
 
-    def __lt__(self, other):
-        return self.f < other.f
+    # Now to prune the frequency list
+    Nm = len(modulation_frequencies)
+    Ns = len(source_frequencies)
+    
+    if Ns == 0:
+        raise Exception("There are no source frequencies present in the model")
+        
+    if Nm == 0:
+        Fsym = np.array(source_frequencies)
+    else:
+        # First we make a list with all possible combinations of frequencies
+        Fsym = (np.vstack((np.atleast_2d(modulation_frequencies),)*Ns) + np.hstack((np.atleast_2d(source_frequencies).T, )*Nm)).flatten()
+        Fsym = np.hstack((source_frequencies, Fsym))
 
-    def __le__(self, other):
-        return not self > other
+    # Take all the frequency values which definitely won't be changing
+    not_changing = Fsym[np.bitwise_not(fn_is_changing(Fsym))]
+    if len(not_changing) == 0:
+        not_changing = []
+    else:
+        # ... and select all those which are unique
+        values, idx, rev, counts = np.unique(fn_eval(not_changing), True, True, True)
+        not_changing = not_changing[idx]
 
-    def __eq__(self, other):
-        return self.f == other.f
+    # First select only the changing frequency bins
+    changing = Fsym[fn_is_changing(Fsym)]
+    if len(changing) == 0:
+        changing = []
+    else:
+        # We need to use a different unique finding function that doesn't rely on
+        # using > or < than comparisons like np.unique. I'm not sure how to implement
+        # > and < for Symbols sensibly
+        idx = unique_indices(fn_eval2(changing))
+        changing = changing[idx]
 
-    def __gt__(self, other):
-        return self.f > other.f
+    # Finally sort the indicies so that upper and lower sidebands are grouped together. This
+    # help with numerical errors when iterating outputs later so that similarly sized elements are grouped
+    # this isn't always true though, just generally in regards to upper and lower sidebands.
+    final = np.hstack((changing, not_changing))
+    srt_idx = np.argsort(abs(fn_eval(final)))
+    return final[srt_idx]
+    
+#
+# @model_parameter('f', 0, Rebuild.PlaneWave & Rebuild.Frequencies)
+# class SourceFrequency(ModelElement):
+#     """
+#     An object representation of a frequency source in a model, with a given name and value.
+#     The frequency value of the source can be tuned or altered during a simulation run.
+#     """
+#     def __init__(self, name, f):
+#         """Constructs a new :class:`SourceFrequency` object with the
+#         specified values.
+#
+#         Parameters
+#         ----------
+#         name : str
+#             Name of the frequency.
+#
+#         f : float
+#             Value of the frequency in Hz.
+#         """
+#         super().__init__(name)
+#
+#         self.f = f
+#
+#     def __repr__(self): return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+#     def __str__(self):  return f"SourceFrequency {self.name} @ {self.f}Hz"
 
-    def __ge__(self, other):
-        return not self < other
 
-    def __add__(self, other):
-        if isinstance(other, SourceFrequency):
-            other = Frequency.from_source(other)
-        return Frequency.from_source(self) + other
-
-    def __sub__(self, other):
-        if isinstance(other, SourceFrequency):
-            other = Frequency.from_source(other)
-        return Frequency.from_source(self) - other
-
-    def __mul__(self, other):
-        assert(isinstance(other, numbers.Number))
-        return Frequency.from_source(self)*other
-
-    def __rmul__(self, other):
-        return self * other
-
-    # def __truediv__(self, other):
-    #     assert(isinstance(other, numbers.Number))
-    #     return Frequency(f"({self.name})/other", sources=[self])
-
-    def __neg__(self):
-        return self * -1
-
-
-class Frequency():
+class Frequency(object):
     """An object representation of a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the
     frequency and any :class:`.SourceFrequency` objects present.
     """
-    def __init__(self, name, order=0, sources=None, index=None, carrier=None, audio=False):
+    def __init__(self, name, sim, symbol, index=None, audio=False, audio_carrier=None, audio_order=0):
         """Constructs a new :class:`Frequency` object with the specified
         values.
 
@@ -93,116 +135,62 @@ class Frequency():
 
         order : int, optional
             The order of the frequency, defaults to zero.
-
-        sources : dict, optional
-            Dictionary of frequencies this frequency has been calculated
-            from, with :class:`.SourceFrequency` as the keys and `int`
-            as the values.
         """
         self.__name = name
-        self.__hash = hash(name)
-        self.__order = order
-        self.__sources = sources
+        self.__symbol = symbol
         self.__index = index
-        self.__carrier = weakref.ref(carrier) if carrier is not None else None
         self.__is_audio = audio
-        self.__isTuned = False
-
-    @classmethod
-    def from_source(cls, source):
-        """Constructs a new :class:`Frequency` object from a given
-        source frequency.
-
-        Parameters
-        ----------
-        source : :class:`SourceFrequency`
-            The source frequency to create this frequency from.
-        """
-        return cls(source.name, sources={source: 1})
-
-    @classmethod
-    def modulation(cls, source, order):
-        """Constructs a new :class:`Frequency` object with the given
-        order from the given (source) frequency.
-
-        Parameters
-        ----------
-        source : :class:`SourceFrequency` or :class:`Frequency`
-            The source frequency to create this frequency from.
-        """
-        if isinstance(source, SourceFrequency):
-            f = cls(source.name, sources={source: 1}, order=order)
+        self.__sim = sim
+        
+        if audio:
+            if audio_carrier is None:
+                raise Exception("Audio frequency carrier must be specified")
+            
+            if audio_order not in (-1, 1):
+                raise Exception("Audio frequency order must be -1 or +1")
+        
+            self.__order = audio_order
+            self.__carrier = weakref.ref(audio_carrier)
         else:
-            f = cls(source.name, sources=source.sources, order=order)
-        return order * f
+            self.__order = None
+            self.__carrier = None
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
+        return f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at { hex(id(self)) }>"
 
     def __str__(self):
-        return f"<{self.name} @ {self.f}Hz (Frequency)>"
+        return f"<{self.name} is {self.f}Hz (Frequency)>"
 
-    def __add__(self, other):
-        s1 = self.sources
-        if isinstance(other, SourceFrequency):
-            s2 = {other: 1}
-        else:
-            s2 = other.sources
-        sources = {key: s1.get(key, 0) + s2.get(key, 0)
-                   for key in set(s1) | set(s2)}
-        return Frequency(f"{self.name}+{other.name}", sources=sources)
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        if self.__carrier is not None:
+            new.__carrier = weakref.ref(memo[id(self.__carrier())])
+        return new
+        
+    @property
+    def simulation(self): return self.__sim
+    
+    @property
+    def symbol(self): return self.__symbol
 
-    def __sub__(self, other):
-        s1 = self.sources
-        if isinstance(other, SourceFrequency):
-            s2 = {other: 1}
-        else:
-            s2 = other.sources
-        sources = {key: s1.get(key, 0) - s2.get(key, 0)
-                   for key in set(s1) | set(s2)}
-        return Frequency(f"{self.name}-{other.name}", sources=sources)
-
-    def __mul__(self, other):
-        assert(isinstance(other, numbers.Number))
-        sources = {key: other * self.__sources[key] for key in self.__sources}
-        return Frequency(f"{other}*({self.name})", sources=sources,
-                         order=self.order)
-
-    def __rmul__(self, other):
-        return self * other
-
-    # def __truediv__(self, other):
-    #     assert(isinstance(other, numbers.Number))
-    #     return Frequency(f"({self.name})/other", sources=self.__sources,
-    #                      order=self.order)
-
-    def __neg__(self):
-        return self * -1
-
-    def __eq__(self, other):
-        return self.sources == other.sources
-
-    def __hash__(self):
-        return self.__hash
-
+    @property
+    def f(self): return self.__symbol.eval()
+        
     @property
     def is_audio(self):
         """Is this an audio sideband frequency?"""
         return self.__is_audio
 
     @property
-    def carrier(self):
+    def audio_carrier(self):
         """The carrier frequency.
 
-        :getter: Returns the carrier frequency if it exists, otherwise `None`
-                 (read-only).
-        :setter: Sets the carrier frequency.
+        :getter: Returns the carrier frequency if it exists, otherwise `None` (read-only).
         """
         return self.__carrier() if self.__carrier is not None else None
-
-    @carrier.setter
-    def carrier(self, value):
-        self.__carrier = weakref.ref(value)
 
     @property
     def name(self):
@@ -213,41 +201,17 @@ class Frequency():
         return self.__name
 
     @property
-    def order(self):
-        """Order of the frequency object.
+    def audio_order(self):
+        """Audio modulation order of this frequency.
 
         :getter: Returns the order of the frequency (read-only).
-        :setter: Sets the order of the frequency.
         """
         return self.__order
-
-    @order.setter
-    def order(self, value):
-        self.__order = value
 
     @property
     def index(self):
         """Index of the frequency object.
 
         :getter: Returns the index of the frequency (read-only).
-        :setter: Sets the index of the frequency.
         """
         return self.__index
-
-    @index.setter
-    def index(self, value):
-        self.__index = value
-
-    @property
-    def sources(self):
-        """Set of :class:`SourceFrequency` objects that this frequency
-        depends on.
-
-        :getter: Returns the set of frequencies (read-only).
-        """
-        return self.__sources
-
-    @property
-    def f(self):
-        """Calculate and return the actual value of this frequency in Hz."""
-        return sum([f.f * n for (f, n) in self.__sources.items()])

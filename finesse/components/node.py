@@ -7,7 +7,7 @@ import weakref
 import finesse
 
 from collections import OrderedDict
-
+from copy import deepcopy
 from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
@@ -79,6 +79,14 @@ class Port(Freezable):
         self.__enabled = True
         self._freeze()
 
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        new.__component = weakref.ref(memo[id(self.__component())])
+        return new
+        
     def _add_node(self, name, direction=None, node=None):
         """
         Adds a new node to this port. Once called the new node
@@ -227,6 +235,15 @@ class Node(object):
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
 
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new 
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # Manually update the weakrefs to be correct
+        new.__port = weakref.ref(memo[id(self.__port())])
+        new.__component = weakref.ref(memo[id(self.__component())])
+        return new
+        
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
         if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
@@ -234,7 +251,7 @@ class Node(object):
 
         return "<{} {}>".format(cls, self.full_name)
 
-    @property
+    @property   
     def full_name(self):
         """
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
@@ -328,8 +345,9 @@ class Node(object):
         """
         # if not associated with a model yet, check registered connections directly
         try:
-            return (self._model.network.has_node(self) and
-                    node in self._model.network.neighbors(self))
+            a = self._model.network.has_node(self.full_name)
+            b = node.full_name in self._model.network.neighbors(self.full_name)
+            return a and b
         except ComponentNotConnected:
             return (self, node) in self.__component()._registered_connections.values()
         ##if not self.has_model():

@@ -4,7 +4,6 @@ Laser-type optical components for producing beams.
 
 import numpy as np
 
-from finesse.frequency import SourceFrequency, Frequency
 from finesse.utilities.maths import z_by_ph
 from finesse.element import model_parameter, Rebuild
 
@@ -14,6 +13,7 @@ from finesse.components.node import NodeType, NodeDirection
 
 @model_parameter('P', 1, Rebuild.PlaneWave)
 @model_parameter('phase', 0, Rebuild.PlaneWave)
+@model_parameter('f', 0, Rebuild.Frequencies & Rebuild.PlaneWave)
 class Laser(Connector, FrequencyGenerator):
     """
     An object which produces a beam with associated
@@ -61,32 +61,14 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling(self.phase_sig.i, self.p1.o)
         self._register_node_coupling(self.freq_sig.i, self.p1.o)
 
-        if isinstance(f, Frequency):
-            pass
-        elif isinstance(f, SourceFrequency):
-            f = Frequency.from_source(f)
-        else:
-            f = SourceFrequency(self.name + "_carrier", f)
-            f = Frequency.from_source(f)
-
-        self._register_frequency(f)
-        self.__f = f
+        self.f = f
 
         self.P = P
         self.phase = phase
         self.__power_coeffs = {(0, 0) : 1.0 + 0j}
 
-    @property
-    def f(self):
-        """The frequency-offset of the laser (in Hz).
-
-        :getter: Returns the laser frequency-offset.
-        :setter: Sets the laser frequency-offset.
-        """
-        return self.__f.f
-
-    @f.setter
-    def f(self, value): self.__f.f = value
+    def _source_frequencies(self):
+        return [self.f.ref]
 
     @property
     def power_coeffs(self):
@@ -100,11 +82,27 @@ class Laser(Connector, FrequencyGenerator):
         self.__power_coeffs[(n, m)] = z_by_ph(complex(np.sqrt(factor), 0), np.radians(phase))
 
     def _on_build(self, sim):
-        self.__f = self.getf(self.__f.name)
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__fsrc = None
+
+        # Let's get the correct frequency references from the simulation for filling later
+        if self.f.is_tunable:
+            # if it's tunable we want to look for the symbol that is just this
+            # lasers frequency, as it will be changing
+            for f in sim.frequencies:
+                if f.symbol == self.f.ref:
+                    self.__fsrc = f
+                    break
+        else:
+            # otherwise do some value comparisons
+            for f in sim.frequencies:
+                if float(f.f) == float(self.f):
+                    self.__fsrc = f
+                    break
+
+        assert(self.__fsrc is not None) # Didn't find a Frequency bin for this laser
 
         # TODO: (sjr) should these normalisations happen in _on_build?
-
         if sim.is_modal:
             # normalise input fields to overall power
             s = np.sum(np.array(list(self.__power_coeffs.values())))
@@ -126,14 +124,15 @@ class Laser(Connector, FrequencyGenerator):
     def _fill_matrix(self, sim, carrier=None):
         if not sim.is_audio:
             return
+
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
-
         for freq in sim.frequencies:
+            if freq.carrier != self.f:
+                continue
+
             for i, (n, m) in enumerate(sim.homs):
-                if freq.carrier != self.__f:
-                    continue
-                car = carrier.out[carrier.field(self.p1.o, self.__f.index, i)]
+                car = carrier.out[carrier.field(self.p1.o, self.f.index, i)]
 
                 # As we carry the conjugate of the lower sideband everywhere, we
                 # have to use the conjugate of the carrier
@@ -170,7 +169,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
-            return  # no RHS signal injections here
+            return  # no RHS signal injections heres
 
         # Carrier laser injection
         Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
@@ -180,7 +179,7 @@ class Laser(Connector, FrequencyGenerator):
             # TODO: (sjr) I think this is adding power beyond Laser.P value,
             #       need to fix this with normalisations
             pc = self.__power_coeffs.get((n, m), 0 + 0j)
-            sim.M().set_rhs(sim.field(self.p1.o, self.__f.index, i), Ein*pc)
+            sim.M().set_rhs(sim.field(self.p1.o, self.__fsrc.index, i), Ein*pc)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:

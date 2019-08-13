@@ -257,6 +257,7 @@ class Mirror(Surface):
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
+            # TODO ddb: The tuning term here is dependent on frequency, this needs to be fixed
             # Optical to optical connections
             np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
             np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])

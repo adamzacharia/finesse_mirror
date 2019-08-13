@@ -8,6 +8,7 @@ import numbers
 import numpy as np
 
 from finesse.detectors.general import Detector
+from finesse.element import Symbol
 
 LOGGER = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ class AmplitudeDetector(Detector):
         Returns
         -------
         float
-            The detectable frequency.
+            The detecting frequency.
         """
         return self.__f
 
@@ -60,35 +61,37 @@ class AmplitudeDetector(Detector):
     def f(self, value):
         self.__f = value
 
-        if self.has_model:
-            self._on_frequency_change()
+    def _on_build(self, sim):
+        self.__fobj = sim.get_frequency_object(self.f)
 
-    def _on_frequency_change(self):
-        if isinstance(self.f, numbers.Number):
-            self.__fobj = self._model.get_frequency_object(self.f)
+        if self.__fobj is None:
+            LOGGER.warning(f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
+                            " that is not in the simulation, returning None")
 
-            if self.__fobj is None:
-                LOGGER.warning(f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
-                                " that is not in the simulation, returning 0")
-
-    def get_output(self, model):
+    def get_output(self, DC, AC):
         """Computes the output of the amplitude detector.
 
         Parameters
         ----------
-        model : :class:`.Model`
+        sim : :class:`finesse.simulation.Simulation`
 
         Returns
         -------
         np.complex128
             The output of this `AmplitudeDetector`.
         """
-        if self.__fobj is None: return 0
+        fv  = float(self.f)
+        freq = DC.frequency_map.get(fv, None)
+        sim = DC
 
-        if self.__fobj.is_audio:
-            sim = model.signal_simulation
-        else:
-            sim = model.carrier_simulation
+        if freq is None and AC is not None:
+            freq = AC.frequency_map.get(fv, None)
+            sim = AC
+
+        if freq is None:
+            LOGGER.warning(f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
+                            " that is not being modelled, returning None")
+            return None
 
         hom = None
         if sim.is_modal:
@@ -100,14 +103,8 @@ class AmplitudeDetector(Detector):
                 raise ValueError(f"HOM index not found for (n, m) = ({self.n}, {self.m})")
         else:
             hom = 0
-        #hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
-        freq = self.__fobj
+        res = sim.out[sim.field(self._node, freq.index, hom)]
 
-        if freq is None:
-            return 0
-        else:
-            res = sim.out[sim.field(self._node, freq.index, hom)]
+        if sim.is_audio and freq.order < 0: res = res.conj()
 
-            if sim.is_audio and freq.order < 0: res = res.conj()
-
-            return np.sqrt(self._model._EPSILON0_C / 2) * res
+        return np.sqrt(self._model._EPSILON0_C / 2) * res

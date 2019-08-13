@@ -3,26 +3,26 @@ Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
 """
 
-from collections import OrderedDict, namedtuple
 import logging
-import re
 import weakref
-
-import networkx as nx
 import numpy as np
+import re
+import networkx as nx
 
+from collections import OrderedDict, namedtuple
 from finesse.cmatrix import KLUMatrix, SubMatrixView
 from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
-from finesse.frequency import Frequency, SourceFrequency
+from finesse.frequency import Frequency, generate_frequency_list
 from finesse.model import SpatialType
 from finesse.utilities import check_name
+from finesse.element import Symbol
+from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
-
-class Output:
+class Output(object):
     """
     This in an object that holds outputs from running a simulation. It is
     essentially a wrapped up Numpy structured array whose named elements are
@@ -138,7 +138,7 @@ class Output:
            N-dimensional outputs
         """
         for det in self.__model.detectors:
-            o = det.get_output(self.__model)
+            o = det.get_output(self.__model.carrier_simulation,self.__model.signal_simulation)
             self[det][index] = o
 
         self.__num += 1
@@ -161,13 +161,16 @@ class Simulation(object):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    def __init__(self, model, name, is_audio=False):
+    def __init__(self, model, name, frequencies=None, is_audio=False):
         self.__model       = model
         self.__name        = check_name(name)
         self.__M           = None
         self.__Mq          = None
         self._to_update    = []
         self.__audio_freq  = bool(is_audio)
+        self.__input_frequencies = frequencies
+        self.__frequency_map = None
+
         # register that this simulation is dependant on this model
         model._register_simulation(self)
 
@@ -180,6 +183,9 @@ class Simulation(object):
     #       the Model right now so this is for convenience
     @property
     def is_modal(self): return self.model.spatial_type == SpatialType.MODAL
+
+    @property
+    def frequency_map(self): return self.__frequency_map
 
     @property
     def model(self):
@@ -213,17 +219,6 @@ class Simulation(object):
         :getter: Returns a list of the simulation's frequencies (read-only).
         """
         return self.__frequencies
-
-    @property
-    def source_frequencies(self):
-        """The :class:`.SourceFrequency` objects that each component
-        depends on.
-
-        :getter: Returns a :class:`dict`, with
-                 :class:`.SourceFrequency` as the key, and
-                 :class:`set` of components as the value.
-        """
-        return self.__source_frequencies
 
     @property
     def name(self):
@@ -384,6 +379,30 @@ class Simulation(object):
             if hasattr(comp, "_fill_qnoise_rhs"):
                 comp._fill_qnoise_rhs(self)
 
+    def get_frequency_object(self, frequency):
+        """
+        This returns a :class:`finesse.frequency.Frequency` object.
+
+        Parameters
+        ----------
+        f : Number or :class:`finesse.element.Symbol`
+            Frequency to search for in this simulation
+        """
+        if isinstance(frequency, Symbol):
+            if frequency.is_changing:
+                # if it's tunable we want to look for the symbol that is just this
+                # lasers frequency, as it will be changing
+                for f in self.frequencies:
+                    if f.symbol == frequency:
+                        return f
+
+        f_value = float(frequency)
+        # otherwise do some value comparisons
+        for f in self.frequencies:
+            if float(f.f) == float(frequency):
+                return f
+
+        return None
 
     def __enter__(self):
         """
@@ -410,43 +429,53 @@ class Simulation(object):
         #       field of Model perhaps
         if self.is_modal: self.model.beam_trace()
 
+        network = self.model.network
+
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
-            self.__nodes = self.model.optical_network.nodes
+            # convert from weakrefs
+            self.__nodes = [network.nodes[n]['weakref']()
+                            for n in network.nodes
+                            if 'optical' in network.nodes[n]]
         else:
             # For audio matrix we solve all types
-            self.__nodes = self.model.network.nodes
+            self.__nodes = [network.nodes[n]['weakref']() for n in network.nodes]
 
-        # Make sure we have all the right frequencies before we build
-        # everything
-        # TODO: This should be here but it creates new frequency objects and
-        # replaces those before it even though it's the "same" frequency bin.
-        # self.model.update_frequencies()
+        # If no frequencies were specified then generate a default set
+        if self.__input_frequencies is None:
+            self.__input_frequencies = generate_frequency_list(self.model)
 
-        # If making an audio matrix we make the upper and lower
-        # around each of the frequencies in the model
-        if not self.is_audio:
-            self.__frequencies = self.model.frequencies
-            self.__source_frequencies = self.model.source_frequencies
-        else:
-            self.__frequencies = []
-            audio = self.model.fsig
-            self.__source_frequencies = self.model.source_frequencies
-            self.__source_frequencies[audio] = set()
+        self.__frequencies = []
 
-            N = 0
-            for freq in self.model.frequencies:
-                upper = freq + Frequency.from_source(audio)
-                upper.order = +1
-                upper.carrier = freq
-                lower = freq - Frequency.from_source(audio)
-                lower.order = -1
-                lower.carrier = freq
-                upper.index = N
-                lower.index = N + 1
-                self.__frequencies.append(upper)
-                self.__frequencies.append(lower)
-                N += 2
+        # Now loop over the requested frequencies for this simulation
+        # and generate the frequency bin objects
+        for i,f in enumerate(self.__input_frequencies):
+            self.__frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+
+        # # If making an audio matrix we make the upper and lower
+        # # around each of the frequencies in the model
+        # if not self.is_audio:
+        #     self.__frequencies = self.model.frequencies
+        #     self.__source_frequencies = self.model.source_frequencies
+        # else:
+        #     self.__frequencies = []
+        #     audio = self.model.fsig
+        #     self.__source_frequencies = self.model.source_frequencies
+        #     self.__source_frequencies[audio] = set()
+        #
+        #     N = 0
+        #     for freq in self.model.frequencies:
+        #         upper = freq + Frequency.from_source(audio)
+        #         upper.order = +1
+        #         upper.carrier = freq
+        #         lower = freq - Frequency.from_source(audio)
+        #         lower.order = -1
+        #         lower.carrier = freq
+        #         upper.index = N
+        #         lower.index = N + 1
+        #         self.__frequencies.append(upper)
+        #         self.__frequencies.append(lower)
+        #         N += 2
 
         Nf   = len(self.__frequencies)
         if self.is_modal:
@@ -504,6 +533,10 @@ class Simulation(object):
             if hasattr(el, "_on_build"):
                 el._on_build(self)
 
+        for el in self.__detectors:
+            if hasattr(el, "_on_build"):
+                el._on_build(self)
+
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
         for owner in self.__edge_owners:
@@ -514,7 +547,7 @@ class Simulation(object):
 
             # For each connection this element wants...
             for name in owner._registered_connections:
-                nio = owner._registered_connections[name]  # (input, output)
+                nio = tuple((_() for _ in owner._registered_connections[name])) # convert weak ref (input, output)
                 # If we are a carrier matrix only compute optics, no AC
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
@@ -527,7 +560,7 @@ class Simulation(object):
                         #for k in range(Nhom):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and not owner._couples_frequency(name, ifreq, ofreq):
+                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
                             continue
                         elif not couples_f and ifreq != ofreq:
                             # If it doesn't couple frequencies and the
@@ -604,71 +637,6 @@ class Simulation(object):
         # of the system, so inverse that here...
         self.out = -1 * self.M().solve()
 
-    def __get_component(self, name):
-        """Get a component in the simulation by name.
-
-        Parameters
-        ----------
-        name : str
-            The name of the component to get
-
-        Returns
-        -------
-        obj : Sub-class of :class:`.ModelElement`
-            The requested component
-        """
-        for c in self.__edge_owners:
-            if c.name == name:
-                return c
-        raise ValueError(f"Component {name} not found in simulation.")
-
-    def __update_puts(self):
-        """Recalculate all `put` commands."""
-        for put in self.model.puts:
-            comp = put[0]
-            if isinstance(comp, str):
-                comp = self.__get_component(comp)
-            # TODO: correct value handling, need to be able to get references
-            # to component attributes, variables etc.
-            value = int(put[2])
-            setattr(comp, put[1], value)
-
-    def update_source_frequency(self, name, f):
-        """Update a :class:`.SourceFrequency`'s frequency.
-
-        Parameters
-        ----------
-        name : str
-            The name of the :class:`.SourceFrequency` to update.
-        f : float
-            The new frequency value to set.
-        """
-        for freq, comp_list in self.__source_frequencies.items():
-            if freq.name == name:
-                freq.f = f
-                for comp in comp_list:
-                    comp._update_source_frequency(self, freq)
-
-        # TODO: This should really be more efficient
-
-    def update_puts(self):
-        """
-        This runs through the put commands and sets all the relevant values
-        """
-        for put in self.model.puts:
-            comp = put[0]
-            if isinstance(comp, str):
-                comp = self.__get_component(comp)
-            # TODO: correct value handling, need to be able to get references
-            # to component attributes, variables etc.
-            if put[2] == "$x1":
-                xaxis["component"].append((comp, 1))
-            elif put[2] == "$mx1":
-                xaxis["component"].append((comp, -1))
-            else:
-                value = int(put[2])
-                setattr(comp, put[1], value)
-
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
 
@@ -704,6 +672,9 @@ class Simulation(object):
         if self.is_modal:
             self.model.beam_trace()
             self.compute_knm()
+
+
+        self.__frequency_map = {f.f:f for f in self.frequencies}
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix: self.fill(fill_all=True, carrier=carriers)

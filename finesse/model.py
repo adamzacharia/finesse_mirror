@@ -7,12 +7,8 @@ and manipulating interferometer systems.
 import enum
 import numbers
 import weakref
-from copy import copy, deepcopy
-from collections import Iterable, OrderedDict, defaultdict
-
 import numpy as np
 import networkx as nx
-
 import logging
 
 from finesse import constants
@@ -23,11 +19,13 @@ from finesse.detectors import Detector
 from finesse.element import ModelElement
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.frequency import SourceFrequency, Frequency
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
+
+from collections import Iterable, OrderedDict, defaultdict
+from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +71,6 @@ class Model(object):
         """
 
         # graph storage
-        self.__nx = nx
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
@@ -86,19 +83,12 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-        self.__freq_map = None
-        self.__frequency_generators = []
-        self.__spaces = Freezable()
-
-        # attributes for running simulations
-        self.__puts = []
-        self.__xaxis = None
-        self.__yaxis = None
 
         # frequency storage
-        self.__source_frequencies = dict()
-        self.__frequencies = []
+        self.__frequencies = set()
         self.__frequency_change_callbacks = []
+        self.__freq_map = None
+        self._frequency_generators = []
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
@@ -141,6 +131,23 @@ class Model(object):
         self._UNIT_VACUUM = 1
 
         self._freeze()
+
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+
+        # update all the weakrefs we have in the network
+        for n in new.network.nodes:
+            new.network.nodes[n]['weakref'] = weakref.ref(memo[id(self.network.nodes[n]['weakref']())])
+            new.network.nodes[n]['owner'] = weakref.ref(memo[id(self.network.nodes[n]['owner']())])
+
+        for e in new.network.edges:
+            new.network.edges[e]['in_ref'] = weakref.ref(memo[id(self.network.edges[e]['in_ref']())])
+            new.network.edges[e]['out_ref'] = weakref.ref(memo[id(self.network.edges[e]['out_ref']())])
+            new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
+
+        return new
 
     @property
     def network(self):
@@ -459,14 +466,6 @@ class Model(object):
         return tuple(self.__cavities.keys())
 
     @property
-    def puts(self):
-        """The put commands stored in the model as a tuple object.
-
-        :getter: Returns a tuple of the puts in the model (read-only).
-        """
-        return tuple(self.__puts)
-
-    @property
     def is_built(self):
         """
         Flag indicating whether the model has been built.
@@ -479,7 +478,7 @@ class Model(object):
         bool
             `True` if the model has been built, `False` otherwise.
         """
-        return self.__nx.is_frozen(self.network)
+        return nx.is_frozen(self.network)
 
     @property
     def fsig(self):
@@ -511,48 +510,6 @@ class Model(object):
         :getter: Returns the most recent beam trace output (read-only).
         """
         return self.__last_trace
-
-    @property
-    def xaxis(self):
-        """Dictionary of xaxis attributes for the simulation to plot data
-        points for. Has the format:
-
-        {
-            component: str,
-            parameter: str,
-            scale: str,
-            min: float,
-            max: float,
-            steps: int
-        }
-
-        :getter: Returns a copy of the dictionary (read-only).
-        :setter: Sets the dictionary.
-        """
-        return copy(self.__xaxis)
-
-    @xaxis.setter
-    def xaxis(self, value):
-        self.__xaxis = value
-
-    @property
-    def yaxis(self):
-        """Dictionary of yaxis attributes for the simulation to plot data
-        points for. Has the format:
-
-        {
-            scale: str,
-            axis: str
-        }
-
-        :getter: Returns a copy of the dictionary (read-only).
-        :setter: Sets the dictionary.
-        """
-        return copy(self.__yaxis)
-
-    @yaxis.setter
-    def yaxis(self, value):
-        self.__yaxis = value
 
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
@@ -653,34 +610,22 @@ class Model(object):
         obj._set_model(self)
 
         if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
-            if isinstance(obj, Space):
-                for node in obj.nodes:
-                    if node.type == NodeType.ELECTRICAL:
-                        self.__add_node_to_graph(node, obj)
+            for node in obj.nodes:
+                self.__add_node_to_graph(node, obj)
 
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
-                self.__add_connection_to_graph(key, From, To, obj)
-
-            # coupling type attributes must be set after adding edges
-            # so that neighbour checking is allowed
-            for key in obj._registered_connections:
-                From, To = obj._registered_connections[key]
-                self.network[From][To]["coupling_type"] = obj.coupling_type(From, To)
+                self.__add_connection_to_graph(key, From(), To(), obj)
 
             self.__update_optical_network()
 
-            self.__spaces._unfreeze()
-
-            if hasattr(self.__spaces, obj.name):
-                raise Exception("Space name {} already added".format(obj.name))
-
-            setattr(self.__spaces, obj.name, obj)
-            self.__spaces._freeze()
-
-            self._unfreeze()
-            setattr(self, obj.name, obj)
-            self._freeze()
+            # self.__spaces._unfreeze()
+            #
+            # if hasattr(self.__spaces, obj.name):
+            #     raise Exception("Space name {} already added".format(obj.name))
+            #
+            # setattr(self.__spaces, obj.name, obj)
+            # self.__spaces._freeze()
 
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model
@@ -688,15 +633,6 @@ class Model(object):
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
 
             self.__detectors[obj] = len(self.__detectors)
-
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid component name. An attribute"
-                                "called {} already exists for the Model".format( obj.name ))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
@@ -708,14 +644,6 @@ class Model(object):
             # cavity itself as previous q values required for the trace are not
             # yet computed
             obj.update()
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid cavity name. An attribute"
-                                "called {} already exists for the Model".format(obj.name))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
@@ -726,31 +654,14 @@ class Model(object):
 
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
-                self.__add_connection_to_graph(key, From, To, obj)
-
-            # coupling type attributes must be set after adding edges
-            # so that neighbour checking is allowed
-            for key in obj._registered_connections:
-                From, To = obj._registered_connections[key]
-                self.network[From][To]["coupling_type"] = obj.coupling_type(From, To)
+                self.__add_connection_to_graph(key, From(), To(), obj)
 
             self.__update_optical_network()
 
             self.__components[obj] = len(self.__components)
+
             if isinstance(obj, FrequencyGenerator):
-                self.__frequency_generators.append(obj)
-
-            self._unfreeze()
-
-            if hasattr(self, obj.name):
-                raise Exception("Not a valid component name. An attribute"
-                                "called {} already exists for the Model".format(obj.name))
-
-            setattr(self, obj.name, obj)
-            self._freeze()
-
-        elif type(obj) is SourceFrequency:
-            self.__source_frequencies[obj] = set()
+                self._frequency_generators.append(obj)
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
@@ -761,63 +672,68 @@ class Model(object):
         else:
             raise Exception("Could not add object {}".format(str(obj)))
 
+        if obj._add_to_model_namespace:
+            # If the elment requests asks it will be added to the model namespace
+            if hasattr(self, obj.name):
+                raise Exception(f"Not a valid {obj.__class__.__name__} name. An attribute"
+                                "called `{obj.name}` already exists in the Model")
+
+            parent = self
+
+            for _ in obj._namespace.split('.'):
+                if len(_)>0:
+                    curr = Freezable()
+                    parent._unfreeze()
+                    setattr(parent, _, curr)
+                    parent._freeze()
+                    parent = curr
+
+            parent._unfreeze()
+            setattr(parent, obj.name, obj)
+            parent._freeze()
 
         if hasattr(obj, "_on_add"): obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements.append(obj)
 
-    def put(self, component, parameter, variable, add=False):
-        """Set a component parameter to a variable.
-
-        Parameters
-        ----------
-        component : Sub-class of :class:`.ModelElement` or str
-            The component or name of componenent to set the parameter of.
-
-        parameter : str
-            The name of the parameter to set.
-
-        variable : str
-            The variable name to set the parameter to.
-
-        add : bool, optional
-            Whether to add `variable` to the initial value of the parameter.
-            Defaults to False (overwrite the parameter).
-        """
-        self.__puts.append((component, parameter, variable, add))
-
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
-        if not self.network.has_node(node):
-            self.network.add_node(node, owner=weakref.ref(owner))
+        if not self.network.has_node(node.full_name):
+            ref = node.full_name
+            self.network.add_node(ref, weakref=weakref.ref(node), owner=weakref.ref(owner))
 
             if node.type == NodeType.OPTICAL:
-                self.network.node[node]['optical'] = True
+                self.network.node[ref]['optical'] = True
             elif node.type == NodeType.MECHANICAL:
-                self.network.node[node]['mechanical'] = True
+                self.network.node[ref]['mechanical'] = True
             elif node.type == NodeType.ELECTRICAL:
-                self.network.node[node]['electrical'] = True
+                self.network.node[ref]['electrical'] = True
             else:
                 raise Exception("Type unhandled")
         else:
-            raise Exception("Node {} already added".format(node))
-
+            # Spaces have duplicate optical nodes so don't complain about them
+            if not(isinstance(owner, Space) or isinstance(owner, Wire) or isinstance(owner, Joint)):
+                if node.type == NodeType.OPTICAL:
+                    raise Exception("Node {} already added".format(node))
 
     def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
 
         for _ in [From, To]:
-            if not self.network.has_node(_):
+            if not self.network.has_node(_.full_name):
                 raise Exception("Node {} hasn't been added".format(_))
 
-        self.network.add_edge(From, To, name=name, owner=weakref.ref(owner), length=1)
+        self.network.add_edge(From.full_name, To.full_name, name=name,
+                                    in_ref=weakref.ref(From), out_ref=weakref.ref(To),
+                                    owner=weakref.ref(owner), length=1,
+                                    coupling_type= owner.coupling_type(From, To))
 
     def __update_optical_network(self):
-        self.__optical_network = self.__nx.DiGraph(
+        self.__optical_network = nx.DiGraph(
             [e for e in self.network.edges
              if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
         )
@@ -884,81 +800,29 @@ class Model(object):
         for cav in other.cavities:
             self.add(cav)
 
-        self.__network = self.__nx.compose(self.__network, other.network)
+        self.__network = nx.compose(self.__network, other.network)
 
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
-    # def add_source_frequency(self, freq):
-    #     """Add a :class:`.SourceFrequency` to the model description.
-    #
-    #     Parameters
-    #     ----------
-    #     freq: :class:`.SourceFrequency`
-    #         The frequency to add.
-    #     """
-    #     if freq in self.__source_frequencies:
-    #         LOGGER.warn(f"SourceFrequency {freq.name} already added to model")
-    #     else:
-    #         self.__source_frequencies[freq] = set()
+    def add_frequency(self, freq):
+        """Add a :class:`.SourceFrequency` to the model description.
+
+        Parameters
+        ----------
+        freq: :class:`.SourceFrequency`
+            The frequency to add.
+        """
+        if freq in self.__frequencies:
+            LOGGER.warn(f"Frequency {freq.name} already added to model")
+        else:
+            self.__frequencies.add(freq)
 
     def get_frequency_object(self, frequency_value):
         if frequency_value in self.__freq_map:
             return self.__freq_map[frequency_value][0]
         else:
             return None
-
-    def update_frequencies(self):
-        """Iterate through all components, adding frequencies to the model as
-        necessary and informing the components.
-        """
-
-        source_comp = []
-
-        N = 0
-        for comp in self.__frequency_generators:
-            freqs = comp._registered_frequencies()
-
-            for freq in freqs:
-                for source in freq.sources:
-                    if source in self.__source_frequencies:
-                        self.__source_frequencies[source].add(comp)
-                    else:
-                        self.__source_frequencies[source] = {comp}
-                if freq.order == 0:
-                    freq.index = N
-                    N += 1
-                    source_comp.append((comp, freq))
-                    self.__frequencies.append(freq)
-
-        for comp, freq in source_comp:
-            comp._on_response(weakref.ref(freq))
-
-        for comp in self.__frequency_generators:
-            freqs = comp._registered_frequencies()
-            for freq in freqs:
-                if freq.order == 0:
-                    continue
-                # This is a modulation
-                for carrier in copy(self.__frequencies):
-                    if carrier.order != 0:
-                        continue
-                    f = carrier + freq
-                    f.order = freq.order
-                    f.index = N
-                    if f not in self.__frequencies:
-                        self.__frequencies.append(f)
-                        N += 1
-                    idx = self.__frequencies.index(f)
-                    comp._on_response(weakref.ref(self.__frequencies[idx]))
-
-        # create mapping from frequency value ot object
-        self.__freq_map = defaultdict(list)
-        for _ in self.frequencies:
-            self.__freq_map[_.f].append(_)
-
-        # inform any object that cares the frequency vector has updated
-        for _ in self.__frequency_change_callbacks: _()
 
     def chain(self, *args, start=None, port=None):
         """
@@ -1213,8 +1077,8 @@ class Model(object):
         Fruchterman-Reingold force-directed algorithm."""
         import matplotlib.pyplot as plt
 
-        pos = self.__nx.spring_layout(self.network, weight="length")
-        self.__nx.draw(self.network, pos)
+        pos = nx.spring_layout(self.network, weight="length")
+        nx.draw(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1288,10 +1152,7 @@ class Model(object):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        self.__nx.freeze(self.network)
-
-        # TODO: remove this when the update frequencies in Simulation:__enter__ is fixed
-        self.update_frequencies()
+        nx.freeze(self.network)
         self.__toggle_param_locks(True)
 
         self._unfreeze()
@@ -1348,7 +1209,7 @@ class Model(object):
             raise Exception("Model has not been built")
 
     def __node_exists_check(self, node):
-        if not self.__network.has_node(node):
+        if not self.__network.has_node(node.full_name):
             raise NodeException("Node {} is not in the model".format(node), node)
 
     def path(self, from_node, to_node, via_node=None):
@@ -1389,8 +1250,8 @@ class Model(object):
         except NodeException: raise
 
         if via_node is None:
-            try: path = self.__nx.shortest_path(self.optical_network, from_node, to_node)
-            except self.__nx.exception.NetworkXNoPath: raise
+            try: path = nx.shortest_path(self.optical_network, from_node, to_node)
+            except nx.exception.NetworkXNoPath: raise
 
             path_between = [
                 (node, node.component) for node in path
@@ -1409,23 +1270,23 @@ class Model(object):
 
         try:
             paths = [
-                self.__nx.shortest_path(
+                nx.shortest_path(
                     self.optical_network, from_node, via_node[0]
                 )
             ]
             # find intermediate paths
             for i, node in enumerate(via_node[:-1]):
                 paths.append(
-                    self.__nx.shortest_path(
+                    nx.shortest_path(
                         self.optical_network, node, via_node[i+1]
                     )
                 )
             paths.append(
-                self.__nx.shortest_path(
+                nx.shortest_path(
                     self.optical_network, via_node[-1], to_node
                 )
             )
-        except self.__nx.exception.NetworkXNoPath: raise
+        except nx.exception.NetworkXNoPath: raise
 
         path_between = [
             (node, node.component) for node in paths[0]
@@ -1469,7 +1330,7 @@ class Model(object):
 
         nodes_between_set = {
             node
-            for path in self.__nx.all_simple_paths(
+            for path in nx.all_simple_paths(
                 self.__network, source=from_node, target=to_node
             )
             for node in path
@@ -1499,7 +1360,7 @@ class Model(object):
 
             Plane to set the parameter for.
         """
-        if not self.__network.has_node(node):
+        if not self.__network.has_node(node.full_name):
             raise NodeException("Specified node does not exist within the model", node)
 
         if hasattr(q, "__getitem__") and not isinstance(q, complex):
@@ -1806,4 +1667,3 @@ class Model(object):
             from_node=from_node, to_node=to_node, via_node=via_node,
             q_in=q_in,
             datax=datax, datay=datay)
-
