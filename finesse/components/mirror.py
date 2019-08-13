@@ -4,6 +4,7 @@ Dielectric interface type components representing physical mirrors.
 
 from dataclasses import dataclass
 import enum
+import logging
 
 import numpy as np
 
@@ -15,6 +16,8 @@ from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.node import NodeDirection, NodeType
+
+LOGGER = logging.getLogger(__name__)
 
 class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1
@@ -447,7 +450,11 @@ class Mirror(Surface):
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                        f"of knm matrices for: {self.name}")
             return
+
+        LOGGER.info(f"Computing knm matrices for: {self.name}")
 
         # get beam parameters...
         node_q_map = sim.model.last_trace
@@ -502,3 +509,10 @@ class Mirror(Surface):
             nr1, nr2,
             KnmMirrorNodeDirection.MR21
         )
+
+        # TODO (sjr) more informative logging for Knm, showing which elements correspond
+        #            to which mode couplings
+        LOGGER.info(f"\tK11 = {self.knm_matrices.K11.tolist()}")
+        LOGGER.info(f"\tK22 = {self.knm_matrices.K22.tolist()}")
+        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
+        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")

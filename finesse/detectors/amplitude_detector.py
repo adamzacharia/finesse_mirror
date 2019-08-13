@@ -90,8 +90,17 @@ class AmplitudeDetector(Detector):
         else:
             sim = model.carrier_simulation
 
-        # TODO: implement correct hom index once they're in
-        hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
+        hom = None
+        if sim.is_modal:
+            for i, (n, m) in enumerate(sim.homs):
+                if self.n == n and self.m == m:
+                    hom = i
+                    break
+            if hom is None:
+                raise ValueError(f"HOM index not found for (n, m) = ({self.n}, {self.m})")
+        else:
+            hom = 0
+        #hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         freq = self.__fobj
 
         if freq is None:

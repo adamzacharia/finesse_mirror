@@ -1609,6 +1609,7 @@ class Model(object):
         if not self._retrace_required:
             self._trace_changed = False
             LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")
+            return self.__last_trace
 
         if not len(self.__cavities) and not len(self.__gauss_commands):
             raise NodeException("A beam parameter must be defined at a "
@@ -1728,8 +1729,9 @@ class Model(object):
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
-        LOGGER.info("Writing beam trace results to a TraceSolution object.")
+        LOGGER.info("Storing beam trace results.")
         trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
+        LOGGER.info(f"\n{trace}")
         self._tracer.symbolic = False
         if symbolic:
             # all cavities will have symbolic properties at this point if symbolic is True

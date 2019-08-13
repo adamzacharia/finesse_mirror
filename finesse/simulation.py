@@ -349,6 +349,10 @@ class Simulation(object):
         """
         return self.__submatrices[key]
 
+    def compute_knm(self):
+        for fn in self.__compute_knm_matrices:
+            fn(self)
+
     def fill(self, fill_all=True, carrier=None):
         if fill_all:
             todo = self.__edge_owners
@@ -488,10 +492,14 @@ class Simulation(object):
 
         # Store all the elements that might fill the RHS
         self.__fill_rhs = []
+        self.__compute_knm_matrices = []
 
         for el in self.__components:
             if hasattr(el, "_fill_rhs"):
                 self.__fill_rhs.append(el._fill_rhs)
+
+            if hasattr(el, "_compute_knm_matrices"):
+                self.__compute_knm_matrices.append(el._compute_knm_matrices)
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
@@ -692,6 +700,10 @@ class Simulation(object):
         """
         if not self.model.is_built:
             raise Exception("Model has not been built")
+
+        if self.is_modal:
+            self.model.beam_trace()
+            self.compute_knm()
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix: self.fill(fill_all=True, carrier=carriers)
