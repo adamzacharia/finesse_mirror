@@ -6,10 +6,6 @@
 
 .. currentmodule:: finesse.tracing.tracer
 
-Enums
-=====
-
-.. autoclass:: TraceType
 
 Overview
 ========

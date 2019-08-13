@@ -973,10 +973,7 @@ class Model(object):
         Make a quick 1m cavity and store the added components into
         variables::
 
-        >>> l1, m1, m2 = ifo.chain(Laser('l1'),
-                                   Mirror('m1'),
-                                   1,
-                                   Mirror('m2'))
+            l1, m1, m2 = ifo.chain(Laser('l1'), Mirror('m1'), 1, Mirror('m2'))
 
         Or be more specific about connection parameters by providing a
         dictionary. This dictionary is passed to the
@@ -984,26 +981,31 @@ class Model(object):
         options you can specify. For optical connections we can set
         lengths and refractive index of the space::
 
-        >>> ifo.chain(Laser('l1'),
-                      Mirror('AR'),
-                      {'L':1e-2, 'nr':1.45},
-                      Mirror('HR'))
+            ifo.chain(
+                Laser('l1'),
+                Mirror('AR'),
+                {'L':1e-2, 'nr':1.45},
+                Mirror('HR')
+            )
 
         A pre-constructed :class:`.Space`, :class:`.Wire` or
         :class:`.Joint` can also be used::
 
-        >>> ifo.chain(Laser('l1'),
-                      Mirror('AR'),
-                      Space('scav', L=1e-2, nr=1.45),
-                      Mirror('HR'))
+            ifo.chain(
+                Laser('l1'),
+                Mirror('AR'),
+                Space('scav', L=1e-2, nr=1.45),
+                Mirror('HR')
+            )
 
         The starting point of the chain can be specfied for more
         complicated setups like a Michelson::
 
-        >>> ifo = Model()
-        >>> ifo.chain(Laser('lsr'), Beamsplitter('bs'))
+            ifo = Model()
+            ifo.chain(Laser('lsr'), Beamsplitter('bs'))
 
-        >>> ifo.chain(
+            # connecting YARM to BS
+            ifo.chain(
                 1,
                 Mirror('itmy'),
                 1,
@@ -1012,7 +1014,8 @@ class Model(object):
                 port=2,
             )
 
-        >>> ifo.chain(
+            # connecting XARM to BS
+            ifo.chain(
                 1,
                 Mirror('itmx'),
                 1,
@@ -1750,7 +1753,7 @@ class Model(object):
 
         Parameters
         ----------
-        q_in : :class:`.BeamParam`
+        q_in : :class:`.BeamParam` or complex
             Input beam parameter at `from_node`.
 
         from_node : :class:`.OpticalNode`
@@ -1768,10 +1771,10 @@ class Model(object):
 
         Returns
         -------
-        trace : :class:`.BeamTrace` (or two-element tuple of)
+        out : :class:`.TraceSolution` (or two-element tuple of)
             An object containing the data of the beam traced along
             the given path. If `direction = None` then a two-element
-            tuple of :class:`.BeamTrace` instances is returned, the
+            tuple of :class:`.TraceSolution` instances is returned, the
             first element containing the 'x' direction trace and the
             second element containing the 'y' direction trace.
 

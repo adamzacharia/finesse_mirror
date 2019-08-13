@@ -14,7 +14,7 @@ from libc.stdio cimport printf
 import array                # Python builtin module
 from cpython cimport array  # array.pxd / arrayarray.h
 
-COMPLEX = np.complex128
+from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
 cdef extern from "stdlib.h":
     void  free(void* ptr)
@@ -89,7 +89,6 @@ cdef status_string(int status):
     else:
         return "UNKNOWN"
 
-ctypedef np.complex128_t complex_t
 ctypedef np.npy_intp SIZE_t
 
 class _Column(object):

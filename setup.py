@@ -5,7 +5,9 @@ from Cython.Distutils import Extension
 import pkg_resources
 import os
 import sys
+import platform
 
+SYS_NAME = platform.system()
 
 def is_installed(requirement):
     try:
@@ -44,6 +46,7 @@ def ext_modules():
     library_dirs = []
     # Stops numpy version warning, cython uses an older API on purpose
     define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
+    extra_compile_args = ['-O3']
 
     if conda_include is not None:
         include_dirs.append(conda_include)
@@ -55,7 +58,7 @@ def ext_modules():
         libraries=['klu'],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=['-O3'],
+        extra_compile_args=extra_compile_args,
         define_macros=define_macros,
         language='c',
     )
@@ -64,7 +67,7 @@ def ext_modules():
         sources=[root_dir+"/finesse/constants.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=['-O3'],
+        extra_compile_args=extra_compile_args,
         define_macros=define_macros,
         language='c',
     )
@@ -73,7 +76,7 @@ def ext_modules():
         sources=[root_dir+"/finesse/cmath/cmath.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=['-O3'],
+        extra_compile_args=extra_compile_args,
         define_macros=define_macros,
         language='c',
     )
@@ -82,9 +85,8 @@ def ext_modules():
         sources=[root_dir+"/finesse/knm.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        # TODO (sjr) detect if we are on Windows, if so use '/openmp' instead of '-fopenmp' here
-        extra_compile_args=['-O3', '-fopenmp'],
-        extra_link_args=['-fopenmp'],
+        extra_compile_args=extra_compile_args + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
@@ -93,7 +95,7 @@ def ext_modules():
         sources=[root_dir+"/finesse/utilities/maths.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=['-O3'],
+        extra_compile_args=extra_compile_args,
         define_macros=define_macros,
         language='c',
     )

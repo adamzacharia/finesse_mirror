@@ -1,26 +1,19 @@
-finesse.utilities.xaxis
-=======================
+===================================================================
+``finesse.utilities.xaxis`` -- Running simulations over data ranges
+===================================================================
 
 .. automodule:: finesse.utilities.xaxis
 
-   
-   
-   .. rubric:: Functions
+.. currentmodule:: finesse.utilities.xaxis
 
-   .. autosummary::
-   
-      noxaxis
-      run_axes
-      step
-      x2axis
-      xaxis
-   
-   
+Functions
+=========
 
-   
-   
-   
+.. autosummary::
+    :toctree: generated/
 
-   
-   
-   
+    noxaxis
+    run_axes
+    step
+    x2axis
+    xaxis

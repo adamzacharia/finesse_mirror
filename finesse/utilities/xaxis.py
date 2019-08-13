@@ -1,11 +1,11 @@
 """
-A collection of functions that run simulations
-
-run_axes
+A collection of functions that run simulations.
 """
+
 import numpy as np
-import finesse
 import logging
+
+from finesse.exceptions import ParameterLocked
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,23 +28,21 @@ def run_axes(model, *args):
 
     Parameters
     ----------
-    model : :class:`finesse.model.Model`
+    model : :class:`.Model`
         Model to run
     *args
         pair of parameter and array to scan it over
 
-    Example
-    -------
+    Examples
+    --------
 
     >>> ifo = Model()
     >>> l1 = Laser('l1',  P=1)
     >>> pd = Photodiode('pd')
     >>> ifo.connect(l1, pd)
     >>> ifo.add( PowerDetector('P', pd.n1.i) )
-    >>> out = ifo.run_axes(ifo, l1.P, np.linspace(0,1,3),
-    >>>                    l1.phase, np.linspace(90,180,5))
+    >>> out = ifo.run_axes(ifo, l1.P, np.linspace(0,1,3), l1.phase, np.linspace(90,180,5))
     >>> print(out.P, out.x1, out.x2)
-
     """
     from finesse.simulation import Output
 
@@ -142,7 +140,7 @@ def xaxis(param, start, stop, steps):
 
     Parameters
     ----------
-    param : :class: finesse.element.ModelParameter
+    param : :class:`.ModelParameter`
         Parameter of component to scan
     start, stop : float
         Start and end values of the scan
@@ -151,7 +149,7 @@ def xaxis(param, start, stop, steps):
 
     Returns
     -------
-    output : :class:`finesse.simulation.Output`
+    output : :class:`.Output`
     """
     return run_axes(param._model, param, np.linspace(start, stop, steps))
 
@@ -166,8 +164,8 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
     param2 is in the inner loop and param1 in the outer loop.
 
     Parameters
-    ----------s
-    param1, param2 : :class: finesse.element.ModelParameter
+    ----------
+    param1, param2 : :class:`.ModelParameter`
         Parameter of component to scan
     start1, stop1, start2, stop2 : float
         Start and end values of the scan
@@ -176,7 +174,7 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
 
     Returns
     -------
-    output : :class:`finesse.simulation.Output`
+    output : :class:`.Output`
     """
     return run_axes(param1._model,
                     param1, np.linspace(start1, stop1, steps1),

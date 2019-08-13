@@ -188,6 +188,9 @@ class Tracer(object):
 
             if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
+                if isinstance(q_in, complex):
+                    q_in = BeamParam(q_in)
+
                 try: datax = kwargs["datax"]
                 except KeyError: datax = None
                 try: datay = kwargs["datay"]

@@ -208,7 +208,7 @@ class TraceSolution(object):
         #        q_set_mode
         #    )
 
-        return TraceSolution(numeric, False, self.__model, TraceType.SIMULATION)
+        #return TraceSolution(numeric, False, self.__model, TraceType.SIMULATION)
 
     @property
     def data_qx(self):
