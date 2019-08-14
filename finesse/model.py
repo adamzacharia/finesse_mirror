@@ -76,14 +76,11 @@ class Model(object):
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
 
-        # list of all model elements
-        self.__elements = []
-
         # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-
+        
         # frequency storage
         self.__frequencies = set()
         self.__frequency_change_callbacks = []
@@ -130,11 +127,12 @@ class Model(object):
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
 
+        self.__elements = OrderedDict() # list of all model elements
         self._freeze()
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
-        memo[id(self)] = new
+        memo[id(self)] = newly
         new.__dict__.update(deepcopy(self.__dict__, memo))
 
         # update all the weakrefs we have in the network
@@ -148,6 +146,13 @@ class Model(object):
             new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
 
         return new
+
+    @property
+    def elements(self):
+        """
+        Dictionary of all the model elements with the keys as their names
+        """
+        return self.__elements.copy()
 
     @property
     def network(self):
@@ -431,17 +436,6 @@ class Model(object):
         return tuple(self.__source_frequencies.keys())
 
     @property
-    def spaces(self):
-        """The spaces stored in the model as a :class:`collections.OrderedDict`
-        instance.
-
-        :getter: Returns an ordered dictionary of the spaces in the model (read-only).
-        """
-        spaces = vars(self.__spaces)
-        if "____FROZEN____" in spaces: spaces.pop("____FROZEN____")
-        return spaces.values()
-
-    @property
     def components(self):
         """The components stored in the model as a tuple object.
 
@@ -601,9 +595,13 @@ class Model(object):
 
         try:
             if obj._model is not None:
-                raise Exception("Element {} already thinks it is attached to a model".format( obj.name ))
+                raise Exception(f"Element {obj.name} already thinks it is attached to a different model")
         except ComponentNotConnected:
             pass
+            
+        if obj.name in self.__elements:
+            raise Exception(f"An element with the name {obj.name} is already present"
+                            f" in the model ({self.__elements[obj.name]})")
 
         assert(isinstance(obj, ModelElement))
 
@@ -682,7 +680,10 @@ class Model(object):
 
             for _ in obj._namespace.split('.'):
                 if len(_)>0:
-                    curr = Freezable()
+                    if hasattr(parent, _):
+                        curr = getattr(parent, _):
+                    else:
+                        curr = Freezable()
                     parent._unfreeze()
                     setattr(parent, _, curr)
                     parent._freeze()
@@ -695,7 +696,7 @@ class Model(object):
         if hasattr(obj, "_on_add"): obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
-        self.__elements.append(obj)
+        self.__elements[obj.name] = obj
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -1089,7 +1090,8 @@ class Model(object):
         Togglin
         """
         LOGGER.info(f"Toggle parameter lock to {state}")
-        for el in self.__elements:
+        for k in self.__elements:
+            el = self.__elements[k]
             for p in el._params:
                 # if this is marked as tunable then don't lock it
                 if p.is_tunable and state == True:
