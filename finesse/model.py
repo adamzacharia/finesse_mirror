@@ -132,7 +132,7 @@ class Model(object):
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
-        memo[id(self)] = newly
+        memo[id(self)] = new
         new.__dict__.update(deepcopy(self.__dict__, memo))
 
         # update all the weakrefs we have in the network
