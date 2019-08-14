@@ -22,6 +22,9 @@ ifo.connect(m1, pd1)
 ifo.add( PowerDetector('Pt', m1.p2.o) )
 ifo.add( PowerDetector('Pr', m1.p1.o) )
 
+l1.P.is_tunable = True
+m1.R.is_tunable = True
+
 carrier, = ifo.build()
 
 out1D = Output(ifo, 10)

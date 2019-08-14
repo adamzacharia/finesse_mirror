@@ -1,39 +1,35 @@
-"""
-Minimal example of the new frequency handling in Finesse 3.
-
-Frequencies can be defined via the `freq` command, and components can use
-linear combinations of these frequencies as arguments, e.g. 3*($f1+$f2).
-"""
 import finesse
 from finesse.parse import KatParser
+from finesse.utilities.xaxis import xaxis
+from copy import deepcopy
 
 k = KatParser()
 
 k.parse("""
-    freq f1 0
-    freq fmod 40k
+l l1 1 10 n0
+s s1 0 n0 n1 
+mod eo1 40k .1 2 pm n1 n2
+s s2 1 n2 n3
+m m1 0.99 0.01 0 n3 n4
+s s3 1 n4 n5
+m m2 0.9999 0.0001 0 n5 n6
 
-    l l1 1 $f1 n0
-    s s1 0 n0 n1
-    mod eo1 $fmod .05 5 pm n1 n3
-    s s2 0 n3 n4
-    mod eo2 2*($fmod+$fmod) .5 5 pm n4 n2
-    ad bessel0 $f1 n2
-    ad bessel1 $fmod n2
-    ad bessel2 2*$fmod n2
-    ad bessel3 3*$fmod n2
-    xaxis eo1 midx lin 0 10 1000
-    yaxis lin abs:deg
+ad circ_c 0 n5
+ad circ_u 0 n5
+ad circ_l 0 n5
 """)
-
 
 ifo = k.build()
 
-carrier = ifo.build()
+ifo.fsig = 10
 
-with carrier:
-    # Solve the carrier fields
-    out = carrier.run()
+# No need to do puts or anything now, just using symbols we can say what carrier to look at
+ifo.circ_c.f = ifo.l1.f.ref + 2*ifo.eo1.f.ref
+# reference other detector to get the carrier frequency and then find the audio sidebands
+ifo.circ_u.f = ifo.circ_c.f + ifo.fsig.ref
+ifo.circ_l.f = ifo.circ_c.f - ifo.fsig.ref
 
-finesse.init_plotting()
-out.plot()
+# scan the audio frequency
+out = xaxis(ifo.fsig, 10, 10e3, 10)
+
+print(out['circ_c'], out['circ_u'], out['circ_l'])

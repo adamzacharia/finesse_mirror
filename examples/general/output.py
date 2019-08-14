@@ -18,11 +18,11 @@ ifo.connect(l1, m1)
 ifo.add(PowerDetector('Pt', m1.p2.o))
 ifo.add(PowerDetector('Pr', m1.p1.o))
 
-carrier = ifo.build()
+sims = ifo.build()
 
 out1D = Output(ifo, 10)
 
-with carrier:
+with sims[0] as carrier:
     for i in range(10):
         carrier.run()
         # Set the ith entry of out1D to the current value of carrier.out
@@ -30,7 +30,7 @@ with carrier:
 
 out2D = Output(ifo, (10, 10))
 
-with carrier:
+with sims[0] as carrier:
     for i in range(10):
         for j in range(10):
             carrier.run()
@@ -38,7 +38,7 @@ with carrier:
 
 out3D = Output(ifo, (5, 5, 5))
 
-with carrier:
+with sims[0] as carrier:
     for i in range(5):
         for j in range(5):
             for k in range(5):

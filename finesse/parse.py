@@ -300,20 +300,22 @@ class KatParser():
             for put in d["puts"]:
                 model.put(**put)
 
-        # Xaxis
-        for block, d in blocks.items():
-            for xaxis in d["xaxis"]:
-                if model.xaxis is not None:
-                    raise ValueError("Cannot have more than one xaxis command.")
-                xaxis["steps"] = int(xaxis["steps"])
-                model.xaxis = xaxis
-
-        # Yaxis
-        for block, d in blocks.items():
-            for yaxis in d["yaxis"]:
-                if model.yaxis is not None:
-                    raise ValueError("Cannot have more than one yaxis command.")
-                model.yaxis = yaxis
+        # TODO ddb, need to think how to parse xaxis commands and such now, as it's a function
+        # applied to an object, rather than an object itself.
+        # # Xaxis
+        # for block, d in blocks.items():
+        #     for xaxis in d["xaxis"]:
+        #         if model.xaxis is not None:
+        #             raise ValueError("Cannot have more than one xaxis command.")
+        #         xaxis["steps"] = int(xaxis["steps"])
+        #         model.xaxis = xaxis
+        #
+        # # Yaxis
+        # for block, d in blocks.items():
+        #     for yaxis in d["yaxis"]:
+        #         if model.yaxis is not None:
+        #             raise ValueError("Cannot have more than one yaxis command.")
+        #         model.yaxis = yaxis
         return model
 
 
