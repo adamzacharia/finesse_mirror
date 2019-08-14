@@ -36,6 +36,6 @@ class Photodiode(Connector):
             assert(carrier is not None)
             for freq in sim.frequencies:
                 # Get the carrier HOMs for this frequency
-                E = carrier.out[carrier.field(self.p1.i, freq.carrier.index)]
+                E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
                 sim[(self, 'p1.i->p2.o', freq, None)][:] = E * self.qeff * self.__I
 

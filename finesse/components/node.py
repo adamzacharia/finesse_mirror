@@ -539,9 +539,9 @@ class OpticalNode(Node):
         """
         try:
             if self.is_input:
-                edges = self._model.network.in_edges(self)
+                edges = self._model.network.in_edges(self.full_name)
             else:
-                edges = self._model.network.out_edges(self)
+                edges = self._model.network.out_edges(self.full_name)
 
             for edge in edges:
                 edge_data = self._model.network.get_edge_data(*edge)
