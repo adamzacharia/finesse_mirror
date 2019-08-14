@@ -80,7 +80,7 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-        
+
         # frequency storage
         self.__frequencies = set()
         self.__frequency_change_callbacks = []
@@ -125,7 +125,7 @@ class Model(object):
         self._UNIT_VACUUM = 1
 
         self.__elements = OrderedDict() # list of all model elements
-        
+
         def validate_fsig(value):
             if value is None or isinstance(value, Symbol):
                 return value
@@ -133,12 +133,12 @@ class Model(object):
                 raise Exception("fsig value must be > 0 Hz")
             else:
                 return value
-        
+
         # signal attributes
         self.__fsig = Variable('fsig', None, validate_fsig)
         self.__fsig._add_to_model_namespace = False
         self.add(self.__fsig)
-        
+
         self._freeze()
 
     def __deepcopy__(self, memo):
@@ -155,6 +155,10 @@ class Model(object):
             new.network.edges[e]['in_ref'] = weakref.ref(memo[id(self.network.edges[e]['in_ref']())])
             new.network.edges[e]['out_ref'] = weakref.ref(memo[id(self.network.edges[e]['out_ref']())])
             new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
+
+        # need this to make sure optical_network of new is current
+        # but commenting out for now as untested
+        #new._update_optical_network()
 
         return new
 
@@ -194,7 +198,8 @@ class Model(object):
         return self.__optical_network
 
     def __nodes_of(self, node_type):
-        return [node for node in self.__network.nodes if node.type == node_type]
+        return [attr['weakref']() for _, attr in self.__network.nodes(data=True)
+                if attr['weakref']().type == node_type]
 
     @property
     def optical_nodes(self):
@@ -496,7 +501,7 @@ class Model(object):
     @fsig.setter
     def fsig(self, value):
         self.__fsig.value = value
-        
+
     @property
     def last_trace(self):
         """An instance of :class:`.TraceSolution` containing the output of the
@@ -600,7 +605,7 @@ class Model(object):
                 raise Exception(f"Element {obj.name} already thinks it is attached to a different model")
         except ComponentNotConnected:
             pass
-            
+
         if obj.name in self.__elements:
             raise Exception(f"An element with the name {obj.name} is already present"
                             f" in the model ({self.__elements[obj.name]})")
@@ -620,7 +625,7 @@ class Model(object):
                 To   = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
 
-            self.__update_optical_network()
+            self._update_optical_network()
 
             # self.__spaces._unfreeze()
             #
@@ -661,7 +666,7 @@ class Model(object):
                 To   = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
 
-            self.__update_optical_network()
+            self._update_optical_network()
 
             self.__components[obj] = len(self.__components)
 
@@ -740,7 +745,7 @@ class Model(object):
                                     owner=weakref.ref(owner), length=1,
                                     coupling_type= owner.coupling_type(From, To))
 
-    def __update_optical_network(self):
+    def _update_optical_network(self):
         self.__optical_network = nx.DiGraph(
             [e for e in self.network.edges
              if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
@@ -1146,9 +1151,9 @@ class Model(object):
         A custom list of carrier frequencies can be specfied to run the simulations
         with. Audio frequencies will be generated from this list separately by the code. `None` will
         result in the default algorithm computing the required frequency bins,
-        :function:`finesse.frequency.generate_frequency_list`, which can be 
+        :function:`finesse.frequency.generate_frequency_list`, which can be
         called by the user and added to if additional frequency bins are required.
-        
+
         Parameters
         ----------
         frequencies : list of :class:`finesse.element.Symbol`
@@ -1230,7 +1235,7 @@ class Model(object):
             raise Exception("Model has not been built")
 
     def __node_exists_check(self, node):
-        if not self.__network.has_node(node.full_name):
+        if not self.network.has_node(node.full_name):
             raise NodeException("Node {} is not in the model".format(node), node)
 
     def path(self, from_node, to_node, via_node=None):
@@ -1270,12 +1275,16 @@ class Model(object):
             self.__node_exists_check(to_node)
         except NodeException: raise
 
+        from_node = from_node.full_name
+        to_node = to_node.full_name
+
         if via_node is None:
             try: path = nx.shortest_path(self.optical_network, from_node, to_node)
             except nx.exception.NetworkXNoPath: raise
 
             path_between = [
-                (node, node.component) for node in path
+                (self.network.node[node]["weakref"](),
+                 self.network.node[node]["weakref"]().component) for node in path
             ]
 
             fullpath = []
@@ -1288,6 +1297,8 @@ class Model(object):
             return OpticalPath(fullpath)
 
         if not hasattr(via_node, '__getitem__'): via_node = [via_node]
+
+        via_node = [via.full_name for via in via_node]
 
         try:
             paths = [
@@ -1310,12 +1321,14 @@ class Model(object):
         except nx.exception.NetworkXNoPath: raise
 
         path_between = [
-            (node, node.component) for node in paths[0]
+            (self.network.node[node]["weakref"](),
+             self.network.node[node]["weakref"]().component) for node in paths[0]
         ]
 
         for path in paths[1:]:
             path_between += [
-                (node, node.component) for node in path
+                (self.network.node[node]["weakref"](),
+                 self.network.node[node]["weakref"]().component) for node in path
             ][1:] # don't want to repeat via node
 
         fullpath = []
@@ -1516,8 +1529,8 @@ class Model(object):
             cav.update()
             if cav.eigenmode_x is None or cav.eigenmode_y is None:
                 self._tracer.symbolic = False
-                raise RuntimeError("Cavity {} is unstable (g = {}), unable to continue "
-                                   "with tracing".format(cav, cav.stability))
+                raise RuntimeError(f"Cavity {cav.name} is unstable (g = {cav.stability}), "
+                                   "unable to continue with tracing")
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
             if cav.source in self.__gauss_commands.keys(): continue

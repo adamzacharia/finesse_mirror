@@ -39,17 +39,17 @@ class SpaceABCDTestCase(ModelTestCase):
         L1 = 1.0
         nr = 1.0
         self._construct_space(name='S', L=L1, nr=nr)
-        result = self.model.S.ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
+        result = self.model.elements['S'].ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
         target = abcd_space(L1, nr)
         self.assertListEqual(result.tolist(), target.tolist())
         # check that reversing propagation direction yields same result
-        result_transmit_reversed = self.model.S.ABCD(self.model.NULL2.p1.o, self.model.NULL1.p2.i)
+        result_transmit_reversed = self.model.elements['S'].ABCD(self.model.NULL2.p1.o, self.model.NULL1.p2.i)
         self.assertListEqual(result_transmit_reversed.tolist(), target.tolist())
 
         # length = 34.5544 m, nr = 1.0
         L2 = 34.5544
-        self.model.S.L = L2
-        result_L2 = self.model.S.ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
+        self.model.elements['S'].L = L2
+        result_L2 = self.model.elements['S'].ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
         target_L2 = abcd_space(L2, nr)
         self.assertListEqual(result_L2.tolist(), target_L2.tolist())
 
@@ -59,11 +59,11 @@ class SpaceABCDTestCase(ModelTestCase):
         L = 2.0
         nr = 1.44
         self._construct_space(name='S', L=L, nr=nr)
-        result = self.model.S.ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
+        result = self.model.elements['S'].ABCD(self.model.NULL1.p2.o, self.model.NULL2.p1.i)
         target = abcd_space(L, nr)
         self.assertListEqual(result.tolist(), target.tolist())
         # check that reversing propagation direction yields same result
-        result_transmit_reversed = self.model.S.ABCD(self.model.NULL2.p1.o, self.model.NULL1.p2.i)
+        result_transmit_reversed = self.model.elements['S'].ABCD(self.model.NULL2.p1.o, self.model.NULL1.p2.i)
         self.assertListEqual(result_transmit_reversed.tolist(), target.tolist())
 
     def test_space_abcd_reflect(self):
@@ -71,7 +71,7 @@ class SpaceABCDTestCase(ModelTestCase):
         self._construct_space(name='S', L=1.0, nr=1.0)
         self.assertRaises(
             NodeException,
-            self.model.S.ABCD,
+            self.model.elements['S'].ABCD,
             self.model.NULL1.p2.o, self.model.NULL1.p2.i
         )
 

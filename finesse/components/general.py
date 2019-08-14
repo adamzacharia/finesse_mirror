@@ -74,7 +74,7 @@ class InteractionType(enum.Enum):
     """
     REFLECTION = 0
     TRANSMISSION = 1
-    
+
 
 class FrequencyGenerator(object):
     """
@@ -115,7 +115,7 @@ class FrequencyGenerator(object):
 
     def _modulation_frequencies(self):
         return []
-        
+
     def _source_frequencies(self):
         return []
 
@@ -171,12 +171,12 @@ class Connector(ModelElement):
 
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = True
-        
+
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 
     def __nodes_of(self, node_type):
-        return tuple([node for node in self.nodes if node.type == node_type])
+        return tuple([node for node in self.nodes.values() if node.type == node_type])
 
     @property
     def optical_nodes(self):
@@ -267,8 +267,8 @@ class Connector(ModelElement):
         #       is an option for _register_node_coupling - ignoring space connections for now
         #if from_node.component == to_node.component:
         #    if f"{from_node.full_name}->{to_node.full_name}" not in self.__connections:
-        if not from_node.is_neighbour(to_node):
-            return None
+        #if not from_node.is_neighbour(to_node):
+        #    return None
         try:
             return determine_coupling_type(from_node, to_node)
         except KeyError:
@@ -292,7 +292,7 @@ class Connector(ModelElement):
             The type of interaction between the specified nodes.
         """
         try:
-            return self.__interaction_types[(from_node, to_node)]
+            return self.__interaction_types[(from_node.full_name, to_node.full_name)]
         except KeyError:
             return None
 
@@ -409,13 +409,13 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if from_node not in self.nodes:
+        if from_node not in self.nodes.values():
             raise NodeException(
                 "Node {} is not associated with component {}".format(from_node, self),
                 from_node
             )
 
-        if to_node not in self.nodes:
+        if to_node not in self.nodes.values():
             raise NodeException(
                 "Node {} is not associated with component {}".format(to_node, self),
                 to_node
@@ -435,12 +435,18 @@ class Connector(ModelElement):
                 [from_node, to_node]
             )
 
-        #if self.coupling_type(from_node, to_node) is None:
-        if not from_node.is_neighbour(to_node):
-            raise NodeException(
-                f"No coupling exists between {from_node} -> {to_node}",
-                [from_node, to_node]
-            )
+        if self.has_model:
+            if not from_node.is_neighbour(to_node):
+                raise NodeException(
+                    f"No coupling exists between {from_node} -> {to_node}",
+                    [from_node, to_node]
+                )
+        else:
+            if self.coupling_type(from_node, to_node) is None:
+                raise NodeException(
+                    f"No coupling exists between {from_node} -> {to_node}",
+                    [from_node, to_node]
+                )
 
     def _store_ABCD(self, M, from_node, to_node, direction):
         self._abcd_matrices[(from_node, to_node, direction)] = M
@@ -487,13 +493,13 @@ class Variable(ModelElement):
         super().__init__(name)
         self.__fn_validate = validator
         self.value = value
-        
+
     def _validate(self, value):
         if self.__fn_validate is not None:
             return self.__fn_validate(value)
         else:
             return value
-        
+
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 

@@ -294,7 +294,10 @@ class Tracer(object):
         # successors stored as [(Node, is_branch_node)] where a branch
         # node indicates the trace from the port of a beamsplitter
         # which we otherwise cannot directly propagate to
-        successors = [(n, False) for n in opt_network.successors(current)]
+        successors = [
+            (self.__model.network.node[n]["weakref"](), False)
+            for n in opt_network.successors(current.full_name)
+        ]
         for node in successors:
             if node[0] in traced: # stop repetitions
                 successors.remove(node)
@@ -328,9 +331,10 @@ class Tracer(object):
             # now check to see if any nodes connected to the next node in successors
             # have been set with a gauss command - if so then stop this trace branch
             # and restart from that node (user traced qs take precedence)
-            for n in opt_network.successors(nxt[0]):
+            for n_name in opt_network.successors(nxt[0].full_name):
+                n = self.__model.network.node[n_name]["weakref"]()
                 if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
-                        and n.opposite not in opt_network.predecessors(current)):
+                        and n.opposite not in opt_network.predecessors(current.full_name)):
                     LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt[0].full_name} has a user-set beam parameter, "
                                  "stopping this trace branch.")
                     successors.clear()
@@ -371,7 +375,10 @@ class Tracer(object):
                 # branch node has now been traced from a different path so need to retrace
                 if nxt[0] in traced: continue
                 # reset current to one of the previously traced nodes
-                pre = [n for n in list(opt_network.predecessors(nxt[0]))]
+                pre = [
+                    self.__model.network.node[n]["weakref"]()
+                    for n in list(opt_network.predecessors(nxt[0].full_name))
+                ]
                 current = pre[0]
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
