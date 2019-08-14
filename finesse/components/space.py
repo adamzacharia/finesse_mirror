@@ -234,7 +234,7 @@ class Space(Connector):
 
         for freq in sim.frequencies:
             a = self.__I * np.exp(
-                -2j * np.pi * self.nr * self.L * freq.f / constants.C_LIGHT)
+                -2j * np.pi * self.nr.eval() * self.L.eval() * freq.f / constants.C_LIGHT)
             sim[(self, 'p1.i->p2.o', freq, freq)][:] = a
             sim[(self, 'p2.i->p1.o', freq, freq)][:] = a
 
@@ -258,8 +258,8 @@ class Space(Connector):
                 c_p1_i = c_p1_i.conj()
                 c_p2_i = c_p2_i.conj()
 
-            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L)
-            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L))
+            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
+            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
 
             np.multiply(c_p1_i * factor,
                         self.__I,

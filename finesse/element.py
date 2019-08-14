@@ -118,7 +118,7 @@ class Symbol(object):
         if hasattr(self, 'op'):          
             res = any([_.is_changing for _ in self.args])
         elif hasattr(self, 'parameter'):
-            res = self.parameter.is_tunable
+            res = self.parameter.is_tunable or self.parameter.is_changing
         
         return res
         
@@ -259,11 +259,11 @@ class ParameterRef(Symbol):
         
         if keep_changing_symbols and p.is_changing:
             return self
-        else:
-            if self in subs:
-                return subs[self]
-            else:
-                return p.value
+        if self in subs:
+            return subs[self]
+        if hasattr(p.value, "eval"):
+            return p.value.eval()
+        return p.value
 
 
 asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)

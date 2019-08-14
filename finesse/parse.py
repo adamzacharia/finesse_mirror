@@ -96,6 +96,17 @@ class KatParser():
         Model
             The constructed :class:`.Model`
         """
+        def parse_parameter(param):
+            if type(param) is not str or '$' not in param:
+                return param
+            local = dict(map(lambda f: (f.name, f), model.frequencies))
+            local = {**local, **model.elements}
+            if param.endswith("$"):
+                p = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"\1.ref", param)
+            else:
+                p = param
+            return eval(f"{p}".replace("$", ""), local)
+
         LOGGER.info("Building model")
 
         component_constructors = {
@@ -122,10 +133,12 @@ class KatParser():
             else:
                 LOGGER.debug(f"Ignoring block '{k}'")
 
-        # First pass, just grab constants
+        # First pass, just grab constants and variables
         for block, d in blocks.items():
             for k, v in d["constants"].items():
                 consts[k] = v
+            for k, v in d["variables"].items():
+                model.add(components.Variable(k, v))
 
         # Next grab source frequencies
         for block, d in blocks.items():
@@ -140,15 +153,8 @@ class KatParser():
                     for k, v in comp.items():
                         if v in consts:
                             comp[k] = consts[v]
-                        elif k == "f":  # This is a frequency
-                            local = dict(map(lambda f: (f.name, f), model.frequencies))
-                            local["model"] = model
-                            if type(v) is str and v.endswith("$"):
-                                freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
-                            else:
-                                freq = v
-                            freq = eval(f"{freq}".replace("$", ""), local)
-                            comp[k] = freq
+                        else:
+                            comp[k] = parse_parameter(v)
                     args = []
                     ns = []
                     for k in comp:
@@ -177,6 +183,8 @@ class KatParser():
                 for k, v in space.items():
                     if v in consts:
                         space[k] = consts[v]
+                    else:
+                        space[k] = parse_parameter(v)
                 try:
                     comp1 = nodes[space["node1"]]
                     comp2 = nodes[space["node2"]]
@@ -199,16 +207,8 @@ class KatParser():
                     for k, v in det.items():
                         if v in consts:
                             det[k] = consts[v]
-                        elif re.fullmatch("f[0-9]*", k) is not None:
-                            # This is a frequency
-                            local = dict(map(lambda f: (f.name, f), model.frequencies))
-                            local["model"] = model
-                            if type(v) is str and v.endswith("$"):
-                                freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
-                            else:
-                                freq = v
-                            freq = eval(f"{freq}".replace("$", ""), local)
-                            det[k] = freq
+                        else:
+                            det[k] = parse_parameter(v)
                     args = {}
                     freqs = []
                     phases = []
@@ -352,7 +352,7 @@ class _KatLEX(Lexer):
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
     MODULATOR = r"mod"
-    VARIABLE = r"set"
+    VARIABLE = r"variable"
     AMPLITUDE_DETECTOR = r"ad"
     BEAM_SPLITTER = r"bs[1-2]?"
     MIRROR = r"m[1-2]?"
@@ -480,7 +480,7 @@ class _KatLEX(Lexer):
 class _KatComponentLEX(Lexer):
     """Kat file lexer, component state."""
 
-    tokens = {"FREQUENCY", "FUNCTIONSTRING", "NUMBER", "STRING"}
+    tokens = {"FUNCTIONSTRING", "NUMBER", "STRING"}
     # Top level tokens.
     FUNCTIONSTRING = r"=[^=\n]+"
 
@@ -493,12 +493,9 @@ class _KatComponentLEX(Lexer):
         self.pop_state()
 
     @_(r"[$0-9\-+*(][a-zA-Z0-9_\-+*$().]+")
-    def FREQUENCY(self, t):
+    def NUM_PARAM(self, t):
         if "$" not in t.value:
-            # We've accidentally captured a number
-            # TODO: this is a bit ugly, but possible unsolveable due to the
-            # possibility for frequencies to start with a number - can we
-            # fix this?
+            # This is a number
             t.type = "NUMBER"
             return self.NUMBER(t)
         t.type = "NUMBER"
@@ -508,7 +505,7 @@ class _KatComponentLEX(Lexer):
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
        r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
-       r"\$[a-zA-Z0-9_]+")
+       r"\$[.\s]+")
     def NUMBER(self, t):
         if t.value.startswith("$"):
             return t
@@ -605,7 +602,7 @@ class _KatYACC(Parser):
             return p.attribute_list
 
     # Frequencies can either be a number or a combination of source frequencies
-    @_("NUMBER", "FREQUENCY")
+    @_("NUMBER")
     def freq_num(self, p):
         return p[0]
 
@@ -817,13 +814,14 @@ class _KatYACC(Parser):
         else:
             self.blocks[block]["attributes"][comp] = attrs
 
-    @_("VARIABLE STRING STRING STRING")
+    @_("VARIABLE STRING NUMBER",
+       "VARIABLE STRING STRING")
     def instruction(self, p):
         name = p[1]
-        parameter = (p[2], p[3])
+        value = p[2]
 
         block = self.block
-        self.blocks[block]["variables"][name] = parameter
+        self.blocks[block]["variables"][name] = value
 
     @_("FUNCTION STRING FUNCTIONSTRING")
     def instruction(self, p):

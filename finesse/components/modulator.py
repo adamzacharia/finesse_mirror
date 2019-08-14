@@ -148,7 +148,7 @@ class Modulator(Connector, FrequencyGenerator):
             self.__coupling_orders[sim][f1, f1] = 0
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
-                order = df / self.f
+                order = df / self.f.eval()
                 if type(order) is not float:
                     order = order.eval()
 
@@ -170,7 +170,7 @@ class Modulator(Connector, FrequencyGenerator):
                 continue
 
             df = f2.f - freq.f
-            order = df / self.f.f
+            order = df / self.f.f.eval()
 
             if not order.is_integer(): continue
 
@@ -192,10 +192,10 @@ class Modulator(Connector, FrequencyGenerator):
             orders[i] = i
 
         if self.mod_type == "am":
-            factors = (self.midx.value / 4) * np.exp(1j * self.phase.value * orders)
-            factors[0] = 1 - self.midx / 2
+            factors = (self.midx.eval() / 4) * np.exp(1j * self.phase.value * orders)
+            factors[0] = 1 - self.midx.eval() / 2
         elif self.mod_type == "pm":
-            factors = np.array(jn(orders, self.midx.value), dtype=np.complex128)
+            factors = np.array(jn(orders, self.midx.eval()), dtype=np.complex128)
             factors *= np.exp(-1j * (self.phase.value - np.pi / 2) * orders)
 
         factors = np.multiply.outer(factors, self.__I)
