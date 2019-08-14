@@ -608,12 +608,15 @@ class Model(object):
         obj._set_model(self)
 
         if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
-            for node in obj.nodes:
+            for node in obj.nodes.values():
                 self.__add_node_to_graph(node, obj)
 
             for key in obj._registered_connections:
                 From, To = obj._registered_connections[key]
-                self.__add_connection_to_graph(key, From(), To(), obj)
+                From_name, To_name = obj._registered_connections[key]
+                From = obj.nodes[From_name]
+                To   = obj.nodes[To_name]
+                self.__add_connection_to_graph(key, From, To, obj)
 
             self.__update_optical_network()
 
@@ -647,12 +650,14 @@ class Model(object):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
 
-            for _ in obj.nodes:
+            for _ in obj.nodes.values():
                 self.__add_node_to_graph(_, obj)
 
             for key in obj._registered_connections:
-                From, To = obj._registered_connections[key]
-                self.__add_connection_to_graph(key, From(), To(), obj)
+                From_name, To_name = obj._registered_connections[key]
+                From = obj.nodes[From_name]
+                To   = obj.nodes[To_name]
+                self.__add_connection_to_graph(key, From, To, obj)
 
             self.__update_optical_network()
 

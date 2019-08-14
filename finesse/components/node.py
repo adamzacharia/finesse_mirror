@@ -126,7 +126,7 @@ class Port(Freezable):
         self._freeze()
 
     def __repr__(self):
-        return "<Port {}.{}>".format(self.component.name, self.name)
+        return f"<Port {self.component.name}.{self.name} @ {hex(id(self))}>"
 
     @property
     def enabled(self):
@@ -249,7 +249,7 @@ class Node(object):
         if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
         if self.__type == NodeType.ELECTRICAL: cls = "ElectricalNode"
 
-        return "<{} {}>".format(cls, self.full_name)
+        return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
 
     @property   
     def full_name(self):

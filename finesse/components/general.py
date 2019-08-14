@@ -312,7 +312,7 @@ class Connector(ModelElement):
         for port in self.__ports.values():
             nodes.extend(port.nodes)
 
-        return tuple(nodes)
+        return {n.full_name: n for n in nodes}
 
 
     def _register_node_coupling(self, from_node, to_node, interaction_type=None, forced_name=None):
@@ -380,7 +380,7 @@ class Connector(ModelElement):
             if to_node.port.name not in self.__ports:
                 raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
 
-        self.__connections[name] = (weakref.ref(from_node), weakref.ref(to_node))
+        self.__connections[name] = (from_node.full_name, to_node.full_name)
 
         if interaction_type is not None:
             self.__interaction_types[(from_node.full_name, to_node.full_name)] = interaction_type

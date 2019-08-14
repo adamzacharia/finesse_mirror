@@ -434,12 +434,12 @@ class Simulation(object):
         if not self.is_audio:
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
-            self.__nodes = [network.nodes[n]['weakref']()
+            self.__nodes = {n: network.nodes[n]['weakref']()
                             for n in network.nodes
-                            if 'optical' in network.nodes[n]]
+                            if 'optical' in network.nodes[n]}
         else:
             # For audio matrix we solve all types
-            self.__nodes = [network.nodes[n]['weakref']() for n in network.nodes]
+            self.__nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
         # If no frequencies were specified then generate a default set
         if self.__input_frequencies is None:
@@ -488,8 +488,8 @@ class Simulation(object):
 
         s_rhs_idx = 0
         s_f_idx = 0
-
-        for i, n in enumerate(self.nodes):
+        
+        for i, n in enumerate(self.nodes.values()):
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
@@ -523,17 +523,16 @@ class Simulation(object):
         self.__fill_rhs = []
         self.__compute_knm_matrices = []
 
-        for el in self.__components:
+        # Get any callbacks for the elements in the model
+        # tell the element that we have now built the model and it
+        # should do some initialisations for running simulations
+        for el in self.model.elements.values():
             if hasattr(el, "_fill_rhs"):
                 self.__fill_rhs.append(el._fill_rhs)
 
             if hasattr(el, "_compute_knm_matrices"):
                 self.__compute_knm_matrices.append(el._compute_knm_matrices)
 
-            if hasattr(el, "_on_build"):
-                el._on_build(self)
-
-        for el in self.__detectors:
             if hasattr(el, "_on_build"):
                 el._on_build(self)
 
@@ -547,7 +546,7 @@ class Simulation(object):
 
             # For each connection this element wants...
             for name in owner._registered_connections:
-                nio = tuple((_() for _ in owner._registered_connections[name])) # convert weak ref (input, output)
+                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name])) # convert weak ref (input, output)
                 # If we are a carrier matrix only compute optics, no AC
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
@@ -619,6 +618,12 @@ class Simulation(object):
         return self
 
     def __exit__(self, type_, value, traceback):
+        # let elements know that we have now finished this
+        # simulation and do any cleanup if they need to
+        for el in self.model.elements.values():
+            if hasattr(el, "_on_unbuild"):
+                el._on_unbuild(self)
+                
         self.__M           = None
         self.__Mq          = None
         self.__submatrices = None

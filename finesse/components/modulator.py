@@ -159,6 +159,9 @@ class Modulator(Connector, FrequencyGenerator):
                     self.__coupling_orders[sim][f1, f2] = order
                     self.__coupling_orders[sim][f2, f1] = -order
 
+    def _on_unbuild(self, sim):
+        if sim in self.__coupling_orders: del self.__coupling_orders[sim]
+        
     def _update_source_frequency(self, sim, freq):
         cporder = self.__coupling_orders[sim]
 
