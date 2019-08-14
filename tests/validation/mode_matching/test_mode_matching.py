@@ -44,15 +44,15 @@ class TelescopeTestCase(TestCase):
         self.system.allow(self.model.l1.p2.o.space, 'L', bounds=(0.1, 1.5))
 
         # Set target beam size at mirrors beyond lenses.
-        self.system.target(self.model.m1.p1.i, 'q', 'w', value=final_beam_size)
-        self.system.target(self.model.m2.p1.i, 'q', 'w', value=final_beam_size)
+        self.system.target(self.model.m1.p1.i, 'qx', 'w', value=final_beam_size)
+        self.system.target(self.model.m2.p1.i, 'qx', 'w', value=final_beam_size)
 
         # Solve.
         result = self.system.solve(tol=1e-10)
 
         # Check final beam is collimated.
-        assert_allclose(self.model.m1.p1.i.q.w, final_beam_size)
-        assert_allclose(self.model.m2.p1.i.q.w, final_beam_size)
+        assert_allclose(self.model.m1.p1.i.qx.w, final_beam_size)
+        assert_allclose(self.model.m2.p1.i.qx.w, final_beam_size)
 
 
 if __name__ == '__main__':
