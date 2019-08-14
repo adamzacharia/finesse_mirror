@@ -681,7 +681,7 @@ class Model(object):
             for _ in obj._namespace.split('.'):
                 if len(_)>0:
                     if hasattr(parent, _):
-                        curr = getattr(parent, _):
+                        curr = getattr(parent, _)
                     else:
                         curr = Freezable()
                     parent._unfreeze()
