@@ -49,17 +49,11 @@ class PowerDetector(Detector):
         self.freqs = freqs
         self.phases = phases
 
-    def get_output(self, model):
+    def get_output(self, carrier, signal):
         # TODO: User-defined photodetectors
         # TODO: implement correct hom index once they're in
         hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         power = 0
-
-        carrier = model.carrier_simulation
-        try:
-            signal  = model.signal_simulation
-        except:
-            signal = None
 
         if self.__mode == "dc":
             # What did the original looping over fields do?
