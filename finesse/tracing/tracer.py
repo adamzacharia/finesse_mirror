@@ -334,7 +334,7 @@ class Tracer(object):
             for n_name in opt_network.successors(nxt[0].full_name):
                 n = self.__model.network.node[n_name]["weakref"]()
                 if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
-                        and n.opposite not in opt_network.predecessors(current.full_name)):
+                        and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
                     LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt[0].full_name} has a user-set beam parameter, "
                                  "stopping this trace branch.")
                     successors.clear()

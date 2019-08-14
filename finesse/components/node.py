@@ -81,12 +81,12 @@ class Port(Freezable):
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
-        memo[id(self)] = new 
+        memo[id(self)] = new
         new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
         new.__component = weakref.ref(memo[id(self.__component())])
         return new
-        
+
     def _add_node(self, name, direction=None, node=None):
         """
         Adds a new node to this port. Once called the new node
@@ -237,13 +237,13 @@ class Node(object):
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
-        memo[id(self)] = new 
+        memo[id(self)] = new
         new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
         new.__port = weakref.ref(memo[id(self.__port())])
         new.__component = weakref.ref(memo[id(self.__component())])
         return new
-        
+
     def __repr__(self):
         if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
         if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
@@ -251,7 +251,7 @@ class Node(object):
 
         return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
 
-    @property   
+    @property
     def full_name(self):
         """
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
@@ -349,7 +349,7 @@ class Node(object):
             b = node.full_name in self._model.network.neighbors(self.full_name)
             return a and b
         except ComponentNotConnected:
-            return (self, node) in self.__component()._registered_connections.values()
+            return (self.full_name, node.full_name) in self.__component()._registered_connections.values()
         ##if not self.has_model():
         ##    return (self, node) in self.__component()._registered_connections.values()
         ##return (self._model.network.has_node(self) and

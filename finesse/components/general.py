@@ -435,18 +435,11 @@ class Connector(ModelElement):
                 [from_node, to_node]
             )
 
-        if self.has_model:
-            if not from_node.is_neighbour(to_node):
-                raise NodeException(
-                    f"No coupling exists between {from_node} -> {to_node}",
-                    [from_node, to_node]
-                )
-        else:
-            if self.coupling_type(from_node, to_node) is None:
-                raise NodeException(
-                    f"No coupling exists between {from_node} -> {to_node}",
-                    [from_node, to_node]
-                )
+        if not from_node.is_neighbour(to_node):
+            raise NodeException(
+                f"No coupling exists between {from_node} -> {to_node}",
+                [from_node, to_node]
+            )
 
     def _store_ABCD(self, M, from_node, to_node, direction):
         self._abcd_matrices[(from_node, to_node, direction)] = M

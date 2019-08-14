@@ -287,7 +287,6 @@ class Space(Connector):
             0.0, 0.0,
             nr,
             sim.homs,
-            sim.model.constants,
             sim.model.lambda0,
             reverse_gouy=True
         )
