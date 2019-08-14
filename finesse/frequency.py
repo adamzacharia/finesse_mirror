@@ -124,7 +124,7 @@ class Frequency(object):
     The value of the frequency is calculated from the name of the
     frequency and any :class:`.SourceFrequency` objects present.
     """
-    def __init__(self, name, sim, symbol, index=None, audio=False, audio_carrier=None, audio_order=0):
+    def __init__(self, name, sim, symbol, index=None, audio=False, audio_carrier_index=None, audio_order=0):
         """Constructs a new :class:`Frequency` object with the specified
         values.
 
@@ -143,14 +143,14 @@ class Frequency(object):
         self.__sim = sim
         
         if audio:
-            if audio_carrier is None:
+            if audio_carrier_index is None:
                 raise Exception("Audio frequency carrier must be specified")
             
             if audio_order not in (-1, 1):
                 raise Exception("Audio frequency order must be -1 or +1")
         
             self.__order = audio_order
-            self.__carrier = weakref.ref(audio_carrier)
+            self.__carrier = audio_carrier_index
         else:
             self.__order = None
             self.__carrier = None
@@ -185,12 +185,12 @@ class Frequency(object):
         return self.__is_audio
 
     @property
-    def audio_carrier(self):
+    def audio_carrier_index(self):
         """The carrier frequency.
 
-        :getter: Returns the carrier frequency if it exists, otherwise `None` (read-only).
+        :getter: Returns the carrier frequency index (read-only).
         """
-        return self.__carrier() if self.__carrier is not None else None
+        return self.__carrier
 
     @property
     def name(self):

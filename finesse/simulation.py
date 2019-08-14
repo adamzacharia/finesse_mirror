@@ -432,12 +432,14 @@ class Simulation(object):
         network = self.model.network
 
         if not self.is_audio:
+            LOGGER.info("Building DC simulation")
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
             self.__nodes = {n: network.nodes[n]['weakref']()
                             for n in network.nodes
                             if 'optical' in network.nodes[n]}
         else:
+            LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
             self.__nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
@@ -447,37 +449,25 @@ class Simulation(object):
 
         self.__frequencies = []
 
+        LOGGER.info('Generating simulation with carrier frequencies %s', self.__input_frequencies)
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
-        for i,f in enumerate(self.__input_frequencies):
-            self.__frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+        if not self.is_audio:
+            for i,f in enumerate(self.__input_frequencies):
+                self.__frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+        else:
+            for i,f in enumerate(self.__input_frequencies):
+                fp = f + self.model.fsig.ref
+                fm = f - self.model.fsig.ref
+                self.__frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
+                                                                 self, fp, index=2*i, audio_order=1,
+                                                                 audio=True, audio_carrier_index=i) )
+                self.__frequencies.append( Frequency(str(fm.eval(keep_changing_symbols=True)),
+                                                                 self, fm, index=2*i+1, audio_order=-1,
+                                                                 audio=True, audio_carrier_index=i) )
 
-        # # If making an audio matrix we make the upper and lower
-        # # around each of the frequencies in the model
-        # if not self.is_audio:
-        #     self.__frequencies = self.model.frequencies
-        #     self.__source_frequencies = self.model.source_frequencies
-        # else:
-        #     self.__frequencies = []
-        #     audio = self.model.fsig
-        #     self.__source_frequencies = self.model.source_frequencies
-        #     self.__source_frequencies[audio] = set()
-        #
-        #     N = 0
-        #     for freq in self.model.frequencies:
-        #         upper = freq + Frequency.from_source(audio)
-        #         upper.order = +1
-        #         upper.carrier = freq
-        #         lower = freq - Frequency.from_source(audio)
-        #         lower.order = -1
-        #         lower.carrier = freq
-        #         upper.index = N
-        #         lower.index = N + 1
-        #         self.__frequencies.append(upper)
-        #         self.__frequencies.append(lower)
-        #         N += 2
-
-        Nf   = len(self.__frequencies)
+        Nf = len(self.__frequencies)
+        
         if self.is_modal:
             Nhom = self.__HOMs.shape[0]
         else:
@@ -610,8 +600,12 @@ class Simulation(object):
             _done[owner] = True
 
         self.__M.construct()
+        #self.print_matrix()
         self.__M.factor()
 
+        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
+        # TODO ddb: create sparse noise source matrix
+        # TODO ddb: noise calculations probably more generic than just quantum
         if self.is_audio:
             self.__Mq = np.zeros(self.__M.num_equations)
 
@@ -694,7 +688,8 @@ class Simulation(object):
         # equations are written as they are in math.
         self.out = -1*self.M().solve()
 
-        if self.is_audio:
+        # TODO ddb: if audio and quantum calcs needed
+        if self.is_audio and False:
             self.fill_qnoise_rhs()
 
         return self.out

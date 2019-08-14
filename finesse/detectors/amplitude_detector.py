@@ -61,13 +61,6 @@ class AmplitudeDetector(Detector):
     def f(self, value):
         self.__f = value
 
-    def _on_build(self, sim):
-        self.__fobj = sim.get_frequency_object(self.f)
-
-        if self.__fobj is None:
-            LOGGER.warning(f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
-                            " that is not in the simulation, returning None")
-
     def get_output(self, DC, AC):
         """Computes the output of the amplitude detector.
 
@@ -103,8 +96,9 @@ class AmplitudeDetector(Detector):
                 raise ValueError(f"HOM index not found for (n, m) = ({self.n}, {self.m})")
         else:
             hom = 0
+            
         res = sim.out[sim.field(self._node, freq.index, hom)]
 
-        if sim.is_audio and freq.order < 0: res = res.conj()
+        if sim.is_audio and freq.audio_order < 0: res = res.conj()
 
         return np.sqrt(self._model._EPSILON0_C / 2) * res

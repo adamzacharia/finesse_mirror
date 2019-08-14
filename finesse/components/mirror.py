@@ -254,7 +254,6 @@ class Mirror(Surface):
             self.K21_loss[n] -= np.sum(np.abs(self.K21[n])**2)
             self.K22_loss[n] -= np.sum(np.abs(self.K22[n])**2)
 
-
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
             # TODO ddb: The tuning term here is dependent on frequency, this needs to be fixed

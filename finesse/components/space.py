@@ -250,9 +250,9 @@ class Space(Connector):
         c_p2_i = carrier.out[carrier.field(self.p2.i)]
 
         for freq in sim.frequencies:
-            ks = kc * (1 + freq.order * sim.model.fsig.f / f0)
+            ks = kc * (1 + freq.f / f0)
 
-            if freq.order < 0:
+            if freq.audio_order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of
                 # the lower sideband everywhere.
                 c_p1_i = c_p1_i.conj()

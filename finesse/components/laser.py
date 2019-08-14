@@ -66,7 +66,8 @@ class Laser(Connector, FrequencyGenerator):
         self.P = P
         self.phase = phase
         self.__power_coeffs = {(0, 0) : 1.0 + 0j}
-
+        self.__workspace = {}
+        
     def _source_frequencies(self):
         return [self.f.ref]
 
@@ -81,9 +82,14 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError("n + m larger than maximum order for TEM.")
         self.__power_coeffs[(n, m)] = z_by_ph(complex(np.sqrt(factor), 0), np.radians(phase))
 
+    def _on_unbuild(self, sim):
+        if sim in self.__workspace:
+            del self.__workspace[sim]
+
     def _on_build(self, sim):
+        self.__workspace[sim] = {}
         self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
-        self.__fsrc = None
+        self.__workspace[sim]['fsrc'] = None
 
         # Let's get the correct frequency references from the simulation for filling later
         if self.f.is_tunable:
@@ -91,16 +97,17 @@ class Laser(Connector, FrequencyGenerator):
             # lasers frequency, as it will be changing
             for f in sim.frequencies:
                 if f.symbol == self.f.ref:
-                    self.__fsrc = f
+                    self.__workspace[sim]['fsrc'] = f
                     break
         else:
             # otherwise do some value comparisons
             for f in sim.frequencies:
                 if float(f.f) == float(self.f):
-                    self.__fsrc = f
+                    self.__workspace[sim]['fsrc'] = f
                     break
-
-        assert(self.__fsrc is not None) # Didn't find a Frequency bin for this laser
+                    
+        # Didn't find a Frequency bin for this laser in carrier simulation
+        if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None) 
 
         # TODO: (sjr) should these normalisations happen in _on_build?
         if sim.is_modal:
@@ -128,7 +135,9 @@ class Laser(Connector, FrequencyGenerator):
         # TODO: HOMs can have different input powers, so we'll need to account
         # for that.
         for freq in sim.frequencies:
-            if freq.carrier != self.f:
+            carrier = sim.DC.frequencies[freq.audio_carrier_index]
+            
+            if carrier.f != self.f:
                 continue
 
             for i, (n, m) in enumerate(sim.homs):
@@ -170,7 +179,9 @@ class Laser(Connector, FrequencyGenerator):
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
             return  # no RHS signal injections heres
-
+            
+        fsrc = self.__workspace[sim]['fsrc']
+        
         # Carrier laser injection
         Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
                * np.exp(1j*np.deg2rad(self.phase.value)))
@@ -179,7 +190,7 @@ class Laser(Connector, FrequencyGenerator):
             # TODO: (sjr) I think this is adding power beyond Laser.P value,
             #       need to fix this with normalisations
             pc = self.__power_coeffs.get((n, m), 0 + 0j)
-            sim.M().set_rhs(sim.field(self.p1.o, self.__fsrc.index, i), Ein*pc)
+            sim.M().set_rhs(sim.field(self.p1.o, fsrc.index, i), Ein*pc)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:
@@ -189,5 +200,5 @@ class Laser(Connector, FrequencyGenerator):
                 # laser noise attribute is implemented
                 sim.Mq[idx] = sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
 
-    def _couples_frequency(self, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

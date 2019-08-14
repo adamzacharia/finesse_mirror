@@ -324,7 +324,15 @@ class Parameter(object):
         of a model.
         """
         if hasattr(self.value, 'eval'):
-            return self.value.eval(keep_changing_symbols=keep_changing_symbols)
+            y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
+            
+            fn = ModelElement._validators[type(self.owner)][self.name]
+            
+            if fn is None:
+                return y
+            else:
+                return fn(self.owner, y)
+                
         else:
             return self.value    
     

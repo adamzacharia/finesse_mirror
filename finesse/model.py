@@ -12,11 +12,11 @@ import networkx as nx
 import logging
 
 from finesse import constants
-from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint
+from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
 from finesse.detectors import Detector
-from finesse.element import ModelElement
+from finesse.element import ModelElement, Symbol
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
@@ -111,9 +111,6 @@ class Model(object):
 
         self.__simulations = [] # list of simulations this model is associated with
 
-        # signal attributes
-        self.__fsig = None
-
         # constants
         # TODO (sjr) determine where to store and set these properly
         self.__lambda0 = 1064e-9
@@ -128,6 +125,20 @@ class Model(object):
         self._UNIT_VACUUM = 1
 
         self.__elements = OrderedDict() # list of all model elements
+        
+        def validate_fsig(value):
+            if value is None or isinstance(value, Symbol):
+                return value
+            elif value <= 0:
+                raise Exception("fsig value must be > 0 Hz")
+            else:
+                return value
+        
+        # signal attributes
+        self.__fsig = Variable('fsig', None, validate_fsig)
+        self.__fsig._add_to_model_namespace = False
+        self.add(self.__fsig)
+        
         self._freeze()
 
     def __deepcopy__(self, memo):
@@ -480,21 +491,12 @@ class Model(object):
 
         :getter: Returns the model's signal frequency (read-only).
         """
-        return self.__fsig
+        return self.__fsig.value
 
     @fsig.setter
     def fsig(self, value):
-        if value is None:
-            raise NotImplementedError("This feature has not been checked")
-            # TODO, ddbs: Probably need to be careful in just willingly setting this to None
-            # as other components of the model might be linked to it.
-            self.__fsig = None
-        else:
-            if self.__fsig is None:
-                self.__fsig = SourceFrequency("audio", value)
-            else:
-                self.__fsig.f = value
-
+        self.__fsig.value = value
+        
     @property
     def last_trace(self):
         """An instance of :class:`.TraceSolution` containing the output of the
@@ -1127,7 +1129,7 @@ class Model(object):
         self.__toggle_param_locks(False)
 
 
-    def build(self):
+    def build(self, frequencies=None):
         """
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
@@ -1140,6 +1142,17 @@ class Model(object):
         numerical outputs. The Simulation and Model objects are linked
         together, changing the Model parameters will result in the
         Simulation objects using the new values when they are solved.
+
+        A custom list of carrier frequencies can be specfied to run the simulations
+        with. Audio frequencies will be generated from this list separately by the code. `None` will
+        result in the default algorithm computing the required frequency bins,
+        :function:`finesse.frequency.generate_frequency_list`, which can be 
+        called by the user and added to if additional frequency bins are required.
+        
+        Parameters
+        ----------
+        frequencies : list of :class:`finesse.element.Symbol`
+            Custom list of carrier frequencies can be specfied to run the simulations with.
 
         Returns
         -------
@@ -1163,12 +1176,13 @@ class Model(object):
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-        self.__carrier = Simulation(self, "carrier")
+        self.__carrier = Simulation(self, "carrier", frequencies=frequencies)
         self.__signal = None
         self._freeze()
 
-        if self.fsig is not None:
-            self.__signal  = Simulation(self, "signal", True)
+        if self.fsig.value is not None:
+            self.__signal  = Simulation(self, "signal", frequencies=frequencies, is_audio=True)
+            self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
         else:
             return (self.__carrier,)
