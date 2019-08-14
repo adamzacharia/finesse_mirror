@@ -272,10 +272,10 @@ class VariableTestCase(KatParserTestCase):
     def test_parse_variable(self):
         """Test variable parsing."""
         self.parser.parse("""
-            set power l1 P
+            variable power 100
         """)
         self.assertDictEqual(self.parser.blocks[None]["variables"],
-                             {"power": ("l1", "P")})
+                             {"power": 100})
 
 
 class FunctionTestCase(KatParserTestCase):

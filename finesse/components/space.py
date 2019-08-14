@@ -205,8 +205,8 @@ class Space(Connector):
 
         self._ABCD_prechecks(from_node, to_node)
 
-        L = self.L.value
-        nr = self.nr.value
+        L = self.L.eval()
+        nr = self.nr.eval()
 
         underlying = [
             [1.0, L / nr],
