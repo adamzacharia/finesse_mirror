@@ -153,8 +153,15 @@ class KatParser():
                     for k, v in comp.items():
                         if v in consts:
                             comp[k] = consts[v]
+                        elif type(v) is str and '$' in v:
+                            comp[k] = 0
+                            d["puts"].append({
+                                    "component": comp["name"],
+                                    "parameter": k,
+                                    "variable": v,
+                                    "add": False})
                         else:
-                            comp[k] = parse_parameter(v)
+                            comp[k] = v
                     args = []
                     ns = []
                     for k in comp:
@@ -183,8 +190,15 @@ class KatParser():
                 for k, v in space.items():
                     if v in consts:
                         space[k] = consts[v]
+                    elif type(v) is str and '$' in v:
+                        space[k] = 0
+                        d["puts"].append({
+                                "component": space["name"],
+                                "parameter": k,
+                                "variable": v,
+                                "add": False})
                     else:
-                        space[k] = parse_parameter(v)
+                        space[k] = v
                 try:
                     comp1 = nodes[space["node1"]]
                     comp2 = nodes[space["node2"]]
@@ -207,8 +221,15 @@ class KatParser():
                     for k, v in det.items():
                         if v in consts:
                             det[k] = consts[v]
+                        elif type(v) is str and '$' in v:
+                            det[k] = 0
+                            d["puts"].append({
+                                    "component": det["name"],
+                                    "parameter": k,
+                                    "variable": v,
+                                    "add": False})
                         else:
-                            det[k] = parse_parameter(v)
+                            det[k] = v
                     args = {}
                     freqs = []
                     phases = []
@@ -298,7 +319,14 @@ class KatParser():
         # Puts
         for block, d in blocks.items():
             for put in d["puts"]:
-                model.put(**put)
+                value = parse_parameter(put["variable"])
+                if put["add"]:
+                    component = model.elements[put["component"]]
+                    param = getattr(component, put["parameter"])
+                    setattr(component, put["parameter"], param + value)
+                else:
+                    component = model.elements[put["component"]]
+                    setattr(component, put["parameter"], value)
 
         # TODO ddb, need to think how to parse xaxis commands and such now, as it's a function
         # applied to an object, rather than an object itself.
