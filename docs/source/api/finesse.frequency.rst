@@ -4,6 +4,8 @@
 
 .. automodule:: finesse.frequency
 
+.. currentmodule:: finesse.frequency
+
 Classes
 =======
 
@@ -11,5 +13,11 @@ Classes
     :toctree: frequency
 
     Frequency
-    SourceFrequency
 
+Functions
+=========
+
+.. autosummary::
+    :toctree: generated/
+
+    generate_frequency_list

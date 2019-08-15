@@ -22,7 +22,6 @@ Properties
     Simulation.name
     Simulation.nodes
     Simulation.num_equations
-    Simulation.source_frequencies
 
 Methods
 =======
@@ -42,10 +41,3 @@ Methods
     :toctree: generated/
 
     Simulation.run
-
-.. rubric:: Editing
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.update_source_frequency

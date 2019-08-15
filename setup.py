@@ -117,18 +117,18 @@ def ext_modules():
                      })
 
 
-REQUIREMENTS = [
-    'numpy',
-    'scipy',
-    'matplotlib',
-    'cython>=0.29',
-    'networkx',
-    'sympy',
-    'sly',
-    'h5py',
-    'click',
-    'tabulate'
-]
+#REQUIREMENTS = [
+#    'numpy',
+#    'scipy',
+#    'matplotlib',
+#    'cython>=0.29',
+#    'networkx',
+#    'sympy',
+#    'sly',
+#    'h5py',
+#    'click',
+#    'tabulate'
+#]
 
 EXTRAS = {
     'dev': ['sphinx',
@@ -147,6 +147,16 @@ CLASSIFIERS = [
 
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
+
+def read_requirements(fname):
+    reqfile = read(fname)
+    reqs = []
+    for requirement in reqfile.splitlines():
+        requirement = requirement.strip()
+        if "sphinx" in requirement or requirement == "pylint" or requirement == "numpydoc":
+            continue
+        reqs.append(requirement)
+    return reqs
 
 #vformat='3.0.dev0'
 #version_format='3.0.dev0+{gitsha}'
@@ -199,7 +209,7 @@ setup(
     package_data={
         'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd']
     },
-    install_requires=REQUIREMENTS,
+    install_requires=read_requirements("requirements.txt"),
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
     entry_points={

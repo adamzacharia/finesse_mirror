@@ -18,10 +18,3 @@ Methods
     :toctree: generated/
 
     FrequencyGenerator.__init__
-
-.. rubric:: Frequency retrieval
-
-.. autosummary::
-    :toctree: generated/
-
-    FrequencyGenerator.getf

@@ -15,13 +15,14 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Frequency.carrier
+    Frequency.audio_order
+    Frequency.audio_carrier_index
     Frequency.f
     Frequency.index
-    Frequency.name
-    Frequency.order
-    Frequency.sources
     Frequency.is_audio
+    Frequency.name
+    Frequency.simulation
+    Frequency.symbol
 
 Methods
 =======
@@ -32,5 +33,3 @@ Methods
     :toctree: generated/
 
     Frequency.__init__
-    Frequency.from_source
-    Frequency.modulation

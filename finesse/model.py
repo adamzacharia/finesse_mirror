@@ -1151,7 +1151,7 @@ class Model(object):
         A custom list of carrier frequencies can be specfied to run the simulations
         with. Audio frequencies will be generated from this list separately by the code. `None` will
         result in the default algorithm computing the required frequency bins,
-        :function:`finesse.frequency.generate_frequency_list`, which can be
+        :func:`.frequency.generate_frequency_list`, which can be
         called by the user and added to if additional frequency bins are required.
 
         Parameters

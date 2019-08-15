@@ -45,7 +45,6 @@ Fields for accessing the various components that a model consists of.
     Model.cavities
     Model.components
     Model.detectors
-    Model.spaces
 
 .. rubric:: Physical properties
 
@@ -125,7 +124,6 @@ the configuration through the build process.
 
     Model.is_built
     Model.build
-    Model.update_frequencies
 
 .. rubric:: Finding paths
 
