@@ -76,6 +76,11 @@ class KatParser():
         # newline
         text = f"{text}\n"
 
+        # Trime any whitespace within $$ strings
+        matches = re.findall(r"\$\$[^$]+\$\$", text)
+        for match in matches:
+            text = text.replace(match, re.sub(r"\s+", "", match))
+
         self.parser.parse(self.lexer.tokenize(text))
         self.blocks = self.parser.blocks
 
