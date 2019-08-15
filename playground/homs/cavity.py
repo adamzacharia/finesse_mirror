@@ -32,7 +32,10 @@ model.add(fd.PowerDetector("pTRNS", model.nTRNS))
 out = xaxis(model.ITM.p2.space.L, 0.8, 1.2, 100)
 
 fig, ax = plt.subplots()
-ax.plot(np.linspace(0.8, 1.2, 100), np.abs(out["ad10_TRNS"])**2)
+ax.plot(out.x1, np.abs(out["ad10_TRNS"])**2, label="HG10 transmission")
+ax.set_xlabel("Cavity length [m]")
+ax.set_ylabel("Power [W]")
+ax.legend()
 
 plt.show()
 #print(out["ad00_TRNS"])

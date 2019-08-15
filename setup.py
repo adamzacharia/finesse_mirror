@@ -80,13 +80,14 @@ def ext_modules():
         define_macros=define_macros,
         language='c',
     )
+    # FIXME (sjr) handle openmp properly for different systems
     knm_ext = Extension(
         "knm",
         sources=[root_dir+"/finesse/knm.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
-        extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )

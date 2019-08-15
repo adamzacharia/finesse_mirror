@@ -11,7 +11,8 @@ Functions for the computation of coupling coefficients.
 """
 
 import cython
-from cython.parallel import prange
+# TODO (sjr) use prange where commented out once openmp configured properly in setup.py
+#from cython.parallel import prange
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
@@ -300,7 +301,8 @@ cpdef void run_bayer_helms(
         Py_ssize_t i, j
         complex_t knm_single
 
-    for i in prange(N, nogil=True):
+    #for i in prange(N, nogil=True):
+    for i in range(N):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):
@@ -355,7 +357,8 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
-    for i in prange(N, nogil=True):
+    #for i in prange(N, nogil=True):
+    for i in range(N):
         for j in range(N):
             rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
 
@@ -424,7 +427,8 @@ cpdef void rev_all_gouy(
         complex_t gouy_rev_knm
         Py_ssize_t N = knm_mat.shape[0]
 
-    for i in prange(N, nogil=True):
+    #for i in prange(N, nogil=True):
+    for i in range(N):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):
