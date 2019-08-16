@@ -22,6 +22,7 @@ from finesse.gaussian import BeamParam
 from finesse.model import Model, SpatialType
 from finesse.simulation import Simulation, Output
 from finesse.plotting import init as init_plotting
+from finesse.parse import parse
 
 def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
     """Add log handler to specified logger."""

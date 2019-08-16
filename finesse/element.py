@@ -531,7 +531,7 @@ class ModelElement(object):
         
     @property
     def parameters(self):
-        return self.__params.copy()
+        return self._params.copy()
 
     @property
     def name(self):

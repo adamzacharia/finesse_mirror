@@ -17,6 +17,19 @@ from finesse.frequency import Frequency
 
 LOGGER = logging.getLogger(__name__)
 
+def parse(commands):
+    """
+    Parses a mutliline string of Finesse commands and returns
+    a constructed `.class`:finesse.model.Model to use.
+    
+    Returns
+    -------
+    model : `.class`:finesse.model.Model
+        Constructed models
+    """
+    k = KatParser()
+    k.parse(commands)
+    return k.build()
 
 class KatParser():
     """Kat file lexer, parser and builder."""
