@@ -4,25 +4,31 @@
 
 .. automodule:: finesse.element
 
-Overview
-========
 .. currentmodule:: finesse.element
-.. autoclass:: ModelElement
 
-Properties
-==========
+Enums
+=====
 
-.. autosummary::
-    :toctree: generated/
+.. autoclass:: Rebuild
 
-    ModelElement.name
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a model element
+.. autosummary::
+    :toctree: element
+
+    Constant
+    Operation
+    Symbol
+    parameter
+    ParameterRef
+    ModelElement
+
+Functions
+=========
 
 .. autosummary::
     :toctree: generated/
 
-    ModelElement.__init__
+    display
+    model_parameter

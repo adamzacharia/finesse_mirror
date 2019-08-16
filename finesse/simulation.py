@@ -28,40 +28,41 @@ class Output(object):
     essentially a wrapped up Numpy structured array whose named elements are
     the names of outputs in a model.
 
-    Detectors are stored in the array by their name. So you can use:
+    Detectors are stored in the array by their name. So you can use::
 
         output['detector_name']
 
     or, if the key has an attribute called `name` (as all Finesse.detectors do)
-    it will use that, so using:
+    it will use that, so using::
 
         output[ifo.detector]
 
     will return the same values.
 
     The underlying storage format is a Numpy structured array. You can select
-    runs by:
+    runs by::
 
         output[ifo.detector][a:b:c]
 
-    where `a:b:c` is your slice. Or you can select multiple outputs with:
+    where `a:b:c` is your slice. Or you can select multiple outputs with::
 
         output[['det1', 'det2']][a:b:c]
-
-    Parameters
-    ==========
-
-    model : :class:`.Model`
-        Model object to get simulation data from
-
-    shape : np.array
-        The shape of the underlying data array. use a single integer for 1D
-        outputs, N-dimensional outputs can be specified by using tuples, i.e.
-        (10,5,100) for a 3D array with the requested sizes.
-
     """
 
     def __init__(self, model, shape):
+        """
+        Constructs a new `Output` object from the specified `model`.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            Model object to get simulation data from
+
+        shape : :class:`numpy.ndarray`
+            The shape of the underlying data array. use a single integer for 1D
+            outputs, N-dimensional outputs can be specified by using tuples, i.e.
+            (10,5,100) for a 3D array with the requested sizes.
+        """
         self.__outputs = {}
         self.__num = -1
         self.__model = model
@@ -467,7 +468,7 @@ class Simulation(object):
                                                                  audio=True, audio_carrier_index=i) )
 
         Nf = len(self.__frequencies)
-        
+
         if self.is_modal:
             Nhom = self.__HOMs.shape[0]
         else:
@@ -478,7 +479,7 @@ class Simulation(object):
 
         s_rhs_idx = 0
         s_f_idx = 0
-        
+
         for i, n in enumerate(self.nodes.values()):
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
@@ -617,7 +618,7 @@ class Simulation(object):
         for el in self.model.elements.values():
             if hasattr(el, "_on_unbuild"):
                 el._on_unbuild(self)
-                
+
         self.__M           = None
         self.__Mq          = None
         self.__submatrices = None

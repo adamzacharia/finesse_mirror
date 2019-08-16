@@ -4,40 +4,13 @@
 
 .. automodule:: finesse.simulation
 
-Overview
-========
 .. currentmodule:: finesse.simulation
 
-.. autoclass:: Simulation
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.frequencies
-    Simulation.M
-    Simulation.model
-    Simulation.name
-    Simulation.nodes
-    Simulation.num_equations
-
-Methods
+Classes
 =======
 
-.. rubric:: Indices
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: simulation
 
-    Simulation.findex
-    Simulation.field
-    Simulation.nindex
-
-.. rubric:: Executing
-
-.. autosummary::
-    :toctree: generated/
-
-    Simulation.run
+    Simulation
+    Output
