@@ -4,6 +4,7 @@ Optical components representing physical beamsplitters.
 
 from dataclasses import dataclass
 import enum
+import logging
 
 import numpy as np
 
@@ -15,6 +16,8 @@ from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.node import NodeDirection, NodeType
+
+LOGGER = logging.getLogger(__name__)
 
 class KnmBSNodeDirection(enum.IntEnum):
     BS12 = 1
@@ -584,7 +587,11 @@ class Beamsplitter(Surface):
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                        f"of knm matrices for: {self.name}")
             return
+
+        LOGGER.info(f"Computing knm matrices for: {self.name}")
 
         # get beam parameters...
         node_q_map = sim.model.last_trace
@@ -684,3 +691,14 @@ class Beamsplitter(Surface):
             nr1, nr2, co2,
             KnmBSNodeDirection.BS42
         )
+
+        # TODO (sjr) more informative logging for Knm, showing which elements correspond
+        #            to which mode couplings
+        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
+        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        LOGGER.info(f"\tK34 = {self.knm_matrices.K34.tolist()}")
+        LOGGER.info(f"\tK43 = {self.knm_matrices.K43.tolist()}")
+        LOGGER.info(f"\tK13 = {self.knm_matrices.K13.tolist()}")
+        LOGGER.info(f"\tK31 = {self.knm_matrices.K31.tolist()}")
+        LOGGER.info(f"\tK24 = {self.knm_matrices.K24.tolist()}")
+        LOGGER.info(f"\tK42 = {self.knm_matrices.K42.tolist()}")

@@ -307,7 +307,11 @@ class Space(Connector):
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:
+            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                        f"of knm matrices for: {self.name}")
             return
+
+        LOGGER.info(f"Computing knm matrices for: {self.name}")
 
         # get beam parameters
         node_q_map = sim.model.last_trace
@@ -336,3 +340,8 @@ class Space(Connector):
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
             nr, KnmSpaceNodeDirection.SP21
         )
+
+        # TODO (sjr) more informative logging for Knm, showing which elements correspond
+        #            to which mode couplings
+        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
+        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")

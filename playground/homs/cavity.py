@@ -8,7 +8,7 @@ import finesse.detectors as fd
 
 from finesse.utilities.xaxis import xaxis
 
-#finesse.LOGGER.setLevel("INFO")
+finesse.LOGGER.setLevel("INFO")
 
 model = finesse.Model(maxtem=1)
 

@@ -4,6 +4,7 @@ Transmissive optical components which focus or disperse light beams.
 
 from dataclasses import dataclass
 import enum
+import logging
 
 import numpy as np
 
@@ -14,6 +15,8 @@ from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.element import model_parameter, Rebuild
 from finesse.utilities import refractive_indices
+
+LOGGER = logging.getLogger(__name__)
 
 
 class KnmLensNodeDirection(enum.IntEnum):
@@ -171,7 +174,11 @@ class Lens(Connector):
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:
+            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                        f"of knm matrices for: {self.name}")
             return
+
+        LOGGER.info(f"Computing knm matrices for: {self.name}")
 
         # get beam parameters...
         node_q_map = sim.model.last_trace
@@ -206,3 +213,8 @@ class Lens(Connector):
             sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
             nr1, nr2, KnmLensNodeDirection.LS21
         )
+
+        # TODO (sjr) more informative logging for Knm, showing which elements correspond
+        #            to which mode couplings
+        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
+        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
