@@ -6,14 +6,16 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
+from finesse.element import model_parameter, Rebuild
 
 
+@model_parameter('S', 0.0, Rebuild.PlaneWave, "_check_S")
 class Isolator(Connector):
     """
     A class representing an isolator optical component with a suppression
     factor.
     """
-    def __init__(self, name, S):
+    def __init__(self, name, S=0.0):
         """
         Constructs a new `Isolator` with the specified properties.
 
@@ -43,29 +45,17 @@ class Isolator(Connector):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type= InteractionType.TRANSMISSION)
 
-    @property
-    def S(self):
-        """Power suppression factor (in dB).
-
-        :getter: Returns the power suppression factor.
-        :setter: Sets the power suppression factor.
-        """
-        return self.__S
-
-    @S.setter
-    def S(self, value):
-        self.__S = float(value)
-        self.__suppression_factor = 10**(-value / 20)
+    def _check_S(self, value):
+        self.__suppression_factor = 10**(-float(value) / 20)
 
 
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-    def _fill_matrix(self, sim):
-        con = list(self._registered_connections)
+    def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
-            sim[(self, con[0], freq, freq)][:] = self.__I[:]
+            sim[(self, 'p1.i->p2.o', freq, freq)][:] = self.__I[:]
             np.multiply(
                 self.__suppression_factor,
                 self.__I,
-                out=sim[(self, con[1], freq, freq)][:])
+                out=sim[(self, 'p2.i->p1.o', freq, freq)][:])

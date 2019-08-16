@@ -12,6 +12,7 @@ from sly import Lexer, Parser
 import finesse.components as components
 import finesse.detectors as detectors
 import finesse.element as element
+import finesse.gaussian as gaussian
 from finesse.model import Model
 from finesse.frequency import Frequency
 
@@ -132,6 +133,7 @@ class KatParser():
                 "mirrors": components.Mirror,
                 "beam_splitters": components.Beamsplitter,
                 # "directional_beam_splitters": None,
+                "isolators": components.Isolator,
                 "modulators": components.Modulator,
                 "lenses": components.Lens,
                 }
@@ -278,7 +280,7 @@ class KatParser():
         # Apply attributes
         for block, d in blocks.items():
             for k, v in d["attributes"].items():
-                component = getattr(model, k)
+                component = model.elements[k]
                 for attr, val in v:
                     setattr(component, attr, val)
 
@@ -301,26 +303,36 @@ class KatParser():
                 else:
                     model.add(components.Cavity(cav["name"], node1.o, node2.i))
 
+        # Gauss commands
+        for block, d in blocks.items():
+            for gauss in d["gauss"]:
+                try:
+                    comp = nodes[gauss["node"]]
+                except KeyError:
+                    raise KeyError(f"Node '{gauss['node']}' not in model.")
+                node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
+                if "qy" in gauss:
+                    node.q = (gauss["qx"], gauss["qy"])
+                elif "qx" in gauss:
+                    print(gauss["qx"])
+                    node.q = gauss["qx"]
+                elif "w0y" in gauss:
+                    node.q = (gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
+                              gaussian.BeamParam(w0=gauss["w0y"], z=gauss["zy"]))
+                else:
+                    node.q = gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"])
+
         # Create fsigs
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
-                if model.fsig is None:
-                    local = dict(map(lambda f: (f.name, f), model.source_frequencies))
-                    local["model"] = model
-                    if type(v) is str and v.endswith("$"):
-                        freq = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"model.\1.ref", v)
-                    else:
-                        freq = v
-                    freq = eval(f"{freq}".replace("$", ""), local)
-                    model.fsig = freq
-                    if not isinstance(model.fsig, SourceFrequency):
-                        model.fsig = SourceFrequency(fsig["f"], model.fsig)
-                elif model.fsig.name != fsig["f"]:
+                if model.fsig.value is None:
+                    model.fsig = parse_parameter(fsig["f"])
+                elif model.fsig.value != parse_parameter(fsig["f"]):
                     raise ValueError("Cannot have more than one signal frequency.")
                 signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
                 model.add(signal)
                 comp = getattr(model, fsig["component"])
-                mod_type = fsig["mod_mod_type"]
+                mod_type = fsig["mod_type"]
                 if mod_type == "amp":
                     node = comp.amp_sig
                 elif mod_type == "phase":
@@ -333,6 +345,10 @@ class KatParser():
                 else:
                     raise ValueError(f"Unkown signal type '{mod_type}'.")
                 model.connect(signal.p1, node)
+
+        # Max TEM
+        for block, d in blocks.items():
+            model.maxtem = parse_parameter(d["maxtem"])
 
         # Puts
         for block, d in blocks.items():
@@ -370,23 +386,27 @@ class _KatLEX(Lexer):
 
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
-              "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "LASER",
-              "LENS", "LOCK", "MIRROR", "MODULATOR", "NOPLOT",
-              "PHOTO_DETECTOR", "QUANTUM_NOISE_DETECTOR",
-              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "VARIABLE",
-              "XAXIS", "YAXIS"}
+              "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
+              "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
+              "MODULATOR", "NOPLOT", "PHOTO_DETECTOR",
+              "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
+              "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
     # longest to shortest.
+    VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
+    MAXTEM = r"maxtem"
     NOPLOT = r"noplot"
+    GAUSS = r"gauss\*?"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
     XAXIS = r"xaxis"
     YAXIS = r"yaxis"
+    ISOLATOR = r"isol"
     LOCK = r"lock\*?"
     LENS = r"lens"
     ATTRIBUTE = r"attr"
@@ -398,7 +418,6 @@ class _KatLEX(Lexer):
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
     MODULATOR = r"mod"
-    VARIABLE = r"variable"
     AMPLITUDE_DETECTOR = r"ad"
     BEAM_SPLITTER = r"bs[1-2]?"
     MIRROR = r"m[1-2]?"
@@ -466,6 +485,14 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def GAUSS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def ISOLATOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def LASER(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -475,6 +502,10 @@ class _KatLEX(Lexer):
         return t
 
     def LOCK(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def MAXTEM(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -547,6 +578,12 @@ class _KatComponentLEX(Lexer):
         t.type = "NUMBER"
         return t
 
+    @_(r"\d+")
+    def INTEGER(self, t):
+        t.type = "NUMBER"
+        t.value = int(t.value)
+        return t
+
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
@@ -564,7 +601,10 @@ class _KatComponentLEX(Lexer):
             t.value = t.value.replace("M", "e6")
             t.value = t.value.replace("G", "e9")
             t.value = t.value.replace("T", "e12")
-        t.value = float(t.value)
+        if "j" in t.value:
+            t.value = complex(t.value)
+        else:
+            t.value = float(t.value)
         return t
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
@@ -605,6 +645,7 @@ class _KatYACC(Parser):
                 "mirrors": [],
                 "beam_splitters": [],
                 "directional_beam_splitters": [],
+                "isolators": [],
                 "modulators": [],
                 "lenses": [],
                 "amplitude_detectors": [],
@@ -618,8 +659,10 @@ class _KatYACC(Parser):
                 "variables": {},
                 "functions": {},
                 "fsigs": [],
+                "gauss": [],
                 "locks": [],
                 "puts": [],
+                "maxtem": None,
                 "noplots": [],
                 "xaxis": [],
                 "yaxis": [],
@@ -746,6 +789,14 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["directional_beam_splitters"].append(dict(zip(params, values)))
+
+    @_("ISOLATOR STRING NUMBER STRING STRING")
+    def instruction(self, p):
+        params = ["name", "S", "node1", "node2"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["isolators"].append(dict(zip(params, values)))
 
     @_("MODULATOR STRING freq_num NUMBER NUMBER STRING optnum STRING STRING")
     def instruction(self, p):
@@ -901,6 +952,20 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["locks"].append(dict(zip(params, values)))
 
+    @_("GAUSS STRING STRING STRING NUMBER",
+       "GAUSS STRING STRING STRING NUMBER NUMBER",
+       "GAUSS STRING STRING STRING NUMBER NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            params = ["name", "component", "node", "qx", "qy"]
+        else:
+            params = ["name", "component", "node", "w0x", "zx", "w0y", "zy"]
+
+        block = self.block
+        self.blocks[block]["gauss"].append(dict(zip(params, values)))
+
     @_("PUT STRING STRING NUMBER")
     def instruction(self, p):
         params = ["component", "parameter", "variable", "add"]
@@ -912,6 +977,11 @@ class _KatYACC(Parser):
             values.append(False)
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("MAXTEM NUMBER")
+    def instruction(self, p):
+        block = self.block
+        self.blocks[block]["maxtem"] = p[1]
 
     @_("NOPLOT STRING")
     def instruction(self, p):
