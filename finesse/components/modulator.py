@@ -88,11 +88,6 @@ class Modulator(Connector, FrequencyGenerator):
         else:
             return False
 
-    # def _on_add(self, model):
-    #     for order in range(1, self.order + 1):
-    #         self._register_frequency(Frequency.modulation(self.f, order))
-    #         self._register_frequency(Frequency.modulation(self.f, -order))
-
     @property
     def f(self):
         """:class:`.SourceFrequency` representing modulation.
@@ -148,17 +143,16 @@ class Modulator(Connector, FrequencyGenerator):
             self.__coupling_orders[sim][f1, f1] = 0
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
-                order = df / self.f.eval()
-                if type(order) is not float:
-                    order = order.eval()
+                order = df / float(self.f)
 
                 if not order.is_integer(): continue
 
-                order = round(order)
+                order = int(round(order))
+                
                 if abs(order) <= self.order:
-                    self.__coupling_orders[sim][f1, f2] = order
+                    self.__coupling_orders[sim][f1, f2] =  order
                     self.__coupling_orders[sim][f2, f1] = -order
-
+                            
     def _on_unbuild(self, sim):
         if sim in self.__coupling_orders: del self.__coupling_orders[sim]
         
@@ -174,11 +168,11 @@ class Modulator(Connector, FrequencyGenerator):
 
             if not order.is_integer(): continue
 
-            order = round(order)
+            order = int(round(order))
 
             if abs(order) <= self.order:
-                cporder[freq, f2] = order
-                cporder[f2, freq] = -orders
+                cporder[freq, f2] =  order
+                cporder[f2, freq] = -order
 
     def _fill_matrix(self, sim, carrier=None):
         from scipy.special import jn
@@ -199,7 +193,7 @@ class Modulator(Connector, FrequencyGenerator):
             factors *= np.exp(-1j * (self.phase.value - np.pi / 2) * orders)
 
         factors = np.multiply.outer(factors, self.__I)
-
+        
         for (f1, f2), order in cporders.items():
             sim[(self, p1p2, f1, f2)][:] = factors[order][:]
             sim[(self, p2p1, f1, f2)][:] = factors[order][:]

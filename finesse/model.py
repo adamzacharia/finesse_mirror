@@ -22,8 +22,8 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
-from finesse.utilities import check_name, pairwise
-
+from finesse.utilities import check_name, pairwise, xaxis
+        
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
@@ -93,15 +93,18 @@ class Model(object):
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
+                             
         # set to plane-wave model here just for initialisation reasons, this
         # will be reset in either maxtem setter or self.select_modes method anyway
         # if either of these arguments were specified
         self.__spatial_type = SpatialType.PLANE
         self.__maxtem = None
+        
         if maxtem is not None:
             self.maxtem = maxtem
         if selected_modes is not None:
             self.select_modes(selected_modes)
+            
         ## beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
@@ -111,6 +114,10 @@ class Model(object):
 
         self.__simulations = [] # list of simulations this model is associated with
 
+        self.xaxis  = None
+        self.x2axis = None
+        self.yaxis  = None
+        
         # constants
         # TODO (sjr) determine where to store and set these properly
         self.__lambda0 = 1064e-9
@@ -1639,6 +1646,14 @@ class Model(object):
             self._trace_changed = True
 
         return trace
+
+    def run(self):
+        if self.xaxis is not None:
+            LOGGER.info('Running an xaxis simulation')
+            return xaxis.xaxis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'], self.xaxis['steps'], mode=self.xaxis['scale'])
+        else:
+            LOGGER.info('Running an noxaxis simulation')
+            return xaxis.noxaxis(self)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

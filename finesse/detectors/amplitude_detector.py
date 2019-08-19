@@ -17,7 +17,7 @@ class AmplitudeDetector(Detector):
     A class representing an amplitude detector which calculates the amplitude
     and phase of light fields at one frequency.
     """
-    def __init__(self, name, node, f, n=0, m=0):
+    def __init__(self, name, node, f, n=None, m=None):
         """
         Constructs a new `AmplitudeDetector` instance with the
         specified properties.
@@ -86,16 +86,23 @@ class AmplitudeDetector(Detector):
                             " that is not being modelled, returning None")
             return None
 
-        hom = None
         if sim.is_modal:
-                    
-            if hom is None:
-                res = complex(0)
-                for i, (n, m) in enumerate(sim.homs):
-                    res += sim.out[sim.field(self._node, freq.index, i)]       
+            if self.n is None and self.m is None:
+                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
+                             for i, (n, m) in enumerate(sim.homs)))
+            elif self.n is not None:
+                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
+                             for i, (n, m) in enumerate(sim.homs)
+                             if n==self.n))
+            elif self.m is not None:
+                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
+                             for i, (n, m) in enumerate(sim.homs)
+                             if m==self.m))
             else:
+                # Use HOM map here once it is in
                 for i, (n, m) in enumerate(sim.homs):
                     if self.n == n and self.m == m:
+                        print(sim.field(self._node, freq.index, i))
                         res = sim.out[sim.field(self._node, freq.index, i)]
                         break
         else:

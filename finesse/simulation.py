@@ -267,26 +267,27 @@ class Simulation(object):
         """
         return len(self.model.network.nodes) * len(self.__frequencies) * self.__HOMs.shape[0]
 
-    def nindex(self, node):
-        """
-        Returns simulation unique index of this node. The index states where in the
-        interferometer matrix this node appears.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-            Node object to get the index of.
-
-        Returns
-        -------
-        index : int
-            Index of the `node`.
-        """
-        return self.__node_info[node].index
+    # def nindex(self, node):
+    #     """
+    #     Returns simulation unique index of this node. The index states where in the
+    #     interferometer matrix this node appears.
+    #
+    #     Parameters
+    #     ----------
+    #     node : :class:`.Node`
+    #         Node object to get the index of.
+    #
+    #     Returns
+    #     -------
+    #     index : int
+    #         Index of the `node`.
+    #     """
+    #     return self.__node_info[node].index
 
     def findex(self, node, freq):
         """
         Returns simulation unique index for a given frequency at this node.
+        Used to refer to submatrices of HOMs in the interferometer matrix.
 
         Parameters
         ----------
@@ -443,6 +444,8 @@ class Simulation(object):
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
             self.__nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
+            
+            
 
         # If no frequencies were specified then generate a default set
         if self.__input_frequencies is None:
@@ -479,7 +482,8 @@ class Simulation(object):
 
         s_rhs_idx = 0
         s_f_idx = 0
-
+        s_diag_idx = 0
+        
         for i, n in enumerate(self.nodes.values()):
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
@@ -487,18 +491,20 @@ class Simulation(object):
                 self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
-                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
+                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), f"I,fidx={freq},node={n.full_name}")
 
                 s_rhs_idx += Nf * Nhom
-                s_f_idx   += Nf * Nhom
+                s_f_idx   += Nf
+                s_diag_idx += Nf
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
-                self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
+                self.M().add_diagonal_elements(1, s_diag_idx, u"I")
                 s_rhs_idx += 1
                 s_f_idx   += 1
+                s_diag_idx += 1
             else:
                 raise Exception("Not handled")
 
@@ -602,6 +608,7 @@ class Simulation(object):
 
         self.__M.construct()
         #self.print_matrix()
+        #print(self.__M.sub_columns)
         self.__M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
@@ -672,7 +679,6 @@ class Simulation(object):
         if self.is_modal:
             self.model.beam_trace()
             self.compute_knm()
-
 
         self.__frequency_map = {f.f:f for f in self.frequencies}
 

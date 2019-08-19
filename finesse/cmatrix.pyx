@@ -218,6 +218,10 @@ cdef class CCSMatrix(object):
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
         CCS matrix structures. After this the matrix can be populated and sovled.
+        
+        Notes
+        -----
+        ddb: This only works if all the submatrices have the same size!
         """
 
         cdef SuiteSparse_long i      = 0
@@ -229,7 +233,7 @@ cdef class CCSMatrix(object):
         cdef SuiteSparse_long nnz    = 0
 
         self.num_eqs = 0
-
+                  
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             col.submatrices.sort(key=sortkey)
@@ -266,22 +270,22 @@ cdef class CCSMatrix(object):
                     # then set the elements in the column for...
                     if sm.type == 'm': # a matrix
                         for k in range(sm.size):
-                            self.row_idx[cnnz+k] = crow + k
+                            self.row_idx[cnnz+k] = crow*sm.size + k
                             # Set a default position, real=col, imag=row, helps with debugging
-                            self.values[cnnz+k] = complex(ccol, crow+k)
+                            self.values[cnnz+k] = complex(ccol, self.row_idx[cnnz+k])
 
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.size
+                        crow += sm.size
                     elif sm.type == 'd': # a diagonal
-                        self.row_idx[cnnz] = crow + j # set the diagonal position
+                        self.row_idx[cnnz] = crow*sm.size + j # set the diagonal position
                         # set all diagonals to be -I, saves setting the main diagonal later anyway
                         # any component diagonals will be overwritten by the components
                         self.values[cnnz] = complex(-1,0)
                         cnnz += 1
+                        crow += 1
                     else:
                         raise Exception("Unhandled")
-
-                    crow += 1
 
                 # increment to the next column
                 ccol += 1
@@ -338,23 +342,44 @@ cdef class CCSMatrix(object):
         return self.num_eqs
 
     def print_matrix(self):
+        cidx = {}
+        C = 0
+    
+        for _ in self.sub_columns:
+            for __ in self.sub_columns[_].submatrices:
+                if __.name[0] == 'I':
+                    for i in range(__.size):
+                        cidx[C] = f"{__.name} mode={i}"
+                        C+=1
+                    
+                    
+        N = len(self.sub_columns)
+        Ms = np.zeros((N,N),dtype=str)
+        Ms[:] = ' '
+        
+        for _ in self.sub_columns:
+            for __ in self.sub_columns[_].submatrices:
+                Ms[__.to, self.sub_columns[_].index] = __.type
+        
+        print(Ms)
+                    
         print("")
-        print("Matrix {}: nnz={} neqs={}".format(self.name, self.__nnz, self.num_eqs))
+        print(f"Matrix {self.name}: nnz={self.__nnz} neqs={self.num_eqs}")
         print("    (col, row) = value")
         ccol = -1
         for i in range(self.__nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
 
-            print("    ({}, {}) = {}".format(ccol, self.row_idx[i], self.values[i]))
+            print(f"    ({ccol}, {self.row_idx[i]}) = {self.values[i]} : {cidx[ccol]}->{cidx[self.row_idx[i]]}")
 
     def print_rhs(self):
         print("")
-        print("Vector {}: neqs={}".format(self.name, self.__nnz, self.num_eqs))
+        print(f"Vector {self.name}: neqs={self.num_eqs}")
         print("    (row) = value")
 
         for i in range(self.num_eqs):
-            print("    ({}) = {}".format(i, self.rhs_view[i]))
+            print(f"    ({i}) = {self.values[i]}")
 
 
     def clear_rhs(self):
