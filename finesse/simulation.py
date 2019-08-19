@@ -429,7 +429,7 @@ class Simulation(object):
         #       place as _on_build methods may require use of beam params, but
         #       need a way to pass args to beam_trace call => some beam_trace_args
         #       field of Model perhaps
-        if self.is_modal: self.model.beam_trace()
+        if self.is_modal: self.model.beam_trace(**self.model.beam_trace_args)
 
         network = self.model.network
 
@@ -574,7 +574,7 @@ class Simulation(object):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, freq.index))
+                                iodx.append(self.field(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
@@ -677,7 +677,7 @@ class Simulation(object):
             raise Exception("Model has not been built")
 
         if self.is_modal:
-            self.model.beam_trace()
+            self.model.beam_trace(**self.model.beam_trace_args)
             self.compute_knm()
 
         self.__frequency_map = {f.f:f for f in self.frequencies}

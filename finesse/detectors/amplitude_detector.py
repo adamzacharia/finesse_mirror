@@ -87,24 +87,28 @@ class AmplitudeDetector(Detector):
             return None
 
         if sim.is_modal:
+            res = complex(0)
             if self.n is None and self.m is None:
-                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
-                             for i, (n, m) in enumerate(sim.homs)))
-            elif self.n is not None:
-                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
-                             for i, (n, m) in enumerate(sim.homs)
-                             if n==self.n))
-            elif self.m is not None:
-                res = np.sum((sim.out[sim.field(self._node, freq.index, i)]
-                             for i, (n, m) in enumerate(sim.homs)
-                             if m==self.m))
+                for i, _ in enumerate(sim.homs):
+                    res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is None and self.m is not None:
+                for i, (_, m) in enumerate(sim.homs):
+                    if m == self.m:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is not None and self.m is None:
+                for i, (n, _) in enumerate(sim.homs):
+                    if n == self.n:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
             else:
-                # Use HOM map here once it is in
-                for i, (n, m) in enumerate(sim.homs):
-                    if self.n == n and self.m == m:
-                        print(sim.field(self._node, freq.index, i))
-                        res = sim.out[sim.field(self._node, freq.index, i)]
-                        break
+                res = sim.out[
+                    sim.field(
+                        self._node,
+                        freq.index,
+                        sim.model.mode_index_map[(self.n, self.m)]
+                    )
+                ]
         else:
             res = sim.out[sim.field(self._node, freq.index, 0)]
 

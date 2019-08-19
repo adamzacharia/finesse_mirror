@@ -95,6 +95,7 @@ class KatParser():
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
 
+        self.parser.text = text
         self.parser.parse(self.lexer.tokenize(text))
         self.blocks = self.parser.blocks
 
@@ -221,12 +222,22 @@ class KatParser():
                         space[k] = v
                 try:
                     comp1 = nodes[space["node1"]]
-                    comp2 = nodes[space["node2"]]
+                    node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
                 except KeyError:
-                    LOGGER.warn(f"Ignoring unconnected space {space['name']}")
-                    continue
-                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                    name = space["name"] + "_" + space["node1"]
+                    comp1 = components.Nothing(name)
+                    model.add(comp1)
+                    node1 = comp1.p1
+                    nodes[space["node1"]] = (args[0], ns.index(n) + 1)
+                try:
+                    comp2 = nodes[space["node2"]]
+                    node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                except KeyError:
+                    name = space["name"] + "_" + space["node2"]
+                    comp2 = components.Nothing(name)
+                    model.add(comp2)
+                    node2 = comp2.p1
+                    nodes[space["node2"]] = (args[0], ns.index(n) + 1)
                 args = []
                 for k in space:
                     if k not in node_names:
@@ -266,8 +277,8 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            node = f"{nodes[v][0]}.p{nodes[v][1]}.{direction}"
-                            n = model
+                            node = f"p{nodes[v][1]}.{direction}"
+                            n = model.elements[nodes[v][0]]
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
@@ -314,7 +325,6 @@ class KatParser():
                 if "qy" in gauss:
                     node.q = (gauss["qx"], gauss["qy"])
                 elif "qx" in gauss:
-                    print(gauss["qx"])
                     node.q = gauss["qx"]
                 elif "w0y" in gauss:
                     node.q = (gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
@@ -389,7 +399,7 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
               "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "PHOTO_DETECTOR",
+              "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
               "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
 
@@ -399,6 +409,7 @@ class _KatLEX(Lexer):
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
+    NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
     MAXTEM = r"maxtem"
@@ -435,8 +446,9 @@ class _KatLEX(Lexer):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        raise KatParserError(f"Command unrecognized: '{t.value.strip()}'",
-                             line=self.lineno, pos=self.index)
+        t.value = t.value.split("\n")[0].split(" ")[0]
+        raise KatParserError(f"Command '{t.value}' unrecognized",
+                             text=self.text, line=self.lineno, pos=self.index)
 
     def eof(self, t):
         print("EOF")
@@ -522,6 +534,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def NOXAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def PHOTO_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -579,12 +595,6 @@ class _KatComponentLEX(Lexer):
         t.type = "NUMBER"
         return t
 
-    @_(r"\d+")
-    def INTEGER(self, t):
-        t.type = "NUMBER"
-        t.value = int(t.value)
-        return t
-
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
@@ -606,6 +616,8 @@ class _KatComponentLEX(Lexer):
             t.value = complex(t.value)
         else:
             t.value = float(t.value)
+            if t.value.is_integer():
+                t.value = int(t.value)
         return t
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
@@ -616,9 +628,8 @@ class _KatComponentLEX(Lexer):
         return t
 
     def error(self, t):
-        print(t)
         raise KatParserError(f"Illegal character {t.value[0]}",
-                             line=self.lineno, pos=self.index)
+                             text=self.text, line=self.lineno, pos=self.index)
 
 
 class _KatYACC(Parser):
@@ -634,6 +645,7 @@ class _KatYACC(Parser):
         Delete all parsed code, resetting the parser to a newly constructed
         state.
         """
+        self.noxaxis = False
         self.block = None
         self.blocks = OrderedDict()
         self.blocks[self.block] = self._default_components()
@@ -992,6 +1004,10 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["noplots"].append(dict(zip(params, values)))
 
+    @_("NOXAXIS")
+    def instruction(self, p):
+        self.noxaxis = True
+
     @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
         params = ["component", "parameter", "scale", "min", "max", "steps"]
@@ -1018,7 +1034,7 @@ class _KatYACC(Parser):
             msg = "expected a token"
         else:
             msg = f"got unexpected token {p.value} of type {p.type}"
-        raise KatParserError(msg, line=p.lineno, pos=p.index)
+        raise KatParserError(msg, text=self.text, line=p.lineno, pos=p.index)
 
     @_('')
     def empty(self, p):
@@ -1043,11 +1059,15 @@ class _KatYACC(Parser):
 
 class KatParserError(ValueError):
     """Kat file parser error"""
-    def __init__(self, message, line=None, pos=None, **kwargs):
+    def __init__(self, message, text=None, line=None, pos=None, **kwargs):
         if line is not None:
             line = int(line)
             if pos is not None:
                 pos = int(pos)
+                if text is not None:
+                    pos = self.find_column(text, pos)
+                    message += "\n" + text.split("\n")[line - 1]
+                    message += "\n" + " " * (pos - 1) + "^"
                 # add line number and position
                 message = f"{message} (line {line}, position {pos})"
             else:
@@ -1058,3 +1078,11 @@ class KatParserError(ValueError):
         message = f"syntax error: {message}"
 
         super().__init__(message, **kwargs)
+
+    @staticmethod
+    def find_column(text, index):
+        last_cr = text.rfind('\n', 0, index)
+        if last_cr < 0:
+            last_cr = 0
+        column = (index - last_cr)
+        return column

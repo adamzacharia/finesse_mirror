@@ -89,6 +89,8 @@ class Model(object):
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
+        self.__homs_map = OrderedDict()
+        self.__update_homs_map()
 
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
@@ -111,6 +113,12 @@ class Model(object):
         self.__last_trace = None
         self._retrace_required = True
         self._trace_changed = False
+        self.__beam_trace_args = {
+            "startnode" : None,
+            "order" : None,
+            "set_symmetric" : True,
+            "symbolic" : False
+        }
 
         self.__simulations = [] # list of simulations this model is associated with
 
@@ -292,6 +300,20 @@ class Model(object):
         """
         return self.__homs
 
+    def __update_homs_map(self):
+        self.__homs_map.clear()
+        for i, (n, m) in enumerate(self.__homs):
+            self.__homs_map[(n, m)] = i
+
+    @property
+    def mode_index_map(self):
+        """An ordered dictionary where the key type is the modes in the model
+        and the mapped type is the index of the mode.
+
+        :getter: Returns the map of modes to indices (read-only).
+        """
+        return self.__homs_map
+
     @property
     def maxtem(self):
         """The maximum Tranverse Electro-magnetic Mode (TEM) order
@@ -333,6 +355,8 @@ class Model(object):
                         count += 1
 
             self.__maxtem = value
+
+        self.__update_homs_map()
 
     def select_modes(self, select, maxtem=None):
         """Select the HOMs to include in the model.
@@ -382,6 +406,7 @@ class Model(object):
                 self.__homs[i] = (int(mode[0]), int(mode[1]))
 
             self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+            self.__update_homs_map()
 
     def __select_modes_check(self, maxtem=None):
         if maxtem is None:
@@ -407,6 +432,9 @@ class Model(object):
         for n in range(N):
             self.__homs[n] = (n, 0)
 
+        self.__update_homs_map()
+
+
     def select_sagittal_modes(self, maxtem=None):
         self.__maxtem = self.__select_modes_check(maxtem)
 
@@ -416,12 +444,18 @@ class Model(object):
         for n in range(N):
             self.__homs[n] = (0, n)
 
+        self.__update_homs_map()
+
+
     def select_even_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
 
         self.__homs = np.array([(n, m) for n, m in self.__homs
                                 if not n % 2 and not m % 2])
         self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+
+        self.__update_homs_map()
+
 
     def select_odd_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
@@ -430,6 +464,7 @@ class Model(object):
                                 if (n % 2 or not n) and (m % 2 or not m)])
         self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
 
+        self.__update_homs_map()
 
     @property
     def Nhoms(self):
@@ -508,6 +543,10 @@ class Model(object):
     @fsig.setter
     def fsig(self, value):
         self.__fsig.value = value
+
+    @property
+    def beam_trace_args(self):
+        return self.__beam_trace_args
 
     @property
     def last_trace(self):
