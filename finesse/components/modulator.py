@@ -254,6 +254,10 @@ class Modulator(Connector, FrequencyGenerator):
             sim, qx1, qy1, qx2, qy2, nr, Knm
         )
 
+        # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
+
+        rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2)
+        rotate_knm_phase(Knm, sim.homs, turn=False)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:

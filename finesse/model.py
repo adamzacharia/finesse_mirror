@@ -110,6 +110,12 @@ class Model(object):
         self.__last_trace = None
         self._retrace_required = True
         self._trace_changed = False
+        self.__beam_trace_args = {
+            "startnode" : None,
+            "order" : None,
+            "set_symmetric" : True,
+            "symbolic" : False
+        }
 
         self.__simulations = [] # list of simulations this model is associated with
 
@@ -294,6 +300,11 @@ class Model(object):
 
     @property
     def mode_index_map(self):
+        """An ordered dictionary where the key type is the modes in the model
+        and the mapped type is the index of the mode.
+
+        :getter: Returns the map of modes to indices (read-only).
+        """
         return self.__homs_map
 
     @property
@@ -525,6 +536,10 @@ class Model(object):
     @fsig.setter
     def fsig(self, value):
         self.__fsig.value = value
+
+    @property
+    def beam_trace_args(self):
+        return self.__beam_trace_args
 
     @property
     def last_trace(self):

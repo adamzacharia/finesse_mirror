@@ -87,13 +87,20 @@ class AmplitudeDetector(Detector):
             return None
 
         if sim.is_modal:
-
-            # TODO more options (e.g. self.n is None and self.m is not None so
-            #      add up all modes with m = self.m)
-            if self.n is None or self.m is None:
-                res = complex(0)
+            res = complex(0)
+            if self.n is None and self.m is None:
                 for i, _ in enumerate(sim.homs):
                     res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is None and self.m is not None:
+                for i, (_, m) in enumerate(sim.homs):
+                    if m == self.m:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is not None and self.m is None:
+                for i, (n, _) in enumerate(sim.homs):
+                    if n == self.n:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
             else:
                 res = sim.out[
                     sim.field(
@@ -102,10 +109,6 @@ class AmplitudeDetector(Detector):
                         sim.model.mode_index_map[(self.n, self.m)]
                     )
                 ]
-                #for i, (n, m) in enumerate(sim.homs):
-                #    if self.n == n and self.m == m:
-                #        res = sim.out[sim.field(self._node, freq.index, i)]
-                #        break
         else:
             res = sim.out[sim.field(self._node, freq.index, 0)]
 
