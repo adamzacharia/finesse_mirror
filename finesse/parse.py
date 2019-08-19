@@ -222,12 +222,22 @@ class KatParser():
                         space[k] = v
                 try:
                     comp1 = nodes[space["node1"]]
-                    comp2 = nodes[space["node2"]]
+                    node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
                 except KeyError:
-                    LOGGER.warn(f"Ignoring unconnected space {space['name']}")
-                    continue
-                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                    name = space["name"] + "_" + space["node1"]
+                    comp1 = components.Nothing(name)
+                    model.add(comp1)
+                    node1 = comp1.p1
+                    nodes[space["node1"]] = (args[0], ns.index(n) + 1)
+                try:
+                    comp2 = nodes[space["node2"]]
+                    node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                except KeyError:
+                    name = space["name"] + "_" + space["node2"]
+                    comp2 = components.Nothing(name)
+                    model.add(comp2)
+                    node2 = comp2.p1
+                    nodes[space["node2"]] = (args[0], ns.index(n) + 1)
                 args = []
                 for k in space:
                     if k not in node_names:
@@ -267,8 +277,8 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            node = f"{nodes[v][0]}.p{nodes[v][1]}.{direction}"
-                            n = model
+                            node = f"p{nodes[v][1]}.{direction}"
+                            n = model.elements[nodes[v][0]]
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
