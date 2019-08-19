@@ -584,12 +584,6 @@ class _KatComponentLEX(Lexer):
         t.type = "NUMBER"
         return t
 
-    @_(r"\d+")
-    def INTEGER(self, t):
-        t.type = "NUMBER"
-        t.value = int(t.value)
-        return t
-
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
@@ -611,6 +605,8 @@ class _KatComponentLEX(Lexer):
             t.value = complex(t.value)
         else:
             t.value = float(t.value)
+            if t.value.is_integer():
+                t.value = int(t.value)
         return t
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
