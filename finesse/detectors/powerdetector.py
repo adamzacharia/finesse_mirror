@@ -62,8 +62,10 @@ class PowerDetector(Detector):
                     if f1.f != f2.f:
                         continue
 
-                    outer = carrier.out[carrier.field(self._node, f1.index, hom)]
-                    inner = carrier.out[carrier.field(self._node, f2.index, hom)]
+                    #outer = carrier.out[carrier.field(self._node, f1.index, hom)]
+                    #inner = carrier.out[carrier.field(self._node, f2.index, hom)]
+                    outer = carrier.get_DC_out(self._node, f1.index, hom)
+                    inner = carrier.get_DC_out(self._node, f2.index, hom)
                     power += outer * np.conj(inner)
 
                 # TODO: Beam masks
@@ -110,8 +112,10 @@ class PowerDetector(Detector):
                     # TODO: One signal, one carrier
                     factor = 1
                     if pd_factor != 0:
-                        outer = sim.out[sim.field(self._node, f1.index, hom)]
-                        inner = sim.out[sim.field(self._node, f2.index, hom)]
+                        #outer = sim.out[sim.field(self._node, f1.index, hom)]
+                        #inner = sim.out[sim.field(self._node, f2.index, hom)]
+                        outer = sim.get_DC_out(self._node, f1.index, hom)
+                        inner = sim.get_DC_out(self._node, f2.index, hom)
                         amplitude_sum += (outer * np.conj(inner)
                                           * factor * pd_factor)
                     # TODO: Beam masks

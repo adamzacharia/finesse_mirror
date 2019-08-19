@@ -32,12 +32,12 @@ def SRABEkmatrix_graph(
 
     def keyfunc(v):
         if isinstance(v, tuple):
-            return ':'.join(v)
+            return ',\n'.join(str(i) for i in v)
         return v
 
     def namefunc(v):
         if isinstance(v, tuple):
-            return ':'.join(v)
+            return ',\n'.join(str(i) for i in v)
         return v
 
     for m_to in sorted(req_alpha, key = keyfunc):

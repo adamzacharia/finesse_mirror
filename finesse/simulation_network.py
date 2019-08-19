@@ -20,6 +20,8 @@ from finesse.element import Symbol
 from copy import deepcopy
 from . import simulation
 
+from .matrix.utilities import SRE_copy
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -40,31 +42,26 @@ class DigraphSimulation(simulation.Simulation):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    @property
-    def M(self):
-        """
-        A weak reference to the underlying Matrix object.
-
-        .. note::
-
-            References to the Matrix should not be kept.
-
-        :getter: Returns a weak reference to the underlying matrix (read-only).
-        """
-        return weakref.ref(self._M)
-
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        return self._Mq
-
     def set_source(self, field_idx, vector):
-        #should case-analyze the size of field_idx in case it wants a sub-vector
-        self._M_sources[field_idx] = vector
+        if len(field_idx) == 3:
+            node, freq_idx, subidx = field_idx
+        elif len(field_idx) == 2:
+            node, freq_idx = field_idx
+            subidx = None
+
+        freq = self._frequencies[freq_idx]
+        Mnode = (node, freq)
+
+        if subidx is None:
+            assert(vector.shape == (self._M_sizes[Mnode],))
+            self._M_sources[Mnode] = vector
+        else:
+            try:
+                source_vect = self._M_sources[Mnode]
+            except KeyError:
+                source_vect = np.zeros((self._M_sizes[Mnode],), dtype = complex)
+                self._M_sources[Mnode] = source_vect
+            source_vect[subidx] = vector
         return
 
     def __getitem__(self, key):
@@ -87,15 +84,16 @@ class DigraphSimulation(simulation.Simulation):
         -------
         dict
         """
-        iodx_semantic, shape = self._submatrix_semantic_map[key]
-        node_fr, node_to = iodx_semantic
-        if node_to in self._M_seq[node_fr]:
-            return self._M_edges[node_fr, node_to]
+        iodx_semantic = self._submatrix_semantic_map[key]
+        Mnode_fr, Mnode_to = iodx_semantic
+        if Mnode_to in self._M_seq[Mnode_fr]:
+            return self._M_edges[Mnode_fr, Mnode_to]
         else:
-            self._M_seq[node_fr].add(node_fr)
-            self._M_req[node_to].add(node_to)
+            self._M_seq[Mnode_fr].add(Mnode_to)
+            self._M_req[Mnode_to].add(Mnode_fr)
+            shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
             matrix = np.empty(shape, dtype = complex)
-            self._M_edges[node_fr, node_to] = matrix
+            self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
             return matrix
 
@@ -109,6 +107,7 @@ class DigraphSimulation(simulation.Simulation):
         exited.
         """
         self._M_sources = dict()
+        self._M_sizes   = dict()
         self._M_seq = defaultdict(set)
         self._M_req = defaultdict(set)
         self._M_edges = dict()
@@ -209,11 +208,12 @@ class DigraphSimulation(simulation.Simulation):
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
-                for freq in range(Nf):
-                    node_key = (n, freq)
-                    self._M_seq[node_key].add(node_key)
-                    self._M_req[node_key].add(node_key)
-                    self._M_edges[node_key, node_key] = np.eye(Nhom)
+                for freq in self._frequencies:
+                    Mnode_key = (n, freq)
+                    self._M_seq[Mnode_key].add(Mnode_key)
+                    self._M_req[Mnode_key].add(Mnode_key)
+                    self._M_edges[Mnode_key, Mnode_key] = np.eye(Nhom)
+                    self._M_sizes[Mnode_key] = Nhom
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf * Nhom
@@ -222,10 +222,11 @@ class DigraphSimulation(simulation.Simulation):
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
-                node_key = (n, 0)
-                self._M_seq[node_key].add(node_key)
-                self._M_req[node_key].add(node_key)
-                self._M_edges[node_key, node_key] = np.eye(1)
+                Mnode_key = (n, 0)
+                self._M_seq[Mnode_key].add(Mnode_key)
+                self._M_req[Mnode_key].add(Mnode_key)
+                self._M_edges[Mnode_key, Mnode_key] = np.eye(1)
+                self._M_sizes[Mnode_key] = 1
                 s_rhs_idx += 1
                 s_f_idx   += 1
             else:
@@ -298,15 +299,15 @@ class DigraphSimulation(simulation.Simulation):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx_semantic.append((node, freq.index))
+                                iodx_semantic.append((node, freq))
                                 iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
-                                iodx_semantic.append((node, 0))
-                                iodx.append(self.findex(node, 0))
+                                iodx_semantic.append((node, self._frequencies[0]))
+                                iodx.append(self.findex(node, self._frequencies[0]))
                                 tags.append('audio')
                                 key.append(None)
 
@@ -323,7 +324,7 @@ class DigraphSimulation(simulation.Simulation):
                             #from icecream import ic
                             #ic(iodx_semantic)
                             #ic(key)
-                            self._submatrix_semantic_map[tuple(key)] = iodx_semantic, (Nhom, Nhom)
+                            self._submatrix_semantic_map[tuple(key)] = iodx_semantic
 
                             #= SubMatrixView(self.M(), *iodx, smname)
                         else:
@@ -362,13 +363,51 @@ class DigraphSimulation(simulation.Simulation):
     def print_matrix(self):
         self._M.print_matrix()
 
+    _first_solve = True
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
 
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        #self.out = -1 * self.M().solve()
+        SRE = SRE_copy((
+            self._M_seq,
+            self._M_req,
+            self._M_edges,
+        ))
+        seq, req, edges = SRE
+
+        #create a principle node to propagate the sources from
+        Mrhs_prime = 'rhs'
+        seq[Mrhs_prime].add(Mrhs_prime)
+        req[Mrhs_prime].add(Mrhs_prime)
+        edges[Mrhs_prime, Mrhs_prime] = np.eye(1)
+
+        for Mnode_src, src_vec in self._M_sources.items():
+            seq[Mrhs_prime].add(Mnode_src)
+            req[Mnode_src].add(Mrhs_prime)
+            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
+
+        #if self._first_solve:
+        #    from .matrix.SRE_graphs import SREkmatrix_graph
+        #    SREkmatrix_graph('test_network.pdf', SRE)
+        #solve into out_semantic, but also create the usual "out" indexed vector 
+        #so that output requests elsewhere in the code can work
+        self._first_solve = False
+
+        from .matrix.SREdense_inverse import SREdense_inverse
+        SRE_inv = SREdense_inverse(
+            seq,
+            req,
+            edges,
+            inputs = [Mrhs_prime],
+            outputs = seq.keys(),
+        )
+        seq_i, req_i, edges_i = SRE_inv
+        out_semantic = dict()
+        for Mnode in seq_i[Mrhs_prime]:
+            edges_i[Mrhs_prime, Mnode]
+            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+        self.out_semantic = out_semantic
+
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
@@ -425,3 +464,8 @@ class DigraphSimulation(simulation.Simulation):
             self.fill_qnoise_rhs()
 
         return None #self.out
+
+    def get_DC_out(self, node, freq=0, hom=0):
+        Mnode = (node, self._frequencies[freq])
+        outvec = self.out_semantic[Mnode]
+        return outvec[hom]

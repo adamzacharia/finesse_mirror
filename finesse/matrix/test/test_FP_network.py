@@ -39,7 +39,7 @@ def finesse_setup():
 #
 # *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
-def test_fabry_perot(finesse_setup, tpath):
+def test_fabry_perot_digraph(finesse_setup, tpath):
     ifo = finesse.parse("""
     l l1 1 0 n0
     s s1 0 n0 n1

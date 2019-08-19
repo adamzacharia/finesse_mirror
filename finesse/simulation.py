@@ -319,9 +319,12 @@ class Simulation(object):
         """
         Nf = self._node_info[node].nfreqs
         Nh = self._node_info[node].nhoms
-        assert(freq < Nf) # Requested frequency not available for this node
-        assert(hom < Nh)  # Requested hom not available for this node
+        assert(freq < Nf)  # Requested frequency not available for this node
+        assert(hom < Nh)   # Requested hom not available for this node
         return self._node_info[node].rhs_index + freq * Nh + hom
+
+    def get_DC_out(self, node, freq=0, hom=0):
+        return self.out[self.field(node, freq, hom)]
 
     def __getitem__(self, key):
         """
@@ -641,7 +644,7 @@ class Simulation(object):
         # matrix. Why? Because the -1 sign only gets applied once along the
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
-        #self.out = -1*self.M().solve()
+        self.out = -1*self.M().solve()
         return
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):

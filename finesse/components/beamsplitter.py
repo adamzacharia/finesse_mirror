@@ -446,12 +446,14 @@ class Beamsplitter(Surface):
                     L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
                     L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]
                     L4 = self.R * self.K34_loss[k] + self.T * self.K24_loss[k]
+                    #TODO, can't access matrix like this!
                     sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
                     sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
                     sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
                     sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
         else:
             for freq in sim.frequencies:
+                #TODO, can't access matrix like this!
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
