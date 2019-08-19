@@ -9,8 +9,7 @@ import numpy as np
 import re
 import networkx as nx
 
-from collections import OrderedDict, namedtuple
-from finesse.cmatrix import KLUMatrix, SubMatrixView
+from collections import OrderedDict, namedtuple, defaultdict
 from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
@@ -63,6 +62,11 @@ class DigraphSimulation(simulation.Simulation):
         """
         return self._Mq
 
+    def set_source(self, field_idx, vector):
+        #should case-analyze the size of field_idx in case it wants a sub-vector
+        self._M_sources[field_idx] = vector
+        return
+
     def __getitem__(self, key):
         """
         Returns a dictionary of all the submatrices an element has requested
@@ -83,7 +87,17 @@ class DigraphSimulation(simulation.Simulation):
         -------
         dict
         """
-        return self._submatrices[key]
+        iodx_semantic, shape = self._submatrix_semantic_map[key]
+        node_fr, node_to = iodx_semantic
+        if node_to in self._M_seq[node_fr]:
+            return self._M_edges[node_fr, node_to]
+        else:
+            self._M_seq[node_fr].add(node_fr)
+            self._M_req[node_to].add(node_to)
+            matrix = np.empty(shape, dtype = complex)
+            self._M_edges[node_fr, node_to] = matrix
+            #assumes that the getter will be filling this matrix
+            return matrix
 
     def __enter__(self):
         """
@@ -94,13 +108,16 @@ class DigraphSimulation(simulation.Simulation):
         that the model structure does not change after this until it has been
         exited.
         """
-        self._M            = KLUMatrix(self.name)
-        self._HOMs         = self.model.homs.copy()
-        self._components   = self.model.components
-        self._detectors    = self.model.detectors
-        self._submatrices  = OrderedDict()
-        self._qsubmatrices = OrderedDict()
-        self._node_info    = OrderedDict()
+        self._M_sources = dict()
+        self._M_seq = defaultdict(set)
+        self._M_req = defaultdict(set)
+        self._M_edges = dict()
+        self._HOMs                    = self.model.homs.copy()
+        self._components              = self.model.components
+        self._detectors               = self.model.detectors
+        self._submatrix_semantic_map  = OrderedDict()
+        self._qsubmatrix_semantic_map = OrderedDict()
+        self._node_info               = OrderedDict()
 
         NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
@@ -108,7 +125,8 @@ class DigraphSimulation(simulation.Simulation):
         #       place as _on_build methods may require use of beam params, but
         #       need a way to pass args to beam_trace call => some beam_trace_args
         #       field of Model perhaps
-        if self.is_modal: self.model.beam_trace()
+        if self.is_modal:
+            self.model.beam_trace()
 
         network = self.model.network
 
@@ -116,13 +134,18 @@ class DigraphSimulation(simulation.Simulation):
             LOGGER.info("Building DC simulation")
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
-            self._nodes = {n: network.nodes[n]['weakref']()
-                            for n in network.nodes
-                            if 'optical' in network.nodes[n]}
+            self._nodes = {
+                n : network.nodes[n]['weakref']()
+                for n in network.nodes
+                if 'optical' in network.nodes[n]
+            }
         else:
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
-            self._nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
+            self._nodes = {
+                n: network.nodes[n]['weakref']()
+                for n in network.nodes
+            }
 
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
@@ -134,18 +157,38 @@ class DigraphSimulation(simulation.Simulation):
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
         if not self.is_audio:
-            for i,f in enumerate(self._input_frequencies):
-                self._frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+            for i, f in enumerate(self._input_frequencies):
+                self._frequencies.append(
+                    Frequency(
+                        str(f.eval(keep_changing_symbols=True)),
+                        self,
+                        f,
+                        index=i)
+                )
         else:
-            for i,f in enumerate(self._input_frequencies):
+            for i, f in enumerate(self._input_frequencies):
                 fp = f + self.model.fsig.ref
                 fm = f - self.model.fsig.ref
-                self._frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
-                                                                 self, fp, index=2*i, audio_order=1,
-                                                                 audio=True, audio_carrier_index=i) )
-                self._frequencies.append( Frequency(str(fm.eval(keep_changing_symbols=True)),
-                                                                 self, fm, index=2*i+1, audio_order=-1,
-                                                                 audio=True, audio_carrier_index=i) )
+                self._frequencies.append(
+                    Frequency(
+                        str(fp.eval(keep_changing_symbols=True)),
+                        self,
+                        fp,
+                        index=2*i,
+                        audio_order=1,
+                        audio=True,
+                        audio_carrier_index=i
+                    ))
+                self._frequencies.append(
+                    Frequency(
+                        str(fm.eval(keep_changing_symbols=True)),
+                        self,
+                        fm,
+                        index=2*i+1,
+                        audio_order=-1,
+                        audio=True,
+                        audio_carrier_index=i)
+                )
 
         Nf = len(self._frequencies)
 
@@ -167,7 +210,10 @@ class DigraphSimulation(simulation.Simulation):
                 self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
-                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
+                    node_key = (n, freq)
+                    self._M_seq[node_key].add(node_key)
+                    self._M_req[node_key].add(node_key)
+                    self._M_edges[node_key, node_key] = np.eye(Nhom)
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf * Nhom
@@ -176,7 +222,10 @@ class DigraphSimulation(simulation.Simulation):
                 #(index, RHS index, frequency index, num freqs, num HOM)
                 self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
-                self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
+                node_key = (n, 0)
+                self._M_seq[node_key].add(node_key)
+                self._M_req[node_key].add(node_key)
+                self._M_edges[node_key, node_key] = np.eye(1)
                 s_rhs_idx += 1
                 s_f_idx   += 1
             else:
@@ -217,7 +266,7 @@ class DigraphSimulation(simulation.Simulation):
 
             # For each connection this element wants...
             for name in owner._registered_connections:
-                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name])) # convert weak ref (input, output)
+                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))  # convert weak ref (input, output)
                 # If we are a carrier matrix only compute optics, no AC
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
@@ -237,6 +286,7 @@ class DigraphSimulation(simulation.Simulation):
                             # frequencies are different then ignore
                             continue
 
+                        iodx_semantic = []  # submatrix indices
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
@@ -248,12 +298,14 @@ class DigraphSimulation(simulation.Simulation):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
+                                iodx_semantic.append((node, freq.index))
                                 iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
+                                iodx_semantic.append((node, 0))
                                 iodx.append(self.findex(node, 0))
                                 tags.append('audio')
                                 key.append(None)
@@ -261,28 +313,31 @@ class DigraphSimulation(simulation.Simulation):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
-                        if tuple(key) not in self._submatrices:
+                        if tuple(key) not in self._submatrix_semantic_map:
                             smname = "{}__{}__{}".format(name, *tags)
 
                             #print(*iodx, self.name, smname, i, j)
                             # Then we get a view of the underlying matrix which
                             # we set the values with.
                             # Store one for each frequency
-                            self._submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+                            #from icecream import ic
+                            #ic(iodx_semantic)
+                            #ic(key)
+                            self._submatrix_semantic_map[tuple(key)] = iodx_semantic, (Nhom, Nhom)
+
+                            #= SubMatrixView(self.M(), *iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                                raise Exception("Requested submatrix has already been requested,"
-                                                "but new one has different indices")
-                            else:
-                                continue
+                            ## No need to do this with semantic indexes?
+                            #sm = self._submatrix_semantic_map[tuple(key)]
+                            #if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                            #    raise Exception("Requested submatrix has already been requested,"
+                            #                    "but new one has different indices")
+                            #else:
+                            #    continue
+                            pass
 
             _done[owner] = True
-
-        self._M.construct()
-        #self.print_matrix()
-        self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
@@ -301,7 +356,8 @@ class DigraphSimulation(simulation.Simulation):
 
         self._M           = None
         self._Mq          = None
-        self._submatrices = None
+        self._submatrix_semantic_map  = None
+        self._qsubmatrix_semantic_map = None
 
     def print_matrix(self):
         self._M.print_matrix()
@@ -312,7 +368,7 @@ class DigraphSimulation(simulation.Simulation):
 
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
-        self.out = -1 * self.M().solve()
+        #self.out = -1 * self.M().solve()
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
@@ -355,19 +411,17 @@ class DigraphSimulation(simulation.Simulation):
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix: self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:    self.M().clear_rhs()
+        if zero_rhs:    self._M_sources.clear()
         if fill_rhs:    self.fill_rhs(carriers)
-
-        self.M().refactor()
 
         # -1 here because we compute the negative of the interferometer
         # matrix. Why? Because the -1 sign only gets applied once along the
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
-        self.out = -1*self.M().solve()
+        self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:
             self.fill_qnoise_rhs()
 
-        return self.out
+        return None #self.out

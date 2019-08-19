@@ -68,4 +68,8 @@ class SignalGenerator(Connector):
             return
 
         phase = np.exp(1j * np.deg2rad(self.phase))
-        sim.M().set_rhs(sim.field(self.p1.o), self.amplitude * phase)
+        #sim.M().set_rhs(sim.field(self.p1.o), self.amplitude * phase)
+        sim.set_source(
+            field_idx = (self.p1.o),
+            vector = self.amplitude * phase,
+        )

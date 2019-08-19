@@ -380,6 +380,10 @@ class Simulation(object):
             if hasattr(comp, "_fill_qnoise_rhs"):
                 comp._fill_qnoise_rhs(self)
 
+    def set_source(self, field_idx, vector):
+        self.M().set_rhs(self.field(*field_idx), vector)
+        return
+
     def get_frequency_object(self, frequency):
         """
         This returns a :class:`finesse.frequency.Frequency` object.
@@ -399,9 +403,7 @@ class Simulation(object):
 
         f_value = float(frequency)
         # otherwise do some value comparisons
-        for f in self.frequencies:
-            if float(f.f) == float(frequency):
-                return f
+        
 
         return None
 
@@ -635,7 +637,12 @@ class Simulation(object):
 
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
-        self.out = -1 * self.M().solve()
+        # -1 here because we compute the negative of the interferometer
+        # matrix. Why? Because the -1 sign only gets applied once along the
+        # diagonal rather than for every non-diagonal element. Which means
+        # equations are written as they are in math.
+        #self.out = -1*self.M().solve()
+        return
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
@@ -683,11 +690,7 @@ class Simulation(object):
 
         self.M().refactor()
 
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self.out = -1*self.M().solve()
+        self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:
