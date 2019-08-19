@@ -23,16 +23,14 @@ from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
+from finesse.enums import SpatialType
+
+from .simulation import Simulation
 
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
-
-class SpatialType(enum.Enum):
-    """The spatial type of the model - i.e. either plane wave or modal based."""
-    PLANE = 0
-    MODAL = 1
 
 @canFreeze
 class Model(object):
@@ -1133,8 +1131,7 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-
-    def build(self, frequencies=None):
+    def build(self, frequencies=None, tSimulation = None):
         """
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
@@ -1172,21 +1169,23 @@ class Model(object):
             If the model is in a built state already. It must be destroyed
             first before it can be built again.
         """
-        from .simulation import Simulation
-
         if self.is_built:
             raise Exception("Model has already been built")
+
+        if tSimulation is None:
+            #use some configurable default
+            tSimulation = Simulation
 
         nx.freeze(self.network)
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-        self.__carrier = Simulation(self, "carrier", frequencies=frequencies)
+        self.__carrier = tSimulation(self, "carrier", frequencies=frequencies)
         self.__signal = None
         self._freeze()
 
         if self.fsig.value is not None:
-            self.__signal  = Simulation(self, "signal", frequencies=frequencies, is_audio=True)
+            self.__signal  = tSimulation(self, "signal", frequencies=frequencies, is_audio=True)
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
         else:

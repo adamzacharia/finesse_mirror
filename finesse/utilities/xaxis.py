@@ -16,7 +16,7 @@ def step(carrier, signal):
         signal.run(carrier)
 
 
-def run_axes(model, *args):
+def run_axes(model, *args, tSimulation = None):
     """
     This function will run the model by scanning multiple parameters over individual axes.
     This is similar in functionality to the xaxis, x2axis, x3axis commands in Finesse v2
@@ -50,7 +50,7 @@ def run_axes(model, *args):
         raise Exception("Arguments must be pairs of parameter followed by an array of values to scan over")
 
     params = args[::2]
-    axes   = tuple(np.atleast_1d(_) for _  in args[1::2])
+    axes   = tuple(np.atleast_1d(_) for _ in args[1::2])
 
     LOGGER.info("Scanning parameters %s", list(params))
 
@@ -83,7 +83,7 @@ def run_axes(model, *args):
             signal = None
     else:
         allocated = False
-        sims = ifo.build()
+        sims = ifo.build(tSimulation = tSimulation)
 
         if len(sims) == 1:
             carrier, signal = sims[0], None
@@ -131,7 +131,7 @@ def run_axes(model, *args):
 def noxaxis(model):
     return run_axes(model)
 
-def xaxis(param, start, stop, steps):
+def xaxis(param, start, stop, steps, **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -151,10 +151,10 @@ def xaxis(param, start, stop, steps):
     -------
     output : :class:`.Output`
     """
-    return run_axes(param._model, param, np.linspace(start, stop, steps))
+    return run_axes(param._model, param, np.linspace(start, stop, steps), **kwargs)
 
 
-def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
+def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -178,7 +178,7 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2):
     """
     return run_axes(param1._model,
                     param1, np.linspace(start1, stop1, steps1),
-                    param2, np.linspace(start2, stop2, steps2))
+                    param2, np.linspace(start2, stop2, steps2), **kwargs)
 
 
 

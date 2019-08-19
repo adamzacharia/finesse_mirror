@@ -15,7 +15,7 @@ from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
-from finesse.model import SpatialType
+from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
 from copy import deepcopy
@@ -63,11 +63,11 @@ class Output(object):
             outputs, N-dimensional outputs can be specified by using tuples, i.e.
             (10,5,100) for a 3D array with the requested sizes.
         """
-        self.__outputs = {}
-        self.__num = -1
-        self.__model = model
-        self.__units  = []
-        self.__axes = None
+        self._outputs = {}
+        self._num = -1
+        self._model = model
+        self._units  = []
+        self._axes = None
 
         dtypes = []
 
@@ -76,28 +76,28 @@ class Output(object):
 
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
-        self.__dtype   = np.dtype(dtypes)
-        self.__outputs = np.zeros(shape, dtype=self.__dtype)
+        self._dtype   = np.dtype(dtypes)
+        self._outputs = np.zeros(shape, dtype=self._dtype)
 
     def __getattr__(self, key):
         return self[key]
 
     def __str__(self):
-        return str(self.__outputs)
+        return str(self._outputs)
 
     @property
-    def axes(self): return self.__axes
+    def axes(self): return self._axes
 
     @property
     def entries(self):
         """
         The number of outputs that have been stored in here so far
         """
-        return self.__num + 1
+        return self._num + 1
 
     @property
     def shape(self):
-        return self.__outputs.shape
+        return self._outputs.shape
 
     @property
     def outputs(self):
@@ -117,13 +117,13 @@ class Output(object):
         shape
             Shape of new array to make
         """
-        self.__outputs = np.append(self.__outputs, np.empty(shape, dtype=self.__dtype))
+        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
 
     def __getitem__(self, key):
         if hasattr(key, 'name'):
-            return self.__outputs[key.name]
+            return self._outputs[key.name]
         else:
-            return self.__outputs[key]
+            return self._outputs[key]
 
     def update(self, index):
         """
@@ -138,11 +138,11 @@ class Output(object):
            Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
         """
-        for det in self.__model.detectors:
-            o = det.get_output(self.__model.carrier_simulation,self.__model.signal_simulation)
+        for det in self._model.detectors:
+            o = det.get_output(self._model.carrier_simulation,self._model.signal_simulation)
             self[det][index] = o
 
-        self.__num += 1
+        self._num += 1
 
 
 @canFreeze
@@ -163,20 +163,20 @@ class Simulation(object):
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self, model, name, frequencies=None, is_audio=False):
-        self.__model       = model
-        self.__name        = check_name(name)
-        self.__M           = None
-        self.__Mq          = None
+        self._model       = model
+        self._name        = check_name(name)
+        self._M           = None
+        self._Mq          = None
         self._to_update    = []
-        self.__audio_freq  = bool(is_audio)
-        self.__input_frequencies = frequencies
-        self.__frequency_map = None
+        self._audio_freq  = bool(is_audio)
+        self._input_frequencies = frequencies
+        self._frequency_map = None
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
 
     @property
-    def is_audio(self): return self.__audio_freq
+    def is_audio(self): return self._audio_freq
 
     # TODO: decide whether we want this - not strictly necessary as this can
     #       be determined via the model anyway, but all _fill_matrix and _on_build
@@ -186,7 +186,7 @@ class Simulation(object):
     def is_modal(self): return self.model.spatial_type == SpatialType.MODAL
 
     @property
-    def frequency_map(self): return self.__frequency_map
+    def frequency_map(self): return self._frequency_map
 
     @property
     def model(self):
@@ -195,7 +195,7 @@ class Simulation(object):
         :getter: Returns a reference to the :class:`.Model` instance
                  used by this simulation (read-only).
         """
-        return self.__model
+        return self._model
 
     @property
     def nodes(self):
@@ -203,15 +203,15 @@ class Simulation(object):
 
         :getter: Returns a list of the simulation's nodes (read-only).
         """
-        return self.__nodes
+        return self._nodes
 
     @property
     def homs(self):
-        return self.__HOMs
+        return self._HOMs
 
     @property
     def nhoms(self):
-        return self.__HOMs.shape[0]
+        return self._HOMs.shape[0]
 
     @property
     def frequencies(self):
@@ -219,7 +219,7 @@ class Simulation(object):
 
         :getter: Returns a list of the simulation's frequencies (read-only).
         """
-        return self.__frequencies
+        return self._frequencies
 
     @property
     def name(self):
@@ -227,7 +227,7 @@ class Simulation(object):
 
         :getter: Returns the name of the simulation (read-only).
         """
-        return self.__name
+        return self._name
 
     @property
     def M(self):
@@ -240,7 +240,7 @@ class Simulation(object):
 
         :getter: Returns a weak reference to the underlying matrix (read-only).
         """
-        return weakref.ref(self.__M)
+        return weakref.ref(self._M)
 
     @property
     def Mq(self):
@@ -249,7 +249,7 @@ class Simulation(object):
 
         :getter: Returns a reference to the quantum matrix (read-only).
         """
-        return self.__Mq
+        return self._Mq
 
     @property
     def num_equations(self):
@@ -265,7 +265,7 @@ class Simulation(object):
 
         :getter: Returns the numbers of equations describing the system (read-only).
         """
-        return len(self.model.network.nodes) * len(self.__frequencies) * self.__HOMs.shape[0]
+        return len(self.model.network.nodes) * len(self._frequencies) * self._HOMs.shape[0]
 
     def nindex(self, node):
         """
@@ -282,7 +282,7 @@ class Simulation(object):
         index : int
             Index of the `node`.
         """
-        return self.__node_info[node].index
+        return self._node_info[node].index
 
     def findex(self, node, freq):
         """
@@ -300,8 +300,8 @@ class Simulation(object):
         index : int
             Index of the `node` for a given frequency.
         """
-        assert(freq < self.__node_info[node].nfreqs) # Requested frequency not available for this node
-        return self.__node_info[node].freq_index + freq
+        assert(freq < self._node_info[node].nfreqs) # Requested frequency not available for this node
+        return self._node_info[node].freq_index + freq
 
     def field(self, node, freq=0, hom=0):
         """
@@ -317,11 +317,11 @@ class Simulation(object):
         hom : int, optional
             Higher Order Mode index, defaults to zero.
         """
-        Nf = self.__node_info[node].nfreqs
-        Nh = self.__node_info[node].nhoms
+        Nf = self._node_info[node].nfreqs
+        Nh = self._node_info[node].nhoms
         assert(freq < Nf) # Requested frequency not available for this node
         assert(hom < Nh)  # Requested hom not available for this node
-        return self.__node_info[node].rhs_index + freq * Nh + hom
+        return self._node_info[node].rhs_index + freq * Nh + hom
 
     def __getitem__(self, key):
         """
@@ -343,31 +343,31 @@ class Simulation(object):
         -------
         dict
         """
-        return self.__submatrices[key]
+        return self._submatrices[key]
 
     def compute_knm(self):
-        for fn in self.__compute_knm_matrices:
+        for fn in self._compute_knm_matrices:
             fn(self)
 
     def fill(self, fill_all=True, carrier=None):
         if fill_all:
-            todo = self.__edge_owners
+            todo = self._edge_owners
         else:
             todo = self._to_update
         for owner in todo:
             owner._fill_matrix(self, carrier=carrier)
 
     def fill_rhs(self, carrier=None):
-        for fn in self.__fill_rhs:
+        for fn in self._fill_rhs:
             fn(self, carrier)
 
     def fill_qnoise_rhs(self):
         if self.is_modal:
-            Nhom = self.__HOMs.shape[0]
+            Nhom = self._HOMs.shape[0]
         else:
             Nhom = 1
 
-        for comp in self.__components:
+        for comp in self._components:
             # Fill in all open port vacuum contributions
             for port in comp.ports:
                 if port.type != NodeType.OPTICAL or port.is_connected:
@@ -375,7 +375,7 @@ class Simulation(object):
                 for freq in self.frequencies:
                     for hom in range(Nhom):
                         idx = self.field(port.i, freq.index, hom)
-                        self.__Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
+                        self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
             # Then ask components for their noise contributions
             if hasattr(comp, "_fill_qnoise_rhs"):
                 comp._fill_qnoise_rhs(self)
@@ -414,13 +414,13 @@ class Simulation(object):
         that the model structure does not change after this until it has been
         exited.
         """
-        self.__M            = KLUMatrix(self.name)
-        self.__HOMs         = self.model.homs.copy()
-        self.__components   = self.model.components
-        self.__detectors    = self.model.detectors
-        self.__submatrices  = OrderedDict()
-        self.__qsubmatrices = OrderedDict()
-        self.__node_info    = OrderedDict()
+        self._M            = KLUMatrix(self.name)
+        self._HOMs         = self.model.homs.copy()
+        self._components   = self.model.components
+        self._detectors    = self.model.detectors
+        self._submatrices  = OrderedDict()
+        self._qsubmatrices = OrderedDict()
+        self._node_info    = OrderedDict()
 
         NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
@@ -436,41 +436,41 @@ class Simulation(object):
             LOGGER.info("Building DC simulation")
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
-            self.__nodes = {n: network.nodes[n]['weakref']()
+            self._nodes = {n: network.nodes[n]['weakref']()
                             for n in network.nodes
                             if 'optical' in network.nodes[n]}
         else:
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
-            self.__nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
+            self._nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
         # If no frequencies were specified then generate a default set
-        if self.__input_frequencies is None:
-            self.__input_frequencies = generate_frequency_list(self.model)
+        if self._input_frequencies is None:
+            self._input_frequencies = generate_frequency_list(self.model)
 
-        self.__frequencies = []
+        self._frequencies = []
 
-        LOGGER.info('Generating simulation with carrier frequencies %s', self.__input_frequencies)
+        LOGGER.info('Generating simulation with carrier frequencies %s', self._input_frequencies)
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
         if not self.is_audio:
-            for i,f in enumerate(self.__input_frequencies):
-                self.__frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+            for i,f in enumerate(self._input_frequencies):
+                self._frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
         else:
-            for i,f in enumerate(self.__input_frequencies):
+            for i,f in enumerate(self._input_frequencies):
                 fp = f + self.model.fsig.ref
                 fm = f - self.model.fsig.ref
-                self.__frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
+                self._frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
                                                                  self, fp, index=2*i, audio_order=1,
                                                                  audio=True, audio_carrier_index=i) )
-                self.__frequencies.append( Frequency(str(fm.eval(keep_changing_symbols=True)),
+                self._frequencies.append( Frequency(str(fm.eval(keep_changing_symbols=True)),
                                                                  self, fm, index=2*i+1, audio_order=-1,
                                                                  audio=True, audio_carrier_index=i) )
 
-        Nf = len(self.__frequencies)
+        Nf = len(self._frequencies)
 
         if self.is_modal:
-            Nhom = self.__HOMs.shape[0]
+            Nhom = self._HOMs.shape[0]
         else:
             Nhom = 1
 
@@ -484,7 +484,7 @@ class Simulation(object):
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
+                self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
                     self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
@@ -494,7 +494,7 @@ class Simulation(object):
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
+                self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
                 # Should mechanical motions have multiple frequencies?
                 self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
                 s_rhs_idx += 1
@@ -505,31 +505,31 @@ class Simulation(object):
         _done = {}
 
         # Store all the edge owners we'll need to loop over and call fill on
-        self.__edge_owners = []
+        self._edge_owners = []
         # use set for unique edges
         for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
-            self.__edge_owners.append(el())
+            self._edge_owners.append(el())
 
         # Store all the elements that might fill the RHS
-        self.__fill_rhs = []
-        self.__compute_knm_matrices = []
+        self._fill_rhs = []
+        self._compute_knm_matrices = []
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it
         # should do some initialisations for running simulations
         for el in self.model.elements.values():
             if hasattr(el, "_fill_rhs"):
-                self.__fill_rhs.append(el._fill_rhs)
+                self._fill_rhs.append(el._fill_rhs)
 
             if hasattr(el, "_compute_knm_matrices"):
-                self.__compute_knm_matrices.append(el._compute_knm_matrices)
+                self._compute_knm_matrices.append(el._compute_knm_matrices)
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
 
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
-        for owner in self.__edge_owners:
+        for owner in self._edge_owners:
             if owner in _done:
                 continue
 
@@ -581,17 +581,17 @@ class Simulation(object):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
-                        if tuple(key) not in self.__submatrices:
+                        if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
                             #print(*iodx, self.name, smname, i, j)
                             # Then we get a view of the underlying matrix which
                             # we set the values with.
                             # Store one for each frequency
-                            self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+                            self._submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
-                            sm = self.__submatrices[tuple(key)]
+                            sm = self._submatrices[tuple(key)]
                             if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
                                 raise Exception("Requested submatrix has already been requested,"
                                                 "but new one has different indices")
@@ -600,15 +600,15 @@ class Simulation(object):
 
             _done[owner] = True
 
-        self.__M.construct()
+        self._M.construct()
         #self.print_matrix()
-        self.__M.factor()
+        self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
         # TODO ddb: noise calculations probably more generic than just quantum
         if self.is_audio:
-            self.__Mq = np.zeros(self.__M.num_equations)
+            self._Mq = np.zeros(self._M.num_equations)
 
         return self
 
@@ -619,15 +619,15 @@ class Simulation(object):
             if hasattr(el, "_on_unbuild"):
                 el._on_unbuild(self)
 
-        self.__M           = None
-        self.__Mq          = None
-        self.__submatrices = None
+        self._M           = None
+        self._Mq          = None
+        self._submatrices = None
 
     def active(self):
-        return self.__M is not None
+        return self._M is not None
 
     def print_matrix(self):
-        self.__M.print_matrix()
+        self._M.print_matrix()
 
     def solve(self):
         if not nx.is_frozen(self.model.network):
@@ -674,7 +674,7 @@ class Simulation(object):
             self.compute_knm()
 
 
-        self.__frequency_map = {f.f:f for f in self.frequencies}
+        self._frequency_map = {f.f:f for f in self.frequencies}
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix: self.fill(fill_all=True, carrier=carriers)
