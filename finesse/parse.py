@@ -95,6 +95,7 @@ class KatParser():
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
 
+        self.parser.text = text
         self.parser.parse(self.lexer.tokenize(text))
         self.blocks = self.parser.blocks
 
@@ -314,7 +315,6 @@ class KatParser():
                 if "qy" in gauss:
                     node.q = (gauss["qx"], gauss["qy"])
                 elif "qx" in gauss:
-                    print(gauss["qx"])
                     node.q = gauss["qx"]
                 elif "w0y" in gauss:
                     node.q = (gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
@@ -434,8 +434,9 @@ class _KatLEX(Lexer):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        raise KatParserError(f"Command unrecognized: '{t.value.strip()}'",
-                             line=self.lineno, pos=self.index)
+        t.value = t.value.split("\n")[0].split(" ")[0]
+        raise KatParserError(f"Command '{t.value}' unrecognized",
+                             text=self.text, line=self.lineno, pos=self.index)
 
     def eof(self, t):
         print("EOF")
@@ -615,9 +616,8 @@ class _KatComponentLEX(Lexer):
         return t
 
     def error(self, t):
-        print(t)
         raise KatParserError(f"Illegal character {t.value[0]}",
-                             line=self.lineno, pos=self.index)
+                             text=self.text, line=self.lineno, pos=self.index)
 
 
 class _KatYACC(Parser):
@@ -1017,7 +1017,7 @@ class _KatYACC(Parser):
             msg = "expected a token"
         else:
             msg = f"got unexpected token {p.value} of type {p.type}"
-        raise KatParserError(msg, line=p.lineno, pos=p.index)
+        raise KatParserError(msg, text=self.text, line=p.lineno, pos=p.index)
 
     @_('')
     def empty(self, p):
@@ -1042,11 +1042,15 @@ class _KatYACC(Parser):
 
 class KatParserError(ValueError):
     """Kat file parser error"""
-    def __init__(self, message, line=None, pos=None, **kwargs):
+    def __init__(self, message, text=None, line=None, pos=None, **kwargs):
         if line is not None:
             line = int(line)
             if pos is not None:
                 pos = int(pos)
+                if text is not None:
+                    pos = self.find_column(text, pos)
+                    message += "\n" + text.split("\n")[line - 1]
+                    message += "\n" + " " * (pos - 1) + "^"
                 # add line number and position
                 message = f"{message} (line {line}, position {pos})"
             else:
@@ -1057,3 +1061,11 @@ class KatParserError(ValueError):
         message = f"syntax error: {message}"
 
         super().__init__(message, **kwargs)
+
+    @staticmethod
+    def find_column(text, index):
+        last_cr = text.rfind('\n', 0, index)
+        if last_cr < 0:
+            last_cr = 0
+        column = (index - last_cr)
+        return column
