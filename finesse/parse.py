@@ -388,7 +388,7 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
               "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "PHOTO_DETECTOR",
+              "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
               "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
 
@@ -398,6 +398,7 @@ class _KatLEX(Lexer):
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
+    NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
     MAXTEM = r"maxtem"
@@ -522,6 +523,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def NOXAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def PHOTO_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -633,6 +638,7 @@ class _KatYACC(Parser):
         Delete all parsed code, resetting the parser to a newly constructed
         state.
         """
+        self.noxaxis = False
         self.block = None
         self.blocks = OrderedDict()
         self.blocks[self.block] = self._default_components()
@@ -990,6 +996,10 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["noplots"].append(dict(zip(params, values)))
+
+    @_("NOXAXIS")
+    def instruction(self, p):
+        self.noxaxis = True
 
     @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
