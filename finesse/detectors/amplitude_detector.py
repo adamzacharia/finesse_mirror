@@ -86,18 +86,31 @@ class AmplitudeDetector(Detector):
                             " that is not being modelled, returning None")
             return None
 
-        hom = None
         if sim.is_modal:
-            for i, (n, m) in enumerate(sim.homs):
-                if self.n == n and self.m == m:
-                    hom = i
-                    break
-            if hom is None:
-                raise ValueError(f"HOM index not found for (n, m) = ({self.n}, {self.m})")
+            res = complex(0)
+            if self.n is None and self.m is None:
+                for i, _ in enumerate(sim.homs):
+                    res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is None and self.m is not None:
+                for i, (_, m) in enumerate(sim.homs):
+                    if m == self.m:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
+
+            elif self.n is not None and self.m is None:
+                for i, (n, _) in enumerate(sim.homs):
+                    if n == self.n:
+                        res += sim.out[sim.field(self._node, freq.index, i)]
+            else:
+                res = sim.out[
+                    sim.field(
+                        self._node,
+                        freq.index,
+                        sim.model.mode_index_map[(self.n, self.m)]
+                    )
+                ]
         else:
-            hom = 0
-            
-        res = sim.out[sim.field(self._node, freq.index, hom)]
+            res = sim.out[sim.field(self._node, freq.index, 0)]
 
         if sim.is_audio and freq.audio_order < 0: res = res.conj()
 
