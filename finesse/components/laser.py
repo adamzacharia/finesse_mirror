@@ -67,7 +67,7 @@ class Laser(Connector, FrequencyGenerator):
         self.phase = phase
         self.__power_coeffs = {(0, 0) : 1.0 + 0j}
         self.__workspace = {}
-        
+
     def _source_frequencies(self):
         return [self.f.ref]
 
@@ -88,7 +88,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__workspace[sim] = {}
-        self.__I = np.eye(sim.homs.shape[0], dtype=np.complex128)
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self.__workspace[sim]['fsrc'] = None
 
         # Let's get the correct frequency references from the simulation for filling later
@@ -105,9 +105,9 @@ class Laser(Connector, FrequencyGenerator):
                 if float(f.f) == float(self.f):
                     self.__workspace[sim]['fsrc'] = f
                     break
-                    
+
         # Didn't find a Frequency bin for this laser in carrier simulation
-        if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None) 
+        if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None)
 
         # TODO: (sjr) should these normalisations happen in _on_build?
         if sim.is_modal:
@@ -136,7 +136,7 @@ class Laser(Connector, FrequencyGenerator):
         # for that.
         for freq in sim.frequencies:
             carrier = sim.DC.frequencies[freq.audio_carrier_index]
-            
+
             if carrier.f != self.f:
                 continue
 
@@ -179,9 +179,9 @@ class Laser(Connector, FrequencyGenerator):
     def _fill_rhs(self, sim, carrier=None):
         if sim.is_audio:
             return  # no RHS signal injections heres
-            
+
         fsrc = self.__workspace[sim]['fsrc']
-        
+
         # Carrier laser injection
         Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
                * np.exp(1j*np.deg2rad(self.phase.value)))
