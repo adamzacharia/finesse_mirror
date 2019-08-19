@@ -487,7 +487,7 @@ class Simulation(object):
                 self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
                 # Add in the diagonal elements of the matrix
                 for freq in range(Nf):
-                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), u"I")
+                    self.M().add_diagonal_elements(Nhom, self.field(n, freq), u"I")
 
                 s_rhs_idx += Nf * Nhom
                 s_f_idx   += Nf * Nhom
@@ -568,7 +568,7 @@ class Simulation(object):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, freq.index))
+                                iodx.append(self.field(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
