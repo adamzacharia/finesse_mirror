@@ -48,6 +48,7 @@ class KatParser():
         """
         self.blocks = None
         self.parser.reset()
+        self.lexer.reset()
 
     def parse(self, text=None, path=None):
         """
@@ -96,7 +97,12 @@ class KatParser():
             text = text.replace(match, re.sub(r"\s+", "", match))
 
         self.parser.text = text
-        self.parser.parse(self.lexer.tokenize(text))
+        tokens = self.lexer.tokenize(text)
+        self.parser.parse(tokens)
+        errors = sorted(self.lexer.errors + self.parser.errors,
+                        key=lambda tup: tup[1])
+        if len(errors) > 0:
+            raise KatParserError(errors, text)
         self.blocks = self.parser.blocks
 
         LOGGER.info("Parsed %s", source)
@@ -443,14 +449,21 @@ class _KatLEX(Lexer):
     ignore_ftblock = r"%%%"
     ignore_comment = r"\#.*"
 
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.errors = []
+
     @_(r"\n+")
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        t.value = t.value.split("\n")[0].split(" ")[0]
-        raise KatParserError(f"Command '{t.value}' unrecognized",
-                             text=self.text, line=self.lineno, pos=self.index)
+        command = t.value.split("\n")[0].split(" ")[0]
+        self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
+        self.index += len(command)
+        return t
 
     def eof(self, t):
         print("EOF")
@@ -630,8 +643,10 @@ class _KatComponentLEX(Lexer):
         return t
 
     def error(self, t):
-        raise KatParserError(f"Illegal character {t.value[0]}",
-                             text=self.text, line=self.lineno, pos=self.index)
+        line = t.value.split("\n")[0].split(" ")[0]
+        self.errors.append((f"Illegal character '{t.value[0]}'", self.lineno, self.index))
+        self.index += len(line)
+        return t
 
 
 class _KatYACC(Parser):
@@ -651,6 +666,7 @@ class _KatYACC(Parser):
         self.block = None
         self.blocks = OrderedDict()
         self.blocks[self.block] = self._default_components()
+        self.errors = []
 
     def _default_components(self):
         return {
@@ -1033,9 +1049,11 @@ class _KatYACC(Parser):
     def error(self, p):
         if p is None:
             msg = "expected a token"
+        elif p.type == "ERROR":
+            return
         else:
             msg = f"got unexpected token {p.value} of type {p.type}"
-        raise KatParserError(msg, text=self.text, line=p.lineno, pos=p.index)
+        self.errors.append((msg, p.lineno, p.index))
 
     @_('')
     def empty(self, p):
@@ -1060,25 +1078,22 @@ class _KatYACC(Parser):
 
 class KatParserError(ValueError):
     """Kat file parser error"""
-    def __init__(self, message, text=None, line=None, pos=None, **kwargs):
-        if line is not None:
-            line = int(line)
-            if pos is not None:
-                pos = int(pos)
-                if text is not None:
-                    pos = self.find_column(text, pos)
-                    message += "\n" + text.split("\n")[line - 1]
-                    message += "\n" + " " * (pos - 1) + "^"
-                # add line number and position
-                message = f"{message} (line {line}, position {pos})"
-            else:
-                # add line number
-                message = f"{message} (line {line})"
+    def __init__(self, errors, text, **kwargs):
+        message = "\n"
+        for error in errors:
+            lineno = error[1]
+            line = text.split("\n")[lineno - 1]
+            pos = self.find_column(text, error[2])
+            expected = ""
+            for pattern, exp in self.expected.items():
+                if exp is not None and re.match(pattern, line) is not None:
+                    expected = f", expected '{exp}'"
+                    break
+            message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
+            message += line + "\n"
+            message += " " * (pos - 1) + "^\n"
 
-        # prepend message
-        message = f"syntax error: {message}"
-
-        super().__init__(message, **kwargs)
+        super().__init__(message.rstrip("\n"), **kwargs)
 
     @staticmethod
     def find_column(text, index):
@@ -1087,3 +1102,40 @@ class KatParserError(ValueError):
             last_cr = 0
         column = (index - last_cr)
         return column
+
+    expected = {
+        "ad":       "ad name [n m] f node[*]",
+        "attr":     "attr component parameter value",
+        "bs2":      "bs2 name R L phi alpha node1 node2 node3 node4",
+        "bs1":      "bs1 name T L phi alpha node1 node2 node3 node4",
+        "bs":       "bs name R T phi alpha node1 node2 node3 node4",
+        "cav":      "cav name component1 node component2 node",
+        "const":    "const name value",
+        "dbs":      "dbs name node1 node2 node3 node4",
+        "freq":     None,
+        "FTblock":  "FTblock name",
+        "FTend":    "FTend name",
+        "func":     "func name = function-string",
+        "fsig":     ("fsig name component [type] f phase [amp]", "fsig name f"),
+        "gauss*":   "gauss* name component node q [qy]",
+        "gauss":    "gauss name component node w0 z [wy0 zy]",
+        "isol":     "isol name S [Loss] node1 node2 [node3]",
+        "lock":     "lock name function/set gain accuracy [offset]",
+        "lens":     "lens name f node1 node2",
+        "l":        "l name I f [phase] node",
+        "maxtem":   "maxtem order",
+        "m2":       "m2 name R L phi node1 node2",
+        "m1":       "m1 name T L phi node1 node2",
+        "m":        "m name R T phi node1 node2",
+        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
+        "noplot":   "noplot output",
+        "noxaxis":  None,
+        "pd":       "pdtype detector type-name",
+        "put":      "put component parameter function/set/axis",
+        "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
+        "qshot":    "",
+        "s":        "s name L [n] node1 node2",
+        "variable": "variable name value",
+        "xaxis":    "xaxis component parameter lin/log min max steps",
+        "yaxis":    "yaxis [lin/log] abs:deg/db:deg/re:im/abs/db/deg",
+    }
