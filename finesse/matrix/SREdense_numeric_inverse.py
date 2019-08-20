@@ -67,10 +67,14 @@ def SREdense_numeric_inverse(
     if not inputs or not outputs:
         return dict(), dict(), dict()
 
+    inputs = set(inputs)
+    outputs = set(outputs)
+    nodes = inputs | outputs
+
     scalar_edges = set()
     eshapes = []
     dtypes = []
-    for Mnode_fr in inputs:
+    for Mnode_fr in nodes:
         for Mnode_to in seq[Mnode_fr]:
             edge = edges[Mnode_fr, Mnode_to]
             if hasattr(edge, 'shape'):
@@ -90,29 +94,35 @@ def SREdense_numeric_inverse(
         check_sizes = True
         edgesBcast = dict()
         node_sizes = dict()
-        for node, sset in seq.items():
+        for n_fr in nodes:
+            sset = seq[n_fr]
             for n_to in sset:
-                edge = edges[node, n_to]
-                edgesBcast[node, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
-                fsize = node_sizes.setdefault(node, edge.shape[-1])
+                if (n_fr, n_to) in scalar_edges:
+                    continue
+                edge = edges[n_fr, n_to]
+                edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
+                fsize = node_sizes.setdefault(n_fr, edge.shape[-1])
                 tsize = node_sizes.setdefault(n_to, edge.shape[-2])
                 if check_sizes:
                     assert(fsize == edge.shape[-1])
                     assert(tsize == edge.shape[-2])
+    else:
+        edgesBcast = dict()
+        for n_fr in node_sizes.keys():
+            sset = seq[n_fr]
+            for n_to in sset:
+                edge = edges[n_fr, n_to]
+                edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
 
-    #cast all scalar/functional edges to matrix form
-    for ekey in scalar_edges:
-        node_fr, node_to = ekey
-        edge = edges[ekey]
+    for (n_fr, n_to) in scalar_edges:
+        edge = edges[n_fr, n_to]
         if callable(edge):
             edge = edge()
-        size_fr = node_sizes[node_fr]
-        size_to = node_sizes[node_to]
+        size_fr = node_sizes[n_fr]
+        size_to = node_sizes[n_to]
         assert(size_fr == size_to)
-        edges[ekey] = np.eye(size_fr) * edge
-
-    #free some memory possibly
-    del edges
+        edge = np.broadcast_to(np.eye(size_fr) * edge, shape_bc + (size_fr, size_to))
+        edgesBcast[n_fr, n_to] = edge
 
     if node_order is not None:
         node_list = node_order

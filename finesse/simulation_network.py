@@ -212,7 +212,9 @@ class DigraphSimulationBase(simulation.Simulation):
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
-                    self._M_edges[Mnode_key, Mnode_key] = np.eye(Nhom)
+                    #self._M_edges[Mnode_key, Mnode_key] = np.eye(Nhom)
+                    #use scalar types for diagonal arrays
+                    self._M_edges[Mnode_key, Mnode_key] = 1
                     self._M_sizes[Mnode_key] = Nhom
 
                 s_rhs_idx += Nf * Nhom
@@ -494,7 +496,6 @@ class DigraphSimulation(DigraphSimulationBase):
             seq[Mrhs_prime].add(Mnode_src)
             req[Mnode_src].add(Mrhs_prime)
             edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
-
 
         SREinv = SREDenseInverter(
             seq,

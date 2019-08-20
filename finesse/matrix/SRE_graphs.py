@@ -40,29 +40,47 @@ def SRABGE_graph(
 
     def namefunc(v):
         if isinstance(v, tuple):
-            return ',\n'.join(str(i) for i in v)
-        return v
+            return ',\n'.join(namefunc(i) for i in v)
+        return str(v)
 
+    nodes = set()
+    edges = set()
     for m_to in sorted(req_alpha, key = keyfunc):
+        nodes.add(m_to)
         rset = req_alpha[m_to]
         for m_fr in sorted(rset, key = keyfunc):
-            G.add_edge(namefunc(m_fr), namefunc(m_to))
+            nodes.add(m_fr)
+            edges.add((m_fr, m_to))
 
     for m_fr in sorted(seq, key = keyfunc):
+        nodes.add(m_fr)
         sset = seq[m_fr]
         for m_to in sorted(sset, key = keyfunc):
-            G.add_edge(namefunc(m_fr), namefunc(m_to))
+            edges.add((m_fr, m_to))
+            nodes.add(m_to)
 
     for m_fr in sorted(seq_beta, key = keyfunc):
+        nodes.add(m_fr)
         sset = seq_beta[m_fr]
         for m_to in sorted(sset, key = keyfunc):
-            G.add_edge(namefunc(m_fr), namefunc(m_to))
+            edges.add((m_fr, m_to))
+            nodes.add(m_to)
 
     for m_fr in sorted(seq_gamma, key = keyfunc):
+        nodes.add(m_fr)
         sset = seq_gamma[m_fr]
         for m_to in sorted(sset, key = keyfunc):
-            G.add_edge(namefunc(m_fr), namefunc(m_to))
+            edges.add((m_fr, m_to))
+            nodes.add(m_to)
 
+    for node in sorted(nodes, key = namefunc):
+        if isinstance(node, tuple):
+            if node[0] == 'INPUT':
+                G.add_node(namefunc(node), color = 'blue')
+            if node[0] == 'OUTPUT':
+                G.add_node(namefunc(node), color = 'red')
+    for m_fr, m_to in sorted(edges, key = namefunc):
+        G.add_edge(namefunc(m_fr), namefunc(m_to))
     if fname is not None:
         G.draw(fname, prog = 'dot')
     return G
