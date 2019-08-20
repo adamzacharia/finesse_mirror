@@ -101,12 +101,14 @@ class _Column(object):
 
 
 class _SubMatrix(object):
-    def __init__(self, type_, size, to, name):
-        assert(size>0)
+    def __init__(self, type_, from_size, to_size, to, name):
+        assert(from_size>0)
+        assert(to_size>0)
         self.to = to
         self.type = type_
         self.name = name
-        self.size = size
+        self.columns = from_size # 
+        self.rows = to_size
 
 cdef class CCSMatrix(object):
     cdef:
@@ -126,6 +128,7 @@ cdef class CCSMatrix(object):
         SuiteSparse_long   __nnz
         int[:, :] viewa
         dict sub_columns
+        dict diag_map
         list __callbacks
         object __weakref__
 
@@ -141,6 +144,7 @@ cdef class CCSMatrix(object):
         self.values  = NULL
         self.col_ptr = NULL
         self.row_idx = NULL
+        self.diag_map = {}
         self.__nnz  = 0
         self.__callbacks = []
 
@@ -176,8 +180,11 @@ cdef class CCSMatrix(object):
             raise Exception("Diagonal elements already specified at index {}".format(index))
 
         self.sub_columns[index] = _Column(Neqs, index, name)
-        self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, index, name))
-
+        self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+        # Record what RHS index/number of equations this submatrix will start in
+        self.diag_map[index] = self.num_eqs
+        self.num_eqs += Neqs
+        
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=None, type_='m'):
         """
@@ -204,9 +211,10 @@ cdef class CCSMatrix(object):
         if _to   not in self.sub_columns:
             raise Exception("Must add a diagonal submatrix at index {} first for this subcolumn".format(_to))
 
-        _to_size = self.sub_columns[_from].size
-
-        self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _to_size, _to, name))
+        _to_size = self.sub_columns[_to].size
+        _from_size = self.sub_columns[_from].size
+        
+        self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _from_size, _to_size, _to, name))
 
         if callback: self.__callbacks.append(callback)
 
@@ -232,18 +240,19 @@ cdef class CCSMatrix(object):
         cdef SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
         cdef SuiteSparse_long nnz    = 0
 
-        self.num_eqs = 0
-                  
+        #self.num_eqs = 0
+        
+    
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             col.submatrices.sort(key=sortkey)
             assert(col.size > 0)
-            self.num_eqs += col.size
+            #self.num_eqs += col.size
 
             for sm in col.submatrices:
-                # count how many elements per column...
+                # count how many elements per column for allocating memory
                 if sm.type == 'm': # matrix
-                    nnz += self.sub_columns[sm.to].size * col.size
+                    nnz += sm.rows * sm.columns
                 elif sm.type == 'd': # diagonal
                     nnz += col.size
                 else:
@@ -256,29 +265,31 @@ cdef class CCSMatrix(object):
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
-
+        
+        #print(self.diag_map)
+        
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
-            col.start = cnnz
+            col.start = cnnz # record index where this column starts
 
-            for j in range(col.size): # then for each actual column in the subcolum
+            for j in range(col.size): # then for each actual column in the subcolumn
                 # set the starting location of the column in the pointer vector
                 self.col_ptr[ccol] = cnnz
 
                 for sm in col.submatrices: # select each submatrix...
-                    crow = sm.to
+                    crow = self.diag_map[sm.to]
 
                     # then set the elements in the column for...
                     if sm.type == 'm': # a matrix
-                        for k in range(sm.size):
-                            self.row_idx[cnnz+k] = crow*sm.size + k
+                        for k in range(sm.rows):
+                            self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
                             self.values[cnnz+k] = complex(ccol, self.row_idx[cnnz+k])
 
                         # keep track of how many nnz we have actually done...
-                        cnnz += sm.size
-                        crow += sm.size
+                        cnnz += sm.rows
+                        crow += sm.rows
                     elif sm.type == 'd': # a diagonal
-                        self.row_idx[cnnz] = crow*sm.size + j # set the diagonal position
+                        self.row_idx[cnnz] = crow + j # set the diagonal position
                         # set all diagonals to be -I, saves setting the main diagonal later anyway
                         # any component diagonals will be overwritten by the components
                         self.values[cnnz] = complex(-1,0)
@@ -308,32 +319,34 @@ cdef class CCSMatrix(object):
 
         # actual index in sparse format where this subcolumn starts
         cdx = self.sub_columns[_from].start
-
+        
         # Loop over each submatrix in the subcolumn
         for _ in self.sub_columns[_from].submatrices:
             if _.to == _to:
                 _type = _.type
                 sdx   = rowcount
-
+                rows  = _.rows
+                
             if _.type == "d":
                 rowcount += 1
             elif _.type == "m":
-                rowcount += _.size
+                rowcount += _.rows  
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
 
-        size = self.sub_columns[_from].size
+        cols = self.sub_columns[_from].size
+        
         # get a memoryview of the entire subcolumn
-        ptr = <complex_t[:(rowcount*size)]>(self.values + cdx)
+        ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
-        arr = np.asarray(ptr).reshape(size, rowcount).T
-
+        arr = np.asarray(ptr).reshape(cols, rowcount).T
+        
         # now we return a numpy view of just the part of the matrix requested
         if _type == "d":
             return arr[sdx, :]
         elif _type == "m":
-            return arr[sdx:(sdx+size), :]
+            return arr[sdx:(sdx+rows), :]
         else:
             raise Exception("Submatrix connecting {} -> {} does not exist".format(_from, _to))
 
@@ -348,7 +361,7 @@ cdef class CCSMatrix(object):
         for _ in self.sub_columns:
             for __ in self.sub_columns[_].submatrices:
                 if __.name[0] == 'I':
-                    for i in range(__.size):
+                    for i in range(__.rows):
                         cidx[C] = f"{__.name} mode={i}"
                         C+=1
                     
@@ -361,7 +374,7 @@ cdef class CCSMatrix(object):
             for __ in self.sub_columns[_].submatrices:
                 Ms[__.to, self.sub_columns[_].index] = __.type
         
-        print(Ms)
+        #print(Ms)
                     
         print("")
         print(f"Matrix {self.name}: nnz={self.__nnz} neqs={self.num_eqs}")
@@ -383,7 +396,7 @@ cdef class CCSMatrix(object):
 
 
     def clear_rhs(self):
-        self.rhs_view[:] = 0
+        self.rhs_view[:] = 0    
 
 
 cdef class SubMatrixView:

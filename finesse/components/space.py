@@ -230,7 +230,8 @@ class Space(Connector):
 
     def _fill_matrix(self, sim, carrier=None):
         # TODO: ddb this should be in _on_build
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self.__I  = np.eye(sim.nhoms, dtype=np.complex128)
+        self.__Is = np.ones((sim.nhoms, 1))
 
         for freq in sim.frequencies:
             a = self.__I * np.exp(
@@ -260,12 +261,12 @@ class Space(Connector):
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
-
+            
             np.multiply(c_p1_i * factor,
-                        self.__I,
+                        self.__Is,
                         out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
             np.multiply(c_p2_i * factor,
-                        self.__I,
+                        self.__Is,
                         out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])
 
     def _allocate_knm_matrices(self, sim):

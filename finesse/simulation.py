@@ -485,28 +485,31 @@ class Simulation(object):
         s_diag_idx = 0
         
         for i, n in enumerate(self.nodes.values()):
-            # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
-                # Add in the diagonal elements of the matrix
-                for freq in range(Nf):
-                    self.M().add_diagonal_elements(Nhom, self.findex(n, freq), f"I,fidx={freq},node={n.full_name}")
-
-                s_rhs_idx += Nf * Nhom
-                s_f_idx   += Nf
-                s_diag_idx += Nf
-
-            elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
-                #(index, RHS index, frequency index, num freqs, num HOM)
-                self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
-                # Should mechanical motions have multiple frequencies?
-                self.M().add_diagonal_elements(1, s_diag_idx, u"I")
-                s_rhs_idx += 1
-                s_f_idx   += 1
-                s_diag_idx += 1
+                Nsm   = Nf # Each frequency is a submatrix of HOMs
+                Neq = Nhom # Number of equations in each submatrix
+            elif n.type is NodeType.MECHANICAL:
+                # Mechanics only has single-sided audio frequency term
+                # TODO ddb: I suppose you could also have HOM mechanical resonances such as PI here
+                Nsm = 1 
+                Neq = 1
+            elif n.type is NodeType.ELECTRICAL:
+                Nsm = 1 # TODO ddb: add electronic frequencies, will need new frequency list in the models
+                Neq = 1 # no higher order modes of electronics as far as I'm aware...
             else:
                 raise Exception("Not handled")
+                
+            self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            #print(n, self.__node_info[n])
+            
+            # Add in the diagonal elements of the matrix
+            for freq in range(Nsm):
+                fidx = self.findex(n, freq) # Get index for this submatrix
+                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+
+                s_rhs_idx += Neq # Track how many equations we are going through
+                s_f_idx   += 1 # keep track of how many frequencies*nodes
 
         _done = {}
 
@@ -544,7 +547,7 @@ class Simulation(object):
             # For each connection this element wants...
             for name in owner._registered_connections:
                 nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name])) # convert weak ref (input, output)
-                # If we are a carrier matrix only compute optics, no AC
+                # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
                         continue
@@ -553,7 +556,6 @@ class Simulation(object):
                 # submatrixes to the overall model
                 for i, ifreq in enumerate(self.frequencies):
                     for j, ofreq in enumerate(self.frequencies):
-                        #for k in range(Nhom):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
@@ -574,7 +576,7 @@ class Simulation(object):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.field(node, freq.index))
+                                iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
@@ -590,10 +592,10 @@ class Simulation(object):
                         if tuple(key) not in self.__submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            #print(*iodx, self.name, smname, i, j)
-                            # Then we get a view of the underlying matrix which
-                            # we set the values with.
-                            # Store one for each frequency
+                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # Then we get a view of the underlying matrix which we set the values with.
+                            # Store one for each frequency. By requesting this view we are telling
+                            # the matrix that these elements should be non-zero in the model
                             self.__submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.

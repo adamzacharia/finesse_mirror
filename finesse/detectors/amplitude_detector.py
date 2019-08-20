@@ -41,7 +41,6 @@ class AmplitudeDetector(Detector):
         """
         Detector.__init__(self, name, node, dtype=np.complex128)
 
-        self.__fobj = None # actual frequency object that is
         self.f = f
         self.n = n
         self.m = m

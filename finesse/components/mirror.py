@@ -235,6 +235,7 @@ class Mirror(Surface):
 
     def _on_build(self, sim):
         nhom = sim.nhoms
+        self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
