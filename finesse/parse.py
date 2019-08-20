@@ -142,6 +142,7 @@ class KatParser():
         detector_constructors = {
                 "amplitude_detectors": detectors.AmplitudeDetector,
                 "quantum_noise_detectors": detectors.QuantumNoiseDetector,
+                "photo_detectors": detectors.PowerDetector
                 }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -322,10 +323,11 @@ class KatParser():
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
                 node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
-                if "qy" in gauss:
-                    node.q = (gauss["qx"], gauss["qy"])
-                elif "qx" in gauss:
-                    node.q = gauss["qx"]
+                if "qy_re" in gauss:
+                    node.q = (gauss["qx_re"] + 1j * gauss["qx_im"],
+                              gauss["qy_re"] + 1j * gauss["qy_im"])
+                elif "qx_re" in gauss:
+                    node.q = gauss["qx_re"] + 1j * gauss["qx_im"]
                 elif "w0y" in gauss:
                     node.q = (gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
                               gaussian.BeamParam(w0=gauss["w0y"], z=gauss["zy"]))
@@ -965,14 +967,13 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["locks"].append(dict(zip(params, values)))
 
-    @_("GAUSS STRING STRING STRING NUMBER",
-       "GAUSS STRING STRING STRING NUMBER NUMBER",
+    @_("GAUSS STRING STRING STRING NUMBER NUMBER",
        "GAUSS STRING STRING STRING NUMBER NUMBER NUMBER NUMBER")
     def instruction(self, p):
         values = [p[i] for i in range(1, len(p))]
 
         if p[0].endswith("*"):
-            params = ["name", "component", "node", "qx", "qy"]
+            params = ["name", "component", "node", "qx_re", "qx_im", "qy_re", "qy_im"]
         else:
             params = ["name", "component", "node", "w0x", "zx", "w0y", "zy"]
 
