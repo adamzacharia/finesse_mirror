@@ -7,7 +7,7 @@ from finesse.utilities.xaxis import (
     noxaxis,  # convenience functions for running simulations over data ranges
 )
 
-from finesse.simulation_network import DigraphSimulation
+from finesse.simulation_network import DigraphSimulation, DigraphSimulationBase
 
 import pytest
 
@@ -38,6 +38,40 @@ def finesse_setup():
 # In the following cell we set up a Finesse model of a cavity using the familiar `.kat` style syntax. The amplitude detectors `Cp1` and `Cm1` are initialised such that the frequencies of the field that they detect track the positive and negative values of the modulator `eo1`, respectively. This means that if `eo1.f` is modified in any way later on, then `Cp1` and `Cm1` will still detect the upper and lower sidebands of the carrier circulating in the cavity.
 #
 # *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
+
+def test_fabry_perot_digraph_base(finesse_setup, tpath):
+    ifo = finesse.parse("""
+    l l1 1 0 n0
+    s s1 0 n0 n1
+    mod eo1 100M .1 1 pm n1 n2
+    s s2 1 n2 n3
+    m m1 0.99 0.01 0 n3 n4
+    s s3 1 n4 n5
+    m m2 0.99 0.01 0 n5 n6
+
+    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
+    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
+    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
+    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
+    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
+    """)
+
+    # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
+    out = xaxis(ifo.m1.phi, -100, 280, 1000, tSimulation = DigraphSimulationBase)
+
+    fig = plt.figure(figsize=(12, 6))
+    ax = fig.add_subplot(1, 1, 1)
+    ax.semilogy(out.x1, abs(out['R']), label="reflected")
+    ax.semilogy(out.x1, abs(out['C']), label="circulating")
+    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.legend()
+    ax.set_xlabel(r"m1 $\phi$ [deg]")
+    ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
+
+    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+
 
 def test_fabry_perot_digraph(finesse_setup, tpath):
     ifo = finesse.parse("""
@@ -71,4 +105,3 @@ def test_fabry_perot_digraph(finesse_setup, tpath):
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
     fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
-

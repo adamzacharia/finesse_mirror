@@ -3,4 +3,6 @@
 """
 from __future__ import division, print_function, unicode_literals, absolute_import
 
-from .SREdense_inverse import SREdense_inverse
+from .SREdense_numeric_inverse import SREdense_numeric_inverse
+from .SREdense_graph_inverse import SREDenseInverter
+from .utilities import SRE_copy 

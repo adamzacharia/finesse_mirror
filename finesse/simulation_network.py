@@ -20,13 +20,13 @@ from finesse.element import Symbol
 from copy import deepcopy
 from . import simulation
 
-from .matrix.utilities import SRE_copy
+from .matrix import SRE_copy, SREdense_numeric_inverse, SREDenseInverter
 
 LOGGER = logging.getLogger(__name__)
 
 
 #@canFreeze
-class DigraphSimulation(simulation.Simulation):
+class DigraphSimulationBase(simulation.Simulation):
     """
     Simulation class for executing configuration models.
 
@@ -387,14 +387,12 @@ class DigraphSimulation(simulation.Simulation):
             edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
 
         #if self._first_solve:
-        #    from .matrix.SRE_graphs import SREkmatrix_graph
-        #    SREkmatrix_graph('test_network.pdf', SRE)
+        #    from .matrix.SRE_graphs import SRE_graph
+        #    SRE_graph('test_network.pdf', SRE)
         #solve into out_semantic, but also create the usual "out" indexed vector 
         #so that output requests elsewhere in the code can work
-        self._first_solve = False
 
-        from .matrix.SREdense_inverse import SREdense_inverse
-        SRE_inv = SREdense_inverse(
+        SRE_inv = SREdense_numeric_inverse(
             seq,
             req,
             edges,
@@ -406,6 +404,8 @@ class DigraphSimulation(simulation.Simulation):
         for Mnode in seq_i[Mrhs_prime]:
             edges_i[Mrhs_prime, Mnode]
             out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+
+        self._first_solve = False
         self.out_semantic = out_semantic
 
 
@@ -469,3 +469,58 @@ class DigraphSimulation(simulation.Simulation):
         Mnode = (node, self._frequencies[freq])
         outvec = self.out_semantic[Mnode]
         return outvec[hom]
+
+
+class DigraphSimulation(DigraphSimulationBase):
+    _first_solve = True
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        SRE = SRE_copy((
+            self._M_seq,
+            self._M_req,
+            self._M_edges,
+        ))
+        seq, req, edges = SRE
+
+        #create a principle node to propagate the sources from
+        Mrhs_prime = 'rhs'
+        seq[Mrhs_prime].add(Mrhs_prime)
+        req[Mrhs_prime].add(Mrhs_prime)
+        edges[Mrhs_prime, Mrhs_prime] = np.eye(1)
+
+        for Mnode_src, src_vec in self._M_sources.items():
+            seq[Mrhs_prime].add(Mnode_src)
+            req[Mnode_src].add(Mrhs_prime)
+            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
+
+
+        SREinv = SREDenseInverter(
+            seq,
+            req,
+            edges,
+            inputs = [Mrhs_prime],
+            outputs = seq.keys(),
+        )
+        if self._first_solve:
+            SREinv.plot_graph('test_network_0.pdf')
+        #solve into out_semantic, but also create the usual "out" indexed vector 
+        #so that output requests elsewhere in the code can work
+        N = 0
+        while SREinv.simplify_trivial():
+            N += 1
+            if self._first_solve:
+                SREinv.plot_graph('test_network_{}.pdf'.format(N))
+        N += 1
+        if self._first_solve:
+            SREinv.plot_graph('test_network_{}.pdf'.format(N))
+        seq_i, req_i, edges_i = SREinv.numeric_finish()
+        out_semantic = dict()
+        for Mnode in seq_i[Mrhs_prime]:
+            edges_i[Mrhs_prime, Mnode]
+            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+
+        self._first_solve = False
+        self.out_semantic = out_semantic
+

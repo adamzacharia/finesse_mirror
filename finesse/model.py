@@ -115,7 +115,7 @@ class Model(object):
             "symbolic" : False
         }
 
-        self.__simulations = [] # list of simulations this model is associated with
+        self.__simulations = []  # list of simulations this model is associated with
 
         # constants
         # TODO (sjr) determine where to store and set these properly

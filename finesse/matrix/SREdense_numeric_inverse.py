@@ -14,9 +14,10 @@ from .np import (
 )
 
 
-def SREdense_inverse(
+def SREdense_numeric_inverse(
     seq, req, edges, inputs, outputs,
     node_order     = None,
+    node_sizes     = None,
     metamat        = None,
 ):
     """
@@ -62,31 +63,54 @@ def SREdense_inverse(
             for rnode in sset:
                 req[rnode].add(cnode)
 
+    #then it is a trivial inversion!
+    if not inputs or not outputs:
+        return dict(), dict(), dict()
+
+    scalar_edges = set()
     eshapes = []
     dtypes = []
-    for edge in edges.values():
-        eshapes.append(edge.shape[:-2])
-        dtypes.append(edge.dtype)
+    for Mnode_fr in inputs:
+        for Mnode_to in seq[Mnode_fr]:
+            edge = edges[Mnode_fr, Mnode_to]
+            if hasattr(edge, 'shape'):
+                eshapes.append(edge.shape[:-2])
+                dtypes.append(edge.dtype)
+            else:
+                scalar_edges.add((Mnode_fr, Mnode_to))
     shape_bc = broadcast_shapes(eshapes)
     dtype_bc = np.find_common_type([], dtypes)
     #print(eshapes)
     #print(shape_bc)
 
-    #this loop broadcasts all edges to a common size, as well as filters to
-    #only include edges represented in the seq/req edges
-    #it also establishes the vector sizes at each node
-    check_sizes = True
-    edgesBcast = dict()
-    node_sizes = dict()
-    for node, sset in seq.items():
-        for n_to in sset:
-            edge = edges[node, n_to]
-            edgesBcast[node, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
-            fsize = node_sizes.setdefault(node, edge.shape[-1])
-            tsize = node_sizes.setdefault(n_to, edge.shape[-2])
-            if check_sizes:
-                assert(fsize == edge.shape[-1])
-                assert(tsize == edge.shape[-2])
+    if node_sizes is None:
+        #this loop broadcasts all edges to a common size, as well as filters to
+        #only include edges represented in the seq/req edges
+        #it also establishes the vector sizes at each node
+        check_sizes = True
+        edgesBcast = dict()
+        node_sizes = dict()
+        for node, sset in seq.items():
+            for n_to in sset:
+                edge = edges[node, n_to]
+                edgesBcast[node, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
+                fsize = node_sizes.setdefault(node, edge.shape[-1])
+                tsize = node_sizes.setdefault(n_to, edge.shape[-2])
+                if check_sizes:
+                    assert(fsize == edge.shape[-1])
+                    assert(tsize == edge.shape[-2])
+
+    #cast all scalar/functional edges to matrix form
+    for ekey in scalar_edges:
+        node_fr, node_to = ekey
+        edge = edges[ekey]
+        if callable(edge):
+            edge = edge()
+        size_fr = node_sizes[node_fr]
+        size_to = node_sizes[node_to]
+        assert(size_fr == size_to)
+        edges[ekey] = np.eye(size_fr) * edge
+
     #free some memory possibly
     del edges
 
@@ -124,6 +148,8 @@ def SREdense_inverse(
     #free some memory perhaps
     del edgesBcast
 
+    #now perform the inversion, this could also be done using KLU, although
+    #in principle it is dense and KLU's methods don't accelerate it
     if shape_bc == ():
         imetamat = scipy.linalg.inv(metamat, overwrite_a = True, check_finite = True)
     else:

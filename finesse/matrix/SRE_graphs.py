@@ -6,7 +6,7 @@
 from __future__ import division, print_function, unicode_literals
 import pygraphviz as pgv
 
-def SREkmatrix_graph(
+def SRE_graph(
     fname,
     SRE,
     verbose = False,
@@ -15,20 +15,23 @@ def SREkmatrix_graph(
     Plotting routine to see the digraph of a matrix
     """
     seq, req, edges = SRE
-    return SRABEkmatrix_graph(
+    return SRABGE_graph(
         fname,
-        (seq, req, dict(), dict(), edges),
+        (seq, req, dict(), dict(), dict(), edges),
         verbose = verbose,
     )
 
-def SRABEkmatrix_graph(
+def SRABGE_graph(
     fname,
-    SRABE,
+    SRABGE,
     verbose = False,
 ):
-    seq, req, req_alpha, seq_beta, edge_map, = SRABE
+    seq, req, req_alpha, seq_beta, seq_gamma, edge_map, = SRABGE
 
-    G = pgv.AGraph(directed = True)
+    G = pgv.AGraph(
+        directed = True,
+        rankdir = 'LR',
+    )
 
     def keyfunc(v):
         if isinstance(v, tuple):
@@ -52,6 +55,11 @@ def SRABEkmatrix_graph(
 
     for m_fr in sorted(seq_beta, key = keyfunc):
         sset = seq_beta[m_fr]
+        for m_to in sorted(sset, key = keyfunc):
+            G.add_edge(namefunc(m_fr), namefunc(m_to))
+
+    for m_fr in sorted(seq_gamma, key = keyfunc):
+        sset = seq_gamma[m_fr]
         for m_to in sorted(sset, key = keyfunc):
             G.add_edge(namefunc(m_fr), namefunc(m_to))
 
