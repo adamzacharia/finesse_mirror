@@ -238,7 +238,8 @@ class Modulator(Connector, FrequencyGenerator):
             0.0, 0.0,
             nr,
             sim.homs,
-            sim.model.lambda0
+            sim.model.lambda0,
+            reverse_gouy=False
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
