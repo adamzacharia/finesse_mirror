@@ -8,9 +8,9 @@ import finesse.detectors as fd
 
 from finesse.utilities.xaxis import xaxis
 
-finesse.LOGGER.setLevel("INFO")
+#finesse.LOGGER.setLevel("INFO")
 
-model = finesse.Model(maxtem=1)
+model = finesse.Model(maxtem=10)
 
 model.chain(
     fc.Laser("L0"), 0.5,
@@ -37,5 +37,5 @@ ax.set_xlabel("Cavity length [m]")
 ax.set_ylabel("Power [W]")
 ax.legend()
 
-plt.show()
+#plt.show()
 #print(out["ad00_TRNS"])

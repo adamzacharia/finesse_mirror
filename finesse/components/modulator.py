@@ -11,6 +11,7 @@ from finesse.components.general import InteractionType, Connector, FrequencyGene
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities import refractive_indices
 
@@ -155,6 +156,10 @@ class Modulator(Connector, FrequencyGenerator):
         self.__coupling_orders[sim] = {}
 
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self._allocate_knm_matrices(sim)
+        self._compute_knm_matrices(sim)
+        self.K12 = self.knm_matrices.K12
+        self.K21 = self.knm_matrices.K21
 
         for f1 in sim.frequencies:
             self.__coupling_orders[sim][f1, f1] = 0
@@ -165,11 +170,11 @@ class Modulator(Connector, FrequencyGenerator):
                 if not order.is_integer(): continue
 
                 order = int(round(order))
-                
+
                 if abs(order) <= self.order:
                     self.__coupling_orders[sim][f1, f2] =  order
                     self.__coupling_orders[sim][f2, f1] = -order
-                            
+
     def _on_unbuild(self, sim):
         if sim in self.__coupling_orders: del self.__coupling_orders[sim]
 
@@ -210,7 +215,7 @@ class Modulator(Connector, FrequencyGenerator):
             factors *= np.exp(-1j * (self.phase.value - np.pi / 2) * orders)
 
         factors = np.multiply.outer(factors, self.__I)
-        
+
         for (f1, f2), order in cporders.items():
             sim[(self, p1p2, f1, f2)][:] = factors[order][:]
             sim[(self, p2p1, f1, f2)][:] = factors[order][:]
@@ -290,7 +295,5 @@ class Modulator(Connector, FrequencyGenerator):
             nr1, nr2, KnmModulatorNodeDirection.MD21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))

@@ -444,8 +444,8 @@ class Simulation(object):
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
             self.__nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
-            
-            
+
+
 
         # If no frequencies were specified then generate a default set
         if self.__input_frequencies is None:
@@ -483,7 +483,7 @@ class Simulation(object):
         s_rhs_idx = 0
         s_f_idx = 0
         s_diag_idx = 0
-        
+
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
@@ -492,17 +492,17 @@ class Simulation(object):
             elif n.type is NodeType.MECHANICAL:
                 # Mechanics only has single-sided audio frequency term
                 # TODO ddb: I suppose you could also have HOM mechanical resonances such as PI here
-                Nsm = 1 
+                Nsm = 1
                 Neq = 1
             elif n.type is NodeType.ELECTRICAL:
                 Nsm = 1 # TODO ddb: add electronic frequencies, will need new frequency list in the models
                 Neq = 1 # no higher order modes of electronics as far as I'm aware...
             else:
                 raise Exception("Not handled")
-                
+
             self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
             #print(n, self.__node_info[n])
-            
+
             # Add in the diagonal elements of the matrix
             for freq in range(Nsm):
                 fidx = self.findex(n, freq) # Get index for this submatrix

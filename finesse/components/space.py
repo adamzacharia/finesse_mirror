@@ -11,6 +11,7 @@ import numpy as np
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, Surface, InteractionType
@@ -233,11 +234,13 @@ class Space(Connector):
         self.__I  = np.eye(sim.nhoms, dtype=np.complex128)
         self.__Is = np.ones((sim.nhoms, 1))
 
+        pre_factor = -2j * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
         for freq in sim.frequencies:
-            a = self.__I * np.exp(
-                -2j * np.pi * self.nr.eval() * self.L.eval() * freq.f / constants.C_LIGHT)
-            sim[(self, 'p1.i->p2.o', freq, freq)][:] = a
-            sim[(self, 'p2.i->p1.o', freq, freq)][:] = a
+            factor = np.exp(pre_factor * freq.f)
+            a12 = self.K12 * factor
+            a21 = self.K21 * factor
+            sim[(self, 'p1.i->p2.o', freq, freq)][:] = a12
+            sim[(self, 'p2.i->p1.o', freq, freq)][:] = a21
 
         if sim.is_audio:
             if self.phase_sig.enabled:
@@ -261,7 +264,7 @@ class Space(Connector):
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
-            
+
             np.multiply(c_p1_i * factor,
                         self.__Is,
                         out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
@@ -342,7 +345,5 @@ class Space(Connector):
             nr, KnmSpaceNodeDirection.SP21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
