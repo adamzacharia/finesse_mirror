@@ -126,6 +126,7 @@ class KatParser():
             if type(param) is not str or '$' not in param:
                 return param
             local = dict(map(lambda f: (f.name, f), model.frequencies))
+            local.update(model.alternate_name_map)
             local = {**local, **model.elements}
             if param.endswith("$"):
                 p = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"\1.ref", param)
