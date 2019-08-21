@@ -588,3 +588,10 @@ class ModelElement(object):
 
     def _reset_model(self, new_model):
         self.__model = weakref.ref(new_model)
+        
+    def _eval_parameters(self):
+        return ({p.name:(p.value.eval() if hasattr(p.value,'eval') else p.value) for p in self.parameters},
+                {p.name:(p.value.is_changing if hasattr(p.value,'eval') else p.is_tunable) for p in self.parameters})
+        
+        
+        

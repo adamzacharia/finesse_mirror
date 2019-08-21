@@ -36,7 +36,7 @@ pd = Photodiode('pd')
 F1 = FilterZPK('F1', butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 F2 = FilterZPK('F2', ([], [], 1))
 
-# Signal generator we'll use to drive the laser amplitude modulation
+# Signal generator we'll use to drive the laser ampslitude modulation
 sg = SignalGenerator('sg', 1, 0)
 
 ifo.connect(l1, pd)

@@ -257,13 +257,23 @@ class Mirror(Surface):
             self.K22_loss[n] -= np.sum(np.abs(self.K22[n])**2)
 
     def _fill_matrix(self, sim, carrier=None):
+        values, is_changing = self._eval_parameters()
+        
+        _it = 1j*np.sqrt(values['T'])
+        _r  = np.sqrt(values['R'])
+        f0 = constants.C_LIGHT / self._model.lambda0
+        phi = np.deg2rad(values['phi'])
+        
         for freq in sim.frequencies:
-            # TODO ddb: The tuning term here is dependent on frequency, this needs to be fixed
-            # Optical to optical connections
-            np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
-            np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
+            sphi_scaled = phi*(1 + freq.f / f0)
+                
+            _tuning    = np.exp(-2j*phi_scaled)
+            _ctuning   = np.conj(_tuning)
+            
+            np.multiply(_r * _tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
+            np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
+            np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
+            np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
 
             if sim.is_audio:
                 assert(carrier is not None)
@@ -282,7 +292,7 @@ class Mirror(Surface):
                 _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
                 c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
-                fac = 1j * k * self._r # scaling factor for longitudinal motion
+                fac = 1j * k * _r # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
