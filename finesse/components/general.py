@@ -445,6 +445,21 @@ class Connector(ModelElement):
         self._abcd_matrices[(from_node, to_node, direction)] = M
         self._recompute_abcd = False
 
+    def select_loggable_knm_matrices(self, loggable, couplings=None):
+        if not hasattr(self, "_knm_logging_info"):
+            raise Exception(f"Component: {self.name} has no computable knm matrices.")
+
+        if isinstance(loggable, str):
+            loggable = [loggable]
+
+        self._knm_logging_info["matrices"] = set(loggable)
+
+        if couplings is not None:
+            if not hasattr(couplings[0], "__getitem__"):
+                couplings = [couplings]
+
+            self._knm_logging_info["couplings"] = np.array(couplings, dtype=np.intc)
+
     def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
