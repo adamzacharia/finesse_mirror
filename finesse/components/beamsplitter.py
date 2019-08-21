@@ -11,6 +11,7 @@ import numpy as np
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rotate_knm_phase, rev_all_gouy
+from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -692,13 +693,11 @@ class Beamsplitter(Surface):
             KnmBSNodeDirection.BS42
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
-        LOGGER.info(f"\tK34 = {self.knm_matrices.K34.tolist()}")
-        LOGGER.info(f"\tK43 = {self.knm_matrices.K43.tolist()}")
-        LOGGER.info(f"\tK13 = {self.knm_matrices.K13.tolist()}")
-        LOGGER.info(f"\tK31 = {self.knm_matrices.K31.tolist()}")
-        LOGGER.info(f"\tK24 = {self.knm_matrices.K24.tolist()}")
-        LOGGER.info(f"\tK42 = {self.knm_matrices.K42.tolist()}")
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K34, sim.homs, "K34 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K43, sim.homs, "K43 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K13, sim.homs, "K13 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K31, sim.homs, "K31 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K24, sim.homs, "K24 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K42, sim.homs, "K42 = \n"))

@@ -11,6 +11,7 @@ import numpy as np
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -59,8 +60,8 @@ class MirrorKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM)
-@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
+@model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
 @model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Mirror(Surface):
@@ -511,9 +512,8 @@ class Mirror(Surface):
             KnmMirrorNodeDirection.MR21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK11 = {self.knm_matrices.K11.tolist()}")
-        LOGGER.info(f"\tK22 = {self.knm_matrices.K22.tolist()}")
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K11, sim.homs, "K11 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K22 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
+

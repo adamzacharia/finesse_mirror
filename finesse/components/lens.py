@@ -9,6 +9,7 @@ import logging
 import numpy as np
 
 from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, InteractionType
@@ -214,7 +215,5 @@ class Lens(Connector):
             nr1, nr2, KnmLensNodeDirection.LS21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
+        LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K21 = \n"))

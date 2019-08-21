@@ -107,7 +107,7 @@ class _SubMatrix(object):
         self.to = to
         self.type = type_
         self.name = name
-        self.columns = from_size # 
+        self.columns = from_size #
         self.rows = to_size
 
 cdef class CCSMatrix(object):
@@ -184,7 +184,7 @@ cdef class CCSMatrix(object):
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
-        
+
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=None, type_='m'):
         """
@@ -213,7 +213,7 @@ cdef class CCSMatrix(object):
 
         _to_size = self.sub_columns[_to].size
         _from_size = self.sub_columns[_from].size
-        
+
         self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _from_size, _to_size, _to, name))
 
         if callback: self.__callbacks.append(callback)
@@ -226,7 +226,7 @@ cdef class CCSMatrix(object):
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
         CCS matrix structures. After this the matrix can be populated and sovled.
-        
+
         Notes
         -----
         ddb: This only works if all the submatrices have the same size!
@@ -241,8 +241,8 @@ cdef class CCSMatrix(object):
         cdef SuiteSparse_long nnz    = 0
 
         #self.num_eqs = 0
-        
-    
+
+
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             col.submatrices.sort(key=sortkey)
@@ -265,9 +265,9 @@ cdef class CCSMatrix(object):
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
-        
+
         #print(self.diag_map)
-        
+
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
             col.start = cnnz # record index where this column starts
 
@@ -319,29 +319,29 @@ cdef class CCSMatrix(object):
 
         # actual index in sparse format where this subcolumn starts
         cdx = self.sub_columns[_from].start
-        
+
         # Loop over each submatrix in the subcolumn
         for _ in self.sub_columns[_from].submatrices:
             if _.to == _to:
                 _type = _.type
                 sdx   = rowcount
                 rows  = _.rows
-                
+
             if _.type == "d":
                 rowcount += 1
             elif _.type == "m":
-                rowcount += _.rows  
+                rowcount += _.rows
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
 
         cols = self.sub_columns[_from].size
-        
+
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
         arr = np.asarray(ptr).reshape(cols, rowcount).T
-        
+
         # now we return a numpy view of just the part of the matrix requested
         if _type == "d":
             return arr[sdx, :]
@@ -357,25 +357,25 @@ cdef class CCSMatrix(object):
     def print_matrix(self):
         cidx = {}
         C = 0
-    
+
         for _ in self.sub_columns:
             for __ in self.sub_columns[_].submatrices:
                 if __.name[0] == 'I':
                     for i in range(__.rows):
                         cidx[C] = f"{__.name} mode={i}"
                         C+=1
-                    
-                    
+
+
         N = len(self.sub_columns)
         Ms = np.zeros((N,N),dtype=str)
         Ms[:] = ' '
-        
+
         for _ in self.sub_columns:
             for __ in self.sub_columns[_].submatrices:
                 Ms[__.to, self.sub_columns[_].index] = __.type
-        
+
         #print(Ms)
-                    
+
         print("")
         print(f"Matrix {self.name}: nnz={self.__nnz} neqs={self.num_eqs}")
         print("    (col, row) = value")
@@ -396,7 +396,7 @@ cdef class CCSMatrix(object):
 
 
     def clear_rhs(self):
-        self.rhs_view[:] = 0    
+        self.rhs_view[:] = 0
 
 
 cdef class SubMatrixView:

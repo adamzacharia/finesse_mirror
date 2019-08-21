@@ -336,8 +336,11 @@ class Model(object):
             self.__maxtem = None
 
         else:
-            if not isinstance(value, numbers.Integral) or value < 0:
-                raise ValueError("maxtem must be a positive integer")
+            if (value < 0
+                    or (hasattr(value, "is_integer")
+                        and not value.is_integer()
+                        and not isinstance(value, numbers.Integral))):
+                raise ValueError("maxtem must be a non-negative integer")
 
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
