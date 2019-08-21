@@ -1215,7 +1215,7 @@ class Model(object):
         self.__signal = None
         self._freeze()
 
-        if self.fsig.f is not None:
+        if self.fsig.f.value is not None:
             self.__signal  = Simulation(self, "signal", frequencies=frequencies, is_audio=True)
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
