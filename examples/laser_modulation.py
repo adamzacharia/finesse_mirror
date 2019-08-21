@@ -8,7 +8,7 @@ from finesse.detectors import PowerDetector
 
 ifo = Model()
 
-ifo.fsig = 1  # [Hz]
+ifo.fsig.f = 1  # [Hz]
 
 # Create componants
 l1 = Laser('l1')
