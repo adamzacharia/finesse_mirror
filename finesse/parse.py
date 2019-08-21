@@ -18,11 +18,12 @@ from finesse.frequency import Frequency
 
 LOGGER = logging.getLogger(__name__)
 
+
 def parse(commands):
     """
     Parses a mutliline string of Finesse commands and returns
     a constructed `.class`:finesse.model.Model to use.
-    
+
     Returns
     -------
     model : `.class`:finesse.model.Model
@@ -31,6 +32,7 @@ def parse(commands):
     k = KatParser()
     k.parse(commands)
     return k.build()
+
 
 class KatParser():
     """Kat file lexer, parser and builder."""
@@ -206,7 +208,8 @@ class KatParser():
                                          f"'{nodes[n][0]}'.")
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
-                            # get the output node object corresponding to this node and tag it
+                            # get the output node object corresponding to
+                            # this node and tag it
                             _ni = getattr(
                                 getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
                             )
@@ -351,8 +354,9 @@ class KatParser():
 
                 # fsig command is specifying an input not just a frequency
                 if len(fsig.keys()) == 2:
-                    # Need to make some dummy object here to reference the model fsig value
-                    # legacy issues of dealing with a single parameter that can have multiple names
+                    # Need to make some dummy object here to reference
+                    # the model fsig value legacy issues of dealing with
+                    # a single parameter that can have multiple names
                     model.fsig.f = fsig['f']
                     model.alternate_name_map[fsig['name']] = model.fsig
                 else:
@@ -384,6 +388,13 @@ class KatParser():
                 component = model.elements[args.pop("component")]
                 component.tem(**args)
 
+        # Detector masks
+        for block, d in blocks.items():
+            for mask in d["masks"]:
+                args = dict(mask)
+                detector = model.elements[args.pop("detector")]
+                detector.mask(**args)
+
         # Puts
         for block, d in blocks.items():
             for put in d["puts"]:
@@ -402,14 +413,14 @@ class KatParser():
                     raise ValueError("Cannot have more than one xaxis command.")
 
                 xaxis["steps"] = int(xaxis["steps"])
-                
-                if xaxis['component'] in model.alternate_name_map: 
+
+                if xaxis['component'] in model.alternate_name_map:
                     comp = model.alternate_name_map[xaxis['component']]
                 else:
                     comp = getattr(model, f"{xaxis['component']}")
-                
+
                 xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
-                
+
                 del xaxis['component']
                 model.xaxis = xaxis
 
@@ -428,7 +439,7 @@ class _KatLEX(Lexer):
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
-              "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
+              "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
               "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
               "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
@@ -456,6 +467,7 @@ class _KatLEX(Lexer):
     FUNCTION = r"func"
     FSIG = r"fsig"
     SOURCE_FREQUENCY = r"freq"
+    MASK = r"mask"
     PUT = r"put\*?"
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
@@ -553,6 +565,10 @@ class _KatLEX(Lexer):
         return t
 
     def LOCK(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def MASK(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -722,6 +738,7 @@ class _KatYACC(Parser):
                 "puts": [],
                 "maxtem": None,
                 "tems": [],
+                "masks": [],
                 "noplots": [],
                 "xaxis": [],
                 "yaxis": [],
@@ -994,7 +1011,7 @@ class _KatYACC(Parser):
         if len(p) == 3:
             params = ["name", "f"]
             values = [p[i] for i in range(1, len(p))]
-            
+
             block = self.block
             self.blocks[block]["fsigs"].append(dict(zip(params, values)))
         else:
@@ -1056,6 +1073,14 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["tems"].append(dict(zip(params, values)))
+
+    @_("MASK STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["detector", "n", "m", "factor"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["masks"].append(dict(zip(params, values)))
 
     @_("NOPLOT STRING")
     def instruction(self, p):
