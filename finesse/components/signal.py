@@ -12,27 +12,30 @@ class SignalGenerator(Connector):
     """
     An object which produces a signal with a given amplitude and phase.
     """
-    def __init__(self, name, amplitude=1, phase=0):
+    def __init__(self, name, node, amplitude=1, phase=0):
         """
-        Constructs a new `SignalGenerator` instance with the specified
-        properties.
+        Constructs a new `SignalGenerator` element which is used to inject signals into
+        a model. The
 
         Parameters
         ----------
         name : str
             Name of the SignalGenerator instance.
-
+        
+        node : .class:`finesse.components.node.Node`
+            A node to inject a signal into
+        
         amplitude : float, optional
-            Amplitude of the signal (in V), defaults to 1V.
+            Amplitude of the signal, units depends on the type of the `node` or `type` parameter
 
         phase : float, optional
             Phase-offset of the signal from the default, defaults to zero.
+        
         """
         Connector.__init__(self, name)
-
-        self._add_port('p1', NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
-        self.p1._add_node("o", NodeDirection.OUTPUT)
+        
+        self._add_port('port', node.type)
+        self.port._add_node('o', None, node)
 
         self.__amplitude = amplitude
         self.__phase = phase
@@ -66,6 +69,6 @@ class SignalGenerator(Connector):
     def _fill_rhs(self, sim, carrier):
         if not sim.is_audio:
             return
-
-        phase = np.exp(1j * np.deg2rad(self.phase))
-        sim.M().set_rhs(sim.field(self.p1.o), self.amplitude * phase)
+        
+        A = self.amplitude *np.exp(1j * self.phase * np.pi/180)
+        sim.M().set_rhs(sim.field(self.port.o), A)
