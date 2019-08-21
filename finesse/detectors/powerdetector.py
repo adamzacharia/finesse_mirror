@@ -49,24 +49,24 @@ class PowerDetector(Detector):
         self.freqs = freqs
         self.phases = phases
 
-    def get_output(self, carrier, signal):
+    def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
-        # TODO: implement correct hom index once they're in
-        hom = 0     # self._model.homs["{}{}".format(self.n, self.m)]
         power = 0
 
         if self.__mode == "dc":
-            # What did the original looping over fields do?
-            for f1 in carrier.frequencies:
-                for f2 in carrier.frequencies:
-                    if f1.f != f2.f:
-                        continue
+            for hom in DC.model.mode_index_map.values():
+                mode_power = 0
+                for f1 in DC.frequencies:
+                    for f2 in DC.frequencies:
+                        if f1.f != f2.f:
+                            continue
 
-                    outer = carrier.out[carrier.field(self._node, f1.index, hom)]
-                    inner = carrier.out[carrier.field(self._node, f2.index, hom)]
-                    power += outer * np.conj(inner)
+                        outer = DC.out[DC.field(self._node, f1.index, hom)]
+                        inner = DC.out[DC.field(self._node, f2.index, hom)]
+                        mode_power += outer * np.conj(inner)
 
                 # TODO: Beam masks
+                power += mode_power
             power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
             num_demod = len(self.freqs)
@@ -75,7 +75,7 @@ class PowerDetector(Detector):
             for mix_index in range(num_mixes):
                 # TODO: Is self.freqs correct here?
                 f_ref = sum(fmix[mix_index] * self.freqs)
-                z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, sim)
+                z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
             z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes)
             power = self._get_demodulation_signal(num_demod, z_tmp)
 
@@ -97,14 +97,15 @@ class PowerDetector(Detector):
     def _get_mixed_amplitude(self, mix_index, f_ref, sim):
         # TODO: Loop over fields?
         # TODO: Masking factor
-        return self._get_amplitude_sum(mix_index, f_ref, 1, sim)
+        z = 0
+        for hom in sim.model.mode_index_map.values():
+            z += self._get_amplitude_sum(mix_index, f_ref, 1, sim, hom)
+        return z
 
-    def _get_amplitude_sum(self, mix_index, f_ref, pd_factor, sim):
-        # TODO: Handle homs
-        hom = 0
+    def _get_amplitude_sum(self, mix_index, f_ref, pd_factor, sim, hom):
         amplitude_sum = 0
-        for f1 in sim.frequencies.values():
-            for f2 in sim.frequencies.values():
+        for f1 in sim.frequencies:
+            for f2 in sim.frequencies:
                 # TODO: check closeness?
                 if np.abs(f1.f - f2.f - f_ref) == 0:
                     # TODO: One signal, one carrier
