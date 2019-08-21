@@ -255,8 +255,10 @@ class Space(Connector):
         f0 = constants.C_LIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
-        c_p1_i = carrier.out[carrier.field(self.p1.i)]
-        c_p2_i = carrier.out[carrier.field(self.p2.i)]
+        #c_p1_i = carrier.out[carrier.field(self.p1.i)]
+        #c_p2_i = carrier.out[carrier.field(self.p2.i)]
+        c_p1_i = carrier.get_DC_out(self.p1.i)
+        c_p2_i = carrier.get_DC_out(self.p2.i)
 
         for freq in sim.frequencies:
             ks = kc * (1 + freq.f / f0)

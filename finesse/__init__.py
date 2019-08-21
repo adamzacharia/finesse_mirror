@@ -19,7 +19,8 @@ from datetime import datetime
 from finesse.constants import values as constants
 from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
 from finesse.gaussian import BeamParam
-from finesse.model import Model, SpatialType
+from finesse.model import Model
+from finesse.enums import SpatialType
 from finesse.simulation import Simulation, Output
 from finesse.plotting import init as init_plotting
 from finesse.parse import parse

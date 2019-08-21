@@ -190,7 +190,11 @@ class Laser(Connector, FrequencyGenerator):
             # TODO: (sjr) I think this is adding power beyond Laser.P value,
             #       need to fix this with normalisations
             pc = self.__power_coeffs.get((n, m), 0 + 0j)
-            sim.M().set_rhs(sim.field(self.p1.o, fsrc.index, i), Ein*pc)
+            #sim.M().set_rhs(sim.field(self.p1.o, fsrc.index, i), Ein*pc)
+            sim.set_source(
+                field_idx = (self.p1.o, fsrc.index, i),
+                vector = Ein*pc,
+            )
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:

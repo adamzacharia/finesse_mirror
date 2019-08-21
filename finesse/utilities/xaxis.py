@@ -16,7 +16,7 @@ def step(carrier, signal):
         signal.run(carrier)
 
 
-def run_axes(*args, model=None):
+def run_axes(*args, model=None, tSimulation = None):
     """
     This function will run the model by scanning multiple parameters over individual axes.
     This is similar in functionality to the xaxis, x2axis, x3axis commands in Finesse v2
@@ -51,7 +51,7 @@ def run_axes(*args, model=None):
         raise Exception("Arguments must be pairs of parameter followed by an array of values to scan over")
 
     params = args[::2]
-    axes   = tuple(np.atleast_1d(_) for _  in args[1::2])
+    axes   = tuple(np.atleast_1d(_) for _ in args[1::2])
 
     LOGGER.info("Scanning parameters %s", list(params))
 
@@ -81,7 +81,7 @@ def run_axes(*args, model=None):
             signal = None
     else:
         allocated = False
-        sims = ifo.build()
+        sims = ifo.build(tSimulation = tSimulation)
 
         if len(sims) == 1:
             carrier, signal = sims[0], None
@@ -129,7 +129,7 @@ def run_axes(*args, model=None):
 def noxaxis(model):
     return run_axes(model=model)
 
-def xaxis(param, start, stop, steps, mode='lin'):
+def xaxis(param, start, stop, steps, mode='lin', **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -152,11 +152,11 @@ def xaxis(param, start, stop, steps, mode='lin'):
     output : :class:`.Output`
     """
     if mode == 'lin':
-        return run_axes(param, np.linspace(start, stop, steps))
+        return run_axes(param, np.linspace(start, stop, steps), **kwargs)
     else:
-        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps))
+        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps), **kwargs)
 
-def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin'):
+def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -191,7 +191,7 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='
         steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2)
         
     return run_axes(param1, steps1,
-                    param2, steps2)
+                    param2, steps2, **kwargs)
 
 
 
