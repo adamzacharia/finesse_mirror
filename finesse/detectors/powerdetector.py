@@ -129,7 +129,8 @@ class PowerDetector(Detector):
                     # TODO: is this correct? It seems wrong to re-apply this
                     # masking factor multiple times, but this is what finesse 2
                     # does
-                    amplitude_sum *= self.__power_coeffs[hom]
+                    if hom in self.__power_coeffs:
+                        amplitude_sum *= self.__power_coeffs[hom]
         return amplitude_sum
 
     def _set_demodulation_phase(self, num_demod, z, fmix, num_mixes):
