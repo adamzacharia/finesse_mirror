@@ -505,8 +505,8 @@ class Simulation(object):
             else:
                 raise Exception("Not handled")
 
-            self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
-            #print(n, self.__node_info[n])
+            self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            #print(n, self._node_info[n])
 
             # Add in the diagonal elements of the matrix
             for freq in range(Nsm):
@@ -615,7 +615,7 @@ class Simulation(object):
 
         self._M.construct()
         #self.print_matrix()
-        #print(self.__M.sub_columns)
+        #print(self._M.sub_columns)
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on

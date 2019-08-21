@@ -24,6 +24,7 @@ from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise, xaxis
 from finesse.frequency import Fsig
+from finesse.enums import SpatialType
 from .simulation import Simulation
 
 from collections import Iterable, OrderedDict, defaultdict

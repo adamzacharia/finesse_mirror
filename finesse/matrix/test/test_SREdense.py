@@ -4,7 +4,7 @@
 from __future__ import division, print_function, unicode_literals, absolute_import
 from os import path
 
-from finesse.matrix import SREdense_inverse
+from finesse.matrix import SREdense_numeric_inverse
 from finesse.matrix import SRE_graphs
 
 import numpy as np
@@ -60,7 +60,7 @@ def test_SREdense_inversion(ic, tpath):
         else:
             last_idx = next_idx
 
-    SRE_graphs.SREkmatrix_graph(
+    SRE_graphs.SRE_graph(
         path.join(tpath, 'testRAND.pdf'),
         sparseG.make_SREdense(),
     )
@@ -72,7 +72,7 @@ def test_SREdense_inversion(ic, tpath):
     metamat = np.zeros_like(dense)
     seq, req, edges = sparseG.make_SREdense()
     print(edges)
-    iseq, ireq, iedges = SREdense_inverse(
+    iseq, ireq, iedges = SREdense_numeric_inverse(
         seq, req, edges,
         inputs     = sparseG.node_names,
         outputs    = sparseG.node_names,

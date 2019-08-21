@@ -14,7 +14,6 @@ from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
-from finesse.model import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
 from copy import deepcopy
