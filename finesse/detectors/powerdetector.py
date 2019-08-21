@@ -48,25 +48,35 @@ class PowerDetector(Detector):
         # TODO: Make these private / have getter & setter?
         self.freqs = freqs
         self.phases = phases
+        self.__power_coeffs = {}
+
+    def mask(self, n, m, factor):
+        if not self._model.is_modal:
+            raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
+        if n + m > self._model.maxtem:
+            raise ValueError("n + m larger than maximum order for TEM.")
+        self.__power_coeffs[(n, m)] = factor
 
     def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
         power = 0
 
         if self.__mode == "dc":
-            for hom in DC.model.mode_index_map.values():
+            for hom, hom_idx in DC.model.mode_index_map.items():
                 mode_power = 0
                 for f1 in DC.frequencies:
                     for f2 in DC.frequencies:
                         if f1.f != f2.f:
                             continue
 
-                        outer = DC.out[DC.field(self._node, f1.index, hom)]
-                        inner = DC.out[DC.field(self._node, f2.index, hom)]
+                        outer = DC.out[DC.field(self._node, f1.index, hom_idx)]
+                        inner = DC.out[DC.field(self._node, f2.index, hom_idx)]
                         mode_power += outer * np.conj(inner)
 
-                # TODO: Beam masks
-                power += mode_power
+                if hom in self.__power_coeffs:
+                    power += mode_power * self.__power_coeffs[hom]
+                else:
+                    power += mode_power
             power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
             num_demod = len(self.freqs)
@@ -95,14 +105,16 @@ class PowerDetector(Detector):
         return total_num_mixes, fmix
 
     def _get_mixed_amplitude(self, mix_index, f_ref, sim):
-        # TODO: Loop over fields?
-        # TODO: Masking factor
-        z = 0
-        for hom in sim.model.mode_index_map.values():
-            z += self._get_amplitude_sum(mix_index, f_ref, 1, sim, hom)
-        return z
+        amplitude = 0
+        for hom, hom_idx in sim.model.mode_index_map.items():
+            z = self._get_amplitude_sum(mix_index, f_ref, 1, sim, hom, hom_idx)
+            if hom in self.__power_coeffs:
+                amplitude += z * self.__power_coeffs[hom]
+            else:
+                amplitude += z
+        return amplitude
 
-    def _get_amplitude_sum(self, mix_index, f_ref, pd_factor, sim, hom):
+    def _get_amplitude_sum(self, mix_index, f_ref, pd_factor, sim, hom, hom_idx):
         amplitude_sum = 0
         for f1 in sim.frequencies:
             for f2 in sim.frequencies:
@@ -110,12 +122,14 @@ class PowerDetector(Detector):
                 if np.abs(f1.f - f2.f - f_ref) == 0:
                     # TODO: One signal, one carrier
                     factor = 1
-                    if pd_factor != 0:
-                        outer = sim.out[sim.field(self._node, f1.index, hom)]
-                        inner = sim.out[sim.field(self._node, f2.index, hom)]
-                        amplitude_sum += (outer * np.conj(inner)
-                                          * factor * pd_factor)
-                    # TODO: Beam masks
+                    outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
+                    inner = sim.out[sim.field(self._node, f2.index, hom_idx)]
+                    amplitude_sum += (outer * np.conj(inner)
+                                      * factor * pd_factor)
+                    # TODO: is this correct? It seems wrong to re-apply this
+                    # masking factor multiple times, but this is what finesse 2
+                    # does
+                    amplitude_sum *= self.__power_coeffs[hom]
         return amplitude_sum
 
     def _set_demodulation_phase(self, num_demod, z, fmix, num_mixes):
