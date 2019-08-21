@@ -344,7 +344,11 @@ class Mirror(Surface):
                 if (freq.order < 0):
                     # Conjugate lower sideband
                     sig = sig.conj()
-                sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
+                #sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
+                sim.set_source(
+                    field_idx = (self.p1.o, freq.index, i),
+                    vector = sig,
+                )
 
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
@@ -355,7 +359,11 @@ class Mirror(Surface):
                 if (freq.order < 0):
                     # Conjugate lower sideband
                     sig = sig.conj()
-                sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
+                #sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
+                sim.set_source(
+                    field_idx = (self.p2.o, freq.index, i),
+                    vector = sig,
+                )
 
 
     def _fill_qnoise_rhs(self, sim):

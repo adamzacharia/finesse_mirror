@@ -125,7 +125,8 @@ class QuantumNoiseDetector(Detector):
             else:
                 val = 0
                 for j in range(max(len(sim.homs), 1)):
-                    val += abs(carrier.out[carrier.field(self._node, el["c_idx"][0], j)])**2
+                    #val += abs(carrier.out[carrier.field(self._node, el["c_idx"][0], j)])**2
+                    val += abs(carrier.get_DC_out(self._node, el["c_idx"][0], j))**2
                 rtn += val * (1 + el["f"] / sim.model.f0)
 
         for f in self.freqs:

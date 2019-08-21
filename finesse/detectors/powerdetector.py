@@ -71,6 +71,8 @@ class PowerDetector(Detector):
 
                         outer = DC.out[DC.field(self._node, f1.index, hom_idx)]
                         inner = DC.out[DC.field(self._node, f2.index, hom_idx)]
+                        outer = carrier.get_DC_out(self._node, f1.index, hom_idx)
+                        inner = carrier.get_DC_out(self._node, f2.index, hom_idx)
                         mode_power += outer * np.conj(inner)
 
                 if hom in self.__power_coeffs:
@@ -122,8 +124,10 @@ class PowerDetector(Detector):
                 if np.abs(f1.f - f2.f - f_ref) == 0:
                     # TODO: One signal, one carrier
                     factor = 1
-                    outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
-                    inner = sim.out[sim.field(self._node, f2.index, hom_idx)]
+                    #outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
+                    #inner = sim.out[sim.field(self._node, f2.index, hom_idx)]
+                    outer = sim.get_DC_out(self._node, f1.index, hom_idx)
+                    inner = sim.get_DC_out(self._node, f2.index, hom_idx)
                     amplitude_sum += (outer * np.conj(inner)
                                       * factor * pd_factor)
                     # TODO: is this correct? It seems wrong to re-apply this
