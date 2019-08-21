@@ -90,6 +90,11 @@ class Modulator(Connector, FrequencyGenerator):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
+        self._knm_logging_info = {
+            "matrices" : set(["K12", "K21"]),
+            "couplings" : None
+        }
+
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1+self.order))
         orders.pop(self.order) # remove 0
@@ -296,5 +301,9 @@ class Modulator(Connector, FrequencyGenerator):
             nr1, nr2, KnmModulatorNodeDirection.MD21
         )
 
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))

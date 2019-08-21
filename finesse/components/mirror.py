@@ -139,6 +139,11 @@ class Mirror(Surface):
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
 
+        self._knm_logging_info = {
+            "matrices" : set(["K11", "K22", "K12", "K21"]),
+            "couplings" : None
+        }
+
 
     def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
@@ -288,7 +293,7 @@ class Mirror(Surface):
                 # Need to modulate the reflected carrier field
                 _i = carrier.field(self.p1.i, freq.audio_carrier_index, 0)
                 c_p1_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
-                
+
                 _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
                 c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
@@ -303,7 +308,7 @@ class Mirror(Surface):
                 # modulation when looked at from the other side of the mirror
                 np.dot(sim[(self, 'p2.i->p2.o', freq, freq)][:], fac * c_p2_i,
                             out=sim[(self, 'mech.z->p2.o', None, freq)][:])
-                            
+
                 # -------------------------------------------------
 
                 # -------------------------------------------------
@@ -522,8 +527,14 @@ class Mirror(Surface):
             KnmMirrorNodeDirection.MR21
         )
 
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K11, sim.homs, "K11 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K22 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K11" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K11, sim.homs, "K11 = \n", couplings_to_log))
+        if "K22" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K22 = \n", couplings_to_log))
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
 

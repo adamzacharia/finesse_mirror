@@ -7,7 +7,7 @@ m ITM 0.99 0.01 0 nITM1 nITM2
 
 attr ITM Rc -10
 
-maxtem 2
+maxtem 1
 gauss* gL0 L0 n0 -0.6 2.0
 
 attr ITM xbeta 1u
@@ -15,7 +15,7 @@ attr ITM xbeta 1u
 
 ad ad00 0 0 0 nITM1
 ad ad10 1 0 0 nITM1
-ad ad20 2 0 0 nITM1
+#ad ad20 2 0 0 nITM1
 #ad ad30 3 0 0 nITM1
 #ad ad40 4 0 0 nITM1
 noxaxis
@@ -29,7 +29,7 @@ def finesse2():
     model.parse(CODE)
     model.parse("""
     #yaxis log abs
-    trace 32
+    trace 40
     """)
     out = model.run()
     #out.plot(filename="homdebug_sm_f2.png", show=False)
@@ -43,6 +43,10 @@ def finesse3():
     finesse.LOGGER.setLevel("INFO")
 
     ifo = finesse.parse(CODE)
+    ifo.ITM.select_loggable_knm_matrices("K11",
+        couplings=[(0,0,1,0), (1,0,0,0)]
+    )
+    ifo.elements['s1'].select_loggable_knm_matrices([])
 
     out = ifo.run()
 

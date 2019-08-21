@@ -446,10 +446,15 @@ cpdef void rev_all_gouy(
             else:
                 out[i][j] = gouy_rev_knm
 
-def log_knm_matrix(complex_t[:, ::1] knm, int[:, ::1] homs, unicode pre_string):
+def log_knm_matrix(
+    complex_t[:, ::1] knm,
+    int[:, ::1] homs,
+    unicode pre_string,
+    int[:, ::1] couplings=None
+):
     cdef:
-        Py_ssize_t i, j
-        int n1, m1, n2, m2
+        Py_ssize_t i, j, k
+        int n1, m1, n2, m2, nc1, mc1, nc2, mc2
         Py_ssize_t N = homs.shape[0]
 
     log_string = pre_string
@@ -461,6 +466,16 @@ def log_knm_matrix(complex_t[:, ::1] knm, int[:, ::1] homs, unicode pre_string):
             n2 = homs[j][0]
             m2 = homs[j][1]
 
-            log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+            if couplings is None:
+                log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+            else:
+                for k in range(couplings.shape[0]):
+                    nc1 = couplings[k][0]
+                    mc1 = couplings[k][1]
+                    nc2 = couplings[k][2]
+                    mc2 = couplings[k][3]
+                    if n1 == nc1 and m1 == mc1 and n2 == nc2 and m2 == mc2:
+                        log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+                        break
 
     return log_string

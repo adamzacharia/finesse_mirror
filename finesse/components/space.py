@@ -101,6 +101,11 @@ class Space(Connector):
         if portA is not None and portB is not None:
             self.connect(portA, portB)
 
+        self._knm_logging_info = {
+            "matrices" : set(["K12", "K21"]),
+            "couplings" : None
+        }
+
     def connect(self, portA, portB):
         """
         Sets the ports of this `Space`.
@@ -345,5 +350,9 @@ class Space(Connector):
             nr, KnmSpaceNodeDirection.SP21
         )
 
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n"))
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))

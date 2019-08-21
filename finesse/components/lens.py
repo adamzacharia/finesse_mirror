@@ -69,6 +69,11 @@ class Lens(Connector):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
+        self._knm_logging_info = {
+            "matrices" : set(["K12", "K21"]),
+            "couplings" : None
+        }
+
     def _check_f(self, value):
         if np.isclose(value, 0.0):
             raise ValueError("Focal length of lens must be non-zero.")
@@ -215,5 +220,9 @@ class Lens(Connector):
             nr1, nr2, KnmLensNodeDirection.LS21
         )
 
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n"))
-        LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K21 = \n"))
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
