@@ -5,8 +5,8 @@ l L0 1 0 n0
 s s1 0 n0 nITM1
 m ITM 0.99 0.01 0 nITM1 nITM2
 
-maxtem 2
-gauss gL0 L0 n0 1e-3 0
+maxtem 1
+gauss gL0 L0 n0 1e-3 -2
 
 attr ITM xbeta 1u
 

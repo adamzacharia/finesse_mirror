@@ -139,10 +139,13 @@ cdef class Math:
     @staticmethod
     cdef double factorial(int n) nogil:
         cdef:
-            int i, ret
-        ret = 1
-        for i in range(n):
-            ret *= n
+            int i
+            double ret
+
+        ret = 1.0
+        for i in range(1, n+1):
+            ret *= i
+
         return ret
 
     @staticmethod
