@@ -446,6 +446,21 @@ class Connector(ModelElement):
         self._recompute_abcd = False
 
     def select_loggable_knm_matrices(self, loggable, couplings=None):
+        """Select the knm matrices to log and, optionally, which mode
+        couplings to log in these matrices.
+
+        Parameters
+        ----------
+        loggable : sequence
+            An iterable of strings corresponding to coupling coefficient
+            matrices - e.g. `["K11", "K22"]` for a :class:`.Mirror` would
+            then log the K11, K22 matrices for that mirror.
+
+        couplings : array like, optional
+            A list or array of mode couplings to log. This must be formatted
+            as `[(n1, m1, n2, m2), ...]`. Defaults to `None` such that
+            all mode couplings are logged.
+        """
         if not hasattr(self, "_knm_logging_info"):
             raise Exception(f"Component: {self.name} has no computable knm matrices.")
 

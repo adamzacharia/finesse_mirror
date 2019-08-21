@@ -24,7 +24,7 @@ from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise, xaxis
 from finesse.frequency import Fsig
-  
+
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
@@ -94,22 +94,22 @@ class Model(object):
         self.__update_homs_map()
 
         self.alternate_name_map = {}
-        
+
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
-                             
+
         # set to plane-wave model here just for initialisation reasons, this
         # will be reset in either maxtem setter or self.select_modes method anyway
         # if either of these arguments were specified
         self.__spatial_type = SpatialType.PLANE
         self.__maxtem = None
-        
+
         if maxtem is not None:
             self.maxtem = maxtem
         if selected_modes is not None:
             self.select_modes(selected_modes)
-            
+
         ## beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
@@ -128,7 +128,7 @@ class Model(object):
         self.xaxis  = None
         self.x2axis = None
         self.yaxis  = None
-        
+
         # constants
         # TODO (sjr) determine where to store and set these properly
         self.__lambda0 = 1064e-9
