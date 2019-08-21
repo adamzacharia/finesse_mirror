@@ -23,7 +23,8 @@ from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise, xaxis
-        
+from finesse.frequency import Fsig
+  
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
@@ -92,6 +93,8 @@ class Model(object):
         self.__homs_map = OrderedDict()
         self.__update_homs_map()
 
+        self.alternate_name_map = {}
+        
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
@@ -141,18 +144,8 @@ class Model(object):
 
         self.__elements = OrderedDict() # list of all model elements
 
-        def validate_fsig(value):
-            if value is None or isinstance(value, Symbol):
-                return value
-            elif value <= 0:
-                raise Exception("fsig value must be > 0 Hz")
-            else:
-                return value
-
-        # signal attributes
-        self.__fsig = Variable('fsig', None, validate_fsig)
-        self.__fsig._add_to_model_namespace = False
-        self.add(self.__fsig)
+        # signal element
+        self.add(Fsig('fsig', None))
 
         self._freeze()
 
@@ -534,18 +527,6 @@ class Model(object):
             `True` if the model has been built, `False` otherwise.
         """
         return nx.is_frozen(self.network)
-
-    @property
-    def fsig(self):
-        """Signal frequency of the model.
-
-        :getter: Returns the model's signal frequency (read-only).
-        """
-        return self.__fsig.value
-
-    @fsig.setter
-    def fsig(self, value):
-        self.__fsig.value = value
 
     @property
     def beam_trace_args(self):
@@ -1234,7 +1215,7 @@ class Model(object):
         self.__signal = None
         self._freeze()
 
-        if self.fsig.value is not None:
+        if self.fsig.f is not None:
             self.__signal  = Simulation(self, "signal", frequencies=frequencies, is_audio=True)
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)

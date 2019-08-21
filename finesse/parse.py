@@ -343,26 +343,34 @@ class KatParser():
         # Create fsigs
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
-                if model.fsig.value is None:
-                    model.fsig = parse_parameter(fsig["f"])
-                elif model.fsig.value != parse_parameter(fsig["f"]):
+                if model.fsig.f.value is None:
+                    model.fsig.f = parse_parameter(fsig["f"])
+                elif model.fsig.f.value != parse_parameter(fsig["f"]):
                     raise ValueError("Cannot have more than one signal frequency.")
-                signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
-                model.add(signal)
-                comp = getattr(model, fsig["component"])
-                mod_type = fsig["mod_type"]
-                if mod_type == "amp":
-                    node = comp.amp_sig
-                elif mod_type == "phase":
-                    node = comp.phase_sig
-                elif mod_type == "freq":
-                    node = comp.freq_sig
-                elif mod_type is None:
-                    # TODO: determine this based on component type?
-                    node = comp.phase_sig
+
+                # fsig command is specifying an input not just a frequency
+                if len(fsig.keys()) == 2:
+                    # Need to make some dummy object here to reference the model fsig value
+                    # legacy issues of dealing with a single parameter that can have multiple names
+                    model.fsig.f = fsig['f']
+                    model.alternate_name_map[fsig['name']] = model.fsig
                 else:
-                    raise ValueError(f"Unkown signal type '{mod_type}'.")
-                model.connect(signal.p1, node)
+                    signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
+                    model.add(signal)
+                    comp = getattr(model, fsig["component"])
+                    mod_type = fsig["mod_type"]
+                    if mod_type == "amp":
+                        node = comp.amp_sig
+                    elif mod_type == "phase":
+                        node = comp.phase_sig
+                    elif mod_type == "freq":
+                        node = comp.freq_sig
+                    elif mod_type is None:
+                        # TODO: determine this based on component type?
+                        node = comp.phase_sig
+                    else:
+                        raise ValueError(f"Unkown signal type '{mod_type}'.")
+                    model.connect(signal.p1, node)
 
         # Max TEM
         for block, d in blocks.items():
@@ -384,8 +392,14 @@ class KatParser():
             for xaxis in d["xaxis"]:
                 if model.xaxis is not None:
                     raise ValueError("Cannot have more than one xaxis command.")
+
                 xaxis["steps"] = int(xaxis["steps"])
-                comp = getattr(model, f"{xaxis['component']}")
+                
+                if xaxis['component'] in model.alternate_name_map: 
+                    comp = model.alternate_name_map[xaxis['component']]
+                else:
+                    comp = getattr(model, f"{xaxis['component']}")
+                
                 xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
                 
                 del xaxis['component']
@@ -960,16 +974,24 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["functions"][name] = function_string[1:].strip()
 
-    @_("FSIG STRING STRING optstr freq_num NUMBER optnum")
+    @_("FSIG STRING STRING optstr freq_num NUMBER optnum",
+       "FSIG STRING NUMBER")
     def instruction(self, p):
-        if p.optnum is None:
-            # Set default amplitude to 1
-            p.optnum = 1
-        params = ["name", "component", "mod_type", "f", "phase", "amp"]
-        values = [p[i] for i in range(1, len(p))]
+        if len(p) == 3:
+            params = ["name", "f"]
+            values = [p[i] for i in range(1, len(p))]
+            
+            block = self.block
+            self.blocks[block]["fsigs"].append(dict(zip(params, values)))
+        else:
+            if p.optnum is None:
+                # Set default amplitude to 1
+                p.optnum = 1
+            params = ["name", "component", "mod_type", "f", "phase", "amp"]
+            values = [p[i] for i in range(1, len(p))]
 
-        block = self.block
-        self.blocks[block]["fsigs"].append(dict(zip(params, values)))
+            block = self.block
+            self.blocks[block]["fsigs"].append(dict(zip(params, values)))
 
     @_("LOCK STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):

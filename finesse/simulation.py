@@ -461,8 +461,8 @@ class Simulation(object):
                 self.__frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
         else:
             for i,f in enumerate(self.__input_frequencies):
-                fp = f + self.model.fsig.ref
-                fm = f - self.model.fsig.ref
+                fp = f + self.model.fsig.f.ref
+                fm = f - self.model.fsig.f.ref
                 self.__frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
                                                                  self, fp, index=2*i, audio_order=1,
                                                                  audio=True, audio_carrier_index=i) )

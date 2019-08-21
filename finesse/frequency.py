@@ -2,7 +2,7 @@ import numbers
 import weakref
 import numpy as np
 
-from finesse.element import ModelElement, model_parameter, Rebuild
+from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
 
 def generate_frequency_list(model):
     """
@@ -90,33 +90,20 @@ def generate_frequency_list(model):
     final = np.hstack((changing, not_changing))
     srt_idx = np.argsort(abs(fn_eval(final)))
     return final[srt_idx]
-    
-#
-# @model_parameter('f', 0, Rebuild.PlaneWave & Rebuild.Frequencies)
-# class SourceFrequency(ModelElement):
-#     """
-#     An object representation of a frequency source in a model, with a given name and value.
-#     The frequency value of the source can be tuned or altered during a simulation run.
-#     """
-#     def __init__(self, name, f):
-#         """Constructs a new :class:`SourceFrequency` object with the
-#         specified values.
-#
-#         Parameters
-#         ----------
-#         name : str
-#             Name of the frequency.
-#
-#         f : float
-#             Value of the frequency in Hz.
-#         """
-#         super().__init__(name)
-#
-#         self.f = f
-#
-#     def __repr__(self): return f"<{self.__class__.__name__} {self.name} (f={self.f}) at { hex(id(self)) }>"
-#     def __str__(self):  return f"SourceFrequency {self.name} @ {self.f}Hz"
-
+ 
+@model_parameter('f', None, Rebuild.PlaneWave, '_validate_fsig')
+class Fsig(ModelElement):
+    def __init__(self, name, value):
+        super().__init__(name)
+        self.f = value
+        
+    def _validate_fsig(self, value):
+        if value is None or isinstance(value, Symbol):
+            return value
+        elif value <= 0:
+            raise Exception("fsig value must be > 0 Hz")
+        else:
+            return value
 
 class Frequency(object):
     """An object representation of a frequency "bin" with a specific index.
