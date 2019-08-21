@@ -16,7 +16,7 @@ def step(carrier, signal):
         signal.run(carrier)
 
 
-def run_axes(model, *args, tSimulation = None):
+def run_axes(*args, model=None, tSimulation = None):
     """
     This function will run the model by scanning multiple parameters over individual axes.
     This is similar in functionality to the xaxis, x2axis, x3axis commands in Finesse v2
@@ -28,8 +28,6 @@ def run_axes(model, *args, tSimulation = None):
 
     Parameters
     ----------
-    model : :class:`.Model`
-        Model to run
     *args
         pair of parameter and array to scan it over
 
@@ -41,12 +39,15 @@ def run_axes(model, *args, tSimulation = None):
     >>> pd = Photodiode('pd')
     >>> ifo.connect(l1, pd)
     >>> ifo.add( PowerDetector('P', pd.n1.i) )
-    >>> out = ifo.run_axes(ifo, l1.P, np.linspace(0,1,3), l1.phase, np.linspace(90,180,5))
+    >>> out = ifo.run_axes(ifo.l1.P, np.linspace(0,1,3), l1.phase, np.linspace(90,180,5))
     >>> print(out.P, out.x1, out.x2)
     """
     from finesse.simulation import Output
-
-    if len(args) % 2 != 0:
+    
+    if len(args) == 0 and model is not None:
+        models = [model]
+        
+    elif len(args) % 2 != 0:
         raise Exception("Arguments must be pairs of parameter followed by an array of values to scan over")
 
     params = args[::2]
@@ -60,10 +61,7 @@ def run_axes(model, *args, tSimulation = None):
         if models.count(models[0]) != len(models):
             raise Exception("Parameters provided are associated with different models")
 
-        if models[0] is not model:
-            raise Exception("Parameters provided are associated with the provided model")
-
-        if model.is_built:
+        if models[0].is_built:
             for p in params:
                 if not p.is_tunable:
                     raise ParameterLocked(f"{repr(p)} must set as tunable before buulding the simulation")
@@ -71,7 +69,7 @@ def run_axes(model, *args, tSimulation = None):
             for p in params:
                 p.is_tunable = True
 
-    ifo = model
+    ifo = models[0]
     out_shape = tuple(np.size(_) for _ in axes)
 
     if ifo.is_built:
@@ -129,9 +127,9 @@ def run_axes(model, *args, tSimulation = None):
     return out
 
 def noxaxis(model):
-    return run_axes(model)
+    return run_axes(model=model)
 
-def xaxis(param, start, stop, steps, **kwargs):
+def xaxis(param, start, stop, steps, mode='lin', **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -146,15 +144,19 @@ def xaxis(param, start, stop, steps, **kwargs):
         Start and end values of the scan
     steps : int
         Number of steps between start and end
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes
 
     Returns
     -------
     output : :class:`.Output`
     """
-    return run_axes(param._model, param, np.linspace(start, stop, steps), **kwargs)
+    if mode == 'lin':
+        return run_axes(param, np.linspace(start, stop, steps), **kwargs)
+    else:
+        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps), **kwargs)
 
-
-def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, **kwargs):
+def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
     """
     Runs a model to scan a parameter between two points for a number of steps.
     The model that is run is retrieved from the parameter reference.
@@ -171,14 +173,25 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, **kwarg
         Start and end values of the scan
     steps1, steps2 : int
         Number of steps between start and end
-
+    mode1, mode2 : str
+        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
+    
     Returns
     -------
     output : :class:`.Output`
     """
-    return run_axes(param1._model,
-                    param1, np.linspace(start1, stop1, steps1),
-                    param2, np.linspace(start2, stop2, steps2), **kwargs)
+    if mode1 == 'lin':
+        steps1 = np.linspace(start1, stop1, steps1)
+    else:
+        steps1 = np.logspace(np.log10(start1), np.log10(stop1), steps1)
+        
+    if mode2 == 'lin':
+        steps2 = np.linspace(start2, stop2, steps2)
+    else:
+        steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2)
+        
+    return run_axes(param1, steps1,
+                    param2, steps2, **kwargs)
 
 
 

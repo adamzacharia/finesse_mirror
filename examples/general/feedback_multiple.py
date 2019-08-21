@@ -27,7 +27,7 @@ from scipy.signal import butter
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.fsig = 10  # [Hz]
+ifo.fsig.f = 10  # [Hz]
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
@@ -36,7 +36,7 @@ pd = Photodiode('pd')
 F1 = FilterZPK('F1', butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 F2 = FilterZPK('F2', ([], [], 1))
 
-# Signal generator we'll use to drive the laser amplitude modulation
+# Signal generator we'll use to drive the laser ampslitude modulation
 sg = SignalGenerator('sg', 1, 0)
 
 ifo.connect(l1, pd)
@@ -45,7 +45,7 @@ ifo.connect(F1.p2, F2.p1)
 ifo.connect(F2.p2, l1.amp_sig)
 
 ifo.connect(sg.p1, l1.amp_sig)
-ifo.fsig.is_tunable = True
+ifo.fsig.f.is_tunable = True
 carrier, signal = ifo.build()
 
 f = np.logspace(0, 3, 1000)
@@ -56,7 +56,7 @@ ax2 = plt.subplot(212)
 
 def run():
     res = []
-    for ifo.fsig in f:
+    for ifo.fsig.f in f:
         signal.run(carrier)
         E = signal.out[signal.field(ifo.pd.p2.o)]  # Get photodiode output
         res.append(E)

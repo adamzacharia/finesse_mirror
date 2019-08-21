@@ -117,19 +117,6 @@ def ext_modules():
                      })
 
 
-#REQUIREMENTS = [
-#    'numpy',
-#    'scipy',
-#    'matplotlib',
-#    'cython>=0.29',
-#    'networkx',
-#    'sympy',
-#    'sly',
-#    'h5py',
-#    'click',
-#    'tabulate'
-#]
-
 EXTRAS = {
     'dev': ['sphinx',
             'sphinx_rtd_theme',

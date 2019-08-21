@@ -124,7 +124,7 @@ cdef class Gaussian:
 
     @staticmethod
     cdef double w0_size(complex_t q, double nr, double lambda0) nogil:
-        return sqrt(lambda0 * cimag(q) / PI * nr)
+        return sqrt(lambda0 * cimag(q) / (PI * nr))
 
     @staticmethod
     cdef double z_q(complex_t q) nogil:
@@ -139,10 +139,13 @@ cdef class Math:
     @staticmethod
     cdef double factorial(int n) nogil:
         cdef:
-            int i, ret
-        ret = 1
-        for i in range(n):
-            ret *= n
+            int i
+            double ret
+
+        ret = 1.0
+        for i in range(1, n+1):
+            ret *= i
+
         return ret
 
     @staticmethod

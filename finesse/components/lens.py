@@ -9,6 +9,7 @@ import logging
 import numpy as np
 
 from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, InteractionType
@@ -67,6 +68,11 @@ class Lens(Connector):
                                      interaction_type=InteractionType.TRANSMISSION)
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
+
+        self._knm_logging_info = {
+            "matrices" : set(["K12", "K21"]),
+            "couplings" : None
+        }
 
     def _check_f(self, value):
         if np.isclose(value, 0.0):
@@ -214,7 +220,9 @@ class Lens(Connector):
             nr1, nr2, KnmLensNodeDirection.LS21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))

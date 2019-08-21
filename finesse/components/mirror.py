@@ -11,6 +11,7 @@ import numpy as np
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -59,8 +60,8 @@ class MirrorKnmMatrices:
 @model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
 @model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM)
-@model_parameter('Rcy', np.inf, Rebuild.HOM)
+@model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
+@model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
 @model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
 class Mirror(Surface):
@@ -137,6 +138,11 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
+
+        self._knm_logging_info = {
+            "matrices" : set(["K11", "K22", "K12", "K21"]),
+            "couplings" : None
+        }
 
 
     def ABCD(self, from_node, to_node, direction='x', symbolic=False):
@@ -235,6 +241,7 @@ class Mirror(Surface):
 
     def _on_build(self, sim):
         nhom = sim.nhoms
+        self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
@@ -255,13 +262,23 @@ class Mirror(Surface):
             self.K22_loss[n] -= np.sum(np.abs(self.K22[n])**2)
 
     def _fill_matrix(self, sim, carrier=None):
+        values, is_changing = self._eval_parameters()
+        
+        _it = 1j*np.sqrt(values['T'])
+        _r  = np.sqrt(values['R'])
+        f0 = constants.C_LIGHT / self._model.lambda0
+        phi = np.deg2rad(values['phi'])
+        
         for freq in sim.frequencies:
-            # TODO ddb: The tuning term here is dependent on frequency, this needs to be fixed
-            # Optical to optical connections
-            np.multiply(self._r * self._tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
-            np.multiply(self._r * self._ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
-            np.multiply(self._it,                self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
+            phi_scaled = phi*(1 + freq.f / f0)
+                
+            _tuning    = np.exp(-2j*phi_scaled)
+            _ctuning   = np.conj(_tuning)
+            
+            np.multiply(_r * _tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
+            np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
+            np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
+            np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
 
             if sim.is_audio:
                 assert(carrier is not None)
@@ -274,24 +291,24 @@ class Mirror(Surface):
                 # - Longitudinal
                 # -------------------------------------------------
                 # Need to modulate the reflected carrier field
-                # TODO: not quite right yet for HOMs as we need to grab
-                # the N_hom x 1 matrix to multiply by the scattering matrix
-                c_p1_i = carrier.out[carrier.field(self.p1.i)]
-                c_p2_i = carrier.out[carrier.field(self.p2.i)]
+                _i = carrier.field(self.p1.i, freq.audio_carrier_index, 0)
+                c_p1_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
-                fac = 1j * k * self._r # scaling factor for longitudinal motion
+                _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
+                c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
+
+                fac = 1j * k * _r # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
-                np.multiply(fac * c_p1_i,
-                            sim[(self, 'p1.i->p1.o', freq, freq)][:],
+                np.dot(sim[(self, 'p1.i->p1.o', freq, freq)][:], fac * c_p1_i,
                             out=sim[(self, 'mech.z->p1.o', None, freq)][:])
 
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.multiply(- fac * c_p2_i,
-                            sim[(self, 'p2.i->p2.o', freq, freq)][:],
+                np.dot(sim[(self, 'p2.i->p2.o', freq, freq)][:], fac * c_p2_i,
                             out=sim[(self, 'mech.z->p2.o', None, freq)][:])
+
                 # -------------------------------------------------
 
                 # -------------------------------------------------
@@ -518,9 +535,14 @@ class Mirror(Surface):
             KnmMirrorNodeDirection.MR21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK11 = {self.knm_matrices.K11.tolist()}")
-        LOGGER.info(f"\tK22 = {self.knm_matrices.K22.tolist()}")
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K11" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K11, sim.homs, "K11 = \n", couplings_to_log))
+        if "K22" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K22 = \n", couplings_to_log))
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
+

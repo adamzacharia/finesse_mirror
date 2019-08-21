@@ -121,7 +121,7 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     if m2 == 1 or m2 == 2:
         s4 = 0
     else:
-        if m2 % 2: # m2 off -> (m2 -1) even
+        if m2 % 2: # m2 odd -> (m2 -1) even
             s4 = int((m2 - 1) / 2)
         else:
             s4 = int((m2 - 2) / 2)
@@ -203,9 +203,9 @@ cdef complex_t k_mm(
         z2z0 = Gaussian.z_q(q2) / Gaussian.z_R(q2)
 
         # inner bracket of X^hat
-        x1 = z2z0 + 0.0j - COMPLEX_I
+        x1 = (z2z0 + 0.0j) - COMPLEX_I
         # inner bracket of X
-        x2 = z2z0 + 0.0j + (COMPLEX_1 + 2.0 * conj(K))*COMPLEX_I
+        x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * conj(K))*COMPLEX_I
 
         # multiply by k1 which is (1 + K*)^(-0.5)
         # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
@@ -222,7 +222,7 @@ cdef complex_t k_mm(
     sg = S_g(X, XS, F, FS, m1, m2)
     su = S_u(X, XS, F, FS, m1, m2)
 
-    return out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), cimag(ex))
+    return out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), -cimag(ex))
 
 cdef complex_t k_nmnm(
     int n1, int m1,
@@ -445,3 +445,37 @@ cpdef void rev_all_gouy(
                 knm_mat[i][j] = gouy_rev_knm
             else:
                 out[i][j] = gouy_rev_knm
+
+def log_knm_matrix(
+    complex_t[:, ::1] knm,
+    int[:, ::1] homs,
+    unicode pre_string,
+    int[:, ::1] couplings=None
+):
+    cdef:
+        Py_ssize_t i, j, k
+        int n1, m1, n2, m2, nc1, mc1, nc2, mc2
+        Py_ssize_t N = homs.shape[0]
+
+    log_string = pre_string
+
+    for i in range(N):
+        n1 = homs[i][0]
+        m1 = homs[i][1]
+        for j in range(N):
+            n2 = homs[j][0]
+            m2 = homs[j][1]
+
+            if couplings is None:
+                log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+            else:
+                for k in range(couplings.shape[0]):
+                    nc1 = couplings[k][0]
+                    mc1 = couplings[k][1]
+                    nc2 = couplings[k][2]
+                    mc2 = couplings[k][3]
+                    if n1 == nc1 and m1 == mc1 and n2 == nc2 and m2 == mc2:
+                        log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+                        break
+
+    return log_string

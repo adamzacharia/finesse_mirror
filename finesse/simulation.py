@@ -267,26 +267,27 @@ class Simulation(object):
         """
         return len(self.model.network.nodes) * len(self._frequencies) * self._HOMs.shape[0]
 
-    def nindex(self, node):
-        """
-        Returns simulation unique index of this node. The index states where in the
-        interferometer matrix this node appears.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-            Node object to get the index of.
-
-        Returns
-        -------
-        index : int
-            Index of the `node`.
-        """
-        return self._node_info[node].index
+    # def nindex(self, node):
+    #     """
+    #     Returns simulation unique index of this node. The index states where in the
+    #     interferometer matrix this node appears.
+    #
+    #     Parameters
+    #     ----------
+    #     node : :class:`.Node`
+    #         Node object to get the index of.
+    #
+    #     Returns
+    #     -------
+    #     index : int
+    #         Index of the `node`.
+    #     """
+    #     return self._node_info[node].index
 
     def findex(self, node, freq):
         """
         Returns simulation unique index for a given frequency at this node.
+        Used to refer to submatrices of HOMs in the interferometer matrix.
 
         Parameters
         ----------
@@ -406,7 +407,7 @@ class Simulation(object):
 
         f_value = float(frequency)
         # otherwise do some value comparisons
-        
+
 
         return None
 
@@ -449,6 +450,8 @@ class Simulation(object):
             # For audio matrix we solve all types
             self._nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
+
+
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
@@ -463,8 +466,8 @@ class Simulation(object):
                 self._frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
         else:
             for i,f in enumerate(self._input_frequencies):
-                fp = f + self.model.fsig.ref
-                fm = f - self.model.fsig.ref
+                fp = f + self.model.fsig.f.ref
+                fm = f - self.model.fsig.f.ref
                 self._frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
                                                                  self, fp, index=2*i, audio_order=1,
                                                                  audio=True, audio_carrier_index=i) )
@@ -484,28 +487,34 @@ class Simulation(object):
 
         s_rhs_idx = 0
         s_f_idx = 0
+        s_diag_idx = 0
 
         for i, n in enumerate(self.nodes.values()):
-            # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nf, Nhom)
-                # Add in the diagonal elements of the matrix
-                for freq in range(Nf):
-                    self.M().add_diagonal_elements(Nhom, self.field(n, freq), u"I")
-
-                s_rhs_idx += Nf * Nhom
-                s_f_idx   += Nf * Nhom
-
-            elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
-                #(index, RHS index, frequency index, num freqs, num HOM)
-                self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, 1, 1)
-                # Should mechanical motions have multiple frequencies?
-                self.M().add_diagonal_elements(1, self.findex(n, 0), u"I")
-                s_rhs_idx += 1
-                s_f_idx   += 1
+                Nsm   = Nf # Each frequency is a submatrix of HOMs
+                Neq = Nhom # Number of equations in each submatrix
+            elif n.type is NodeType.MECHANICAL:
+                # Mechanics only has single-sided audio frequency term
+                # TODO ddb: I suppose you could also have HOM mechanical resonances such as PI here
+                Nsm = 1
+                Neq = 1
+            elif n.type is NodeType.ELECTRICAL:
+                Nsm = 1 # TODO ddb: add electronic frequencies, will need new frequency list in the models
+                Neq = 1 # no higher order modes of electronics as far as I'm aware...
             else:
                 raise Exception("Not handled")
+
+            self.__node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            #print(n, self.__node_info[n])
+
+            # Add in the diagonal elements of the matrix
+            for freq in range(Nsm):
+                fidx = self.findex(n, freq) # Get index for this submatrix
+                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+
+                s_rhs_idx += Neq # Track how many equations we are going through
+                s_f_idx   += 1 # keep track of how many frequencies*nodes
 
         _done = {}
 
@@ -543,7 +552,7 @@ class Simulation(object):
             # For each connection this element wants...
             for name in owner._registered_connections:
                 nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name])) # convert weak ref (input, output)
-                # If we are a carrier matrix only compute optics, no AC
+                # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
                         continue
@@ -552,7 +561,6 @@ class Simulation(object):
                 # submatrixes to the overall model
                 for i, ifreq in enumerate(self.frequencies):
                     for j, ofreq in enumerate(self.frequencies):
-                        #for k in range(Nhom):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
@@ -573,7 +581,7 @@ class Simulation(object):
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
                             if node.type is NodeType.OPTICAL:
-                                iodx.append(self.field(node, freq.index))
+                                iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq)
                             else:
@@ -589,10 +597,10 @@ class Simulation(object):
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            #print(*iodx, self.name, smname, i, j)
-                            # Then we get a view of the underlying matrix which
-                            # we set the values with.
-                            # Store one for each frequency
+                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # Then we get a view of the underlying matrix which we set the values with.
+                            # Store one for each frequency. By requesting this view we are telling
+                            # the matrix that these elements should be non-zero in the model
                             self._submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
@@ -607,6 +615,7 @@ class Simulation(object):
 
         self._M.construct()
         #self.print_matrix()
+        #print(self.__M.sub_columns)
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
@@ -682,7 +691,6 @@ class Simulation(object):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             self.compute_knm()
-
 
         self._frequency_map = {f.f:f for f in self.frequencies}
 

@@ -17,7 +17,7 @@ class AmplitudeDetector(Detector):
     A class representing an amplitude detector which calculates the amplitude
     and phase of light fields at one frequency.
     """
-    def __init__(self, name, node, f, n=0, m=0):
+    def __init__(self, name, node, f, n=None, m=None):
         """
         Constructs a new `AmplitudeDetector` instance with the
         specified properties.
@@ -41,7 +41,6 @@ class AmplitudeDetector(Detector):
         """
         Detector.__init__(self, name, node, dtype=np.complex128)
 
-        self.__fobj = None # actual frequency object that is
         self.f = f
         self.n = n
         self.m = m

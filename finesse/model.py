@@ -22,9 +22,8 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
-from finesse.utilities import check_name, pairwise
-from finesse.enums import SpatialType
-
+from finesse.utilities import check_name, pairwise, xaxis
+from finesse.frequency import Fsig
 from .simulation import Simulation
 
 from collections import Iterable, OrderedDict, defaultdict
@@ -90,18 +89,23 @@ class Model(object):
         self.__homs_map = OrderedDict()
         self.__update_homs_map()
 
+        self.alternate_name_map = {}
+
         if maxtem is not None and selected_modes is not None:
             raise ValueError(f"maxtem and selected_modes arguments cannot be "
                              "specified simulataneously.")
+
         # set to plane-wave model here just for initialisation reasons, this
         # will be reset in either maxtem setter or self.select_modes method anyway
         # if either of these arguments were specified
         self.__spatial_type = SpatialType.PLANE
         self.__maxtem = None
+
         if maxtem is not None:
             self.maxtem = maxtem
         if selected_modes is not None:
             self.select_modes(selected_modes)
+
         ## beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
@@ -116,6 +120,10 @@ class Model(object):
         }
 
         self.__simulations = []  # list of simulations this model is associated with
+
+        self.xaxis  = None
+        self.x2axis = None
+        self.yaxis  = None
 
         # constants
         # TODO (sjr) determine where to store and set these properly
@@ -132,18 +140,8 @@ class Model(object):
 
         self.__elements = OrderedDict() # list of all model elements
 
-        def validate_fsig(value):
-            if value is None or isinstance(value, Symbol):
-                return value
-            elif value <= 0:
-                raise Exception("fsig value must be > 0 Hz")
-            else:
-                return value
-
-        # signal attributes
-        self.__fsig = Variable('fsig', None, validate_fsig)
-        self.__fsig._add_to_model_namespace = False
-        self.add(self.__fsig)
+        # signal element
+        self.add(Fsig('fsig', None))
 
         self._freeze()
 
@@ -327,8 +325,11 @@ class Model(object):
             self.__maxtem = None
 
         else:
-            if not isinstance(value, numbers.Integral) or value < 0:
-                raise ValueError("maxtem must be a positive integer")
+            if (value < 0
+                    or (hasattr(value, "is_integer")
+                        and not value.is_integer()
+                        and not isinstance(value, numbers.Integral))):
+                raise ValueError("maxtem must be a non-negative integer")
 
             if self.spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
@@ -522,18 +523,6 @@ class Model(object):
             `True` if the model has been built, `False` otherwise.
         """
         return nx.is_frozen(self.network)
-
-    @property
-    def fsig(self):
-        """Signal frequency of the model.
-
-        :getter: Returns the model's signal frequency (read-only).
-        """
-        return self.__fsig.value
-
-    @fsig.setter
-    def fsig(self, value):
-        self.__fsig.value = value
 
     @property
     def beam_trace_args(self):
@@ -1223,7 +1212,7 @@ class Model(object):
         self.__signal = None
         self._freeze()
 
-        if self.fsig.value is not None:
+        if self.fsig.f.value is not None:
             self.__signal  = tSimulation(self, "signal", frequencies=frequencies, is_audio=True)
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
@@ -1677,6 +1666,14 @@ class Model(object):
             self._trace_changed = True
 
         return trace
+
+    def run(self):
+        if self.xaxis is not None:
+            LOGGER.info('Running an xaxis simulation')
+            return xaxis.xaxis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'], self.xaxis['steps'], mode=self.xaxis['scale'])
+        else:
+            LOGGER.info('Running an noxaxis simulation')
+            return xaxis.noxaxis(self)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

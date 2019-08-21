@@ -11,6 +11,7 @@ from finesse.components.general import InteractionType, Connector, FrequencyGene
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities import refractive_indices
 
@@ -89,6 +90,11 @@ class Modulator(Connector, FrequencyGenerator):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
 
+        self._knm_logging_info = {
+            "matrices" : set(["K12", "K21"]),
+            "couplings" : None
+        }
+
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1+self.order))
         orders.pop(self.order) # remove 0
@@ -104,11 +110,6 @@ class Modulator(Connector, FrequencyGenerator):
             return True
         else:
             return False
-
-    # def _on_add(self, model):
-    #     for order in range(1, self.order + 1):
-    #         self._register_frequency(Frequency.modulation(self.f, order))
-    #         self._register_frequency(Frequency.modulation(self.f, -order))
 
     @property
     def f(self):
@@ -160,20 +161,23 @@ class Modulator(Connector, FrequencyGenerator):
         self.__coupling_orders[sim] = {}
 
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self._allocate_knm_matrices(sim)
+        self._compute_knm_matrices(sim)
+        self.K12 = self.knm_matrices.K12
+        self.K21 = self.knm_matrices.K21
 
         for f1 in sim.frequencies:
             self.__coupling_orders[sim][f1, f1] = 0
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
-                order = df / self.f.eval()
-                if type(order) is not float:
-                    order = order.eval()
+                order = df / float(self.f)
 
                 if not order.is_integer(): continue
 
-                order = round(order)
+                order = int(round(order))
+
                 if abs(order) <= self.order:
-                    self.__coupling_orders[sim][f1, f2] = order
+                    self.__coupling_orders[sim][f1, f2] =  order
                     self.__coupling_orders[sim][f2, f1] = -order
 
     def _on_unbuild(self, sim):
@@ -191,11 +195,11 @@ class Modulator(Connector, FrequencyGenerator):
 
             if not order.is_integer(): continue
 
-            order = round(order)
+            order = int(round(order))
 
             if abs(order) <= self.order:
-                cporder[freq, f2] = order
-                cporder[f2, freq] = -orders
+                cporder[freq, f2] =  order
+                cporder[f2, freq] = -order
 
     def _fill_matrix(self, sim, carrier=None):
         from scipy.special import jn
@@ -239,7 +243,8 @@ class Modulator(Connector, FrequencyGenerator):
             0.0, 0.0,
             nr,
             sim.homs,
-            sim.model.lambda0
+            sim.model.lambda0,
+            reverse_gouy=False
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -296,7 +301,9 @@ class Modulator(Connector, FrequencyGenerator):
             nr1, nr2, KnmModulatorNodeDirection.MD21
         )
 
-        # TODO (sjr) more informative logging for Knm, showing which elements correspond
-        #            to which mode couplings
-        LOGGER.info(f"\tK12 = {self.knm_matrices.K12.tolist()}")
-        LOGGER.info(f"\tK21 = {self.knm_matrices.K21.tolist()}")
+        matrices_to_log = self._knm_logging_info["matrices"]
+        couplings_to_log = self._knm_logging_info["couplings"]
+        if "K12" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+        if "K21" in matrices_to_log:
+            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))

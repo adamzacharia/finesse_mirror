@@ -18,11 +18,12 @@ from finesse.frequency import Frequency
 
 LOGGER = logging.getLogger(__name__)
 
+
 def parse(commands):
     """
     Parses a mutliline string of Finesse commands and returns
     a constructed `.class`:finesse.model.Model to use.
-    
+
     Returns
     -------
     model : `.class`:finesse.model.Model
@@ -31,6 +32,7 @@ def parse(commands):
     k = KatParser()
     k.parse(commands)
     return k.build()
+
 
 class KatParser():
     """Kat file lexer, parser and builder."""
@@ -48,6 +50,7 @@ class KatParser():
         """
         self.blocks = None
         self.parser.reset()
+        self.lexer.reset()
 
     def parse(self, text=None, path=None):
         """
@@ -95,7 +98,13 @@ class KatParser():
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
 
-        self.parser.parse(self.lexer.tokenize(text))
+        self.parser.text = text
+        tokens = self.lexer.tokenize(text)
+        self.parser.parse(tokens)
+        errors = sorted(self.lexer.errors + self.parser.errors,
+                        key=lambda tup: tup[1])
+        if len(errors) > 0:
+            raise KatParserError(errors, text)
         self.blocks = self.parser.blocks
 
         LOGGER.info("Parsed %s", source)
@@ -119,6 +128,7 @@ class KatParser():
             if type(param) is not str or '$' not in param:
                 return param
             local = dict(map(lambda f: (f.name, f), model.frequencies))
+            local.update(model.alternate_name_map)
             local = {**local, **model.elements}
             if param.endswith("$"):
                 p = re.sub("([a-zA-Z_][a-zA-Z0-9_:.]*)", r"\1.ref", param)
@@ -141,6 +151,7 @@ class KatParser():
         detector_constructors = {
                 "amplitude_detectors": detectors.AmplitudeDetector,
                 "quantum_noise_detectors": detectors.QuantumNoiseDetector,
+                "photo_detectors": detectors.PowerDetector
                 }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -197,7 +208,8 @@ class KatParser():
                                          f"'{nodes[n][0]}'.")
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
-                            # get the output node object corresponding to this node and tag it
+                            # get the output node object corresponding to
+                            # this node and tag it
                             _ni = getattr(
                                 getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
                             )
@@ -221,12 +233,22 @@ class KatParser():
                         space[k] = v
                 try:
                     comp1 = nodes[space["node1"]]
-                    comp2 = nodes[space["node2"]]
+                    node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
                 except KeyError:
-                    LOGGER.warn(f"Ignoring unconnected space {space['name']}")
-                    continue
-                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                    name = space["name"] + "_" + space["node1"]
+                    comp1 = components.Nothing(name)
+                    model.add(comp1)
+                    node1 = comp1.p1
+                    nodes[space["node1"]] = (args[0], ns.index(n) + 1)
+                try:
+                    comp2 = nodes[space["node2"]]
+                    node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                except KeyError:
+                    name = space["name"] + "_" + space["node2"]
+                    comp2 = components.Nothing(name)
+                    model.add(comp2)
+                    node2 = comp2.p1
+                    nodes[space["node2"]] = (args[0], ns.index(n) + 1)
                 args = []
                 for k in space:
                     if k not in node_names:
@@ -266,8 +288,8 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            node = f"{nodes[v][0]}.p{nodes[v][1]}.{direction}"
-                            n = model
+                            node = f"p{nodes[v][1]}.{direction}"
+                            n = model.elements[nodes[v][0]]
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
@@ -311,11 +333,11 @@ class KatParser():
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
                 node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
-                if "qy" in gauss:
-                    node.q = (gauss["qx"], gauss["qy"])
-                elif "qx" in gauss:
-                    print(gauss["qx"])
-                    node.q = gauss["qx"]
+                if "qy_re" in gauss:
+                    node.q = (gauss["qx_re"] + 1j * gauss["qx_im"],
+                              gauss["qy_re"] + 1j * gauss["qy_im"])
+                elif "qx_re" in gauss:
+                    node.q = gauss["qx_re"] + 1j * gauss["qx_im"]
                 elif "w0y" in gauss:
                     node.q = (gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
                               gaussian.BeamParam(w0=gauss["w0y"], z=gauss["zy"]))
@@ -325,30 +347,53 @@ class KatParser():
         # Create fsigs
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
-                if model.fsig.value is None:
-                    model.fsig = parse_parameter(fsig["f"])
-                elif model.fsig.value != parse_parameter(fsig["f"]):
+                if model.fsig.f.value is None:
+                    model.fsig.f = parse_parameter(fsig["f"])
+                elif model.fsig.f.value != parse_parameter(fsig["f"]):
                     raise ValueError("Cannot have more than one signal frequency.")
-                signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
-                model.add(signal)
-                comp = getattr(model, fsig["component"])
-                mod_type = fsig["mod_type"]
-                if mod_type == "amp":
-                    node = comp.amp_sig
-                elif mod_type == "phase":
-                    node = comp.phase_sig
-                elif mod_type == "freq":
-                    node = comp.freq_sig
-                elif mod_type is None:
-                    # TODO: determine this based on component type?
-                    node = comp.phase_sig
+
+                # fsig command is specifying an input not just a frequency
+                if len(fsig.keys()) == 2:
+                    # Need to make some dummy object here to reference
+                    # the model fsig value legacy issues of dealing with
+                    # a single parameter that can have multiple names
+                    model.fsig.f = fsig['f']
+                    model.alternate_name_map[fsig['name']] = model.fsig
                 else:
-                    raise ValueError(f"Unkown signal type '{mod_type}'.")
-                model.connect(signal.p1, node)
+                    signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
+                    model.add(signal)
+                    comp = getattr(model, fsig["component"])
+                    mod_type = fsig["mod_type"]
+                    if mod_type == "amp":
+                        node = comp.amp_sig
+                    elif mod_type == "phase":
+                        node = comp.phase_sig
+                    elif mod_type == "freq":
+                        node = comp.freq_sig
+                    elif mod_type is None:
+                        # TODO: determine this based on component type?
+                        node = comp.phase_sig
+                    else:
+                        raise ValueError(f"Unkown signal type '{mod_type}'.")
+                    model.connect(signal.p1, node)
 
         # Max TEM
         for block, d in blocks.items():
             model.maxtem = parse_parameter(d["maxtem"])
+
+        # Input TEMs
+        for block, d in blocks.items():
+            for tem in d["tems"]:
+                args = dict(tem)
+                component = model.elements[args.pop("component")]
+                component.tem(**args)
+
+        # Detector masks
+        for block, d in blocks.items():
+            for mask in d["masks"]:
+                args = dict(mask)
+                detector = model.elements[args.pop("detector")]
+                detector.mask(**args)
 
         # Puts
         for block, d in blocks.items():
@@ -361,23 +406,30 @@ class KatParser():
                 else:
                     component = model.elements[put["component"]]
                     setattr(component, put["parameter"], value)
+        # Xaxis
+        for block, d in blocks.items():
+            for xaxis in d["xaxis"]:
+                if model.xaxis is not None:
+                    raise ValueError("Cannot have more than one xaxis command.")
 
-        # TODO ddb, need to think how to parse xaxis commands and such now, as it's a function
-        # applied to an object, rather than an object itself.
-        # # Xaxis
-        # for block, d in blocks.items():
-        #     for xaxis in d["xaxis"]:
-        #         if model.xaxis is not None:
-        #             raise ValueError("Cannot have more than one xaxis command.")
-        #         xaxis["steps"] = int(xaxis["steps"])
-        #         model.xaxis = xaxis
-        #
-        # # Yaxis
-        # for block, d in blocks.items():
-        #     for yaxis in d["yaxis"]:
-        #         if model.yaxis is not None:
-        #             raise ValueError("Cannot have more than one yaxis command.")
-        #         model.yaxis = yaxis
+                xaxis["steps"] = int(xaxis["steps"])
+
+                if xaxis['component'] in model.alternate_name_map:
+                    comp = model.alternate_name_map[xaxis['component']]
+                else:
+                    comp = getattr(model, f"{xaxis['component']}")
+
+                xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
+
+                del xaxis['component']
+                model.xaxis = xaxis
+
+        # Yaxis
+        for block, d in blocks.items():
+            for yaxis in d["yaxis"]:
+                if model.yaxis is not None:
+                    raise ValueError("Cannot have more than one yaxis command.")
+                model.yaxis = yaxis
         return model
 
 
@@ -387,10 +439,10 @@ class _KatLEX(Lexer):
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
-              "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "PHOTO_DETECTOR",
+              "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
+              "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
+              "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -398,6 +450,7 @@ class _KatLEX(Lexer):
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
+    NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     PHOTO_DETECTOR = r"pd[0-9]*"
     MAXTEM = r"maxtem"
@@ -414,10 +467,12 @@ class _KatLEX(Lexer):
     FUNCTION = r"func"
     FSIG = r"fsig"
     SOURCE_FREQUENCY = r"freq"
+    MASK = r"mask"
     PUT = r"put\*?"
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
     MODULATOR = r"mod"
+    TEM = r"tem"
     AMPLITUDE_DETECTOR = r"ad"
     BEAM_SPLITTER = r"bs[1-2]?"
     MIRROR = r"m[1-2]?"
@@ -425,17 +480,25 @@ class _KatLEX(Lexer):
     SPACE = r"s"
 
     # Ignored patterns.
-    ignore = r"[ \t]"
-    ignore_ftblock = r"%%%"
-    ignore_comment = r"\#.*"
+    ignore = "[ \t]"
+    ignore_ftblock = "%%%"
+    ignore_comment = "#.*"
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.errors = []
 
     @_(r"\n+")
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        raise KatParserError(f"Command unrecognized: '{t.value.strip()}'",
-                             line=self.lineno, pos=self.index)
+        command = t.value.split("\n")[0].split(" ")[0]
+        self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
+        self.index += len(command)
+        return t
 
     def eof(self, t):
         print("EOF")
@@ -505,6 +568,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def MASK(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def MAXTEM(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -518,6 +585,10 @@ class _KatLEX(Lexer):
         return t
 
     def NOPLOT(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def NOXAXIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -538,6 +609,10 @@ class _KatLEX(Lexer):
         return t
 
     def SPACE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def TEM(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -578,12 +653,6 @@ class _KatComponentLEX(Lexer):
         t.type = "NUMBER"
         return t
 
-    @_(r"\d+")
-    def INTEGER(self, t):
-        t.type = "NUMBER"
-        t.value = int(t.value)
-        return t
-
     # Number token including scientific notation, float,
     # or +/- inf (all states). Alternatively, any string starting with $
     @_(r"[+-]?inf",
@@ -605,6 +674,8 @@ class _KatComponentLEX(Lexer):
             t.value = complex(t.value)
         else:
             t.value = float(t.value)
+            if t.value.is_integer():
+                t.value = int(t.value)
         return t
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
@@ -615,9 +686,10 @@ class _KatComponentLEX(Lexer):
         return t
 
     def error(self, t):
-        print(t)
-        raise KatParserError(f"Illegal character {t.value[0]}",
-                             line=self.lineno, pos=self.index)
+        line = t.value.split("\n")[0].split(" ")[0]
+        self.errors.append((f"Illegal character '{t.value[0]}'", self.lineno, self.index))
+        self.index += len(line)
+        return t
 
 
 class _KatYACC(Parser):
@@ -633,9 +705,11 @@ class _KatYACC(Parser):
         Delete all parsed code, resetting the parser to a newly constructed
         state.
         """
+        self.noxaxis = False
         self.block = None
         self.blocks = OrderedDict()
         self.blocks[self.block] = self._default_components()
+        self.errors = []
 
     def _default_components(self):
         return {
@@ -663,6 +737,8 @@ class _KatYACC(Parser):
                 "locks": [],
                 "puts": [],
                 "maxtem": None,
+                "tems": [],
+                "masks": [],
                 "noplots": [],
                 "xaxis": [],
                 "yaxis": [],
@@ -708,8 +784,8 @@ class _KatYACC(Parser):
     def instruction(self, p):
         if (self.block != p.STRING):
             message = (f"Invalid command 'FTend {p.STRING}': currently in "
-                       f"FTblock '{p.lexer.ftblock}'")
-            raise KatParserError(message, line=p.lineno)
+                       f"FTblock '{self.block}'")
+            self.errors.append((message, p.lineno, p.index))
         self.block = None
 
     @_("SOURCE_FREQUENCY STRING NUMBER")
@@ -929,16 +1005,24 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["functions"][name] = function_string[1:].strip()
 
-    @_("FSIG STRING STRING optstr freq_num NUMBER optnum")
+    @_("FSIG STRING STRING optstr freq_num NUMBER optnum",
+       "FSIG STRING NUMBER")
     def instruction(self, p):
-        if p.optnum is None:
-            # Set default amplitude to 1
-            p.optnum = 1
-        params = ["name", "component", "mod_type", "f", "phase", "amp"]
-        values = [p[i] for i in range(1, len(p))]
+        if len(p) == 3:
+            params = ["name", "f"]
+            values = [p[i] for i in range(1, len(p))]
 
-        block = self.block
-        self.blocks[block]["fsigs"].append(dict(zip(params, values)))
+            block = self.block
+            self.blocks[block]["fsigs"].append(dict(zip(params, values)))
+        else:
+            if p.optnum is None:
+                # Set default amplitude to 1
+                p.optnum = 1
+            params = ["name", "component", "mod_type", "f", "phase", "amp"]
+            values = [p[i] for i in range(1, len(p))]
+
+            block = self.block
+            self.blocks[block]["fsigs"].append(dict(zip(params, values)))
 
     @_("LOCK STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
@@ -952,14 +1036,13 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["locks"].append(dict(zip(params, values)))
 
-    @_("GAUSS STRING STRING STRING NUMBER",
-       "GAUSS STRING STRING STRING NUMBER NUMBER",
+    @_("GAUSS STRING STRING STRING NUMBER NUMBER",
        "GAUSS STRING STRING STRING NUMBER NUMBER NUMBER NUMBER")
     def instruction(self, p):
         values = [p[i] for i in range(1, len(p))]
 
         if p[0].endswith("*"):
-            params = ["name", "component", "node", "qx", "qy"]
+            params = ["name", "component", "node", "qx_re", "qx_im", "qy_re", "qy_im"]
         else:
             params = ["name", "component", "node", "w0x", "zx", "w0y", "zy"]
 
@@ -983,6 +1066,22 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["maxtem"] = p[1]
 
+    @_("TEM STRING NUMBER NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["component", "n", "m", "factor", "phase"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["tems"].append(dict(zip(params, values)))
+
+    @_("MASK STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["detector", "n", "m", "factor"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["masks"].append(dict(zip(params, values)))
+
     @_("NOPLOT STRING")
     def instruction(self, p):
         params = ["output"]
@@ -990,6 +1089,10 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["noplots"].append(dict(zip(params, values)))
+
+    @_("NOXAXIS")
+    def instruction(self, p):
+        self.noxaxis = True
 
     @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
@@ -1015,9 +1118,11 @@ class _KatYACC(Parser):
     def error(self, p):
         if p is None:
             msg = "expected a token"
+        elif p.type == "ERROR":
+            return
         else:
             msg = f"got unexpected token {p.value} of type {p.type}"
-        raise KatParserError(msg, line=p.lineno, pos=p.index)
+        self.errors.append((msg, p.lineno, p.index))
 
     @_('')
     def empty(self, p):
@@ -1042,18 +1147,65 @@ class _KatYACC(Parser):
 
 class KatParserError(ValueError):
     """Kat file parser error"""
-    def __init__(self, message, line=None, pos=None, **kwargs):
-        if line is not None:
-            line = int(line)
-            if pos is not None:
-                pos = int(pos)
-                # add line number and position
-                message = f"{message} (line {line}, position {pos})"
-            else:
-                # add line number
-                message = f"{message} (line {line})"
+    def __init__(self, errors, text, **kwargs):
+        message = "\n"
+        for error in errors:
+            lineno = error[1]
+            line = text.split("\n")[lineno - 1]
+            pos = self.find_column(text, error[2])
+            expected = ""
+            for pattern, exp in self.expected.items():
+                if exp is not None and re.match(pattern, line) is not None:
+                    expected = f", expected '{exp}'"
+                    break
+            message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
+            message += line + "\n"
+            message += " " * (pos - 1) + "^\n"
 
-        # prepend message
-        message = f"syntax error: {message}"
+        super().__init__(message.rstrip("\n"), **kwargs)
 
-        super().__init__(message, **kwargs)
+    @staticmethod
+    def find_column(text, index):
+        last_cr = text.rfind('\n', 0, index)
+        if last_cr < 0:
+            last_cr = 0
+        column = (index - last_cr)
+        return column
+
+    expected = {
+        "ad":       "ad name [n m] f node[*]",
+        "attr":     "attr component parameter value",
+        "bs2":      "bs2 name R L phi alpha node1 node2 node3 node4",
+        "bs1":      "bs1 name T L phi alpha node1 node2 node3 node4",
+        "bs":       "bs name R T phi alpha node1 node2 node3 node4",
+        "cav":      "cav name component1 node component2 node",
+        "const":    "const name value",
+        "dbs":      "dbs name node1 node2 node3 node4",
+        "freq":     None,
+        "FTblock":  "FTblock name",
+        "FTend":    "FTend name",
+        "func":     "func name = function-string",
+        "fsig":     ("fsig name component [type] f phase [amp]", "fsig name f"),
+        "gauss*":   "gauss* name component node q [qy]",
+        "gauss":    "gauss name component node w0 z [wy0 zy]",
+        "isol":     "isol name S [Loss] node1 node2 [node3]",
+        "lock":     "lock name function/set gain accuracy [offset]",
+        "lens":     "lens name f node1 node2",
+        "l":        "l name I f [phase] node",
+        "maxtem":   "maxtem order",
+        "m2":       "m2 name R L phi node1 node2",
+        "m1":       "m1 name T L phi node1 node2",
+        "m":        "m name R T phi node1 node2",
+        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
+        "noplot":   "noplot output",
+        "noxaxis":  None,
+        "pd":       "pdtype detector type-name",
+        "put":      "put component parameter function/set/axis",
+        "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
+        "qshot":    "",
+        "s":        "s name L [n] node1 node2",
+        "tem":      "tem input n m factor phase",
+        "variable": "variable name value",
+        "xaxis":    "xaxis component parameter lin/log min max steps",
+        "yaxis":    "yaxis [lin/log] abs:deg/db:deg/re:im/abs/db/deg",
+    }
