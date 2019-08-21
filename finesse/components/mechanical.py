@@ -117,20 +117,15 @@ class PZT(Connector):
 
         super().__init__(name)
 
-        self._add_port('p1', NodeType.ELECTRICAL)
+        self._add_port('pzt', NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
-        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port('mech', NodeType.MECHANICAL)
-        self.mech._add_node("o")
+        self.mech._add_node("z")
 
         self._register_node_coupling(self.p1.i, self.mech.o)
-
-    def _on_build(self, sim):
-        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
-        self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
     def _fill_matrix(self, sim, carrier=None):
         if sim.is_audio:
             for freq in sim.frequencies:
-                sim[(self, 'pzt.i->mech.o', freq, None)][:] = self.__I
+                sim[(self, 'pzt.i->mech.z', freq, None)][:] = self.__I
