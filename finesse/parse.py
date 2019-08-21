@@ -377,6 +377,13 @@ class KatParser():
         for block, d in blocks.items():
             model.maxtem = parse_parameter(d["maxtem"])
 
+        # Input TEMs
+        for block, d in blocks.items():
+            for tem in d["tems"]:
+                args = dict(tem)
+                component = model.elements[args.pop("component")]
+                component.tem(**args)
+
         # Puts
         for block, d in blocks.items():
             for put in d["puts"]:
@@ -424,7 +431,7 @@ class _KatLEX(Lexer):
               "ISOLATOR", "LASER", "LENS", "LOCK", "MAXTEM", "MIRROR",
               "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "VARIABLE", "XAXIS", "YAXIS"}
+              "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -453,6 +460,7 @@ class _KatLEX(Lexer):
     CAVITY = r"cav"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
     MODULATOR = r"mod"
+    TEM = r"tem"
     AMPLITUDE_DETECTOR = r"ad"
     BEAM_SPLITTER = r"bs[1-2]?"
     MIRROR = r"m[1-2]?"
@@ -460,9 +468,9 @@ class _KatLEX(Lexer):
     SPACE = r"s"
 
     # Ignored patterns.
-    ignore = r"[ \t]"
-    ignore_ftblock = r"%%%"
-    ignore_comment = r"\#.*"
+    ignore = "[ \t]"
+    ignore_ftblock = "%%%"
+    ignore_comment = "#.*"
 
     def __init__(self):
         self.reset()
@@ -588,6 +596,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def TEM(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def VARIABLE(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -709,6 +721,7 @@ class _KatYACC(Parser):
                 "locks": [],
                 "puts": [],
                 "maxtem": None,
+                "tems": [],
                 "noplots": [],
                 "xaxis": [],
                 "yaxis": [],
@@ -754,8 +767,8 @@ class _KatYACC(Parser):
     def instruction(self, p):
         if (self.block != p.STRING):
             message = (f"Invalid command 'FTend {p.STRING}': currently in "
-                       f"FTblock '{p.lexer.ftblock}'")
-            raise KatParserError(message, line=p.lineno)
+                       f"FTblock '{self.block}'")
+            self.errors.append((message, p.lineno, p.index))
         self.block = None
 
     @_("SOURCE_FREQUENCY STRING NUMBER")
@@ -1036,6 +1049,14 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["maxtem"] = p[1]
 
+    @_("TEM STRING NUMBER NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["component", "n", "m", "factor", "phase"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["tems"].append(dict(zip(params, values)))
+
     @_("NOPLOT STRING")
     def instruction(self, p):
         params = ["output"]
@@ -1158,6 +1179,7 @@ class KatParserError(ValueError):
         "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
         "qshot":    "",
         "s":        "s name L [n] node1 node2",
+        "tem":      "tem input n m factor phase",
         "variable": "variable name value",
         "xaxis":    "xaxis component parameter lin/log min max steps",
         "yaxis":    "yaxis [lin/log] abs:deg/db:deg/re:im/abs/db/deg",
