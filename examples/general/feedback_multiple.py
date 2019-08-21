@@ -45,7 +45,7 @@ ifo.connect(F1.p2, F2.p1)
 ifo.connect(F2.p2, l1.amp_sig)
 
 ifo.connect(sg.p1, l1.amp_sig)
-ifo.fsig.is_tunable = True
+ifo.fsig.f.is_tunable = True
 carrier, signal = ifo.build()
 
 f = np.logspace(0, 3, 1000)
@@ -56,7 +56,7 @@ ax2 = plt.subplot(212)
 
 def run():
     res = []
-    for ifo.fsig in f:
+    for ifo.fsig.f in f:
         signal.run(carrier)
         E = signal.out[signal.field(ifo.pd.p2.o)]  # Get photodiode output
         res.append(E)
