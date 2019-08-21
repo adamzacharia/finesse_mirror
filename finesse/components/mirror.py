@@ -265,7 +265,7 @@ class Mirror(Surface):
         phi = np.deg2rad(values['phi'])
         
         for freq in sim.frequencies:
-            sphi_scaled = phi*(1 + freq.f / f0)
+            phi_scaled = phi*(1 + freq.f / f0)
                 
             _tuning    = np.exp(-2j*phi_scaled)
             _ctuning   = np.conj(_tuning)
