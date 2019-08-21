@@ -275,24 +275,24 @@ class Mirror(Surface):
                 # - Longitudinal
                 # -------------------------------------------------
                 # Need to modulate the reflected carrier field
-                # TODO: not quite right yet for HOMs as we need to grab
-                # the N_hom x 1 matrix to multiply by the scattering matrix
-                c_p1_i = carrier.out[carrier.field(self.p1.i)]
-                c_p2_i = carrier.out[carrier.field(self.p2.i)]
+                _i = carrier.field(self.p1.i, freq.audio_carrier_index, 0)
+                c_p1_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
+                
+                _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
+                c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
                 fac = 1j * k * self._r # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
-                np.multiply(fac * c_p1_i,
-                            sim[(self, 'p1.i->p1.o', freq, freq)][:],
+                np.dot(sim[(self, 'p1.i->p1.o', freq, freq)][:], fac * c_p1_i,
                             out=sim[(self, 'mech.z->p1.o', None, freq)][:])
 
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.multiply(- fac * c_p2_i,
-                            sim[(self, 'p2.i->p2.o', freq, freq)][:],
+                np.dot(sim[(self, 'p2.i->p2.o', freq, freq)][:], fac * c_p2_i,
                             out=sim[(self, 'mech.z->p2.o', None, freq)][:])
+                            
                 # -------------------------------------------------
 
                 # -------------------------------------------------
