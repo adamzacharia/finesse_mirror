@@ -27,7 +27,7 @@ from scipy.signal import butter
 finesse.plotting.style.use('default')
 
 ifo = Model()
-ifo.fsig = 10  # [Hz]
+ifo.fsig.f = 10  # [Hz]
 
 l1 = Laser('l1', P=1)
 pd = Photodiode('pd')
