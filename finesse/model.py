@@ -25,7 +25,7 @@ from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise, xaxis
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
-from .simulation import Simulation
+from .simulation import KLUSimulation
 
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
@@ -1160,7 +1160,7 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-    def build(self, frequencies=None, tSimulation = None):
+    def build(self, frequencies=None, carrier_sim_type=KLUSimulation, signal_sim_type=KLUSimulation):
         """
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
@@ -1184,10 +1184,13 @@ class Model(object):
         ----------
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
-
+        
+        carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
+            The type of simulations that should be built using this model.
+        
         Returns
         -------
-        tuple(Carrier, Signal) : :class:`.Simulation`, :class:`.Simulation`
+        tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
             Two Simulation objects can be returned. The signal simulation
             is only returned if the Model is modelling signal or noise
             features.
@@ -1201,20 +1204,18 @@ class Model(object):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        if tSimulation is None:
-            #use some configurable default
-            tSimulation = Simulation
-
         nx.freeze(self.network)
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-        self.__carrier = tSimulation(self, "carrier", frequencies=frequencies)
+        self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
         self.__signal = None
         self._freeze()
 
         if self.fsig.f.value is not None:
-            self.__signal  = tSimulation(self, "signal", frequencies=frequencies, is_audio=True)
+            self.__signal  = signal_sim_type(self, "signal",
+                                                    frequencies=frequencies,
+                                                    is_audio=True)
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
         else:

@@ -16,7 +16,7 @@ def step(carrier, signal):
         signal.run(carrier)
 
 
-def run_axes(*args, model=None, tSimulation = None):
+def run_axes(*args, model=None, **kwargs):
     """
     This function will run the model by scanning multiple parameters over individual axes.
     This is similar in functionality to the xaxis, x2axis, x3axis commands in Finesse v2
@@ -31,6 +31,9 @@ def run_axes(*args, model=None, tSimulation = None):
     *args
         pair of parameter and array to scan it over
 
+    **kwargs
+        Passed to `Model.Build`
+    
     Examples
     --------
 
@@ -81,7 +84,7 @@ def run_axes(*args, model=None, tSimulation = None):
             signal = None
     else:
         allocated = False
-        sims = ifo.build(tSimulation = tSimulation)
+        sims = ifo.build(**kwargs)
 
         if len(sims) == 1:
             carrier, signal = sims[0], None
@@ -146,7 +149,9 @@ def xaxis(param, start, stop, steps, mode='lin', **kwargs):
         Number of steps between start and end
     mode : str
         'lin' or 'log' for linear or logarithmic step sizes
-
+    **kwargs
+        Passed to `Model.Build`
+    
     Returns
     -------
     output : :class:`.Output`
@@ -175,6 +180,8 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='
         Number of steps between start and end
     mode1, mode2 : str
         'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
+    **kwargs
+        Passed to `Model.Build`
     
     Returns
     -------

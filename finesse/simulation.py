@@ -146,9 +146,9 @@ class Output(object):
 
 
 @canFreeze
-class Simulation(object):
+class BaseSimulation(   ):
     """
-    Simulation class for executing configuration models.
+    Base Simulation class for executing a model.
 
     The `Simulation` class uses the :class:`.Model` to build
     and fill the sparse matrix and is used as a reference for
@@ -164,10 +164,8 @@ class Simulation(object):
     """
     def __init__(self, model, name, frequencies=None, is_audio=False):
         self._model       = model
-        self._name        = check_name(name)
-        self._M           = None
-        self._Mq          = None
-        self._to_update    = []
+        self._name        = name
+        self._to_update   = []
         self._audio_freq  = bool(is_audio)
         self._input_frequencies = frequencies
         self._frequency_map = None
@@ -266,23 +264,6 @@ class Simulation(object):
         :getter: Returns the numbers of equations describing the system (read-only).
         """
         return len(self.model.network.nodes) * len(self._frequencies) * self._HOMs.shape[0]
-
-    # def nindex(self, node):
-    #     """
-    #     Returns simulation unique index of this node. The index states where in the
-    #     interferometer matrix this node appears.
-    #
-    #     Parameters
-    #     ----------
-    #     node : :class:`.Node`
-    #         Node object to get the index of.
-    #
-    #     Returns
-    #     -------
-    #     index : int
-    #         Index of the `node`.
-    #     """
-    #     return self._node_info[node].index
 
     def findex(self, node, freq):
         """
@@ -413,24 +394,14 @@ class Simulation(object):
 
         return None
 
-    def __enter__(self):
-        """
-        When entered the Simulation object will create the matrix to be used in
-        the simulation.
-
-        This is where the matrix gets allocated and constructed. It will expect
-        that the model structure does not change after this until it has been
-        exited.
-        """
-        self._M            = KLUMatrix(self.name)
+    def _initialise(self):
         self._HOMs         = self.model.homs.copy()
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = OrderedDict()
         self._qsubmatrices = OrderedDict()
         self._node_info    = OrderedDict()
-
-        NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
+        self.NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
         # TODO: (sjr) where should beam tracing be called? Here seems most sensible
         #       place as _on_build methods may require use of beam params, but
@@ -452,8 +423,18 @@ class Simulation(object):
             # For audio matrix we solve all types
             self._nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
+        self._setup_frequencies()
 
-
+        if self.is_modal:
+            self._Nhom = self._HOMs.shape[0]
+        else:
+            self._Nhom = 1
+        
+        self._initialise_nodes()
+        self._initialise_elements()
+        self._initialise_submatrices()
+        
+    def _setup_frequencies(self):
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
@@ -477,19 +458,17 @@ class Simulation(object):
                                                                  self, fm, index=2*i+1, audio_order=-1,
                                                                  audio=True, audio_carrier_index=i) )
 
-        Nf = len(self._frequencies)
-
-        if self.is_modal:
-            Nhom = self._HOMs.shape[0]
-        else:
-            Nhom = 1
+        self._Nf = len(self._frequencies)
+    
+    def _initialise_nodes(self):
+        Nhom = self._Nhom
+        Nf   = self._Nf
 
         assert(Nhom > 0)
         assert(Nf > 0)
 
         s_rhs_idx = 0
         s_f_idx = 0
-        s_diag_idx = 0
 
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
@@ -507,7 +486,7 @@ class Simulation(object):
             else:
                 raise Exception("Not handled")
 
-            self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            self._node_info[n] = self.NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
             #print(n, self._node_info[n])
 
             # Add in the diagonal elements of the matrix
@@ -517,9 +496,8 @@ class Simulation(object):
 
                 s_rhs_idx += Neq # Track how many equations we are going through
                 s_f_idx   += 1 # keep track of how many frequencies*nodes
-
-        _done = {}
-
+           
+    def _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -542,7 +520,9 @@ class Simulation(object):
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
-
+             
+    def _initialise_submatrices(self):
+        _done = {}
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
         for owner in self._edge_owners:
@@ -614,49 +594,26 @@ class Simulation(object):
                                 continue
 
             _done[owner] = True
+    
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
 
-        self._M.construct()
-        #self.print_matrix()
-        #print(self._M.sub_columns)
-        self._M.factor()
-
-        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
-        # TODO ddb: create sparse noise source matrix
-        # TODO ddb: noise calculations probably more generic than just quantum
-        if self.is_audio:
-            self._Mq = np.zeros(self._M.num_equations)
-
-        return self
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
+        """
+        raise NotImplemented()
 
     def __exit__(self, type_, value, traceback):
-        # let elements know that we have now finished this
-        # simulation and do any cleanup if they need to
-        for el in self.model.elements.values():
-            if hasattr(el, "_on_unbuild"):
-                el._on_unbuild(self)
-
-        self._M           = None
-        self._Mq          = None
-        self._submatrices = None
+        raise NotImplemented()
 
     def active(self):
         return self._M is not None
 
     def print_matrix(self):
         self._M.print_matrix()
-
-    def solve(self):
-        if not nx.is_frozen(self.model.network):
-            raise Exception("Model has not been built")
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self.out = -1*self.M().solve()
-        return
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
@@ -701,8 +658,6 @@ class Simulation(object):
         if zero_rhs:    self.M().clear_rhs()
         if fill_rhs:    self.fill_rhs(carriers)
 
-        self.M().refactor()
-
         self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
@@ -716,3 +671,58 @@ class Simulation(object):
 
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
+
+
+class KLUSimulation(BaseSimulation):
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        # As we put -1 on diagonals we actually solve the negative
+        # of the system, so inverse that here...
+        # -1 here because we compute the negative of the interferometer
+        # matrix. Why? Because the -1 sign only gets applied once along the
+        # diagonal rather than for every non-diagonal element. Which means
+        # equations are written as they are in math.
+        self._M.refactor()
+        self.out = -1*self._M.solve()
+        return
+        
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
+
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
+        """
+        # Set the matrix method we'll be using to run this simulation
+        self._M = KLUMatrix(self.name)
+        
+        self._initialise()
+        
+        self._M.construct()
+        #self.print_matrix()
+        #print(self._M.sub_columns)
+        self._M.factor()
+
+        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
+        # TODO ddb: create sparse noise source matrix
+        # TODO ddb: noise calculations probably more generic than just quantum
+        if self.is_audio:
+            self._Mq = np.zeros(self._M.num_equations)
+
+        return self
+
+    def __exit__(self, type_, value, traceback):
+        
+        # let elements know that we have now finished this
+        # simulation and do any cleanup if they need to
+        for el in self.model.elements.values():
+            if hasattr(el, "_on_unbuild"):
+                el._on_unbuild(self)
+
+        self._M           = None
+        self._Mq          = None
+        self._submatrices = None
