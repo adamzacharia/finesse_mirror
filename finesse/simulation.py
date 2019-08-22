@@ -407,7 +407,9 @@ class Simulation(object):
 
         f_value = float(frequency)
         # otherwise do some value comparisons
-
+        for f in self.frequencies:
+            if float(f.f) == float(frequency):
+                  return f
 
         return None
 
