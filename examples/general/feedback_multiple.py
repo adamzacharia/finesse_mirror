@@ -37,14 +37,13 @@ F1 = FilterZPK('F1', butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 F2 = FilterZPK('F2', ([], [], 1))
 
 # Signal generator we'll use to drive the laser ampslitude modulation
-sg = SignalGenerator('sg', 1, 0)
+ifo.add(SignalGenerator('sg', l1.amp_sig.i))
 
 ifo.connect(l1, pd)
 ifo.connect(pd.p2, F1.p1)
 ifo.connect(F1.p2, F2.p1)
 ifo.connect(F2.p2, l1.amp_sig)
 
-ifo.connect(sg.p1, l1.amp_sig)
 ifo.fsig.f.is_tunable = True
 carrier, signal = ifo.build()
 

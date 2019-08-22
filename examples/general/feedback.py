@@ -32,11 +32,10 @@ pd = Photodiode('pd')
 F = FilterZPK('F', signal.butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
 
 # Signal generator we'll use to drive the laser amplitude modulation
-sg = SignalGenerator('sg', 1, 0)
+ifo.add(SignalGenerator('sg', l1.amp_sig.i))
 
 ifo.connect(l1, pd)
 ifo.connect(pd.p2, F.p1)
-ifo.connect(sg.p1, l1.amp_sig)
 ifo.connect(F.p2, l1.amp_sig)
 
 carrier, signal = ifo.build()
