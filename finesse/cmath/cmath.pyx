@@ -87,23 +87,26 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef int inv_complex(complex_t* res, complex_t z) except -1:
-        cdef double tmp_d
+        cdef double abs_z
+        cdef double inv_abs_sqd_z
 
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
 
-        tmp_d = 1.0 / cabs(z)
+        abs_z = cabs(z)
+        inv_abs_sqd_z = 1.0 / (abs_z * abs_z)
 
-        res[0] = creal(z) * tmp_d - 1j * cimag(z) * tmp_d
+        res[0] = creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
         return 0
 
     @staticmethod
     cdef complex_t inv_complex_unsafe(complex_t z) nogil:
-        cdef double tmp_d
+        cdef double abs_z = cabs(z)
+        cdef double inv_abs_sqd_z
 
-        tmp_d = 1.0 / cabs(z)
+        inv_abs_sqd_z = 1.0 / (abs_z * abs_z)
 
-        return creal(z) * tmp_d - 1.0j * cimag(z) * tmp_d
+        return creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
 
     @staticmethod
     cdef complex_t z_by_phr(complex_t z, double ph) nogil:

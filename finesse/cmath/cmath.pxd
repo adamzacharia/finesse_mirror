@@ -10,7 +10,7 @@ cdef extern from "complex.h":
     double complex conj(double complex z) nogil
     double cimag(double complex z) nogil
     double creal(double complex z) nogil
-    double csqrt(double complex z) nogil
+    double complex csqrt(double complex z) nogil
 
 cdef extern from "math.h":
     double cos(double arg) nogil
