@@ -8,9 +8,11 @@ import weakref
 import numpy as np
 import re
 import networkx as nx
-
+import sys
+import gc
+        
 from collections import OrderedDict, namedtuple
-from finesse.cmatrix import KLUMatrix, SubMatrixView
+from finesse.cmatrix import KLUMatrix
 from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
@@ -146,7 +148,7 @@ class Output(object):
 
 
 @canFreeze
-class BaseSimulation(   ):
+class BaseSimulation(object):
     """
     Base Simulation class for executing a model.
 
@@ -533,7 +535,9 @@ class BaseSimulation(   ):
 
             # For each connection this element wants...
             for name in owner._registered_connections:
-                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name])) # convert weak ref (input, output)
+                # convert weak ref (input, output)
+                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
+                
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
@@ -583,7 +587,7 @@ class BaseSimulation(   ):
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
-                            self._submatrices[tuple(key)] = SubMatrixView(self.M(), *iodx, smname)
+                            self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
@@ -595,6 +599,13 @@ class BaseSimulation(   ):
 
             _done[owner] = True
     
+    def solve(self):
+        """
+        Solves the current state of the simulation. `self.out` should be populated with the solution vector
+        once this has been callled.
+        """
+        raise NotImplemented()
+          
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in
@@ -607,7 +618,30 @@ class BaseSimulation(   ):
         raise NotImplemented()
 
     def __exit__(self, type_, value, traceback):
-        raise NotImplemented()
+        # let elements know that we have now finished this
+        # simulation and do any cleanup if they need to
+        for el in self.model.elements.values():
+            if hasattr(el, "_on_unbuild"):
+                el._on_unbuild(self)
+        
+        _ref = self._M
+        
+        self._M           = None
+        self._Mq          = None
+        self._submatrices = None
+        
+        refs = gc.get_referrers(_ref)
+        Nref = len(refs)
+        
+        if Nref > 0:
+            LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
+                        f" a reference to the matric object {repr(self._M)}."
+                        " Could lead to excessive memory usage if not released.")
+            for _ in refs:
+                LOGGER.warn(f" - {repr(_)}")
+                
+        del _ref
+        
 
     def active(self):
         return self._M is not None
@@ -699,7 +733,9 @@ class KLUSimulation(BaseSimulation):
         """
         # Set the matrix method we'll be using to run this simulation
         self._M = KLUMatrix(self.name)
-        
+        # Initialising the simulation expects there to be a self._M class that handles the
+        # matrix build/memory/etc. This must be set before initialising.
+            
         self._initialise()
         
         self._M.construct()
@@ -714,15 +750,3 @@ class KLUSimulation(BaseSimulation):
             self._Mq = np.zeros(self._M.num_equations)
 
         return self
-
-    def __exit__(self, type_, value, traceback):
-        
-        # let elements know that we have now finished this
-        # simulation and do any cleanup if they need to
-        for el in self.model.elements.values():
-            if hasattr(el, "_on_unbuild"):
-                el._on_unbuild(self)
-
-        self._M           = None
-        self._Mq          = None
-        self._submatrices = None

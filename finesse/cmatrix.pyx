@@ -2,6 +2,7 @@
 Sparse matrix objects with factorisation and solving routines performed
 via KLU.
 """
+import weakref
 
 import numpy as np
 cimport numpy as np
@@ -153,6 +154,12 @@ cdef class CCSMatrix(object):
 
     @property
     def name(self): return self.__name
+
+    def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
+        return SubCCSMatrixView(self, from_node, to_node, name)
+    
+    def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
+        return SubCCSMatrixViewDiagonal(self, from_node, to_node, name)
 
     def __dealloc__(self):
         if self.col_ptr: free(self.col_ptr)
@@ -399,9 +406,9 @@ cdef class CCSMatrix(object):
         self.rhs_view[:] = 0
 
 
-cdef class SubMatrixView:
+cdef class SubCCSMatrixView:
     """
-    This class represents a sub-matrix view of a sparse matrix. This allows
+    This class represents a sub-matrix view of a CCS sparse matrix. This allows
     code to access and set values without worrying about the underlying
     sparse compression being used. Although so far this is just for CCS
     formats.
@@ -409,16 +416,16 @@ cdef class SubMatrixView:
     This object will get a view of a n-by-m sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
-    cdef CCSMatrix M
+    cdef object M
     cdef Py_ssize_t _from, _to
     cdef np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
-        self.M      = Matrix
+        self.M      = weakref.ref(Matrix)
         self._from  = _from
         self._to    = _to
 
-        self.M.add_submatrix(_from, _to, name, self)
+        Matrix.add_submatrix(_from, _to, name, self)
 
     @property
     def from_idx(self): return self._from
@@ -426,7 +433,7 @@ cdef class SubMatrixView:
     def to_idx(self): return self._to
 
     cpdef _updateview_(self):
-        self.A = self.M.get_matrix(self._from, self._to)
+        self.A = self.M().get_matrix(self._from, self._to)
 
     def __getitem__(self, key):
         return self.A[key]
@@ -440,7 +447,7 @@ cdef class SubMatrixView:
             raise NotImplemented()
 
 
-cdef class MatrixViewDiagonal:
+cdef class SubCCSMatrixViewDiagonal:
     """
     This class represents a diagonal only sub-matrix view of a sparse matrix. This allows
     code to access and set values without worrying about the underlying
@@ -450,16 +457,19 @@ cdef class MatrixViewDiagonal:
     This object will get a view of a n-by-n sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
-    cdef CCSMatrix M
+    cdef object M
     cdef Py_ssize_t from_node, to_node
 
     def __init__(self, CCSMatrix Matrix,  Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        self.M         = Matrix
+        self.M         = weakref.ref(Matrix)
         self.from_node = from_node
         self.to_node   = to_node
 
-        self.M.add_diagonal_submatrix(from_node, to_node, name)
+        Matrix.add_diagonal_submatrix(from_node, to_node, name)
 
+    def __getitem__(self, key):
+        raise NotImplemented()
+        
     def __setitem__(self, key, value):
         raise NotImplemented()
 

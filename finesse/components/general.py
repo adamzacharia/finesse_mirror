@@ -13,7 +13,6 @@ import numpy as np
 
 from finesse import ModelElement
 from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
-from finesse.cmatrix import SubMatrixView
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
