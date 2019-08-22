@@ -661,7 +661,7 @@ class Beamsplitter(Surface):
         qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
-        co2 = np.cos(np.arcsin(np.sin(np.radians(self.alpha) * (nr1 / nr2))))
+        co2 = np.cos(np.arcsin(np.sin(np.radians(self.alpha.value) * (nr1 / nr2))))
 
         # K12 calculations
         self._apply_knm_sequence(
