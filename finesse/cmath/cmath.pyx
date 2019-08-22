@@ -52,6 +52,10 @@ ctypedef np.complex128_t complex_t
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
     @staticmethod
+    cdef double abs_sqd(double complex z) nogil:
+        return creal(z) * creal(z) + cimag(z) * cimag(z)
+
+    @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2) nogil:
         cdef:
             double maximum
@@ -87,24 +91,19 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef int inv_complex(complex_t* res, complex_t z) except -1:
-        cdef double abs_z
         cdef double inv_abs_sqd_z
 
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
 
-        abs_z = cabs(z)
-        inv_abs_sqd_z = 1.0 / (abs_z * abs_z)
+        inv_abs_sqd_z = 1.0 / ComplexMath.abs_sqd(z)
 
         res[0] = creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
         return 0
 
     @staticmethod
     cdef complex_t inv_complex_unsafe(complex_t z) nogil:
-        cdef double abs_z = cabs(z)
-        cdef double inv_abs_sqd_z
-
-        inv_abs_sqd_z = 1.0 / (abs_z * abs_z)
+        cdef double inv_abs_sqd_z = 1.0 / ComplexMath.abs_sqd(z)
 
         return creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
 

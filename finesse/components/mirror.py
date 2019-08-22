@@ -10,7 +10,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase, knm_loss
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
@@ -34,6 +34,11 @@ class MirrorKnmMatrices:
     K12: np.ndarray
     K21: np.ndarray
     K22: np.ndarray
+
+    K11_loss: np.ndarray
+    K12_loss: np.ndarray
+    K21_loss: np.ndarray
+    K22_loss: np.ndarray
 
     # coupling coefficients as computed via Bayer-Helms
     K11_bh: np.ndarray
@@ -245,36 +250,32 @@ class Mirror(Surface):
 
         self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
+
+        # set references
         self.K11 = self.knm_matrices.K11
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
         self.K22 = self.knm_matrices.K22
 
-        self.K11_loss = np.ones(nhom, dtype=np.float64)
-        self.K12_loss = np.ones(nhom, dtype=np.float64)
-        self.K21_loss = np.ones(nhom, dtype=np.float64)
-        self.K22_loss = np.ones(nhom, dtype=np.float64)
-
-        for n in range(nhom):
-            self.K11_loss[n] -= np.sum(np.abs(self.K11[n])**2)
-            self.K12_loss[n] -= np.sum(np.abs(self.K12[n])**2)
-            self.K21_loss[n] -= np.sum(np.abs(self.K21[n])**2)
-            self.K22_loss[n] -= np.sum(np.abs(self.K22[n])**2)
+        self.K11_loss = self.knm_matrices.K11_loss
+        self.K12_loss = self.knm_matrices.K12_loss
+        self.K21_loss = self.knm_matrices.K21_loss
+        self.K22_loss = self.knm_matrices.K22_loss
 
     def _fill_matrix(self, sim, carrier=None):
         values, is_changing = self._eval_parameters()
-        
+
         _it = 1j*np.sqrt(values['T'])
         _r  = np.sqrt(values['R'])
         f0 = constants.C_LIGHT / self._model.lambda0
         phi = np.deg2rad(values['phi'])
-        
+
         for freq in sim.frequencies:
             phi_scaled = phi*(1 + freq.f / f0)
-                
+
             _tuning    = np.exp(-2j*phi_scaled)
             _ctuning   = np.conj(_tuning)
-            
+
             np.multiply(_r * _tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
             np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
             np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
@@ -381,9 +382,11 @@ class Mirror(Surface):
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
+        losses = np.ones(sim.nhoms)
 
         self.knm_matrices = MirrorKnmMatrices(
             K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
+            K11_loss=losses.copy(), K12_loss=losses.copy(), K21_loss=losses.copy(), K22_loss=losses.copy(),
             K11_bh=I.copy(), K12_bh=I.copy(), K21_bh=I.copy(), K22_bh=I.copy(),
             K11_map=I.copy(), K12_map=I.copy(), K21_map=I.copy(), K22_map=I.copy(),
             K11_aperture=I.copy(), K12_aperture=I.copy(), K21_aperture=I.copy(), K22_aperture=I.copy(),
@@ -433,24 +436,28 @@ class Mirror(Surface):
         # Get the correct knm matrices
         if direction == KnmMirrorNodeDirection.MR11:
             Knm = self.knm_matrices.K11
+            Knm_loss = self.knm_matrices.K11_loss
             Knm_bh = self.knm_matrices.K11_bh
             Knm_map = self.knm_matrices.K11_map
             Knm_aperture = self.knm_matrices.K11_aperture
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
             Knm = self.knm_matrices.K22
+            Knm_loss = self.knm_matrices.K22_loss
             Knm_bh = self.knm_matrices.K22_bh
             Knm_map = self.knm_matrices.K22_map
             Knm_aperture = self.knm_matrices.K22_aperture
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
             Knm = self.knm_matrices.K12
+            Knm_loss = self.knm_matrices.K12_loss
             Knm_bh = self.knm_matrices.K12_bh
             Knm_map = self.knm_matrices.K12_map
             Knm_aperture = self.knm_matrices.K12_aperture
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
             Knm = self.knm_matrices.K21
+            Knm_loss = self.knm_matrices.K21_loss
             Knm_bh = self.knm_matrices.K21_bh
             Knm_map = self.knm_matrices.K21_map
             Knm_aperture = self.knm_matrices.K21_aperture
@@ -472,6 +479,10 @@ class Mirror(Surface):
         # coefficient by a phase equal to the phase of k0000
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
         rotate_knm_phase(Knm, sim.homs, turn)
+
+        # compute total losses from each (n,m) to all
+        # couplings (for quantum noise calcs)
+        knm_loss(Knm, out=Knm_loss)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):

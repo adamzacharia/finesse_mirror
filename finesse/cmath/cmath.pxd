@@ -33,6 +33,9 @@ ctypedef np.complex128_t complex_t
 
 cdef class ComplexMath:
     @staticmethod
+    cdef double abs_sqd(double complex z) nogil
+
+    @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2) nogil
 
     @staticmethod

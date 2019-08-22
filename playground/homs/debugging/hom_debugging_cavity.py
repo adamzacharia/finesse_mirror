@@ -12,21 +12,21 @@ m ETM 0.99 0.01 0 nETM1 nETM2
 attr ITM Rc -10
 attr ETM Rc 10
 
-maxtem 8
+maxtem 4
 
 cav FP ITM nITM2 ETM nETM1
 
-xaxis ITM xbeta lin 1u 100u 100
+xaxis ETM xbeta lin 1u 100u 100
 
-ad ad00 0 0 0 nETM1
-ad ad10 1 0 0 nETM1
-ad ad20 2 0 0 nETM1
-ad ad30 3 0 0 nETM1
-ad ad40 4 0 0 nETM1
-ad ad50 5 0 0 nETM1
-ad ad60 6 0 0 nETM1
-ad ad70 7 0 0 nETM1
-ad ad80 8 0 0 nETM1
+ad ad00 0 0 0 nITM1
+ad ad10 1 0 0 nITM1
+ad ad20 2 0 0 nITM1
+ad ad30 3 0 0 nITM1
+ad ad40 4 0 0 nITM1
+#ad ad50 5 0 0 nITM1
+#ad ad60 6 0 0 nITM1
+#ad ad70 7 0 0 nITM1
+#ad ad80 8 0 0 nITM1
 """
 
 def finesse2():
@@ -68,7 +68,7 @@ def rel_err(x, y):
 
 
 fig = plt.figure()
-for i in range(9):
+for i in range(5):
     plt.plot(outf3.x1, rel_err(abs(outf2[f"ad{i}0"])[:-1], abs(outf3[f"ad{i}0"])), label=f"HG{i}0 error")
 plt.xlabel("ITM xbeta [rad]")
 plt.ylabel("Relative error")

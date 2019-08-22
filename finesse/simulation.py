@@ -10,7 +10,7 @@ import re
 import networkx as nx
 import sys
 import gc
-        
+
 from collections import OrderedDict, namedtuple
 from finesse.cmatrix import KLUMatrix
 from finesse.components import FrequencyGenerator
@@ -178,10 +178,6 @@ class BaseSimulation(object):
     @property
     def is_audio(self): return self._audio_freq
 
-    # TODO: decide whether we want this - not strictly necessary as this can
-    #       be determined via the model anyway, but all _fill_matrix and _on_build
-    #       methods seem to reference attributes via the Simulation rather than
-    #       the Model right now so this is for convenience
     @property
     def is_modal(self): return self.model.spatial_type == SpatialType.MODAL
 
@@ -336,6 +332,10 @@ class BaseSimulation(object):
         for fn in self._compute_knm_matrices:
             fn(self)
 
+    def set_spaces_gouy_phase(self):
+        for fn in self._set_gouy_phases:
+            fn(self)
+
     def fill(self, fill_all=True, carrier=None):
         if fill_all:
             todo = self._edge_owners
@@ -431,11 +431,11 @@ class BaseSimulation(object):
             self._Nhom = self._HOMs.shape[0]
         else:
             self._Nhom = 1
-        
+
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
-        
+
     def _setup_frequencies(self):
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
@@ -461,7 +461,7 @@ class BaseSimulation(object):
                                                                  audio=True, audio_carrier_index=i) )
 
         self._Nf = len(self._frequencies)
-    
+
     def _initialise_nodes(self):
         Nhom = self._Nhom
         Nf   = self._Nf
@@ -498,7 +498,7 @@ class BaseSimulation(object):
 
                 s_rhs_idx += Neq # Track how many equations we are going through
                 s_f_idx   += 1 # keep track of how many frequencies*nodes
-           
+
     def _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
@@ -509,6 +509,7 @@ class BaseSimulation(object):
         # Store all the elements that might fill the RHS
         self._fill_rhs = []
         self._compute_knm_matrices = []
+        self._set_gouy_phases = []
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it
@@ -520,9 +521,12 @@ class BaseSimulation(object):
             if hasattr(el, "_compute_knm_matrices"):
                 self._compute_knm_matrices.append(el._compute_knm_matrices)
 
+            if hasattr(el, "_set_gouy_phase"):
+                self._set_gouy_phases.append(el._set_gouy_phase)
+
             if hasattr(el, "_on_build"):
                 el._on_build(self)
-             
+
     def _initialise_submatrices(self):
         _done = {}
         # Loop over every edge in the network which represents a bunch of
@@ -537,7 +541,7 @@ class BaseSimulation(object):
             for name in owner._registered_connections:
                 # convert weak ref (input, output)
                 nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
-                
+
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
                     if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
@@ -598,14 +602,14 @@ class BaseSimulation(object):
                                 continue
 
             _done[owner] = True
-    
+
     def solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector
         once this has been callled.
         """
         raise NotImplemented()
-          
+
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in
@@ -623,25 +627,25 @@ class BaseSimulation(object):
         for el in self.model.elements.values():
             if hasattr(el, "_on_unbuild"):
                 el._on_unbuild(self)
-        
+
         _ref = self._M
-        
+
         self._M           = None
         self._Mq          = None
         self._submatrices = None
-        
+
         refs = gc.get_referrers(_ref)
         Nref = len(refs)
-        
+
         if Nref > 0:
             LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
                         f" a reference to the matric object {repr(self._M)}."
                         " Could lead to excessive memory usage if not released.")
             for _ in refs:
                 LOGGER.warn(f" - {repr(_)}")
-                
+
         del _ref
-        
+
 
     def active(self):
         return self._M is not None
@@ -684,6 +688,7 @@ class BaseSimulation(object):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             self.compute_knm()
+            self.set_spaces_gouy_phase()
 
         self._frequency_map = {f.f:f for f in self.frequencies}
 
@@ -721,7 +726,7 @@ class KLUSimulation(BaseSimulation):
         self._M.refactor()
         self.out = -1*self._M.solve()
         return
-        
+
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in
@@ -735,9 +740,9 @@ class KLUSimulation(BaseSimulation):
         self._M = KLUMatrix(self.name)
         # Initialising the simulation expects there to be a self._M class that handles the
         # matrix build/memory/etc. This must be set before initialising.
-            
+
         self._initialise()
-        
+
         self._M.construct()
         #self.print_matrix()
         #print(self._M.sub_columns)

@@ -446,6 +446,34 @@ cpdef void rev_all_gouy(
             else:
                 out[i][j] = gouy_rev_knm
 
+cpdef void knm_loss(
+    complex_t[:, ::1] knm_mat,
+    double[::1] out
+):
+    """
+    knm_loss(knm_mat, out)
+
+    Computes total losses from each mode (n, m) to all
+    (ni, mi) coupling. Note this function requires that
+    the array underlying the view `out` be initialised
+    with all ones.
+
+    Parameters
+    ----------
+    knm_mat : np.ndarray
+        The matrix of coupling coefficients.
+
+    out : np.ndarray
+        The output array of coupling losses.
+    """
+    cdef:
+        Py_ssize_t i, j
+        Py_ssize_t N = knm_mat.shape[0]
+
+    for i in range(N):
+        for j in range(N):
+            out[i] -= ComplexMath.abs_sqd(knm_mat[i][j])
+
 def log_knm_matrix(
     complex_t[:, ::1] knm,
     int[:, ::1] homs,

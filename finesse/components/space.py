@@ -89,6 +89,8 @@ class Space(Connector):
 
         self.nr = nr
         self.L = L
+        self.__gouy_x = 0.0
+        self.__gouy_y = 0.0
 
         self._add_port('p1', NodeType.OPTICAL)
         self._add_port('p2', NodeType.OPTICAL)
@@ -105,6 +107,14 @@ class Space(Connector):
             "matrices" : set(["K12", "K21"]),
             "couplings" : None
         }
+
+    @property
+    def gouy_x(self):
+        return np.degrees(self.__gouy_x)
+
+    @property
+    def gouy_y(self):
+        return np.degrees(self.__gouy_y)
 
     def connect(self, portA, portB):
         """
@@ -226,26 +236,45 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        # TODO: ddb why doesn't this get called??
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
-
         self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
 
+    def _set_gouy_phase(self, sim):
+        # get beam parameters
+        node_q_map = sim.model.last_trace
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
+        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+
+        # TODO (sjr) check which qs used here (i/o?)
+        self.__gouy_x = abs(qx_p2o.gouy() - qx_p1o.gouy())
+        self.__gouy_y = abs(qy_p2o.gouy() - qy_p1o.gouy())
+
     def _fill_matrix(self, sim, carrier=None):
-        # TODO: ddb this should be in _on_build
-        self.__I  = np.eye(sim.nhoms, dtype=np.complex128)
         self.__Is = np.ones((sim.nhoms, 1))
 
-        pre_factor = -2j * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
+        pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
         for freq in sim.frequencies:
-            factor = np.exp(pre_factor * freq.f)
-            a12 = self.K12 * factor
-            a21 = self.K21 * factor
-            sim[(self, 'p1.i->p2.o', freq, freq)][:] = a12
-            sim[(self, 'p2.i->p1.o', freq, freq)][:] = a21
+            phi = pre_factor * freq.f
+
+            for i, (n, m) in enumerate(sim.homs):
+                for j in range(sim.nhoms):
+                    gouy_x = (n + 0.5) * self.__gouy_x
+                    gouy_y = (m + 0.5) * self.__gouy_y
+
+                    c0 = np.cos(-phi + gouy_x + gouy_y)
+                    s0 = np.sin(-phi + gouy_x + gouy_y)
+
+                    a12_ij = complex(-c0, -s0)
+                    a12_ij *= self.K12[i, j]
+
+                    sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = a12_ij
+
+                    a21_ij = complex(-c0, -s0)
+                    a21_ij *= self.K21[i, j]
+
+                    sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = a21_ij
 
         if sim.is_audio:
             if self.phase_sig.enabled:

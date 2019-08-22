@@ -10,7 +10,7 @@ import numpy as np
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rotate_knm_phase, rev_all_gouy
+from finesse.knm import run_bayer_helms, rotate_knm_phase, rev_all_gouy, knm_loss
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
@@ -40,6 +40,15 @@ class BeamsplitterKnmMatrices:
     K31: np.ndarray
     K24: np.ndarray
     K42: np.ndarray
+
+    K12_loss: np.ndarray
+    K21_loss: np.ndarray
+    K34_loss: np.ndarray
+    K43_loss: np.ndarray
+    K13_loss: np.ndarray
+    K31_loss: np.ndarray
+    K24_loss: np.ndarray
+    K42_loss: np.ndarray
 
     K12_bh: np.ndarray
     K21_bh: np.ndarray
@@ -363,6 +372,8 @@ class Beamsplitter(Surface):
 
         self._allocate_knm_matrices(sim)
         self._compute_knm_matrices(sim)
+
+        # set references
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
         self.K34 = self.knm_matrices.K34
@@ -372,23 +383,14 @@ class Beamsplitter(Surface):
         self.K24 = self.knm_matrices.K24
         self.K42 = self.knm_matrices.K42
 
-        self.K12_loss = np.ones(nhom, dtype=np.float64)
-        self.K21_loss = np.ones(nhom, dtype=np.float64)
-        self.K34_loss = np.ones(nhom, dtype=np.float64)
-        self.K43_loss = np.ones(nhom, dtype=np.float64)
-        self.K13_loss = np.ones(nhom, dtype=np.float64)
-        self.K31_loss = np.ones(nhom, dtype=np.float64)
-        self.K24_loss = np.ones(nhom, dtype=np.float64)
-        self.K42_loss = np.ones(nhom, dtype=np.float64)
-        for n in range(nhom):
-            self.K12_loss[n] -= np.sum(np.abs(self.K12[n])**2)
-            self.K21_loss[n] -= np.sum(np.abs(self.K21[n])**2)
-            self.K34_loss[n] -= np.sum(np.abs(self.K34[n])**2)
-            self.K43_loss[n] -= np.sum(np.abs(self.K43[n])**2)
-            self.K13_loss[n] -= np.sum(np.abs(self.K13[n])**2)
-            self.K31_loss[n] -= np.sum(np.abs(self.K31[n])**2)
-            self.K24_loss[n] -= np.sum(np.abs(self.K24[n])**2)
-            self.K42_loss[n] -= np.sum(np.abs(self.K42[n])**2)
+        self.K12_loss = self.knm_matrices.K12_loss
+        self.K21_loss = self.knm_matrices.K21_loss
+        self.K34_loss = self.knm_matrices.K34_loss
+        self.K43_loss = self.knm_matrices.K43_loss
+        self.K13_loss = self.knm_matrices.K13_loss
+        self.K31_loss = self.knm_matrices.K31_loss
+        self.K24_loss = self.knm_matrices.K24_loss
+        self.K42_loss = self.knm_matrices.K42_loss
 
     def _fill_matrix(self, sim, carrier=None):
         for freq in sim.frequencies:
@@ -465,10 +467,15 @@ class Beamsplitter(Surface):
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
+        losses = np.ones(sim.nhoms)
 
         self.knm_matrices = BeamsplitterKnmMatrices(
             K12=I.copy(), K21=I.copy(), K34=I.copy(), K43=I.copy(),
             K13=I.copy(), K31=I.copy(), K24=I.copy(), K42=I.copy(),
+            K12_loss=losses.copy(), K21_loss=losses.copy(),
+            K34_loss=losses.copy(), K43_loss=losses.copy(),
+            K13_loss=losses.copy(), K31_loss=losses.copy(),
+            K24_loss=losses.copy(), K42_loss=losses.copy(),
             K12_bh=I.copy(), K21_bh=I.copy(), K34_bh=I.copy(), K43_bh=I.copy(),
             K13_bh=I.copy(), K31_bh=I.copy(), K24_bh=I.copy(), K42_bh=I.copy(),
             K12_map=I.copy(), K21_map=I.copy(), K34_map=I.copy(), K43_map=I.copy(),
@@ -539,41 +546,49 @@ class Beamsplitter(Surface):
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction):
         if direction == KnmBSNodeDirection.BS12:
             Knm = self.knm_matrices.K12
+            Knm_loss = self.knm_matrices.K12_loss
             Knm_bh = self.knm_matrices.K12_bh
             Knm_map = self.knm_matrices.K12_map
             turn = True
         elif direction == KnmBSNodeDirection.BS21:
             Knm = self.knm_matrices.K21
+            Knm_loss = self.knm_matrices.K21_loss
             Knm_bh = self.knm_matrices.K21_bh
             Knm_map = self.knm_matrices.K21_map
             turn = True
         elif direction == KnmBSNodeDirection.BS34:
             Knm = self.knm_matrices.K34
+            Knm_loss = self.knm_matrices.K34_loss
             Knm_bh = self.knm_matrices.K34_bh
             Knm_map = self.knm_matrices.K34_map
             turn = True
         elif direction == KnmBSNodeDirection.BS43:
             Knm = self.knm_matrices.K43
+            Knm_loss = self.knm_matrices.K43_loss
             Knm_bh = self.knm_matrices.K43_bh
             Knm_map = self.knm_matrices.K43_map
             turn = True
         elif direction == KnmBSNodeDirection.BS13:
             Knm = self.knm_matrices.K13
+            Knm_loss = self.knm_matrices.K13_loss
             Knm_bh = self.knm_matrices.K13_bh
             Knm_map = self.knm_matrices.K13_map
             turn = False
         elif direction == KnmBSNodeDirection.BS31:
             Knm = self.knm_matrices.K31
+            Knm_loss = self.knm_matrices.K31_loss
             Knm_bh = self.knm_matrices.K31_bh
             Knm_map = self.knm_matrices.K31_map
             turn = False
         elif direction == KnmBSNodeDirection.BS24:
             Knm = self.knm_matrices.K24
+            Knm_loss = self.knm_matrices.K24_loss
             Knm_bh = self.knm_matrices.K24_bh
             Knm_map = self.knm_matrices.K24_map
             turn = False
         elif direction == KnmBSNodeDirection.BS42:
             Knm = self.knm_matrices.K42
+            Knm_loss = self.knm_matrices.K42_loss
             Knm_bh = self.knm_matrices.K42_bh
             Knm_map = self.knm_matrices.K42_map
             turn = False
@@ -592,6 +607,10 @@ class Beamsplitter(Surface):
         # coefficient by a phase equal to the phase of k0000
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
         rotate_knm_phase(Knm, sim.homs, turn)
+
+        # compute total losses from each (n,m) to all
+        # couplings (for quantum noise calcs)
+        knm_loss(Knm, out=Knm_loss)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
