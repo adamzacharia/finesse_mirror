@@ -141,7 +141,7 @@ class Output(object):
            N-dimensional outputs
         """
         for det in self._model.detectors:
-            o = det.get_output(self._model.carrier_simulation,self._model.signal_simulation)
+            o = det.get_output(self._model.carrier_simulation, self._model.signal_simulation)
             self[det][index] = o
 
         self._num += 1
@@ -391,8 +391,8 @@ class BaseSimulation(object):
         f_value = float(frequency)
         # otherwise do some value comparisons
         for f in self.frequencies:
-            if float(f.f) == float(frequency):
-                  return f
+            if float(f.f) == f_value:
+                return f
 
         return None
 
@@ -418,8 +418,8 @@ class BaseSimulation(object):
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
             self._nodes = {n: network.nodes[n]['weakref']()
-                            for n in network.nodes
-                            if 'optical' in network.nodes[n]}
+                           for n in network.nodes
+                           if 'optical' in network.nodes[n]}
         else:
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
@@ -447,18 +447,24 @@ class BaseSimulation(object):
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
         if not self.is_audio:
-            for i,f in enumerate(self._input_frequencies):
-                self._frequencies.append( Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i) )
+            for i, f in enumerate(self._input_frequencies):
+                self._frequencies.append(
+                    Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
+                )
         else:
-            for i,f in enumerate(self._input_frequencies):
+            for i, f in enumerate(self._input_frequencies):
                 fp = f + self.model.fsig.f.ref
                 fm = f - self.model.fsig.f.ref
-                self._frequencies.append( Frequency(str(fp.eval(keep_changing_symbols=True)),
-                                                                 self, fp, index=2*i, audio_order=1,
-                                                                 audio=True, audio_carrier_index=i) )
-                self._frequencies.append( Frequency(str(fm.eval(keep_changing_symbols=True)),
-                                                                 self, fm, index=2*i+1, audio_order=-1,
-                                                                 audio=True, audio_carrier_index=i) )
+                self._frequencies.append(
+                    Frequency(str(fp.eval(keep_changing_symbols=True)),
+                              self, fp, index=2*i, audio_order=1,
+                              audio=True, audio_carrier_index=i)
+                )
+                self._frequencies.append(
+                    Frequency(str(fm.eval(keep_changing_symbols=True)),
+                              self, fm, index=2*i+1, audio_order=-1,
+                              audio=True, audio_carrier_index=i)
+                )
 
         self._Nf = len(self._frequencies)
 
@@ -475,29 +481,23 @@ class BaseSimulation(object):
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                Nsm   = Nf # Each frequency is a submatrix of HOMs
-                Neq = Nhom # Number of equations in each submatrix
+                Nsm   = Nf  # Each frequency is a submatrix of HOMs
+                Neq = Nhom  # Number of equations in each submatrix
             elif n.type is NodeType.MECHANICAL:
                 # Mechanics only has single-sided audio frequency term
                 # TODO ddb: I suppose you could also have HOM mechanical resonances such as PI here
                 Nsm = 1
                 Neq = 1
             elif n.type is NodeType.ELECTRICAL:
-                Nsm = 1 # TODO ddb: add electronic frequencies, will need new frequency list in the models
-                Neq = 1 # no higher order modes of electronics as far as I'm aware...
+                Nsm = 1  # TODO ddb: add electronic frequencies, will need new frequency list in the models
+                Neq = 1  # no higher order modes of electronics as far as I'm aware...
             else:
                 raise Exception("Not handled")
 
             self._node_info[n] = self.NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
+            s_f_idx   += Nsm  # keep track of how many frequencies*nodes
             #print(n, self._node_info[n])
-
-            # Add in the diagonal elements of the matrix
-            for freq in range(Nsm):
-                fidx = self.findex(n, freq) # Get index for this submatrix
-                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
-
-                s_rhs_idx += Neq # Track how many equations we are going through
-                s_f_idx   += 1 # keep track of how many frequencies*nodes
 
     def _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on
@@ -528,6 +528,14 @@ class BaseSimulation(object):
                 el._on_build(self)
 
     def _initialise_submatrices(self):
+        # Add in the diagonal elements of the matrix
+        for n, node_inf in self._node_info.items():
+            Nsm = node_inf.nfreqs
+            Neq = node_inf.nhoms
+            for freq in range(Nsm):
+                fidx = self.findex(n, freq)  # Get index for this submatrix
+                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+
         _done = {}
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
@@ -603,12 +611,15 @@ class BaseSimulation(object):
 
             _done[owner] = True
 
+    def _clear_rhs(self):
+        return self.M().clear_rhs()
+
     def solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector
         once this has been callled.
         """
-        raise NotImplemented()
+        raise NotImplementedError()
 
     def __enter__(self):
         """
@@ -619,7 +630,7 @@ class BaseSimulation(object):
         that the model structure does not change after this until it has been
         exited.
         """
-        raise NotImplemented()
+        raise NotImplementedError()
 
     def __exit__(self, type_, value, traceback):
         # let elements know that we have now finished this
@@ -646,7 +657,6 @@ class BaseSimulation(object):
 
         del _ref
 
-
     def active(self):
         return self._M is not None
 
@@ -663,7 +673,7 @@ class BaseSimulation(object):
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix: self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:    self.M().clear_rhs()
+        if zero_rhs:    self._clear_rhs()
         if fill_rhs: self.fill_rhs(carriers)
         
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
@@ -699,6 +709,7 @@ class BaseSimulation(object):
             raise Exception("Model has not been built")
 
         self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
+
         self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
