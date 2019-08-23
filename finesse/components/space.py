@@ -10,8 +10,6 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rotate_knm_phase
-from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Connector, Surface, InteractionType
@@ -19,17 +17,6 @@ from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
-class KnmSpaceNodeDirection(enum.IntEnum):
-    SP12 = 1
-    SP21 = 2
-
-@dataclass
-class SpaceKnmMatrices:
-    K12: np.ndarray
-    K21: np.ndarray
-
-    K12_bh: np.ndarray
-    K21_bh: np.ndarray
 
 @model_parameter('L', 0.0, Rebuild.HOM, "_check_L")
 @model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
@@ -236,10 +223,7 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
-        self.K12 = self.knm_matrices.K12
-        self.K21 = self.knm_matrices.K21
+        self.__Is = np.ones((sim.nhoms, 1))
 
     def _set_gouy_phase(self, sim):
         # get beam parameters
@@ -247,36 +231,42 @@ class Space(Connector):
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
         qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
-        # TODO (sjr) check which qs used here (i/o?)
         self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
 
     def _fill_matrix(self, sim, carrier=None):
-        self.__Is = np.ones((sim.nhoms, 1))
-
         pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
 
             for i, (n, m) in enumerate(sim.homs):
                 for j in range(sim.nhoms):
-                    gouy_x = (n + 0.5) * self.__gouy_x
-                    gouy_y = (m + 0.5) * self.__gouy_y
+                    if i != j:
+                        sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = 0.0 + 0.0j
+                        sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = 0.0 + 0.0j
+                    else:
+                        # TODO (sjr) phase command consideration
+                        gouy_x = n * self.__gouy_x
+                        gouy_y = m * self.__gouy_y
 
-                    c0 = np.cos(-phi + gouy_x + gouy_y)
-                    s0 = np.sin(-phi + gouy_x + gouy_y)
+                        c0 = np.cos(-phi + gouy_x + gouy_y)
+                        s0 = np.sin(-phi + gouy_x + gouy_y)
 
-                    a12_ij = complex(-c0, -s0)
-                    a12_ij *= self.K12[i, j]
-
-                    sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = a12_ij
-
-                    a21_ij = complex(-c0, -s0)
-                    a21_ij *= self.K21[i, j]
-
-                    sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = a21_ij
+                        # TODO (sjr) using +s0 here fixes the debug_cav_scan example
+                        #            but don't want to change it yet as the source of
+                        #            the incorrect minus sign could be elsewhere
+                        sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = complex(-c0, -s0)
+                        sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = complex(-c0, -s0)
 
         if sim.is_audio:
+            # NOTE (sjr) untested so leaving commented out for now
+            #for freq in sim.frequencies:
+            #    # conjugate lower sideband of signal matrix
+            #    if freq.audio_order == -1:
+            #        di = np.diag_indices(sim.nhoms)
+            #        sim[(self, 'p1.i->p2.o', freq, freq)][di].conjugate()
+            #        sim[(self, 'p2.i->p1.o', freq, freq)][di].conjugate()
+
             if self.phase_sig.enabled:
                 self._fill_space_phase_signal(sim, carrier)
 
@@ -308,82 +298,3 @@ class Space(Connector):
                         self.__Is,
                         out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])
 
-    def _allocate_knm_matrices(self, sim):
-        I = np.eye(sim.nhoms, dtype=np.complex128)
-
-        self.knm_matrices = SpaceKnmMatrices(
-            K12=I.copy(), K21=I.copy(),
-            K12_bh=I.copy(), K21_bh=I.copy()
-        )
-
-    def _compute_knm_matrix_bayer_helms(
-        self, sim,
-        qx1, qy1, qx2, qy2,
-        nr, Knm
-    ):
-        run_bayer_helms(
-            Knm,
-            qx1, qy1, qx2, qy2,
-            0.0, 0.0,
-            nr,
-            sim.homs,
-            sim.model.lambda0,
-            reverse_gouy=True
-        )
-
-    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr, direction):
-        if direction == KnmSpaceNodeDirection.SP12:
-            Knm = self.knm_matrices.K12
-            Knm_bh = self.knm_matrices.K12_bh
-        elif direction == KnmSpaceNodeDirection.SP21:
-            Knm = self.knm_matrices.K21
-            Knm_bh = self.knm_matrices.K21_bh
-
-        self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr, Knm_bh
-        )
-
-        rotate_knm_phase(Knm_bh, sim.homs, turn=False, out=Knm)
-
-    def _compute_knm_matrices(self, sim):
-        if not sim.is_modal or not self._model._trace_changed:
-            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
-                        f"of knm matrices for: {self.name}")
-            return
-
-        LOGGER.info(f"Computing knm matrices for: {self.name}")
-
-        # get beam parameters
-        node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
-        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
-
-        nr = self.nr
-
-        # compute propagations of q -> q' for each coupling
-        # to be used as the input bases for computing knm
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr, nr)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr, nr)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr, nr)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr, nr)
-
-        # K12 calculations
-        self._apply_knm_sequence(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr, KnmSpaceNodeDirection.SP12
-        )
-
-        # K21 calculations
-        self._apply_knm_sequence(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr, KnmSpaceNodeDirection.SP21
-        )
-
-        matrices_to_log = self._knm_logging_info["matrices"]
-        couplings_to_log = self._knm_logging_info["couplings"]
-        if "K12" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
-        if "K21" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))

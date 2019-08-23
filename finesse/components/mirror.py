@@ -10,7 +10,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase, knm_loss
+from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase, flip_odd_horizontal, knm_loss
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
@@ -474,10 +474,11 @@ class Mirror(Surface):
 
         # compute combined Knm matrix
         Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
-        # apply the reverse gouy phase then rotate each coupling
-        # coefficient by a phase equal to the phase of k0000
+        # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
-        rotate_knm_phase(Knm, sim.homs, turn)
+        # TODO (sjr) phase command consideration
+        zero_tem00_phase(Knm)
+        if turn: flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all
         # couplings (for quantum noise calcs)

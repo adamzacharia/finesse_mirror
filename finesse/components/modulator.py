@@ -10,7 +10,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rev_all_gouy, rotate_knm_phase
+from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities import refractive_indices
@@ -262,7 +262,7 @@ class Modulator(Connector, FrequencyGenerator):
         # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
 
         rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2)
-        rotate_knm_phase(Knm, sim.homs, turn=False)
+        zero_tem00_phase(Knm)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:

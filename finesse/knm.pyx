@@ -323,10 +323,9 @@ cpdef void run_bayer_helms(
                 )
             out[i][j] = knm_single
 
-cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, bint turn,
-                            complex_t[:, ::1] out=None):
+cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
     """
-    rotate_knm_phase(knm_mat, all_tem_HG, turn)
+    zero_tem00_phase(knm_mat, all_tem_HG, turn)
 
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
@@ -352,30 +351,36 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
     """
     cdef:
         Py_ssize_t i, j
-        int n2
-        complex_t rotated_knm
+        complex_t offset_knm
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
     #for i in prange(N, nogil=True):
     for i in range(N):
         for j in range(N):
-            rotated_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
+            offset_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
 
             if out is None:
-                knm_mat[i][j] = rotated_knm
+                knm_mat[i][j] = offset_knm
             else:
-                out[i][j] = rotated_knm
+                out[i][j] = offset_knm
 
-            # for mirrors and beamsplitters...
-            if turn:
-                n2 = all_tem_HG[j][0]
-                # ... check if we need to flip the left and right
-                if Math.msign(n2) == -1:
-                    if out is None:
-                        knm_mat[i][j] = -knm_mat[i][j]
-                    else:
-                        out[i][j] = -out[i][j]
+cpdef void flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG,
+                               complex_t[:, ::1] out=None):
+    cdef:
+        Py_ssize_t i, j
+        int n2
+        Py_ssize_t N = knm_mat.shape[0]
+
+    for i in range(N):
+        for j in range(N):
+            n2 = all_tem_HG[j][0]
+
+            if Math.msign(n2) == -1:
+                if out is None:
+                    knm_mat[i][j] = -knm_mat[i][j]
+                else:
+                    out[i][j] = -knm_mat[i][j]
 
 cpdef void rev_all_gouy(
     complex_t[:, ::1] knm_mat,

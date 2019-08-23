@@ -8,7 +8,7 @@ import logging
 
 import numpy as np
 
-from finesse.knm import run_bayer_helms, rotate_knm_phase
+from finesse.knm import run_bayer_helms, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -176,7 +176,7 @@ class Lens(Connector):
             sim, qx1, qy1, qx2, qy2, nr, Knm_bh
         )
 
-        rotate_knm_phase(Knm_bh, sim.homs, turn=False, out=Knm)
+        zero_tem00_phase(Knm_bh, out=Knm)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:
