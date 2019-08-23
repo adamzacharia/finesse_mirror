@@ -435,7 +435,7 @@ cdef class SubCCSMatrixView:
         self._from  = _from
         self._to    = _to
 
-        Matrix.add_submatrix(_from, _to, name, self)
+        Matrix.add_submatrix(_from, _to, name, self, type_='m')
 
     @property
     def from_idx(self): return self._from
@@ -459,29 +459,43 @@ cdef class SubCCSMatrixView:
 
 cdef class SubCCSMatrixViewDiagonal:
     """
-    This class represents a diagonal only sub-matrix view of a sparse matrix. This allows
+    This class represents a sub-matrix view of a CCS sparse matrix. This allows
     code to access and set values without worrying about the underlying
     sparse compression being used. Although so far this is just for CCS
     formats.
 
-    This object will get a view of a n-by-n sub-matrix starting at index (i,j).
+    This object will get a view of a n-by-m sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
     cdef object M
-    cdef Py_ssize_t from_node, to_node
+    cdef Py_ssize_t _from, _to
+    cdef np.ndarray A
 
-    def __init__(self, CCSMatrix Matrix,  Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        self.M         = weakref.ref(Matrix)
-        self.from_node = from_node
-        self.to_node   = to_node
+    def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
+        self.M      = weakref.ref(Matrix)
+        self._from  = _from
+        self._to    = _to
 
-        Matrix.add_diagonal_submatrix(from_node, to_node, name)
+        Matrix.add_submatrix(_from, _to, name, self, type_='d')
+
+    @property
+    def from_idx(self): return self._from
+    @property
+    def to_idx(self): return self._to
+
+    cpdef _updateview_(self):
+        self.A = self.M().get_matrix(self._from, self._to)
 
     def __getitem__(self, key):
-        raise NotImplemented()
-        
-    def __setitem__(self, key, value):
-        raise NotImplemented()
+        return self.A[key]
+
+    def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=1, mode="c"] value):
+        if key == slice(None,None,None):
+            # replace all elements
+            self.A[:] = value
+        else:
+            print(key, value)
+            raise NotImplemented()
 
 
 cdef class KLUMatrix(CCSMatrix):
@@ -531,7 +545,7 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Common.status != KLU_OK:
             raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
-    def refactor(self):
+    cpdef refactor(self):
         """Re-factor the matrix."""
         klu_zl_refactor(self.col_ptr,
                         self.row_idx,

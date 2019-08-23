@@ -383,6 +383,12 @@ class Mirror(Surface):
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
+        
+        self._prev_bh = {}
+        self._prev_bh[KnmMirrorNodeDirection.MR11] = ()
+        self._prev_bh[KnmMirrorNodeDirection.MR12] = ()
+        self._prev_bh[KnmMirrorNodeDirection.MR21] = ()
+        self._prev_bh[KnmMirrorNodeDirection.MR22] = () 
 
         self.knm_matrices = MirrorKnmMatrices(
             K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
@@ -464,11 +470,12 @@ class Mirror(Surface):
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations
-
         # compute coupling coefficients via Bayer-Helms
-        self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
-        )
+        if (qx1, qy1, qx2, qy2, nr1, nr2) != self._prev_bh[direction]:
+            self._compute_knm_matrix_bayer_helms(
+                sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
+            )
+            self._prev_bh[direction] = (qx1, qy1, qx2, qy2, nr1, nr2)
 
         # TODO (sjr) aperture calculations
 

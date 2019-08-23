@@ -13,7 +13,7 @@ import gc
 
 from collections import OrderedDict, namedtuple
 from finesse.cmatrix import KLUMatrix
-from finesse.components import FrequencyGenerator
+from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
@@ -586,7 +586,7 @@ class BaseSimulation(object):
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
                                 iodx.append(self.findex(node, 0))
-                                tags.append('audio')
+                                tags.append('AC')
                                 key.append(None)
 
                         assert(len(iodx) == 2)
@@ -599,7 +599,10 @@ class BaseSimulation(object):
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
-                            self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
+                            if isinstance(owner, Space):
+                                self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(*iodx, smname)
+                            else:
+                                self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
