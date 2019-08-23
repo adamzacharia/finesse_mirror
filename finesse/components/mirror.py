@@ -145,7 +145,7 @@ class Mirror(Surface):
         self._register_node_coupling(self.mech.z, self.p2.o)
 
         self._knm_logging_info = {
-            "matrices" : set(["K11", "K22", "K12", "K21"]),
+            "matrices" : [], #set(["K11", "K22", "K12", "K21"]),
             "couplings" : None
         }
 

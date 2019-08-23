@@ -32,7 +32,7 @@ def generate_frequency_list(model):
                 lst[i] = None
            
         return [_ for _,__ in enumerate(lst) if __ is not None]
-
+    
     fn_eval  = np.vectorize(lambda x: x.eval())
     fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
     fn_subs = np.vectorize(lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs))
@@ -128,6 +128,8 @@ class Frequency(object):
         self.__index = index
         self.__is_audio = audio
         self.__sim = sim
+        self.__symbol_changing = symbol.is_changing
+        self.__start_value = self.__symbol.eval()
         
         if audio:
             if audio_carrier_index is None:
@@ -164,7 +166,11 @@ class Frequency(object):
     def symbol(self): return self.__symbol
 
     @property
-    def f(self): return self.__symbol.eval()
+    def f(self):
+        if self.__symbol_changing:
+            return self.__symbol.eval()
+        else:
+            return self.__start_value
         
     @property
     def is_audio(self):

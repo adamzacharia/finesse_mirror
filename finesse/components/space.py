@@ -5,7 +5,6 @@ Space-type objects representing physical distances between components.
 from dataclasses import dataclass
 import enum
 import logging
-
 import numpy as np
 
 from finesse import constants
@@ -16,7 +15,6 @@ from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
-
 
 @model_parameter('L', 0.0, Rebuild.HOM, "_check_L")
 @model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
@@ -224,7 +222,9 @@ class Space(Connector):
 
     def _on_build(self, sim):
         self.__Is = np.ones((sim.nhoms, 1))
-
+        self.__n = self._model.homs[:,0]
+        self.__m = self._model.homs[:,1]
+        
     def _set_gouy_phase(self, sim):
         # get beam parameters
         node_q_map = sim.model.last_trace
@@ -233,30 +233,15 @@ class Space(Connector):
 
         self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
-
+    
     def _fill_matrix(self, sim, carrier=None):
         pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
+        
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
-
-            for i, (n, m) in enumerate(sim.homs):
-                for j in range(sim.nhoms):
-                    if i != j:
-                        sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = 0.0 + 0.0j
-                        sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = 0.0 + 0.0j
-                    else:
-                        # TODO (sjr) phase command consideration
-                        gouy_x = n * self.__gouy_x
-                        gouy_y = m * self.__gouy_y
-
-                        c0 = np.cos(-phi + gouy_x + gouy_y)
-                        s0 = np.sin(-phi + gouy_x + gouy_y)
-
-                        # TODO (sjr) using +s0 here fixes the debug_cav_scan example
-                        #            but don't want to change it yet as the source of
-                        #            the incorrect minus sign could be elsewhere
-                        sim[(self, 'p1.i->p2.o', freq, freq)][i][j] = complex(-c0, -s0)
-                        sim[(self, 'p2.i->p1.o', freq, freq)][i][j] = complex(-c0, -s0)
+            a = np.diag(np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y)))
+            sim[(self, 'p1.i->p2.o', freq, freq)][:] = -a
+            sim[(self, 'p2.i->p1.o', freq, freq)][:] = -a
 
         if sim.is_audio:
             # NOTE (sjr) untested so leaving commented out for now
