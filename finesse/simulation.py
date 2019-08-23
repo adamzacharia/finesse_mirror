@@ -653,6 +653,19 @@ class BaseSimulation(object):
     def print_matrix(self):
         self._M.print_matrix()
 
+    def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+        if self.is_modal:
+            self.model.beam_trace(**self.model.beam_trace_args)
+            self.compute_knm()
+            self.set_spaces_gouy_phase()
+
+        self._frequency_map = {f.f:f for f in self.frequencies}
+
+        # fill_all True until we get a better method for detecting what stuff is being updated
+        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
+        if zero_rhs:    self.M().clear_rhs()
+        if fill_rhs: self.fill_rhs(carriers)
+        
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.
 
@@ -685,24 +698,13 @@ class BaseSimulation(object):
         if not self.model.is_built:
             raise Exception("Model has not been built")
 
-        if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
-            self.compute_knm()
-            self.set_spaces_gouy_phase()
-
-        self._frequency_map = {f.f:f for f in self.frequencies}
-
-        # fill_all True until we get a better method for detecting what stuff is being updated
-        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:    self.M().clear_rhs()
-        if fill_rhs:    self.fill_rhs(carriers)
-
+        self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
         self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:
             self.fill_qnoise_rhs()
-
+            
         return self.out
 
     def __copy__(self):
@@ -744,8 +746,8 @@ class KLUSimulation(BaseSimulation):
         self._initialise()
 
         self._M.construct()
+        self._fill()
         #self.print_matrix()
-        #print(self._M.sub_columns)
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on

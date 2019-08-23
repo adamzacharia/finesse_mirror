@@ -113,7 +113,7 @@ cdef class ComplexMath:
             complex_t zz
             double cph = cos(ph)
             double sph = sin(ph)
-
+            
         zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
 
         return zz

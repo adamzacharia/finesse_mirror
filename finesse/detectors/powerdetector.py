@@ -73,6 +73,7 @@ class PowerDetector(Detector):
                         #inner = DC.out[DC.field(self._node, f2.index, hom_idx)]
                         outer = DC.get_DC_out(self._node, f1.index, hom_idx)
                         inner = DC.get_DC_out(self._node, f2.index, hom_idx)
+                        
                         mode_power += outer * np.conj(inner)
 
                 if hom in self.__power_coeffs:

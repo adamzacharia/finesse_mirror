@@ -474,7 +474,6 @@ class Mirror(Surface):
 
         # compute combined Knm matrix
         Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
-
         # apply the reverse gouy phase then rotate each coupling
         # coefficient by a phase equal to the phase of k0000
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)

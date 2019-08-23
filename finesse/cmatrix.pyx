@@ -361,6 +361,16 @@ cdef class CCSMatrix(object):
     def num_equations(self):
         return self.num_eqs
 
+    def get_matrix_elements(self):
+        vals = []
+        ccol = -1
+        for i in range(self.__nnz):
+            if self.col_ptr[ccol+1] == i:
+                ccol += 1
+            vals.append((ccol, self.row_idx[i], self.values[i]))
+            
+        return vals
+        
     def print_matrix(self):
         cidx = {}
         C = 0

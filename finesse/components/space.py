@@ -245,11 +245,11 @@ class Space(Connector):
         # get beam parameters
         node_q_map = sim.model.last_trace
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
         # TODO (sjr) check which qs used here (i/o?)
-        self.__gouy_x = abs(qx_p2o.gouy() - qx_p1o.gouy())
-        self.__gouy_y = abs(qy_p2o.gouy() - qy_p1o.gouy())
+        self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
+        self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
 
     def _fill_matrix(self, sim, carrier=None):
         self.__Is = np.ones((sim.nhoms, 1))

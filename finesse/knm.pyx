@@ -375,7 +375,7 @@ cpdef void rotate_knm_phase(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG, b
                     if out is None:
                         knm_mat[i][j] = -knm_mat[i][j]
                     else:
-                        out[i][j] = -knm_mat[i][j]
+                        out[i][j] = -out[i][j]
 
 cpdef void rev_all_gouy(
     complex_t[:, ::1] knm_mat,
