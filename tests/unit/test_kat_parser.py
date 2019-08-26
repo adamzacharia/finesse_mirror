@@ -153,50 +153,50 @@ class AmplitudeDetectorTestCase(KatParserTestCase):
 
 class PhotoDetectorTestCase(KatParserTestCase):
     """Photo detector parse tests."""
-    def test_parse_photo_detector_pd_no_demod(self):
-        """Test photo detector parsing specified as pd with no demodulation."""
+    def test_parse_power_detector_pd_no_demod(self):
+        """Test power detector parsing specified as pd with no demodulation."""
         self.parser.parse("pd pd1 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1", "node": "n1"})
 
-    def test_parse_photo_detector_pd0_no_demod(self):
-        """Test photo detector parsing specified as pd0 with no demodulation."""
+    def test_parse_power_detector_pd0_no_demod(self):
+        """Test power detector parsing specified as pd0 with no demodulation."""
         self.parser.parse("pd0 pd1 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1", "node": "n1"})
 
-    def test_parse_photo_detector_pd1_one_demod(self):
-        """Test photo detector parsing specified as pd1 with one demodulation."""
+    def test_parse_power_detector_pd1_one_demod(self):
+        """Test power detector parsing specified as pd1 with one demodulation."""
         self.parser.parse("pd1 pd1 100 0 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1",
-                              "f1": 100, "phase1": 0,
+                              "f0": 100, "phase0": 0,
                               "node": "n1"})
 
-    def test_parse_photo_detector_pd1_one_demod_no_phase(self):
-        """Test photo detector parsing specified as pd1 with one demodulation and no phase."""
+    def test_parse_power_detector_pd1_one_demod_no_phase(self):
+        """Test power detector parsing specified as pd1 with one demodulation and no phase."""
         self.parser.parse("pd1 pd1 100 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1",
-                              "f1": 100,
+                              "f0": 100,
                               "node": "n1"})
 
-    def test_parse_photo_detector_pd2_two_demod(self):
-        """Test photo detector parsing specified as pd2 with two demodulations."""
+    def test_parse_power_detector_pd2_two_demod(self):
+        """Test power detector parsing specified as pd2 with two demodulations."""
         self.parser.parse("pd2 pd1 100 0 200 180 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1",
-                              "f1": 100, "phase1": 0,
-                              "f2": 200, "phase2": 180,
+                              "f0": 100, "phase0": 0,
+                              "f1": 200, "phase1": 180,
                               "node": "n1"})
 
-    def test_parse_photo_detector_pd2_two_demod_no_phase(self):
-        """Test photo detector parsing specified as pd2 with two demodulations and no phase."""
+    def test_parse_power_detector_pd2_two_demod_no_phase(self):
+        """Test power detector parsing specified as pd2 with two demodulations and no phase."""
         self.parser.parse("pd2 pd1 100 0 200 n1")
-        self.assertDictEqual(self.parser.blocks[None]["photo_detectors"][0],
+        self.assertDictEqual(self.parser.blocks[None]["power_detectors"][0],
                              {"name": "pd1",
-                              "f1": 100, "phase1": 0,
-                              "f2": 200,
+                              "f0": 100, "phase0": 0,
+                              "f1": 200,
                               "node": "n1"})
 
 
