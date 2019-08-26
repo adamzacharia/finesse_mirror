@@ -157,9 +157,9 @@ def xaxis(param, start, stop, steps, mode='lin', **kwargs):
     output : :class:`.Output`
     """
     if mode == 'lin':
-        return run_axes(param, np.linspace(start, stop, steps), **kwargs)
+        return run_axes(param, np.linspace(start, stop, steps + 1), **kwargs)
     else:
-        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps), **kwargs)
+        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps + 1), **kwargs)
 
 def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
     """
@@ -188,14 +188,14 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='
     output : :class:`.Output`
     """
     if mode1 == 'lin':
-        steps1 = np.linspace(start1, stop1, steps1)
+        steps1 = np.linspace(start1, stop1, steps1 + 1)
     else:
-        steps1 = np.logspace(np.log10(start1), np.log10(stop1), steps1)
+        steps1 = np.logspace(np.log10(start1), np.log10(stop1), steps1 + 1)
         
     if mode2 == 'lin':
-        steps2 = np.linspace(start2, stop2, steps2)
+        steps2 = np.linspace(start2, stop2, steps2 + 1)
     else:
-        steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2)
+        steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2 + 1)
         
     return run_axes(param1, steps1,
                     param2, steps2, **kwargs)
