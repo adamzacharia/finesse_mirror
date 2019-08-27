@@ -1,6 +1,9 @@
 """Simulation output"""
 
 import numpy as np
+import logging
+
+LOGGER = logging.getLogger(__name__)
 
 
 class Output:
