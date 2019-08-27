@@ -8,23 +8,17 @@ def abs_sq(arr):
     return arr.real**2 + arr.imag**2
 
 
-def reduceLU(
+def reduceGE(
     SRABGE,
     node,
     matmul,
     matinv,
+    matadd,
     N_limit_rel = 100,
     node_mark = lambda n : None,
 ):
     seq, req, req_alpha, seq_beta, seq_gamma, edge_map, = SRABGE
     #print("NODE:", node)
-
-    def matmul(A, B):
-        try:
-            ret = A @ B
-            return ret
-        except TypeError:
-            return A * B
 
     self_edge = edge_map[node, node]
 
@@ -45,7 +39,7 @@ def reduceLU(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -58,7 +52,7 @@ def reduceLU(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -74,7 +68,7 @@ def reduceLU(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -86,7 +80,7 @@ def reduceLU(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -114,11 +108,12 @@ def reduceLU(
     return True
 
 
-def reduceLU_testing(
+def reduceGE_testing(
     SRABGE,
     node,
     matmul,
     matinv,
+    matadd,
     N_limit_rel,
     node_mark = lambda n : None,
 ):
@@ -152,7 +147,7 @@ def reduceLU_testing(
                 return False
             prev_edge = edge_map_update.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map_update[(rnode, snode)] = prev_edge + prod
+                edge_map_update[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map_update[(rnode, snode)] = prod
 
@@ -161,7 +156,7 @@ def reduceLU_testing(
             prod = edge_map_update[rnode, snode]
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
             seq.setdefault(rnode, set()).add(snode)
@@ -174,7 +169,7 @@ def reduceLU_testing(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -192,7 +187,7 @@ def reduceLU_testing(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 
@@ -204,7 +199,7 @@ def reduceLU_testing(
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = prev_edge + prod
+                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
             else:
                 edge_map[(rnode, snode)] = prod
 

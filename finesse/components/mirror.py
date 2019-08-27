@@ -248,13 +248,16 @@ class Mirror(Surface):
         DC_sim.needs_source(...)
         DC_sim.needs_DC_for_AC(...)
         DC_sim.needs_DC_for_sweep(...)
-        AC_sim.needs_drive()
+        AC_sim.needs_drive((), ())
 
         if self.t.is_changing():
             DC_sim.changing_edge((), ())
 
+
     def _on_build(self, sim):
         nhom = sim.nhoms
+        values, is_changing = self._eval_parameters()
+
         self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
@@ -332,7 +335,6 @@ class Mirror(Surface):
                 # np.multiply(0, 0, out=sim[(self, 'p2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
 
-
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
         # mass, knm matrix etc.
@@ -373,7 +375,6 @@ class Mirror(Surface):
                     field_idx = (self.p2.o, freq.index, i),
                     vector = sig,
                 )
-
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:

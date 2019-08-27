@@ -19,6 +19,34 @@ from .utilities import (
 from .SREdense_numeric_inverse import SREdense_numeric_inverse
 
 
+def matadd(A, B):
+    """
+    Matadd which broadcasts scalars and allows functional edges
+    Addition of scalars is along the diagonal
+
+    TODO: must allow for broper >dimesion2 sets of arrays
+    """
+    if callable(A):
+        A = A()
+    if callable(B):
+        B = B()
+    if isinstance(A, numbers.Number):
+        if isinstance(B, numbers.Number):
+            return A + B
+        else:
+            B = np.copy(B)
+            #could be faster, but doesn't assume commutativity
+            B.flat[::B.shape[0]+1] = A + B.flat[::B.shape[0]+1]
+            return B
+    elif isinstance(B, numbers.Number):
+        A = np.copy(A)
+        #could be faster, but doesn't assume commutativity
+        A.flat[::A.shape[0]+1] = A.flat[::A.shape[0]+1] + B
+        return B
+    else:
+        return A + B
+
+
 def matmul(A, B):
     """
     Matmul which broadcasts scalars and allows functional edges
@@ -158,7 +186,7 @@ class SREDenseInverter(object):
                     if edge_prev is None:
                         edges_alpha[n_fr, n_to] = matmul(edge2, edge1)
                     else:
-                        edges_alpha[n_fr, n_to] = matmul(edge2, edge1) + edge_prev
+                        edges_alpha[n_fr, n_to] = matadd(matmul(edge2, edge1), edge_prev)
                     req_alpha2[n_to].add(n_fr)
         #now, perform a multiply with the betas
         for node, rset in req_alpha2.items():
@@ -170,7 +198,7 @@ class SREDenseInverter(object):
                     if edge_prev is None:
                         edges_clean[n_fr, n_to] = matmul(edge2, edge1)
                     else:
-                        edges_clean[n_fr, n_to] = matmul(edge2, edge1) + edge_prev
+                        edges_clean[n_fr, n_to] = matadd(matmul(edge2, edge1), edge_prev)
                     seq_beta_clean[n_fr].add(n_to)
         del req_alpha2
         del edges_alpha
@@ -220,11 +248,12 @@ def SRABE_simplify_trivial(
 
         vprint("REDUCING: ", node)
 
-        if SRABE_GE.reduceLU_testing(
+        if SRABE_GE.reduceGE_testing(
             SRABGE,
             node = node,
             matinv = matinv,
             matmul = matmul,
+            matadd = matadd,
             N_limit_rel = N_limit_rel,
         ):
             vprint("SUCCESS: ", node)
@@ -246,11 +275,12 @@ def SRABE_simplify_trivial(
 
         vprint("REDUCING: ", node)
 
-        if SRABE_GE.reduceLU_testing(
+        if SRABE_GE.reduceGE_testing(
             SRABGE,
             node = node,
             matinv = matinv,
             matmul = matmul,
+            matadd = matadd,
             N_limit_rel = N_limit_rel,
         ):
             vprint("SUCCESS: ", node)
