@@ -88,11 +88,6 @@ class Space(Connector):
         if portA is not None and portB is not None:
             self.connect(portA, portB)
 
-        self._knm_logging_info = {
-            "matrices" : set(["K12", "K21"]),
-            "couplings" : None
-        }
-
     @property
     def gouy_x(self):
         return np.degrees(self.__gouy_x)
@@ -224,7 +219,7 @@ class Space(Connector):
         self.__Is = np.ones((sim.nhoms, 1))
         self.__n = self._model.homs[:,0]
         self.__m = self._model.homs[:,1]
-        
+
     def _set_gouy_phase(self, sim):
         # get beam parameters
         node_q_map = sim.model.last_trace
@@ -233,10 +228,10 @@ class Space(Connector):
 
         self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
-    
+
     def _fill_matrix(self, sim, carrier=None):
         pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
-        
+
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
             a = np.diag(np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y)))

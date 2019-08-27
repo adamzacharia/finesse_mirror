@@ -16,6 +16,8 @@ ad ad20 2 0 0 nITM1
 ad ad30 3 0 0 nITM1
 #ad ad40 4 0 0 nITM1
 xaxis ITM xbeta lin 1u 100u 100
+#noxaxis
+yaxis re:im
 """
 
 def finesse2():
@@ -24,17 +26,20 @@ def finesse2():
     model = pykat.finesse.kat()
     model.verbose = False
     model.parse(CODE)
-    model.parse("""
-    yaxis log abs
-    #trace 40
-    #debug 128
-    """)
+    #model.parse("""
+    ##yaxis re:im
+    ##trace 40
+    ##debug 128
+    #""")
     out = model.run()
+    #print("Finesse 2:")
+    #print(f"ad00 = {out['ad00']}")
+    #print(f"ad10 = {out['ad10']}")
     return out
 
 def finesse3():
     import finesse
-    from finesse.utilities.xaxis import xaxis, noxaxis
+    #from finesse.utilities.xaxis import xaxis, noxaxis
 
     #finesse.LOGGER.setLevel("INFO")
 
@@ -43,6 +48,9 @@ def finesse3():
     #ifo.elements['s1'].select_loggable_knm_matrices([])
 
     out = ifo.run()
+    #print("Finesse 3:")
+    #print(f"ad00 = {out['ad00']}")
+    #print(f"ad10 = {out['ad10']}")
     return out
 
 outf2 = finesse2()
@@ -54,9 +62,9 @@ def rel_err(x, y):
 fig, ax = plt.subplots(2, 1, sharex=True)
 cols = ['xkcd:blue', 'xkcd:red', 'xkcd:orange', 'xkcd:darkgreen', 'xkcd:purple']
 for i in range(4):
-    ax[0].semilogy(outf3.x1, outf2[f"ad{i}0"][:-1], color=cols[i], label=f"HG{i}0 Finesse 2")
+    ax[0].semilogy(outf3.x1, abs(outf2[f"ad{i}0"]), color=cols[i], label=f"HG{i}0 Finesse 2")
     ax[0].semilogy(outf3.x1, abs(outf3[f"ad{i}0"]), color=cols[i], linestyle="--", label=f"HG{i}0 Finesse 3")
-    ax[1].plot(outf3.x1, rel_err(abs(outf2[f"ad{i}0"])[:-1], abs(outf3[f"ad{i}0"])), color=cols[i], label=f"HG{i}0 error")
+    ax[1].plot(outf3.x1, rel_err(abs(outf2[f"ad{i}0"]), abs(outf3[f"ad{i}0"])), color=cols[i], label=f"HG{i}0 error")
 
 ax[0].set_ylabel("amplitude")
 ax[1].set_ylabel("relative error")

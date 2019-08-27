@@ -98,7 +98,6 @@ class KatParser():
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
 
-        self.parser.text = text
         tokens = self.lexer.tokenize(text)
         self.parser.parse(tokens)
         errors = sorted(self.lexer.errors + self.parser.errors,
@@ -151,7 +150,7 @@ class KatParser():
         detector_constructors = {
                 "amplitude_detectors": detectors.AmplitudeDetector,
                 "quantum_noise_detectors": detectors.QuantumNoiseDetector,
-                "photo_detectors": detectors.PowerDetector
+                "power_detectors": detectors.PowerDetector
                 }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -440,7 +439,7 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
               "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "NOXAXIS", "PHOTO_DETECTOR",
+              "MODULATOR", "NOPLOT", "NOXAXIS", "POWER_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
               "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
 
@@ -452,7 +451,7 @@ class _KatLEX(Lexer):
     FTBLOCK_END = r"FTend"
     NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
-    PHOTO_DETECTOR = r"pd[0-9]*"
+    POWER_DETECTOR = r"pd[0-9]*"
     MAXTEM = r"maxtem"
     NOPLOT = r"noplot"
     GAUSS = r"gauss\*?"
@@ -592,7 +591,7 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    def PHOTO_DETECTOR(self, t):
+    def POWER_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -723,7 +722,7 @@ class _KatYACC(Parser):
                 "modulators": [],
                 "lenses": [],
                 "amplitude_detectors": [],
-                "photo_detectors": [],
+                "power_detectors": [],
                 "quantum_noise_detectors": [],
                 "cavities": [],
                 # Non-component commands
@@ -908,8 +907,8 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
 
-    @_("PHOTO_DETECTOR STRING STRING",
-       "PHOTO_DETECTOR STRING number_list STRING")
+    @_("POWER_DETECTOR STRING STRING",
+       "POWER_DETECTOR STRING number_list STRING")
     def instruction(self, p):
         # Parameters shared by all photodetectors.
         params = ["name", "node"]
@@ -918,11 +917,11 @@ class _KatYACC(Parser):
         ps = ["f{}", "phase{}"]
         if len(values) == 3:
             for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+                params.insert(n + 1, ps[n % 2].format(n // 2))
             values = [values[0], *values[1], values[2]]
 
         block = self.block
-        self.blocks[block]["photo_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
 
     @_("QUANTUM_NOISE_DETECTOR STRING STRING",
        "QUANTUM_NOISE_DETECTOR STRING number_list STRING")
@@ -934,7 +933,7 @@ class _KatYACC(Parser):
         ps = ["f{}", "phase{}"]
         if len(values) == 3:
             for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+                params.insert(n + 1, ps[n % 2].format(n // 2))
             values = [values[0], *values[1], values[2]]
 
         block = self.block
@@ -950,7 +949,7 @@ class _KatYACC(Parser):
         ps = ["f{}", "phase{}"]
         if len(values) == 3:
             for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+                params.insert(n + 1, ps[n % 2].format(n // 2))
             values = [values[0], *values[1], values[2]]
 
         params.insert(-1, "shot_only")
@@ -1116,12 +1115,14 @@ class _KatYACC(Parser):
         self.blocks[block]["yaxis"].append(dict(zip(params, values)))
 
     def error(self, p):
+        print(dir(self))
         if p is None:
-            msg = "expected a token"
+            msg = "Unexpected end of file"
+            self.errors.append((msg, None, None))
+            return
         elif p.type == "ERROR":
             return
-        else:
-            msg = f"got unexpected token {p.value} of type {p.type}"
+        msg = f"got unexpected token {p.value} of type {p.type}"
         self.errors.append((msg, p.lineno, p.index))
 
     @_('')
@@ -1151,8 +1152,15 @@ class KatParserError(ValueError):
         message = "\n"
         for error in errors:
             lineno = error[1]
-            line = text.split("\n")[lineno - 1]
-            pos = self.find_column(text, error[2])
+            idx = error[2]
+            if lineno is None:
+                # There is no lineno, as this was an end-of-file error,
+                # so assume error was on last non-empty lin
+                line = re.findall("[^\s]", text)[-1]
+                pos = len(text) - 1
+            else:
+                line = text.split("\n")[lineno - 1]
+                pos = self.find_column(text, idx)
             expected = ""
             for pattern, exp in self.expected.items():
                 if exp is not None and re.match(pattern, line) is not None:

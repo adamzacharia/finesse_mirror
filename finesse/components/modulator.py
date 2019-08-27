@@ -91,7 +91,7 @@ class Modulator(Connector, FrequencyGenerator):
                                      interaction_type=InteractionType.TRANSMISSION)
 
         self._knm_logging_info = {
-            "matrices" : set(["K12", "K21"]),
+            "matrices" : [], #set(["K12", "K21"]),
             "couplings" : None
         }
 
