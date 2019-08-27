@@ -280,7 +280,7 @@ class Mirror(Surface):
             np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
             np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
             np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
-
+                        
             if sim.is_audio:
                 assert(carrier is not None)
 

@@ -1669,13 +1669,17 @@ class Model(object):
 
         return trace
 
-    def run(self):
+    def run(self, **kwargs):
         if self.xaxis is not None:
             LOGGER.info('Running an xaxis simulation')
-            return xaxis.xaxis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'], self.xaxis['steps'], mode=self.xaxis['scale'])
+            return xaxis.xaxis(self.xaxis['parameter'],
+                               self.xaxis['min'],
+                               self.xaxis['max'],
+                               self.xaxis['steps'],
+                               mode=self.xaxis['scale'], **kwargs)
         else:
             LOGGER.info('Running an noxaxis simulation')
-            return xaxis.noxaxis(self)
+            return xaxis.noxaxis(self, **kwargs)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

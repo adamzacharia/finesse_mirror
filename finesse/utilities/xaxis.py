@@ -129,8 +129,8 @@ def run_axes(*args, model=None, **kwargs):
 
     return out
 
-def noxaxis(model):
-    return run_axes(model=model)
+def noxaxis(model, **kwargs):
+    return run_axes(model=model, **kwargs)
 
 def xaxis(param, start, stop, steps, mode='lin', **kwargs):
     """

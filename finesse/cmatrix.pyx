@@ -272,7 +272,7 @@ cdef class CCSMatrix(object):
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
-
+        
         #print(self.diag_map)
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
