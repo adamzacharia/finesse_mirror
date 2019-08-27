@@ -236,10 +236,11 @@ def SRABE_simplify_trivial(
         if node not in req.get(node, ()):
             continue
         diag = edge_map[node, node]
-        if diag == 1:
-            pass
-        elif diag == -1:
-            pass
+        if isinstance(diag, numbers.Number):
+            if diag == 1:
+                pass
+            elif diag == -1:
+                pass
         else:
             continue
 
