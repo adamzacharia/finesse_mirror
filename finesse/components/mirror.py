@@ -244,8 +244,20 @@ class Mirror(Surface):
 
         return M
 
+    def _gather(self, DC_sim, AC_sim):
+        DC_sim.needs_source(...)
+        DC_sim.needs_DC_for_AC(...)
+        DC_sim.needs_DC_for_sweep(...)
+        AC_sim.needs_drive((), ())
+
+        if self.t.is_changing():
+            DC_sim.changing_edge((), ())
+
+
     def _on_build(self, sim):
         nhom = sim.nhoms
+        values, is_changing = self._eval_parameters()
+
         self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
@@ -323,7 +335,6 @@ class Mirror(Surface):
                 # np.multiply(0, 0, out=sim[(self, 'p2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
 
-
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
         # mass, knm matrix etc.
@@ -339,8 +350,7 @@ class Mirror(Surface):
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
                 turn = -1**tn
-                idx = carrier_sim.field(self.p1.i, freq.carrier.index, i)
-                car = carrier_sim.out[idx]
+                car = carrier_sim.get_output(self.p1.i, freq.carrier.index, i)
                 sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
                 if (freq.order < 0):
                     # Conjugate lower sideband
@@ -365,7 +375,6 @@ class Mirror(Surface):
                     field_idx = (self.p2.o, freq.index, i),
                     vector = sig,
                 )
-
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:

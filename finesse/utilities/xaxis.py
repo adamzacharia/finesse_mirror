@@ -33,7 +33,7 @@ def run_axes(*args, model=None, **kwargs):
 
     **kwargs
         Passed to `Model.Build`
-    
+
     Examples
     --------
 
@@ -45,11 +45,11 @@ def run_axes(*args, model=None, **kwargs):
     >>> out = ifo.run_axes(ifo.l1.P, np.linspace(0,1,3), l1.phase, np.linspace(90,180,5))
     >>> print(out.P, out.x1, out.x2)
     """
-    from finesse.simulation import Output
-    
+    from finesse.analysis import Output
+
     if len(args) == 0 and model is not None:
         models = [model]
-        
+
     elif len(args) % 2 != 0:
         raise Exception("Arguments must be pairs of parameter followed by an array of values to scan over")
 
@@ -151,15 +151,15 @@ def xaxis(param, start, stop, steps, mode='lin', **kwargs):
         'lin' or 'log' for linear or logarithmic step sizes
     **kwargs
         Passed to `Model.Build`
-    
+
     Returns
     -------
     output : :class:`.Output`
     """
     if mode == 'lin':
-        return run_axes(param, np.linspace(start, stop, steps), **kwargs)
+        return run_axes(param, np.linspace(start, stop, steps + 1), **kwargs)
     else:
-        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps), **kwargs)
+        return run_axes(param, np.logspace(np.log10(start), np.log10(stop), steps + 1), **kwargs)
 
 def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
     """
@@ -182,21 +182,21 @@ def x2axis(param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='
         'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
     **kwargs
         Passed to `Model.Build`
-    
+
     Returns
     -------
     output : :class:`.Output`
     """
     if mode1 == 'lin':
-        steps1 = np.linspace(start1, stop1, steps1)
+        steps1 = np.linspace(start1, stop1, steps1 + 1)
     else:
-        steps1 = np.logspace(np.log10(start1), np.log10(stop1), steps1)
-        
+        steps1 = np.logspace(np.log10(start1), np.log10(stop1), steps1 + 1)
+
     if mode2 == 'lin':
-        steps2 = np.linspace(start2, stop2, steps2)
+        steps2 = np.linspace(start2, stop2, steps2 + 1)
     else:
-        steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2)
-        
+        steps2 = np.logspace(np.log10(start2), np.log10(stop2), steps2 + 1)
+
     return run_axes(param1, steps1,
                     param2, steps2, **kwargs)
 

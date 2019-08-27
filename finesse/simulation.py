@@ -20,131 +20,10 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
+from finesse.analysis import Output
 from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
-
-class Output(object):
-    """
-    This in an object that holds outputs from running a simulation. It is
-    essentially a wrapped up Numpy structured array whose named elements are
-    the names of outputs in a model.
-
-    Detectors are stored in the array by their name. So you can use::
-
-        output['detector_name']
-
-    or, if the key has an attribute called `name` (as all Finesse.detectors do)
-    it will use that, so using::
-
-        output[ifo.detector]
-
-    will return the same values.
-
-    The underlying storage format is a Numpy structured array. You can select
-    runs by::
-
-        output[ifo.detector][a:b:c]
-
-    where `a:b:c` is your slice. Or you can select multiple outputs with::
-
-        output[['det1', 'det2']][a:b:c]
-    """
-
-    def __init__(self, model, shape):
-        """
-        Constructs a new `Output` object from the specified `model`.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            Model object to get simulation data from
-
-        shape : :class:`numpy.ndarray`
-            The shape of the underlying data array. use a single integer for 1D
-            outputs, N-dimensional outputs can be specified by using tuples, i.e.
-            (10,5,100) for a 3D array with the requested sizes.
-        """
-        self._outputs = {}
-        self._num = -1
-        self._model = model
-        self._units  = []
-        self._axes = None
-
-        dtypes = []
-
-        for det in model.detectors:
-            dtypes.append((det.name, det.dtype))
-
-        LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
-
-        self._dtype   = np.dtype(dtypes)
-        self._outputs = np.zeros(shape, dtype=self._dtype)
-
-    def __getattr__(self, key):
-        return self[key]
-
-    def __str__(self):
-        return str(self._outputs)
-
-    @property
-    def axes(self): return self._axes
-
-    @property
-    def entries(self):
-        """
-        The number of outputs that have been stored in here so far
-        """
-        return self._num + 1
-
-    @property
-    def shape(self):
-        return self._outputs.shape
-
-    @property
-    def outputs(self):
-        """
-        Returns all the outputs that have been stored.
-        """
-        return self._Output__outputs.dtype.names
-
-    def expand(self, shape):
-        """
-        Expands the output buffer by `shape` elements. This will be slow if you
-        call repeatedly to increase by just a few elements as the whole array
-        is copied into a new block of memory.
-
-        Parameters
-        ==========
-        shape
-            Shape of new array to make
-        """
-        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
-
-    def __getitem__(self, key):
-        if hasattr(key, 'name'):
-            return self._outputs[key.name]
-        else:
-            return self._outputs[key]
-
-    def update(self, index):
-        """
-        Calling this will compute all detector outputs and add an entry to
-        the outputs stored. Calling it multiple times without re-running
-        the simulation will result in duplicate entries.
-
-        Parameters
-        ==========
-
-        index : (int, ...)
-           Index to calculate the outputs for, use tuples of N-size for
-           N-dimensional outputs
-        """
-        for det in self._model.detectors:
-            o = det.get_output(self._model.carrier_simulation, self._model.signal_simulation)
-            self[det][index] = o
-
-        self._num += 1
 
 
 @canFreeze
@@ -224,28 +103,6 @@ class BaseSimulation(object):
         :getter: Returns the name of the simulation (read-only).
         """
         return self._name
-
-    @property
-    def M(self):
-        """
-        A weak reference to the underlying Matrix object.
-
-        .. note::
-
-            References to the Matrix should not be kept.
-
-        :getter: Returns a weak reference to the underlying matrix (read-only).
-        """
-        return weakref.ref(self._M)
-
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        return self._Mq
 
     @property
     def num_equations(self):
@@ -367,10 +224,6 @@ class BaseSimulation(object):
             if hasattr(comp, "_fill_qnoise_rhs"):
                 comp._fill_qnoise_rhs(self)
 
-    def set_source(self, field_idx, vector):
-        self.M().set_rhs(self.field(*field_idx), vector)
-        return
-
     def get_frequency_object(self, frequency):
         """
         This returns a :class:`finesse.frequency.Frequency` object.
@@ -401,7 +254,6 @@ class BaseSimulation(object):
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = OrderedDict()
-        self._qsubmatrices = OrderedDict()
         self._node_info    = OrderedDict()
         self.NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
@@ -526,6 +378,308 @@ class BaseSimulation(object):
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
+                
+    def solve(self):
+        """
+        Solves the current state of the simulation. `self.out` should be populated with the solution vector
+        once this has been called.
+        """
+        raise NotImplementedError()
+
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
+
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
+        """
+        raise NotImplementedError()
+
+    def _unbuild(self):
+        # let elements know that we have now finished this
+        # simulation and do any cleanup if they need to
+        for el in self.model.elements.values():
+            if hasattr(el, "_on_unbuild"):
+                el._on_unbuild(self)
+
+    def __exit__(self, type_, value, traceback):
+        raise NotImplementedError
+
+    def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+        if self.is_modal:
+            self.model.beam_trace(**self.model.beam_trace_args)
+            self.compute_knm()
+            self.set_spaces_gouy_phase()
+
+        self._frequency_map = {f.f:f for f in self.frequencies}
+
+        # fill_all True until we get a better method for detecting what stuff is being updated
+        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
+        if zero_rhs:    self._clear_rhs()
+        if fill_rhs: self.fill_rhs(carriers)
+
+    def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+        """Executes the simulation for model in its current state.
+
+        Takes the following steps to compute an output:
+         * Clears the RHS vector (if zero_rhs = True)
+         * Fills the matrix (if keep_matrix = True)
+         * Fills the RHS vector (if fill_rhs = True)
+         * Solves
+         * Fills the detector output list
+
+        Results are saved in `Simulation.out` property.
+
+        Parameters
+        ----------
+        carriers : :class:`Simulation`
+            If running an audio sideband simulation then the carrier fields
+            simulation object must be supplied.
+        zero_rhs : boolean
+            If true the input vector is not zeroed before filling. This is to enable you
+            to inject custom intput vectors if desired.
+        fill_rhs: boolean
+            If True the input vector is filled, if not the current memory state will be used
+        fill_matrix: boolean
+            If True the matrix will be filled, if not the current memory state will be used
+        Returns
+        -------
+        out : :class:`numpy.ndarray`
+            The solved RHS vector.
+        """
+        if not self.model.is_built:
+            raise Exception("Model has not been built")
+
+        self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
+
+        self.solve()
+
+        # TODO ddb: if audio and quantum calcs needed
+        if self.is_audio and False:
+            self.fill_qnoise_rhs()
+
+        return self.out
+
+    def __copy__(self):
+        raise Exception("Simulation objects can not be copied")
+
+    def __deepcopy__(self, memo):
+        raise Exception("Simulation objects can not be deepcopied")
+
+
+class KLUSimulation(BaseSimulation):
+    def active(self):
+        return self._M is not None
+
+    def print_matrix(self):
+        self._M.print_matrix()
+
+    def _clear_rhs(self):
+        return self.M().clear_rhs()
+
+    def set_source(self, field_idx, vector):
+        self.M().set_rhs(self.field(*field_idx), vector)
+        return
+
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        # As we put -1 on diagonals we actually solve the negative
+        # of the system, so inverse that here...
+        # -1 here because we compute the negative of the interferometer
+        # matrix. Why? Because the -1 sign only gets applied once along the
+        # diagonal rather than for every non-diagonal element. Which means
+        # equations are written as they are in math.
+        self._M.refactor()
+        self.out = -1*self._M.solve()
+        return
+
+    @property
+    def M(self):
+        """
+        A weak reference to the underlying Matrix object.
+
+        .. note::
+
+            References to the Matrix should not be kept.
+
+        :getter: Returns a weak reference to the underlying matrix (read-only).
+        """
+        return weakref.ref(self._M)
+
+    @property
+    def Mq(self):
+        """
+        A reference to the underlying quantum Matrix object.
+
+        :getter: Returns a reference to the quantum matrix (read-only).
+        """
+        return self._Mq
+
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
+
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
+        """
+        # Set the matrix method we'll be using to run this simulation
+        self._M = KLUMatrix(self.name)
+        # Initialising the simulation expects there to be a self._M class that handles the
+        # matrix build/memory/etc. This must be set before initialising.
+
+        self._initialise()
+
+        self._M.construct()
+        self._fill()
+        #self.print_matrix()
+        self._M.factor()
+
+        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
+        # TODO ddb: create sparse noise source matrix
+        # TODO ddb: noise calculations probably more generic than just quantum
+        if self.is_audio:
+            self._Mq = np.zeros(self._M.num_equations)
+
+        return self
+
+    def __exit__(self, type_, value, traceback):
+        self._unbuild()
+
+        _ref = self._M
+
+        self._M           = None
+        self._Mq          = None
+        self._submatrices = None
+
+        refs = gc.get_referrers(_ref)
+        Nref = len(refs)
+
+        if Nref > 0:
+            LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
+                        f" a reference to the matrix object {repr(self._M)}."
+                        " Could lead to excessive memory usage if not released.")
+            for _ in refs:
+                LOGGER.warn(f" - {repr(_)}")
+
+        del _ref
+
+    def _initialise_submatrices(self):
+        # Add in the diagonal elements of the matrix
+        for n, node_inf in self._node_info.items():
+            Nsm = node_inf.nfreqs
+            Neq = node_inf.nhoms
+            for freq in range(Nsm):
+                fidx = self.findex(n, freq)  # Get index for this submatrix
+                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+
+        _done = {}
+        # Loop over every edge in the network which represents a bunch of
+        # connections between frequencies and HOMs between two nodes
+        for owner in self._edge_owners:
+            if owner in _done:
+                continue
+
+            couples_f = isinstance(owner, FrequencyGenerator)
+
+            # For each connection this element wants...
+            for name in owner._registered_connections:
+                # convert weak ref (input, output)
+                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
+
+                # If we are a carrier matrix only compute optics, no AC electronics or mechanics
+                if not self.is_audio:
+                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
+                        continue
+
+                # Loop over all the frequencies we can couple between and add
+                # submatrixes to the overall model
+                for i, ifreq in enumerate(self.frequencies):
+                    for j, ofreq in enumerate(self.frequencies):
+                        # For each input and output frequency check if our
+                        # element wants to couple them at this
+                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
+                            continue
+                        elif not couples_f and ifreq != ofreq:
+                            # If it doesn't couple frequencies and the
+                            # frequencies are different then ignore
+                            continue
+
+                        iodx = []  # submatrix indices
+                        tags = []  # descriptive naming tags for submatrix key
+                        key_name = re.sub(r"^[^.]*\.", "", name)
+                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        key  = [owner, key_name]
+
+                        # Get simulation unique indices for submatrix
+                        # position. How we get these depends on the type of
+                        # the nodes involved
+                        for freq, node in zip((ifreq, ofreq), nio):
+                            if node.type is NodeType.OPTICAL:
+                                iodx.append(self.findex(node, freq.index))
+                                tags.append(freq.name)
+                                key.append(freq)
+                            else:
+                                # Mechanical and electrical don't have multiple
+                                # freqs, so always use the zeroth frequency index
+                                iodx.append(self.findex(node, 0))
+                                tags.append('audio')
+                                key.append(None)
+
+                        assert(len(iodx) == 2)
+                        assert(len(key) == 4)
+
+                        if tuple(key) not in self._submatrices:
+                            smname = "{}__{}__{}".format(name, *tags)
+
+                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # Then we get a view of the underlying matrix which we set the values with.
+                            # Store one for each frequency. By requesting this view we are telling
+                            # the matrix that these elements should be non-zero in the model
+                            self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self._submatrices[tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception("Requested submatrix has already been requested,"
+                                                "but new one has different indices")
+                            else:
+                                continue
+
+            _done[owner] = True
+
+
+class DebugSimulation(BaseSimulation):
+    def active(self):
+        return self._M is not None
+
+    def print_matrix(self):
+        self._M.print_matrix()
+
+    def solve(self):
+        self.out = None
+        return
+
+    def __enter__(self):
+        """
+        When entered the Simulation object will create the matrix to be used in
+        the simulation.
+
+        This is where the matrix gets allocated and constructed. It will expect
+        that the model structure does not change after this until it has been
+        exited.
+        """
+        # Initialising the simulation expects there to be a self._M class that handles the
+        # matrix build/memory/etc. This must be set before initialising.
+
+        self._initialise()
+        self._fill()
+        return self
 
     def _initialise_submatrices(self):
         # Add in the diagonal elements of the matrix
@@ -614,160 +768,11 @@ class BaseSimulation(object):
 
             _done[owner] = True
 
-    def _clear_rhs(self):
-        return self.M().clear_rhs()
-
-    def solve(self):
-        """
-        Solves the current state of the simulation. `self.out` should be populated with the solution vector
-        once this has been callled.
-        """
-        raise NotImplementedError()
-
-    def __enter__(self):
-        """
-        When entered the Simulation object will create the matrix to be used in
-        the simulation.
-
-        This is where the matrix gets allocated and constructed. It will expect
-        that the model structure does not change after this until it has been
-        exited.
-        """
-        raise NotImplementedError()
-
     def __exit__(self, type_, value, traceback):
-        # let elements know that we have now finished this
-        # simulation and do any cleanup if they need to
-        for el in self.model.elements.values():
-            if hasattr(el, "_on_unbuild"):
-                el._on_unbuild(self)
-
-        _ref = self._M
-
-        self._M           = None
-        self._Mq          = None
-        self._submatrices = None
-
-        refs = gc.get_referrers(_ref)
-        Nref = len(refs)
-
-        if Nref > 0:
-            LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
-                        f" a reference to the matric object {repr(self._M)}."
-                        " Could lead to excessive memory usage if not released.")
-            for _ in refs:
-                LOGGER.warn(f" - {repr(_)}")
-
-        del _ref
-
-    def active(self):
-        return self._M is not None
-
-    def print_matrix(self):
-        self._M.print_matrix()
-
-    def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
-        if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
-            self.compute_knm()
-            self.set_spaces_gouy_phase()
-
-        self._frequency_map = {f.f:f for f in self.frequencies}
-
-        # fill_all True until we get a better method for detecting what stuff is being updated
-        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:    self._clear_rhs()
-        if fill_rhs: self.fill_rhs(carriers)
-        
-    def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
-        """Executes the simulation for model in its current state.
-
-        Takes the following steps to compute an output:
-         * Clears the RHS vector (if zero_rhs = True)
-         * Fills the matrix (if keep_matrix = True)
-         * Fills the RHS vector (if fill_rhs = True)
-         * Solves
-         * Fills the detector output list
-
-        Results are saved in `Simulation.out` property.
-
-        Parameters
-        ----------
-        carriers : :class:`Simulation`
-            If running an audio sideband simulation then the carrier fields
-            simulation object must be supplied.
-        zero_rhs : boolean
-            If true the input vector is not zeroed before filling. This is to enable you
-            to inject custom intput vectors if desired.
-        fill_rhs: boolean
-            If True the input vector is filled, if not the current memory state will be used
-        fill_matrix: boolean
-            If True the matrix will be filled, if not the current memory state will be used
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The solved RHS vector.
-        """
-        if not self.model.is_built:
-            raise Exception("Model has not been built")
-
-        self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
-
-        self.solve()
-
-        # TODO ddb: if audio and quantum calcs needed
-        if self.is_audio and False:
-            self.fill_qnoise_rhs()
-            
-        return self.out
-
-    def __copy__(self):
-        raise Exception("Simulation objects can not be copied")
-
-    def __deepcopy__(self, memo):
-        raise Exception("Simulation objects can not be deepcopied")
-
-
-class KLUSimulation(BaseSimulation):
-    def solve(self):
-        if not nx.is_frozen(self.model.network):
-            raise Exception("Model has not been built")
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self._M.refactor()
-        self.out = -1*self._M.solve()
         return
 
-    def __enter__(self):
-        """
-        When entered the Simulation object will create the matrix to be used in
-        the simulation.
+    def _clear_rhs(self):
+        return None
 
-        This is where the matrix gets allocated and constructed. It will expect
-        that the model structure does not change after this until it has been
-        exited.
-        """
-        # Set the matrix method we'll be using to run this simulation
-        self._M = KLUMatrix(self.name)
-        # Initialising the simulation expects there to be a self._M class that handles the
-        # matrix build/memory/etc. This must be set before initialising.
-
-        self._initialise()
-
-        self._M.construct()
-        self._fill()
-        #self.print_matrix()
-        self._M.factor()
-
-        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
-        # TODO ddb: create sparse noise source matrix
-        # TODO ddb: noise calculations probably more generic than just quantum
-        if self.is_audio:
-            self._Mq = np.zeros(self._M.num_equations)
-
-        return self
+    def set_source(self, field_idx, vector):
+        return None

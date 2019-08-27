@@ -3,10 +3,34 @@ Computes the laser power in an interferometer output or the power from an electr
 """
 
 import numpy as np
+import logging
 
 from finesse.detectors.general import Detector
+from finesse.element import model_parameter, Rebuild
+
+LOGGER = logging.getLogger(__name__)
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
+@model_parameter("f0", None, Rebuild.Frequencies)
+@model_parameter("f1", None, Rebuild.Frequencies)
+@model_parameter("f2", None, Rebuild.Frequencies)
+@model_parameter("f3", None, Rebuild.Frequencies)
+@model_parameter("f4", None, Rebuild.Frequencies)
+@model_parameter("f5", None, Rebuild.Frequencies)
+@model_parameter("f6", None, Rebuild.Frequencies)
+@model_parameter("f7", None, Rebuild.Frequencies)
+@model_parameter("f8", None, Rebuild.Frequencies)
+@model_parameter("f9", None, Rebuild.Frequencies)
+@model_parameter("phase0", None, Rebuild.Frequencies)
+@model_parameter("phase1", None, Rebuild.Frequencies)
+@model_parameter("phase2", None, Rebuild.Frequencies)
+@model_parameter("phase3", None, Rebuild.Frequencies)
+@model_parameter("phase4", None, Rebuild.Frequencies)
+@model_parameter("phase5", None, Rebuild.Frequencies)
+@model_parameter("phase6", None, Rebuild.Frequencies)
+@model_parameter("phase7", None, Rebuild.Frequencies)
+@model_parameter("phase8", None, Rebuild.Frequencies)
+@model_parameter("phase9", None, Rebuild.Frequencies)
 class PowerDetector(Detector):
     """
     A class representing a power detector which calculates the laser power
@@ -45,9 +69,15 @@ class PowerDetector(Detector):
 
         Detector.__init__(self, name, node, dtype=dtype, unit='W')
 
-        # TODO: Make these private / have getter & setter?
-        self.freqs = freqs
-        self.phases = phases
+        if len(freqs) > 10:
+            LOGGER.warn("PowerDetector only supports up to 10 demodulations.")
+            freqs = freqs[:10]
+            phases = phases[:10]
+        for i, f in enumerate(freqs):
+            setattr(self, f"f{i}", f)
+        for i, p in enumerate(phases):
+            setattr(self, f"phase{i}", p)
+
         self.__power_coeffs = {}
 
     def mask(self, n, m, factor):
@@ -60,6 +90,19 @@ class PowerDetector(Detector):
     def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
         power = 0
+        values, is_changing = self._eval_parameters()
+        freqs = []
+        phases = []
+        for k, v in values.items():
+            if v is None:
+                continue
+            if k.startswith("f"):
+                freqs.append(v)
+            elif k.startswith("phase"):
+                phases.append(v)
+
+        freqs = np.array(freqs)
+        phases = np.array(phases)
 
         if self.__mode == "dc":
             for hom, hom_idx in DC.model.mode_index_map.items():
@@ -73,7 +116,6 @@ class PowerDetector(Detector):
                         #inner = DC.out[DC.field(self._node, f2.index, hom_idx)]
                         outer = DC.get_DC_out(self._node, f1.index, hom_idx)
                         inner = DC.get_DC_out(self._node, f2.index, hom_idx)
-                        
                         mode_power += outer * np.conj(inner)
 
                 if hom in self.__power_coeffs:
@@ -82,15 +124,15 @@ class PowerDetector(Detector):
                     power += mode_power
             power = power.real * self._model._EPSILON0_C / 2    # Watts
         else:
-            num_demod = len(self.freqs)
+            num_demod = len(freqs)
             num_mixes, fmix = self._create_mix_table(num_demod)
             z = np.zeros(num_mixes, dtype=np.complex128)
             for mix_index in range(num_mixes):
                 # TODO: Is self.freqs correct here?
-                f_ref = sum(fmix[mix_index] * self.freqs)
+                f_ref = sum(fmix[mix_index] * freqs)
                 z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
-            z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes)
-            power = self._get_demodulation_signal(num_demod, z_tmp)
+            z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes, phases)
+            power = self._get_demodulation_signal(num_demod, z_tmp, phases)
 
         return self.dtype(power)
 
@@ -121,8 +163,7 @@ class PowerDetector(Detector):
         amplitude_sum = 0
         for f1 in sim.frequencies:
             for f2 in sim.frequencies:
-                # TODO: check closeness?
-                if np.abs(f1.f - f2.f - f_ref) == 0:
+                if np.isclose(f1.f - f2.f, f_ref) == 0:
                     # TODO: One signal, one carrier
                     factor = 1
                     #outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
@@ -138,43 +179,43 @@ class PowerDetector(Detector):
                         amplitude_sum *= self.__power_coeffs[hom]
         return amplitude_sum
 
-    def _set_demodulation_phase(self, num_demod, z, fmix, num_mixes):
+    def _set_demodulation_phase(self, num_demod, z, fmix, num_mixes, phases):
         phi = np.zeros(num_mixes)
         for demod_index in range(num_demod - 1):
             z1 = 0
             z2 = 0
             # Max phase
-            if (self.phases[demod_index] == "max"):
+            if (phases[demod_index] == "max"):
                 for mix_index in range(num_mixes):
                     if fmix[mix_index][demod_index] < 0:
                         z1 += z[mix_index]
                     else:
                         z2 += z[mix_index]
                 phi_max = 0.5 * (np.angle(z2) - np.angle(z1))
-                self.phases[demod_index] = phi_max
+                phases[demod_index] = phi_max
                 for mix_index in range(num_mixes):
                     phi[mix_index] -= phi_max * fmix[mix_index][demod_index]
             # User-defined phase
             else:
                 for mix_index in range(num_mixes):
-                    phi[mix_index] -= (self.phases[demod_index]
+                    phi[mix_index] -= (phases[demod_index]
                                        * fmix[mix_index][demod_index])
         z_tmp = 0
         for mix_index in range(num_mixes):
             z_tmp += z[mix_index] * np.exp(1j * phi[mix_index])
         return z_tmp
 
-    def _get_demodulation_signal(self, num_demod, demod_amp):
+    def _get_demodulation_signal(self, num_demod, demod_amp, phases):
         z = demod_amp
         # Max phase
         if self.__mode == "network":
             pass
-        elif (self.phases[-1] == "max"):
+        elif (phases[-1] == "max"):
             z = np.abs(demod_amp)
         # User-defined phase
         else:
-            z = (np.real(demod_amp) * np.cos(self.phases[num_demod - 1])
-                 + np.imag(demod_amp) * np.sin(self.phases[num_demod - 1]))
+            z = (np.real(demod_amp) * np.cos(phases[num_demod - 1])
+                 + np.imag(demod_amp) * np.sin(phases[num_demod - 1]))
         z *= 0.5**(num_demod - 1)
         # TODO: Transfer
         return z * self._model._EPSILON0_C / 2    # Watts

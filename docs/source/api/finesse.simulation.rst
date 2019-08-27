@@ -12,5 +12,6 @@ Classes
 .. autosummary::
     :toctree: simulation
 
-    Simulation
+    BaseSimulation
+    KLUSimulation
     Output
