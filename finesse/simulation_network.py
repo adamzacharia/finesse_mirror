@@ -263,6 +263,9 @@ class DigraphSimulationBase(simulation.BaseSimulation):
         self._first_solve = False
         self.out_semantic = out_semantic
 
+        #TODO, return the correct output type
+        self.out = out_semantic
+
     def _clear_rhs(self):
         self._M_sources.clear()
         return
