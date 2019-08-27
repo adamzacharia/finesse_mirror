@@ -56,7 +56,6 @@ higher-order-mode content and the frequencies present.
 
     Model.epsilon
     Model.frequencies
-    Model.fsig
     Model.gauss_commands
     Model.homs
     Model.last_trace

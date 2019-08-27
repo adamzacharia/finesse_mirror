@@ -182,7 +182,7 @@ class Beamsplitter(Surface):
         self._register_node_coupling(self.mech.z, self.p4.o)
 
         self._knm_logging_info = {
-            "matrices" : set(["K12", "K21", "K34", "K43", "K24", "K42", "K13", "K31"]),
+            "matrices" : [], #set(["K12", "K21", "K34", "K43", "K24", "K42", "K13", "K31"]),
             "couplings" : None
         }
 

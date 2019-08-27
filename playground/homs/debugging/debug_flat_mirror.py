@@ -33,8 +33,7 @@ def finesse3():
     finesse.LOGGER.setLevel("INFO")
 
     ifo = finesse.parse(CODE)
-    ifo.ITM.select_loggable_knm_matrices("K11")#, couplings=[(0,0,1,0), (1,0,0,0)])
-    ifo.elements['s1'].select_loggable_knm_matrices([])
+    ifo.ITM.select_loggable_knm_matrices("K22")#, couplings=[(0,0,1,0), (1,0,0,0)])
 
     out = ifo.run()
     return out
