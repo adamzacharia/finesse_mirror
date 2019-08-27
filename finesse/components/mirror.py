@@ -244,6 +244,15 @@ class Mirror(Surface):
 
         return M
 
+    def _gather(self, DC_sim, AC_sim):
+        DC_sim.needs_source(...)
+        DC_sim.needs_DC_for_AC(...)
+        DC_sim.needs_DC_for_sweep(...)
+        AC_sim.needs_drive()
+
+        if self.t.is_changing():
+            DC_sim.changing_edge((), ())
+
     def _on_build(self, sim):
         nhom = sim.nhoms
         self.__Is = np.ones((sim.nhoms, 1))
@@ -339,8 +348,7 @@ class Mirror(Surface):
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
                 turn = -1**tn
-                idx = carrier_sim.field(self.p1.i, freq.carrier.index, i)
-                car = carrier_sim.out[idx]
+                car = carrier_sim.get_output(self.p1.i, freq.carrier.index, i)
                 sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
                 if (freq.order < 0):
                     # Conjugate lower sideband

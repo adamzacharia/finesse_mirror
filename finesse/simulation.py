@@ -226,28 +226,6 @@ class BaseSimulation(object):
         return self._name
 
     @property
-    def M(self):
-        """
-        A weak reference to the underlying Matrix object.
-
-        .. note::
-
-            References to the Matrix should not be kept.
-
-        :getter: Returns a weak reference to the underlying matrix (read-only).
-        """
-        return weakref.ref(self._M)
-
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        return self._Mq
-
-    @property
     def num_equations(self):
         r"""
         The number of equations the configuration consists of, given by,
@@ -401,7 +379,6 @@ class BaseSimulation(object):
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = OrderedDict()
-        self._qsubmatrices = OrderedDict()
         self._node_info    = OrderedDict()
         self.NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
 
@@ -617,7 +594,7 @@ class BaseSimulation(object):
     def solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector
-        once this has been callled.
+        once this has been called.
         """
         raise NotImplementedError()
 
@@ -632,12 +609,15 @@ class BaseSimulation(object):
         """
         raise NotImplementedError()
 
-    def __exit__(self, type_, value, traceback):
+    def _unbuild(self):
         # let elements know that we have now finished this
         # simulation and do any cleanup if they need to
         for el in self.model.elements.values():
             if hasattr(el, "_on_unbuild"):
                 el._on_unbuild(self)
+
+    def __exit__(self, type_, value, traceback):
+        self._unbuild()
 
         _ref = self._M
 
@@ -650,18 +630,12 @@ class BaseSimulation(object):
 
         if Nref > 0:
             LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
-                        f" a reference to the matric object {repr(self._M)}."
+                        f" a reference to the matrix object {repr(self._M)}."
                         " Could lead to excessive memory usage if not released.")
             for _ in refs:
                 LOGGER.warn(f" - {repr(_)}")
 
         del _ref
-
-    def active(self):
-        return self._M is not None
-
-    def print_matrix(self):
-        self._M.print_matrix()
 
     def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         if self.is_modal:
@@ -715,7 +689,7 @@ class BaseSimulation(object):
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:
             self.fill_qnoise_rhs()
-            
+
         return self.out
 
     def __copy__(self):
@@ -726,6 +700,12 @@ class BaseSimulation(object):
 
 
 class KLUSimulation(BaseSimulation):
+    def active(self):
+        return self._M is not None
+
+    def print_matrix(self):
+        self._M.print_matrix()
+
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
@@ -739,6 +719,28 @@ class KLUSimulation(BaseSimulation):
         self._M.refactor()
         self.out = -1*self._M.solve()
         return
+
+    @property
+    def M(self):
+        """
+        A weak reference to the underlying Matrix object.
+
+        .. note::
+
+            References to the Matrix should not be kept.
+
+        :getter: Returns a weak reference to the underlying matrix (read-only).
+        """
+        return weakref.ref(self._M)
+
+    @property
+    def Mq(self):
+        """
+        A reference to the underlying quantum Matrix object.
+
+        :getter: Returns a reference to the quantum matrix (read-only).
+        """
+        return self._Mq
 
     def __enter__(self):
         """

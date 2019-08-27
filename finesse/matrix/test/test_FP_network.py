@@ -39,7 +39,7 @@ def finesse_setup():
 #
 # *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
-def test_fabry_perot_digraph_base(finesse_setup, tpath):
+def test_fabry_perot_digraph_base(finesse_setup, tpath, plot):
     ifo = finesse.parse("""
     l l1 1 0 n0
     s s1 0 n0 n1
@@ -57,7 +57,7 @@ def test_fabry_perot_digraph_base(finesse_setup, tpath):
     """)
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, tSimulation = DigraphSimulationBase)
+    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -91,7 +91,7 @@ def test_fabry_perot_digraph(finesse_setup, tpath):
     """)
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, tSimulation = DigraphSimulation)
+    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
