@@ -24,16 +24,17 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
     ----------
     model : :class:`.Model`
         The Finesse model to run.
-    solution_type : callable
-        The class type to use to provide the solution. This must be a class which supports the
-        interface defined by :class:`.BaseSolution`.
     """
-    def __init__(self, model, solution_type):
+    def __init__(self, model):
         self._solution = None
         self._constraints = []
-
         self.model = model
-        self.solution_type = solution_type
+
+    @property
+    def solution(self):
+        if self._solution is None:
+            raise Exception("Solution has not been computed. Call run().")
+        return self._solution
 
     def add_constraint(self, constraint):
         if constraint in self._constraints:
@@ -59,12 +60,13 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
         """Runs before the main simulation."""
         pass
 
-    def _do_run(self):
+    @abc.abstractmethod
+    def _run(self):
         """Runs the simulation.
 
         This method should populate self._solution.
         """
-        pass
+        raise NotImplementedError
 
     def _post_run(self):
         """Runs after the main simulation."""
