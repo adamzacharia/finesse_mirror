@@ -4,6 +4,7 @@
 from __future__ import division, print_function, unicode_literals
 import numpy as np
 
+
 def abs_sq(arr):
     return arr.real**2 + arr.imag**2
 

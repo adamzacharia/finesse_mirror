@@ -58,13 +58,13 @@ def SRE_copy(sre):
     return seq, req, edges
 
 
-def check_seq_req_balance(seq, req, edge_map = None):
+def check_seq_req_balance(seq, req, edges = None):
     for node, seq_set in seq.items():
         for snode in seq_set:
             assert(node in req[snode])
-            if edge_map and (node, snode) not in edge_map:
+            if edges and (node, snode) not in edges:
                 warnings.warn(repr((node, snode)) + 'not in edge map')
-                edge_map[node, snode] = 0
+                edges[node, snode] = 0
 
     for node, req_set in req.items():
         for rnode in req_set:
@@ -74,7 +74,7 @@ def check_seq_req_balance(seq, req, edge_map = None):
 def color_purge_inplace(
     start_set, emap,
     seq, req,
-    edge_map,
+    edges,
 ):
     #can't actually purge, must color all nodes
     #from the exception set and then subtract the
@@ -99,7 +99,7 @@ def color_purge_inplace(
     purge_set = full_set - active_set
     #print("FULL_SET", active_set)
     #print("PURGE", len(purge_set), len(full_set))
-    purge_subgraph_inplace(seq, req, edge_map, purge_set)
+    purge_subgraph_inplace(seq, req, edges, purge_set)
 
 
 def purge_reqless_inplace(
@@ -108,13 +108,13 @@ def purge_reqless_inplace(
         except_set = None,
         req_alpha  = None,
         seq_beta   = None,
-        edge_map   = None,
+        edges   = None,
 ):
     if except_set is None:
         except_set = set(req_alpha.keys())
     color_purge_inplace(
         except_set, seq,
-        seq, req, edge_map,
+        seq, req, edges,
     )
     if seq_beta is not None:
         rmnodes = list()
@@ -131,13 +131,13 @@ def purge_seqless_inplace(
         except_set = None,
         req_alpha  = None,
         seq_beta   = None,
-        edge_map   = None,
+        edges   = None,
 ):
     if except_set is None:
         except_set = set(seq_beta.keys())
     color_purge_inplace(
         except_set, req,
-        seq, req, edge_map,
+        seq, req, edges,
     )
     if req_alpha is not None:
         rmnodes = list()
@@ -153,56 +153,56 @@ def purge_inplace(
     req,
     req_alpha,
     seq_beta,
-    edge_map,
+    edges,
 ):
     purge_reqless_inplace(
         seq        = seq,
         req        = req,
         seq_beta   = seq_beta,
         req_alpha  = req_alpha,
-        edge_map   = edge_map,
+        edges   = edges,
     )
     purge_seqless_inplace(
         seq        = seq,
         req        = req,
         seq_beta   = seq_beta,
         req_alpha  = req_alpha,
-        edge_map   = edge_map,
+        edges   = edges,
     )
     return
 
 def edgedelwarn(
-        edge_map,
+        edges,
         nfrom,
         nto,
 ):
-    if edge_map is None:
+    if edges is None:
         return
     try:
-        del edge_map[nfrom, nto]
+        del edges[nfrom, nto]
     except KeyError:
         warnings.warn(repr(("Missing edge", nfrom, nto)))
 
 def purge_subgraph_inplace(
     seq, req,
-    edge_map,
+    edges,
     purge_set,
 ):
     for node in purge_set:
         for snode in seq[node]:
-            edgedelwarn(edge_map, node, snode)
+            edgedelwarn(edges, node, snode)
             if snode not in purge_set and (snode, node):
                 req[snode].remove(node)
         del seq[node]
         for rnode in req[node]:
-            #edgedelwarn(edge_map, rnode, node)
+            #edgedelwarn(edges, rnode, node)
             if rnode not in purge_set and (rnode, node):
                 seq[rnode].remove(node)
         del req[node]
     return
 
 
-def pre_purge_inplace(seq, req, edge_map):
+def pre_purge_inplace(seq, req, edges):
     #print("PRE-PURGING")
     total_N = 0
     purge_N = 0
@@ -210,14 +210,14 @@ def pre_purge_inplace(seq, req, edge_map):
     for inode, smap in list(seq.items()):
         for snode in list(smap):
             total_N += 1
-            if (inode, snode) not in edge_map:
+            if (inode, snode) not in edges:
                 #if purge_N % 100:
                 #    print("DEL: ", inode, snode)
                 purge_N += 1
                 smap.remove(snode)
     for snode, rmap in (req.items()):
         for inode in list(rmap):
-            if (inode, snode) not in edge_map:
+            if (inode, snode) not in edges:
                 rmap.remove(inode)
     #print("FRAC REMOVED: ", purge_N / total_N, purge_N)
 

@@ -8,12 +8,16 @@ import numpy as np
 import re
 import networkx as nx
 
-from finesse.components import FrequencyGenerator
+from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from collections import defaultdict, OrderedDict
 
 from . import base
-from ..matrix import SRE_copy, SREdense_numeric_inverse, SREDenseInverter
+from .matrix_digraph import (
+    SRE_copy,
+    SREdense_numeric_inverse,
+    SREDenseInverter,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -84,15 +88,24 @@ class DigraphSimulationBase(base.BaseSimulation):
         -------
         dict
         """
-        iodx_semantic = self._submatrix_semantic_map[key]
-        Mnode_fr, Mnode_to = iodx_semantic
+        semantic_dict = self._submatrix_semantic_map[key]
+        Mnode_fr, Mnode_to = semantic_dict['iodx_semantic']
+        is_diagonal = semantic_dict['is_diagonal']
         if Mnode_to in self._M_seq[Mnode_fr]:
             return self._M_edges[Mnode_fr, Mnode_to]
         else:
             self._M_seq[Mnode_fr].add(Mnode_to)
             self._M_req[Mnode_to].add(Mnode_fr)
-            shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
-            matrix = np.empty(shape, dtype = complex)
+            if not is_diagonal:
+                shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
+                matrix = np.empty(shape, dtype = complex)
+            else:
+                shape = (self._M_sizes[Mnode_to],)
+                assert(self._M_sizes[Mnode_to] == self._M_sizes[Mnode_fr])
+                #builds only the diagonal. The matrix simplifier is responsible
+                #for applying the correct matrix mul rules between
+                #"diagonal matrices" (which are 1d arrays), scalars, and 2d matrices
+                matrix = np.empty(shape, dtype = complex)
             self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
             return matrix
@@ -209,8 +222,16 @@ class DigraphSimulationBase(base.BaseSimulation):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
+                        if isinstance(owner, Space):
+                            is_diagonal = True
+                        else:
+                            is_diagonal = False
+
                         if tuple(key) not in self._submatrix_semantic_map:
-                            self._submatrix_semantic_map[tuple(key)] = iodx_semantic
+                            self._submatrix_semantic_map[tuple(key)] = dict(
+                                iodx_semantic = iodx_semantic,
+                                is_diagonal = is_diagonal,
+                            )
             _done[owner] = True
         return
 
@@ -304,7 +325,8 @@ class DigraphSimulation(DigraphSimulationBase):
             seq,
             req,
             edges,
-            inputs = [Mrhs_prime],
+            sizes   = self._M_sizes,
+            inputs  = [Mrhs_prime],
             outputs = seq.keys(),
         )
         #if self._first_solve:
