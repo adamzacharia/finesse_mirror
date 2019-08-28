@@ -1,6 +1,7 @@
 import logging
 import re
 import operator
+import numpy as np
 from sly import Lexer, Parser
 
 LOGGER = logging.getLogger(__name__)
@@ -114,6 +115,9 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def error(self, t):
+        self.index += 1
+
 class _KatComponentLEX(Lexer):
     tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
     literals = {'='}
@@ -171,8 +175,8 @@ class _KatComponentLEX(Lexer):
     @_(r'\)')
     def RPAREN(self, t):
         try:
-            self.nesting.pop()
-        except IndexError:
+            assert(self.nesting.pop() == "(")
+        except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
         return t
 
@@ -193,14 +197,16 @@ class _KatComponentLEX(Lexer):
 class _KatEquationLEX(Lexer):
     """Kat lexer, equation state."""
 
-    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION", "PARAMETER"}
+    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME", "PARAMETER",
+              "NUMBER"}
 
-    FUNCTION = "cos|sin"
+    FUNCTION_NAME = "cos|sin"
     PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
     PLUS = r"\+"
     MINUS = r"-"
     TIMES = r"\*"
     DIVIDE = r"/"
+    NUMBER = _KatComponentLEX.NUMBER
 
     @_(r"\n+")
     def ignore_newline(self, t):
@@ -230,6 +236,11 @@ class _KatYACC(Parser):
             "/": operator.truediv,
             }
 
+    _functions = {
+            "cos": np.cos,
+            "sin": np.sin,
+            }
+
     def __init__(self):
         self.reset()
 
@@ -240,7 +251,7 @@ class _KatYACC(Parser):
     def statement(self, p):
         pass
 
-    @_("NUMBER",
+    @_("expr",
        "STRING")
     def value(self, p):
         if len(p) == 3:
@@ -248,20 +259,30 @@ class _KatYACC(Parser):
         else:
             return p[0]
 
-#    @_("expression binary_op term")
-#    def expression(self, p):
-#        operation = p[1]
-#        lhs = p[0]
-#        rhs = p[1]
-#        return lambda x: operation(lhs, rhs)
-#
-#    @_("LPAREN expression RPAREN")
-#    def expression(self, p):
-#        return p[1]
-#
-#    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
-#    def binary_op(self, p):
-#        return self.operators[p[0]]
+    @_("expr binary_op expr")
+    def expr(self, p):
+        operation = p[1]
+        lhs = p[0]
+        rhs = p[1]
+        return lambda model: operation(lhs(model), rhs(model))
+
+    @_("LPAREN expr RPAREN")
+    def expr(self, p):
+        return p[1]
+
+    @_("NUMBER",
+       "function")
+    def expr(self, p):
+        return p[0]
+
+    @_("FUNCTION_NAME LPAREN expr RPAREN")
+    def function(self, p):
+        fn = self._functions[p[0]]
+        return lambda model: fn(p.expr(model))
+
+    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
+    def binary_op(self, p):
+        return self._operators[p[0]]
 
     @_("value", "value_list value")
     def value_list(self, p):
