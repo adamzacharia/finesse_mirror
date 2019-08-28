@@ -418,12 +418,15 @@ class BaseSimulation(object):
             self.compute_knm()
             self.set_spaces_gouy_phase()
 
-        self._frequency_map = {f.f:f for f in self.frequencies}
+        self._frequency_map = {f.f : f for f in self.frequencies}
 
         # fill_all True until we get a better method for detecting what stuff is being updated
-        if fill_matrix: self.fill(fill_all=True, carrier=carriers)
-        if zero_rhs:    self._clear_rhs()
-        if fill_rhs: self.fill_rhs(carriers)
+        if fill_matrix:
+            self.fill(fill_all=True, carrier=carriers)
+        if zero_rhs:
+            self._clear_rhs()
+        if fill_rhs:
+            self.fill_rhs(carriers)
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.

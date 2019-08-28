@@ -7,15 +7,24 @@ import logging
 import numpy as np
 import re
 import networkx as nx
+import copy
 
-from finesse.components import FrequencyGenerator
+from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from collections import defaultdict, OrderedDict
 
 from . import base
-from ..matrix import SRE_copy, SREdense_numeric_inverse, SREDenseInverter
+from .matrix_digraph import (
+    SRE_copy,
+    SREdense_numeric_inverse,
+    SREDenseInverter,
+)
 
 LOGGER = logging.getLogger(__name__)
+
+
+def abs_sq(arr):
+    return arr.real**2 + arr.imag**2
 
 
 #@canFreeze
@@ -84,15 +93,24 @@ class DigraphSimulationBase(base.BaseSimulation):
         -------
         dict
         """
-        iodx_semantic = self._submatrix_semantic_map[key]
-        Mnode_fr, Mnode_to = iodx_semantic
+        semantic_dict = self._submatrix_semantic_map[key]
+        Mnode_fr, Mnode_to = semantic_dict['iodx_semantic']
+        is_diagonal = semantic_dict['is_diagonal']
         if Mnode_to in self._M_seq[Mnode_fr]:
             return self._M_edges[Mnode_fr, Mnode_to]
         else:
             self._M_seq[Mnode_fr].add(Mnode_to)
             self._M_req[Mnode_to].add(Mnode_fr)
-            shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
-            matrix = np.empty(shape, dtype = complex)
+            if not is_diagonal:
+                shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
+                matrix = np.empty(shape, dtype = complex)
+            else:
+                shape = (self._M_sizes[Mnode_to],)
+                assert(self._M_sizes[Mnode_to] == self._M_sizes[Mnode_fr])
+                #builds only the diagonal. The matrix simplifier is responsible
+                #for applying the correct matrix mul rules between
+                #"diagonal matrices" (which are 1d arrays), scalars, and 2d matrices
+                matrix = np.empty(shape, dtype = complex)
             self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
             return matrix
@@ -121,8 +139,6 @@ class DigraphSimulationBase(base.BaseSimulation):
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
         # TODO ddb: noise calculations probably more generic than just quantum
-        if self.is_audio:
-            self._Mq = np.zeros(self._M.num_equations)
         return self
 
     def _initialise_submatrices(self):
@@ -136,8 +152,6 @@ class DigraphSimulationBase(base.BaseSimulation):
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
-                    #self._M_edges[Mnode_key, Mnode_key] = np.eye(Nhom)
-                    #use scalar types for diagonal arrays
                     self._M_edges[Mnode_key, Mnode_key] = 1
                     self._M_sizes[Mnode_key] = node_inf.nhoms
 
@@ -146,7 +160,7 @@ class DigraphSimulationBase(base.BaseSimulation):
                 Mnode_key = (n, freq)
                 self._M_seq[Mnode_key].add(Mnode_key)
                 self._M_req[Mnode_key].add(Mnode_key)
-                self._M_edges[Mnode_key, Mnode_key] = np.eye(1)
+                self._M_edges[Mnode_key, Mnode_key] = 1
                 self._M_sizes[Mnode_key] = 1
             else:
                 raise Exception("Not handled")
@@ -209,8 +223,18 @@ class DigraphSimulationBase(base.BaseSimulation):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
+                        #TODO, there should be a better registry for 
+                        #diagonals support
+                        if isinstance(owner, Space):
+                            is_diagonal = True
+                        else:
+                            is_diagonal = False
+
                         if tuple(key) not in self._submatrix_semantic_map:
-                            self._submatrix_semantic_map[tuple(key)] = iodx_semantic
+                            self._submatrix_semantic_map[tuple(key)] = dict(
+                                iodx_semantic = iodx_semantic,
+                                is_diagonal = is_diagonal,
+                            )
             _done[owner] = True
         return
 
@@ -234,7 +258,7 @@ class DigraphSimulationBase(base.BaseSimulation):
         Mrhs_prime = 'rhs'
         seq[Mrhs_prime].add(Mrhs_prime)
         req[Mrhs_prime].add(Mrhs_prime)
-        edges[Mrhs_prime, Mrhs_prime] = np.eye(1)
+        edges[Mrhs_prime, Mrhs_prime] = 1
 
         for Mnode_src, src_vec in self._M_sources.items():
             seq[Mrhs_prime].add(Mnode_src)
@@ -244,17 +268,18 @@ class DigraphSimulationBase(base.BaseSimulation):
         #if self._first_solve:
         #    from .matrix.SRE_graphs import SRE_graph
         #    SRE_graph('test_network.pdf', SRE)
-        #solve into out_semantic, but also create the usual "out" indexed vector 
+        #solve into out_semantic, but also create the usual "out" indexed vector
         #so that output requests elsewhere in the code can work
 
-        SRE_inv = SREdense_numeric_inverse(
+        SREinv = SREdense_numeric_inverse(
             seq,
             req,
             edges,
             inputs = [Mrhs_prime],
             outputs = seq.keys(),
         )
-        seq_i, req_i, edges_i = SRE_inv
+
+        seq_i, req_i, edges_i = SREinv
         out_semantic = dict()
         for Mnode in seq_i[Mrhs_prime]:
             edges_i[Mrhs_prime, Mnode]
@@ -265,6 +290,7 @@ class DigraphSimulationBase(base.BaseSimulation):
 
         #TODO, return the correct output type
         self.out = out_semantic
+        return
 
     def _clear_rhs(self):
         self._M_sources.clear()
@@ -293,18 +319,21 @@ class DigraphSimulation(DigraphSimulationBase):
         Mrhs_prime = 'rhs'
         seq[Mrhs_prime].add(Mrhs_prime)
         req[Mrhs_prime].add(Mrhs_prime)
-        edges[Mrhs_prime, Mrhs_prime] = np.eye(1)
+        edges[Mrhs_prime, Mrhs_prime] = 1
 
         for Mnode_src, src_vec in self._M_sources.items():
             seq[Mrhs_prime].add(Mnode_src)
             req[Mnode_src].add(Mrhs_prime)
             edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
 
+        sizes = dict(self._M_sizes)
+        sizes['rhs'] = 1
         SREinv = SREDenseInverter(
             seq,
             req,
             edges,
-            inputs = [Mrhs_prime],
+            sizes   = sizes,
+            inputs  = [Mrhs_prime],
             outputs = seq.keys(),
         )
         #if self._first_solve:
@@ -331,3 +360,96 @@ class DigraphSimulation(DigraphSimulationBase):
         #TODO, return the correct output type
         self.out = out_semantic
 
+
+class DigraphSimulationReducing(DigraphSimulationBase):
+    _first_solve = True
+    _last_edges = None
+    _presolve = None
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        SRE = SRE_copy((
+            self._M_seq,
+            self._M_req,
+            self._M_edges,
+        ))
+        seq, req, edges = SRE
+
+        #create a principle node to propagate the sources from
+        Mrhs_prime = 'rhs'
+        seq[Mrhs_prime].add(Mrhs_prime)
+        req[Mrhs_prime].add(Mrhs_prime)
+        edges[Mrhs_prime, Mrhs_prime] = 1
+
+        for Mnode_src, src_vec in self._M_sources.items():
+            seq[Mrhs_prime].add(Mnode_src)
+            req[Mnode_src].add(Mrhs_prime)
+            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
+
+        #fill has just happened, so determine changing edges
+        edges_changed = dict()
+        if self._last_edges is not None:
+            for ekey, edge in edges.items():
+                edge_last = self._last_edges[ekey]
+                if np.any(abs_sq(edge - edge_last) > 1e-12):
+                    edges_changed[ekey] = edge
+
+        #because the fill is in-place, one must copy all of the matrices,
+        #slowslow
+        last_edges = dict()
+        for ekey, Medge in edges.items():
+            last_edges[ekey] = np.copy(Medge)
+
+        self._last_edges = last_edges
+
+        if self._presolve is not None:
+            if set(self._presolve.edges_changing.keys()) != set(edges_changed.keys()):
+                print("PRESOLVING")
+                #print(self._presolve.edges_changing.keys())
+                #print(edges_changed.keys())
+                self._presolve = None
+
+        #print(edges_changed.keys())
+
+        if self._presolve is None:
+            #if self._first_solve:
+            #    from .matrix.SRE_graphs import SRE_graph
+            #    SRE_graph('test_network.pdf', SRE)
+            #solve into out_semantic, but also create the usual "out" indexed vector
+            #so that output requests elsewhere in the code can work
+
+            sizes = dict(self._M_sizes)
+            sizes['rhs'] = 1
+            SREinv = SREDenseInverter(
+                seq,
+                req,
+                dict(edges),
+                sizes   = sizes,
+                inputs  = [Mrhs_prime],
+                outputs = seq.keys(),
+            )
+            SREinv.set_changing_edges(edges_changed)
+
+            while SREinv.simplify_trivial():
+                pass
+
+            self._presolve = SREinv
+
+        SREinv = copy.copy(self._presolve)
+        SREinv.reinject_changed_edges(edges_changed)
+        while SREinv.simplify_trivial():
+            pass
+
+        seq_i, req_i, edges_i = SREinv.numeric_finish()
+        out_semantic = dict()
+        for Mnode in seq_i[Mrhs_prime]:
+            edges_i[Mrhs_prime, Mnode]
+            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+
+        self._first_solve = False
+        self.out_semantic = out_semantic
+        
+        #TODO, return the correct output type
+        self.out = out_semantic
+        return
