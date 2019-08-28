@@ -2,7 +2,6 @@
 """
 """
 from __future__ import division, print_function, unicode_literals
-import declarative
 import collections
 import numbers
 import numpy as np
@@ -242,7 +241,7 @@ def SRABE_simplify_trivial(
     dsets = traverse_simple_diagonals_reqs(SRABGE)
     reduced_any = False
 
-    for node in dsets.low_edge_nodes:
+    for node in dsets["low_edge_nodes"]:
         if len(req.get(node, ())) > 2:
             continue
 
@@ -261,7 +260,7 @@ def SRABE_simplify_trivial(
             vprint("FAIL: ", node)
         reduced_any = True
 
-    for node in dsets.diags_1:
+    for node in dsets["diags_1"]:
         if node not in req.get(node, ()):
             continue
         diag = edge_map[node, node]
@@ -309,7 +308,7 @@ def traverse_simple_diagonals_reqs(SRABGE):
                 diags_1.add(node)
             elif diag == -1:
                 diags_1.add(node)
-    return declarative.Bunch(
+    return dict(
         low_edge_nodes = low_edge_nodes,
         diags_1 = diags_1,
     )
