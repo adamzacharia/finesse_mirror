@@ -1,5 +1,6 @@
 import logging
 import re
+import operator
 from sly import Lexer, Parser
 
 LOGGER = logging.getLogger(__name__)
@@ -105,12 +106,16 @@ class _KatLEX(Lexer):
         self.errors = []
         self.nesting = []
 
+    @_(r"\n+")
+    def ignore_newline(self, t):
+        self.lineno += t.value.count('\n')
+
     def LASER(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
 class _KatComponentLEX(Lexer):
-    tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN"}
+    tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
     literals = {'='}
 
     # Ignored patterns.
@@ -174,6 +179,7 @@ class _KatComponentLEX(Lexer):
     @_(r'\[')
     def LBRACKET(self, t):
         self.nesting.append(('[', self.lineno))
+        return t
 
     @_(r'\]')
     def RBRACKET(self, t):
@@ -181,14 +187,13 @@ class _KatComponentLEX(Lexer):
             self.nesting.pop()
         except IndexError:
             self.errors.append((f"Extraneous ']'", self.lineno, self.index))
+        return t
 
 
 class _KatEquationLEX(Lexer):
     """Kat lexer, equation state."""
 
     tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION", "PARAMETER"}
-
-    literals = {'(', ')'}
 
     FUNCTION = "cos|sin"
     PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
@@ -215,7 +220,15 @@ class _KatEquationLEX(Lexer):
 
 
 class _KatYACC(Parser):
+    debugfile = "parser.out"
     tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatEquationLEX.tokens)
+
+    _operators = {
+            "+": operator.add,
+            "-": operator.sub,
+            "*": operator.mul,
+            "/": operator.truediv,
+            }
 
     def __init__(self):
         self.reset()
@@ -228,31 +241,33 @@ class _KatYACC(Parser):
         pass
 
     @_("NUMBER",
-       "STRING",
-       "expression")
+       "STRING")
     def value(self, p):
         if len(p) == 3:
             return p[1]
         else:
             return p[0]
 
-    @_("EQUATION",
-        "eqn eqn"
-       "LPAREN eqn RPAREN")
-    def expression(self, p):
-        if len(p) == 1:
-            return p[0]
-        return p[0]+p[1]
-
-    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
-    def binary_op(self, p):
-        return self.operators[p[0]]
+#    @_("expression binary_op term")
+#    def expression(self, p):
+#        operation = p[1]
+#        lhs = p[0]
+#        rhs = p[1]
+#        return lambda x: operation(lhs, rhs)
+#
+#    @_("LPAREN expression RPAREN")
+#    def expression(self, p):
+#        return p[1]
+#
+#    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
+#    def binary_op(self, p):
+#        return self.operators[p[0]]
 
     @_("value", "value_list value")
     def value_list(self, p):
         if len(p) == 1:
-            return [(None, p[0])]
-        p[0].append((None, p[1]))
+            return [p[0]]
+        p[0].append(p[1])
         return p[0]
 
     @_("STRING '=' value")
@@ -266,27 +281,29 @@ class _KatYACC(Parser):
         p[0].append(p[1])
         return p[0]
 
-    @_("value_list key_value_list")
-    def key_value_list(self, p):
-        p[0].extend(p[1])
-        return p[0]
+    @_("value_list",
+       "value_list key_value_list",
+       "key_value_list")
+    def params(self, p):
+        try:
+            vlist = p.value_list
+        except KeyError:
+            vlist = None
+        try:
+            kvlist = p.key_value_list
+        except KeyError:
+            kvlist = None
+        return (vlist, kvlist)
 
-    @_("LASER STRING key_value_list")
+    @_("component STRING params",
+       "component STRING LBRACKET params RBRACKET")
     def instruction(self, p):
-        print(p.key_value_list)
+        print(p.params)
         pass
 
-#    @_('')
-#    def empty(self, p):
-#        pass
-#
-#    @_("END")
-#    def optend(self, p):
-#        return p.END
-#
-#    @_("empty")
-#    def optend(self, p):
-#        pass
+    @_("LASER")
+    def component(self, p):
+        return p[0]
 
     def error(self, p):
         if p is None:
