@@ -7,8 +7,11 @@ from finesse.utilities.xaxis import (
     noxaxis,  # convenience functions for running simulations over data ranges
 )
 
-from finesse.simulation_network import DigraphSimulation, DigraphSimulationBase
-from finesse.simulation import DebugSimulation
+from finesse.simulations import (
+    DebugSimulation,
+    DigraphSimulation,
+    DigraphSimulationBase,
+)
 
 import pytest
 

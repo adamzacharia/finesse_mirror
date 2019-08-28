@@ -25,7 +25,7 @@ from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise, xaxis
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
-from .simulation import KLUSimulation
+from .simulations import KLUSimulation
 
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy

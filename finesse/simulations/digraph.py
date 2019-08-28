@@ -11,15 +11,15 @@ import networkx as nx
 from finesse.components import FrequencyGenerator
 from finesse.components.node import NodeType
 from collections import defaultdict, OrderedDict
-from . import simulation
 
-from .matrix import SRE_copy, SREdense_numeric_inverse, SREDenseInverter
+from . import base
+from ..matrix import SRE_copy, SREdense_numeric_inverse, SREDenseInverter
 
 LOGGER = logging.getLogger(__name__)
 
 
 #@canFreeze
-class DigraphSimulationBase(simulation.BaseSimulation):
+class DigraphSimulationBase(base.BaseSimulation):
     """
     Simulation class for executing configuration models.
 
