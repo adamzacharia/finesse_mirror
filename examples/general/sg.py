@@ -7,9 +7,7 @@ import scipy.signal as signal
 import finesse
 from finesse import Model
 from finesse.components import Laser, Photodiode, FilterZPK, SignalGenerator
-from finesse.analysis.ac import ACAnalysis
-
-f = np.logspace(0, 3, 101)
+from finesse.analysis import X1Axis
 
 ifo = Model()
 ifo.fsig.f = 10  # [Hz]
@@ -27,5 +25,7 @@ ifo.connect(l1, pd)
 ifo.connect(pd.p2, F.p1)
 ifo.connect(F.p2, l1.amp_sig)
 
-analysis = ACAnalysis(ifo, f)
-analysis.run()
+analysis = X1Axis(ifo)
+solution = analysis.run(ifo.sg, 0, 3, 100)
+
+print(solution)

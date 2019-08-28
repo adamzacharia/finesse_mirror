@@ -2,11 +2,12 @@
 
 import numpy as np
 import logging
+from .base import BaseSolution
 
 LOGGER = logging.getLogger(__name__)
 
 
-class Output:
+class ArraySolution(BaseSolution):
     """
     This in an object that holds outputs from running a simulation. It is
     essentially a wrapped up Numpy structured array whose named elements are

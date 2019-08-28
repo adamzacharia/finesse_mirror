@@ -1,1 +1,1 @@
-from .ac import ACSolution
+from .array import ArraySolution

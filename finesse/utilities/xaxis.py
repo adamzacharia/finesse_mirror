@@ -45,7 +45,7 @@ def run_axes(*args, model=None, **kwargs):
     >>> out = ifo.run_axes(ifo.l1.P, np.linspace(0,1,3), l1.phase, np.linspace(90,180,5))
     >>> print(out.P, out.x1, out.x2)
     """
-    from finesse.analysis import Output
+    from finesse.solution import ArraySolution
 
     if len(args) == 0 and model is not None:
         models = [model]
@@ -93,7 +93,7 @@ def run_axes(*args, model=None, **kwargs):
         else:
             raise Exception("Unexpected number of Simulation objects")
 
-    out = Output(ifo, out_shape)
+    out = ArraySolution(ifo, out_shape)
 
     for i, value in enumerate(axes):
         setattr(out, f"x{i+1}", value)

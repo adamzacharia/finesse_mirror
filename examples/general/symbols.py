@@ -3,13 +3,12 @@ Not really a concrete test but a bunch of random symbol stuff from a notebook th
 """
 import finesse
 from finesse.parse import KatParser
-from finesse.utilities.xaxis import xaxis, noxaxis
 
 k = KatParser()
 
 k.parse("""
 l l1 1 0 n0
-s s1 0 n0 n1 
+s s1 0 n0 n1
 mod eo1 10000 .05 5 pm n1 n2
 ad bessel0 0 n2
 ad bessel1 2 n2

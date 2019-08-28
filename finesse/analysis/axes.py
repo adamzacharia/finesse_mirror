@@ -1,0 +1,196 @@
+"""AC analyses"""
+
+import abc
+import logging
+import numpy as np
+from ..solutions import ArraySolution
+from ..exceptions import ParameterLocked
+from .base import BaseAnalysis
+
+LOGGER = logging.getLogger(__name__)
+
+
+class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
+    """Abstract multi-axis analysis.
+
+    This runs the model by scanning multiple parameters over individual axes. This is similar in
+    functionality to the xaxis, x2axis, x3axis commands in Finesse v2 except it is far more general.
+    Any number of axes and parameters can be scanned over if requested.
+    """
+    def _run(self, *args, **kwargs):
+        """Runs the simulation.
+
+        Parameters
+        ----------
+        *args
+            pair of parameter and array to scan it over
+        **kwargs
+            Passed to `Model.build`
+
+        Returns
+        -------
+        :class:`.ArraySolution`
+            The results of the axis sweep.
+        """
+        if len(args) == 0 and self.model is not None:
+            models = [self.model]
+
+        elif len(args) % 2 != 0:
+            raise Exception("Arguments must be pairs of parameter followed by an array of values "
+                            "to scan over")
+
+        params = args[::2]
+        axes   = tuple(np.atleast_1d(_) for _ in args[1::2])
+
+        LOGGER.info("Scanning parameters %s", list(params))
+
+        if len(args) > 0:
+            models = [p._model for p in np.atleast_1d(params)]
+
+            if models.count(models[0]) != len(models):
+                raise Exception("Parameters provided are associated with different models")
+
+            if models[0].is_built:
+                for p in params:
+                    if not p.is_tunable:
+                        raise ParameterLocked(f"{repr(p)} must set as tunable before buulding the "
+                                              "simulation")
+            else:
+                for p in params:
+                    p.is_tunable = True
+
+        ifo = models[0]
+        out_shape = tuple(np.size(_) for _ in axes)
+
+        if ifo.is_built:
+            allocated = True
+            carrier = ifo.carrier_simulation
+            try:
+                signal  = ifo.signal_simulation
+            except AttributeError:
+                signal = None
+        else:
+            allocated = False
+            sims = ifo.build(**kwargs)
+
+            if len(sims) == 1:
+                carrier, signal = sims[0], None
+            elif len(sims) == 2:
+                carrier, signal = sims
+            else:
+                raise Exception("Unexpected number of Simulation objects")
+
+        self._solution = ArraySolution(ifo, out_shape)
+
+        for i, value in enumerate(axes):
+            setattr(self._solution, f"x{i+1}", value)
+
+        try:
+            if not allocated:
+                carrier.__enter__()
+                if signal is not None:
+                    signal.__enter__()
+
+            # Now we loop over the actual simulation and run each point
+            shapes = tuple(np.size(_) for _ in axes)
+
+            for idx in np.ndindex(shapes):
+                for p, ax, i in zip(params, axes, idx):
+                    p.value = ax[i]
+
+                self.step(carrier, signal)
+
+                self._solution.update(idx)
+        finally:
+            # If the passed model was already built then we need
+            # to clean up after ourselves
+            if not allocated:
+                carrier.__exit__(None, None, None)
+                if signal is not None:
+                    signal.__exit__(None, None, None)
+
+                ifo.unbuild()
+
+                for p in params:
+                    p.is_tunable = False
+
+    @staticmethod
+    def step(carrier, signal):
+        carrier.run()
+
+        if signal is not None:
+            signal.run(carrier)
+
+    @staticmethod
+    def sweep_vector(start, stop, steps, mode):
+        steps += 1
+        if mode == 'lin':
+            sweep = np.linspace(start, stop, steps)
+        else:
+            sweep = np.logspace(np.log10(start), np.log10(stop), steps)
+        return sweep
+
+
+class X0Axis(BaseXAxis):
+    pass
+
+
+class X1Axis(BaseXAxis):
+    """Runs a model to scan a parameter between two points for a number of steps.
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the xaxis command in Finesse v2.
+
+    Parameters
+    ----------
+    param : :class:`.ModelParameter`
+        Parameter of component to scan
+    start, stop : float
+        Start and end values of the scan
+    steps : int
+        Number of steps between start and end
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes
+    **kwargs
+        Passed to `Model.Build`
+
+    Returns
+    -------
+    :class:`.ArraySolution`
+        The results of the axis sweep.
+    """
+    def _run(self, param, start, stop, steps, mode='lin', **kwargs):
+        return super()._run(param, self.sweep_vector(start, stop, steps, mode), **kwargs)
+
+
+class X2Axis(BaseXAxis):
+    """Runs a model to scan a parameter between two points for a number of steps.
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the x2axis command in Finesse v2.
+
+    param2 is in the inner loop and param1 in the outer loop.
+
+    Parameters
+    ----------
+    param1, param2 : :class:`.ModelParameter`
+        Parameter of component to scan
+    start1, stop1, start2, stop2 : float
+        Start and end values of the scan
+    steps1, steps2 : int
+        Number of steps between start and end
+    mode1, mode2 : str
+        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
+    **kwargs
+        Passed to `Model.Build`
+
+    Returns
+    -------
+    :class:`.ArraySolution`
+        The results of the axis sweep.
+    """
+    def _run(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin',
+             mode2='lin', **kwargs):
+        return super()._run(param1, self.sweep_vector(start1, stop1, steps1, mode1),
+                            param2, self.sweep_vector(start2, stop2, steps2, mode2),
+                            **kwargs)

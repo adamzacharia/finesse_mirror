@@ -41,7 +41,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
             raise ValueError(f"{constraint} is already present")
         self._constraints.append(constraint)
 
-    def run(self, validate=True):
+    def run(self, *args, validate=True, **kwargs):
         """Run the simulation.
 
         Parameters
@@ -49,14 +49,20 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
         validate : :class:`bool`, optional
             Whether to validate the simulation results agains the constaints defined in this
             analysis.
+
+        Returns
+        -------
+        :class:`.BaseSolution`
+            The simulation results.
         """
-        self._pre_run()
-        self._run()
-        self._post_run()
+        self._pre_run(**kwargs)
+        self._run(*args, **kwargs)
+        self._post_run(**kwargs)
         if validate:
             self._eval_constraints()
+        return self.solution
 
-    def _pre_run(self):
+    def _pre_run(self, **kwargs):
         """Runs before the main simulation."""
         pass
 
@@ -68,7 +74,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
         """
         raise NotImplementedError
 
-    def _post_run(self):
+    def _post_run(self, **kwargs):
         """Runs after the main simulation."""
         pass
 
