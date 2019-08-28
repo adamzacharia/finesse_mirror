@@ -18,7 +18,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
     Any number of axes and parameters can be scanned over if requested.
     """
     def _run(self, *args, **kwargs):
-        """Runs the simulation.
+        """Run simulation.
 
         Parameters
         ----------
@@ -140,26 +140,28 @@ class X1Axis(BaseXAxis):
     The model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the xaxis command in Finesse v2.
-
-    Parameters
-    ----------
-    param : :class:`.ModelParameter`
-        Parameter of component to scan
-    start, stop : float
-        Start and end values of the scan
-    steps : int
-        Number of steps between start and end
-    mode : str
-        'lin' or 'log' for linear or logarithmic step sizes
-    **kwargs
-        Passed to `Model.Build`
-
-    Returns
-    -------
-    :class:`.ArraySolution`
-        The results of the axis sweep.
     """
     def _run(self, param, start, stop, steps, mode='lin', **kwargs):
+        """Run simulation.
+
+        Parameters
+        ----------
+        param : :class:`.ModelParameter`
+            Parameter of component to scan
+        start, stop : float
+            Start and end values of the scan
+        steps : int
+            Number of steps between start and end
+        mode : str
+            'lin' or 'log' for linear or logarithmic step sizes
+        **kwargs
+            Passed to `Model.Build`
+
+        Returns
+        -------
+        :class:`.ArraySolution`
+            The results of the axis sweep.
+        """
         return super()._run(param, self.sweep_vector(start, stop, steps, mode), **kwargs)
 
 
@@ -168,29 +170,31 @@ class X2Axis(BaseXAxis):
     The model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the x2axis command in Finesse v2.
-
-    param2 is in the inner loop and param1 in the outer loop.
-
-    Parameters
-    ----------
-    param1, param2 : :class:`.ModelParameter`
-        Parameter of component to scan
-    start1, stop1, start2, stop2 : float
-        Start and end values of the scan
-    steps1, steps2 : int
-        Number of steps between start and end
-    mode1, mode2 : str
-        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
-    **kwargs
-        Passed to `Model.Build`
-
-    Returns
-    -------
-    :class:`.ArraySolution`
-        The results of the axis sweep.
     """
     def _run(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin',
              mode2='lin', **kwargs):
+        """Run simulation.
+
+        param2 is in the inner loop and param1 in the outer loop.
+
+        Parameters
+        ----------
+        param1, param2 : :class:`.ModelParameter`
+            Parameter of component to scan
+        start1, stop1, start2, stop2 : float
+            Start and end values of the scan
+        steps1, steps2 : int
+            Number of steps between start and end
+        mode1, mode2 : str
+            'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
+        **kwargs
+            Passed to `Model.Build`
+
+        Returns
+        -------
+        :class:`.ArraySolution`
+            The results of the axis sweep.
+        """
         return super()._run(param1, self.sweep_vector(start1, stop1, steps1, mode1),
                             param2, self.sweep_vector(start2, stop2, steps2, mode2),
                             **kwargs)
