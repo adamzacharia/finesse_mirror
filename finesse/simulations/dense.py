@@ -23,7 +23,6 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
-from finesse.analysis import Output
 from copy import deepcopy
 
 from .base import BaseSimulation
@@ -36,20 +35,20 @@ class DenseMatrix(object):
     Example
     -------
     Create a matrix with memory views of different submatrices for giving to components:
-    
+
         > DM = DenseMatrix("abc")
-        > 
+        >
         > DM.add_diagonal_elements(5, 0, 'a')
         > DM.add_diagonal_elements(5, 1, 'b')
         > DM.add_diagonal_elements(5, 2, 'c')
         > DM.add_diagonal_elements(2, 3, 'd')
-        > 
+        >
         > v1 = DM.get_sub_matrix_view(0, 1, 'b')
         > v2 = DM.get_sub_diagonal_view(0, 2, 'b')
         > v3 = DM.get_sub_matrix_view(3, 1, 'b')
-        > 
+        >
         > DM.construct()
-        > 
+        >
         > v1[:] = 1
         > v2[:] = 0.5
         > v3[:] = 0.75
@@ -77,7 +76,7 @@ class DenseMatrix(object):
         def to_idx(self): return self._to
 
         def _updateview_(self):
-            # This object represents a view of a matrix, this actually gets the 
+            # This object represents a view of a matrix, this actually gets the
             # submatrix itself to use to fill things
             self.A = self.M().get_submatrix(self._from, self._to)
 
@@ -94,13 +93,13 @@ class DenseMatrix(object):
         self.num_eqs     = 0
         self.diag_map    = {} # Maps submatrix index to RHS element index
         self.__callbacks = []
-        
+
     @property
     def name(self): return self.__name
 
     def get_sub_matrix_view(self, from_node, to_node, name):
         return DenseMatrix.SubMatrixView(self, from_node, to_node, name, 'm')
-    
+
     def get_sub_diagonal_view(self, from_node, to_node, name):
         return DenseMatrix.SubMatrixView(self, from_node, to_node, name, 'd')
 
@@ -169,28 +168,28 @@ class DenseMatrix(object):
         """
         self.M   = -np.eye(self.num_eqs, dtype=complex)
         self.rhs =  np.zeros((self.num_eqs,1), dtype=complex)
-        
+
         for cb in self.__callbacks:
             cb._updateview_()
 
     def get_submatrix(self, _from, _to):
         # _to -> row
         # _from -> column
-        
+
         # Starting indicies
         sfidx = self.diag_map[_from]
         stidx = self.diag_map[_to]
-        
+
         sm = [_ for _ in self.sub_columns[_from].submatrices if _.to == _to][0]
         to_size   = sm.rows
         from_size = sm.columns
-        
+
         # Only returns diagonal elements if needed
         if sm.type == 'm':
             slf = slice(sfidx, sfidx+from_size, 1)
             slt = slice(stidx, stidx+to_size,   1)
             return self.M.view()[slt,slf]
-        
+
         elif sm.type == 'd':
             assert(to_size == from_size)
             return as_strided(
@@ -200,8 +199,8 @@ class DenseMatrix(object):
             )
         else:
             raise Exception(f'unexpected submatrix type {sm.type}')
-        
-        
+
+
 
     @property
     def num_equations(self):
@@ -209,7 +208,7 @@ class DenseMatrix(object):
 
     def get_matrix_elements(self):
         raise NotImplementedError()
-        
+
     def print_matrix(self):
         raise NotImplementedError()
 
@@ -218,10 +217,10 @@ class DenseMatrix(object):
 
     def set_rhs(self, index, value):
         self.rhs[index] = value
-        
+
     def clear_rhs(self):
         self.rhs[:] = 0
-        
+
     def solve(self, transpose=False, conjugate=False):
         """
         solve(self, transpose, conjugate)
@@ -250,8 +249,8 @@ class DenseMatrix(object):
         """
         inv = np.linalg.inv(self.M)
         return inv @ self.rhs
-    
-    
+
+
 class DenseSimulation(BaseSimulation):
     def solve(self):
         if not self.model.is_built:

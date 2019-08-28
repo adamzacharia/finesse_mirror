@@ -23,7 +23,6 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
-from finesse.analysis import Output
 from copy import deepcopy
 from .base import BaseSimulation
 
