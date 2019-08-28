@@ -5,6 +5,7 @@ LOGGER = logging.getLogger(__name__)
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute import ccd_output
+from finesse.utilities.misc import find_nearest
 
 class CCD(Detector):
     def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
@@ -34,9 +35,33 @@ class CCD(Detector):
             x *= qx.w0
             y *= qy.w0
 
+        # TODO (sjr) should probably cache this rather than re-constructing
+        #            this array with every call to get_output
+        freqs = np.array([float(freq.f) for freq in DC.frequencies])
+
         ccd_output(
-            DC, self._node, DC.homs, qx.q, qy.q, self.__nr, DC.model.lambda0, x, y,
+            DC, self._node, freqs, DC.homs, qx.q, qy.q, self.__nr, DC.model.lambda0, x, y,
             out=self._out, f=self.f
         )
+        # TODO (sjr) do proper scaling of sqrt(2) above (in masking factor of finesse 2)
+        self._out /= np.sqrt(2)
 
         return self._out
+
+    def at(self, x=None, y=None, magnitude=False):
+        if x is None and y is None:
+            return np.abs(self._out) if magnitude else self._out
+
+        if x is None:
+            nearest_idx = find_nearest(self.y, y, index=True)
+            values = self._out[nearest_idx][:]
+            return np.abs(values) if magnitude else values
+
+        if y is None:
+            nearest_idx = find_nearest(self.x, x, index=True)
+            values = self._out[:][nearest_idx]
+            return np.abs(values) if magnitude else values
+
+        nearest_indices = find_nearest(self.x, x, index=True), find_nearest(self.y, y, index=True)
+        values = self._out[nearest_indices]
+        return np.abs(values) if magnitude else values

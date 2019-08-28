@@ -20,7 +20,6 @@ this extension.**
 """
 
 cimport numpy as np
-import numpy as np
 
 cdef extern from "complex.h":
     double cabs(double complex z) nogil

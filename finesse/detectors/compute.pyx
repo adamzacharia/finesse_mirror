@@ -15,17 +15,19 @@ cdef extern from "../constants.h":
     double complex COMPLEX_I # 0 + 1i
 
 def ccd_output(
-    DC, node, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
+    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
     double lambda0, double[::1] x, double[::1] y, complex_t[:, ::1] out,
     f=None
 ):
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx, i, j
+        double freq
         complex_t at1, at2
         complex_t z_ij = COMPLEX_0
         double phase
         double xval, yval
+        Py_ssize_t Nfreqs = freqs.size
         Py_ssize_t Nfields = homs.shape[0]
         Py_ssize_t Npts = x.shape[0]
 
@@ -35,8 +37,9 @@ def ccd_output(
             for j in range(Npts):
                 z_ij = COMPLEX_0
                 yval = y[j]
-                for freq in DC.frequencies:
-                    if Math.float_eq(freq.f, f):
+                for freq_idx in range(Nfreqs):
+                    freq = freqs[freq_idx]
+                    if Math.float_eq(freq, f):
                         at1 = COMPLEX_0
                         for field_idx in range(Nfields):
                             n = homs[field_idx][0]
@@ -47,7 +50,7 @@ def ccd_output(
                             at1 += (
                                 ComplexMath.u_nm(n, m, qx, qy, xval, yval, nr, lambda0)
                                 * ComplexMath.z_by_phr(
-                                    DC.get_DC_out(node, freq.index, field_idx), -phase
+                                    DC.get_DC_out(node, freq_idx, field_idx), -phase
                                 )
                             )
 
