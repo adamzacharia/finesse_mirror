@@ -91,9 +91,7 @@ class KatParser():
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"LASER", "END"}
-
-    LASER = "laser|l"
+    tokens = {"COMPONENT", "END"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -111,12 +109,23 @@ class _KatLEX(Lexer):
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
-    def LASER(self, t):
+    @_("amplitude_detector", "attribute", "beam_splitter", "cavity",
+       "constant", "directional_beam_splitter", "fsig", "function",
+       "gauss", "isolator", "laser", "lens", "lock", "mask", "maxtem",
+       "mirror", "modulator", "power_detector", "put",
+       "quantum_noise_detector", "quantum_shot_noise_detector", "space",
+       "tem", "variable", "xaxis",
+       "ad", "attr", "bs", "cav", "const", "dbs", "func", "isol", "l", "mod",
+       "m", "pd", "qnoised", "qshot", "s", "var")
+    def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
     def error(self, t):
-        self.index += 1
+        command = t.value.split("\n")[0].split(" ")[0]
+        self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
+        self.index += len(command)
+        return t
 
 class _KatComponentLEX(Lexer):
     tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
@@ -127,11 +136,14 @@ class _KatComponentLEX(Lexer):
     ignore_ftblock = "%%%"
     ignore_comment = "#.*"
 
+    def reset(self):
+        self.pop_state()
+        self.reset()
+
     # Number token including scientific notation, float,
-    # or +/- inf (all states). Alternatively, any string starting with $
+    # or +/- inf (all states).
     @_(r"[+-]?inf",
-       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
-       r"\$[.\s]+")
+       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?")
     def NUMBER(self, t):
         if t.value.startswith("$"):
             return t
@@ -152,7 +164,7 @@ class _KatComponentLEX(Lexer):
                 t.value = int(t.value)
         return t
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_]*\*?", "inf")
     def STRING(self, t):
         if t.value == "inf":
             t.type = "NUMBER"
@@ -199,6 +211,8 @@ class _KatEquationLEX(Lexer):
 
     tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME", "PARAMETER",
               "NUMBER"}
+
+    ignore = " \t"
 
     FUNCTION_NAME = "cos|sin"
     PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
@@ -316,15 +330,11 @@ class _KatYACC(Parser):
             kvlist = None
         return (vlist, kvlist)
 
-    @_("component STRING params",
-       "component STRING LBRACKET params RBRACKET")
+    @_("COMPONENT STRING params",
+       "COMPONENT STRING LBRACKET params RBRACKET")
     def instruction(self, p):
         print(p.params)
         pass
-
-    @_("LASER")
-    def component(self, p):
-        return p[0]
 
     def error(self, p):
         if p is None:
