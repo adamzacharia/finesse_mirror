@@ -5,6 +5,8 @@ from __future__ import division, print_function, unicode_literals
 import collections
 import numbers
 import numpy as np
+import scipy.sparse
+import scipy.sparse.linalg
 import copy
 from . import SRABE_GE
 
@@ -119,8 +121,10 @@ def matinv(A):
             C = np.linalg.inv(A)
     return C
 
+
 def nullprint(*p):
     return
+
 
 class SREDenseInverter(object):
     N_limit_rel = 100
@@ -172,7 +176,7 @@ class SREDenseInverter(object):
         self.matinv         = matinv
         self.sizes          = sizes
         self.inputs         = inputs
-        self.outputs        = inputs
+        self.outputs        = outputs
         self.seq            = seq
         self.req            = req
         self.req_alpha      = req_alpha
@@ -331,89 +335,120 @@ class SREDenseInverter(object):
             unwrapped_edge_map,
         )
 
-    def compile_finish(self):
-        seq_i, req_i, edge_map_i = SREdense_numeric_inverse(
-            seq = self.seq,
-            req = self.req,
-            edges = self.edges,
-            outputs = self.seq_beta.keys(),
-            inputs = self.req_alpha.keys(),
-        )
+    def partial_reduce_to_CSC(self):
+        def offsets_gen(nset):
+            offsets = dict()
+            idx = 0
+            for Mnode in nset:
+                offsets[Mnode] = idx
+                idx += self.sizes[Mnode]
+            offsets['size'] = idx
+            return offsets
 
-        #copy over the orignal in-to-out form matrix
-        seq_beta_clean = collections.defaultdict(set)
-        edges_clean = dict()
-        for inode in self.inputs:
-            winode = ('INPUT', inode)
-            n_fr = winode
-            for n_to in self.seq_gamma.get(n_fr, ()):
-                edge = self.edges[n_fr, n_to]
-                #print('adding edge', n_fr, n_to, edge)
-                edges_clean[n_fr, n_to] = edge
-                seq_beta_clean[n_fr].add(n_to)
+        inputs_offsets = offsets_gen(self.inputs)
+        outputs_offsets = offsets_gen(self.outputs)
+        internal_nodes = set(self.seq.keys()) | set(self.req.keys())
+        internal_offsets = offsets_gen(internal_nodes)
 
-        req_alpha2 = collections.defaultdict(set)
-        edges_alpha = dict()
-        #now, perform a multiply of the alphas with the inversion
-        for node, sset in seq_i.items():
-            for n_to in sset:
-                edge2 = -edge_map_i[node, n_to]
-                for n_fr in self.req_alpha[node]:
-                    edge1 = self.edges[n_fr, node]
-                    edge_prev = edges_alpha.get((n_fr, n_to), None)
-                    if edge_prev is None:
-                        edges_alpha[n_fr, n_to] = self.matmul(edge2, edge1)
-                    else:
-                        edges_alpha[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
-                    req_alpha2[n_to].add(n_fr)
-        #now, perform a multiply with the betas
-        for node, rset in req_alpha2.items():
-            for n_to in self.seq_beta[node]:
-                edge2 = self.edges[node, n_to]
+        def iter_gamma():
+            yield outputs_offsets['size'], inputs_offsets['size']
+            for inode in self.inputs:
+                winode = ('INPUT', inode)
+                n_fr   = winode
+                idx_fr = inputs_offsets[inode]
+                size_fr = self.sizes[inode]
+                for n_to in self.seq_gamma.get(n_fr, ()):
+                    #unwrap the output node
+                    onode = n_fr[1]
+                    idx_to = outputs_offsets[onode]
+                    edge = self.edges[n_fr, n_to]
+                    yield idx_fr, idx_to, size_fr, edge
+        gammaCSC = to_csc(iter_gamma())
+
+        def iter_sum():
+            yield internal_offsets['size'], internal_offsets['size']
+            for n_fr, sset in self.seq.items():
+                idx_fr = internal_offsets[n_fr]
+                size_fr = self.sizes[n_fr]
+                for n_to in sset:
+                    idx_to = internal_offsets[n_to]
+                    edge = self.edges[n_fr, n_to]
+                    yield idx_fr, idx_to, size_fr, edge
+        sumCSC = to_csc(iter_sum())
+
+        def iter_alpha():
+            yield internal_offsets['size'], inputs_offsets['size']
+            for n_to, rset in self.req_alpha.items():
+                idx_to = internal_offsets[n_to]
+                size_to = self.sizes[n_to]
                 for n_fr in rset:
-                    edge1 = edges_alpha[n_fr, node]
-                    edge_prev = edges_clean.get((n_fr, n_to), None)
-                    if edge_prev is None:
-                        edges_clean[n_fr, n_to] = self.matmul(edge2, edge1)
-                    else:
-                        edges_clean[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
-                    seq_beta_clean[n_fr].add(n_to)
-        del req_alpha2
-        del edges_alpha
+                    inode = n_fr[1]
+                    idx_fr = inputs_offsets[inode]
+                    edge = self.edges[n_fr, n_to]
+                    yield idx_fr, idx_to, size_to, edge
+        alphaCSC = to_csc(iter_alpha())
 
-        #now unwrap the nodes
-        unwrapped_edge_map = dict()
-        unwrapped_seq_map  = collections.defaultdict(set)
-        unwrapped_req_map  = collections.defaultdict(set)
+        def iter_beta():
+            yield outputs_offsets['size'], internal_offsets['size']
+            for n_fr, sset in self.seq_beta.items():
+                idx_fr = internal_offsets[n_fr]
+                size_fr = self.sizes[n_fr]
+                for n_to in sset:
+                    onode = n_to[1]
+                    idx_to = outputs_offsets[onode]
+                    edge = self.edges[n_fr, n_to]
+                    yield idx_fr, idx_to, size_fr, edge
+        betaCSC = to_csc(iter_beta())
 
-        for inode in self.inputs:
-            winode = ('INPUT', inode)
-            #Could get exceptions here if we don't purge and the input maps have spurious
-            #outputs (nodes with no seq) other than the wrapped ones generated here
-            for wonode in seq_beta_clean[winode]:
-                k, onode = wonode
-                assert(k == 'OUTPUT')
-                #the sorting is because the dense matrices are already in the
-                #canonical ordering for the key groups. That was preserved from the
-                #original construction of the dense matrices out of the KeyGroup
-                unwrapped_edge_map[inode, onode] = edges_clean[winode, wonode]
-                unwrapped_seq_map[inode].add(onode)
-                unwrapped_req_map[onode].add(inode)
-
-        #return SRE
-        return (
-            unwrapped_seq_map,
-            unwrapped_req_map,
-            unwrapped_edge_map,
+        #betaCSC @ sumCSC @ alphaCSC
+        return SREDensePresolved(
+            sumCSC   = sumCSC,
+            alphaCSC = alphaCSC,
+            betaCSC  = betaCSC,
+            gammaCSC = gammaCSC,
+            offsets  = internal_offsets,
+            sizes    = self.sizes,
+            edges    = set(self.edges_changing.keys()),
         )
-
 
 
 class SREDensePresolved(object):
     def __init__(
-        sizes
+        self,
+        sumCSC,
+        alphaCSC,
+        betaCSC,
+        gammaCSC,
+        edges,
+        offsets,
+        sizes,
     ):
-        pass
+        self.sumCSC    = sumCSC
+        self.alphaCSC  = alphaCSC
+        self.betaCSC   = betaCSC
+        self.gammaCSC  = gammaCSC
+        self.edges     = edges
+        self.offsets   = offsets
+        self.sizes     = sizes
+
+    def update_solve(self, edges):
+        def iter_sum2():
+            yield self.offsets['size'], self.offsets['size']
+            for ekey in self.edges:
+                edge = edges[ekey]
+                n_fr, n_to = ekey
+                idx_fr = self.offsets[n_fr]
+                idx_to = self.offsets[n_to]
+                size_fr = self.sizes[n_fr]
+                yield idx_fr, idx_to, size_fr, edge
+        sum2CSC = to_csc(iter_sum2())
+        sumsumCSC = self.sumCSC + sum2CSC
+        sumICSC = scipy.sparse.linalg.inv(sumsumCSC)
+        return None
+
+        #out = self.betaCSC @ sumICSC @ self.alphaCSC + self.gammaCSC
+        return None
+
 
 def SRABE_simplify_trivial(
     SRABGE,
@@ -511,3 +546,30 @@ def traverse_simple_diagonals_reqs(SRABGE):
         diags_1 = diags_1,
     )
 
+
+def to_csc(edge_iter):
+    rows = []
+    cols = []
+    data = []
+    #first iteration is the final shape
+    shape_rows, shape_cols = next(edge_iter)
+    for idx_in, idx_out, size_in, edge in edge_iter:
+        if isinstance(edge, numbers.Number):
+                data.append(edge * np.ones((size_in,), dtype = np.complex))
+                rows.append(np.arange(size_in) + idx_out)
+                cols.append(np.arange(size_in) + idx_in)
+        else:
+            if len(edge.shape) == 1:
+                data.append(edge)
+                rows.append(np.arange(len(edge)) + idx_out)
+                cols.append(np.arange(len(edge)) + idx_in)
+            else:
+                coo = scipy.sparse.coo_matrix(edge)
+                data.append(coo.data)
+                rows.append(coo.row + idx_out)
+                cols.append(coo.col + idx_in)
+    cols = np.concatenate(cols)
+    rows = np.concatenate(rows)
+    data = np.concatenate(data)
+    csc = scipy.sparse.csc_matrix((data, (rows, cols)), shape = (shape_rows, shape_cols))
+    return csc

@@ -139,7 +139,7 @@ class BaseSimulation(object):
         index : int
             Index of the `node` for a given frequency.
         """
-        assert(freq < self._node_info[node].nfreqs) # Requested frequency not available for this node
+        assert(freq < self._node_info[node].nfreqs)  # Requested frequency not available for this node
         return self._node_info[node].freq_index + freq
 
     def field(self, node, freq=0, hom=0):
@@ -475,5 +475,6 @@ class BaseSimulation(object):
 
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
+
 
 

@@ -388,9 +388,7 @@ class DigraphSimulationReducing(DigraphSimulationBase):
 
         if self._presolve is not None:
             if set(self._presolve.edges_changing.keys()) != set(edges_changed.keys()):
-                print("PRESOLVING")
-                #print(self._presolve.edges_changing.keys())
-                #print(edges_changed.keys())
+                #clear the presolved node
                 self._presolve = None
 
         #print(edges_changed.keys())
@@ -405,7 +403,7 @@ class DigraphSimulationReducing(DigraphSimulationBase):
             SREinv = SREDenseInverter(
                 seq,
                 req,
-                dict(edges),
+                edges,
                 sizes   = self._M_sizes,
                 inputs  = ['rhs'],
                 outputs = seq.keys(),
@@ -429,7 +427,105 @@ class DigraphSimulationReducing(DigraphSimulationBase):
 
         self._first_solve = False
         self.out_semantic = out_semantic
-        
+
         #TODO, return the correct output type
         self.out = out_semantic
+        return
+
+
+class DigraphSimulationReducingCSC(DigraphSimulationBase):
+    _first_solve = True
+    _last_edges = None
+    _presolve = None
+    def solve(self):
+        if not nx.is_frozen(self.model.network):
+            raise Exception("Model has not been built")
+
+        SRE = SRE_copy((
+            self._M_seq,
+            self._M_req,
+            self._M_edges,
+        ))
+        seq, req, edges = SRE
+
+        #fill has just happened, so determine changing edges
+        edges_changed = dict()
+        if self._last_edges is not None:
+            for ekey, edge in edges.items():
+                edge_last = self._last_edges[ekey]
+                if np.any(abs_sq(edge - edge_last) > 1e-12):
+                    edges_changed[ekey] = edge
+
+        #because the fill is in-place, one must copy all of the matrices,
+        #slowslow
+        last_edges = dict()
+        for ekey, Medge in edges.items():
+            last_edges[ekey] = np.copy(Medge)
+
+        self._last_edges = last_edges
+
+        if self._presolve is not None:
+            if self._presolve.edges != set(edges_changed.keys()):
+                #clear the presolved node
+                self._presolve = None
+
+        #print(edges_changed.keys())
+
+        if edges_changed:
+            #if self._first_solve:
+            #    from .matrix.SRE_graphs import SRE_graph
+            #    SRE_graph('test_network.pdf', SRE)
+            #solve into out_semantic, but also create the usual "out" indexed vector
+            #so that output requests elsewhere in the code can work
+
+            if self._presolve is None:
+                SREinv = SREDenseInverter(
+                    seq,
+                    req,
+                    edges,
+                    sizes   = self._M_sizes,
+                    inputs  = ['rhs'],
+                    outputs = set(seq.keys()),
+                )
+                SREinv.set_changing_edges(edges_changed)
+
+                while SREinv.simplify_trivial():
+                    pass
+
+                self._presolve = SREinv.partial_reduce_to_CSC()
+
+            #TODO, actually do the reduce here
+            SREinv = self._presolve.update_solve(edges_changed)
+        else:
+            SREinv = SREDenseInverter(
+                seq,
+                req,
+                edges,
+                sizes   = self._M_sizes,
+                inputs  = ['rhs'],
+                outputs = set(seq.keys()),
+            )
+            #if self._first_solve:
+            #    SREinv.plot_graph('test_network_0.pdf')
+            #solve into out_semantic, but also create the usual "out" indexed vector 
+            #so that output requests elsewhere in the code can work
+            N = 0
+            while SREinv.simplify_trivial():
+                N += 1
+                #if self._first_solve:
+                #    SREinv.plot_graph('test_network_{}.pdf'.format(N))
+            N += 1
+            #if self._first_solve:
+            #    SREinv.plot_graph('test_network_{}.pdf'.format(N))
+            seq_i, req_i, edges_i = SREinv.numeric_finish()
+            out_semantic = dict()
+            for Mnode in seq_i['rhs']:
+                edges_i['rhs', Mnode]
+                out_semantic[Mnode] = edges_i['rhs', Mnode]
+
+            self.out_semantic = out_semantic
+
+        self._first_solve = False
+        #TODO, return the correct output type
+        self.out = self.out_semantic
         return
