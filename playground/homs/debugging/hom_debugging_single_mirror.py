@@ -1,3 +1,5 @@
+from unittest import TestCase
+
 import matplotlib.pyplot as plt
 
 CODE = """
@@ -5,7 +7,7 @@ l L0 1 0 n0
 s s1 0 n0 nITM1
 m ITM 0.99 0.01 0 nITM1 nITM2
 
-maxtem 3
+maxtem 4
 gauss gL0 L0 n0 1e-3 -2
 
 attr ITM xbeta 1u
@@ -14,9 +16,9 @@ ad ad00 0 0 0 nITM1
 ad ad10 1 0 0 nITM1
 ad ad20 2 0 0 nITM1
 ad ad30 3 0 0 nITM1
-#ad ad40 4 0 0 nITM1
+ad ad40 4 0 0 nITM1
+
 xaxis ITM xbeta lin 1u 100u 100
-#noxaxis
 yaxis re:im
 """
 
@@ -55,6 +57,7 @@ def finesse3():
 
 outf2 = finesse2()
 outf3 = finesse3()
+
 
 def rel_err(x, y):
     return abs((x - y)/y)
