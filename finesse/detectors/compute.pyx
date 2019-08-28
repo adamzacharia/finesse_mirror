@@ -1,3 +1,7 @@
+#cython: boundscheck=False
+#cython: wraparound=False
+#cython: initializedcheck=False
+
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
