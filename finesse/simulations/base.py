@@ -200,7 +200,7 @@ class BaseSimulation(object):
             todo = self._edge_owners
         else:
             todo = self._to_update
-            
+
         for owner in todo:
             owner._fill_matrix(self, carrier=carrier)
 
@@ -381,7 +381,7 @@ class BaseSimulation(object):
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
-                
+
     def solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector
