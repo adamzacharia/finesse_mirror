@@ -20,16 +20,20 @@ this extension.**
 """
 
 cimport numpy as np
+import numpy as np
 
 cdef extern from "complex.h":
     double cabs(double complex z) nogil
     double complex cpow(double complex x, double complex y) nogil
     double cimag(double complex z) nogil
     double creal(double complex z) nogil
+    double complex csqrt(double complex z) nogil
+    double complex conj(double complex z) nogil
 
 cdef extern from "math.h":
     double atan2(double y, double x) nogil
     double cos(double arg) nogil
+    double exp(double arg) nogil
     double fabs(double arg) nogil
     double fmax(double x, double y) nogil
     double sin(double arg) nogil
@@ -113,10 +117,49 @@ cdef class ComplexMath:
             complex_t zz
             double cph = cos(ph)
             double sph = sin(ph)
-            
+
         zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
 
         return zz
+
+    @staticmethod
+    cdef complex_t u_nm(
+        int n, int m, complex_t qx, complex_t qy,
+        double x, double y, double nr, double lambda0
+    ):
+        cdef:
+            complex_t zx, zy
+
+        zx = ComplexMath.u_single_plane(n, qx, x, nr, lambda0)
+        zy = ComplexMath.u_single_plane(m, qy, y, nr, lambda0)
+
+        return zx * zy
+
+    @staticmethod
+    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr, double lambda0):
+        cdef:
+            double factor
+            complex_t phase, z1, z2, z3
+            double k = 2.0 * PI / lambda0 * nr
+            np.ndarray[double, ndim=1] herm_coeffs = np.zeros(1+n)
+
+        herm_coeffs[-1] = 1.0
+
+        # TODO (sjr) use custom hermite function with hard-coded numbers instead
+        factor = (
+            (2.0/PI)**0.25 / sqrt(2**n * Math.factorial(n) * Gaussian.w0_size(q, nr, lambda0))
+            * np.polynomial.hermite.hermval(sqrt(2) * x / Gaussian.w_size(q, nr, lambda0), herm_coeffs)
+        )
+
+        z1 = csqrt((0.0 + cimag(q)*1j) / q)
+        z2 = csqrt((0.0 + cimag(q)*1j) * conj(q) / ((0.0 - cimag(q)*1j) * q))
+        z3 = z1 * ComplexMath.pow_complex(z2, n)
+
+        phase = (-1.0 * k * x * x / 2.0) * ComplexMath.inv_complex_unsafe(q)
+
+        factor *= exp(-1.0 * cimag(phase))
+
+        return factor * ComplexMath.z_by_phr(z3, creal(phase))
 
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
@@ -127,6 +170,10 @@ cdef class Gaussian:
     @staticmethod
     cdef double w0_size(complex_t q, double nr, double lambda0) nogil:
         return sqrt(lambda0 * cimag(q) / (PI * nr))
+
+    @staticmethod
+    cdef double w_size(complex_t q, double nr, double lambda0) nogil:
+        return cabs(q) * sqrt(lambda0 / (nr * PI * cimag(q)))
 
     @staticmethod
     cdef double z_q(complex_t q) nogil:
@@ -157,3 +204,10 @@ cdef class Math:
     @staticmethod
     cdef int nmin(int n, int m) nogil:
         return n if n < m else m
+
+    @staticmethod
+    cdef bint float_eq(double x, double y) nogil:
+        if x == 0.0 and y == 0.0:
+            return 1
+        else:
+            return fabs(x - y) / fmax(fabs(x), fabs(y)) < 1e-13

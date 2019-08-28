@@ -69,7 +69,7 @@ def rel_err(x, y):
 
 fig = plt.figure()
 for i in range(5):
-    plt.plot(outf3.x1, rel_err(abs(outf2[f"ad{i}0"])[:-1], abs(outf3[f"ad{i}0"])), label=f"HG{i}0 error")
+    plt.plot(outf3.x1, rel_err(abs(outf2[f"ad{i}0"]), abs(outf3[f"ad{i}0"])), label=f"HG{i}0 error")
 plt.xlabel("ITM xbeta [rad]")
 plt.ylabel("Relative error")
 plt.legend()

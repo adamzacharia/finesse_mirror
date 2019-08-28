@@ -91,6 +91,16 @@ def ext_modules():
         define_macros=define_macros,
         language='c'
     )
+    detector_ext = Extension(
+        "detectors.compute",
+        sources=[root_dir+"/finesse/detectors/compute.pyx"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        define_macros=define_macros,
+        language='c'
+    )
     util_math_ext = Extension(
         "utilities.maths",
         sources=[root_dir+"/finesse/utilities/maths.pyx"],
@@ -106,6 +116,7 @@ def ext_modules():
         constants_ext,
         cmath_ext,
         knm_ext,
+        detector_ext,
         util_math_ext
     ]
 

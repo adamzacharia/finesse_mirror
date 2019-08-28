@@ -23,7 +23,6 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
-from finesse.analysis import Output
 from copy import deepcopy
 from .base import BaseSimulation
 
@@ -97,7 +96,7 @@ class KLUSimulation(BaseSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill(carriers = np.zeros((self._M.num_equations,)))
+        self._fill()
         #self.print_matrix()
         self._M.factor()
 

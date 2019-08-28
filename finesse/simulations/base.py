@@ -23,7 +23,6 @@ from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
 from finesse.utilities import check_name
 from finesse.element import Symbol
-from finesse.analysis import Output
 from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
@@ -201,7 +200,7 @@ class BaseSimulation(object):
             todo = self._edge_owners
         else:
             todo = self._to_update
-            
+
         for owner in todo:
             owner._fill_matrix(self, carrier=carrier)
 
@@ -291,6 +290,8 @@ class BaseSimulation(object):
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
+        
+        self.out = np.atleast_2d(np.zeros((self.num_equations,1), dtype=complex))
 
     def _setup_frequencies(self):
         # If no frequencies were specified then generate a default set
@@ -382,7 +383,7 @@ class BaseSimulation(object):
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
-                
+
     def solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector

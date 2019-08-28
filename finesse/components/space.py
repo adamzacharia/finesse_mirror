@@ -216,7 +216,7 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        self.__Is = np.ones((sim.nhoms, 1))
+        self.__Is = np.ones((sim.nhoms, ))
         self.__n = self._model.homs[:,0]
         self.__m = self._model.homs[:,1]
 
@@ -248,16 +248,16 @@ class Space(Connector):
             #        sim[(self, 'p2.i->p1.o', freq, freq)][di].conjugate()
 
             if self.phase_sig.enabled:
-                self._fill_space_phase_signal(sim, carrier)
+                self._fill_space_phase_signal(sim)
 
-    def _fill_space_phase_signal(self, sim, carrier):
+    def _fill_space_phase_signal(self, sim):
         f0 = constants.C_LIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
         #c_p1_i = carrier.out[carrier.field(self.p1.i)]
         #c_p2_i = carrier.out[carrier.field(self.p2.i)]
-        c_p1_i = carrier.get_DC_out(self.p1.i)
-        c_p2_i = carrier.get_DC_out(self.p2.i)
+        c_p1_i = sim.DC.get_DC_out(self.p1.i)
+        c_p2_i = sim.DC.get_DC_out(self.p2.i)
 
         for freq in sim.frequencies:
             ks = kc * (1 + freq.f / f0)

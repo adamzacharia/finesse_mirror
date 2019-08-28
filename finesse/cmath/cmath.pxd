@@ -50,12 +50,21 @@ cdef class ComplexMath:
     @staticmethod
     cdef complex_t z_by_phr(complex_t z, double ph) nogil
 
+    @staticmethod
+    cdef complex_t u_nm(int n, int m, complex_t qx, complex_t qy, double x, double y, double nr, double lambda0)
+
+    @staticmethod
+    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr)
+
 cdef class Gaussian:
     @staticmethod
     cdef double gouy(complex_t q) nogil
 
     @staticmethod
     cdef double w0_size(complex_t q, double nr, double lambda0) nogil
+
+    @staticmethod
+    cdef double w_size(complex_t q, double nr) nogil
 
     @staticmethod
     cdef double z_q(complex_t q) nogil
@@ -72,3 +81,6 @@ cdef class Math:
 
     @staticmethod
     cdef int nmin(int n, int m) nogil
+
+    @staticmethod
+    cdef bint float_eq(double x, double y) nogil
