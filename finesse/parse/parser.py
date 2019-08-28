@@ -128,8 +128,16 @@ class _KatLEX(Lexer):
         return t
 
 class _KatComponentLEX(Lexer):
-    tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
+    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME", "PARAMETER",
+              "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
     literals = {'='}
+
+    FUNCTION_NAME = "cos|sin"
+    PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
+    PLUS = r"\+"
+    MINUS = r"-"
+    TIMES = r"\*"
+    DIVIDE = r"/"
 
     # Ignored patterns.
     ignore = " \t"
@@ -174,20 +182,21 @@ class _KatComponentLEX(Lexer):
     @_("\n")
     def END(self, t):
         self.lineno += t.value.count('\n')
-        if len(list(filter(lambda x: '[' in x, self.nesting))) == 0:
+        if len(self.nesting) == 0:
             self.pop_state()
             return t
 
     @_(r'\(')
     def LPAREN(self, t):
         self.nesting.append(('(', self.lineno))
-        self.push_state(_KatEquationLEX)
+        self.push_state(_KatComponentLEX)
         return t
 
     @_(r'\)')
     def RPAREN(self, t):
         try:
-            assert(self.nesting.pop() == "(")
+            assert(self.nesting.pop()[0] == "(")
+            self.pop_state()
         except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
         return t
@@ -206,42 +215,9 @@ class _KatComponentLEX(Lexer):
         return t
 
 
-class _KatEquationLEX(Lexer):
-    """Kat lexer, equation state."""
-
-    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME", "PARAMETER",
-              "NUMBER"}
-
-    ignore = " \t"
-
-    FUNCTION_NAME = "cos|sin"
-    PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
-    PLUS = r"\+"
-    MINUS = r"-"
-    TIMES = r"\*"
-    DIVIDE = r"/"
-    NUMBER = _KatComponentLEX.NUMBER
-
-    @_(r"\n+")
-    def ignore_newline(self, t):
-        self.lineno += t.value.count('\n')
-
-    @_(r'\(')
-    def LPAREN(self, t):
-        self.nesting.append(('(', self.lineno))
-        self.push_state(_KatEquationLEX)
-        return t
-
-    @_(r'\)')
-    def RPAREN(self, t):
-        self.nesting.pop()
-        self.pop_state()
-        return t
-
-
 class _KatYACC(Parser):
     debugfile = "parser.out"
-    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatEquationLEX.tokens)
+    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
 
     _operators = {
             "+": operator.add,
@@ -331,7 +307,7 @@ class _KatYACC(Parser):
         return (vlist, kvlist)
 
     @_("COMPONENT STRING params",
-       "COMPONENT STRING LBRACKET params RBRACKET")
+       "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
         print(p.params)
         pass
