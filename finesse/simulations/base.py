@@ -201,6 +201,7 @@ class BaseSimulation(object):
             todo = self._edge_owners
         else:
             todo = self._to_update
+            
         for owner in todo:
             owner._fill_matrix(self, carrier=carrier)
 

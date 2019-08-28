@@ -150,6 +150,9 @@ cdef class CCSMatrix(object):
         self.__callbacks = []
 
     @property
+    def num_equations(self): return int(self.num_eqs)
+    
+    @property
     def indexes(self): return self.__indexes
 
     @property
