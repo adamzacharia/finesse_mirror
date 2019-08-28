@@ -124,7 +124,7 @@ def nullprint(*p):
 
 class SREDenseInverter(object):
     N_limit_rel = 100
-    safe_GE = False
+    safe_GE = True
 
     def __init__(
         self,
