@@ -29,7 +29,8 @@ def ccd_output(
         for i in range(Npts):
             xval = x[i]
             for j in range(Npts):
-                yval = y[i]
+                z_ij = COMPLEX_0
+                yval = y[j]
                 for freq in DC.frequencies:
                     if Math.float_eq(freq.f, f):
                         at1 = COMPLEX_0
@@ -48,4 +49,4 @@ def ccd_output(
 
                         z_ij += at1
 
-                out[i][j] = z_ij
+                out[j][i] = z_ij

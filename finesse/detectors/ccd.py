@@ -13,6 +13,7 @@ class CCD(Detector):
         self.x = np.linspace(xlim[0], xlim[1], npts)
         self.y = np.linspace(ylim[0], ylim[1], npts)
         self._out = np.zeros((npts, npts), dtype=np.complex128)
+        self.__nr = self._node.space.nr if self._node.space is not None else 1.0
 
     def get_output(self, DC, AC):
         node_q_map = DC.model.last_trace
@@ -21,10 +22,9 @@ class CCD(Detector):
         # TODO (sjr) change so relative to beam waist size is optional
         x = qx.w0 * self.x
         y = qy.w0 * self.y
-        nr = self._node.space.nr
 
         ccd_output(
-            DC, self._node, DC.homs, qx.q, qy.q, nr, DC.model.lambda0, x, y,
+            DC, self._node, DC.homs, qx.q, qy.q, self.__nr, DC.model.lambda0, x, y,
             out=self._out, f=self.f
         )
 
