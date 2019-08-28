@@ -46,14 +46,17 @@ def SRE_check(sre):
             edges[node, snode]
 
 
+def dictset_copy(d):
+    d2 = defaultdict(set)
+    for k, s in d.items():
+        d2[k] = set(s)
+    return d2
+
+
 def SRE_copy(sre):
     Oseq, Oreq, Oedges = sre
-    seq = defaultdict(set)
-    req = defaultdict(set)
-    for k, s in Oseq.items():
-        seq[k] = set(s)
-    for k, s in Oreq.items():
-        req[k] = set(s)
+    seq = dictset_copy(Oseq)
+    req = dictset_copy(Oreq)
     edges = dict(Oedges)
     return seq, req, edges
 

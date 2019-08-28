@@ -202,6 +202,9 @@ class KLUSimulation(BaseSimulation):
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
+
+                            #TODO, there should be a better registry for diagonals
+                            #support
                             if isinstance(owner, Space):
                                 self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(*iodx, smname)
                             else:

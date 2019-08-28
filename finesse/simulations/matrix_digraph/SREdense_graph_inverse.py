@@ -5,6 +5,7 @@ from __future__ import division, print_function, unicode_literals
 import collections
 import numbers
 import numpy as np
+import copy
 from . import SRABE_GE
 
 
@@ -12,6 +13,7 @@ from .utilities import (
     pre_purge_inplace,
     purge_inplace,
     check_seq_req_balance,
+    dictset_copy,
     #SRE_copy,
 )
 
@@ -31,44 +33,45 @@ def matadd(A, B):
         B = B()
     if isinstance(A, numbers.Number):
         if isinstance(B, numbers.Number):
-            return A + B
+            C = A + B
         else:
             if len(B.shape) == 1:
                 #then B 1d array interpreted as a diagonal matrix
-                return A + B
+                C = A + B
             else:
                 B = np.copy(B)
                 #could be faster, but this doesn't assume commutativity
-                B.flat[::B.shape[0]+1] = A + B.flat[::B.shape[0]+1]
-                return B
+                B.reshape(-1)[::B.shape[0]+1] = A + B.reshape(-1)[::B.shape[0]+1]
+                C = B
     elif isinstance(B, numbers.Number):
         if len(A.shape) == 1:
             #then A 1d array interpreted as a diagonal matrix
-            return A + B
+            C = A + B
         else:
             A = np.copy(A)
             #could be faster, but doesn't assume commutativity
-            A.flat[::A.shape[0]+1] = A.flat[::A.shape[0]+1] + B
-            return A
+            A.reshape(-1)[::A.shape[0]+1] = A.reshape(-1)[::A.shape[0]+1] + B
+            C = A
     else:
         if len(A.shape) == 1:
             if len(B.shape) == 1:
-                return A + B
+                C = A + B
             else:
                 #A is a diagonal, B is a matrix
                 B = np.copy(B)
                 #could be faster, but this doesn't assume commutativity
-                B.flat[::B.shape[0]+1] = A + B.flat[::B.shape[0]+1]
-                return B
+                B.reshape(-1)[::B.shape[0]+1] = A + B.reshape(-1)[::B.shape[0]+1]
+                C = B
         else:
             if len(B.shape) == 1:
                 #A is a matrix, B is a diagonal
                 A = np.copy(A)
                 #could be faster, but doesn't assume commutativity
-                A.flat[::A.shape[0]+1] = A.flat[::A.shape[0]+1] + B
-                return A
+                A.reshape(-1)[::A.shape[0]+1] = A.reshape(-1)[::A.shape[0]+1] + B
+                C = A
             else:
-                return A + B
+                C = A + B
+    return C
 
 
 def matmul(A, B):
@@ -80,24 +83,24 @@ def matmul(A, B):
     if callable(B):
         B = B()
     if isinstance(A, numbers.Number):
-        if isinstance(B, numbers.Number):
-            return A * B
-        else:
-            if len(B.shape) == 1:
-                #B is a 1d array interpreted as a diagonal matrix
-                #so broadcast in a way to implement that operation
-                return A * B.reshape(-1, 1)
-            else:
-                return A * B
-    elif isinstance(B, numbers.Number):
-        return A * B
+        C = A * B
     else:
-        if len(A.shape) == 1:
-            #A is a 1d array interpreted as a diagonal matrix
-            #so broadcast in a way to implement that operation
-            return A.reshape(1, -1) * B
+        if isinstance(B, numbers.Number):
+            C = A * B
         else:
-            return A @ B
+            if len(A.shape) == 1:
+                if len(B.shape) == 1:
+                    C = A * B
+                else:
+                    #A is a 1d array interpreted as a diagonal matrix
+                    #so broadcast in a way to implement that operation
+                    C = A.reshape(-1, 1) * B
+            else:
+                if len(B.shape) == 1:
+                    C = A * B.reshape(1, -1)
+                else:
+                    C = A @ B
+    return C
 
 
 def matinv(A):
@@ -107,19 +110,21 @@ def matinv(A):
     if callable(A):
         A = A()
     if isinstance(A, numbers.Number):
-        return 1/A
+        C = 1/A
     else:
         if len(A.shape) == 1:
             #it is a 1d array interpreted as a diagonal matrix
-            return 1/A
+            C = 1/A
         else:
-            return np.linalg.inv(A)
+            C = np.linalg.inv(A)
+    return C
 
 def nullprint(*p):
     return
 
 class SREDenseInverter(object):
     N_limit_rel = 100
+    safe_GE = True
 
     def __init__(
         self,
@@ -127,8 +132,6 @@ class SREDenseInverter(object):
         vprint  = nullprint,
         matmul  = matmul,
     ):
-        self.matmul = matmul
-        self.sizes = sizes
 
         pre_purge_inplace(seq, req, edges)
 
@@ -141,8 +144,6 @@ class SREDenseInverter(object):
 
         if outputs is None:
             outputs = set(req.keys())
-        self.inputs = inputs
-        self.outputs = inputs
 
         #first dress the input and output nodes
         for inode in inputs:
@@ -166,6 +167,12 @@ class SREDenseInverter(object):
         if __debug__:
             check_seq_req_balance(seq, req, edges)
 
+        self.matmul         = matmul
+        self.matadd         = matadd
+        self.matinv         = matinv
+        self.sizes          = sizes
+        self.inputs         = inputs
+        self.outputs        = inputs
         self.seq            = seq
         self.req            = req
         self.req_alpha      = req_alpha
@@ -175,6 +182,27 @@ class SREDenseInverter(object):
         self.SRABGE         = (seq, req, req_alpha, seq_beta, seq_gamma, edges)
         self.edges_changing = dict()
         self.nodes_exclude  = set()
+
+    def __copy__(self):
+        other = self.__class__.__new__(self.__class__)
+        #doesn't modify these
+        other.matmul         = self.matmul
+        other.matadd         = self.matadd
+        other.matinv         = self.matinv
+        other.sizes          = self.sizes
+        other.inputs         = self.inputs
+        other.outputs        = self.outputs
+        #will modify these (so copy them)
+        other.seq            = dictset_copy(self.seq)
+        other.req            = dictset_copy(self.req)
+        other.req_alpha      = dictset_copy(self.req_alpha)
+        other.seq_beta       = dictset_copy(self.seq_beta)
+        other.seq_gamma      = dictset_copy(self.seq_gamma)
+        other.edges          = copy.copy(self.edges)
+        other.SRABGE         = copy.copy(self.SRABGE)
+        other.edges_changing = copy.copy(self.edges_changing)
+        other.nodes_exclude  = copy.copy(self.nodes_exclude)
+        return other
 
     def set_changing_edges(self, elist):
         for ekey in elist:
@@ -187,14 +215,29 @@ class SREDenseInverter(object):
                 self.edges_changing[edge] = edge
         return
 
-    def simplify_linear(self):
+    def reinject_changed_edges(self, edges):
+        """
+        The changed edges were all set to zero to be populated at this stage
+        """
+        from icecream import ic
+        for ekey in self.edges_changing.keys():
+            edge_new = edges[ekey]
+            edge_old = self.edges[ekey]
+            self.edges[ekey] = self.matadd(edge_new, edge_old)
+            ic(ekey, edge_old, edge_new)
+
+        self.edges_changing.clear()
+        self.nodes_exclude.clear()
         return
 
     def simplify_trivial(self):
         return SRABE_simplify_trivial(
-            SRABGE = self.SRABGE,
-            matinv = matinv,
-            matmul = matmul,
+            SRABGE      = self.SRABGE,
+            matinv      = self.matinv,
+            matmul      = self.matmul,
+            matadd      = self.matadd,
+            exclude     = self.nodes_exclude,
+            safe_GE     = self.safe_GE,
             N_limit_rel = self.N_limit_rel,
             #vprint = print,
         )
@@ -204,6 +247,88 @@ class SREDenseInverter(object):
         return SRABGE_graph(fname, self.SRABGE)
 
     def numeric_finish(self):
+        seq_i, req_i, edge_map_i = SREdense_numeric_inverse(
+            seq = self.seq,
+            req = self.req,
+            edges = self.edges,
+            outputs = self.seq_beta.keys(),
+            inputs = self.req_alpha.keys(),
+            node_sizes = self.sizes,
+        )
+
+        #copy over the orignal in-to-out form matrix
+        seq_beta_clean = collections.defaultdict(set)
+        edges_clean = dict()
+        for inode in self.inputs:
+            winode = ('INPUT', inode)
+            n_fr = winode
+            for n_to in self.seq_gamma.get(n_fr, ()):
+                edge = self.edges[n_fr, n_to]
+                try:
+                    print(n_fr, n_to, edge.shape, self.sizes[n_fr[1]], self.sizes[n_to[1]])
+                except AttributeError:
+                    print("HMMM", n_fr, n_to, edge, self.sizes[n_fr[1]], self.sizes[n_to[1]])
+
+                #print('adding edge', n_fr, n_to, edge)
+                edges_clean[n_fr, n_to] = edge
+                seq_beta_clean[n_fr].add(n_to)
+
+        req_alpha2 = collections.defaultdict(set)
+        edges_alpha = dict()
+        #now, perform a multiply of the alphas with the inversion
+        for node, sset in seq_i.items():
+            for n_to in sset:
+                edge2 = -edge_map_i[node, n_to]
+                for n_fr in self.req_alpha[node]:
+                    edge1 = self.edges[n_fr, node]
+                    edge_prev = edges_alpha.get((n_fr, n_to), None)
+                    if edge_prev is None:
+                        edges_alpha[n_fr, n_to] = self.matmul(edge2, edge1)
+                    else:
+                        edges_alpha[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
+                    req_alpha2[n_to].add(n_fr)
+        #now, perform a multiply with the betas
+        for node, rset in req_alpha2.items():
+            for n_to in self.seq_beta[node]:
+                edge2 = self.edges[node, n_to]
+                for n_fr in rset:
+                    edge1 = edges_alpha[n_fr, node]
+                    edge_prev = edges_clean.get((n_fr, n_to), None)
+                    if edge_prev is None:
+                        edges_clean[n_fr, n_to] = self.matmul(edge2, edge1)
+                    else:
+                        edges_clean[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
+                    seq_beta_clean[n_fr].add(n_to)
+        del req_alpha2
+        del edges_alpha
+
+        #now unwrap the nodes
+        unwrapped_edge_map = dict()
+        unwrapped_seq_map  = collections.defaultdict(set)
+        unwrapped_req_map  = collections.defaultdict(set)
+
+        for inode in self.inputs:
+            winode = ('INPUT', inode)
+            #Could get exceptions here if we don't purge and the input maps have spurious
+            #outputs (nodes with no seq) other than the wrapped ones generated here
+            for wonode in seq_beta_clean[winode]:
+                k, onode = wonode
+                assert(k == 'OUTPUT')
+                #the sorting is because the dense matrices are already in the
+                #canonical ordering for the key groups. That was preserved from the
+                #original construction of the dense matrices out of the KeyGroup
+                unwrapped_edge_map[inode, onode] = edges_clean[winode, wonode]
+                unwrapped_seq_map[inode].add(onode)
+                unwrapped_req_map[onode].add(inode)
+
+        #return SRE
+        return (
+            unwrapped_seq_map,
+            unwrapped_req_map,
+            unwrapped_edge_map,
+        )
+
+    def compile_finish(self):
         seq_i, req_i, edge_map_i = SREdense_numeric_inverse(
             seq = self.seq,
             req = self.req,
@@ -234,9 +359,9 @@ class SREDenseInverter(object):
                     edge1 = self.edges[n_fr, node]
                     edge_prev = edges_alpha.get((n_fr, n_to), None)
                     if edge_prev is None:
-                        edges_alpha[n_fr, n_to] = matmul(edge2, edge1)
+                        edges_alpha[n_fr, n_to] = self.matmul(edge2, edge1)
                     else:
-                        edges_alpha[n_fr, n_to] = matadd(matmul(edge2, edge1), edge_prev)
+                        edges_alpha[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
                     req_alpha2[n_to].add(n_fr)
         #now, perform a multiply with the betas
         for node, rset in req_alpha2.items():
@@ -246,9 +371,9 @@ class SREDenseInverter(object):
                     edge1 = edges_alpha[n_fr, node]
                     edge_prev = edges_clean.get((n_fr, n_to), None)
                     if edge_prev is None:
-                        edges_clean[n_fr, n_to] = matmul(edge2, edge1)
+                        edges_clean[n_fr, n_to] = self.matmul(edge2, edge1)
                     else:
-                        edges_clean[n_fr, n_to] = matadd(matmul(edge2, edge1), edge_prev)
+                        edges_clean[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
                     seq_beta_clean[n_fr].add(n_to)
         del req_alpha2
         del edges_alpha
@@ -280,11 +405,21 @@ class SREDenseInverter(object):
         )
 
 
+
+class SREDensePresolved(object):
+    def __init__(
+        sizes
+    ):
+        pass
+
 def SRABE_simplify_trivial(
     SRABGE,
     matmul,
+    matadd,
     matinv,
     N_limit_rel,
+    safe_GE = True,
+    exclude = set(),
     vprint = nullprint,
 ):
     seq, req, req_alpha, seq_beta, seq_gamma, edges, = SRABGE
@@ -292,13 +427,20 @@ def SRABE_simplify_trivial(
     dsets = traverse_simple_diagonals_reqs(SRABGE)
     reduced_any = False
 
+    if safe_GE:
+        GE_func = SRABE_GE.reduceGE_testing
+    else:
+        GE_func = SRABE_GE.reduceGE
+
     for node in dsets["low_edge_nodes"]:
+        if node in exclude:
+            continue
         if len(req.get(node, ())) > 2:
             continue
 
         vprint("REDUCING: ", node)
 
-        if SRABE_GE.reduceGE_testing(
+        if GE_func(
             SRABGE,
             node = node,
             matinv = matinv,
@@ -312,6 +454,8 @@ def SRABE_simplify_trivial(
         reduced_any = True
 
     for node in dsets["diags_1"]:
+        if node in exclude:
+            continue
         if node not in req.get(node, ()):
             continue
         diag = edges[node, node]
@@ -325,7 +469,7 @@ def SRABE_simplify_trivial(
 
         vprint("REDUCING: ", node)
 
-        if SRABE_GE.reduceGE_testing(
+        if GE_func(
             SRABGE,
             node = node,
             matinv = matinv,
