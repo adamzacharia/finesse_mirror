@@ -4,8 +4,6 @@
 """
 """
 from __future__ import division, print_function, unicode_literals, absolute_import
-import declarative
-
 import numpy as np
 import collections
 import scipy.sparse as scisparse
@@ -64,5 +62,5 @@ def sparse_gen(
     def make_SREdense():
         return SRE_copy((seq, req, edges_dense))
 
-    return declarative.Bunch(locals())
+    return locals()
 
