@@ -96,7 +96,7 @@ class KLUSimulation(BaseSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill(carriers = np.zeros((self._M.num_equations,)))
+        self._fill()
         #self.print_matrix()
         self._M.factor()
 

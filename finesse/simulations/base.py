@@ -290,6 +290,8 @@ class BaseSimulation(object):
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
+        
+        self.out = np.atleast_2d(np.zeros((self.num_equations,1), dtype=complex))
 
     def _setup_frequencies(self):
         # If no frequencies were specified then generate a default set
