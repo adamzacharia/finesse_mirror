@@ -124,7 +124,7 @@ def nullprint(*p):
 
 class SREDenseInverter(object):
     N_limit_rel = 100
-    safe_GE = True
+    safe_GE = False
 
     def __init__(
         self,
@@ -199,9 +199,16 @@ class SREDenseInverter(object):
         other.seq_beta       = dictset_copy(self.seq_beta)
         other.seq_gamma      = dictset_copy(self.seq_gamma)
         other.edges          = copy.copy(self.edges)
-        other.SRABGE         = copy.copy(self.SRABGE)
         other.edges_changing = copy.copy(self.edges_changing)
         other.nodes_exclude  = copy.copy(self.nodes_exclude)
+        other.SRABGE         = (
+            other.seq,
+            other.req,
+            other.req_alpha,
+            other.seq_beta,
+            other.seq_gamma,
+            other.edges
+        )
         return other
 
     def set_changing_edges(self, elist):
@@ -212,19 +219,19 @@ class SREDenseInverter(object):
             if Mnode_to in self.seq[Mnode_fr]:
                 edge = self.edges[ekey]
                 self.edges[ekey] = 0
-                self.edges_changing[edge] = edge
+                self.edges_changing[ekey] = edge
         return
 
     def reinject_changed_edges(self, edges):
         """
         The changed edges were all set to zero to be populated at this stage
         """
-        from icecream import ic
+        #from icecream import ic
         for ekey in self.edges_changing.keys():
             edge_new = edges[ekey]
             edge_old = self.edges[ekey]
             self.edges[ekey] = self.matadd(edge_new, edge_old)
-            ic(ekey, edge_old, edge_new)
+            #ic(ekey, edge_old, edge_new)
 
         self.edges_changing.clear()
         self.nodes_exclude.clear()
@@ -264,10 +271,6 @@ class SREDenseInverter(object):
             n_fr = winode
             for n_to in self.seq_gamma.get(n_fr, ()):
                 edge = self.edges[n_fr, n_to]
-                try:
-                    print(n_fr, n_to, edge.shape, self.sizes[n_fr[1]], self.sizes[n_to[1]])
-                except AttributeError:
-                    print("HMMM", n_fr, n_to, edge, self.sizes[n_fr[1]], self.sizes[n_to[1]])
 
                 #print('adding edge', n_fr, n_to, edge)
                 edges_clean[n_fr, n_to] = edge

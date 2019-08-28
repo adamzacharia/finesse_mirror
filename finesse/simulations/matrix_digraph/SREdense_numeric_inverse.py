@@ -111,7 +111,7 @@ def SREdense_numeric_inverse(
         for n_fr in node_sizes.keys():
             sset = seq[n_fr]
             for n_to in sset:
-                edge = edges[n_fr, n_to]
+                edge = np.asarray(edges[n_fr, n_to])
                 edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
 
     for (n_fr, n_to) in scalar_edges:

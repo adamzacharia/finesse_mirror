@@ -395,43 +395,53 @@ class DigraphSimulationReducing(DigraphSimulationBase):
                 if np.any(abs_sq(edge - edge_last) > 1e-12):
                     edges_changed[ekey] = edge
 
-        #use this to estimate changed edges
-        #must be after the edges_changed test but before the solve
-        #(it works in-place)
-        self._last_edges = edges.copy()
+        #because the fill is in-place, one must copy all of the matrices,
+        #slowslow
+        last_edges = dict()
+        for ekey, Medge in edges.items():
+            last_edges[ekey] = np.copy(Medge)
+
+        self._last_edges = last_edges
 
         if self._presolve is not None:
             if set(self._presolve.edges_changing.keys()) != set(edges_changed.keys()):
-                print("PRESOLVE CLEAR")
+                print("PRESOLVING")
+                #print(self._presolve.edges_changing.keys())
+                #print(edges_changed.keys())
                 self._presolve = None
 
-        if True or self._presolve is None:
+        #print(edges_changed.keys())
+
+        if self._presolve is None:
             #if self._first_solve:
             #    from .matrix.SRE_graphs import SRE_graph
             #    SRE_graph('test_network.pdf', SRE)
             #solve into out_semantic, but also create the usual "out" indexed vector
             #so that output requests elsewhere in the code can work
 
+            sizes = dict(self._M_sizes)
+            sizes['rhs'] = 1
             SREinv = SREDenseInverter(
                 seq,
                 req,
-                edges,
-                sizes   = self._M_sizes,
+                dict(edges),
+                sizes   = sizes,
                 inputs  = [Mrhs_prime],
                 outputs = seq.keys(),
             )
-            #SREinv.set_changing_edges(edges_changed)
+            SREinv.set_changing_edges(edges_changed)
 
             while SREinv.simplify_trivial():
                 pass
 
-            self._presolve = copy.copy(SREinv)
+            self._presolve = SREinv
 
-        self._presolve.reinject_changed_edges(edges)
-        while self._presolve.simplify_trivial():
+        SREinv = copy.copy(self._presolve)
+        SREinv.reinject_changed_edges(edges_changed)
+        while SREinv.simplify_trivial():
             pass
 
-        seq_i, req_i, edges_i = self._presolve.numeric_finish()
+        seq_i, req_i, edges_i = SREinv.numeric_finish()
         out_semantic = dict()
         for Mnode in seq_i[Mrhs_prime]:
             edges_i[Mrhs_prime, Mnode]

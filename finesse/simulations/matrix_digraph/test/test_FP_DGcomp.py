@@ -60,7 +60,7 @@ def test_FP_DGred(finesse_setup, tpath):
     """)
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 100, carrier_sim_type = DigraphSimulationReducing)
+    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducing)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -99,7 +99,7 @@ def test_FP_DGred_HOMs(finesse_setup, tpath):
     )
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 100, carrier_sim_type = DigraphSimulationReducing)
+    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducing)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
