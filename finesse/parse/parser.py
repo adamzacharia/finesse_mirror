@@ -1,0 +1,337 @@
+import logging
+import re
+from sly import Lexer, Parser
+
+LOGGER = logging.getLogger(__name__)
+
+
+class KatParser():
+    """Kat file lexer, parser and builder."""
+
+    def __init__(self):
+        self.lexer = _KatLEX()
+        self.parser = _KatYACC()
+        self.reset()
+
+    def reset(self):
+        """
+        Delete all parsed code, resetting the parser to a newly constructed
+        state.
+        """
+        self.parser.reset()
+        self.lexer.reset()
+
+    def parse(self, text=None, path=None):
+        """
+        Parses a kat file into an intermediate internal representation, which
+        can then be built by :meth:`.KatParser.build`. One of either `text` or
+        `path` must be provided.
+
+        Parameters
+        ----------
+        text : str, optional
+            String containing the kat code to be parsed.
+
+        path : str, optional
+            Path of a file containing the kat code to be parsed.
+
+        Raises
+        ------
+        ValueError
+            If either both or neither of `text` and `path` are specified.
+
+        KatParserError
+            If an error occurs during parsing.
+        """
+        if text is None and path is None:
+            raise ValueError("must provide either text or a path")
+
+        if path is not None:
+            if text is not None:
+                raise ValueError("cannot specify both text and a file to parse")
+
+            with open(path, "r") as obj:
+                text = obj.read()
+
+            source = path
+        else:
+            source = "from user input"
+
+        # As we have no way of detecting EOF and calling pop_state() from
+        # within the component lexer, we must ensure that all files end in a
+        # newline
+        text = f"{text}\n"
+
+        tokens = self.lexer.tokenize(text)
+        for tok in tokens:
+            print(tok)
+        self.lexer.reset()
+        tokens = self.lexer.tokenize(text)
+        self.parser.parse(tokens)
+        errors = sorted(self.lexer.errors + self.parser.errors,
+                        key=lambda tup: tup[1])
+        if len(errors) > 0:
+            raise KatParserError(errors, text)
+
+        LOGGER.info("Parsed %s", source)
+
+    def build(self):
+        """
+        Constructs a :class:`.Model` from parsed kat code.
+
+        Returns
+        -------
+        Model
+            The constructed :class:`.Model`
+        """
+
+
+class _KatLEX(Lexer):
+    """Kat lexer, default state."""
+
+    tokens = {"LASER", "END"}
+
+    LASER = "laser|l"
+
+    # Ignored patterns.
+    ignore = " \t"
+    ignore_ftblock = "%%%"
+    ignore_comment = "#.*"
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.errors = []
+        self.nesting = []
+
+    def LASER(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+class _KatComponentLEX(Lexer):
+    tokens = {"NUMBER", "STRING", "LPAREN", "RPAREN"}
+    literals = {'='}
+
+    # Ignored patterns.
+    ignore = " \t"
+    ignore_ftblock = "%%%"
+    ignore_comment = "#.*"
+
+    # Number token including scientific notation, float,
+    # or +/- inf (all states). Alternatively, any string starting with $
+    @_(r"[+-]?inf",
+       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?",
+       r"\$[.\s]+")
+    def NUMBER(self, t):
+        if t.value.startswith("$"):
+            return t
+        if re.match(".*[pnumkMGT]$", t.value):
+            t.value = t.value.replace("p", "e-12")
+            t.value = t.value.replace("n", "e-9")
+            t.value = t.value.replace("u", "e-6")
+            t.value = t.value.replace("m", "e-3")
+            t.value = t.value.replace("k", "e3")
+            t.value = t.value.replace("M", "e6")
+            t.value = t.value.replace("G", "e9")
+            t.value = t.value.replace("T", "e12")
+        if "j" in t.value:
+            t.value = complex(t.value)
+        else:
+            t.value = float(t.value)
+            if t.value.is_integer():
+                t.value = int(t.value)
+        return t
+
+    @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
+    def STRING(self, t):
+        if t.value == "inf":
+            t.type = "NUMBER"
+            return self.NUMBER(t)
+        return t
+
+    @_("\n")
+    def END(self, t):
+        self.lineno += t.value.count('\n')
+        if len(list(filter(lambda x: '[' in x, self.nesting))) == 0:
+            self.pop_state()
+            return t
+
+    @_(r'\(')
+    def LPAREN(self, t):
+        self.nesting.append(('(', self.lineno))
+        self.push_state(_KatEquationLEX)
+        return t
+
+    @_(r'\)')
+    def RPAREN(self, t):
+        try:
+            self.nesting.pop()
+        except IndexError:
+            self.errors.append((f"Extraneous ')'", self.lineno, self.index))
+        return t
+
+    @_(r'\[')
+    def LBRACKET(self, t):
+        self.nesting.append(('[', self.lineno))
+
+    @_(r'\]')
+    def RBRACKET(self, t):
+        try:
+            self.nesting.pop()
+        except IndexError:
+            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
+
+
+class _KatEquationLEX(Lexer):
+    """Kat lexer, equation state."""
+
+    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION", "PARAMETER"}
+
+    literals = {'(', ')'}
+
+    FUNCTION = "cos|sin"
+    PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
+    PLUS = r"\+"
+    MINUS = r"-"
+    TIMES = r"\*"
+    DIVIDE = r"/"
+
+    @_(r"\n+")
+    def ignore_newline(self, t):
+        self.lineno += t.value.count('\n')
+
+    @_(r'\(')
+    def LPAREN(self, t):
+        self.nesting.append(('(', self.lineno))
+        self.push_state(_KatEquationLEX)
+        return t
+
+    @_(r'\)')
+    def RPAREN(self, t):
+        self.nesting.pop()
+        self.pop_state()
+        return t
+
+
+class _KatYACC(Parser):
+    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatEquationLEX.tokens)
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.errors = []
+
+    @_("instruction END", "statement instruction END")
+    def statement(self, p):
+        pass
+
+    @_("NUMBER",
+       "STRING",
+       "expression")
+    def value(self, p):
+        if len(p) == 3:
+            return p[1]
+        else:
+            return p[0]
+
+    @_("EQUATION",
+        "eqn eqn"
+       "LPAREN eqn RPAREN")
+    def expression(self, p):
+        if len(p) == 1:
+            return p[0]
+        return p[0]+p[1]
+
+    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
+    def binary_op(self, p):
+        return self.operators[p[0]]
+
+    @_("value", "value_list value")
+    def value_list(self, p):
+        if len(p) == 1:
+            return [(None, p[0])]
+        p[0].append((None, p[1]))
+        return p[0]
+
+    @_("STRING '=' value")
+    def key_value_pair(self, p):
+        return (p.STRING, p.value)
+
+    @_("key_value_pair", "key_value_list key_value_pair")
+    def key_value_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
+        p[0].append(p[1])
+        return p[0]
+
+    @_("value_list key_value_list")
+    def key_value_list(self, p):
+        p[0].extend(p[1])
+        return p[0]
+
+    @_("LASER STRING key_value_list")
+    def instruction(self, p):
+        print(p.key_value_list)
+        pass
+
+#    @_('')
+#    def empty(self, p):
+#        pass
+#
+#    @_("END")
+#    def optend(self, p):
+#        return p.END
+#
+#    @_("empty")
+#    def optend(self, p):
+#        pass
+
+    def error(self, p):
+        if p is None:
+            msg = "Unexpected end of file"
+            self.errors.append((msg, None, None))
+            return
+        elif p.type == "ERROR":
+            return
+        msg = f"got unexpected token {p.value} of type {p.type}"
+        self.errors.append((msg, p.lineno, p.index))
+
+
+class KatParserError(ValueError):
+    """Kat file parser error"""
+    def __init__(self, errors, text, **kwargs):
+        message = "\n"
+        for error in errors:
+            lineno = error[1]
+            idx = error[2]
+            if lineno is None:
+                # There is no lineno, as this was an end-of-file error,
+                # so assume error was on last non-empty line
+                line = re.findall(r"[^\s]", text)[-1]
+                pos = len(text) - 1
+            else:
+                line = text.split("\n")[lineno - 1]
+                pos = self.find_column(text, idx)
+            expected = ""
+            for pattern, exp in self.expected.items():
+                if exp is not None and re.match(pattern, line) is not None:
+                    expected = f", expected '{exp}'"
+                    break
+            message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
+            message += line + "\n"
+            message += " " * (pos - 1) + "^\n"
+
+        super().__init__(message.rstrip("\n"), **kwargs)
+
+    @staticmethod
+    def find_column(text, index):
+        last_cr = text.rfind('\n', 0, index)
+        if last_cr < 0:
+            last_cr = 0
+        column = (index - last_cr)
+        return column
+
+    expected = {
+    }

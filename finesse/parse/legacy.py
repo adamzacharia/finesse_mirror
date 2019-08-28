@@ -19,21 +19,6 @@ from finesse.frequency import Frequency
 LOGGER = logging.getLogger(__name__)
 
 
-def parse(commands):
-    """
-    Parses a mutliline string of Finesse commands and returns
-    a constructed `.class`:finesse.model.Model to use.
-
-    Returns
-    -------
-    model : `.class`:finesse.model.Model
-        Constructed models
-    """
-    k = KatParser()
-    k.parse(commands)
-    return k.build()
-
-
 class KatParser():
     """Kat file lexer, parser and builder."""
 
@@ -93,7 +78,7 @@ class KatParser():
         # newline
         text = f"{text}\n"
 
-        # Trime any whitespace within $$ strings
+        # Trim any whitespace within $$ strings
         matches = re.findall(r"\$\$[^$]+\$\$", text)
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
@@ -436,12 +421,13 @@ class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
-              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
-              "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
-              "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "NOXAXIS", "POWER_DETECTOR",
-              "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
+              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER",
+              "SOURCE_FREQUENCY", "FTBLOCK_END", "FTBLOCK_START", "FUNCTION",
+              "FSIG", "GAUSS", "ISOLATOR", "LASER", "LENS", "LOCK", "MASK",
+              "MAXTEM", "MIRROR", "MODULATOR", "NOPLOT", "NOXAXIS",
+              "POWER_DETECTOR", "QUANTUM_NOISE_DETECTOR",
+              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "TEM", "VARIABLE",
+              "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -732,6 +718,7 @@ class _KatYACC(Parser):
                 "variables": {},
                 "functions": {},
                 "fsigs": [],
+                "dofs": [],
                 "gauss": [],
                 "locks": [],
                 "puts": [],
@@ -1156,7 +1143,7 @@ class KatParserError(ValueError):
             if lineno is None:
                 # There is no lineno, as this was an end-of-file error,
                 # so assume error was on last non-empty lin
-                line = re.findall("[^\s]", text)[-1]
+                line = re.findall(r"[^\s]", text)[-1]
                 pos = len(text) - 1
             else:
                 line = text.split("\n")[lineno - 1]
@@ -1189,6 +1176,7 @@ class KatParserError(ValueError):
         "cav":      "cav name component1 node component2 node",
         "const":    "const name value",
         "dbs":      "dbs name node1 node2 node3 node4",
+        "dof":      "dof name component1 factor1 [component2 factor2 [...]]",
         "freq":     None,
         "FTblock":  "FTblock name",
         "FTend":    "FTend name",
