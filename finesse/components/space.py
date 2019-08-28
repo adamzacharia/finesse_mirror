@@ -234,7 +234,7 @@ class Space(Connector):
 
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
-            a = np.diag(np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y)))
+            a = np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y))
             sim[(self, 'p1.i->p2.o', freq, freq)][:] = -a
             sim[(self, 'p2.i->p1.o', freq, freq)][:] = -a
 

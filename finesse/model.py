@@ -26,7 +26,7 @@ from finesse.utilities import check_name, pairwise
 from finesse.analysis import X0Axis, X1Axis
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
-from .simulation import KLUSimulation
+from .simulations import KLUSimulation
 
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
@@ -1670,14 +1670,15 @@ class Model(object):
 
         return trace
 
-    def run(self):
+    def run(self, **kwargs):
         if self.xaxis is not None:
             LOGGER.info('Running an xaxis simulation')
-            axis = X1Axis(self)
-            return axis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'], self.xaxis['steps'], mode=self.xaxis['scale'])
+            axis = X1Axis(self, **kwargs)
+            return axis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'],
+                        self.xaxis['steps'], mode=self.xaxis['scale'])
         else:
             LOGGER.info('Running an noxaxis simulation')
-            axis = X0Axis(self)
+            axis = X0Axis(self, **kwargs)
             return axis()
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
