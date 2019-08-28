@@ -63,13 +63,18 @@ class DigraphSimulationBase(base.BaseSimulation):
 
         if subidx is None:
             assert(vector.shape == (self._M_sizes[Mnode],))
-            self._M_sources[Mnode] = vector
+            self._M_seq['rhs'].add(Mnode)
+            self._M_req[Mnode].add('rhs')
+            #put it into matrix form to multiple with the size-1 'rhs' node
+            self._M_edges['rhs', Mnode] = vector.reshape(-1, 1)
         else:
             try:
-                source_vect = self._M_sources[Mnode]
+                source_vect = self._M_edges['rhs', Mnode]
             except KeyError:
-                source_vect = np.zeros((self._M_sizes[Mnode],), dtype = complex)
-                self._M_sources[Mnode] = source_vect
+                source_vect = np.zeros((self._M_sizes[Mnode], 1), dtype = complex)
+                self._M_seq['rhs'].add(Mnode)
+                self._M_req[Mnode].add('rhs')
+                self._M_edges['rhs', Mnode] = source_vect
             source_vect[subidx] = vector
         return
 
@@ -125,12 +130,17 @@ class DigraphSimulationBase(base.BaseSimulation):
         exited.
         """
 
-        self._M_sources              = dict()
         self._M_sizes                = dict()
         self._M_seq                  = defaultdict(set)
         self._M_req                  = defaultdict(set)
         self._M_edges                = dict()
         self._submatrix_semantic_map = OrderedDict()
+
+        #add in some edges for the RHS sources
+        self._M_sizes['rhs']         = 1
+        self._M_seq['rhs'].add('rhs')
+        self._M_req['rhs'].add('rhs')
+        self._M_edges['rhs', 'rhs'] = 1
 
         self._initialise()
 
@@ -254,17 +264,6 @@ class DigraphSimulationBase(base.BaseSimulation):
         ))
         seq, req, edges = SRE
 
-        #create a principle node to propagate the sources from
-        Mrhs_prime = 'rhs'
-        seq[Mrhs_prime].add(Mrhs_prime)
-        req[Mrhs_prime].add(Mrhs_prime)
-        edges[Mrhs_prime, Mrhs_prime] = 1
-
-        for Mnode_src, src_vec in self._M_sources.items():
-            seq[Mrhs_prime].add(Mnode_src)
-            req[Mnode_src].add(Mrhs_prime)
-            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
-
         #if self._first_solve:
         #    from .matrix.SRE_graphs import SRE_graph
         #    SRE_graph('test_network.pdf', SRE)
@@ -275,15 +274,15 @@ class DigraphSimulationBase(base.BaseSimulation):
             seq,
             req,
             edges,
-            inputs = [Mrhs_prime],
+            inputs = ['rhs'],
             outputs = seq.keys(),
         )
 
         seq_i, req_i, edges_i = SREinv
         out_semantic = dict()
-        for Mnode in seq_i[Mrhs_prime]:
-            edges_i[Mrhs_prime, Mnode]
-            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+        for Mnode in seq_i['rhs']:
+            edges_i['rhs', Mnode]
+            out_semantic[Mnode] = edges_i['rhs', Mnode]
 
         self._first_solve = False
         self.out_semantic = out_semantic
@@ -293,7 +292,15 @@ class DigraphSimulationBase(base.BaseSimulation):
         return
 
     def _clear_rhs(self):
-        self._M_sources.clear()
+        for Mnode_to in self._M_seq['rhs']:
+            self._M_req[Mnode_to].remove('rhs')
+            del self._M_edges['rhs', Mnode_to]
+        self._M_seq['rhs'].clear()
+
+        #add the self-edge back in
+        self._M_seq['rhs'].add('rhs')
+        self._M_req['rhs'].add('rhs')
+        self._M_edges['rhs', 'rhs'] = 1
         return
 
     def get_DC_out(self, node, freq=0, hom=0):
@@ -315,25 +322,12 @@ class DigraphSimulation(DigraphSimulationBase):
         ))
         seq, req, edges = SRE
 
-        #create a principle node to propagate the sources from
-        Mrhs_prime = 'rhs'
-        seq[Mrhs_prime].add(Mrhs_prime)
-        req[Mrhs_prime].add(Mrhs_prime)
-        edges[Mrhs_prime, Mrhs_prime] = 1
-
-        for Mnode_src, src_vec in self._M_sources.items():
-            seq[Mrhs_prime].add(Mnode_src)
-            req[Mnode_src].add(Mrhs_prime)
-            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
-
-        sizes = dict(self._M_sizes)
-        sizes['rhs'] = 1
         SREinv = SREDenseInverter(
             seq,
             req,
             edges,
-            sizes   = sizes,
-            inputs  = [Mrhs_prime],
+            sizes   = self._M_sizes,
+            inputs  = ['rhs'],
             outputs = seq.keys(),
         )
         #if self._first_solve:
@@ -350,9 +344,9 @@ class DigraphSimulation(DigraphSimulationBase):
         #    SREinv.plot_graph('test_network_{}.pdf'.format(N))
         seq_i, req_i, edges_i = SREinv.numeric_finish()
         out_semantic = dict()
-        for Mnode in seq_i[Mrhs_prime]:
-            edges_i[Mrhs_prime, Mnode]
-            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+        for Mnode in seq_i['rhs']:
+            edges_i['rhs', Mnode]
+            out_semantic[Mnode] = edges_i['rhs', Mnode]
 
         self._first_solve = False
         self.out_semantic = out_semantic
@@ -375,17 +369,6 @@ class DigraphSimulationReducing(DigraphSimulationBase):
             self._M_edges,
         ))
         seq, req, edges = SRE
-
-        #create a principle node to propagate the sources from
-        Mrhs_prime = 'rhs'
-        seq[Mrhs_prime].add(Mrhs_prime)
-        req[Mrhs_prime].add(Mrhs_prime)
-        edges[Mrhs_prime, Mrhs_prime] = 1
-
-        for Mnode_src, src_vec in self._M_sources.items():
-            seq[Mrhs_prime].add(Mnode_src)
-            req[Mnode_src].add(Mrhs_prime)
-            edges[Mrhs_prime, Mnode_src] = src_vec.reshape(-1, 1)
 
         #fill has just happened, so determine changing edges
         edges_changed = dict()
@@ -419,14 +402,12 @@ class DigraphSimulationReducing(DigraphSimulationBase):
             #solve into out_semantic, but also create the usual "out" indexed vector
             #so that output requests elsewhere in the code can work
 
-            sizes = dict(self._M_sizes)
-            sizes['rhs'] = 1
             SREinv = SREDenseInverter(
                 seq,
                 req,
                 dict(edges),
-                sizes   = sizes,
-                inputs  = [Mrhs_prime],
+                sizes   = self._M_sizes,
+                inputs  = ['rhs'],
                 outputs = seq.keys(),
             )
             SREinv.set_changing_edges(edges_changed)
@@ -443,9 +424,8 @@ class DigraphSimulationReducing(DigraphSimulationBase):
 
         seq_i, req_i, edges_i = SREinv.numeric_finish()
         out_semantic = dict()
-        for Mnode in seq_i[Mrhs_prime]:
-            edges_i[Mrhs_prime, Mnode]
-            out_semantic[Mnode] = edges_i[Mrhs_prime, Mnode]
+        for Mnode in seq_i['rhs']:
+            out_semantic[Mnode] = edges_i['rhs', Mnode]
 
         self._first_solve = False
         self.out_semantic = out_semantic
