@@ -315,6 +315,10 @@ class Parameter(object):
 
         self.__is_tunable = value
 
+    def resolve(self):
+        if callable(self.value):
+            self.value = self.value(self.__component()._model)
+
     def eval(self, keep_changing_symbols=False):
         """
         Evaluates the value of this parameter. If the parameter
@@ -323,6 +327,7 @@ class Parameter(object):
         should be used when filling in matrices for computing solutions
         of a model.
         """
+        self.resolve()
         if hasattr(self.value, 'eval'):
             y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
 

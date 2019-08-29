@@ -4,6 +4,7 @@ import operator
 import numpy as np
 import finesse.components as components
 import finesse.detectors as detectors
+from finesse.model import Model
 from sly import Lexer, Parser
 
 LOGGER = logging.getLogger(__name__)
@@ -101,16 +102,22 @@ class KatParser():
         Model
             The constructed :class:`.Model`
         """
+        model = Model()
         for command in self.parser.commands:
             constructor = self.component_constructors[command[0]]
             name = command[1]
-            args = command[2][0]
-            kwargs = command[2][1]
+            args = command[2][0] or []
+            kwargs = command[2][1] or {}
 
             try:
-                constructor(name, *args, **kwargs)
+                model.add(constructor(name, *args, **kwargs))
             except TypeError as e:
-                print(f"Invalid arguments to {name}")
+                print(e)
+
+        for comp in model.elements.values():
+            for param in comp._params:
+                param.resolve()
+        return model
 
 
 class _KatLEX(Lexer):
@@ -290,8 +297,16 @@ class _KatYACC(Parser):
     def expr(self, p):
         operation = self._operators[p[1]]
         lhs = p[0]
-        rhs = p[1]
-        return lambda model: operation(lhs(model), rhs(model))
+        rhs = p[2]
+        if not callable(lhs):
+            lhs_fn = lambda _: lhs
+        else:
+            lhs_fn = lhs
+        if not callable(rhs):
+            rhs_fn = lambda _: rhs
+        else:
+            rhs_fn = rhs
+        return lambda model: operation(lhs_fn(model), rhs_fn(model))
 
     @_("LPAREN expr RPAREN")
     def expr(self, p):
@@ -304,15 +319,21 @@ class _KatYACC(Parser):
 
     @_("PARAMETER")
     def expr(self, p):
-        if p[0].startswith('&'):
-            return lambda model: getattr(model, p[0]).ref
-        else:
-            return lambda model: getattr(model, p[0]).eval()
+        string = p[0]
+        def fn(model, string):
+            comp = model
+            for attr in string.lstrip("$&").split("."):
+                comp = getattr(comp, attr)
+            if string.startswith('&'):
+                return comp.ref
+            return comp.eval()
+        return lambda model: fn(model, string)
 
     @_("FUNCTION_NAME LPAREN expr RPAREN")
     def function(self, p):
+        expr = p.expr
         fn = self._functions[p[0]]
-        return lambda model: fn(p.expr(model))
+        return lambda model: fn(expr(model))
 
     @_("value", "value_list value")
     def value_list(self, p):
