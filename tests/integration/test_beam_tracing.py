@@ -10,7 +10,7 @@ from finesse import Model
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import NodeException
 from finesse.gaussian import BeamParam
-from finesse.parse import KatParser
+from finesse.parse import get_parser
 from finesse.utilities.maths import apply_ABCD
 
 class ModelTestCase(TestCase):
@@ -218,7 +218,7 @@ class AdvancedTracesTestCase(ModelTestCase):
         m MX 0.5 0.5 0 nMX1 nMX2
         attr MX Rc 2.5
         """
-        kp = KatParser()
+        kp = get_parser(finesse2=True)
         kp.parse(MODEL)
         self.model = kp.build()
         self.model.L0.p1.o.q = L0_q

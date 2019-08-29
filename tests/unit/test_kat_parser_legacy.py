@@ -1,13 +1,13 @@
-"""Kat file parser tests."""
+"""Legacy (Finesse 2) kat file parser tests."""
 
 from unittest import TestCase
-from finesse.parse import KatParser
+from finesse.parse import get_parser
 
 
 class KatParserTestCase(TestCase):
     """Resettable kat parser."""
     def setUp(self):
-        self.parser = KatParser()
+        self.parser = get_parser(finesse2=True)
 
     def reset(self):
         self.parser.reset()
