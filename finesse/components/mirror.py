@@ -413,6 +413,13 @@ class Mirror(Surface):
         nr1, nr2,
         direction, Knm
     ):
+        state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
+        
+        if state == self._prev_bh[direction]:
+            return
+        else:
+            self._prev_bh[direction] = state
+            
         # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
             xgamma = 2.0 * self.xbeta
@@ -479,12 +486,11 @@ class Mirror(Surface):
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations
-        # compute coupling coefficients via Bayer-Helms
-        if (qx1, qy1, qx2, qy2, nr1, nr2) != self._prev_bh[direction]:
-            self._compute_knm_matrix_bayer_helms(
-                sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
-            )
-            self._prev_bh[direction] = (qx1, qy1, qx2, qy2, nr1, nr2)
+        # compute coupling coefficients via Bayer-Helms    
+        self._compute_knm_matrix_bayer_helms(
+            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
+        )
+    
 
         # TODO (sjr) aperture calculations
 
