@@ -487,15 +487,32 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                     inputs  = ['rhs'],
                     outputs = set(seq.keys()),
                 )
-                SREinv.set_changing_edges(edges_changed)
+                #SREinv.set_changing_edges(edges_changed)
 
-                while SREinv.simplify_trivial():
-                    pass
+                #while SREinv.simplify_trivial():
+                #    pass
+                offsets = {}
+                idx_max = 0
+                for n, node_inf in self._node_info.items():
+                    Nsm = node_inf.nfreqs
+                    Neq = node_inf.nhoms
+                    for fidx in range(Nsm):
+                        freq = self._frequencies[fidx]
+                        Mnode = (n, freq)
+                        idx = node_inf.rhs_index + fidx * Neq
+                        offsets[Mnode] = idx
+                    idx_max = max(idx, node_inf.rhs_index + (fidx + 1) * Neq)
+                offsets['rhs'] = idx_max
 
-                self._presolve = SREinv.partial_reduce_to_CSC()
+                self._presolve = SREinv.partial_reduce_to_CSC(
+                    inputs_offsets = dict(rhs = 0),
+                    outputs_offsets = dict(offsets),
+                    internal_offsets = dict(offsets),
+                )
 
             #TODO, actually do the reduce here
-            SREinv = self._presolve.update_solve(edges_changed)
+            self._presolve.update_solve(edges_changed)
+            self.out_semantic = None
         else:
             SREinv = SREDenseInverter(
                 seq,
@@ -527,5 +544,15 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
 
         self._first_solve = False
         #TODO, return the correct output type
-        self.out = self.out_semantic
+        self.out = None
         return
+
+    def get_DC_out(self, node, freq=0, hom=0):
+        if self._presolve is None:
+            Mnode = (node, self._frequencies[freq])
+            outvec = self.out_semantic[Mnode]
+            return outvec[hom]
+        else:
+            Mnode = (node, self._frequencies[freq])
+            Midx = self._presolve.offsets_out[Mnode]
+            return self._presolve.out[Midx + hom]

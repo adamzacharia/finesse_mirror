@@ -336,7 +336,12 @@ class SREDenseInverter(object):
             unwrapped_edge_map,
         )
 
-    def partial_reduce_to_CSC(self):
+    def partial_reduce_to_CSC(
+        self,
+        inputs_offsets   = None,
+        internal_offsets = None,
+        outputs_offsets  = None,
+    ):
         def offsets_gen(nset):
             offsets = dict()
             idx = 0
@@ -346,41 +351,73 @@ class SREDenseInverter(object):
             offsets['size'] = idx
             return offsets
 
-        inputs_offsets = offsets_gen(self.inputs)
-        outputs_offsets = offsets_gen(self.outputs)
+        if inputs_offsets is None:
+            inputs_offsets = offsets_gen(self.inputs)
+        else:
+            inputs_offsets['size']  = max(v + self.sizes[n] for n, v in inputs_offsets.items())
 
-        #need to duplicate the offsets gen code to generate a KLU matrix
-        #at the same time
-        internal_nodes = set(self.seq.keys()) | set(self.req.keys())
-        internal_offsets = dict()
-        internal_idx = 0
-        internalKLU = KLUMatrix('partial solve')
-        edgesKLU = dict()
+        if outputs_offsets is None:
+            outputs_offsets = offsets_gen(self.outputs)
+        else:
+            outputs_offsets['size']  = max(v + self.sizes[n] for n, v in outputs_offsets.items())
+
         internalKLUfidx = []
-        for Mnode in internal_nodes:
-            internal_offsets[Mnode] = internal_idx
-            size = self.sizes[Mnode]
-            internal_idx += self.sizes[Mnode]
-            fidx = len(internalKLUfidx)
-            internalKLUfidx.append(Mnode)
-            edge = self.edges.get((Mnode, Mnode), None)
-            edge = np.asarray(edge)
+        if internal_offsets is None:
+            #need to duplicate the offsets gen code to generate a KLU matrix
+            #at the same time
+            internal_nodes = set(self.seq.keys()) | set(self.req.keys())
+            internal_offsets = dict()
+            internal_idx = 0
+            internalKLU = KLUMatrix('partial solve')
+            edgesKLU = dict()
+            for Mnode in internal_nodes:
+                internal_offsets[Mnode] = internal_idx
+                size = self.sizes[Mnode]
+                internal_idx += self.sizes[Mnode]
+                fidx = len(internalKLUfidx)
+                internalKLUfidx.append(Mnode)
+                edge = self.edges.get((Mnode, Mnode), None)
+                edge = np.asarray(edge)
 
-            if len(edge.shape) == 0:
-                is_diagonal = True
-            elif len(edge.shape) == 1:
-                is_diagonal = True
-            else:
-                is_diagonal = False
+                if len(edge.shape) == 0:
+                    is_diagonal = True
+                elif len(edge.shape) == 1:
+                    is_diagonal = True
+                else:
+                    is_diagonal = False
 
-            mat = internalKLU.add_diagonal_elements(
-                size, fidx,
-                f"I={Mnode}",
-                is_diagonal = is_diagonal
-            )
-            edgesKLU[Mnode, Mnode] = mat
+                mat = internalKLU.add_diagonal_elements(
+                    size, fidx,
+                    f"I={Mnode}",
+                    is_diagonal = is_diagonal
+                )
+                edgesKLU[Mnode, Mnode] = mat
+            internal_offsets['size'] = internal_idx
+        else:
+            internalKLU = KLUMatrix('partial solve')
+            edgesKLU = dict()
+            for Mnode in sorted(internal_offsets.keys(), key = lambda k : internal_offsets[k]):
+                size = self.sizes[Mnode]
+                fidx = len(internalKLUfidx)
+                internalKLUfidx.append(Mnode)
+                edge = self.edges.get((Mnode, Mnode), None)
+                edge = np.asarray(edge)
+
+                if len(edge.shape) == 0:
+                    is_diagonal = True
+                elif len(edge.shape) == 1:
+                    is_diagonal = True
+                else:
+                    is_diagonal = False
+
+                mat = internalKLU.add_diagonal_elements(
+                    size, fidx,
+                    f"I={Mnode}",
+                    is_diagonal = is_diagonal
+                )
+                edgesKLU[Mnode, Mnode] = mat
+            internal_offsets['size']  = max(v + self.sizes[n] for n, v in internal_offsets.items())
         internal_node2fidx = {n: i for i, n in enumerate(internalKLUfidx)}
-        internal_offsets['size'] = internal_idx
 
         def iter_gamma():
             yield outputs_offsets['size'], inputs_offsets['size']
@@ -397,13 +434,9 @@ class SREDenseInverter(object):
                     yield idx_fr, idx_to, size_fr, edge
         gammaCSC = to_csc(iter_gamma())
 
-        def iter_sum():
-            yield internal_offsets['size'], internal_offsets['size']
+        def build_sum():
             for n_fr, sset in self.seq.items():
-                idx_fr = internal_offsets[n_fr]
-                size_fr = self.sizes[n_fr]
                 for n_to in sset:
-                    idx_to = internal_offsets[n_to]
                     edgeO = self.edges[n_fr, n_to]
                     edgeC = self.edges_changing.get((n_fr, n_to), None)
                     if edgeC is None:
@@ -419,25 +452,23 @@ class SREDenseInverter(object):
                         else:
                             is_diagonal = False
 
-                    yield idx_fr, idx_to, size_fr, edge
-
                     if n_to == n_fr:
                         continue
                     #what about the actual diagonal
                     if is_diagonal:
                         mat = internalKLU.get_sub_diagonal_view(
-                            internal_node2fidx[n_to],
                             internal_node2fidx[n_fr],
+                            internal_node2fidx[n_to],
                             str((n_to, n_fr)),
                         )
                     else:
                         mat = internalKLU.get_sub_matrix_view(
-                            internal_node2fidx[n_to],
                             internal_node2fidx[n_fr],
+                            internal_node2fidx[n_to],
                             str((n_to, n_fr)),
                         )
                     edgesKLU[n_fr, n_to] = mat
-        sumCSC = to_csc(iter_sum())
+        build_sum()
 
         def iter_alpha():
             yield internal_offsets['size'], inputs_offsets['size']
@@ -464,7 +495,9 @@ class SREDenseInverter(object):
         betaCSC = to_csc(iter_beta())
 
         internalKLU.construct()
+
         def fill_sum():
+            #make a function just to have a private namespace
             for n_fr, sset in self.seq.items():
                 for n_to in sset:
                     edgeO = self.edges[n_fr, n_to]
@@ -478,7 +511,7 @@ class SREDenseInverter(object):
                     mat = edgesKLU[n_fr, n_to]
                     #print(n_fr, n_to, edge, mat)
                     edge = np.asarray(edge)
-                    if mat.shape == edge.shape:
+                    if len(mat.shape) == len(edge.shape):
                         mat[:] = np.asarray(edge)
                     elif len(edge.shape) > len(mat.shape):
                         raise RuntimeError("Cannot Broadcast")
@@ -496,77 +529,52 @@ class SREDenseInverter(object):
         coo = alphaCSC.tocoo()
         for idxR, val in zip(coo.row, coo.data):
             internalKLU.set_rhs(idxR, val)
-        #import matplotlib.pyplot as plt
-        #N = internalKLU.num_equations
-        #vals = internalKLU.get_matrix_elements()
-        #M2 = np.zeros((N, N), dtype=complex)
-        #for _ in vals:
-        #    M2[_[1],_[0]] = _[2]
-        #plt.imshow(abs(M2), origin='upper')
-        #plt.colorbar()
-        #plt.savefig('mat.pdf')
-
         internalKLU.factor()
 
-        #betaCSC @ sumCSC @ alphaCSC
         return SREDensePresolved(
-            sumCSC        = sumCSC,
-            sumKLU        = internalKLU,
-            edgesKLU      = edgesKLU,
-            alphaCSC      = alphaCSC,
-            betaCSC       = betaCSC,
-            gammaCSC      = gammaCSC,
-            offsets       = internal_offsets,
+            sumKLU         = internalKLU,
+            edgesKLU       = edgesKLU,
+            betaCSC        = betaCSC,
+            gammaCSC       = gammaCSC,
+            offsets_out    = outputs_offsets,
             edges_original = self.edges,
-            sizes         = self.sizes,
-            edges         = set(self.edges_changing.keys()),
-            matadd        = self.matadd,
+            sizes          = self.sizes,
+            edges          = set(self.edges_changing.keys()),
+            matadd         = self.matadd,
         )
 
 
 class SREDensePresolved(object):
     def __init__(
         self,
-        sumCSC,
         sumKLU,
         edgesKLU,
-        alphaCSC,
         betaCSC,
         gammaCSC,
         edges,
         edges_original,
-        offsets,
+        offsets_out,
         sizes,
         matadd,
     ):
         self.matadd         = matadd
-        self.sumCSC         = sumCSC
         self.sumKLU         = sumKLU
         self.edgesKLU       = edgesKLU
-        self.alphaCSC       = alphaCSC
         self.betaCSC        = betaCSC
         self.gammaCSC       = gammaCSC
         self.edges          = edges
         self.edges_original = edges_original
-        self.offsets        = offsets
+        self.offsets_out    = offsets_out
         self.sizes          = sizes
+        return
 
     def update_solve(self, edges):
-        def iter_sum2():
-            yield self.offsets['size'], self.offsets['size']
+        def update_sum():
             for ekey in self.edges:
                 edgeC = edges[ekey]
                 edgeO = self.edges_original[ekey]
                 edge = self.matadd(edgeC, edgeO)
-
-                edgeKLU = self.edgesKLU[ekey]
-                edgeKLU[:] = edge
-
                 n_fr, n_to = ekey
-                idx_fr = self.offsets[n_fr]
-                idx_to = self.offsets[n_to]
-                size_fr = self.sizes[n_fr]
-                yield idx_fr, idx_to, size_fr, edgeC
 
                 mat = self.edgesKLU[n_fr, n_to]
                 #print(n_fr, n_to, edge, mat)
@@ -583,16 +591,14 @@ class SREDensePresolved(object):
                     else:
                         mat[:] = edge
 
-
-        #sum2CSC = to_csc(iter_sum2())
-        #sumsumCSC = self.sumCSC + sum2CSC
-        #sumICSC = scipy.sparse.linalg.inv(sumsumCSC)
+        update_sum()
         self.sumKLU.refactor()
         self.sumKLU.solve()
 
         out = self.sumKLU.solve().reshape(-1, 1)
         out = scipy.sparse.csc_matrix(out)
-        out = self.betaCSC @ out + self.gammaCSC
+        out = np.asarray((self.betaCSC @ out + self.gammaCSC).todense()).reshape(-1)
+        self.out = out
         return None
 
 
@@ -714,8 +720,12 @@ def to_csc(edge_iter):
                 data.append(coo.data)
                 rows.append(coo.row + idx_out)
                 cols.append(coo.col + idx_in)
-    cols = np.concatenate(cols)
-    rows = np.concatenate(rows)
-    data = np.concatenate(data)
-    csc = scipy.sparse.csc_matrix((data, (rows, cols)), shape = (shape_rows, shape_cols))
-    return csc
+    if not cols:
+        csc = scipy.sparse.csc_matrix(([], ([], [])), shape = (shape_rows, shape_cols))
+        return csc
+    else:
+        cols = np.concatenate(cols)
+        rows = np.concatenate(rows)
+        data = np.concatenate(data)
+        csc = scipy.sparse.csc_matrix((data, (rows, cols)), shape = (shape_rows, shape_cols))
+        return csc
