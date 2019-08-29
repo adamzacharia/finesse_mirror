@@ -2,6 +2,8 @@ import logging
 import re
 import operator
 import numpy as np
+import finesse.components as components
+import finesse.detectors as detectors
 from sly import Lexer, Parser
 
 LOGGER = logging.getLogger(__name__)
@@ -9,6 +11,20 @@ LOGGER = logging.getLogger(__name__)
 
 class KatParser():
     """Kat file lexer, parser and builder."""
+
+    component_constructors = {
+            "laser": components.Laser,
+            "l": components.Laser,
+            "mirror": components.Mirror,
+            "m": components.Mirror,
+            "beam_splitter": components.Beamsplitter,
+            "bs": components.Beamsplitter,
+            "isolator": components.Isolator,
+            "isol": components.Isolator,
+            "modulator": components.Modulator,
+            "mod": components.Modulator,
+            "lens": components.Lens,
+            }
 
     def __init__(self):
         self.lexer = _KatLEX()
@@ -65,15 +81,14 @@ class KatParser():
         text = f"{text}\n"
 
         tokens = self.lexer.tokenize(text)
-        for tok in tokens:
-            print(tok)
-        self.lexer.reset()
-        tokens = self.lexer.tokenize(text)
         self.parser.parse(tokens)
         errors = sorted(self.lexer.errors + self.parser.errors,
                         key=lambda tup: tup[1])
         if len(errors) > 0:
             raise KatParserError(errors, text)
+
+        import pprint
+        pprint.pprint(self.parser.commands)
 
         LOGGER.info("Parsed %s", source)
 
@@ -86,6 +101,16 @@ class KatParser():
         Model
             The constructed :class:`.Model`
         """
+        for command in self.parser.commands:
+            constructor = self.component_constructors[command[0]]
+            name = command[1]
+            args = command[2][0]
+            kwargs = command[2][1]
+
+            try:
+                constructor(name, *args, **kwargs)
+            except TypeError as e:
+                print(f"Invalid arguments to {name}")
 
 
 class _KatLEX(Lexer):
@@ -113,10 +138,10 @@ class _KatLEX(Lexer):
        "constant", "directional_beam_splitter", "fsig", "function",
        "gauss", "isolator", "laser", "lens", "lock", "mask", "maxtem",
        "mirror", "modulator", "power_detector", "put",
-       "quantum_noise_detector", "quantum_shot_noise_detector", "space",
-       "tem", "variable", "xaxis",
+       "quantum_noise_detector", "quantum_shot_noise_detector",
+       "signal_generator", "space", "tem", "variable", "xaxis",
        "ad", "attr", "bs", "cav", "const", "dbs", "func", "isol", "l", "mod",
-       "m", "pd", "qnoised", "qshot", "s", "var")
+       "m", "pd", "qnoised", "qshot", "sg", "s", "var")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -128,8 +153,9 @@ class _KatLEX(Lexer):
         return t
 
 class _KatComponentLEX(Lexer):
-    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME", "PARAMETER",
-              "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET"}
+    tokens = {"NAME", "PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME",
+              "PARAMETER", "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET",
+              "RBRACKET"}
     literals = {'='}
 
     FUNCTION_NAME = "cos|sin"
@@ -172,7 +198,7 @@ class _KatComponentLEX(Lexer):
                 t.value = int(t.value)
         return t
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_]*\*?", "inf")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_.]*\*?", "inf")
     def STRING(self, t):
         if t.value == "inf":
             t.type = "NUMBER"
@@ -219,6 +245,12 @@ class _KatYACC(Parser):
     debugfile = "parser.out"
     tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
 
+    precedence = (
+       ('left', "RPAREN"),
+       ('left', "PLUS", "MINUS"),
+       ('left', "TIMES", "DIVIDE"),
+    )
+
     _operators = {
             "+": operator.add,
             "-": operator.sub,
@@ -235,6 +267,7 @@ class _KatYACC(Parser):
         self.reset()
 
     def reset(self):
+        self.commands = []
         self.errors = []
 
     @_("instruction END", "statement instruction END")
@@ -242,16 +275,20 @@ class _KatYACC(Parser):
         pass
 
     @_("expr",
-       "STRING")
+       "STRING",
+       "tags")
     def value(self, p):
         if len(p) == 3:
             return p[1]
         else:
             return p[0]
 
-    @_("expr binary_op expr")
+    @_("expr PLUS expr",
+       "expr MINUS expr",
+       "expr TIMES expr",
+       "expr DIVIDE expr",)
     def expr(self, p):
-        operation = p[1]
+        operation = self._operators[p[1]]
         lhs = p[0]
         rhs = p[1]
         return lambda model: operation(lhs(model), rhs(model))
@@ -265,14 +302,17 @@ class _KatYACC(Parser):
     def expr(self, p):
         return p[0]
 
+    @_("PARAMETER")
+    def expr(self, p):
+        if p[0].startswith('&'):
+            return lambda model: getattr(model, p[0]).ref
+        else:
+            return lambda model: getattr(model, p[0]).eval()
+
     @_("FUNCTION_NAME LPAREN expr RPAREN")
     def function(self, p):
         fn = self._functions[p[0]]
         return lambda model: fn(p.expr(model))
-
-    @_("PLUS", "MINUS", "TIMES", "DIVIDE")
-    def binary_op(self, p):
-        return self._operators[p[0]]
 
     @_("value", "value_list value")
     def value_list(self, p):
@@ -283,13 +323,13 @@ class _KatYACC(Parser):
 
     @_("STRING '=' value")
     def key_value_pair(self, p):
-        return (p.STRING, p.value)
+        return {p.STRING: p.value}
 
     @_("key_value_pair", "key_value_list key_value_pair")
     def key_value_list(self, p):
         if len(p) == 1:
-            return [p[0]]
-        p[0].append(p[1])
+            return p[0]
+        p[0].update(p[1])
         return p[0]
 
     @_("value_list",
@@ -306,11 +346,21 @@ class _KatYACC(Parser):
             kvlist = None
         return (vlist, kvlist)
 
+    @_("STRING", "tag_list STRING")
+    def tag_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
+        p[0].append(p[1])
+        return p[0]
+
+    @_("LBRACKET tag_list RBRACKET")
+    def tags(self, p):
+        return p.tag_list
+
     @_("COMPONENT STRING params",
        "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
-        print(p.params)
-        pass
+        self.commands.append((p.COMPONENT, p.STRING, p.params))
 
     def error(self, p):
         if p is None:
