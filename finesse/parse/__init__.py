@@ -1,5 +1,5 @@
 import finesse.parse.legacy as legacy
-from finesse.parse.parser import KatParser
+from finesse.parse.parser import KatParser, KatParserError
 
 
 def parse(commands, finesse2=False):
