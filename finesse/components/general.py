@@ -620,30 +620,30 @@ class Surface(ABC, Connector):
         self._angle_changed = False
 
     def _check_R(self, value):
-        self._r = np.sqrt(value)
-        if 'T' in self.__which_specified:
-            self._t = np.sqrt(1.0 - value)
-            self._it = 1j * self._t
+        #self._r = np.sqrt(value)
+        #if 'T' in self.__which_specified:
+        #    self._t = np.sqrt(1.0 - value)
+        #    self._it = 1j * self._t
         return value
 
     def _check_T(self, value):
-        self._t = np.sqrt(value)
-        self._it = 1j * self._t
-        if 'R' in self.__which_specified:
-            self._r = np.sqrt(1.0 - value)
+        #self._t = np.sqrt(value)
+        #self._it = 1j * self._t
+        #if 'R' in self.__which_specified:
+        #    self._r = np.sqrt(1.0 - value)
         return value
 
     def _check_L(self, value):
         # don't know which of R, T to adjust if L was not specified
         # at construction time - so throw exception instead
-        if 'L' not in self.__which_specified:
-            raise ValueError("To change the surface optical loss directly, the loss"
-                             " must be specified during construction of the surface.")
-        if 'R' in self.__which_specified:
-            self._r = np.sqrt(1.0 - value - self.T)
-        elif 'T' in self.__which_specified:
-            self._t = np.sqrt(1.0 - value - self.R)
-            self._it = 1j * self._t
+        #if 'L' not in self.__which_specified:
+        #    raise ValueError("To change the surface optical loss directly, the loss"
+        #                     " must be specified during construction of the surface.")
+        #if 'R' in self.__which_specified:
+        #    self._r = np.sqrt(1.0 - value - self.T)
+        #elif 'T' in self.__which_specified:
+        #    self._t = np.sqrt(1.0 - value - self.R)
+        #    self._it = 1j * self._t
 
         return value
 

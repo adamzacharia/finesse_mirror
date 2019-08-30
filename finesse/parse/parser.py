@@ -27,6 +27,17 @@ class KatParser():
             "lens": components.Lens,
             }
 
+    detector_constructors = {
+            "amplitude_detector": detectors.AmplitudeDetector,
+            "ad": detectors.AmplitudeDetector,
+            "power_detector": detectors.PowerDetector,
+            "pd": detectors.PowerDetector,
+            "quantum_noise_detector": detectors.QuantumNoiseDetector,
+            "qd": detectors.QuantumNoiseDetector,
+            "quantum_shot_noise_detector": None,
+            "qshot": None,
+            }
+
     def __init__(self):
         self.lexer = _KatLEX()
         self.parser = _KatYACC()
@@ -89,7 +100,8 @@ class KatParser():
             raise KatParserError(errors, text)
 
         import pprint
-        pprint.pprint(self.parser.commands)
+        pprint.pprint(self.parser.components)
+        pprint.pprint(self.parser.spaces)
 
         LOGGER.info("Parsed %s", source)
 
@@ -102,17 +114,46 @@ class KatParser():
         Model
             The constructed :class:`.Model`
         """
+        def resolve_ports(model, args, kwargs):
+            for i, v in enumerate(args):
+                if isinstance(v, str):
+                    port = model
+                    for attr in v.split("."):
+                        port = getattr(port, attr)
+                    args[i] = port
+            for k, v in kwargs.items():
+                if isinstance(v, str):
+                    port = model
+                    for attr in v.split("."):
+                        port = getattr(port, attr)
+                    kwargs[k] = port
+
         model = Model()
-        for command in self.parser.commands:
-            constructor = self.component_constructors[command[0]]
-            name = command[1]
-            args = command[2][0] or []
-            kwargs = command[2][1] or {}
+        for component in self.parser.components:
+            constructor = self.component_constructors[component[0]]
+            name = component[1]
+            args = component[2][0] or []
+            kwargs = component[2][1] or {}
 
             try:
                 model.add(constructor(name, *args, **kwargs))
             except TypeError as e:
                 print(e)
+
+        for space in self.parser.spaces:
+            name = space[1]
+            args = space[2][0] or []
+            kwargs = space[2][1] or {}
+            resolve_ports(model, args, kwargs)
+            model.add(components.Space(name, *args, **kwargs))
+
+        for detector in self.parser.detectors:
+            constructor = self.detector_constructors[detector[0]]
+            name = detector[1]
+            args = detector[2][0] or []
+            kwargs = detector[2][1] or {}
+            resolve_ports(model, args, kwargs)
+            model.add(constructor(name, *args, **kwargs))
 
         for comp in model.elements.values():
             for param in comp._params:
@@ -123,7 +164,7 @@ class KatParser():
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"COMPONENT", "END"}
+    tokens = {"COMPONENT", "DETECTOR", "SPACE", "END"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -141,15 +182,24 @@ class _KatLEX(Lexer):
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
-    @_("amplitude_detector", "attribute", "beam_splitter", "cavity",
-       "constant", "directional_beam_splitter", "fsig", "function",
-       "gauss", "isolator", "laser", "lens", "lock", "mask", "maxtem",
-       "mirror", "modulator", "power_detector", "put",
-       "quantum_noise_detector", "quantum_shot_noise_detector",
-       "signal_generator", "space", "tem", "variable", "xaxis",
-       "ad", "attr", "bs", "cav", "const", "dbs", "func", "isol", "l", "mod",
-       "m", "pd", "qnoised", "qshot", "sg", "s", "var")
+    @_("attribute", "beam_splitter", "cavity",
+       "constant", "directional_beam_splitter", "fsig", "function", "gauss",
+       "isolator", "laser", "lens", "lock", "mask", "maxtem", "mirror",
+       "modulator", "put", "signal_generator", "tem",
+       "variable", "xaxis", "bs", "cav", "const", "dbs", "func",
+       "isol", "l", "mod", "m", "sg", "var")
     def COMPONENT(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    @_("space", "s")
+    def SPACE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    @_("amplitude_detector", "power_detector", "quantum_noise_detector",
+       "quantum_shot_noise_detector", "ad", "pd", "qd", "qshot")
+    def DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -274,7 +324,9 @@ class _KatYACC(Parser):
         self.reset()
 
     def reset(self):
-        self.commands = []
+        self.components = []
+        self.spaces = []
+        self.detectors = []
         self.errors = []
 
     @_("instruction END", "statement instruction END")
@@ -381,7 +433,17 @@ class _KatYACC(Parser):
     @_("COMPONENT STRING params",
        "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
-        self.commands.append((p.COMPONENT, p.STRING, p.params))
+        self.components.append((p.COMPONENT, p.STRING, p.params))
+
+    @_("SPACE STRING params",
+       "SPACE STRING LPAREN params RPAREN")
+    def instruction(self, p):
+        self.spaces.append((p.SPACE, p.STRING, p.params))
+
+    @_("DETECTOR STRING params",
+       "DETECTOR STRING LPAREN params RPAREN")
+    def instruction(self, p):
+        self.detectors.append((p.DETECTOR, p.STRING, p.params))
 
     def error(self, p):
         if p is None:
