@@ -151,45 +151,45 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
         sKLU = {map(k):v for k,v in DCsimKLU._submatrices.items()}
         sDG = {map(k):v['iodx_semantic'] for k,v in DCsimDG._submatrix_semantic_map.items()}
 
-        for k, M_klu in sKLU.items():
-            ekey = tuple(sDG[k])
-            M_DG = DCsimDG._M_edges[ekey]
-            M_DGklu = DCsimDG._presolve.edgesKLU.get(ekey, None)
-            if M_DGklu is not None:
-                #ic(M_klu.view - M_DGklu.view)
-                #ic(M_klu.view - M_DGklu.view)
-                pass
-            #ic(M_klu)
-            #ic(M_DG)
-            pass
-        for ekey, M_DGklu in DCsimDG._presolve.edgesKLU.items():
-            n_fr, n_to = ekey
-            #if n_fr == n_to:
-            #    ic(n_fr, M_DGklu.view)
+        #for k, M_klu in sKLU.items():
+        #    ekey = tuple(sDG[k])
+        #    M_DG = DCsimDG._M_edges[ekey]
+        #    M_DGklu = DCsimDG._presolve.edgesKLU.get(ekey, None)
+        #    if M_DGklu is not None:
+        #        #ic(M_klu.view - M_DGklu.view)
+        #        #ic(M_klu.view - M_DGklu.view)
+        #        pass
+        #    #ic(M_klu)
+        #    #ic(M_DG)
+        #    pass
+        #for ekey, M_DGklu in DCsimDG._presolve.edgesKLU.items():
+        #    n_fr, n_to = ekey
+        #    #if n_fr == n_to:
+        #    #    ic(n_fr, M_DGklu.view)
 
-        M1 = DCsimKLU.M().M
-        plt.imshow(abs(M1), origin='upper')
-        plt.colorbar()
-        plt.savefig('test1.png', dpi = 1000)
-        plt.clf()
+        #M1 = DCsimKLU.M().M
+        #plt.imshow(abs(M1), origin='upper')
+        #plt.colorbar()
+        #plt.savefig('test1.png', dpi = 1000)
+        #plt.clf()
 
-        KM = DCsimDG._presolve.sumKLU
-        N = KM.num_equations
-        vals = KM.get_matrix_elements()
-        M2 = np.zeros((N,N), dtype=complex)
-        for _ in vals:
-            M2[_[1],_[0]] = _[2]
-        shape1 = M1.shape
-        M2x = M2[:shape1[0], :shape1[0]]
-        plt.imshow(abs(M2x - M1), origin='upper')
-        plt.colorbar()
-        plt.savefig('test2.png', dpi = 1000)
+        #KM = DCsimDG._presolve.sumKLU
+        #N = KM.num_equations
+        #vals = KM.get_matrix_elements()
+        #M2 = np.zeros((N,N), dtype=complex)
+        #for _ in vals:
+        #    M2[_[1],_[0]] = _[2]
+        #shape1 = M1.shape
+        #M2x = M2[:shape1[0], :shape1[0]]
+        #plt.imshow(abs(M2x - M1), origin='upper')
+        #plt.colorbar()
+        #plt.savefig('test2.png', dpi = 1000)
 
-        #print(, )
-        #print(DCsimDG._presolve.betaCSC.tocoo())
-        ic(np.any(abs(M2x - M1) > 1e-8))
-        #ic(DCsimKLU.M().rhs)
-        #ic(M2[:, -1])
+        ##print(, )
+        ##print(DCsimDG._presolve.betaCSC.tocoo())
+        #ic(np.any(abs(M2x - M1) > 1e-8))
+        ##ic(DCsimKLU.M().rhs)
+        ##ic(M2[:, -1])
         ic(DCsimDG._presolve.out)
         ic(DCsimKLU.out)
 

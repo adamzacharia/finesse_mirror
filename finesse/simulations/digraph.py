@@ -437,6 +437,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
     _first_solve = True
     _last_edges = None
     _presolve = None
+    _use_KLU_offsets = False
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
@@ -490,35 +491,28 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                 )
                 SREinv.set_changing_edges(edges_changed)
 
-                #while SREinv.simplify_trivial():
-                #    pass
-                offsets = {}
-                idx_max = 0
-                for n, node_inf in self._node_info.items():
-                    Nsm = node_inf.nfreqs
-                    Neq = node_inf.nhoms
-                    for fidx in range(Nsm):
-                        freq = self._frequencies[fidx]
-                        Mnode = (n, freq)
-                        idx = node_inf.rhs_index + fidx * Neq
-                        offsets[Mnode] = idx
-                        assert(Mnode in SREinv.seq[Mnode])
-                        assert(Mnode in SREinv.req[Mnode])
-                    idx_max = max(idx, node_inf.rhs_index + (fidx + 1) * Neq)
-                offsets['rhs'] = idx_max
-
-                print("PRESOLVE")
-                for n_fr, sset in SREinv.seq.items():
-                    assert(n_fr in sset)
-                    SREinv.edges[n_fr, n_fr]
-                for n_to, rset in SREinv.req.items():
-                    assert(n_to in rset)
-                    SREinv.edges[n_to, n_to]
+                while SREinv.simplify_trivial():
+                    pass
+                if self._use_KLU_offsets:
+                    offsets = {}
+                    idx_max = 0
+                    for n, node_inf in self._node_info.items():
+                        Nsm = node_inf.nfreqs
+                        Neq = node_inf.nhoms
+                        for fidx in range(Nsm):
+                            freq = self._frequencies[fidx]
+                            Mnode = (n, freq)
+                            idx = node_inf.rhs_index + fidx * Neq
+                            offsets[Mnode] = idx
+                        idx_max = max(idx, node_inf.rhs_index + (fidx + 1) * Neq)
+                    offsets['rhs'] = idx_max
+                else:
+                    offsets = None
 
                 self._presolve = SREinv.partial_reduce_to_CSC(
-                    inputs_offsets = dict(rhs = 0),
-                    outputs_offsets = dict(offsets),
-                    internal_offsets = dict(offsets),
+                    #inputs_offsets = dict(rhs = 0),
+                    outputs_offsets = offsets,
+                    #internal_offsets = dict(offsets),
                 )
 
             #TODO, actually do the reduce here
