@@ -105,7 +105,7 @@ class Joint(Connector):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
         self.__I = np.eye(len(sim.homs) if sim.is_modal else 1, dtype=np.complex128)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if not sim.is_audio:
             return
         for c in list(self._registered_connections):
@@ -125,7 +125,7 @@ class PZT(Connector):
 
         self._register_node_coupling(self.p1.i, self.mech.o)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if sim.is_audio:
             for freq in sim.frequencies:
                 sim[(self, 'pzt.i->mech.z', freq, None)][:] = self.__I

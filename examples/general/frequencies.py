@@ -1,13 +1,13 @@
 import finesse
 from finesse.parse import KatParser
-from finesse.utilities.xaxis import xaxis
+from finesse.analysis import X1Axis
 from copy import deepcopy
 
 k = KatParser()
 
 k.parse("""
 l l1 1 10 n0
-s s1 0 n0 n1 
+s s1 0 n0 n1
 mod eo1 40k .1 2 pm n1 n2
 s s2 1 n2 n3
 m m1 0.99 0.01 0 n3 n4
@@ -30,6 +30,7 @@ ifo.circ_u.f = ifo.circ_c.f + ifo.fsig.f.ref
 ifo.circ_l.f = ifo.circ_c.f - ifo.fsig.f.ref
 
 # scan the audio frequency
-out = xaxis(ifo.fsig.f, 10, 10e3, 10)
+axis = X1Axis(ifo)
+out = axis.run(ifo.fsig.f, 10, 10e3, 10)
 
 print(out['circ_c'], out['circ_u'], out['circ_l'])

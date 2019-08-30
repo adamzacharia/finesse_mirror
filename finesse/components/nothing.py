@@ -52,7 +52,7 @@ class Nothing(Connector):
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         for freq in sim.frequencies:
             sim[(self, 'p1.i->p2.o', freq, freq)][:] = self.__I
             sim[(self, 'p2.i->p1.o', freq, freq)][:] = self.__I

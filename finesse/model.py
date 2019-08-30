@@ -22,7 +22,8 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
-from finesse.utilities import check_name, pairwise, xaxis
+from finesse.utilities import check_name, pairwise
+from finesse.analysis import X0Axis, X1Axis
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
 from .simulations import KLUSimulation
@@ -1159,8 +1160,6 @@ class Model(object):
                     if p.is_changing:
                         changing_elements[owner].add(p)
                         changing_edges.add(_)
-                    
-        return changing_edges, changing_elements
     
     def unbuild(self):
         """
@@ -1207,10 +1206,10 @@ class Model(object):
         ----------
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
-        
+
         carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
             The type of simulations that should be built using this model.
-        
+
         Returns
         -------
         tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
@@ -1695,14 +1694,13 @@ class Model(object):
     def run(self, **kwargs):
         if self.xaxis is not None:
             LOGGER.info('Running an xaxis simulation')
-            return xaxis.xaxis(self.xaxis['parameter'],
-                               self.xaxis['min'],
-                               self.xaxis['max'],
-                               self.xaxis['steps'],
-                               mode=self.xaxis['scale'], **kwargs)
+            axis = X1Axis(self, **kwargs)
+            return axis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'],
+                        self.xaxis['steps'], mode=self.xaxis['scale'])
         else:
             LOGGER.info('Running an noxaxis simulation')
-            return xaxis.noxaxis(self, **kwargs)
+            axis = X0Axis(self, **kwargs)
+            return axis()
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

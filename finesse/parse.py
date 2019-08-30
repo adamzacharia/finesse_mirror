@@ -13,8 +13,10 @@ import finesse.components as components
 import finesse.detectors as detectors
 import finesse.element as element
 import finesse.gaussian as gaussian
+
 from finesse.model import Model
 from finesse.frequency import Frequency
+from finesse.analysis import X0Axis
 
 LOGGER = logging.getLogger(__name__)
 
@@ -405,6 +407,9 @@ class KatParser():
                 else:
                     component = model.elements[put["component"]]
                     setattr(component, put["parameter"], value)
+        
+        analyses = []
+        
         # Xaxis
         for block, d in blocks.items():
             for xaxis in d["xaxis"]:
@@ -422,16 +427,35 @@ class KatParser():
 
                 del xaxis['component']
                 model.xaxis = xaxis
-
+        
         # Yaxis
         for block, d in blocks.items():
             for yaxis in d["yaxis"]:
                 if model.yaxis is not None:
                     raise ValueError("Cannot have more than one yaxis command.")
                 model.yaxis = yaxis
-        return model
-
-
+        
+        if len(analyses) == 0:
+            analyses.append(X0Axis(model))
+            
+        return Kat(model, analyses)
+        
+class Kat(object):
+    def __init__(self, model, analyses):
+        self.__model  = model
+        self.analyses = list(analyses)
+    
+    @property
+    def model(self): return self.__model
+    
+    def run(self):
+        outs = tuple((_.run() for _ in self.analyses))
+        
+        if len(outs) > 1:
+            return outs
+        else:
+            return outs[0]
+    
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 

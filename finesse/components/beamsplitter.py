@@ -392,7 +392,7 @@ class Beamsplitter(Surface):
         self.K24_loss = self.knm_matrices.K24_loss
         self.K42_loss = self.knm_matrices.K42_loss
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         for freq in sim.frequencies:
             np.multiply(
                 self._r * self._tuning,

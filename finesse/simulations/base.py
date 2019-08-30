@@ -259,7 +259,7 @@ class BaseSimulation(object):
         for fn in self._set_gouy_phases:
             fn(self)
 
-    def fill(self, fill_all=True, carrier=None):
+    def fill(self, fill_all=True):
         if fill_all:
             todo = self._edge_owners
         else:
@@ -268,9 +268,9 @@ class BaseSimulation(object):
         for owner in todo:
             owner._fill_matrix(self)
 
-    def fill_rhs(self, carrier=None):
+    def fill_rhs(self):
         for fn in self._fill_rhs:
-            fn(self, carrier)
+            fn(self)
 
     def fill_qnoise_rhs(self):
         if self.is_modal:
@@ -486,11 +486,11 @@ class BaseSimulation(object):
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix:
-            self.fill(fill_all=True, carrier=carriers)
+            self.fill(fill_all=True)
         if zero_rhs:
             self._clear_rhs()
         if fill_rhs:
-            self.fill_rhs(carriers)
+            self.fill_rhs()
 
     def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         """Executes the simulation for model in its current state.

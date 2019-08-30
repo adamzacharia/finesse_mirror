@@ -201,7 +201,7 @@ class Modulator(Connector, FrequencyGenerator):
                 cporder[freq, f2] =  order
                 cporder[f2, freq] = -order
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         from scipy.special import jn
         # TODO: Test phases
         p1p2 = "p1.i->p2.o"
