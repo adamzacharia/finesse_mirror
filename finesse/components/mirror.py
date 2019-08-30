@@ -274,7 +274,7 @@ class Mirror(Surface):
         self.K21_loss = self.knm_matrices.K21_loss
         self.K22_loss = self.knm_matrices.K22_loss
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
 
         _it = 1j*np.sqrt(values['T'])
@@ -294,7 +294,7 @@ class Mirror(Surface):
             np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
 
             if sim.is_audio:
-                assert(carrier is not None)
+                carrier = sim.DC
 
                 k = 2*np.pi/sim.model.lambda0 # wavenumber
 
