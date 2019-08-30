@@ -467,7 +467,8 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
         if self._presolve is not None:
             if self._presolve.edges != set(edges_changed.keys()):
                 #clear the presolved node
-                self._presolve = None
+                #self._presolve = None
+                pass
 
         #print(edges_changed.keys())
 
