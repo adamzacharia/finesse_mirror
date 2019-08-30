@@ -3,6 +3,8 @@
 import numpy as np
 import logging
 
+from finesse.detectors import Detector, CCD
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -127,3 +129,63 @@ class Output:
             self[det][index] = o
 
         self._num += 1
+
+    def plot(self, detectors=None, logx=False, logy=False, show=True):
+        import matplotlib.pyplot as plt
+
+        # TODO (sjr) plot all detector outputs in a sensible way -- probably want to
+        #            sort all detectors into lists by type and plot each of these
+        #            lists of detectors on separate figures
+        if detectors is None:
+            raise NotImplementedError()
+
+        # TODO (sjr) plot given detector outputs in a sensible way
+        if hasattr(detectors, "__getitem__") and not isinstance(detectors, str):
+            raise NotImplementedError()
+
+        fig, ax = plt.subplots()
+
+        im_plot = False
+        if isinstance(detectors, Detector):
+            if detectors not in self._model.detectors:
+                raise LookupError(f"Detector: {detectors.name} not in outputs.")
+            detector = detectors
+            if isinstance(detector, CCD):
+                plotting_function = ax.imshow
+                im_plot = True
+        elif isinstance(detectors, str):
+            if not any([det.name == detectors for det in self._model.detectors]):
+                raise LookupError(f"Detector: {detectors.name} not in outputs.")
+            detector = self._model.elements[detectors]
+            if isinstance(detector, CCD):
+                plotting_function = ax.imshow
+                im_plot = True
+
+        if not im_plot:
+            plotting_function = ax.plot
+            if logx and logy:
+                plotting_function = ax.loglog
+            elif logx:
+                plotting_function = ax.semilogx
+            elif logy:
+                plotting_function = ax.semilogy
+
+            plotting_function(self.x1, self[detector], label=detector.name)
+            # TODO (sjr) labels and units and stuff
+
+        else:
+            # TODO (sjr) handle case where plot should be an image plot but not from CCD output
+            plotting_function(
+                np.abs(self[detector]),
+                extent=[detector.x.min(), detector.x.max(),
+                        detector.y.min(), detector.y.max()],
+                origin="lower"
+            )
+            ax.axis(aspect="image")
+            ax.set_xlabel("$x$ " + "[$w_0$]" if detector.is_waist_scaled else "[m]")
+            ax.set_ylabel("$y$ " + "[$w_0$]" if detector.is_waist_scaled else "[m]")
+
+        if show:
+            plt.show()
+
+        return fig, ax
