@@ -128,7 +128,7 @@ class Laser(Connector, FrequencyGenerator):
                 pc = z_by_ph(pc, phase - phase00)
 
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if not sim.is_audio:
             return
 
@@ -176,7 +176,7 @@ class Laser(Connector, FrequencyGenerator):
                             self.__I,
                             out=sim[(self, "freq_sig.i->p1.o", None, freq)][:])
 
-    def _fill_rhs(self, sim, carrier=None):
+    def _fill_rhs(self, sim):
         if sim.is_audio:
             return  # no RHS signal injections heres
 

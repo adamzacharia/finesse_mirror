@@ -59,7 +59,7 @@ class QuantumNoiseDetector(Detector):
         self.phases = np.array(phases)
         self.shot_only = shot_only
 
-    def get_output(self, sim, carrier=None):
+    def get_output(self, sim):
         """Computes the output of the quantum noise detector.
 
         Parameters
@@ -78,6 +78,8 @@ class QuantumNoiseDetector(Detector):
         """
         if not sim.is_audio:
             return 0
+            
+        carrier = sim.DC
 
         self.__fill_demod_f_table(sim, carrier)
         self.__fill_carrier_qnoise_contributions(sim, carrier)

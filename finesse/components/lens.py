@@ -134,7 +134,7 @@ class Lens(Connector):
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         for freq in sim.frequencies:
             sim[(self, "p1.i->p2.o", freq, freq)][:] = self.K12
             sim[(self, "p2.i->p1.o", freq, freq)][:] = self.K21

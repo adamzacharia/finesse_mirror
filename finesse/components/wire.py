@@ -88,7 +88,7 @@ class Wire(Connector):
             self.p1.o,
             forced_name=f'{self.name}.p2.i->{self.name}.p1.o')
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if not sim.is_audio:
             return
 

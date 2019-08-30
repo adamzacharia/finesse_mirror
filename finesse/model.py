@@ -1139,28 +1139,7 @@ class Model(object):
                 else:
                     p._locked = state
 
-    def get_changing_edges_elements(self):
-        """
-        Returns
-        -------
-        tuple(list of edges, dict(weakref(element):list))
-            Returns a list of the network edges that will be changing, further information
-            on the edge can be retreived directly from the model network. Also returned is
-            a dictionary of elements and which parameter is changing
-        """
-        from collections import defaultdict
-        changing_elements = defaultdict(set)
-        changing_edges = []
-
-        for _ in self.network.edges():
-            owner = self.network.edges[_]['owner']
-            if owner() not in changing_elements:
-                for p in owner().parameters:
-                    if p.is_changing:
-                        changing_elements[owner].add(p)
-                        changing_edges.append(_)
                     
-        return changing_edges, changing_elements
     
     def unbuild(self):
         """

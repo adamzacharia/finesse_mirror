@@ -31,7 +31,7 @@ class Photodiode(Connector):
         # photocurrent
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if sim.is_audio:
             for freq in sim.frequencies:
                 # Get the carrier HOMs for this frequency
