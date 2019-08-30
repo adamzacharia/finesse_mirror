@@ -1150,7 +1150,7 @@ class Model(object):
         """
         from collections import defaultdict
         changing_elements = defaultdict(set)
-        changing_edges = []
+        changing_edges = set()
 
         for _ in self.network.edges():
             owner = self.network.edges[_]['owner']
@@ -1158,7 +1158,7 @@ class Model(object):
                 for p in owner().parameters:
                     if p.is_changing:
                         changing_elements[owner].add(p)
-                        changing_edges.append(_)
+                        changing_edges.add(_)
                     
         return changing_edges, changing_elements
     

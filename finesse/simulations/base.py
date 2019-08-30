@@ -191,6 +191,70 @@ class BaseSimulation(object):
         for fn in self._compute_knm_matrices:
             fn(self)
 
+    def iter_edges(self):
+        _done = {}
+        for owner in self._edge_owners:
+            if owner in _done:
+                continue
+
+            couples_f = isinstance(owner, FrequencyGenerator)
+
+            # For each connection this element wants...
+            for name in owner._registered_connections:
+                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))  # convert weak ref (input, output)
+                # If we are a carrier matrix only compute optics, no AC
+                if not self.is_audio:
+                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
+                        continue
+
+                # Loop over all the frequencies we can couple between and add
+                # submatrixes to the overall model
+                for i, ifreq in enumerate(self.frequencies):
+                    for j, ofreq in enumerate(self.frequencies):
+                        #for k in range(Nhom):
+                        # For each input and output frequency check if our
+                        # element wants to couple them at this
+                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
+                            continue
+                        elif not couples_f and ifreq != ofreq:
+                            # If it doesn't couple frequencies and the
+                            # frequencies are different then ignore
+                            continue
+
+                        iodx_semantic = []  # submatrix indices
+                        # Get simulation unique indices for submatrix
+                        # position. How we get these depends on the type of
+                        # the nodes involved
+                        for freq, node in zip((ifreq, ofreq), nio):
+                            if node.type is NodeType.OPTICAL:
+                                iodx_semantic.append((node, freq))
+                            else:
+                                # Mechanical and electrical don't have multiple
+                                # freqs, so always use the zeroth frequency index
+                                iodx_semantic.append((node, self._frequencies[0]))
+
+                        n_fr, n_to = iodx_semantic
+                        yield (n_fr, n_to)
+            _done[owner] = True
+
+    def get_changing_edges(self):
+        """
+        Returns
+        -------
+        tuple(list of edges, dict(weakref(element):list))
+            Returns a list of the network edges that will be changing, further information
+            on the edge can be retreived directly from the model network. Also returned is
+            a dictionary of elements and which parameter is changing
+        """
+        edges_changing = set()
+        edges_phys, nodes  = self.model.get_changing_edges_elements()
+        for Mn_fr, Mn_to in self.iter_edges():
+            n_fr, f_fr = Mn_fr
+            n_to, f_to = Mn_to
+            if (n_fr, n_to) in edges_phys:
+                edges_changing.add((Mn_fr, Mn_to))
+        return edges_changing
+
     def set_spaces_gouy_phase(self):
         for fn in self._set_gouy_phases:
             fn(self)
