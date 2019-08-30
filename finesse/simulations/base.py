@@ -202,7 +202,7 @@ class BaseSimulation(object):
             todo = self._to_update
 
         for owner in todo:
-            owner._fill_matrix(self, carrier=carrier)
+            owner._fill_matrix(self)
 
     def fill_rhs(self, carrier=None):
         for fn in self._fill_rhs:

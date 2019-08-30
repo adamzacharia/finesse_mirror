@@ -161,13 +161,13 @@ class SREDenseInverter(object):
             seq_beta[onode].add(wonode)
             edges[onode, wonode] = -1
 
-        purge_inplace(
-            seq        = seq,
-            req        = req,
-            seq_beta   = seq_beta,
-            req_alpha  = req_alpha,
-            edges   = edges,
-        )
+        #purge_inplace(
+        #    seq       = seq,
+        #    req       = req,
+        #    seq_beta  = seq_beta,
+        #    req_alpha = req_alpha,
+        #    edges     = edges,
+        #)
 
         if __debug__:
             check_seq_req_balance(seq, req, edges)
@@ -496,42 +496,48 @@ class SREDenseInverter(object):
 
         internalKLU.construct()
 
+        edges_filled = set()
         def fill_sum():
             #make a function just to have a private namespace
-            for n_fr, sset in self.seq.items():
-                for n_to in sset:
-                    edgeO = self.edges[n_fr, n_to]
-                    edgeC = self.edges_changing.get((n_fr, n_to), None)
-                    if edgeC is None:
-                        edge = edgeO
-                    else:
-                        edge = self.matadd(edgeO, edgeC)
-                    edge = np.asarray(edge)
+            for (n_fr, n_to), M_klu in edgesKLU.items():
+                edgeO = self.edges[n_fr, n_to]
+                edgeC = self.edges_changing.get((n_fr, n_to), None)
+                if edgeC is None:
+                    edge = edgeO
+                else:
+                    edge = self.matadd(edgeO, edgeC)
+                edge = np.asarray(edge)
 
-                    mat = edgesKLU[n_fr, n_to]
-                    #print(n_fr, n_to, edge, mat)
-                    edge = np.asarray(edge)
-                    if len(mat.shape) == len(edge.shape):
-                        mat[:] = np.asarray(edge)
-                    elif len(edge.shape) > len(mat.shape):
-                        raise RuntimeError("Cannot Broadcast")
+                edges_filled.add((n_fr, n_to))
+                mat = edgesKLU[n_fr, n_to]
+                #print(n_fr, n_to, edge, mat)
+                edge = np.asarray(edge)
+                if len(mat.shape) == len(edge.shape):
+                    mat[:] = np.asarray(edge)
+                elif len(edge.shape) > len(mat.shape):
+                    raise RuntimeError("Cannot Broadcast")
+                else:
+                    edge = np.broadcast_to(edge, mat.shape)
+                    edge = np.asarray(edge, dtype = complex)
+                    if len(mat.shape) == 2:
+                        mat[:] = edge
                     else:
-                        edge = np.broadcast_to(edge, mat.shape)
-                        edge = np.asarray(edge, dtype = complex)
-                        if len(mat.shape) == 2:
-                            mat[:] = edge
-                        else:
-                            mat[:] = edge
+                        mat[:] = edge
         fill_sum()
+        #print("BOOM?", set(edgesKLU.keys()) - edges_filled)
 
         if alphaCSC.shape[1] != 1:
             raise RuntimeError("KLU doesn't support multiple RHS yet")
         coo = alphaCSC.tocoo()
-        for idxR, val in zip(coo.row, coo.data):
-            internalKLU.set_rhs(idxR, val)
+        def setup_rhs():
+            internalKLU.clear_rhs()
+            for idxR, val in zip(coo.row, coo.data):
+                internalKLU.set_rhs(idxR, val)
+        setup_rhs()
         internalKLU.factor()
 
         return SREDensePresolved(
+            setup_rhs      = setup_rhs,
             sumKLU         = internalKLU,
             edgesKLU       = edgesKLU,
             betaCSC        = betaCSC,
@@ -547,6 +553,7 @@ class SREDenseInverter(object):
 class SREDensePresolved(object):
     def __init__(
         self,
+            setup_rhs,
         sumKLU,
         edgesKLU,
         betaCSC,
@@ -557,6 +564,7 @@ class SREDensePresolved(object):
         sizes,
         matadd,
     ):
+        self.setup_rhs = setup_rhs
         self.matadd         = matadd
         self.sumKLU         = sumKLU
         self.edgesKLU       = edgesKLU
@@ -591,9 +599,9 @@ class SREDensePresolved(object):
                     else:
                         mat[:] = edge
 
+        self.setup_rhs()
         update_sum()
         self.sumKLU.refactor()
-        self.sumKLU.solve()
 
         out = self.sumKLU.solve().reshape(-1, 1)
         out = scipy.sparse.csc_matrix(out)

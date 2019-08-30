@@ -140,7 +140,7 @@ class DigraphSimulationBase(base.BaseSimulation):
         self._M_sizes['rhs']         = 1
         self._M_seq['rhs'].add('rhs')
         self._M_req['rhs'].add('rhs')
-        self._M_edges['rhs', 'rhs'] = 1
+        self._M_edges['rhs', 'rhs'] = -1
 
         self._initialise()
 
@@ -162,7 +162,7 @@ class DigraphSimulationBase(base.BaseSimulation):
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
-                    self._M_edges[Mnode_key, Mnode_key] = 1
+                    self._M_edges[Mnode_key, Mnode_key] = -1
                     self._M_sizes[Mnode_key] = node_inf.nhoms
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
@@ -170,7 +170,7 @@ class DigraphSimulationBase(base.BaseSimulation):
                 Mnode_key = (n, freq)
                 self._M_seq[Mnode_key].add(Mnode_key)
                 self._M_req[Mnode_key].add(Mnode_key)
-                self._M_edges[Mnode_key, Mnode_key] = 1
+                self._M_edges[Mnode_key, Mnode_key] = -1
                 self._M_sizes[Mnode_key] = 1
             else:
                 raise Exception("Not handled")
@@ -300,7 +300,7 @@ class DigraphSimulationBase(base.BaseSimulation):
         #add the self-edge back in
         self._M_seq['rhs'].add('rhs')
         self._M_req['rhs'].add('rhs')
-        self._M_edges['rhs', 'rhs'] = 1
+        self._M_edges['rhs', 'rhs'] = -1
         return
 
     def get_DC_out(self, node, freq=0, hom=0):
@@ -488,7 +488,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                     inputs  = ['rhs'],
                     outputs = set(seq.keys()),
                 )
-                #SREinv.set_changing_edges(edges_changed)
+                SREinv.set_changing_edges(edges_changed)
 
                 #while SREinv.simplify_trivial():
                 #    pass
@@ -502,8 +502,18 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                         Mnode = (n, freq)
                         idx = node_inf.rhs_index + fidx * Neq
                         offsets[Mnode] = idx
+                        assert(Mnode in SREinv.seq[Mnode])
+                        assert(Mnode in SREinv.req[Mnode])
                     idx_max = max(idx, node_inf.rhs_index + (fidx + 1) * Neq)
                 offsets['rhs'] = idx_max
+
+                print("PRESOLVE")
+                for n_fr, sset in SREinv.seq.items():
+                    assert(n_fr in sset)
+                    SREinv.edges[n_fr, n_fr]
+                for n_to, rset in SREinv.req.items():
+                    assert(n_to in rset)
+                    SREinv.edges[n_to, n_to]
 
                 self._presolve = SREinv.partial_reduce_to_CSC(
                     inputs_offsets = dict(rhs = 0),

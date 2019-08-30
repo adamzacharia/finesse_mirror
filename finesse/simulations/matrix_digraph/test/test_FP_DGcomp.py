@@ -1,6 +1,8 @@
 import matplotlib.pyplot as plt
 from os import path
 import finesse
+import numpy as np
+import matplotlib.pyplot as plt
 from finesse.utilities.xaxis import (
     xaxis,
     x2axis,
@@ -9,6 +11,7 @@ from finesse.utilities.xaxis import (
 
 from finesse.simulations import (
     DenseSimulation,
+    KLUSimulation,
 )
 
 from finesse.simulations.digraph import (
@@ -121,27 +124,8 @@ def test_FP_DGred_HOMs(finesse_setup, tpath):
 
 
 def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
-    katty = ("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-    attr m1 Rc -10
-    attr m2 Rc 10
-    cav cav m1 n4 m2 n5
-    maxtem 10
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """)
-    ifoKLU = finesse.parse(katty)
-    ifoDG = finesse.parse(katty)
+    ifoKLU = finesse.parse(kat_HOMs)
+    ifoDG = finesse.parse(kat_HOMs)
 
     ifoKLU.m1.phi.is_tunable = True
     ifoDG.m1.phi.is_tunable = True
@@ -150,24 +134,134 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
     DCsimDG, = ifoDG.build(carrier_sim_type = DigraphSimulationReducingCSC)
 
     with DCsimKLU as xDCsimKLU, DCsimDG as xDCsimDG:
-        DCsimDG.run()
-        DCsimKLU.run()
+        for phi in np.linspace(-100, -1, 4):
+            ifoKLU.m1.phi.value = phi
+            ifoDG.m1.phi.value = phi
+
+            DCsimDG.run()
+            DCsimKLU.run()
+
+        print(DCsimDG._presolve)
 
         from icecream import ic
         def map(k):
-            print(k)
+            #print(k)
             n, p2p, f1, f2 = k
             return n.name, p2p, f1.f, f2.f
         sKLU = {map(k):v for k,v in DCsimKLU._submatrices.items()}
-        sDG = {map(k):v for k,v in DCsimDG._submatrix_semantic_map.items()}
+        sDG = {map(k):v['iodx_semantic'] for k,v in DCsimDG._submatrix_semantic_map.items()}
 
         for k, M_klu in sKLU.items():
-            sKLU = M_klu
             ekey = tuple(sDG[k])
             M_DG = DCsimDG._M_edges[ekey]
-            ic(M_klu - M_DG)
+            M_DGklu = DCsimDG._presolve.edgesKLU.get(ekey, None)
+            if M_DGklu is not None:
+                #ic(M_klu.view - M_DGklu.view)
+                #ic(M_klu.view - M_DGklu.view)
+                pass
             #ic(M_klu)
             #ic(M_DG)
             pass
+        for ekey, M_DGklu in DCsimDG._presolve.edgesKLU.items():
+            n_fr, n_to = ekey
+            #if n_fr == n_to:
+            #    ic(n_fr, M_DGklu.view)
+
+        M1 = DCsimKLU.M().M
+        plt.imshow(abs(M1), origin='upper')
+        plt.colorbar()
+        plt.savefig('test1.png', dpi = 1000)
+        plt.clf()
+
+        KM = DCsimDG._presolve.sumKLU
+        N = KM.num_equations
+        vals = KM.get_matrix_elements()
+        M2 = np.zeros((N,N), dtype=complex)
+        for _ in vals:
+            M2[_[1],_[0]] = _[2]
+        shape1 = M1.shape
+        M2x = M2[:shape1[0], :shape1[0]]
+        plt.imshow(abs(M2x - M1), origin='upper')
+        plt.colorbar()
+        plt.savefig('test2.png', dpi = 1000)
+
+        #print(, )
+        #print(DCsimDG._presolve.betaCSC.tocoo())
+        ic(np.any(abs(M2x - M1) > 1e-8))
+        #ic(DCsimKLU.M().rhs)
+        #ic(M2[:, -1])
+        ic(DCsimDG._presolve.out)
+        ic(DCsimKLU.out)
 
     
+#def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
+#    ifoKLU = finesse.parse(kat_HOMs)
+#
+#    ifoKLU.m1.phi.is_tunable = True
+#
+#    DCsimKLU, = ifoKLU.build(carrier_sim_type = KLUSimulation)
+#
+#    with DCsimKLU as xDCsimKLU:
+#        for phi in np.linspace(-100, 280, 1000):
+#            ifoKLU.m1.phi.value = phi
+#
+#            DCsimKLU.run()
+#
+#        KM = DCsimKLU.M()
+#        N = KM.num_equations
+#        vals = KM.get_matrix_elements()
+#        M2 = np.zeros((N,N), dtype=complex)
+#        for _ in vals:
+#            M2[_[1],_[0]] = _[2]
+#        plt.imshow(abs(M2), origin='upper')
+#        plt.colorbar()
+#        plt.savefig('test1.png', dpi = 1000)
+
+    
+#def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
+#    ifoKLU = finesse.parse(kat_HOMs)
+#
+#    ifoKLU.m1.phi.is_tunable = True
+#
+#    DCsimKLU, = ifoKLU.build(carrier_sim_type = DenseSimulation)
+#
+#    with DCsimKLU as xDCsimKLU:
+#        for phi in np.linspace(-100, 280, 10):
+#            ifoKLU.m1.phi.value = phi
+#
+#            DCsimKLU.run()
+#
+#        print("FILL")
+#        #DCsimKLU.fill(carrier = DCsimKLU)
+#
+#        plt.matshow(
+#            abs(DCsimKLU.M().M),
+#            origin='upper',
+#            interpolation='nearest',
+#        )
+#        #plt.colorbar()
+#        plt.savefig('test1.png', dpi = 1000)
+
+
+
+kat_HOMs = (
+    """
+l l1 1 0 n0
+s s1 0 n0 n1
+mod eo1 100M .1 1 pm n1 n2
+s s2 1 n2 n3
+m m1 0.99 0.01 0 n3 n4
+s s3 1 n4 n5
+m m2 0.99 0.01 0 n5 n6
+attr m1 Rc -10
+attr m2 Rc 10
+cav cav m1 n4 m2 n5
+maxtem 0
+
+ad R 0 n3 # amplitude detector for reflected field at carrier frequency
+ad C 0 n5 # amplitude detector for circulating field at carrier frequency
+ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
+ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
+ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
+"""
+)

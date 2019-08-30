@@ -449,7 +449,7 @@ cdef class SubCCSMatrixView:
     """
     cdef object M
     cdef Py_ssize_t _from, _to
-    cdef np.ndarray A
+    cpdef np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
         self.M      = weakref.ref(Matrix)
@@ -466,6 +466,10 @@ cdef class SubCCSMatrixView:
     @property
     def shape(self):
         return self.M().get_matrix(self._from, self._to).shape
+
+    @property
+    def view(self):
+        return self.A
 
     cpdef _updateview_(self):
         self.A = self.M().get_matrix(self._from, self._to)
@@ -494,7 +498,7 @@ cdef class SubCCSMatrixViewDiagonal:
     """
     cdef object M
     cdef Py_ssize_t _from, _to
-    cdef np.ndarray A
+    cpdef np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
         self.M      = weakref.ref(Matrix)
@@ -511,6 +515,10 @@ cdef class SubCCSMatrixViewDiagonal:
     @property
     def shape(self):
         return self.M().get_matrix(self._from, self._to).shape
+
+    @property
+    def view(self):
+        return self.A
 
     cpdef _updateview_(self):
         self.A = self.M().get_matrix(self._from, self._to)

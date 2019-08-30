@@ -229,7 +229,7 @@ class Space(Connector):
         self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
 
         for freq in sim.frequencies:
