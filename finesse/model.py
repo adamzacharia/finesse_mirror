@@ -1154,7 +1154,7 @@ class Model(object):
 
         for _ in self.network.edges():
             owner = self.network.edges[_]['owner']
-            if owner() not in changing_owners:
+            if owner() not in changing_elements:
                 for p in owner().parameters:
                     if p.is_changing:
                         changing_elements[owner].add(p)
