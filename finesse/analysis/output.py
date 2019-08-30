@@ -130,7 +130,7 @@ class Output:
 
         self._num += 1
 
-    def plot(self, detectors=None, logx=False, logy=False, show=True):
+    def plot(self, detectors=None, index=None, logx=False, logy=False, show=True):
         import matplotlib.pyplot as plt
 
         # TODO (sjr) plot all detector outputs in a sensible way -- probably want to
@@ -174,9 +174,12 @@ class Output:
             # TODO (sjr) labels and units and stuff
 
         else:
+            if index is None: data = self[detector]
+            else: data = self[detector][index]
+
             # TODO (sjr) handle case where plot should be an image plot but not from CCD output
             plotting_function(
-                np.abs(self[detector]),
+                np.abs(data),
                 extent=[detector.x.min(), detector.x.max(),
                         detector.y.min(), detector.y.max()],
                 origin="lower"

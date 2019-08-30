@@ -29,8 +29,8 @@ class CCD(Detector):
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
-        x = self.x
-        y = self.y
+        x = self.x.copy()
+        y = self.y.copy()
         if self.__do_waist_scale:
             x *= qx.w0
             y *= qy.w0
@@ -59,7 +59,7 @@ class CCD(Detector):
 
         if y is None:
             nearest_idx = find_nearest(self.x, x, index=True)
-            values = self._out[:][nearest_idx]
+            values = self._out[:,nearest_idx]
             return np.abs(values) if magnitude else values
 
         nearest_indices = find_nearest(self.x, x, index=True), find_nearest(self.y, y, index=True)
