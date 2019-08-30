@@ -241,17 +241,17 @@ class BaseSimulation(object):
         """
         Returns
         -------
-        tuple(list of edges, dict(weakref(element):list))
-            Returns a list of the network edges that will be changing, further information
-            on the edge can be retreived directly from the model network. Also returned is
-            a dictionary of elements and which parameter is changing
+        set() of the node-obj, freq-obj pairs
+        (TODO should perhaps be node-name and freq-idx)
         """
         edges_changing = set()
         edges_phys, nodes  = self.model.get_changing_edges_elements()
+        #TODO
         for Mn_fr, Mn_to in self.iter_edges():
             n_fr, f_fr = Mn_fr
             n_to, f_to = Mn_to
-            if (n_fr, n_to) in edges_phys:
+            #print(n_fr, n_to)
+            if (n_fr.full_name, n_to.full_name) in edges_phys:
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 

@@ -552,17 +552,17 @@ class SREDenseInverter(object):
 
 class SREDensePresolved(object):
     def __init__(
-        self,
+            self,
             setup_rhs,
-        sumKLU,
-        edgesKLU,
-        betaCSC,
-        gammaCSC,
-        edges,
-        edges_original,
-        offsets_out,
-        sizes,
-        matadd,
+            sumKLU,
+            edgesKLU,
+            betaCSC,
+            gammaCSC,
+            edges,
+            edges_original,
+            offsets_out,
+            sizes,
+            matadd,
     ):
         self.setup_rhs = setup_rhs
         self.matadd         = matadd

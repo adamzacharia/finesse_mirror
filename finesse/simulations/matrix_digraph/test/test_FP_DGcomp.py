@@ -190,8 +190,8 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
         #ic(np.any(abs(M2x - M1) > 1e-8))
         ##ic(DCsimKLU.M().rhs)
         ##ic(M2[:, -1])
-        ic(DCsimDG._presolve.out)
-        ic(DCsimKLU.out)
+        #ic(DCsimDG._presolve.out)
+        #ic(DCsimKLU.out)
 
     
 #def test_FP_DGred_matcheck(finesse_setup, tpath, plot):

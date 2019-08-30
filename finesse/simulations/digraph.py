@@ -8,6 +8,7 @@ import numpy as np
 import re
 import networkx as nx
 import copy
+import warnings
 
 from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
@@ -438,6 +439,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
     _last_edges = None
     _presolve = None
     _use_KLU_offsets = False
+    _check_edge_changes = False
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
@@ -449,13 +451,29 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
         ))
         seq, req, edges = SRE
 
-        #fill has just happened, so determine changing edges
-        edges_changed = dict()
-        if self._last_edges is not None:
-            for ekey, edge in edges.items():
-                edge_last = self._last_edges[ekey]
-                if np.any(abs_sq(edge - edge_last) > 1e-12):
-                    edges_changed[ekey] = edge
+        if self._check_edge_changes:
+            #fill has just happened, so determine changing edges
+            edges_changed_set = set()
+            if self._last_edges is not None:
+                for ekey, edge in edges.items():
+                    edge_last = self._last_edges[ekey]
+                    if np.any(abs_sq(edge - edge_last) > 1e-12):
+                        edges_changed_set.add(ekey)
+        else:
+            edges_changed_set = None
+
+        if edges_changed_set is not None:
+            edges_changed_big = self.get_changing_edges()
+            if set(edges_changed_big) - set(edges_changed_set):
+                warnings.warn("Edge changed lists are inefficient")
+            if set(edges_changed_set) - set(edges_changed_big):
+                warnings.warn("Edges changed lists are inconsistent!")
+        else:
+            edges_changed_set = self.get_changing_edges()
+
+        edges_changed = {}
+        for ekey in edges_changed_set:
+            edges_changed[ekey] = edges[ekey]
 
         #because the fill is in-place, one must copy all of the matrices,
         #slowslow
@@ -471,7 +489,6 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                 #self._presolve = None
                 pass
 
-        #print(edges_changed.keys())
 
         if edges_changed:
             #if self._first_solve:
