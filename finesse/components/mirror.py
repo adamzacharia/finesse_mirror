@@ -61,9 +61,9 @@ class MirrorKnmMatrices:
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
-@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
-@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter('R', 0.99, Rebuild.PlaneWave)
+@model_parameter('T', 0.01, Rebuild.PlaneWave)
+@model_parameter('L', 0.0, Rebuild.PlaneWave)
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
 @model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
