@@ -292,7 +292,7 @@ class Mirror(Surface):
             np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
             np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
             np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
-                        
+
             if sim.is_audio:
                 assert(carrier is not None)
 
@@ -392,12 +392,12 @@ class Mirror(Surface):
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
-        
+
         self._prev_bh = {}
         self._prev_bh[KnmMirrorNodeDirection.MR11] = ()
         self._prev_bh[KnmMirrorNodeDirection.MR12] = ()
         self._prev_bh[KnmMirrorNodeDirection.MR21] = ()
-        self._prev_bh[KnmMirrorNodeDirection.MR22] = () 
+        self._prev_bh[KnmMirrorNodeDirection.MR22] = ()
 
         self.knm_matrices = MirrorKnmMatrices(
             K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
@@ -414,12 +414,12 @@ class Mirror(Surface):
         direction, Knm
     ):
         state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
-        
+
         if state == self._prev_bh[direction]:
             return
         else:
             self._prev_bh[direction] = state
-            
+
         # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
             xgamma = 2.0 * self.xbeta
@@ -486,11 +486,10 @@ class Mirror(Surface):
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations
-        # compute coupling coefficients via Bayer-Helms    
+        # compute coupling coefficients via Bayer-Helms
         self._compute_knm_matrix_bayer_helms(
             sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
         )
-    
 
         # TODO (sjr) aperture calculations
 

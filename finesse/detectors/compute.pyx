@@ -27,7 +27,7 @@ def ccd_output(
         complex_t z_ij = COMPLEX_0
         double phase
         double xval, yval
-        Py_ssize_t Nfreqs = freqs.size
+        Py_ssize_t Nfreqs = freqs.shape[0]
         Py_ssize_t Nfields = homs.shape[0]
         Py_ssize_t Npts = x.shape[0]
 
