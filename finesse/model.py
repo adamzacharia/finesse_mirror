@@ -1152,9 +1152,9 @@ class Model(object):
         changing_elements = defaultdict(set)
         changing_edges = []
 
-        for _ in ifo.network.edges():
-            owner = ifo.network.edges[_]['owner']
-            if owner() not in changing_owners:
+        for _ in self.network.edges():
+            owner = self.network.edges[_]['owner']
+            if owner() not in changing_elements:
                 for p in owner().parameters:
                     if p.is_changing:
                         changing_elements[owner].add(p)
