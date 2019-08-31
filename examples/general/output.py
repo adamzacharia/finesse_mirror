@@ -2,7 +2,8 @@
 
 import finesse
 
-from finesse import Model, Output
+from finesse import Model
+from finesse.solutions import ArraySolution
 from finesse.components import Laser, Mirror
 from finesse.detectors import PowerDetector
 
@@ -20,7 +21,7 @@ ifo.add(PowerDetector('Pr', m1.p1.o))
 
 sims = ifo.build()
 
-out1D = Output(ifo, 10)
+out1D = ArraySolution(ifo, 10)
 
 with sims[0] as carrier:
     for i in range(10):
@@ -28,7 +29,7 @@ with sims[0] as carrier:
         # Set the ith entry of out1D to the current value of carrier.out
         out1D.update(i)
 
-out2D = Output(ifo, (10, 10))
+out2D = ArraySolution(ifo, (10, 10))
 
 with sims[0] as carrier:
     for i in range(10):
@@ -36,7 +37,7 @@ with sims[0] as carrier:
             carrier.run()
             out2D.update((i, j))
 
-out3D = Output(ifo, (5, 5, 5))
+out3D = ArraySolution(ifo, (5, 5, 5))
 
 with sims[0] as carrier:
     for i in range(5):
