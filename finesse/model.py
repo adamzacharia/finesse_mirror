@@ -23,7 +23,6 @@ from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
-from finesse.analysis import X0Axis, X1Axis
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
 from .simulations import KLUSimulation

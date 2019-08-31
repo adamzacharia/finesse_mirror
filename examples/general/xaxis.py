@@ -2,7 +2,7 @@ import finesse
 from finesse import Model
 from finesse.components import Laser, Photodiode
 from finesse.detectors import PowerDetector
-from finesse.analysis import X1Axis, X2Axis
+from finesse.analysis import xaxis, x2axis
 
 finesse.LOGGER.setLevel("INFO")
 
@@ -13,8 +13,8 @@ l1 = Laser('l1', P=1)
 ifo.add( l1 )
 ifo.add( PowerDetector('P_pd', l1.p1.o) )
 
-axis1 = X1Axis(l1.P, 0, 1, 5)
-axis2 = X2Axis(l1.P, 0, 1, 5, l1.phase, 90, 180, 3)
+axis1 = xaxis(l1.P, 0, 1, 5)
+axis2 = x2axis(l1.P, 0, 1, 5, l1.phase, 90, 180, 3)
 
 out1D = axis1.run()
 out2D = axis2.run()
@@ -34,11 +34,11 @@ ad C 0 n5
 ad T 0 n6
 """)
 ifo = kat.model
-
+        
 ifo.m1.T = 1-ifo.m1.R.ref
 ifo.add(finesse.detectors.SymbolDetector('m1_T', ifo.m1.T, float))
 
-out = X1Axis(ifo.m1.R, 0.95, 0.99999, 1000).run()
+out = xaxis(ifo.m1.R, 0.95, 0.99999, 1000).run()
 
 print(out1D)
 print(out2D)
