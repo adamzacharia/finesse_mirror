@@ -1160,6 +1160,7 @@ class Model(object):
                     if p.is_changing:
                         changing_elements[owner].add(p)
                         changing_edges.add(_)
+        return changing_edges, changing_elements
     
     def unbuild(self):
         """

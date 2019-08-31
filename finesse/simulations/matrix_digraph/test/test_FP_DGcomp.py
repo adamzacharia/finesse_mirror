@@ -3,10 +3,8 @@ from os import path
 import finesse
 import numpy as np
 import matplotlib.pyplot as plt
-from finesse.utilities.xaxis import (
-    xaxis,
-    x2axis,
-    noxaxis,  # convenience functions for running simulations over data ranges
+from finesse.analysis import (
+    X1Axis,
 )
 
 from finesse.simulations import (
@@ -42,33 +40,20 @@ def finesse_setup():
 #     create an amplitude detector where the detection frequency is set up to track the frequency of the modulator named `EOM`.
 #   - more complicated referencing / tracking can be performed using `$$<eqn>$$` -- e.g. `ad ampdef $$EOM1.f + 2*EOM2.f$$ n1` tells Finesse
 #     to create an amplitude detector where the detection frequency is set to track a frequency equal to EOM1 modulation freq. plus two times EOM2 modulation freq.
-# - Simulations can be run over ranges of parameters with the `xaxis`, `x2axis` functions. Building of the Simulation object is performed internally within
+# - Simulations can be run over ranges of parameters with the `X1Axis`, `x2axis` functions. Building of the Simulation object is performed internally within
 #   these functions using the model associated with the tunable parameters.
 
 # In the following cell we set up a Finesse model of a cavity using the familiar `.kat` style syntax. The amplitude detectors `Cp1` and `Cm1` are initialised such that the frequencies of the field that they detect track the positive and negative values of the modulator `eo1`, respectively. This means that if `eo1.f` is modified in any way later on, then `Cp1` and `Cm1` will still detect the upper and lower sidebands of the carrier circulating in the cavity.
 #
-# *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
+# *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in X1Axis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
 
 def test_FP_DGred(finesse_setup, tpath):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """)
+    ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -85,29 +70,11 @@ def test_FP_DGred(finesse_setup, tpath):
 
 
 def test_FP_DGred_HOMs(finesse_setup, tpath):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-    attr m1 Rc -10
-    attr m2 Rc 10
-    cav cav m1 n4 m2 n5
-    maxtem 10
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """
-    )
+    ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -124,8 +91,8 @@ def test_FP_DGred_HOMs(finesse_setup, tpath):
 
 
 def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
-    ifoKLU = finesse.parse(kat_HOMs)
-    ifoDG = finesse.parse(kat_HOMs)
+    ifoKLU = finesse.parse(kat_HOMs).model
+    ifoDG = finesse.parse(kat_HOMs).model
 
     ifoKLU.m1.phi.is_tunable = True
     ifoDG.m1.phi.is_tunable = True
@@ -190,8 +157,8 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
         #ic(np.any(abs(M2x - M1) > 1e-8))
         ##ic(DCsimKLU.M().rhs)
         ##ic(M2[:, -1])
-        #ic(DCsimDG._presolve.out)
-        #ic(DCsimKLU.out)
+        ic(DCsimDG._presolve.out)
+        ic(DCsimKLU.out)
 
     
 #def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
@@ -245,7 +212,7 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
 
 
 kat_HOMs = (
-    """
+"""
 l l1 1 0 n0
 s s1 0 n0 n1
 mod eo1 100M .1 1 pm n1 n2
@@ -257,6 +224,24 @@ attr m1 Rc -10
 attr m2 Rc 10
 cav cav m1 n4 m2 n5
 maxtem 0
+
+ad R 0 n3 # amplitude detector for reflected field at carrier frequency
+ad C 0 n5 # amplitude detector for circulating field at carrier frequency
+ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
+ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
+ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
+"""
+)
+
+kat_noHOMs = (
+"""
+l l1 1 0 n0
+s s1 0 n0 n1
+mod eo1 100M .1 1 pm n1 n2
+s s2 1 n2 n3
+m m1 0.99 0.01 0 n3 n4
+s s3 1 n4 n5
+m m2 0.99 0.01 0 n5 n6
 
 ad R 0 n3 # amplitude detector for reflected field at carrier frequency
 ad C 0 n5 # amplitude detector for circulating field at carrier frequency
