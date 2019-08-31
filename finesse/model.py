@@ -1672,17 +1672,6 @@ class Model(object):
 
         return trace
 
-    def run(self, **kwargs):
-        if self.xaxis is not None:
-            LOGGER.info('Running an xaxis simulation')
-            axis = X1Axis(self, **kwargs)
-            return axis(self.xaxis['parameter'], self.xaxis['min'], self.xaxis['max'],
-                        self.xaxis['steps'], mode=self.xaxis['scale'])
-        else:
-            LOGGER.info('Running an noxaxis simulation')
-            axis = X0Axis(self, **kwargs)
-            return axis()
-
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through
         the path defined by `from_node, `to_node` and `via_node`.
