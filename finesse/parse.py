@@ -16,7 +16,7 @@ import finesse.gaussian as gaussian
 
 from finesse.model import Model
 from finesse.frequency import Frequency
-from finesse.analysis import X0Axis
+from finesse.analysis import X0Axis, X1Axis
 
 LOGGER = logging.getLogger(__name__)
 
@@ -426,7 +426,12 @@ class KatParser():
                 xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
 
                 del xaxis['component']
-                model.xaxis = xaxis
+                a = X1Axis
+                analyses.append(X1Axis(xaxis['parameter'],
+                                       xaxis['min'],
+                                       xaxis['max'],
+                                       xaxis['steps'],
+                                       xaxis['scale']))
         
         # Yaxis
         for block, d in blocks.items():
