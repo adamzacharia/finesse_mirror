@@ -19,6 +19,8 @@ from .matrix_digraph import (
     SRE_copy,
     SREdense_numeric_inverse,
     SREDenseInverter,
+    DeferredMatrixStore,
+    MatrixStoreTypes,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -67,16 +69,24 @@ class DigraphSimulationBase(base.BaseSimulation):
             self._M_seq['rhs'].add(Mnode)
             self._M_req[Mnode].add('rhs')
             #put it into matrix form to multiple with the size-1 'rhs' node
-            self._M_edges['rhs', Mnode] = vector.reshape(-1, 1)
+            self._M_edges['rhs', Mnode] = DeferredMatrixStore(
+                ms_type = MatrixStoreTypes.MATRIX,
+                matrix = vector.reshape(-1, 1),
+                needs_build = False
+            )
         else:
             try:
                 source_vect = self._M_edges['rhs', Mnode]
             except KeyError:
-                source_vect = np.zeros((self._M_sizes[Mnode], 1), dtype = complex)
+                source_vect = DeferredMatrixStore(
+                    ms_type = MatrixStoreTypes.MATRIX,
+                    matrix = np.zeros((self._M_sizes[Mnode], 1), dtype = complex),
+                    needs_build = False
+                )
                 self._M_seq['rhs'].add(Mnode)
                 self._M_req[Mnode].add('rhs')
                 self._M_edges['rhs', Mnode] = source_vect
-            source_vect[subidx] = vector
+            source_vect.matrix[subidx] = vector
         return
 
     def __getitem__(self, key):
@@ -109,14 +119,22 @@ class DigraphSimulationBase(base.BaseSimulation):
             self._M_req[Mnode_to].add(Mnode_fr)
             if not is_diagonal:
                 shape = (self._M_sizes[Mnode_to], self._M_sizes[Mnode_fr])
-                matrix = np.empty(shape, dtype = complex)
+                matrix = DeferredMatrixStore(
+                    ms_type = MatrixStoreTypes.MATRIX,
+                    matrix = np.empty(shape, dtype = complex),
+                    needs_build = False
+                )
             else:
                 shape = (self._M_sizes[Mnode_to],)
                 assert(self._M_sizes[Mnode_to] == self._M_sizes[Mnode_fr])
                 #builds only the diagonal. The matrix simplifier is responsible
                 #for applying the correct matrix mul rules between
                 #"diagonal matrices" (which are 1d arrays), scalars, and 2d matrices
-                matrix = np.empty(shape, dtype = complex)
+                matrix = DeferredMatrixStore(
+                    ms_type = MatrixStoreTypes.DIAGONAL,
+                    matrix = np.empty(shape, dtype = complex),
+                    needs_build = False
+                )
             self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
             return matrix
@@ -141,7 +159,11 @@ class DigraphSimulationBase(base.BaseSimulation):
         self._M_sizes['rhs']         = 1
         self._M_seq['rhs'].add('rhs')
         self._M_req['rhs'].add('rhs')
-        self._M_edges['rhs', 'rhs'] = -1
+        self._M_edges['rhs', 'rhs'] = DeferredMatrixStore(
+            ms_type = MatrixStoreTypes.SCALAR,
+            matrix = -1,
+            needs_build = False
+        )
 
         self._initialise()
 
@@ -163,16 +185,24 @@ class DigraphSimulationBase(base.BaseSimulation):
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
-                    self._M_edges[Mnode_key, Mnode_key] = -1
                     self._M_sizes[Mnode_key] = node_inf.nhoms
+                    self._M_edges[Mnode_key, Mnode_key] = DeferredMatrixStore(
+                        ms_type = MatrixStoreTypes.SCALAR,
+                        matrix = -1,
+                        needs_build = False
+                    )
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
                 freq = self._frequencies[0]
                 Mnode_key = (n, freq)
                 self._M_seq[Mnode_key].add(Mnode_key)
                 self._M_req[Mnode_key].add(Mnode_key)
-                self._M_edges[Mnode_key, Mnode_key] = -1
                 self._M_sizes[Mnode_key] = 1
+                self._M_edges[Mnode_key, Mnode_key] = DeferredMatrixStore(
+                    ms_type = MatrixStoreTypes.SCALAR,
+                    matrix = -1,
+                    needs_build = False
+                )
             else:
                 raise Exception("Not handled")
 
@@ -301,12 +331,16 @@ class DigraphSimulationBase(base.BaseSimulation):
         #add the self-edge back in
         self._M_seq['rhs'].add('rhs')
         self._M_req['rhs'].add('rhs')
-        self._M_edges['rhs', 'rhs'] = -1
+        self._M_edges['rhs', 'rhs'] = DeferredMatrixStore(
+            ms_type = MatrixStoreTypes.SCALAR,
+            matrix = -1,
+            needs_build = False
+        )
         return
 
     def get_DC_out(self, node, freq=0, hom=0):
         Mnode = (node, self._frequencies[freq])
-        outvec = self.out_semantic[Mnode]
+        outvec = self.out_semantic[Mnode].matrix
         return outvec[hom]
 
 
@@ -572,7 +606,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
     def get_DC_out(self, node, freq=0, hom=0):
         if self._presolve is None:
             Mnode = (node, self._frequencies[freq])
-            outvec = self.out_semantic[Mnode]
+            outvec = self.out_semantic[Mnode].matrix
             return outvec[hom]
         else:
             Mnode = (node, self._frequencies[freq])

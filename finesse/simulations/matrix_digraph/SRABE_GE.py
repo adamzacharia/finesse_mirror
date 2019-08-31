@@ -5,16 +5,9 @@ from __future__ import division, print_function, unicode_literals
 import numpy as np
 
 
-def abs_sq(arr):
-    return arr.real**2 + arr.imag**2
-
-
 def reduceGE(
     SRABGE,
     node,
-    matmul,
-    matinv,
-    matadd,
     N_limit_rel = 100,
     node_mark = lambda n : None,
 ):
@@ -22,8 +15,7 @@ def reduceGE(
     #print("NODE:", node)
 
     self_edge = edge_map[node, node]
-
-    CLG = matinv(-self_edge)
+    CLG = self_edge.matinvN()
 
     #remove the self edge for the simplification stage
     seq[node].remove(node)
@@ -32,58 +24,54 @@ def reduceGE(
 
     for snode in seq[node]:
         sedge = edge_map[node, snode]
-        prod_L = matmul(sedge, CLG)
+        prod_L = sedge.matmul(CLG)
 
         for rnode in req[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             seq.setdefault(rnode, set()).add(snode)
             req.setdefault(snode, set()).add(rnode)
 
         for rnode in req_alpha[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             req_alpha.setdefault(snode, set()).add(rnode)
 
     for snode in seq_beta[node]:
         sedge = edge_map[node, snode]
-        prod_L = matmul(sedge, CLG)
+        prod_L = sedge.matmul(CLG)
 
         for rnode in req[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             seq_beta.setdefault(rnode, set()).add(snode)
 
         for rnode in req_alpha[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             seq_gamma.setdefault(rnode, set()).add(snode)
 
@@ -112,9 +100,6 @@ def reduceGE(
 def reduceGE_testing(
     SRABGE,
     node,
-    matmul,
-    matinv,
-    matadd,
     N_limit_rel,
     node_mark = lambda n : None,
 ):
@@ -123,7 +108,7 @@ def reduceGE_testing(
 
     self_edge = edge_map[node, node]
 
-    CLG = matinv(-self_edge)
+    CLG = self_edge.matinvN()
 
     #remove the self edge for the simplification stage
     seq[node].remove(node)
@@ -134,21 +119,22 @@ def reduceGE_testing(
     prod_L_update = dict()
     for snode in seq[node]:
         sedge = edge_map[node, snode]
-        prod_L = matmul(sedge, CLG)
+        prod_L = sedge.matmul(CLG)
         prod_L_update[snode] = prod_L
 
         for rnode in req[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
-            if np.any(abs_sq(prod) > N_limit_rel):
+            prod = prod_L.matmul(redge)
+            if np.any(prod.abs_sq() > N_limit_rel):
                 #GE failed from testing, need to reset and return False
                 seq[node].add(node)
                 req[node].add(node)
                 edge_map[node, node] = self_edge
                 return False
+
             prev_edge = edge_map_update.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map_update[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map_update[(rnode, snode)] = prod.matadd(prev_edge)
             else:
                 edge_map_update[(rnode, snode)] = prod
 
@@ -157,7 +143,7 @@ def reduceGE_testing(
             prod = edge_map_update[rnode, snode]
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod.matadd(prev_edge)
             else:
                 edge_map[(rnode, snode)] = prod
             seq.setdefault(rnode, set()).add(snode)
@@ -166,13 +152,12 @@ def reduceGE_testing(
         prod_L = prod_L_update[snode]
         for rnode in req_alpha[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             req_alpha.setdefault(snode, set()).add(rnode)
     del prod_L_update
@@ -180,29 +165,27 @@ def reduceGE_testing(
 
     for snode in seq_beta[node]:
         sedge = edge_map[node, snode]
-        prod_L = matmul(sedge, CLG)
+        prod_L = sedge.matmul(CLG)
 
         for rnode in req[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             seq_beta.setdefault(rnode, set()).add(snode)
 
         for rnode in req_alpha[node]:
             redge = edge_map[rnode, node]
-            prod = matmul(prod_L, redge)
 
             prev_edge = edge_map.get((rnode, snode), None)
             if prev_edge is not None:
-                edge_map[(rnode, snode)] = matadd(prev_edge, prod)
+                edge_map[(rnode, snode)] = prod_L.matmuladd(redge, prev_edge)
             else:
-                edge_map[(rnode, snode)] = prod
+                edge_map[(rnode, snode)] = prod_L.matmul(redge)
 
             seq_gamma.setdefault(rnode, set()).add(snode)
 

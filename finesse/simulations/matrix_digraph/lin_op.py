@@ -34,24 +34,29 @@ class DeferredMatrixStore(object):
         needs_build = True
     ):
         """
-        Takes the ms_type (if it's a scalar, diagonal, or matrix). Also takes 
+        Takes the ms_type (if it's a scalar, diagonal, or matrix). Also takes
         the actual matrix (built however it should be)
         """
         assert(ms_type in MatrixStoreTypes)
         self.ms_type     = ms_type
-        self.matrix      = matrix
+        self._matrix      = matrix
         self.builder     = builder
         self.needs_build = needs_build
+
+    @property
+    def matrix(self):
+        self.ensure_built()
+        return self._matrix
 
     def __getitem__(self, key):
         """
         """
-        return self.matrix[key]
+        return self._matrix[key]
 
     def __setitem__(self, key, val):
         """
         """
-        self.matrix[key] = val
+        self._matrix[key] = val
         return
 
     def ensure_built(self):
@@ -69,30 +74,30 @@ class DeferredMatrixStore(object):
 
         if self.ms_type == MatrixStoreTypes.SCALAR:
             if other.ms_type != MatrixStoreTypes.MATRIX:
-                C = self.matrix + other.matrix
+                C = self._matrix + other._matrix
                 ms_type = other.ms_type
             else:
-                M = np.copy(other.matrix)
-                M.reshape(-1)[::M.shape[0]+1] = self.matrix + M.reshape(-1)[::M.shape[0]+1]
-                C = self.matrix + M
+                M = np.copy(other._matrix)
+                M.reshape(-1)[::M.shape[0]+1] = self._matrix + M.reshape(-1)[::M.shape[0]+1]
+                C = self._matrix + M
                 ms_type = MatrixStoreTypes.MATRIX
         elif self.ms_type == MatrixStoreTypes.DIAGONAL:
             if other.ms_type != MatrixStoreTypes.MATRIX:
-                C = self.matrix + other.matrix
+                C = self._matrix + other._matrix
                 ms_type = MatrixStoreTypes.DIAGONAL
             else:
-                C = np.copy(other.matrix)
+                C = np.copy(other._matrix)
                 #could be faster, but doesn't assume commutativity
-                C.reshape(-1)[::C.shape[0]+1] = self.matrix + C.reshape(-1)[::C.shape[0]+1]
+                C.reshape(-1)[::C.shape[0]+1] = self._matrix + C.reshape(-1)[::C.shape[0]+1]
                 ms_type = MatrixStoreTypes.MATRIX
         else:
             ms_type = MatrixStoreTypes.MATRIX
             if other.ms_type != MatrixStoreTypes.MATRIX:
-                C = np.copy(self.matrix)
+                C = np.copy(self._matrix)
                 #could be faster, but doesn't assume commutativity
-                C.reshape(-1)[::C.shape[0]+1] = C.reshape(-1)[::C.shape[0]+1] + other.matrix
+                C.reshape(-1)[::C.shape[0]+1] = C.reshape(-1)[::C.shape[0]+1] + other._matrix
             else:
-                C = self.matrix + other.matrix
+                C = self._matrix + other._matrix
         return DeferredMatrixStore(
             ms_type     = ms_type,
             matrix      = C,
@@ -106,26 +111,26 @@ class DeferredMatrixStore(object):
 
         #TODO, make this broadcast properly if extra axis exist
         if self.ms_type == MatrixStoreTypes.SCALAR:
-            C = self.matrix * other.matrix
+            C = self._matrix * other._matrix
             ms_type = other.ms_type
         elif self.ms_type == MatrixStoreTypes.DIAGONAL:
             if other.ms_type == MatrixStoreTypes.SCALAR:
-                C = self.matrix * other.matrix
+                C = self._matrix * other._matrix
                 ms_type = MatrixStoreTypes.DIAGONAL
             elif other.ms_type == MatrixStoreTypes.DIAGONAL:
-                C = self.matrix * other.matrix
+                C = self._matrix * other._matrix
                 ms_type = MatrixStoreTypes.DIAGONAL
             else:
-                C = self.matrix.reshape(-1, 1) * other.matrix
+                C = self._matrix.reshape(-1, 1) * other._matrix
                 ms_type = MatrixStoreTypes.MATRIX
         else:
             ms_type = MatrixStoreTypes.MATRIX
             if other.ms_type == MatrixStoreTypes.SCALAR:
-                C = self.matrix * other.matrix
+                C = self._matrix * other._matrix
             elif other.ms_type == MatrixStoreTypes.DIAGONAL:
-                C = self.matrix * other.matrix.reshape(1, -1)
+                C = self._matrix * other._matrix.reshape(1, -1)
             else:
-                C = self.matrix @ other.matrix
+                C = self._matrix @ other._matrix
         return DeferredMatrixStore(
             ms_type     = ms_type,
             matrix      = C,
@@ -145,21 +150,46 @@ class DeferredMatrixStore(object):
         if self.ms_type == MatrixStoreTypes.SCALAR:
             return DeferredMatrixStore(
                 ms_type     = MatrixStoreTypes.SCALAR,
-                matrix      = 1/self.matrix,
+                matrix      = 1/self._matrix,
                 needs_build = False,
             )
         elif self.ms_type == MatrixStoreTypes.DIAGONAL:
             return DeferredMatrixStore(
                 ms_type     = MatrixStoreTypes.DIAGONAL,
-                matrix      = 1/self.matrix,
+                matrix      = 1/self._matrix,
                 needs_build = False,
             )
         else:
             return DeferredMatrixStore(
                 ms_type     = MatrixStoreTypes.MATRIX,
-                matrix      = np.linalg.inv(self.matrix),
+                matrix      = np.linalg.inv(self._matrix),
                 needs_build = False,
             )
+
+    def matinvN(self):
+        if self.ms_type == MatrixStoreTypes.SCALAR:
+            return DeferredMatrixStore(
+                ms_type     = MatrixStoreTypes.SCALAR,
+                matrix      = -1/self._matrix,
+                needs_build = False,
+            )
+        elif self.ms_type == MatrixStoreTypes.DIAGONAL:
+            return DeferredMatrixStore(
+                ms_type     = MatrixStoreTypes.DIAGONAL,
+                matrix      = -1/self._matrix,
+                needs_build = False,
+            )
+        else:
+            return DeferredMatrixStore(
+                ms_type     = MatrixStoreTypes.MATRIX,
+                matrix      = -np.linalg.inv(self._matrix),
+                needs_build = False,
+            )
+
+    def abs_sq(self):
+        self.ensure_built()
+        return self._matrix.real**2 + self._matrix.imag**2
+
 
 
 class MatrixStoreTypes(enum.Enum):

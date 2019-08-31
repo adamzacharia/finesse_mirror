@@ -22,105 +22,10 @@ from .utilities import (
 
 from .SREdense_numeric_inverse import SREdense_numeric_inverse
 
-
-def matadd(A, B):
-    """
-    Matadd which broadcasts scalars and allows functional edges
-    Addition of scalars is along the diagonal
-
-    TODO: must allow for broper >dimesion2 sets of arrays
-    """
-    if callable(A):
-        A = A()
-    if callable(B):
-        B = B()
-    if isinstance(A, numbers.Number):
-        if isinstance(B, numbers.Number):
-            C = A + B
-        else:
-            if len(B.shape) == 1:
-                #then B 1d array interpreted as a diagonal matrix
-                C = A + B
-            else:
-                B = np.copy(B)
-                #could be faster, but this doesn't assume commutativity
-                B.reshape(-1)[::B.shape[0]+1] = A + B.reshape(-1)[::B.shape[0]+1]
-                C = B
-    elif isinstance(B, numbers.Number):
-        if len(A.shape) == 1:
-            #then A 1d array interpreted as a diagonal matrix
-            C = A + B
-        else:
-            A = np.copy(A)
-            #could be faster, but doesn't assume commutativity
-            A.reshape(-1)[::A.shape[0]+1] = A.reshape(-1)[::A.shape[0]+1] + B
-            C = A
-    else:
-        if len(A.shape) == 1:
-            if len(B.shape) == 1:
-                C = A + B
-            else:
-                #A is a diagonal, B is a matrix
-                B = np.copy(B)
-                #could be faster, but this doesn't assume commutativity
-                B.reshape(-1)[::B.shape[0]+1] = A + B.reshape(-1)[::B.shape[0]+1]
-                C = B
-        else:
-            if len(B.shape) == 1:
-                #A is a matrix, B is a diagonal
-                A = np.copy(A)
-                #could be faster, but doesn't assume commutativity
-                A.reshape(-1)[::A.shape[0]+1] = A.reshape(-1)[::A.shape[0]+1] + B
-                C = A
-            else:
-                C = A + B
-    return C
-
-
-def matmul(A, B):
-    """
-    Matmul which broadcasts scalars and allows functional edges
-    """
-    if callable(A):
-        A = A()
-    if callable(B):
-        B = B()
-    if isinstance(A, numbers.Number):
-        C = A * B
-    else:
-        if isinstance(B, numbers.Number):
-            C = A * B
-        else:
-            if len(A.shape) == 1:
-                if len(B.shape) == 1:
-                    C = A * B
-                else:
-                    #A is a 1d array interpreted as a diagonal matrix
-                    #so broadcast in a way to implement that operation
-                    C = A.reshape(-1, 1) * B
-            else:
-                if len(B.shape) == 1:
-                    C = A * B.reshape(1, -1)
-                else:
-                    C = A @ B
-    return C
-
-
-def matinv(A):
-    """
-    Matmul which broadcasts scalars and allows functional edges
-    """
-    if callable(A):
-        A = A()
-    if isinstance(A, numbers.Number):
-        C = 1/A
-    else:
-        if len(A.shape) == 1:
-            #it is a 1d array interpreted as a diagonal matrix
-            C = 1/A
-        else:
-            C = np.linalg.inv(A)
-    return C
+from .lin_op import (
+    DeferredMatrixStore,
+    MatrixStoreTypes,
+)
 
 
 def nullprint(*p):
@@ -135,7 +40,6 @@ class SREDenseInverter(object):
         self,
         seq, req, edges, sizes, inputs, outputs,
         vprint  = nullprint,
-        matmul  = matmul,
     ):
 
         pre_purge_inplace(seq, req, edges)
@@ -154,12 +58,20 @@ class SREDenseInverter(object):
         for inode in inputs:
             winode = ('INPUT', inode)
             req_alpha[inode].add(winode)
-            edges[winode, inode] = 1
+            edges[winode, inode] = DeferredMatrixStore(
+                ms_type = MatrixStoreTypes.SCALAR,
+                matrix = 1,
+                needs_build = False
+            )
 
         for onode in outputs:
             wonode = ('OUTPUT', onode)
             seq_beta[onode].add(wonode)
-            edges[onode, wonode] = -1
+            edges[onode, wonode] = DeferredMatrixStore(
+                ms_type = MatrixStoreTypes.SCALAR,
+                matrix = -1,
+                needs_build = False
+            )
 
         #purge_inplace(
         #    seq       = seq,
@@ -172,9 +84,6 @@ class SREDenseInverter(object):
         if __debug__:
             check_seq_req_balance(seq, req, edges)
 
-        self.matmul         = matmul
-        self.matadd         = matadd
-        self.matinv         = matinv
         self.sizes          = sizes
         self.inputs         = inputs
         self.outputs        = outputs
@@ -191,9 +100,6 @@ class SREDenseInverter(object):
     def __copy__(self):
         other = self.__class__.__new__(self.__class__)
         #doesn't modify these
-        other.matmul         = self.matmul
-        other.matadd         = self.matadd
-        other.matinv         = self.matinv
         other.sizes          = self.sizes
         other.inputs         = self.inputs
         other.outputs        = self.outputs
@@ -245,9 +151,6 @@ class SREDenseInverter(object):
     def simplify_trivial(self):
         return SRABE_simplify_trivial(
             SRABGE      = self.SRABGE,
-            matinv      = self.matinv,
-            matmul      = self.matmul,
-            matadd      = self.matadd,
             exclude     = self.nodes_exclude,
             safe_GE     = self.safe_GE,
             N_limit_rel = self.N_limit_rel,
@@ -291,9 +194,9 @@ class SREDenseInverter(object):
                     edge1 = self.edges[n_fr, node]
                     edge_prev = edges_alpha.get((n_fr, n_to), None)
                     if edge_prev is None:
-                        edges_alpha[n_fr, n_to] = self.matmul(edge2, edge1)
+                        edges_alpha[n_fr, n_to] = edge2.matmul(edge1)
                     else:
-                        edges_alpha[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
+                        edges_alpha[n_fr, n_to] = edge2.matmuladd(edge1, edge_prev)
                     req_alpha2[n_to].add(n_fr)
         #now, perform a multiply with the betas
         for node, rset in req_alpha2.items():
@@ -303,9 +206,9 @@ class SREDenseInverter(object):
                     edge1 = edges_alpha[n_fr, node]
                     edge_prev = edges_clean.get((n_fr, n_to), None)
                     if edge_prev is None:
-                        edges_clean[n_fr, n_to] = self.matmul(edge2, edge1)
+                        edges_clean[n_fr, n_to] = edge2.matmul(edge1)
                     else:
-                        edges_clean[n_fr, n_to] = self.matadd(matmul(edge2, edge1), edge_prev)
+                        edges_clean[n_fr, n_to] = edge2.matmuladd(edge1, edge_prev)
                     seq_beta_clean[n_fr].add(n_to)
         del req_alpha2
         del edges_alpha
@@ -612,9 +515,6 @@ class SREDensePresolved(object):
 
 def SRABE_simplify_trivial(
     SRABGE,
-    matmul,
-    matadd,
-    matinv,
     N_limit_rel,
     safe_GE = True,
     exclude = set(),
@@ -641,9 +541,6 @@ def SRABE_simplify_trivial(
         if GE_func(
             SRABGE,
             node = node,
-            matinv = matinv,
-            matmul = matmul,
-            matadd = matadd,
             N_limit_rel = N_limit_rel,
         ):
             vprint("SUCCESS: ", node)
@@ -670,9 +567,6 @@ def SRABE_simplify_trivial(
         if GE_func(
             SRABGE,
             node = node,
-            matinv = matinv,
-            matmul = matmul,
-            matadd = matadd,
             N_limit_rel = N_limit_rel,
         ):
             vprint("SUCCESS: ", node)
