@@ -1,10 +1,8 @@
 import matplotlib.pyplot as plt
 from os import path
 import finesse
-from finesse.utilities.xaxis import (
-    xaxis,
-    x2axis,
-    noxaxis,  # convenience functions for running simulations over data ranges
+from finesse.analysis import (
+    X1Axis,
 )
 
 from finesse.simulations import (
@@ -45,24 +43,11 @@ def finesse_setup():
 
 
 def test_FP_DG_base(finesse_setup, tpath, plot):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """)
+    ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -79,24 +64,11 @@ def test_FP_DG_base(finesse_setup, tpath, plot):
 
 
 def test_FP_DG(finesse_setup, tpath):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """)
+    ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -110,32 +82,14 @@ def test_FP_DG(finesse_setup, tpath):
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
     fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+
 
 def test_FP_DGbase_HOMs(finesse_setup, tpath):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-    attr m1 Rc -10
-    attr m2 Rc 10
-    cav cav m1 n4 m2 n5
-    maxtem 10
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """
-
-    )
+    ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -149,30 +103,14 @@ def test_FP_DGbase_HOMs(finesse_setup, tpath):
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
     fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
-def test_FP_DG_HOMs(finesse_setup, tpath):
-    ifo = finesse.parse("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-    attr m1 Rc -10
-    attr m2 Rc 10
-    cav cav m1 n4 m2 n5
-    maxtem 10
 
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """
-    )
+
+def test_FP_DG_HOMs(finesse_setup, tpath):
+    ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    out = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
+    analysis = X1Axis(ifo)
+    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -189,33 +127,12 @@ def test_FP_DG_HOMs(finesse_setup, tpath):
 
 
 def test_FP_DG_matcheck(finesse_setup, tpath, plot):
-    katscr = ("""
-    l l1 1 0 n0
-    s s1 0 n0 n1
-    mod eo1 100M .1 1 pm n1 n2
-    s s2 1 n2 n3
-    m m1 0.99 0.01 0 n3 n4
-    s s3 1 n4 n5
-    m m2 0.99 0.01 0 n5 n6
-    attr m1 Rc -10
-    attr m2 Rc 10
-    cav cav m1 n4 m2 n5
-    maxtem 10
-
-    ad R 0 n3 # amplitude detector for reflected field at carrier frequency
-    ad C 0 n5 # amplitude detector for circulating field at carrier frequency
-    ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
-    ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
-    ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-    """)
-
-    ifoKLU = finesse.parse(katscr)
+    ifoKLU = finesse.parse(kat_HOMs)
     DCsimKLU, = ifoKLU.build(carrier_sim_type = DebugSimulation)
-    ifoDG = finesse.parse(katscr)
+    ifoDG = finesse.parse(kat_HOMs)
     DCsimDG, = ifoDG.build(carrier_sim_type = DigraphSimulation)
 
     with DCsimKLU as xDCsimKLU, DCsimDG as xDCsimDG:
-
         DCsimDG.run()
         DCsimKLU.run()
 
@@ -237,3 +154,44 @@ def test_FP_DG_matcheck(finesse_setup, tpath, plot):
             pass
 
     
+
+
+kat_HOMs = (
+"""
+l l1 1 0 n0
+s s1 0 n0 n1
+mod eo1 100M .1 1 pm n1 n2
+s s2 1 n2 n3
+m m1 0.99 0.01 0 n3 n4
+s s3 1 n4 n5
+m m2 0.99 0.01 0 n5 n6
+attr m1 Rc -10
+attr m2 Rc 10
+cav cav m1 n4 m2 n5
+maxtem 0
+
+ad R 0 n3 # amplitude detector for reflected field at carrier frequency
+ad C 0 n5 # amplitude detector for circulating field at carrier frequency
+ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
+ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
+ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
+"""
+)
+
+kat_noHOMs = (
+"""
+l l1 1 0 n0
+s s1 0 n0 n1
+mod eo1 100M .1 1 pm n1 n2
+s s2 1 n2 n3
+m m1 0.99 0.01 0 n3 n4
+s s3 1 n4 n5
+m m2 0.99 0.01 0 n5 n6
+
+ad R 0 n3 # amplitude detector for reflected field at carrier frequency
+ad C 0 n5 # amplitude detector for circulating field at carrier frequency
+ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
+ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
+ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
+"""
+)
