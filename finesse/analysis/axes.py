@@ -184,7 +184,7 @@ class X2Axis(BaseXAxis):
     This should provide an equivalent to the x2axis command in Finesse v2.
     """
     
-    def __init__(self, param, start, stop, steps, mode='lin', **kwargs):
+    def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
         """
         Initialises a 2D parameter sweep simulation to later run.
         Param2 is in the inner loop and param1 in the outer loop.
@@ -202,7 +202,8 @@ class X2Axis(BaseXAxis):
         **kwargs
             Passed to `Model.Build` when  run
         """
-        super().__init__(param._model)
+        assert(param1._model is param2._model)
+        super().__init__(param1._model)
         
         self.param1 = param1
         self.start1 = start1
