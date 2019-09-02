@@ -288,15 +288,22 @@ class Mirror(Surface):
             _tuning    = np.exp(-2j*phi_scaled)
             _ctuning   = np.conj(_tuning)
 
-            np.multiply(_r * _tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
-            np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
-            np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
-            np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
+            with sim.component_edge_fill(self, 'p1.i->p1.o', freq, freq) as mat:
+                np.multiply(_r * _tuning,  self.K11, out=mat[:])
+
+            with sim.component_edge_fill(self, 'p2.i->p2.o', freq, freq) as mat:
+                np.multiply(_r * _ctuning, self.K22, out=mat[:])
+
+            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                np.multiply(_it, self.K12, out=mat[:])
+
+            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                np.multiply(_it, self.K21, out=mat[:])
 
             if sim.is_audio:
                 carrier = sim.DC
 
-                k = 2*np.pi/sim.model.lambda0 # wavenumber
+                k = 2*np.pi/sim.model.lambda0  # wavenumber
 
                 # -------------------------------------------------
                 # Mechanical to optical connections
@@ -310,17 +317,19 @@ class Mirror(Surface):
                 _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
                 c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
-                fac = 1j * k * _r # scaling factor for longitudinal motion
+                fac = 1j * k * _r  # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
-                np.dot(sim[(self, 'p1.i->p1.o', freq, freq)][:], fac * c_p1_i,
-                            out=sim[(self, 'mech.z->p1.o', None, freq)][:])
+                with sim.component_edge_fill(self, 'mech.z->p1.o', None, freq) as mat:
+                    mat_refl = sim.component_edge_get(self, 'p1.i->p1.o', freq, freq)[:]
+                    np.dot(mat_refl, fac * c_p1_i, out=mat[:])
 
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.dot(sim[(self, 'p2.i->p2.o', freq, freq)][:], fac * c_p2_i,
-                            out=sim[(self, 'mech.z->p2.o', None, freq)][:])
+                with sim.component_edge_fill(self, 'mech.z->p2.o', None, freq) as mat:
+                    mat_refl = sim.component_edge_get(self, 'p2.i->p2.o', freq, freq)[:]
+                    np.dot(mat_refl, fac * c_p2_i, out=mat[:])
 
                 # -------------------------------------------------
 

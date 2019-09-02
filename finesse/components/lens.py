@@ -136,8 +136,10 @@ class Lens(Connector):
 
     def _fill_matrix(self, sim  ):
         for freq in sim.frequencies:
-            sim[(self, "p1.i->p2.o", freq, freq)][:] = self.K12
-            sim[(self, "p2.i->p1.o", freq, freq)][:] = self.K21
+            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
+                mat[:] = self.K12
+            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
+                mat[:] = self.K21
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)

@@ -9,6 +9,7 @@ import re
 import networkx as nx
 import copy
 import warnings
+import contextlib
 
 from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
@@ -90,7 +91,8 @@ class DigraphSimulationBase(base.BaseSimulation):
             source_vect.matrix[subidx] = vector
         return
 
-    def __getitem__(self, key):
+    @contextlib.contextmanager
+    def component_edge_fill(self, key):
         """
         Returns a dictionary of all the submatrices an element has requested
         for different connections it needs. The key is:
@@ -114,7 +116,7 @@ class DigraphSimulationBase(base.BaseSimulation):
         Mnode_fr, Mnode_to = semantic_dict['iodx_semantic']
         is_diagonal = semantic_dict['is_diagonal']
         if Mnode_to in self._M_seq[Mnode_fr]:
-            return self._M_edges[Mnode_fr, Mnode_to]
+            yield self._M_edges[Mnode_fr, Mnode_to]
         else:
             self._M_seq[Mnode_fr].add(Mnode_to)
             self._M_req[Mnode_to].add(Mnode_fr)
@@ -138,7 +140,9 @@ class DigraphSimulationBase(base.BaseSimulation):
                 )
             self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
-            return matrix
+            yield matrix
+        #do some transformations or tagging here
+        return
 
     def __enter__(self):
         """

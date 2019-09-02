@@ -8,22 +8,15 @@ import weakref
 import numpy as np
 import re
 import networkx as nx
-import sys
-import gc
-
-from finesse.cmatrix import _Column, _SubMatrix
-from numpy.lib.stride_tricks import as_strided
+import contextlib
 
 from collections import OrderedDict, namedtuple
-from finesse.cmatrix import KLUMatrix
 from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
 from finesse.enums import SpatialType
-from finesse.utilities import check_name
 from finesse.element import Symbol
-from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -57,13 +50,16 @@ class BaseSimulation(object):
         model._register_simulation(self)
 
     @property
-    def is_audio(self): return self._audio_freq
+    def is_audio(self):
+        return self._audio_freq
 
     @property
-    def is_modal(self): return self.model.spatial_type == SpatialType.MODAL
+    def is_modal(self):
+        return self.model.spatial_type == SpatialType.MODAL
 
     @property
-    def frequency_map(self): return self._frequency_map
+    def frequency_map(self):
+        return self._frequency_map
 
     @property
     def model(self):
@@ -165,9 +161,13 @@ class BaseSimulation(object):
     def get_DC_out(self, node, freq=0, hom=0):
         return self.out[self.field(node, freq, hom)]
 
-    def __getitem__(self, key):
+    #def __getitem__(self, key):
+    #    return self._submatrices[key]
+
+    @contextlib.contextmanager
+    def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
         """
-        Returns a dictionary of all the submatrices an element has requested
+        Returns a matrix for the submatrix an element has requested
         for different connections it needs. The key is:
 
             (element, connection_name, ifreq, ofreq)
@@ -181,11 +181,27 @@ class BaseSimulation(object):
         ofreq : finesse.Frequency
             Outgoing frequency
 
+        this is a context manager, to be used like
+        with sim.component_edge_fill(key) as mat:
+          mat[:] = computations
+
         Returns
         -------
-        dict
+        matrix
         """
-        return self._submatrices[key]
+        #the two-stage nature of this will make some fill checks and hooks
+        #much more safe (and powerfull)
+
+        #this will be helpful for on-demand filling and will also help improve
+        #make DC simulation of squeezers work (because post-fill transformations
+        #will be needed)
+        key = (comp, edgestr, f1, f2)
+        mat = self._submatrices[key]
+        yield mat
+        #check things, or transform things here
+        if conjugate:
+            mat[:].imag *= -1
+        return
 
     def compute_knm(self):
         for fn in self._compute_knm_matrices:
@@ -328,7 +344,8 @@ class BaseSimulation(object):
         #       place as _on_build methods may require use of beam params, but
         #       need a way to pass args to beam_trace call => some beam_trace_args
         #       field of Model perhaps
-        if self.is_modal: self.model.beam_trace(**self.model.beam_trace_args)
+        if self.is_modal:
+            self.model.beam_trace(**self.model.beam_trace_args)
 
         network = self.model.network
 
@@ -354,8 +371,8 @@ class BaseSimulation(object):
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
-        
-        self.out = np.atleast_2d(np.zeros((self.num_equations,1), dtype=complex))
+
+        self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=complex))
 
     def _setup_frequencies(self):
         # If no frequencies were specified then generate a default set

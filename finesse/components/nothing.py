@@ -54,5 +54,7 @@ class Nothing(Connector):
 
     def _fill_matrix(self, sim):
         for freq in sim.frequencies:
-            sim[(self, 'p1.i->p2.o', freq, freq)][:] = self.__I
-            sim[(self, 'p2.i->p1.o', freq, freq)][:] = self.__I
+            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                mat[:] = self.__I
+            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                mat[:] = self.__I

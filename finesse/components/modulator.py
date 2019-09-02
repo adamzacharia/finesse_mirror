@@ -222,8 +222,10 @@ class Modulator(Connector, FrequencyGenerator):
         factors = np.multiply.outer(factors, self.__I)
 
         for (f1, f2), order in cporders.items():
-            sim[(self, p1p2, f1, f2)][:] = factors[order][:]
-            sim[(self, p2p1, f1, f2)][:] = factors[order][:]
+            with sim.component_edge_fill(self, p1p2, f1, f2) as mat:
+                mat[:] = factors[order][:]
+            with sim.component_edge_fill(self, p2p1, f1, f2) as mat:
+                mat[:] = factors[order][:]
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)

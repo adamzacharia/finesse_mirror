@@ -235,8 +235,10 @@ class Space(Connector):
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
             a = np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y))
-            sim[(self, 'p1.i->p2.o', freq, freq)][:] = -a
-            sim[(self, 'p2.i->p1.o', freq, freq)][:] = -a
+            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                mat[:] = -a
+            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                mat[:] = -a
 
         if sim.is_audio:
             # NOTE (sjr) untested so leaving commented out for now
@@ -271,10 +273,12 @@ class Space(Connector):
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
 
-            np.multiply(c_p1_i * factor,
-                        self.__Is,
-                        out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
-            np.multiply(c_p2_i * factor,
-                        self.__Is,
-                        out=sim[(self, "phase_sig.i->p2.o", None, freq)][:])
+            with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
+                np.multiply(c_p1_i * factor,
+                            self.__Is,
+                            out=mat[:])
+            with sim.component_edge_fill(self, "phase_sig.i->p2.o", None, freq) as mat:
+                np.multiply(c_p2_i * factor,
+                            self.__Is,
+                            out=mat[:])
 

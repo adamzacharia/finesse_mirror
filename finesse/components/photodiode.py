@@ -37,5 +37,6 @@ class Photodiode(Connector):
                 # Get the carrier HOMs for this frequency
                 #E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
                 E = sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
-                sim[(self, 'p1.i->p2.o', freq, None)][:] = E * self.qeff * self.__I
+                with sim.component_edge_fill(self, 'p1.i->p2.o', freq, None) as mat:
+                    mat[:] = E * self.qeff * self.__I
 

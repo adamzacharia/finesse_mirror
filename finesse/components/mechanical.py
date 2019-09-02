@@ -109,7 +109,8 @@ class Joint(Connector):
         if not sim.is_audio:
             return
         for c in list(self._registered_connections):
-            sim[(self, c, None, None)][:] = self.__I
+            with sim.component_edge_fill(self, c, None, None) as mat:
+                mat[:] = self.__I
 
 
 class PZT(Connector):
@@ -128,4 +129,5 @@ class PZT(Connector):
     def _fill_matrix(self, sim):
         if sim.is_audio:
             for freq in sim.frequencies:
-                sim[(self, 'pzt.i->mech.z', freq, None)][:] = self.__I
+                with sim.component_edge_fill(self, 'pzt.i->mech.z', freq, None) as mat:
+                    mat[:] = self.__I
