@@ -2,12 +2,7 @@
 """
 """
 from __future__ import division, print_function, unicode_literals
-import collections
-import numbers
 import numpy as np
-import scipy.sparse
-import scipy.sparse.linalg
-import copy
 import enum
 import logging
 

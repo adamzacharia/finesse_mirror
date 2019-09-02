@@ -4,13 +4,9 @@
 from __future__ import division, print_function, unicode_literals
 import collections
 import numbers
-import numpy as np
-import scipy.sparse
-import scipy.sparse.linalg
 import copy
-from . import SRABE_GE
 
-from finesse.cmatrix import KLUMatrix
+from . import SRABE_GE
 
 from .utilities import (
     pre_purge_inplace,
@@ -73,13 +69,13 @@ class SREDenseInverter(object):
                 needs_build = False
             )
 
-        #purge_inplace(
-        #    seq       = seq,
-        #    req       = req,
-        #    seq_beta  = seq_beta,
-        #    req_alpha = req_alpha,
-        #    edges     = edges,
-        #)
+        purge_inplace(
+            seq       = seq,
+            req       = req,
+            seq_beta  = seq_beta,
+            req_alpha = req_alpha,
+            edges     = edges,
+        )
 
         if __debug__:
             check_seq_req_balance(seq, req, edges)
@@ -129,7 +125,11 @@ class SREDenseInverter(object):
             self.nodes_exclude.add(Mnode_to)
             if Mnode_to in self.seq[Mnode_fr]:
                 edge = self.edges[ekey]
-                self.edges[ekey] = 0
+                self.edges[ekey] = DeferredMatrixStore(
+                    ms_type = MatrixStoreTypes.SCALAR,
+                    matrix = 0,
+                    needs_build = False,
+                )
                 self.edges_changing[ekey] = edge
         return
 
@@ -239,279 +239,6 @@ class SREDenseInverter(object):
             unwrapped_edge_map,
         )
 
-    def partial_reduce_to_CSC(
-        self,
-        inputs_offsets   = None,
-        internal_offsets = None,
-        outputs_offsets  = None,
-    ):
-        def offsets_gen(nset):
-            offsets = dict()
-            idx = 0
-            for Mnode in nset:
-                offsets[Mnode] = idx
-                idx += self.sizes[Mnode]
-            offsets['size'] = idx
-            return offsets
-
-        if inputs_offsets is None:
-            inputs_offsets = offsets_gen(self.inputs)
-        else:
-            inputs_offsets['size']  = max(v + self.sizes[n] for n, v in inputs_offsets.items())
-
-        if outputs_offsets is None:
-            outputs_offsets = offsets_gen(self.outputs)
-        else:
-            outputs_offsets['size']  = max(v + self.sizes[n] for n, v in outputs_offsets.items())
-
-        internalKLUfidx = []
-        if internal_offsets is None:
-            #need to duplicate the offsets gen code to generate a KLU matrix
-            #at the same time
-            internal_nodes = set(self.seq.keys()) | set(self.req.keys())
-            internal_offsets = dict()
-            internal_idx = 0
-            internalKLU = KLUMatrix('partial solve')
-            edgesKLU = dict()
-            for Mnode in internal_nodes:
-                internal_offsets[Mnode] = internal_idx
-                size = self.sizes[Mnode]
-                internal_idx += self.sizes[Mnode]
-                fidx = len(internalKLUfidx)
-                internalKLUfidx.append(Mnode)
-                edge = self.edges.get((Mnode, Mnode), None)
-                edge = np.asarray(edge)
-
-                if len(edge.shape) == 0:
-                    is_diagonal = True
-                elif len(edge.shape) == 1:
-                    is_diagonal = True
-                else:
-                    is_diagonal = False
-
-                mat = internalKLU.add_diagonal_elements(
-                    size, fidx,
-                    f"I={Mnode}",
-                    is_diagonal = is_diagonal
-                )
-                edgesKLU[Mnode, Mnode] = mat
-            internal_offsets['size'] = internal_idx
-        else:
-            internalKLU = KLUMatrix('partial solve')
-            edgesKLU = dict()
-            for Mnode in sorted(internal_offsets.keys(), key = lambda k : internal_offsets[k]):
-                size = self.sizes[Mnode]
-                fidx = len(internalKLUfidx)
-                internalKLUfidx.append(Mnode)
-                edge = self.edges.get((Mnode, Mnode), None)
-                edge = np.asarray(edge)
-
-                if len(edge.shape) == 0:
-                    is_diagonal = True
-                elif len(edge.shape) == 1:
-                    is_diagonal = True
-                else:
-                    is_diagonal = False
-
-                mat = internalKLU.add_diagonal_elements(
-                    size, fidx,
-                    f"I={Mnode}",
-                    is_diagonal = is_diagonal
-                )
-                edgesKLU[Mnode, Mnode] = mat
-            internal_offsets['size']  = max(v + self.sizes[n] for n, v in internal_offsets.items())
-        internal_node2fidx = {n: i for i, n in enumerate(internalKLUfidx)}
-
-        def iter_gamma():
-            yield outputs_offsets['size'], inputs_offsets['size']
-            for inode in self.inputs:
-                winode = ('INPUT', inode)
-                n_fr   = winode
-                idx_fr = inputs_offsets[inode]
-                size_fr = self.sizes[inode]
-                for n_to in self.seq_gamma.get(n_fr, ()):
-                    #unwrap the output node
-                    onode = n_fr[1]
-                    idx_to = outputs_offsets[onode]
-                    edge = self.edges[n_fr, n_to]
-                    yield idx_fr, idx_to, size_fr, edge
-        gammaCSC = to_csc(iter_gamma())
-
-        def build_sum():
-            for n_fr, sset in self.seq.items():
-                for n_to in sset:
-                    edgeO = self.edges[n_fr, n_to]
-                    edgeC = self.edges_changing.get((n_fr, n_to), None)
-                    if edgeC is None:
-                        edge = edgeO
-                    else:
-                        edge = self.matadd(edgeO, edgeC)
-
-                    if isinstance(edge, numbers.Number):
-                        is_diagonal = True
-                    else:
-                        if len(edge.shape) == 1:
-                            is_diagonal = True
-                        else:
-                            is_diagonal = False
-
-                    if n_to == n_fr:
-                        continue
-                    #what about the actual diagonal
-                    if is_diagonal:
-                        mat = internalKLU.get_sub_diagonal_view(
-                            internal_node2fidx[n_fr],
-                            internal_node2fidx[n_to],
-                            str((n_to, n_fr)),
-                        )
-                    else:
-                        mat = internalKLU.get_sub_matrix_view(
-                            internal_node2fidx[n_fr],
-                            internal_node2fidx[n_to],
-                            str((n_to, n_fr)),
-                        )
-                    edgesKLU[n_fr, n_to] = mat
-        build_sum()
-
-        def iter_alpha():
-            yield internal_offsets['size'], inputs_offsets['size']
-            for n_to, rset in self.req_alpha.items():
-                idx_to = internal_offsets[n_to]
-                size_to = self.sizes[n_to]
-                for n_fr in rset:
-                    inode = n_fr[1]
-                    idx_fr = inputs_offsets[inode]
-                    edge = self.edges[n_fr, n_to]
-                    yield idx_fr, idx_to, size_to, edge
-        alphaCSC = to_csc(iter_alpha())
-
-        def iter_beta():
-            yield outputs_offsets['size'], internal_offsets['size']
-            for n_fr, sset in self.seq_beta.items():
-                idx_fr = internal_offsets[n_fr]
-                size_fr = self.sizes[n_fr]
-                for n_to in sset:
-                    onode = n_to[1]
-                    idx_to = outputs_offsets[onode]
-                    edge = self.edges[n_fr, n_to]
-                    yield idx_fr, idx_to, size_fr, edge
-        betaCSC = to_csc(iter_beta())
-
-        internalKLU.construct()
-
-        edges_filled = set()
-        def fill_sum():
-            #make a function just to have a private namespace
-            for (n_fr, n_to), M_klu in edgesKLU.items():
-                edgeO = self.edges[n_fr, n_to]
-                edgeC = self.edges_changing.get((n_fr, n_to), None)
-                if edgeC is None:
-                    edge = edgeO
-                else:
-                    edge = self.matadd(edgeO, edgeC)
-                edge = np.asarray(edge)
-
-                edges_filled.add((n_fr, n_to))
-                mat = edgesKLU[n_fr, n_to]
-                #print(n_fr, n_to, edge, mat)
-                edge = np.asarray(edge)
-                if len(mat.shape) == len(edge.shape):
-                    mat[:] = np.asarray(edge)
-                elif len(edge.shape) > len(mat.shape):
-                    raise RuntimeError("Cannot Broadcast")
-                else:
-                    edge = np.broadcast_to(edge, mat.shape)
-                    edge = np.asarray(edge, dtype = complex)
-                    if len(mat.shape) == 2:
-                        mat[:] = edge
-                    else:
-                        mat[:] = edge
-        fill_sum()
-        #print("BOOM?", set(edgesKLU.keys()) - edges_filled)
-
-        if alphaCSC.shape[1] != 1:
-            raise RuntimeError("KLU doesn't support multiple RHS yet")
-        coo = alphaCSC.tocoo()
-        def setup_rhs():
-            internalKLU.clear_rhs()
-            for idxR, val in zip(coo.row, coo.data):
-                internalKLU.set_rhs(idxR, val)
-        setup_rhs()
-        internalKLU.factor()
-
-        return SREDensePresolved(
-            setup_rhs      = setup_rhs,
-            sumKLU         = internalKLU,
-            edgesKLU       = edgesKLU,
-            betaCSC        = betaCSC,
-            gammaCSC       = gammaCSC,
-            offsets_out    = outputs_offsets,
-            edges_original = self.edges,
-            sizes          = self.sizes,
-            edges          = set(self.edges_changing.keys()),
-            matadd         = self.matadd,
-        )
-
-
-class SREDensePresolved(object):
-    def __init__(
-            self,
-            setup_rhs,
-            sumKLU,
-            edgesKLU,
-            betaCSC,
-            gammaCSC,
-            edges,
-            edges_original,
-            offsets_out,
-            sizes,
-            matadd,
-    ):
-        self.setup_rhs = setup_rhs
-        self.matadd         = matadd
-        self.sumKLU         = sumKLU
-        self.edgesKLU       = edgesKLU
-        self.betaCSC        = betaCSC
-        self.gammaCSC       = gammaCSC
-        self.edges          = edges
-        self.edges_original = edges_original
-        self.offsets_out    = offsets_out
-        self.sizes          = sizes
-        return
-
-    def update_solve(self, edges):
-        def update_sum():
-            for ekey in self.edges:
-                edgeC = edges[ekey]
-                edgeO = self.edges_original[ekey]
-                edge = self.matadd(edgeC, edgeO)
-                n_fr, n_to = ekey
-
-                mat = self.edgesKLU[n_fr, n_to]
-                #print(n_fr, n_to, edge, mat)
-                edge = np.asarray(edge)
-                if mat.shape == edge.shape:
-                    mat[:] = np.asarray(edge)
-                elif len(edge.shape) > len(mat.shape):
-                    raise RuntimeError("Cannot Broadcast")
-                else:
-                    edge = np.broadcast_to(edge, mat.shape)
-                    edge = np.asarray(edge, dtype = complex)
-                    if len(mat.shape) == 2:
-                        mat[:] = edge
-                    else:
-                        mat[:] = edge
-
-        self.setup_rhs()
-        update_sum()
-        self.sumKLU.refactor()
-
-        out = self.sumKLU.solve().reshape(-1, 1)
-        out = scipy.sparse.csc_matrix(out)
-        out = np.asarray((self.betaCSC @ out + self.gammaCSC).todense()).reshape(-1)
-        self.out = out
-        return None
-
 
 def SRABE_simplify_trivial(
     SRABGE,
@@ -600,34 +327,3 @@ def traverse_simple_diagonals_reqs(SRABGE):
         diags_1 = diags_1,
     )
 
-
-def to_csc(edge_iter):
-    rows = []
-    cols = []
-    data = []
-    #first iteration is the final shape
-    shape_rows, shape_cols = next(edge_iter)
-    for idx_in, idx_out, size_in, edge in edge_iter:
-        if isinstance(edge, numbers.Number):
-                data.append(edge * np.ones((size_in,), dtype = np.complex))
-                rows.append(np.arange(size_in) + idx_out)
-                cols.append(np.arange(size_in) + idx_in)
-        else:
-            if len(edge.shape) == 1:
-                data.append(edge)
-                rows.append(np.arange(len(edge)) + idx_out)
-                cols.append(np.arange(len(edge)) + idx_in)
-            else:
-                coo = scipy.sparse.coo_matrix(edge)
-                data.append(coo.data)
-                rows.append(coo.row + idx_out)
-                cols.append(coo.col + idx_in)
-    if not cols:
-        csc = scipy.sparse.csc_matrix(([], ([], [])), shape = (shape_rows, shape_cols))
-        return csc
-    else:
-        cols = np.concatenate(cols)
-        rows = np.concatenate(rows)
-        data = np.concatenate(data)
-        csc = scipy.sparse.csc_matrix((data, (rows, cols)), shape = (shape_rows, shape_cols))
-        return csc

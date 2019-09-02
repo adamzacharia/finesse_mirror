@@ -19,6 +19,7 @@ from .matrix_digraph import (
     SRE_copy,
     SREdense_numeric_inverse,
     SREDenseInverter,
+    SREPresolvedCSC,
     DeferredMatrixStore,
     MatrixStoreTypes,
 )
@@ -560,7 +561,8 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                 else:
                     offsets = None
 
-                self._presolve = SREinv.partial_reduce_to_CSC(
+                self._presolve = SREPresolvedCSC.from_inverter(
+                    SREinv,
                     #inputs_offsets = dict(rhs = 0),
                     outputs_offsets = offsets,
                     #internal_offsets = dict(offsets),

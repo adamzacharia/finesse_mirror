@@ -13,6 +13,11 @@ from .np import (
     broadcast_shapes,
 )
 
+from .lin_op import (
+    DeferredMatrixStore,
+    MatrixStoreTypes,
+)
+
 
 def SREdense_numeric_inverse(
     seq, req, edges, inputs, outputs,
@@ -77,9 +82,9 @@ def SREdense_numeric_inverse(
     for Mnode_fr in nodes:
         for Mnode_to in seq[Mnode_fr]:
             edge = edges[Mnode_fr, Mnode_to]
-            if hasattr(edge, 'shape'):
-                eshapes.append(edge.shape[:-2])
-                dtypes.append(edge.dtype)
+            if edge.ms_type != MatrixStoreTypes.SCALAR:
+                eshapes.append(edge.matrix.shape[:-2])
+                dtypes.append(edge.matrix.dtype)
             else:
                 scalar_edges.add((Mnode_fr, Mnode_to))
     shape_bc = broadcast_shapes(eshapes)
@@ -99,7 +104,7 @@ def SREdense_numeric_inverse(
             for n_to in sset:
                 if (n_fr, n_to) in scalar_edges:
                     continue
-                edge = edges[n_fr, n_to]
+                edge = edges[n_fr, n_to].matrix
                 edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
                 fsize = node_sizes.setdefault(n_fr, edge.shape[-1])
                 tsize = node_sizes.setdefault(n_to, edge.shape[-2])
@@ -111,13 +116,11 @@ def SREdense_numeric_inverse(
         for n_fr in node_sizes.keys():
             sset = seq[n_fr]
             for n_to in sset:
-                edge = np.asarray(edges[n_fr, n_to])
+                edge = np.asarray(edges[n_fr, n_to].matrix)
                 edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
 
     for (n_fr, n_to) in scalar_edges:
-        edge = edges[n_fr, n_to]
-        if callable(edge):
-            edge = edge()
+        edge = edges[n_fr, n_to].matrix
         size_fr = node_sizes[n_fr]
         size_to = node_sizes[n_to]
         assert(size_fr == size_to)
@@ -179,10 +182,14 @@ def SREdense_numeric_inverse(
             offset_to = node_offsets[n_to]
             seq2[n_fr].add(n_to)
             req2[n_to].add(n_fr)
-            edges2[n_fr, n_to] = imetamat[
-                ...,
-                offset_to:offset_to + size_to,
-                offset_fr:offset_fr + size_fr,
-            ]
+            edges2[n_fr, n_to] = DeferredMatrixStore(
+                ms_type = MatrixStoreTypes.MATRIX,
+                matrix = imetamat[
+                    ...,
+                    offset_to:offset_to + size_to,
+                    offset_fr:offset_fr + size_fr,
+                ],
+                needs_build = False,
+            )
     return seq2, req2, edges2
 
