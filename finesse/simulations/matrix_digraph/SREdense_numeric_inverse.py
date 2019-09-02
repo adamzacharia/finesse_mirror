@@ -82,15 +82,16 @@ def SREdense_numeric_inverse(
     for Mnode_fr in nodes:
         for Mnode_to in seq[Mnode_fr]:
             edge = edges[Mnode_fr, Mnode_to]
-            if edge.ms_type != MatrixStoreTypes.SCALAR:
-                eshapes.append(edge.matrix.shape[:-2])
+            if edge.ms_type == MatrixStoreTypes.SCALAR:
+                scalar_edges.add((Mnode_fr, Mnode_to))
+            elif edge.ms_type == MatrixStoreTypes.DIAGONAL:
+                eshapes.append(edge.matrix.shape[:-1])
                 dtypes.append(edge.matrix.dtype)
             else:
-                scalar_edges.add((Mnode_fr, Mnode_to))
+                eshapes.append(edge.matrix.shape[:-2])
+                dtypes.append(edge.matrix.dtype)
     shape_bc = broadcast_shapes(eshapes)
     dtype_bc = np.find_common_type([], dtypes)
-    #print(eshapes)
-    #print(shape_bc)
 
     if node_sizes is None:
         #this loop broadcasts all edges to a common size, as well as filters to
@@ -104,13 +105,29 @@ def SREdense_numeric_inverse(
             for n_to in sset:
                 if (n_fr, n_to) in scalar_edges:
                     continue
-                edge = edges[n_fr, n_to].matrix
-                edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
-                fsize = node_sizes.setdefault(n_fr, edge.shape[-1])
-                tsize = node_sizes.setdefault(n_to, edge.shape[-2])
-                if check_sizes:
-                    assert(fsize == edge.shape[-1])
-                    assert(tsize == edge.shape[-2])
+
+                edge = edges[n_fr, n_to]
+
+                if edge.ms_type == MatrixStoreTypes.SCALAR:
+                    assert(False)
+                elif edge.ms_type == MatrixStoreTypes.DIAGONAL:
+                    matrix = edge.matrix
+                    edgesBcast[n_fr, n_to] = np.diag(
+                        np.broadcast_to(matrix, shape_bc + matrix.shape[-1:])
+                    )
+                    fsize = node_sizes.setdefault(n_fr, matrix.shape[-1])
+                    tsize = node_sizes.setdefault(n_to, matrix.shape[-1])
+                    if check_sizes:
+                        assert(fsize == matrix.shape[-1])
+                        assert(tsize == matrix.shape[-1])
+                elif edge.ms_type == MatrixStoreTypes.MATRIX:
+                    matrix = edge.matrix
+                    edgesBcast[n_fr, n_to] = np.broadcast_to(matrix, shape_bc + matrix.shape[-2:])
+                    fsize = node_sizes.setdefault(n_fr, matrix.shape[-1])
+                    tsize = node_sizes.setdefault(n_to, matrix.shape[-2])
+                    if check_sizes:
+                        assert(fsize == matrix.shape[-1])
+                        assert(tsize == matrix.shape[-2])
     else:
         edgesBcast = dict()
         for n_fr in node_sizes.keys():

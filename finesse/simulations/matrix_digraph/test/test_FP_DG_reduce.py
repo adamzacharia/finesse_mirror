@@ -4,7 +4,7 @@ import finesse
 import numpy as np
 import matplotlib.pyplot as plt
 from finesse.analysis import (
-    X1Axis,
+    xaxis,
 )
 
 from finesse.simulations import (
@@ -40,20 +40,20 @@ def finesse_setup():
 #     create an amplitude detector where the detection frequency is set up to track the frequency of the modulator named `EOM`.
 #   - more complicated referencing / tracking can be performed using `$$<eqn>$$` -- e.g. `ad ampdef $$EOM1.f + 2*EOM2.f$$ n1` tells Finesse
 #     to create an amplitude detector where the detection frequency is set to track a frequency equal to EOM1 modulation freq. plus two times EOM2 modulation freq.
-# - Simulations can be run over ranges of parameters with the `X1Axis`, `x2axis` functions. Building of the Simulation object is performed internally within
+# - Simulations can be run over ranges of parameters with the `xaxis`, `x2axis` functions. Building of the Simulation object is performed internally within
 #   these functions using the model associated with the tunable parameters.
 
 # In the following cell we set up a Finesse model of a cavity using the familiar `.kat` style syntax. The amplitude detectors `Cp1` and `Cm1` are initialised such that the frequencies of the field that they detect track the positive and negative values of the modulator `eo1`, respectively. This means that if `eo1.f` is modified in any way later on, then `Cp1` and `Cm1` will still detect the upper and lower sidebands of the carrier circulating in the cavity.
 #
-# *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in X1Axis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
+# *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
 
 def test_FP_DGred(finesse_setup, tpath):
     ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = X1Axis(ifo)
-    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -73,8 +73,8 @@ def test_FP_DGred_HOMs(finesse_setup, tpath):
     ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = X1Axis(ifo)
-    out = analysis.run(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)

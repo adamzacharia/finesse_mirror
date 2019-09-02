@@ -4,12 +4,13 @@
 from __future__ import division, print_function, unicode_literals, absolute_import
 from os import path
 
-from finesse.matrix import SREdense_numeric_inverse
-from finesse.matrix import SRE_graphs
+from finesse.simulations.matrix_digraph import (
+    SREdense_numeric_inverse,
+    SRE_graphs,
+)
 
 import numpy as np
 import scipy.sparse as scisparse
-
 
 from help_SREtest import sparse_gen
 
@@ -43,39 +44,39 @@ def test_SREdense_inversion(ic, tpath):
 
     #add the diagonal
     for i in range(N):
-        sparseG.insert_value(i, i, 1)
+        sparseG['insert_value'](i, i, 1)
 
     first_idx = 0
     last_idx = np.random.randint(0, N)
-    sparseG.insert_value(first_idx, last_idx, 1)
+    sparseG['insert_value'](first_idx, last_idx, 1)
     for i in range(15):
         next_idx = np.random.randint(0, N)
-        sparseG.insert_value(last_idx, next_idx, -.5)
+        sparseG['insert_value'](last_idx, next_idx, -.5)
         #have a small chance to reset a loop
         if np.random.randint(0, 10) == 0:
-            sparseG.insert_value(next_idx, first_idx, 1)
+            sparseG['insert_value'](next_idx, first_idx, 1)
             first_idx = np.random.randint(0, N)
             last_idx = np.random.randint(0, N)
-            sparseG.insert_value(first_idx, last_idx, .1)
+            sparseG['insert_value'](first_idx, last_idx, .1)
         else:
             last_idx = next_idx
 
     SRE_graphs.SRE_graph(
         path.join(tpath, 'testRAND.pdf'),
-        sparseG.make_SREdense(),
+        sparseG['make_SREdense'](),
     )
-    A_csc = sparseG.make_csc()
+    A_csc = sparseG['make_csc']()
     dense = A_csc.todense()
     idense = np.linalg.inv(dense)
     #print(dense)
 
     metamat = np.zeros_like(dense)
-    seq, req, edges = sparseG.make_SREdense()
+    seq, req, edges = sparseG['make_SREdense']()
     print(edges)
     iseq, ireq, iedges = SREdense_numeric_inverse(
         seq, req, edges,
-        inputs     = sparseG.node_names,
-        outputs    = sparseG.node_names,
+        inputs     = sparseG['node_names'],
+        outputs    = sparseG['node_names'],
         node_order = node_names,
         metamat    = metamat,
     )

@@ -255,19 +255,17 @@ class SREPresolvedCSC(object):
                 n_fr, n_to = ekey
 
                 mat = self.edgesKLU[n_fr, n_to]
-                #print(n_fr, n_to, edge, mat)
-                edge = np.asarray(edge)
-                if mat.shape == edge.shape:
-                    mat[:] = np.asarray(edge)
-                elif len(edge.shape) > len(mat.shape):
-                    raise RuntimeError("Cannot Broadcast")
-                else:
-                    edge = np.broadcast_to(edge, mat.shape)
+
+                #assumes that the KLU matrix is the correct shape for
+                #this edge shape
+                if edge.ms_type == MatrixStoreTypes.SCALAR:
+                    edge = np.broadcast_to(np.asarray(edge.matrix), mat.shape)
                     edge = np.asarray(edge, dtype = complex)
-                    if len(mat.shape) == 2:
-                        mat[:] = edge
-                    else:
-                        mat[:] = edge
+                    mat[:] = edge
+                elif edge.ms_type == MatrixStoreTypes.DIAGONAL:
+                    mat[:] = edge.matrix
+                else:
+                    mat[:] = edge.matrix
 
         self.setup_rhs()
         update_sum()

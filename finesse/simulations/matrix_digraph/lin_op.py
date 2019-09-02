@@ -34,9 +34,15 @@ class DeferredMatrixStore(object):
         """
         assert(ms_type in MatrixStoreTypes)
         self.ms_type     = ms_type
-        self._matrix      = matrix
+        self._matrix     = matrix
         self.builder     = builder
         self.needs_build = needs_build
+
+        if __debug__:
+            if ms_type == MatrixStoreTypes.DIAGONAL:
+                assert(len(matrix.shape) >= 1)
+            elif ms_type == MatrixStoreTypes.MATRIX:
+                assert(len(matrix.shape) >= 1)
 
     @property
     def matrix(self):
