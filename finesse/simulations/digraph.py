@@ -92,7 +92,7 @@ class DigraphSimulationBase(base.BaseSimulation):
         return
 
     @contextlib.contextmanager
-    def component_edge_fill(self, key):
+    def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
         """
         Returns a dictionary of all the submatrices an element has requested
         for different connections it needs. The key is:
@@ -112,11 +112,12 @@ class DigraphSimulationBase(base.BaseSimulation):
         -------
         dict
         """
+        key = (comp, edgestr, f1, f2)
         semantic_dict = self._submatrix_semantic_map[key]
         Mnode_fr, Mnode_to = semantic_dict['iodx_semantic']
         is_diagonal = semantic_dict['is_diagonal']
         if Mnode_to in self._M_seq[Mnode_fr]:
-            yield self._M_edges[Mnode_fr, Mnode_to]
+            matrix = self._M_edges[Mnode_fr, Mnode_to]
         else:
             self._M_seq[Mnode_fr].add(Mnode_to)
             self._M_req[Mnode_to].add(Mnode_fr)
@@ -140,9 +141,40 @@ class DigraphSimulationBase(base.BaseSimulation):
                 )
             self._M_edges[Mnode_fr, Mnode_to] = matrix
             #assumes that the getter will be filling this matrix
-            yield matrix
+        yield matrix
         #do some transformations or tagging here
+        if conjugate:
+            matrix[:].imag *= -1
         return
+
+    def component_edge_get(self, comp, edgestr, f1, f2):
+        """
+        Returns a matrix for the submatrix an element has requested
+        for different connections it needs. The key is:
+
+            (element, connection_name, ifreq, ofreq)
+
+        element : finesse.component.Connector
+            Is the object reference that created the requests
+        connection_name : str
+            String name given to the connection
+        ifreq : finesse.Frequency
+            Incoming frequency
+        ofreq : finesse.Frequency
+            Outgoing frequency
+
+        this is a context manager, to be used like
+        with sim.component_edge_fill(key) as mat:
+          mat[:] = computations
+
+        Returns
+        -------
+        matrix
+        """
+        key = (comp, edgestr, f1, f2)
+        semantic_dict = self._submatrix_semantic_map[key]
+        Mnode_fr, Mnode_to = semantic_dict['iodx_semantic']
+        return self._M_edges[Mnode_fr, Mnode_to]
 
     def __enter__(self):
         """

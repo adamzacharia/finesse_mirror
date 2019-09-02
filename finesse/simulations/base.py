@@ -203,6 +203,33 @@ class BaseSimulation(object):
             mat[:].imag *= -1
         return
 
+    def component_edge_get(self, comp, edgestr, f1, f2):
+        """
+        Returns a matrix for the submatrix an element has requested
+        for different connections it needs. The key is:
+
+            (element, connection_name, ifreq, ofreq)
+
+        element : finesse.component.Connector
+            Is the object reference that created the requests
+        connection_name : str
+            String name given to the connection
+        ifreq : finesse.Frequency
+            Incoming frequency
+        ofreq : finesse.Frequency
+            Outgoing frequency
+
+        this is a context manager, to be used like
+        with sim.component_edge_fill(key) as mat:
+          mat[:] = computations
+
+        Returns
+        -------
+        matrix
+        """
+        key = (comp, edgestr, f1, f2)
+        return self._submatrices[key]
+
     def compute_knm(self):
         for fn in self._compute_knm_matrices:
             fn(self)
