@@ -1,1 +1,1 @@
-from finesse.analysis.axes import X0Axis, X1Axis, X2Axis
+from finesse.analysis.axes import X0Axis as noxaxis, X1Axis as xaxis, X2Axis as x2axis

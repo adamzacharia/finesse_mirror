@@ -66,7 +66,7 @@ class SignalGenerator(Connector):
     def phase(self, value):
         self.__phase = value
 
-    def _fill_rhs(self, sim, carrier):
+    def _fill_rhs(self, sim):
         if not sim.is_audio:
             return
 

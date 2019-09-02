@@ -98,7 +98,10 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 for p, ax, i in zip(params, axes, idx):
                     p.value = ax[i]
 
-                self.step(carrier, signal)
+                carrier.run()
+
+                if signal is not None:
+                    signal.run(carrier)
 
                 self._solution.update(idx)
         finally:
@@ -113,13 +116,6 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
                 for p in params:
                     p.is_tunable = False
-
-    @staticmethod
-    def step(carrier, signal):
-        carrier.run()
-
-        if signal is not None:
-            signal.run(carrier)
 
     @staticmethod
     def sweep_vector(start, stop, steps, mode):
@@ -141,9 +137,10 @@ class X1Axis(BaseXAxis):
 
     This should provide an equivalent to the xaxis command in Finesse v2.
     """
-    def _run(self, param, start, stop, steps, mode='lin', **kwargs):
-        """Run simulation.
-
+    def __init__(self, param, start, stop, steps, mode='lin', **kwargs):
+        """
+        Initialises an single xaxis simulation to later run.
+        
         Parameters
         ----------
         param : :class:`.ModelParameter`
@@ -155,14 +152,29 @@ class X1Axis(BaseXAxis):
         mode : str
             'lin' or 'log' for linear or logarithmic step sizes
         **kwargs
-            Passed to `Model.Build`
+            Passed to `Model.Build` when runs
+        """
+        super().__init__(param._model)
+        
+        self.param = param
+        self.start = start
+        self.stop  = stop
+        self.steps = steps
+        self.mode  = mode
+        self.kwargs = kwargs
+        
+    
+    def _run(self):
+        """Run simulation.
 
         Returns
         -------
         :class:`.ArraySolution`
             The results of the axis sweep.
         """
-        return super()._run(param, self.sweep_vector(start, stop, steps, mode), **kwargs)
+        return super()._run(self.param,
+                            self.sweep_vector(self.start, self.stop, self.steps, self.mode),
+                            **self.kwargs)
 
 
 class X2Axis(BaseXAxis):
@@ -171,11 +183,11 @@ class X2Axis(BaseXAxis):
 
     This should provide an equivalent to the x2axis command in Finesse v2.
     """
-    def _run(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin',
-             mode2='lin', **kwargs):
-        """Run simulation.
-
-        param2 is in the inner loop and param1 in the outer loop.
+    
+    def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
+        """
+        Initialises a 2D parameter sweep simulation to later run.
+        Param2 is in the inner loop and param1 in the outer loop.
 
         Parameters
         ----------
@@ -188,13 +200,31 @@ class X2Axis(BaseXAxis):
         mode1, mode2 : str
             'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
         **kwargs
-            Passed to `Model.Build`
+            Passed to `Model.Build` when  run
+        """
+        assert(param1._model is param2._model)
+        super().__init__(param1._model)
+        
+        self.param1 = param1
+        self.start1 = start1
+        self.stop1  = stop1
+        self.steps1 = steps1
+        self.mode1  = mode1
+        self.param2 = param2
+        self.start2 = start2
+        self.stop2  = stop2
+        self.steps2 = steps2
+        self.mode2  = mode2
+        self.kwargs = kwargs
+        
+    def _run(self):
+        """Run simulation.
 
         Returns
         -------
         :class:`.ArraySolution`
             The results of the axis sweep.
         """
-        return super()._run(param1, self.sweep_vector(start1, stop1, steps1, mode1),
-                            param2, self.sweep_vector(start2, stop2, steps2, mode2),
-                            **kwargs)
+        return super()._run(self.param1, self.sweep_vector(self.start1, self.stop1, self.steps1, self.mode1),
+                            self.param2, self.sweep_vector(self.start2, self.stop2, self.steps2, self.mode2),
+                            **self.kwargs)
