@@ -2,6 +2,8 @@ import matplotlib.pyplot as plt
 import finesse
 import pykat
 
+#finesse.LOGGER.setLevel("INFO")
+
 CODE = """
 l L0 1 0 n0
 
@@ -30,7 +32,8 @@ pd C nETM1
 ifo_v2 = pykat.finesse.kat(kat_code=CODE)
 ifo_v2.verbose = False
 ifo_v2.parse("trace 32")
-ifo_v3 = finesse.parse(CODE)
+ifo_v3 = finesse.parse(CODE, True)
+#ifo_v3.model.ITM.select_loggable_knm_matrices(["K11", "K12"])
 
 out_v2 = ifo_v2.run()
 #print(out_v2.stdout)

@@ -7,6 +7,7 @@ cimport numpy as np
 cdef extern from "complex.h":
     double cabs(double complex z) nogil
     double carg(double complex z) nogil
+    double complex cexp(double complex z) nogil
     double complex conj(double complex z) nogil
     double cimag(double complex z) nogil
     double creal(double complex z) nogil
@@ -74,6 +75,12 @@ cdef class Gaussian:
 
 cdef class Math:
     @staticmethod
+    cdef double degrees(double x) nogil
+
+    @staticmethod
+    cdef double radians(double x) nogil
+
+    @staticmethod
     cdef double factorial(int n) nogil
 
     @staticmethod
@@ -87,3 +94,4 @@ cdef class Math:
 
     @staticmethod
     cdef double hermite(int n, double x) nogil
+

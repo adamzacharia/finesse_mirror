@@ -15,6 +15,7 @@ from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
+from finesse.components.matrixfill import mirror_fill
 from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.node import NodeDirection, NodeType
 
@@ -277,7 +278,9 @@ class Mirror(Surface):
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
 
-        _it = 1j*np.sqrt(values['T'])
+        mirror_fill(self, sim, values, sim.model.lambda0)
+
+        """_it = 1j*np.sqrt(values['T'])
         _r  = np.sqrt(values['R'])
         f0 = constants.C_LIGHT / self._model.lambda0
         phi = np.deg2rad(values['phi'])
@@ -343,6 +346,7 @@ class Mirror(Surface):
                 # np.multiply(0, 0, out=sim[(self, 'p2.i->mech.z', freq, None)][:])
                 # np.multiply(0, 0, out=sim[(self, 'p2.o->mech.z', freq, None)][:])
                 # -------------------------------------------------
+        """
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring

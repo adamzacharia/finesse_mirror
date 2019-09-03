@@ -181,6 +181,14 @@ cdef class Gaussian:
 cdef class Math:
     """A namespace of functions for non-complex mathematical routines."""
     @staticmethod
+    cdef double degrees(double x) nogil:
+        return x * 180.0 / PI
+
+    @staticmethod
+    cdef double radians(double x) nogil:
+        return x * PI / 180.0
+
+    @staticmethod
     cdef double factorial(int n) nogil:
         cdef:
             int i

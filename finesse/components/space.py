@@ -217,8 +217,8 @@ class Space(Connector):
 
     def _on_build(self, sim):
         self.__Is = np.ones((sim.nhoms, ))
-        self.__n = self._model.homs[:,0]
-        self.__m = self._model.homs[:,1]
+        self._n = self._model.homs[:,0]
+        self._m = self._model.homs[:,1]
 
     def _set_gouy_phase(self, sim):
         # get beam parameters
@@ -230,39 +230,42 @@ class Space(Connector):
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
 
     def _fill_matrix(self, sim):
-        pre_factor = 2 * np.pi * self.nr.eval() * self.L.eval() / constants.C_LIGHT
+        values, is_changing = self._eval_parameters()
+
+        pre_factor = 2 * np.pi * values['nr'] * values['L'] / constants.C_LIGHT
 
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
             if sim.model.phase_config.ZERO_TEM00_GOUY:
                 a = np.exp(
-                    1j * (
-                        -phi
-                        + self.__n * self.__gouy_x
-                        + self.__m * self.__gouy_y
+                        1j * (
+                            -phi
+                            + self._n * self.__gouy_x
+                            + self._m * self.__gouy_y
+                        )
                     )
-                )
             else:
                 a = np.exp(
-                    1j * (
-                        -phi
-                        + (self.__n + 0.5) * self.__gouy_x
-                        + (self.__m + 0.5) * self.__gouy_y
+                        1j * (
+                            -phi
+                            + (self._n + 0.5) * self.__gouy_x
+                            + (self._m + 0.5) * self.__gouy_y
+                        )
                     )
-                )
             with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
                 mat[:] = -a
             with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
                 mat[:] = -a
 
         if sim.is_audio:
-            # NOTE (sjr) untested so leaving commented out for now
-            #for freq in sim.frequencies:
-            #    # conjugate lower sideband of signal matrix
-            #    if freq.audio_order == -1:
-            #        di = np.diag_indices(sim.nhoms)
-            #        sim[(self, 'p1.i->p2.o', freq, freq)][di].conjugate()
-            #        sim[(self, 'p2.i->p1.o', freq, freq)][di].conjugate()
+            di = np.diag_indices(sim.nhoms)
+            for freq in sim.frequencies:
+                # conjugate lower sideband of signal matrix
+                if freq.audio_order == -1:
+                    diag_12 = sim[(self, 'p1.i->p2.o', freq, freq)][di]
+                    diag_21 = sim[(self, 'p2.i->p1.o', freq, freq)][di]
+                    diag_12 = diag_12.conjugate()
+                    diag_21 = diag_21.conjugate()
 
             if self.phase_sig.enabled:
                 self._fill_space_phase_signal(sim)
