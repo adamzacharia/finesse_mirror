@@ -9,12 +9,14 @@ import re
 
 from sly import Lexer, Parser
 
+import finesse.analysis as analysis
 import finesse.components as components
 import finesse.detectors as detectors
 import finesse.element as element
 import finesse.gaussian as gaussian
 from finesse.model import Model
 from finesse.frequency import Frequency
+from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
 
@@ -415,10 +417,10 @@ class KatParser():
                 del xaxis['component']
 
                 analyses.append(analysis.xaxis(xaxis['parameter'],
-                                                       xaxis['min'],
-                                                       xaxis['max'],
-                                                       xaxis['steps'],
-                                                       xaxis['scale']))
+                                               xaxis['min'],
+                                               xaxis['max'],
+                                               xaxis['steps'],
+                                               xaxis['scale']))
 
         # Yaxis
         for block, d in blocks.items():
@@ -431,22 +433,6 @@ class KatParser():
             analyses.append(analysis.noxaxis(model))
 
         return Kat(model, analyses)
-
-class Kat(object):
-    def __init__(self, model, analyses):
-        self.__model  = model
-        self.analyses = list(analyses)
-
-    @property
-    def model(self): return self.__model
-
-    def run(self):
-        outs = tuple((_.run() for _ in self.analyses))
-
-        if len(outs) > 1:
-            return outs
-        else:
-            return outs[0]
 
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""

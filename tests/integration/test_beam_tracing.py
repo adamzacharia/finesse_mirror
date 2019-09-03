@@ -220,7 +220,8 @@ class AdvancedTracesTestCase(ModelTestCase):
         """
         kp = get_parser(finesse2=True)
         kp.parse(MODEL)
-        self.model = kp.build()
+        kat = kp.build()
+        self.model = kat.model
         self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
 

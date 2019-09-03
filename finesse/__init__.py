@@ -23,6 +23,7 @@ from finesse.model import Model
 from finesse.enums import SpatialType
 from finesse.plotting import init as init_plotting
 from finesse.parse import parse
+from finesse.kat import Kat
 
 def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
     """Add log handler to specified logger."""

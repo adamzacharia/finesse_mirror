@@ -2,41 +2,49 @@ import logging
 import re
 import operator
 import numpy as np
+
+from sly import Lexer, Parser
+
+import finesse.analysis as analysis
 import finesse.components as components
 import finesse.detectors as detectors
 from finesse.model import Model
-from sly import Lexer, Parser
+from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
 
 
-class KatParser():
+class KatParser:
     """Kat file lexer, parser and builder."""
 
     component_constructors = {
-            "laser": components.Laser,
-            "l": components.Laser,
-            "mirror": components.Mirror,
-            "m": components.Mirror,
-            "beam_splitter": components.Beamsplitter,
-            "bs": components.Beamsplitter,
-            "isolator": components.Isolator,
-            "isol": components.Isolator,
-            "modulator": components.Modulator,
-            "mod": components.Modulator,
-            "lens": components.Lens,
-            }
+        "laser": components.Laser,
+        "l": components.Laser,
+        "mirror": components.Mirror,
+        "m": components.Mirror,
+        "beam_splitter": components.Beamsplitter,
+        "bs": components.Beamsplitter,
+        "isolator": components.Isolator,
+        "isol": components.Isolator,
+        "modulator": components.Modulator,
+        "mod": components.Modulator,
+        "lens": components.Lens,
+    }
 
     detector_constructors = {
-            "amplitude_detector": detectors.AmplitudeDetector,
-            "ad": detectors.AmplitudeDetector,
-            "power_detector": detectors.PowerDetector,
-            "pd": detectors.PowerDetector,
-            "quantum_noise_detector": detectors.QuantumNoiseDetector,
-            "qd": detectors.QuantumNoiseDetector,
-            "quantum_shot_noise_detector": None,
-            "qshot": None,
-            }
+        "amplitude_detector": detectors.AmplitudeDetector,
+        "ad": detectors.AmplitudeDetector,
+        "power_detector": detectors.PowerDetector,
+        "pd": detectors.PowerDetector,
+        "quantum_noise_detector": detectors.QuantumNoiseDetector,
+        "qd": detectors.QuantumNoiseDetector,
+        "quantum_shot_noise_detector": None,
+        "qshot": None,
+    }
+
+    analysis_constructors = {
+        "xaxis": analysis.xaxis,
+    }
 
     def __init__(self):
         self.lexer = _KatLEX()
@@ -99,10 +107,6 @@ class KatParser():
         if len(errors) > 0:
             raise KatParserError(errors, text)
 
-        import pprint
-        pprint.pprint(self.parser.components)
-        pprint.pprint(self.parser.spaces)
-
         LOGGER.info("Parsed %s", source)
 
     def build(self):
@@ -127,6 +131,14 @@ class KatParser():
                     for attr in v.split("."):
                         port = getattr(port, attr)
                     kwargs[k] = port
+
+        def resolve_parameters(model, args, kwargs):
+            for i, v in enumerate(args):
+                if callable(v):
+                    args[i] = v(model).parameter
+            for k, v in kwargs.items():
+                if callable(v):
+                    kwargs[k] = v(model).parameter
 
         model = Model()
         for component in self.parser.components:
@@ -155,16 +167,29 @@ class KatParser():
             resolve_ports(model, args, kwargs)
             model.add(constructor(name, *args, **kwargs))
 
+        analyses = []
+
+        for _analysis in self.parser.analyses:
+            constructor = self.analysis_constructors[_analysis[0]]
+            args = _analysis[1][0] or []
+            kwargs = _analysis[1][1] or {}
+            resolve_parameters(model, args, kwargs)
+            analyses.append(constructor(*args, **kwargs))
+
+        if len(analyses) == 0:
+            analyses.append(analysis.noxaxis(model))
+
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve()
-        return model
+
+        return Kat(model, analyses)
 
 
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"COMPONENT", "DETECTOR", "SPACE", "END"}
+    tokens = {"ANALYSIS", "COMPONENT", "DETECTOR", "SPACE", "END"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -182,6 +207,11 @@ class _KatLEX(Lexer):
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
+    @_("xaxis")
+    def ANALYSIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     @_("attribute", "beam_splitter", "cavity",
        "constant", "directional_beam_splitter", "fsig", "function", "gauss",
        "isolator", "laser", "lens", "lock", "mask", "maxtem", "mirror",
@@ -192,14 +222,14 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("space", "s")
-    def SPACE(self, t):
-        self.push_state(_KatComponentLEX)
-        return t
-
     @_("amplitude_detector", "power_detector", "quantum_noise_detector",
        "quantum_shot_noise_detector", "ad", "pd", "qd", "qshot")
     def DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    @_("space", "s")
+    def SPACE(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -210,7 +240,7 @@ class _KatLEX(Lexer):
         return t
 
 class _KatComponentLEX(Lexer):
-    tokens = {"NAME", "PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME",
+    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME",
               "PARAMETER", "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET",
               "RBRACKET"}
     literals = {'='}
@@ -299,7 +329,10 @@ class _KatComponentLEX(Lexer):
 
 
 class _KatYACC(Parser):
-    debugfile = "parser.out"
+    # Silence shift/reduce conflict warning
+    log = logging.getLogger()
+    log.setLevel(logging.ERROR)
+
     tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
 
     precedence = (
@@ -327,6 +360,7 @@ class _KatYACC(Parser):
         self.components = []
         self.spaces = []
         self.detectors = []
+        self.analyses = []
         self.errors = []
 
     @_("instruction END", "statement instruction END")
@@ -337,10 +371,7 @@ class _KatYACC(Parser):
        "STRING",
        "tags")
     def value(self, p):
-        if len(p) == 3:
-            return p[1]
-        else:
-            return p[0]
+        return p[0]
 
     @_("expr PLUS expr",
        "expr MINUS expr",
@@ -444,6 +475,11 @@ class _KatYACC(Parser):
        "DETECTOR STRING LPAREN params RPAREN")
     def instruction(self, p):
         self.detectors.append((p.DETECTOR, p.STRING, p.params))
+
+    @_("ANALYSIS params",
+       "ANALYSIS LPAREN params RPAREN")
+    def instruction(self, p):
+        self.analyses.append((p.ANALYSIS, p.params))
 
     def error(self, p):
         if p is None:
