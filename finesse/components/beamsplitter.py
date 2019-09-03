@@ -371,7 +371,7 @@ class Beamsplitter(Surface):
         nhom = sim.nhoms
 
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
 
         # set references
         self.K12 = self.knm_matrices.K12
@@ -617,8 +617,9 @@ class Beamsplitter(Surface):
 
         # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
-        # TODO (sjr) phase command consideration
-        zero_tem00_phase(Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+
         if turn: flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all

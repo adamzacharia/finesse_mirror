@@ -29,11 +29,12 @@ class CCD(Detector):
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
-        x = self.x.copy()
-        y = self.y.copy()
         if self.__do_waist_scale:
-            x *= qx.w0
-            y *= qy.w0
+            x = qx.w0 * self.x.copy()
+            y = qy.w0 * self.y.copy()
+        else:
+            x = self.x
+            y = self.y
 
         # TODO (sjr) should probably cache this rather than re-constructing
         #            this array with every call to get_output
@@ -41,6 +42,7 @@ class CCD(Detector):
 
         ccd_output(
             DC, self._node, freqs, DC.homs, qx.q, qy.q, self.__nr, DC.model.lambda0, x, y,
+            DC.model.phase_config.ZERO_TEM00_GOUY,
             out=self._out, f=self.f
         )
         # TODO (sjr) do proper scaling of sqrt(2) above (in masking factor of finesse 2)

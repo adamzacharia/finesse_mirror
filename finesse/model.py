@@ -4,6 +4,7 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
+from dataclasses import dataclass
 import enum
 import numbers
 import weakref
@@ -19,7 +20,6 @@ from finesse.detectors import Detector
 from finesse.element import ModelElement, Symbol
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
@@ -31,6 +31,12 @@ from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
+
+@dataclass
+class PhaseConfig:
+    ZERO_K00: bool
+    ZERO_TEM00_GOUY: bool
+
 
 @canFreeze
 class Model(object):
@@ -106,6 +112,8 @@ class Model(object):
             self.maxtem = maxtem
         if selected_modes is not None:
             self.select_modes(selected_modes)
+
+        self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
         ## beam tracing attributes
         self._tracer = Tracer(self)
@@ -427,7 +435,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_sagittal_modes(self, maxtem=None):
         self.__maxtem = self.__select_modes_check(maxtem)
 
@@ -439,7 +446,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_even_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
 
@@ -449,7 +455,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_odd_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
 
@@ -458,6 +463,35 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
 
         self.__update_homs_map()
+
+    @property
+    def phase_level(self):
+        """An integer corresponding to the phase level given
+        to the phase command of a Finesse 2 kat script.
+
+        :getter: Returns the phase level.
+        :setter: Sets the phase level - turns on/off specific flags
+                 for the scaling of coupling coefficient and Gouy phases.
+        """
+        lvl = 0
+        if self.phase_config.ZERO_K00: lvl += 1
+        if self.phase_config.ZERO_TEM00_GOUY: lvl += 2
+        return lvl
+
+    @phase_level.setter
+    def phase_level(self, value):
+        if value == 0:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 1:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 2:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = True
+        elif value == 3:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = True
 
     @property
     def Nhoms(self):
@@ -1160,7 +1194,7 @@ class Model(object):
                         changing_elements[owner].add(p)
                         changing_edges.add(_)
         return changing_edges, changing_elements
-    
+
     def unbuild(self):
         """
         If a model has been built then this function undoes the process so

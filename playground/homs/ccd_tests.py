@@ -22,13 +22,12 @@ noxaxis
 """
 
 ifo = finesse.parse(CODE)
-ifo.add(CCD("ccd", ifo.ITM.p1.o, 5e-3, 5e-3, 100, f=0, scale_to_waist=False))
+ifo.model.add(CCD("ccd", ifo.model.ITM.p1.o, 5e-3, 5e-3, 100, f=0, scale_to_waist=False))
 
 out = ifo.run()
-#out.plot("ccd")
+out.plot("ccd")
 
-#print(ifo.ccd.at(y=0, magnitude=True))
 
-fig = plt.figure()
-plt.plot(ifo.ccd.x, ifo.ccd.at(y=0, magnitude=True))
-plt.show()
+#fig = plt.figure()
+#plt.plot(ifo.model.ccd.x, ifo.model.ccd.at(y=0, magnitude=True))
+#plt.show()

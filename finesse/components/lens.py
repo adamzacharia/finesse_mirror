@@ -29,8 +29,6 @@ class LensKnmMatrices:
     K12: np.ndarray
     K21: np.ndarray
 
-    K12_bh: np.ndarray
-    K21_bh: np.ndarray
 
 @model_parameter('f', np.inf, Rebuild.HOM, "_check_f")
 class Lens(Connector):
@@ -130,7 +128,7 @@ class Lens(Connector):
 
     def _on_build(self, sim):
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
 
@@ -145,8 +143,7 @@ class Lens(Connector):
         I = np.eye(sim.nhoms, dtype=np.complex128)
 
         self.knm_matrices = LensKnmMatrices(
-            K12=I.copy(), K21=I.copy(),
-            K12_bh=I.copy(), K21_bh=I.copy()
+            K12=I.copy(), K21=I.copy()
         )
 
     def _compute_knm_matrix_bayer_helms(
@@ -167,18 +164,17 @@ class Lens(Connector):
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         if direction == KnmLensNodeDirection.LS12:
             Knm = self.knm_matrices.K12
-            Knm_bh = self.knm_matrices.K12_bh
             nr = nr2
         elif direction == KnmLensNodeDirection.LS21:
             Knm = self.knm_matrices.K21
-            Knm_bh = self.knm_matrices.K21_bh
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr, Knm_bh
+            sim, qx1, qy1, qx2, qy2, nr, Knm
         )
 
-        zero_tem00_phase(Knm_bh, out=Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:

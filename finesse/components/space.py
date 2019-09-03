@@ -234,7 +234,22 @@ class Space(Connector):
 
         for freq in sim.frequencies:
             phi = pre_factor * freq.f
-            a = np.exp(1j*(-phi + self.__n*self.__gouy_x + self.__m*self.__gouy_y))
+            if sim.model.phase_config.ZERO_TEM00_GOUY:
+                a = np.exp(
+                    1j * (
+                        -phi
+                        + self.__n * self.__gouy_x
+                        + self.__m * self.__gouy_y
+                    )
+                )
+            else:
+                a = np.exp(
+                    1j * (
+                        -phi
+                        + (self.__n + 0.5) * self.__gouy_x
+                        + (self.__m + 0.5) * self.__gouy_y
+                    )
+                )
             with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
                 mat[:] = -a
             with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:

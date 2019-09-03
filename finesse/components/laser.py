@@ -82,6 +82,26 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError("n + m larger than maximum order for TEM.")
         self.__power_coeffs[(n, m)] = z_by_ph(complex(np.sqrt(factor), 0), np.radians(phase))
 
+    def _update_tem_gouy_phases(self, sim):
+        if not self._model._trace_changed:
+            return
+
+        qx, qy, _ = sim.model.last_trace[self.p1.o]
+
+        if sim.model.phase_config.ZERO_TEM00_GOUY:
+            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
+        else:
+            phase00 = 0.0
+
+        for (n, m), pc in self.__power_coeffs.items():
+            phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
+            pc = z_by_ph(pc, phase - phase00)
+
+        # normalise input fields to overall power
+        s = np.sqrt(np.sum(np.array(list(self.__power_coeffs.values()))))
+        for pc in self.__power_coeffs.values():
+            pc /= s
+
     def _on_unbuild(self, sim):
         if sim in self.__workspace:
             del self.__workspace[sim]
@@ -109,24 +129,7 @@ class Laser(Connector, FrequencyGenerator):
         # Didn't find a Frequency bin for this laser in carrier simulation
         if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None)
 
-        # TODO: (sjr) should these normalisations happen in _on_build?
-        if sim.is_modal:
-            # normalise input fields to overall power
-            s = np.sum(np.array(list(self.__power_coeffs.values())))
-            for pc in self.__power_coeffs.values():
-                pc /= np.sqrt(s)
-
-            # set correct Gouy phase
-            qx, qy, _ = sim.model.last_trace.get(self.p1.o, (None, None, None))
-            if qx is None or qy is None:
-                raise RuntimeError(f"unable to retrieve beam parameters of node: {self.p1.o}"
-                                   f"at laser: {self}")
-            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
-
-            for (n, m), pc in self.__power_coeffs.items():
-                phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
-                pc = z_by_ph(pc, phase - phase00)
-
+        #if sim.is_modal: self._update_tem_gouy_phases(sim)
 
     def _fill_matrix(self, sim):
         if not sim.is_audio:

@@ -382,6 +382,10 @@ class KatParser():
         for block, d in blocks.items():
             model.maxtem = parse_parameter(d["maxtem"])
 
+        # Phase command
+        for block, d in blocks.items():
+            model.phase_level = parse_parameter(d["phase"])
+
         # Input TEMs
         for block, d in blocks.items():
             for tem in d["tems"]:
@@ -407,9 +411,9 @@ class KatParser():
                 else:
                     component = model.elements[put["component"]]
                     setattr(component, put["parameter"], value)
-        
+
         analyses = []
-        
+
         # Xaxis
         for block, d in blocks.items():
             for xaxis in d["xaxis"]:
@@ -426,41 +430,41 @@ class KatParser():
                 xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
 
                 del xaxis['component']
-                
+
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                        xaxis['min'],
                                                        xaxis['max'],
                                                        xaxis['steps'],
                                                        xaxis['scale']))
-        
+
         # Yaxis
         for block, d in blocks.items():
             for yaxis in d["yaxis"]:
                 if model.yaxis is not None:
                     raise ValueError("Cannot have more than one yaxis command.")
                 model.yaxis = yaxis
-        
+
         if len(analyses) == 0:
             analyses.append(analysis.noxaxis(model))
-            
+
         return Kat(model, analyses)
-        
+
 class Kat(object):
     def __init__(self, model, analyses):
         self.__model  = model
         self.analyses = list(analyses)
-    
+
     @property
     def model(self): return self.__model
-    
+
     def run(self):
         outs = tuple((_.run() for _ in self.analyses))
-        
+
         if len(outs) > 1:
             return outs
         else:
             return outs[0]
-    
+
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
@@ -468,7 +472,7 @@ class _KatLEX(Lexer):
               "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
               "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
               "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "NOXAXIS", "POWER_DETECTOR",
+              "MODULATOR", "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
               "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
 
@@ -482,6 +486,7 @@ class _KatLEX(Lexer):
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     POWER_DETECTOR = r"pd[0-9]*"
     MAXTEM = r"maxtem"
+    PHASE = r"phase"
     NOPLOT = r"noplot"
     GAUSS = r"gauss\*?"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
@@ -617,6 +622,10 @@ class _KatLEX(Lexer):
         return t
 
     def NOXAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def PHASE(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -765,6 +774,7 @@ class _KatYACC(Parser):
                 "locks": [],
                 "puts": [],
                 "maxtem": None,
+                "phase" : 3,
                 "tems": [],
                 "masks": [],
                 "noplots": [],
@@ -1094,6 +1104,11 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["maxtem"] = p[1]
 
+    @_("PHASE NUMBER")
+    def instruction(self, p):
+        block = self.block
+        self.blocks[block]["phase"] = p[1]
+
     @_("TEM STRING NUMBER NUMBER NUMBER NUMBER")
     def instruction(self, p):
         params = ["component", "n", "m", "factor", "phase"]
@@ -1237,6 +1252,7 @@ class KatParserError(ValueError):
         "noplot":   "noplot output",
         "noxaxis":  None,
         "pd":       "pdtype detector type-name",
+        "phase":    "phase 0-7",
         "put":      "put component parameter function/set/axis",
         "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
         "qshot":    "",

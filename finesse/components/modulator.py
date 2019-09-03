@@ -162,7 +162,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
 
@@ -264,7 +264,8 @@ class Modulator(Connector, FrequencyGenerator):
         # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
 
         rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2)
-        zero_tem00_phase(Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:

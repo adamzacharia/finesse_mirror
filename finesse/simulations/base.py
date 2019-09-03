@@ -298,7 +298,7 @@ class BaseSimulation(object):
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    def set_spaces_gouy_phase(self):
+    def set_lasertem_spaces_gouy_phase(self):
         for fn in self._set_gouy_phases:
             fn(self)
 
@@ -366,13 +366,6 @@ class BaseSimulation(object):
         self._submatrices  = OrderedDict()
         self._node_info    = OrderedDict()
         self.NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
-
-        # TODO: (sjr) where should beam tracing be called? Here seems most sensible
-        #       place as _on_build methods may require use of beam params, but
-        #       need a way to pass args to beam_trace call => some beam_trace_args
-        #       field of Model perhaps
-        if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
 
         network = self.model.network
 
@@ -488,6 +481,8 @@ class BaseSimulation(object):
 
             if hasattr(el, "_set_gouy_phase"):
                 self._set_gouy_phases.append(el._set_gouy_phase)
+            if hasattr(el, "_update_tem_gouy_phases"):
+                self._set_gouy_phases.append(el._update_tem_gouy_phases)
 
             if hasattr(el, "_on_build"):
                 el._on_build(self)
@@ -524,7 +519,7 @@ class BaseSimulation(object):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             self.compute_knm()
-            self.set_spaces_gouy_phase()
+            self.set_lasertem_spaces_gouy_phase()
 
         self._frequency_map = {f.f : f for f in self.frequencies}
 
