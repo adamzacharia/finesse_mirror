@@ -14,6 +14,7 @@ m ETM 0.99 0.01 0 nETM1 nETM2
 attr ITM Rc inf
 attr ETM Rc 10
 #attr ETM xbeta 10e-6
+#attr ETM ybeta 10u
 
 maxtem 4
 

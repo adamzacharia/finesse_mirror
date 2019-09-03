@@ -3,6 +3,8 @@
 import re
 from itertools import tee
 
+import numpy as np
+
 def check_name(name):
     """Checks the validity of a component or node name.
 
@@ -50,6 +52,11 @@ def find(x, value):
         return x.index(value)
     except ValueError:
         return None
+
+def find_nearest(x, value, index=False):
+    idx = np.argmin(np.abs(x - value))
+    if index: return idx
+    return x[idx]
 
 def _collect_submodules(name=''):
     import os

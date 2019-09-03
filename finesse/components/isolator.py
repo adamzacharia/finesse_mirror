@@ -48,14 +48,15 @@ class Isolator(Connector):
     def _check_S(self, value):
         self.__suppression_factor = 10**(-float(value) / 20)
 
-
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         for freq in sim.frequencies:
-            sim[(self, 'p1.i->p2.o', freq, freq)][:] = self.__I[:]
-            np.multiply(
-                self.__suppression_factor,
-                self.__I,
-                out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
+            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                mat[:] = self.__I[:]
+            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                np.multiply(
+                    self.__suppression_factor,
+                    self.__I,
+                    out=mat[:])

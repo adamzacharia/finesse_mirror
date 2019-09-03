@@ -4,7 +4,6 @@ Simple test to see if a variable can be added and then used in another model par
 
 import finesse
 from finesse.parse import KatParser
-from finesse.utilities.xaxis import xaxis, noxaxis
 
 k = KatParser()
 

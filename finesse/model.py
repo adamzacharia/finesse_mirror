@@ -4,6 +4,7 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
+from dataclasses import dataclass
 import enum
 import numbers
 import weakref
@@ -19,10 +20,9 @@ from finesse.detectors import Detector
 from finesse.element import ModelElement, Symbol
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
-from finesse.utilities import check_name, pairwise, xaxis
+from finesse.utilities import check_name, pairwise
 from finesse.frequency import Fsig
 from finesse.enums import SpatialType
 from .simulations import KLUSimulation
@@ -31,6 +31,12 @@ from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
+
+@dataclass
+class PhaseConfig:
+    ZERO_K00: bool
+    ZERO_TEM00_GOUY: bool
+
 
 @canFreeze
 class Model(object):
@@ -106,6 +112,8 @@ class Model(object):
             self.maxtem = maxtem
         if selected_modes is not None:
             self.select_modes(selected_modes)
+
+        self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
         ## beam tracing attributes
         self._tracer = Tracer(self)
@@ -427,7 +435,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_sagittal_modes(self, maxtem=None):
         self.__maxtem = self.__select_modes_check(maxtem)
 
@@ -439,7 +446,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_even_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
 
@@ -449,7 +455,6 @@ class Model(object):
 
         self.__update_homs_map()
 
-
     def select_odd_modes(self, maxtem=None):
         self.maxtem = self.__select_modes_check(maxtem)
 
@@ -458,6 +463,35 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
 
         self.__update_homs_map()
+
+    @property
+    def phase_level(self):
+        """An integer corresponding to the phase level given
+        to the phase command of a Finesse 2 kat script.
+
+        :getter: Returns the phase level.
+        :setter: Sets the phase level - turns on/off specific flags
+                 for the scaling of coupling coefficient and Gouy phases.
+        """
+        lvl = 0
+        if self.phase_config.ZERO_K00: lvl += 1
+        if self.phase_config.ZERO_TEM00_GOUY: lvl += 2
+        return lvl
+
+    @phase_level.setter
+    def phase_level(self, value):
+        if value == 0:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 1:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 2:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = True
+        elif value == 3:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = True
 
     @property
     def Nhoms(self):
@@ -1143,25 +1177,24 @@ class Model(object):
         """
         Returns
         -------
-        tuple(list of edges, dict(weakref(element):list))
+        tuple(set of (node1-name, node2-name) edges, dict(weakref(element):list))
             Returns a list of the network edges that will be changing, further information
             on the edge can be retreived directly from the model network. Also returned is
             a dictionary of elements and which parameter is changing
         """
         from collections import defaultdict
         changing_elements = defaultdict(set)
-        changing_edges = []
+        changing_edges = set()
 
-        for _ in ifo.network.edges():
-            owner = ifo.network.edges[_]['owner']
-            if owner() not in changing_owners:
+        for _ in self.network.edges():
+            owner = self.network.edges[_]['owner']
+            if owner() not in changing_elements:
                 for p in owner().parameters:
                     if p.is_changing:
                         changing_elements[owner].add(p)
-                        changing_edges.append(_)
-                    
+                        changing_edges.add(_)
         return changing_edges, changing_elements
-    
+
     def unbuild(self):
         """
         If a model has been built then this function undoes the process so
@@ -1207,10 +1240,10 @@ class Model(object):
         ----------
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
-        
+
         carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
             The type of simulations that should be built using this model.
-        
+
         Returns
         -------
         tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
@@ -1691,18 +1724,6 @@ class Model(object):
             self._trace_changed = True
 
         return trace
-
-    def run(self, **kwargs):
-        if self.xaxis is not None:
-            LOGGER.info('Running an xaxis simulation')
-            return xaxis.xaxis(self.xaxis['parameter'],
-                               self.xaxis['min'],
-                               self.xaxis['max'],
-                               self.xaxis['steps'],
-                               mode=self.xaxis['scale'], **kwargs)
-        else:
-            LOGGER.info('Running an noxaxis simulation')
-            return xaxis.noxaxis(self, **kwargs)
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

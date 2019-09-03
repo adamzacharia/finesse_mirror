@@ -96,7 +96,7 @@ class Symbol(object):
 
     def __float__(self): return float(self.eval())
     def __complex__(self): return complex(self.eval())
-
+    
     @property
     def value(self):
         return self.eval()
@@ -293,6 +293,9 @@ class Parameter(object):
         new.__component = weakref.ref(memo[id(self.component)])
         return new
 
+    @property
+    def rebuild(self): return self.__rebuild_flag
+    
     @property
     def ref(self): return ParameterRef(self)
 

@@ -89,31 +89,20 @@ class AmplitudeDetector(Detector):
             res = complex(0)
             if self.n is None and self.m is None:
                 for i, _ in enumerate(sim.homs):
-                    #res += sim.out[sim.field(self._node, freq.index, i)]
                     res += sim.get_DC_out(self._node, freq.index, i)
 
             elif self.n is None and self.m is not None:
                 for i, (_, m) in enumerate(sim.homs):
                     if m == self.m:
-                        #res += sim.out[sim.field(self._node, freq.index, i)]
                         res += sim.get_DC_out(self._node, freq.index, i)
 
             elif self.n is not None and self.m is None:
                 for i, (n, _) in enumerate(sim.homs):
                     if n == self.n:
-                        #res += sim.out[sim.field(self._node, freq.index, i)]
                         res += sim.get_DC_out(self._node, freq.index, i)
             else:
-                #res = sim.out[
-                #    sim.field(
-                #        self._node,
-                #        freq.index,
-                #        sim.model.mode_index_map[(self.n, self.m)]
-                #    )
-                #]
                 res = sim.get_DC_out(self._node, freq.index, sim.model.mode_index_map[(self.n, self.m)])
         else:
-            #res = sim.out[sim.field(self._node, freq.index, 0)]
             res = sim.get_DC_out(self._node, freq.index, 0)
 
         if sim.is_audio and freq.audio_order < 0: res = res.conj()

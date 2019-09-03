@@ -28,31 +28,15 @@ def finesse2():
     model = pykat.finesse.kat()
     model.verbose = False
     model.parse(CODE)
-    #model.parse("""
-    ##yaxis re:im
-    ##trace 40
-    ##debug 128
-    #""")
     out = model.run()
-    #print("Finesse 2:")
-    #print(f"ad00 = {out['ad00']}")
-    #print(f"ad10 = {out['ad10']}")
     return out
 
 def finesse3():
     import finesse
-    #from finesse.utilities.xaxis import xaxis, noxaxis
-
-    #finesse.LOGGER.setLevel("INFO")
 
     ifo = finesse.parse(CODE)
-    #ifo.ITM.select_loggable_knm_matrices("K11")#, couplings=[(0,0,1,0), (1,0,0,0)])
-    #ifo.elements['s1'].select_loggable_knm_matrices([])
 
     out = ifo.run()
-    #print("Finesse 3:")
-    #print(f"ad00 = {out['ad00']}")
-    #print(f"ad10 = {out['ad10']}")
     return out
 
 outf2 = finesse2()

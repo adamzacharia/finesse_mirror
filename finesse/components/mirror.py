@@ -61,9 +61,9 @@ class MirrorKnmMatrices:
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
-@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
-@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter('R', 0.99, Rebuild.PlaneWave)
+@model_parameter('T', 0.01, Rebuild.PlaneWave)
+@model_parameter('L', 0.0, Rebuild.PlaneWave)
 @model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
 @model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
@@ -261,7 +261,7 @@ class Mirror(Surface):
         self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
 
         # set references
         self.K11 = self.knm_matrices.K11
@@ -274,7 +274,7 @@ class Mirror(Surface):
         self.K21_loss = self.knm_matrices.K21_loss
         self.K22_loss = self.knm_matrices.K22_loss
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
 
         _it = 1j*np.sqrt(values['T'])
@@ -288,15 +288,22 @@ class Mirror(Surface):
             _tuning    = np.exp(-2j*phi_scaled)
             _ctuning   = np.conj(_tuning)
 
-            np.multiply(_r * _tuning,  self.K11, out=sim[(self, 'p1.i->p1.o', freq, freq)][:])
-            np.multiply(_r * _ctuning, self.K22, out=sim[(self, 'p2.i->p2.o', freq, freq)][:])
-            np.multiply(_it,           self.K12, out=sim[(self, 'p1.i->p2.o', freq, freq)][:])
-            np.multiply(_it,           self.K21, out=sim[(self, 'p2.i->p1.o', freq, freq)][:])
-                        
-            if sim.is_audio:
-                assert(carrier is not None)
+            with sim.component_edge_fill(self, 'p1.i->p1.o', freq, freq) as mat:
+                np.multiply(_r * _tuning,  self.K11, out=mat[:])
 
-                k = 2*np.pi/sim.model.lambda0 # wavenumber
+            with sim.component_edge_fill(self, 'p2.i->p2.o', freq, freq) as mat:
+                np.multiply(_r * _ctuning, self.K22, out=mat[:])
+
+            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                np.multiply(_it, self.K12, out=mat[:])
+
+            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                np.multiply(_it, self.K21, out=mat[:])
+
+            if sim.is_audio:
+                carrier = sim.DC
+
+                k = 2*np.pi/sim.model.lambda0  # wavenumber
 
                 # -------------------------------------------------
                 # Mechanical to optical connections
@@ -310,17 +317,19 @@ class Mirror(Surface):
                 _i = carrier.field(self.p2.i, freq.audio_carrier_index, 0)
                 c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
 
-                fac = 1j * k * _r # scaling factor for longitudinal motion
+                fac = 1j * k * _r  # scaling factor for longitudinal motion
 
                 # As we've already computed the scattering matrix on
                 # reflection we should use that
-                np.dot(sim[(self, 'p1.i->p1.o', freq, freq)][:], fac * c_p1_i,
-                            out=sim[(self, 'mech.z->p1.o', None, freq)][:])
+                with sim.component_edge_fill(self, 'mech.z->p1.o', None, freq) as mat:
+                    mat_refl = sim.component_edge_get(self, 'p1.i->p1.o', freq, freq)[:]
+                    np.dot(mat_refl, fac * c_p1_i, out=mat[:])
 
                 # extra 180 phase here as we're doing the opposite
                 # modulation when looked at from the other side of the mirror
-                np.dot(sim[(self, 'p2.i->p2.o', freq, freq)][:], fac * c_p2_i,
-                            out=sim[(self, 'mech.z->p2.o', None, freq)][:])
+                with sim.component_edge_fill(self, 'mech.z->p2.o', None, freq) as mat:
+                    mat_refl = sim.component_edge_get(self, 'p2.i->p2.o', freq, freq)[:]
+                    np.dot(mat_refl, fac * c_p2_i, out=mat[:])
 
                 # -------------------------------------------------
 
@@ -392,12 +401,12 @@ class Mirror(Surface):
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
-        
+
         self._prev_bh = {}
         self._prev_bh[KnmMirrorNodeDirection.MR11] = ()
         self._prev_bh[KnmMirrorNodeDirection.MR12] = ()
         self._prev_bh[KnmMirrorNodeDirection.MR21] = ()
-        self._prev_bh[KnmMirrorNodeDirection.MR22] = () 
+        self._prev_bh[KnmMirrorNodeDirection.MR22] = ()
 
         self.knm_matrices = MirrorKnmMatrices(
             K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
@@ -413,6 +422,13 @@ class Mirror(Surface):
         nr1, nr2,
         direction, Knm
     ):
+        state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
+
+        if state == self._prev_bh[direction]:
+            return
+        else:
+            self._prev_bh[direction] = state
+
         # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
             xgamma = 2.0 * self.xbeta
@@ -480,20 +496,20 @@ class Mirror(Surface):
 
         # TODO (sjr) map coupling coefficient calculations
         # compute coupling coefficients via Bayer-Helms
-        if (qx1, qy1, qx2, qy2, nr1, nr2) != self._prev_bh[direction]:
-            self._compute_knm_matrix_bayer_helms(
-                sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
-            )
-            self._prev_bh[direction] = (qx1, qy1, qx2, qy2, nr1, nr2)
+        self._compute_knm_matrix_bayer_helms(
+            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
+        )
 
         # TODO (sjr) aperture calculations
 
         # compute combined Knm matrix
         Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
+
         # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
-        # TODO (sjr) phase command consideration
-        zero_tem00_phase(Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+
         if turn: flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all

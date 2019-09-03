@@ -162,7 +162,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
         self.K12 = self.knm_matrices.K12
         self.K21 = self.knm_matrices.K21
 
@@ -201,7 +201,7 @@ class Modulator(Connector, FrequencyGenerator):
                 cporder[freq, f2] =  order
                 cporder[f2, freq] = -order
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         from scipy.special import jn
         # TODO: Test phases
         p1p2 = "p1.i->p2.o"
@@ -222,8 +222,10 @@ class Modulator(Connector, FrequencyGenerator):
         factors = np.multiply.outer(factors, self.__I)
 
         for (f1, f2), order in cporders.items():
-            sim[(self, p1p2, f1, f2)][:] = factors[order][:]
-            sim[(self, p2p1, f1, f2)][:] = factors[order][:]
+            with sim.component_edge_fill(self, p1p2, f1, f2) as mat:
+                mat[:] = factors[order][:]
+            with sim.component_edge_fill(self, p2p1, f1, f2) as mat:
+                mat[:] = factors[order][:]
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
@@ -262,7 +264,8 @@ class Modulator(Connector, FrequencyGenerator):
         # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
 
         rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2)
-        zero_tem00_phase(Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
 
     def _compute_knm_matrices(self, sim):
         if not sim.is_modal or not self._model._trace_changed:

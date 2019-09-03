@@ -29,10 +29,12 @@ class FilterZPK(Connector):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if sim.is_audio:
             Hf = self.__I * self.eval(float(sim.model.fsig.f))
 
             for freq in sim.frequencies:
-                sim[(self, 'p1.i->p2.o', None, None)][:] = Hf
-                sim[(self, 'p2.i->p1.o', None, None)][:] = Hf
+                with sim.component_edge_fill(self, 'p1.i->p2.o', None, None) as mat:
+                    mat[:] = Hf
+                with sim.component_edge_fill(self, 'p2.i->p1.o', None, None) as mat:
+                    mat[:] = Hf

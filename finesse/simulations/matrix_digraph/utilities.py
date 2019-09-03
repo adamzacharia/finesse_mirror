@@ -3,6 +3,7 @@
 """
 from __future__ import division, print_function, unicode_literals
 from collections import defaultdict
+import warnings
 
 
 def SRE_matrix_mult(sreL, sreR):

@@ -371,7 +371,7 @@ class Beamsplitter(Surface):
         nhom = sim.nhoms
 
         self._allocate_knm_matrices(sim)
-        self._compute_knm_matrices(sim)
+        #self._compute_knm_matrices(sim)
 
         # set references
         self.K12 = self.knm_matrices.K12
@@ -392,59 +392,71 @@ class Beamsplitter(Surface):
         self.K24_loss = self.knm_matrices.K24_loss
         self.K42_loss = self.knm_matrices.K42_loss
 
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         for freq in sim.frequencies:
-            np.multiply(
-                self._r * self._tuning,
-                self.K12,
-                out=sim[(self, "p1.i->p2.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._r * self._tuning,
-                self.K21,
-                out=sim[(self, "p2.i->p1.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._r * self._ctuning,
-                self.K34,
-                out=sim[(self, "p3.i->p4.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._r * self._ctuning,
-                self.K43,
-                out=sim[(self, "p4.i->p3.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._it,
-                self.K13,
-                out=sim[(self, "p1.i->p3.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._it,
-                self.K24,
-                out=sim[(self, "p2.i->p4.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._it,
-                self.K31,
-                out=sim[(self, "p3.i->p1.o", freq, freq)][:]
-            )
-            np.multiply(
-                self._it,
-                self.K42,
-                out=sim[(self, "p4.i->p2.o", freq, freq)][:]
-            )
-
             # Need to conjugate lower sideband in audio calculations
+            do_conj = False
             if sim.is_audio and freq.order == -1:
-                sim[(self, "p1.i->p2.o", freq, freq)][:].imag *= -1
-                sim[(self, "p2.i->p1.o", freq, freq)][:].imag *= -1
-                sim[(self, "p3.i->p4.o", freq, freq)][:].imag *= -1
-                sim[(self, "p4.i->p3.o", freq, freq)][:].imag *= -1
-                sim[(self, "p1.i->p3.o", freq, freq)][:].imag *= -1
-                sim[(self, "p2.i->p4.o", freq, freq)][:].imag *= -1
-                sim[(self, "p3.i->p1.o", freq, freq)][:].imag *= -1
-                sim[(self, "p4.i->p2.o", freq, freq)][:].imag *= -1
+                do_conj = True
+
+            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._r * self._tuning,
+                    self.K12,
+                    out=mat[:],
+                )
+                if do_conj:
+                    mat[:].imag *= -1
+            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._r * self._tuning,
+                    self.K21,
+                    out=mat[:],
+                )
+                if do_conj:
+                    mat[:].imag *= -1
+            with sim.component_edge_fill(self, "p3.i->p4.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._r * self._ctuning,
+                    self.K34,
+                    out=mat[:],
+                )
+                if do_conj:
+                    mat[:].imag *= -1
+            with sim.component_edge_fill(self, "p4.i->p3.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._r * self._ctuning,
+                    self.K43,
+                    out=mat[:],
+                )
+                if do_conj:
+                    mat[:].imag *= -1
+            with sim.component_edge_fill(self, "p1.i->p3.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._it,
+                    self.K13,
+                    out=mat[:],
+                )
+                if do_conj:
+                    mat[:].imag *= -1
+            with sim.component_edge_fill(self, "p2.i->p4.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._it,
+                    self.K24,
+                    out=mat[:],
+                )
+            with sim.component_edge_fill(self, "p3.i->p1.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._it,
+                    self.K31,
+                    out=mat[:],
+                )
+            with sim.component_edge_fill(self, "p4.i->p2.o", freq, freq, conjugate = do_conj) as mat:
+                np.multiply(
+                    self._it,
+                    self.K42,
+                    out=mat[:],
+                )
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
@@ -605,8 +617,9 @@ class Beamsplitter(Surface):
 
         # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
-        # TODO (sjr) phase command consideration
-        zero_tem00_phase(Knm)
+        # zero the phase of TEM00 -> TEM00 coefficient
+        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+
         if turn: flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all

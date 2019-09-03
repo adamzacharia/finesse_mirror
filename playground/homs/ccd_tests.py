@@ -1,3 +1,4 @@
+import numpy as np
 import matplotlib.pyplot as plt
 import finesse
 
@@ -6,40 +7,27 @@ from finesse.detectors import CCD
 CODE = """
 l L0 1 0 n0
 
-s s2 0 n0 nITM1
+s s2 1 n0 nITM1
 
 m ITM 0.99 0.01 0 nITM1 nITM2
-s CAV 1 nITM2 nETM1
-m ETM 0.99 0.01 0 nETM1 nETM2
+#attr ITM xbeta 100u
 
-attr ITM Rc -10
-attr ETM Rc 10
+gauss* gL0 L0 n0 -2 3
+maxtem 2
 
-maxtem 0
-
-#gauss* gL0 L0 n0 -1 2
-cav FP ITM nITM2 ETM nETM1
+tem L0 1 0 0.8 0
+tem L0 0 0 0 0
 
 noxaxis
 """
 
 ifo = finesse.parse(CODE)
-ifo.add(CCD("ccd", ifo.n0, [-5, 5], [-5, 5], 100, f=0))
+ifo.model.add(CCD("ccd", ifo.model.ITM.p1.o, 5e-3, 5e-3, 100, f=0, scale_to_waist=False))
 
 out = ifo.run()
-#print(out["ccd"])
+out.plot("ccd")
 
 
-fig, ax = plt.subplots()
-surf = ax.imshow(
-    abs(out["ccd"]),
-    extent=[ifo.ccd.x.min(), ifo.ccd.x.max(),
-            ifo.ccd.y.min(), ifo.ccd.y.max()],
-    origin='lower',
-    #vmin=0, vmax=np.abs(Z).max()
-)
-ax.axis(aspect='image')
-ax.set_xlabel('$x$ [$w_0$]')
-ax.set_ylabel('$y$ [$w_0$]')
-ax.grid(False)
-plt.show()
+#fig = plt.figure()
+#plt.plot(ifo.model.ccd.x, ifo.model.ccd.at(y=0, magnitude=True))
+#plt.show()

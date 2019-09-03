@@ -82,6 +82,26 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError("n + m larger than maximum order for TEM.")
         self.__power_coeffs[(n, m)] = z_by_ph(complex(np.sqrt(factor), 0), np.radians(phase))
 
+    def _update_tem_gouy_phases(self, sim):
+        if not self._model._trace_changed:
+            return
+
+        qx, qy, _ = sim.model.last_trace[self.p1.o]
+
+        if sim.model.phase_config.ZERO_TEM00_GOUY:
+            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
+        else:
+            phase00 = 0.0
+
+        for (n, m), pc in self.__power_coeffs.items():
+            phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
+            pc = z_by_ph(pc, phase - phase00)
+
+        # normalise input fields to overall power
+        s = np.sqrt(np.sum(np.array(list(self.__power_coeffs.values()))))
+        for pc in self.__power_coeffs.values():
+            pc /= s
+
     def _on_unbuild(self, sim):
         if sim in self.__workspace:
             del self.__workspace[sim]
@@ -109,26 +129,9 @@ class Laser(Connector, FrequencyGenerator):
         # Didn't find a Frequency bin for this laser in carrier simulation
         if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None)
 
-        # TODO: (sjr) should these normalisations happen in _on_build?
-        if sim.is_modal:
-            # normalise input fields to overall power
-            s = np.sum(np.array(list(self.__power_coeffs.values())))
-            for pc in self.__power_coeffs.values():
-                pc /= np.sqrt(s)
+        #if sim.is_modal: self._update_tem_gouy_phases(sim)
 
-            # set correct Gouy phase
-            qx, qy, _ = sim.model.last_trace.get(self.p1.o, (None, None, None))
-            if qx is None or qy is None:
-                raise RuntimeError(f"unable to retrieve beam parameters of node: {self.p1.o}"
-                                   f"at laser: {self}")
-            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
-
-            for (n, m), pc in self.__power_coeffs.items():
-                phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
-                pc = z_by_ph(pc, phase - phase00)
-
-
-    def _fill_matrix(self, sim, carrier=None):
+    def _fill_matrix(self, sim):
         if not sim.is_audio:
             return
 
@@ -164,19 +167,22 @@ class Laser(Connector, FrequencyGenerator):
                 freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
                 freq_sig /= 4 * np.pi**2 * sim.model.fsig.f
 
-                np.multiply(car * pc * factor * amp_sig,
-                            self.__I,
-                            out=sim[(self, "amp_sig.i->p1.o", None, freq)][:])
+                with sim.component_edge_fill(self, "amp_sig.i->p1.o", None, freq) as mat:
+                    np.multiply(car * pc * factor * amp_sig,
+                                self.__I,
+                                out=mat[:])
 
-                np.multiply(car * factor * phase_sig,
-                            self.__I,
-                            out=sim[(self, "phase_sig.i->p1.o", None, freq)][:])
+                with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
+                    np.multiply(car * factor * phase_sig,
+                                self.__I,
+                                out=mat[:])
 
-                np.multiply(car * factor * freq_sig,
-                            self.__I,
-                            out=sim[(self, "freq_sig.i->p1.o", None, freq)][:])
+                with sim.component_edge_fill(self, "freq_sig.i->p1.o", None, freq) as mat:
+                    np.multiply(car * factor * freq_sig,
+                                self.__I,
+                                out=mat[:])
 
-    def _fill_rhs(self, sim, carrier=None):
+    def _fill_rhs(self, sim):
         if sim.is_audio:
             return  # no RHS signal injections heres
 

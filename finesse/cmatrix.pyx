@@ -159,10 +159,14 @@ cdef class CCSMatrix(object):
     def name(self): return self.__name
 
     def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        return SubCCSMatrixView(self, from_node, to_node, name)
+        mat = SubCCSMatrixView(self, from_node, to_node, name)
+        self.add_submatrix(from_node, to_node, name, mat, type_='m')
+        return mat
     
     def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        return SubCCSMatrixViewDiagonal(self, from_node, to_node, name)
+        mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name)
+        self.add_submatrix(from_node, to_node, name, mat, type_='d')
+        return mat
 
     def __dealloc__(self):
         if self.col_ptr: free(self.col_ptr)
@@ -170,12 +174,18 @@ cdef class CCSMatrix(object):
         if self.values:  free(self.values)
         if self.rhs:     free(self.rhs)
 
-    cpdef add_diagonal_elements(self, SuiteSparse_long Neqs, SuiteSparse_long index, unicode name):
+    cpdef add_diagonal_elements(
+        self,
+        SuiteSparse_long Neqs,
+        SuiteSparse_long index,
+        unicode name,
+        is_diagonal = True
+    ):
         """
         Adds a submatrix to the matrix along its diagonal. This defines what equations exist
-        in the matrix, the submatrix values cannot be changed after this, they are always `1`
-        Before other submatrices can be added to the matrix the diagonal must be specfied and
-        how many equations it represents.
+        in the matrix, the submatrix values default to `1`, but a diagonal view is returned that
+        allows them to be modified. Before other submatrices can be added to the matrix the
+        diagonal must be specfied and how many equations it represents.
 
         Parameters
         ----------
@@ -190,10 +200,18 @@ cdef class CCSMatrix(object):
             raise Exception("Diagonal elements already specified at index {}".format(index))
 
         self.sub_columns[index] = _Column(Neqs, index, name)
-        self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+        if is_diagonal:
+            self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+            mat = SubCCSMatrixViewDiagonal(self, index, index, name)
+        else:
+            self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
+            mat = SubCCSMatrixView(self, index, index, name)
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
+
+        self.__callbacks.append(mat)
+        return mat
 
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=None, type_='m'):
@@ -235,7 +253,7 @@ cdef class CCSMatrix(object):
         """
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
-        CCS matrix structures. After this the matrix can be populated and sovled.
+        CCS matrix structures. After this the matrix can be populated and solved.
 
         Notes
         -----
@@ -431,19 +449,27 @@ cdef class SubCCSMatrixView:
     """
     cdef object M
     cdef Py_ssize_t _from, _to
-    cdef np.ndarray A
+    cpdef np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
         self.M      = weakref.ref(Matrix)
         self._from  = _from
         self._to    = _to
 
-        Matrix.add_submatrix(_from, _to, name, self, type_='m')
+        #Matrix.add_submatrix(_from, _to, name, self, type_='m')
 
     @property
     def from_idx(self): return self._from
     @property
     def to_idx(self): return self._to
+
+    @property
+    def shape(self):
+        return self.M().get_matrix(self._from, self._to).shape
+
+    @property
+    def view(self):
+        return self.A
 
     cpdef _updateview_(self):
         self.A = self.M().get_matrix(self._from, self._to)
@@ -472,19 +498,27 @@ cdef class SubCCSMatrixViewDiagonal:
     """
     cdef object M
     cdef Py_ssize_t _from, _to
-    cdef np.ndarray A
+    cpdef np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
         self.M      = weakref.ref(Matrix)
         self._from  = _from
         self._to    = _to
 
-        Matrix.add_submatrix(_from, _to, name, self, type_='d')
+        #Matrix.add_submatrix(_from, _to, name, self, type_='d')
 
     @property
     def from_idx(self): return self._from
     @property
     def to_idx(self): return self._to
+
+    @property
+    def shape(self):
+        return self.M().get_matrix(self._from, self._to).shape
+
+    @property
+    def view(self):
+        return self.A
 
     cpdef _updateview_(self):
         self.A = self.M().get_matrix(self._from, self._to)

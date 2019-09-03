@@ -8,7 +8,7 @@ import numpy as np
 import collections
 import scipy.sparse as scisparse
 
-from finesse.matrix.utilities import (
+from finesse.simulations.matrix_digraph.utilities import (
     SRE_copy,
 )
 

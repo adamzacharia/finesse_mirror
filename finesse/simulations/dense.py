@@ -25,7 +25,7 @@ from finesse.utilities import check_name
 from finesse.element import Symbol
 from copy import deepcopy
 
-from .base import BaseSimulation
+from .base import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -74,6 +74,10 @@ class DenseMatrix(object):
         def from_idx(self): return self._from
         @property
         def to_idx(self): return self._to
+
+        @property
+        def view(self):
+            return self.A
 
         def _updateview_(self):
             # This object represents a view of a matrix, this actually gets the
@@ -251,7 +255,7 @@ class DenseMatrix(object):
         return inv @ self.rhs
 
 
-class DenseSimulation(BaseSimulation):
+class DenseSimulation(BaseMatrixSimulation):
     def solve(self):
         if not self.model.is_built:
             raise Exception("Model has not been built")
@@ -285,3 +289,11 @@ class DenseSimulation(BaseSimulation):
         global M
         M = self._M.M
         return self
+
+    def __exit__(self, type_, value, traceback):
+        self._unbuild()
+
+        self._M           = None
+        self._Mq          = None
+        self._submatrices = None
+
