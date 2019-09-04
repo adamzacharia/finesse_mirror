@@ -17,30 +17,35 @@ LOGGER = logging.getLogger(__name__)
 class KatParser:
     """Kat file lexer, parser and builder."""
 
-    component_constructors = {
-        "laser": components.Laser,
-        "l": components.Laser,
-        "mirror": components.Mirror,
-        "m": components.Mirror,
-        "beam_splitter": components.Beamsplitter,
-        "bs": components.Beamsplitter,
-        "isolator": components.Isolator,
-        "isol": components.Isolator,
-        "modulator": components.Modulator,
-        "mod": components.Modulator,
-        "lens": components.Lens,
-    }
-
-    detector_constructors = {
-        "amplitude_detector": detectors.AmplitudeDetector,
-        "ad": detectors.AmplitudeDetector,
-        "power_detector": detectors.PowerDetector,
-        "pd": detectors.PowerDetector,
-        "quantum_noise_detector": detectors.QuantumNoiseDetector,
-        "qd": detectors.QuantumNoiseDetector,
-        "quantum_shot_noise_detector": None,
-        "qshot": None,
-    }
+    component_constructors = [
+        {
+            "laser": components.Laser,
+            "l": components.Laser,
+            "mirror": components.Mirror,
+            "m": components.Mirror,
+            "beam_splitter": components.Beamsplitter,
+            "bs": components.Beamsplitter,
+            "isolator": components.Isolator,
+            "isol": components.Isolator,
+            "modulator": components.Modulator,
+            "mod": components.Modulator,
+            "lens": components.Lens,
+        },
+        {
+            "space": components.Space,
+            "s": components.Space,
+            "cavity": components.Cavity,
+            "cav": components.Cavity,
+            "amplitude_detector": detectors.AmplitudeDetector,
+            "ad": detectors.AmplitudeDetector,
+            "power_detector": detectors.PowerDetector,
+            "pd": detectors.PowerDetector,
+            "quantum_noise_detector": detectors.QuantumNoiseDetector,
+            "qd": detectors.QuantumNoiseDetector,
+            "quantum_shot_noise_detector": None,
+            "qshot": None,
+        },
+    ]
 
     analysis_constructors = {
         "xaxis": analysis.xaxis,
@@ -149,31 +154,17 @@ class KatParser:
                         pass
 
         model = Model()
-        for component in self.parser.components:
-            constructor = self.component_constructors[component[0]]
-            name = component[1]
-            args = component[2][0] or []
-            kwargs = component[2][1] or {}
+        for constructor_pass in self.component_constructors:
+            for component in self.parser.components:
+                if component[0] not in constructor_pass:
+                    continue
+                constructor = constructor_pass[component[0]]
+                name = component[1]
+                args = component[2][0] or []
+                kwargs = component[2][1] or {}
 
-            try:
+                resolve_ports(model, args, kwargs)
                 model.add(constructor(name, *args, **kwargs))
-            except TypeError as e:
-                print(e)
-
-        for space in self.parser.spaces:
-            name = space[1]
-            args = space[2][0] or []
-            kwargs = space[2][1] or {}
-            resolve_ports(model, args, kwargs)
-            model.add(components.Space(name, *args, **kwargs))
-
-        for detector in self.parser.detectors:
-            constructor = self.detector_constructors[detector[0]]
-            name = detector[1]
-            args = detector[2][0] or []
-            kwargs = detector[2][1] or {}
-            resolve_ports(model, args, kwargs)
-            model.add(constructor(name, *args, **kwargs))
 
         analyses = []
 
@@ -197,7 +188,7 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMPONENT", "DETECTOR", "SPACE", "END"}
+    tokens = {"ANALYSIS", "COMPONENT", "END"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -220,24 +211,14 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("attribute", "beam_splitter", "cavity",
-       "constant", "directional_beam_splitter", "fsig", "function", "gauss",
-       "isolator", "laser", "lens", "lock", "mask", "maxtem", "mirror",
-       "modulator", "put", "signal_generator", "tem",
-       "variable", "xaxis", "bs", "cav", "const", "dbs", "func",
-       "isol", "l", "mod", "m", "sg", "var")
+    @_("quantum_shot_noise_detector", "directional_beam_splitter",
+       "quantum_noise_detector", "amplitude_detector", "signal_generator",
+       "power_detector", "beam_splitter", "attribute", "modulator", "constant",
+       "function", "isolator", "variable", "cavity", "maxtem", "mirror",
+       "const", "gauss", "laser", "qshot", "space", "xaxis", "fsig", "func",
+       "isol", "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem",
+       "var", "ad", "bs", "pd", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
-        self.push_state(_KatComponentLEX)
-        return t
-
-    @_("amplitude_detector", "power_detector", "quantum_noise_detector",
-       "quantum_shot_noise_detector", "ad", "pd", "qd", "qshot")
-    def DETECTOR(self, t):
-        self.push_state(_KatComponentLEX)
-        return t
-
-    @_("space", "s")
-    def SPACE(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -367,8 +348,6 @@ class _KatYACC(Parser):
 
     def reset(self):
         self.components = []
-        self.spaces = []
-        self.detectors = []
         self.analyses = []
         self.errors = []
 
@@ -483,16 +462,6 @@ class _KatYACC(Parser):
        "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
         self.components.append((p.COMPONENT, p.STRING, p.params))
-
-    @_("SPACE STRING params",
-       "SPACE STRING LPAREN params RPAREN")
-    def instruction(self, p):
-        self.spaces.append((p.SPACE, p.STRING, p.params))
-
-    @_("DETECTOR STRING params",
-       "DETECTOR STRING LPAREN params RPAREN")
-    def instruction(self, p):
-        self.detectors.append((p.DETECTOR, p.STRING, p.params))
 
     @_("ANALYSIS params",
        "ANALYSIS LPAREN params RPAREN")
