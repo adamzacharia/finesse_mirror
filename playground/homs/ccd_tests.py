@@ -21,7 +21,7 @@ tem L0 0 0 0 0
 noxaxis
 """
 
-ifo = finesse.parse(CODE)
+ifo = finesse.parse(CODE, True)
 ifo.model.add(CCD("ccd", ifo.model.ITM.p1.o, 5e-3, 5e-3, 100, f=0, scale_to_waist=False))
 
 out = ifo.run()

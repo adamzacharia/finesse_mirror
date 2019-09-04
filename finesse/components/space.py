@@ -223,8 +223,20 @@ class Space(Connector):
     def _set_gouy_phase(self, sim):
         # get beam parameters
         node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
+        qx_p1o, qy_p1o, _ = node_q_map[self.p1.i]
+        qx_p2i, qy_p2i, _ = node_q_map[self.p2.o]
+
+        # make sure there are no mismatches across the space
+        nr = self.nr.eval()
+        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr, make_bp=True)
+        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr, make_bp=True)
+
+        if (qx_p2i != qx_p1o_propagated):
+            raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
+                               f"qx_p2.i = {qx_p2i}, qx_p1.o propagated = {qx_p1o_propagated}")
+        if (qy_p2i != qy_p1o_propagated):
+            raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
+                               f"qy_p2.i = {qy_p2i}, qy_p1.o propagated = {qy_p1o_propagated}")
 
         self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())

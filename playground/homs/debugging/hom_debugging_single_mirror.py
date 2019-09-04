@@ -34,7 +34,7 @@ def finesse2():
 def finesse3():
     import finesse
 
-    ifo = finesse.parse(CODE)
+    ifo = finesse.parse(CODE, True)
 
     out = ifo.run()
     return out

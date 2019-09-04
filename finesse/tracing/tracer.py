@@ -298,32 +298,40 @@ class Tracer(object):
             (self.__model.network.node[n]["weakref"](), False)
             for n in opt_network.successors(current.full_name)
         ]
+
         for node in successors:
             if node[0] in traced: # stop repetitions
                 successors.remove(node)
+
         if not successors:
             traced.add(current)
             return
         successors.reverse() # want to do transmissions first
 
-        # TODO (sjr) add more logging info to tracing
-        LOGGER.info(f"\tPropagating trace from {current.full_name} with successors: "
-                    f"{[succ[0].full_name for succ in successors]}")
+        if self.__model.beam_trace_logging.trace_info:
+            LOGGER.info(f"\tPropagating trace from {current.full_name} with successors: "
+                        f"{[succ[0].full_name for succ in successors]}")
 
         # if current node is at a beam splitter then the beam needs to be propagated
         # along all branches - grab the branch that the beam cannot physically reach
         # from the current node and add it to successors for future tracing
         if (isinstance(current.component, Beamsplitter) and current.is_input
                 and current.component not in branched_beamsplitters):
-            LOGGER.info(f"\t\tBranching trace at beam splitter: {current.component.name}")
+            if self.__model.beam_trace_logging.trace_info:
+                LOGGER.info(f"\t\tBranching trace at beam splitter: {current.component.name}")
+
             output_nodes = [n for n in current.component.optical_nodes
                             if not n.is_input and n != current.opposite]
             branch_nodes = list(set(output_nodes).difference([s[0] for s in successors]))
+
             for node in branch_nodes: # erase already traced nodes from branch_nodes
                 if node in traced:
                     branch_nodes.remove(node)
+
             if branch_nodes:
-                LOGGER.info(f"\t\tFound branch node: {branch_nodes[0].full_name}")
+                if self.__model.beam_trace_logging.trace_info:
+                    LOGGER.info(f"\t\tFound branch node: {branch_nodes[0].full_name}")
+
                 successors.append((branch_nodes[0], True))
                 branched_beamsplitters.add(current.component)
 
@@ -335,10 +343,13 @@ class Tracer(object):
                 n = self.__model.network.node[n_name]["weakref"]()
                 if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
                         and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
-                    LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt[0].full_name} has a user-set beam parameter, "
-                                 "stopping this trace branch.")
+                    if self.__model.beam_trace_logging.trace_info:
+                        LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt[0].full_name} has a user-set beam parameter, "
+                                     "stopping this trace branch.")
+
                     successors.clear()
-                    LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
+                    if self.__model.beam_trace_logging.trace_info:
+                        LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
                     self.__run_simtrace(
                         n.opposite,
                         trace_results,
@@ -355,8 +366,9 @@ class Tracer(object):
             if from_user:
                 for cav in self.__model.cavities:
                     if any(nxt[0] == n for n in cav.path.nodes_only):
-                        LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
-                                     "to let this cavity trace its own nodes.")
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
+                                         "to let this cavity trace its own nodes.")
                         return
 
             # doing a trace from a cavity and a different cavity has been encountered
@@ -365,8 +377,9 @@ class Tracer(object):
                 for cav in self.__model.cavities:
                     if (cav != from_cav and cav not in traced_cavs
                             and any(nxt[0] == n for n in cav.path.nodes_only)):
-                        LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
-                                     "to let this cavity trace its own nodes.")
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
+                                         "to let this cavity trace its own nodes.")
                         traced_cavs.add(cav)
                         return
 
@@ -424,7 +437,8 @@ class Tracer(object):
 
             if (next_node in data and
                 data[next_node].qx is not None and data[next_node].qy is not None):
-                LOGGER.info(f"\t\tBeam parameter at node: {next_node} already set, skipping.")
+                if self.__model.beam_trace_logging.trace_info:
+                    LOGGER.info(f"\t\tBeam parameter at node: {next_node} already set, skipping.")
                 continue
 
             # get the refractive indices of the spaces attached
@@ -446,25 +460,29 @@ class Tracer(object):
                 qy = BeamParam(
                     q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
                 )
-                LOGGER.info(f"\t\tSetting tangential beam parameter of {next_node.full_name} ...")
-                LOGGER.info(f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}")
-                LOGGER.info(f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
-                            f"-> {next_node.full_name} = {Mabcd_x.tolist()}")
-                LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
 
-                LOGGER.info(f"\t\tSetting sagittal beam parameter of {next_node.full_name} ...")
-                LOGGER.info(f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}")
-                LOGGER.info(f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
-                            f"-> {next_node.full_name} = {Mabcd_y.tolist()}")
-                LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
+                if self.__model.beam_trace_logging.ABCDs:
+                    LOGGER.info(f"\t\tSetting tangential beam parameter of {next_node.full_name} ...")
+                    LOGGER.info(f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}")
+                    LOGGER.info(f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
+                                f"-> {next_node.full_name} = {Mabcd_x.tolist()}")
+                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
+                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
+
+                    LOGGER.info(f"\t\tSetting sagittal beam parameter of {next_node.full_name} ...")
+                    LOGGER.info(f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}")
+                    LOGGER.info(f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
+                                f"-> {next_node.full_name} = {Mabcd_y.tolist()}")
+                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
+                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
 
             q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
             data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
             if set_symmetric:
-                LOGGER.info(f"\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
+                if self.__model.beam_trace_logging.trace_info:
+                    LOGGER.info(f"\t\tSetting {next_node.opposite.full_name} beam parameters with -q*.")
+
                 data[next_node.opposite] = TraceDataEntry(
                     -qx.conjugate(),
                     -qy.conjugate(),

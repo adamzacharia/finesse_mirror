@@ -4,18 +4,24 @@ import pstats
 import finesse
 
 model = finesse.parse("""
-l L0 1 0 n0
+l L0 P=1 f=0
 
-s s0 0 n0 nITM1
+s s0 L=0 portA=L0.p1 portB=ITM.p1
 
-m ITM 0.99 0.01 0 nITM1 nITM2
-s CAV 1 nITM2 nETM1
-m ETM 0.99 0.01 0 nETM1 nETM2
+m ITM (
+    R=0.99
+    T=0.01
+)
+s CAV ITM.p2 ETM.p1 L=1
+m ETM (
+    0.99
+    0.01
+)
 
-xaxis L0 f lin -100M 100M 2000
+xaxis &L0.f (-100M) 100M 2000 lin
 
-pd C nETM1
-""", True)
+pd C ETM.p1.i
+""")
 
 cProfile.run("model.run()", "cav_scan_planar.prof")
 p = pstats.Stats("cav_scan_planar.prof")

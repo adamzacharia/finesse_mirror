@@ -23,7 +23,7 @@ from finesse.cmath.cmath cimport ComplexMath
 cdef complex_t apply_ABCD_c(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     return nr2 * (Mabcd[0][0] * q1 / nr1 + Mabcd[0][1]) / (Mabcd[1][0] * q1 / nr1 + Mabcd[1][1])
 
-def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
+def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2, bint make_bp=False):
     r"""
     apply_ABCD(Mabcd, q1, nr1, nr2)
 
@@ -62,6 +62,11 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
         of `q1` with `Mabcd`.
     """
     cdef complex_t q2 = apply_ABCD_c(Mabcd, q1, nr1, nr2)
+
+    if make_bp:
+        from finesse.gaussian import BeamParam
+        return BeamParam(q=q2)
+
     return q2
 
 def z_by_ph(complex_t z, double ph):

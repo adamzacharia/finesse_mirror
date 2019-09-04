@@ -44,11 +44,10 @@ def finesse2():
 
 def finesse3():
     import finesse
-    from finesse.utilities.xaxis import xaxis, noxaxis
 
-    ifo = finesse.parse(CODE)
-
-    out = ifo.run()
+    model = finesse.parse(CODE, True)
+    ifo = model.model
+    out = model.run()
 
     fig = plt.figure()
     for det in ifo.detectors:

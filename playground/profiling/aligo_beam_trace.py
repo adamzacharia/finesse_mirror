@@ -1,7 +1,7 @@
 import cProfile
 import pstats
 
-from finesse.parse import KatParser
+from finesse.parse.legacy import KatParser
 
 k = KatParser()
 with open("../aligo/design.kat", "r") as file:

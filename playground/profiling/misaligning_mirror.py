@@ -6,7 +6,7 @@ import finesse
 model = finesse.parse("""
 l L0 1 0 n0
 
-s s0 0 n0 nITM1
+s s0 1 n0 nITM1
 
 m ITM 0.99 0.01 0 nITM1 nITM2
 

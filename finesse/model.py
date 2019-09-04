@@ -37,6 +37,11 @@ class PhaseConfig:
     ZERO_K00: bool
     ZERO_TEM00_GOUY: bool
 
+@dataclass
+class BeamTraceLogging:
+    ABCDs: bool
+    results: bool
+    trace_info: bool
 
 @canFreeze
 class Model(object):
@@ -127,6 +132,9 @@ class Model(object):
             "set_symmetric" : True,
             "symbolic" : False
         }
+        self.beam_trace_logging = BeamTraceLogging(
+            ABCDs=False, results=False, trace_info=False
+        )
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -425,6 +433,20 @@ class Model(object):
         return maxtem
 
     def select_tangential_modes(self, maxtem=None):
+        r"""Select only tangential modes up to a given maximum order.
+
+        The following modes will be selected up to :math:`N=\mathrf{maxtem}`::
+
+            [(0, 0), (1, 0), (2, 0), ..., (N, 0)]
+
+        If `maxtem` is specified then this will be used as the maximum order,
+        otherwise the current `maxtem` value held by the model will be used.
+
+        Parameters
+        ----------
+        maxtem : int
+            Optional maximum mode order.
+        """
         self.__maxtem = self.__select_modes_check(maxtem)
 
         N = 1 + self.maxtem
@@ -436,6 +458,20 @@ class Model(object):
         self.__update_homs_map()
 
     def select_sagittal_modes(self, maxtem=None):
+        r"""Select only sagittal modes up to a given maximum order.
+
+        The following modes will be selected up to :math:`N=\mathrf{maxtem}`::
+
+            [(0, 1), (0, 1), (0, 2), ..., (0, N)]
+
+        If `maxtem` is specified then this will be used as the maximum order,
+        otherwise the current `maxtem` value held by the model will be used.
+
+        Parameters
+        ----------
+        maxtem : int
+            Optional maximum mode order.
+        """
         self.__maxtem = self.__select_modes_check(maxtem)
 
         N = 1 + self.maxtem
@@ -447,6 +483,20 @@ class Model(object):
         self.__update_homs_map()
 
     def select_even_modes(self, maxtem=None):
+        r"""Select only even modes up to a given maximum order.
+
+        The following modes will be selected up to :math:`N=\text{even}(\mathrf{maxtem})`::
+
+            [(0, 0), (0, 2), (0, 4), ..., (2, 0), (2, 2), (2, 4), ...]
+
+        If `maxtem` is specified then this will be used as the maximum order,
+        otherwise the current `maxtem` value held by the model will be used.
+
+        Parameters
+        ----------
+        maxtem : int
+            Optional maximum mode order.
+        """
         self.maxtem = self.__select_modes_check(maxtem)
 
         self.__homs = np.array([(n, m) for n, m in self.__homs
@@ -456,6 +506,20 @@ class Model(object):
         self.__update_homs_map()
 
     def select_odd_modes(self, maxtem=None):
+        r"""Select only odd modes up to a given maximum order.
+
+        The following modes will be selected up to :math:`N=\text{odd}(\mathrf{maxtem})`::
+
+            [(0, 0), (0, 1), (0, 3), ..., (1, 0), (1, 1), (1, 3), ...]
+
+        If `maxtem` is specified then this will be used as the maximum order,
+        otherwise the current `maxtem` value held by the model will be used.
+
+        Parameters
+        ----------
+        maxtem : int
+            Optional maximum mode order.
+        """
         self.maxtem = self.__select_modes_check(maxtem)
 
         self.__homs = np.array([(n, m) for n, m in self.__homs
@@ -1631,7 +1695,9 @@ class Model(object):
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
-            LOGGER.info(f"Starting beam trace from user-defined node: {startnode}")
+            if self.beam_trace_logging.trace_info:
+                LOGGER.info(f"Starting beam trace from user-defined node: {startnode}")
+
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=startnode,
@@ -1653,7 +1719,9 @@ class Model(object):
                 if not isinstance(cav, Cavity):
                     cav = getattr(self, cav)
 
-                LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+                if self.beam_trace_logging.trace_info:
+                    LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+
                 self._tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
@@ -1666,7 +1734,9 @@ class Model(object):
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
-            LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+            if self.beam_trace_logging.trace_info:
+                LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
@@ -1678,7 +1748,9 @@ class Model(object):
 
         # ... finally trace from user defined node q values
         for node in self.__gauss_commands.keys():
-            LOGGER.info(f"Tracing the beam from user-set beam parameter node: {node}")
+            if self.beam_trace_logging.trace_info:
+                LOGGER.info(f"Tracing the beam from user-set beam parameter node: {node}")
+
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=node,
@@ -1709,9 +1781,11 @@ class Model(object):
                                     "node q values have been set! The following "
                                     "nodes have not been set: {}".format(diff))
 
-        LOGGER.info("Storing beam trace results.")
         trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
-        LOGGER.info(f"\n{trace}")
+
+        if self.beam_trace_logging.results:
+            LOGGER.info(f"\n{trace}")
+
         self._tracer.symbolic = False
         if symbolic:
             # all cavities will have symbolic properties at this point if symbolic is True
