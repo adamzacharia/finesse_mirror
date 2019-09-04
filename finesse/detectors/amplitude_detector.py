@@ -3,15 +3,16 @@ Single-frequency amplitude and phase detector.
 """
 
 import logging
-import numbers
 
 import numpy as np
 
 from finesse.detectors.general import Detector
-from finesse.element import Symbol
+from finesse.element import model_parameter, Rebuild
 
 LOGGER = logging.getLogger(__name__)
 
+
+@model_parameter("f", None, Rebuild.Frequencies)
 class AmplitudeDetector(Detector):
     """
     A class representing an amplitude detector which calculates the amplitude
@@ -44,21 +45,6 @@ class AmplitudeDetector(Detector):
         self.f = f
         self.n = n
         self.m = m
-
-    @property
-    def f(self):
-        """Returns the detectable frequency of the amplitude detector.
-
-        Returns
-        -------
-        float
-            The detecting frequency.
-        """
-        return self.__f
-
-    @f.setter
-    def f(self, value):
-        self.__f = value
 
     def get_output(self, DC, AC):
         """Computes the output of the amplitude detector.

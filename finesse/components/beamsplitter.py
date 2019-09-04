@@ -8,6 +8,7 @@ import logging
 
 import numpy as np
 
+from finesse import constants
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
 from finesse.knm import run_bayer_helms, zero_tem00_phase, rev_all_gouy, flip_odd_horizontal, knm_loss
@@ -393,67 +394,78 @@ class Beamsplitter(Surface):
         self.K42_loss = self.knm_matrices.K42_loss
 
     def _fill_matrix(self, sim):
+        values, is_changing = self._eval_parameters()
+
+        _it = 1j*np.sqrt(values['T'])
+        _r  = np.sqrt(values['R'])
+        f0 = constants.C_LIGHT / self._model.lambda0
+        phi = np.deg2rad(values['phi'])
+
         for freq in sim.frequencies:
+            phi_scaled = phi*(1 + freq.f / f0)
+
+            _tuning = np.exp(-2j*phi_scaled)
+            _ctuning = np.conj(_tuning)
             # Need to conjugate lower sideband in audio calculations
             do_conj = False
             if sim.is_audio and freq.order == -1:
                 do_conj = True
 
-            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._r * self._tuning,
+                    _r * _tuning,
                     self.K12,
                     out=mat[:],
                 )
                 if do_conj:
                     mat[:].imag *= -1
-            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._r * self._tuning,
+                    _r * _tuning,
                     self.K21,
                     out=mat[:],
                 )
                 if do_conj:
                     mat[:].imag *= -1
-            with sim.component_edge_fill(self, "p3.i->p4.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p3.i->p4.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._r * self._ctuning,
+                    _r * _ctuning,
                     self.K34,
                     out=mat[:],
                 )
                 if do_conj:
                     mat[:].imag *= -1
-            with sim.component_edge_fill(self, "p4.i->p3.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p4.i->p3.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._r * self._ctuning,
+                    _r * _ctuning,
                     self.K43,
                     out=mat[:],
                 )
                 if do_conj:
                     mat[:].imag *= -1
-            with sim.component_edge_fill(self, "p1.i->p3.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p1.i->p3.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._it,
+                    _it,
                     self.K13,
                     out=mat[:],
                 )
                 if do_conj:
                     mat[:].imag *= -1
-            with sim.component_edge_fill(self, "p2.i->p4.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p2.i->p4.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._it,
+                    _it,
                     self.K24,
                     out=mat[:],
                 )
-            with sim.component_edge_fill(self, "p3.i->p1.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p3.i->p1.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._it,
+                    _it,
                     self.K31,
                     out=mat[:],
                 )
-            with sim.component_edge_fill(self, "p4.i->p2.o", freq, freq, conjugate = do_conj) as mat:
+            with sim.component_edge_fill(self, "p4.i->p2.o", freq, freq, conjugate=do_conj) as mat:
                 np.multiply(
-                    self._it,
+                    _it,
                     self.K42,
                     out=mat[:],
                 )
