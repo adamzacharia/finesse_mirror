@@ -1,5 +1,6 @@
 import finesse
-from finesse.components import Cavity
+
+finesse.plotting.use("default")
 
 model = finesse.parse("""
 l L0 P=1
@@ -25,4 +26,3 @@ ifo.maxtem = 2
 ifo.L0.p1.o.q = -0.4 + 2j
 
 model.run().plot(logy=True)
-

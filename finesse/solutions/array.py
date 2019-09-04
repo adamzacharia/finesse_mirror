@@ -149,7 +149,7 @@ class ArraySolution(BaseSolution):
             else:
                 detector_type_map[type(detector)] = [detector]
 
-        figures = []
+        figures = {}
 
         # TODO (sjr) do something different if we have a multi-dimensional parameter scan
         for det_type, det_list in detector_type_map.items():
@@ -161,6 +161,8 @@ class ArraySolution(BaseSolution):
 
                     if index is None: data = self[det]
                     else: data = self[det][index]
+
+                    # TODO (sjr) pass normalisation argument depending upon logx, logy flags
                     plot_fn(
                         np.abs(data),
                         extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
@@ -170,7 +172,8 @@ class ArraySolution(BaseSolution):
                     plt.axis(aspect="image")
                     plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
                     plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-                    figures.append(fig)
+                    # TODO (sjr) colour-bar
+                    figures[det_type] = fig
             else:
                 fig = plt.figure()
 
@@ -205,7 +208,7 @@ class ArraySolution(BaseSolution):
 
                 # TODO (sjr) labels, units -- need to find where to grab x1 info from
 
-                figures.append(fig)
+                figures[det_type] = fig
 
         if show:
             plt.show()
