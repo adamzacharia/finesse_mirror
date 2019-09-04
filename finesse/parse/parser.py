@@ -8,10 +8,43 @@ from sly import Lexer, Parser
 import finesse.analysis as analysis
 import finesse.components as components
 import finesse.detectors as detectors
+import finesse.gaussian as gaussian
 from finesse.model import Model
 from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
+
+
+def maxtem(model, value):
+    model.maxtem = value
+
+
+def gauss(model, node, **kwargs):
+    if "q" in kwargs:
+        if len(kwargs) > 1:
+            raise ValueError("Cannot specify both q and another parameter")
+        node.q = kwargs["q"]
+    elif len({"qx", "qy"} & kwargs.keys()) > 0:
+        if len({"qx", "qy"} & kwargs.keys()) != 2:
+            raise ValueError("Must specify both qx and qy, or just q")
+        elif len(kwargs != 2):
+            raise ValueError("Cannot specify qx, qy and another parameter")
+        node.q = (kwargs["qx"], kwargs["qy"])
+    elif len({"w0", "z"} & kwargs.keys()) > 0:
+        if len({"w0", "z"} & kwargs.keys()) != 2:
+            raise ValueError("Must specify both w0 and z")
+        elif len(kwargs != 2):
+            raise ValueError("Cannot specify w0, z and another parameter")
+        node.q = gaussian.BeamParam(**kwargs)
+    elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
+        if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
+            raise ValueError("Must specify all of w0[xy] and z[xy]")
+        elif len(kwargs != 4):
+            raise ValueError("Cannot specify w0[xy], z[xy] and another parameter")
+        node.q = (gaussian.BeamParam(w0=kwargs["w0x"], z=kwargs["zx"]),
+                  gaussian.BeamParam(w0=kwargs["w0y"], z=kwargs["zy"]),)
+    else:
+        raise ValueError("Invalid arguments to gauss")
 
 
 class KatParser:
@@ -46,6 +79,11 @@ class KatParser:
             "qshot": None,
         },
     ]
+
+    commands = {
+        "maxtem": maxtem,
+        "gauss": gauss
+    }
 
     analysis_constructors = {
         "xaxis": analysis.xaxis,
@@ -166,6 +204,14 @@ class KatParser:
                 resolve_ports(model, args, kwargs)
                 model.add(constructor(name, *args, **kwargs))
 
+        for command in self.parser.commands:
+            fn = self.commands[command[0]]
+            args = command[1][0] or []
+            kwargs = command[1][1] or {}
+
+            resolve_ports(model, args, kwargs)
+            fn(model, *args, **kwargs)
+
         analyses = []
 
         for _analysis in self.parser.analyses:
@@ -188,7 +234,7 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMPONENT", "END"}
+    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "END"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -211,13 +257,18 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    @_("maxtem", "gauss")
+    def COMMAND(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     @_("quantum_shot_noise_detector", "directional_beam_splitter",
        "quantum_noise_detector", "amplitude_detector", "signal_generator",
        "power_detector", "beam_splitter", "attribute", "modulator", "constant",
        "function", "isolator", "variable", "cavity", "maxtem", "mirror",
-       "const", "gauss", "laser", "qshot", "space", "xaxis", "fsig", "func",
-       "isol", "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem",
-       "var", "ad", "bs", "pd", "qd", "sg", "l", "m", "s")
+       "const", "laser", "qshot", "space", "xaxis", "fsig", "func", "isol",
+       "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem", "var", "ad",
+       "bs", "pd", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -253,7 +304,7 @@ class _KatComponentLEX(Lexer):
     # Number token including scientific notation, float,
     # or +/- inf (all states).
     @_(r"[+-]?inf",
-       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?([pnumkMGT])?")
+       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
     def NUMBER(self, t):
         if t.value.startswith("$"):
             return t
@@ -348,6 +399,7 @@ class _KatYACC(Parser):
 
     def reset(self):
         self.components = []
+        self.commands = []
         self.analyses = []
         self.errors = []
 
@@ -369,6 +421,8 @@ class _KatYACC(Parser):
         operation = self._operators[p[1]]
         lhs = p[0]
         rhs = p[2]
+        if not callable(lhs) and not callable(rhs):
+            return operation(lhs, rhs)
         if not callable(lhs):
             lhs_fn = lambda _: lhs
         else:
@@ -383,10 +437,8 @@ class _KatYACC(Parser):
     def expr(self, p):
         rhs = p[1]
         if not callable(rhs):
-            rhs_fn = lambda _: rhs
-        else:
-            rhs_fn = rhs
-        return lambda model: -rhs_fn(model)
+            return -rhs
+        return lambda model: -rhs(model)
 
     @_("LPAREN expr RPAREN")
     def expr(self, p):
@@ -413,6 +465,8 @@ class _KatYACC(Parser):
     def function(self, p):
         expr = p.expr
         fn = self._functions[p[0]]
+        if not callable(expr):
+            return fn(expr)
         return lambda model: fn(expr(model))
 
     @_("value", "value_list value")
@@ -462,6 +516,11 @@ class _KatYACC(Parser):
        "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
         self.components.append((p.COMPONENT, p.STRING, p.params))
+
+    @_("COMMAND params",
+       "COMMAND LPAREN params RPAREN")
+    def instruction(self, p):
+        self.commands.append((p.COMMAND, p.params))
 
     @_("ANALYSIS params",
        "ANALYSIS LPAREN params RPAREN")
