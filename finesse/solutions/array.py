@@ -134,62 +134,80 @@ class ArraySolution(BaseSolution):
     def plot(self, detectors=None, index=None, logx=False, logy=False, show=True):
         import matplotlib.pyplot as plt
 
-        # TODO (sjr) plot all detector outputs in a sensible way -- probably want to
-        #            sort all detectors into lists by type and plot each of these
-        #            lists of detectors on separate figures
         if detectors is None:
-            raise NotImplementedError()
+            detectors = self._model.detectors
 
-        # TODO (sjr) plot given detector outputs in a sensible way
-        if hasattr(detectors, "__getitem__") and not isinstance(detectors, str):
-            raise NotImplementedError()
+        if isinstance(detectors, str) or isinstance(detectors, Detector):
+            detectors = [detectors]
 
-        fig, ax = plt.subplots()
+        detector_type_map = {}
+        for detector in detectors:
+            if isinstance(detector, str):
+                detector = self._model.elements[detector]
+            if type(detector) in detector_type_map:
+                detector_type_map[type(detector)].append(detector)
+            else:
+                detector_type_map[type(detector)] = [detector]
 
-        im_plot = False
-        if isinstance(detectors, Detector):
-            if detectors not in self._model.detectors:
-                raise LookupError(f"Detector: {detectors.name} not in outputs.")
-            detector = detectors
-            if isinstance(detector, CCD):
-                plotting_function = ax.imshow
-                im_plot = True
-        elif isinstance(detectors, str):
-            if not any([det.name == detectors for det in self._model.detectors]):
-                raise LookupError(f"Detector: {detectors.name} not in outputs.")
-            detector = self._model.elements[detectors]
-            if isinstance(detector, CCD):
-                plotting_function = ax.imshow
-                im_plot = True
+        figures = []
 
-        if not im_plot:
-            plotting_function = ax.plot
-            if logx and logy:
-                plotting_function = ax.loglog
-            elif logx:
-                plotting_function = ax.semilogx
-            elif logy:
-                plotting_function = ax.semilogy
+        # TODO (sjr) do something different if we have a multi-dimensional parameter scan
+        for det_type, det_list in detector_type_map.items():
+            if det_type == CCD:
+                plot_fn = plt.imshow
 
-            plotting_function(self.x1, self[detector], label=detector.name)
-            # TODO (sjr) labels and units and stuff
+                for det in det_list:
+                    fig = plt.figure()
 
-        else:
-            if index is None: data = self[detector]
-            else: data = self[detector][index]
+                    if index is None: data = self[det]
+                    else: data = self[det][index]
+                    plot_fn(
+                        np.abs(data),
+                        extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                        origin="lower"
+                    )
 
-            # TODO (sjr) handle case where plot should be an image plot but not from CCD output
-            plotting_function(
-                np.abs(data),
-                extent=[detector.x.min(), detector.x.max(),
-                        detector.y.min(), detector.y.max()],
-                origin="lower"
-            )
-            ax.axis(aspect="image")
-            ax.set_xlabel("$x$ " + "[$w_0$]" if detector.is_waist_scaled else "[m]")
-            ax.set_ylabel("$y$ " + "[$w_0$]" if detector.is_waist_scaled else "[m]")
+                    plt.axis(aspect="image")
+                    plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                    plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                    figures.append(fig)
+            else:
+                fig = plt.figure()
+
+                mag_and_phase = any([det.dtype == np.complex128 for det in det_list])
+                if mag_and_phase:
+                    mag_ax = fig.add_subplot(211)
+                    phase_ax = fig.add_subplot(212)
+
+                if logx and logy:
+                    plot_fn = mag_ax.loglog if mag_and_phase else plt.loglog
+                elif logx:
+                    plot_fn = mag_ax.semilogx if mag_and_phase else plt.semilogx
+                elif logy:
+                    plot_fn = mag_ax.semilogy if mag_and_phase else plt.semilogy
+                else:
+                    plot_fn = mag_ax.plot if mag_and_phase else plt.plot
+
+                for det in det_list:
+                    if mag_and_phase:
+                        plot_fn(self.x1, np.abs(self[det]), label=det.name + " (abs)")
+                        mag_ax.set_ylabel(f"Amplitude [{det.unit}]")
+                        mag_ax.legend()
+
+                        phase_ax.plot(self.x1, np.angle(self[det]), label=det.name + " (phase)")
+                        phase_ax.set_ylabel(f"Phase [deg]")
+                        phase_ax.legend()
+                    else:
+                        plot_fn(self.x1, self[det], label=det.name)
+
+                if not mag_and_phase:
+                    plt.legend()
+
+                # TODO (sjr) labels, units -- need to find where to grab x1 info from
+
+                figures.append(fig)
 
         if show:
             plt.show()
 
-        return fig, ax
+        return figures

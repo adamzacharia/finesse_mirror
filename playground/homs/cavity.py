@@ -1,41 +1,28 @@
-import numpy as np
-import matplotlib.pyplot as plt
-
 import finesse
+from finesse.components import Cavity
 
-import finesse.components as fc
-import finesse.detectors as fd
+model = finesse.parse("""
+l L0 P=1
 
-from finesse.utilities.xaxis import xaxis
+s s0 L0.p1 ITM.p1
 
-#finesse.LOGGER.setLevel("INFO")
+m ITM R=0.99 T=0.01 Rc=inf
+s CAV ITM.p2 ETM.p1 L=1
+m ETM R=0.99 T=0.01 Rc=10
 
-model = finesse.Model(maxtem=10)
+#maxtem 4
 
-model.chain(
-    fc.Laser("L0"), 0.5,
-    fc.Mirror("ITM", Rc=-2.5, R=0.99, T=0.01), 1.0,
-    fc.Mirror("ETM", Rc=2.5, R=0.99, T=0.01, xbeta=1e-5)
-)
-model.add(fc.Cavity("FP", model.ITM.p2.o, model.ITM.p2.i))
+cav FP ITM.p2.o ITM.p2.i
 
-model.L0.p1.o.q = -1 + 0.8j
+xaxis &L0.f (-100M) 100M 2000 lin
 
-model.tag_node(model.ETM.p2.o, "nTRNS")
-model.tag_node(model.ITM.p1.o, "nREFL")
+ad ad00 ETM.p1.i n=0 m=0 f=&L0.f
+ad ad02 ETM.p1.i n=0 m=2 f=&L0.f
+pd C ETM.p1.i
+""")
+ifo = model.model
+ifo.maxtem = 2
+ifo.L0.p1.o.q = -0.4 + 2j
 
-model.add(fd.AmplitudeDetector("ad00_TRNS", model.nTRNS, 0))
-model.add(fd.AmplitudeDetector("ad01_TRNS", model.nTRNS, 0, 0, 1))
-model.add(fd.AmplitudeDetector("ad10_TRNS", model.nTRNS, 0, 1, 0))
-model.add(fd.PowerDetector("pTRNS", model.nTRNS))
+model.run().plot(logy=True)
 
-out = xaxis(model.ITM.p2.space.L, 0.8, 1.2, 100)
-
-fig, ax = plt.subplots()
-ax.plot(out.x1, np.abs(out["ad10_TRNS"])**2, label="HG10 transmission")
-ax.set_xlabel("Cavity length [m]")
-ax.set_ylabel("Power [W]")
-ax.legend()
-
-#plt.show()
-#print(out["ad00_TRNS"])
