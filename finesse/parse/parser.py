@@ -135,10 +135,18 @@ class KatParser:
         def resolve_parameters(model, args, kwargs):
             for i, v in enumerate(args):
                 if callable(v):
-                    args[i] = v(model).parameter
+                    args[i] = v(model)
+                    try:
+                        args[i] = args[i].parameter
+                    except AttributeError:
+                        pass
             for k, v in kwargs.items():
                 if callable(v):
                     kwargs[k] = v(model).parameter
+                    try:
+                        kwargs[k] = kwargs[k].parameter
+                    except AttributeError:
+                        pass
 
         model = Model()
         for component in self.parser.components:
@@ -339,6 +347,7 @@ class _KatYACC(Parser):
        ('left', "RPAREN"),
        ('left', "PLUS", "MINUS"),
        ('left', "TIMES", "DIVIDE"),
+       ('right', "UMINUS"),
     )
 
     _operators = {
@@ -390,6 +399,15 @@ class _KatYACC(Parser):
         else:
             rhs_fn = rhs
         return lambda model: operation(lhs_fn(model), rhs_fn(model))
+
+    @_("MINUS expr %prec UMINUS")
+    def expr(self, p):
+        rhs = p[1]
+        if not callable(rhs):
+            rhs_fn = lambda _: rhs
+        else:
+            rhs_fn = rhs
+        return lambda model: -rhs_fn(model)
 
     @_("LPAREN expr RPAREN")
     def expr(self, p):
