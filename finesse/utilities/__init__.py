@@ -12,7 +12,6 @@ a brief description of the contents of each.
     finesse.utilities.maths
     finesse.utilities.misc
     finesse.utilities.units
-    finesse.utilities.xaxis
 """
 
 # TODO: sort out which things get imported at the module level here

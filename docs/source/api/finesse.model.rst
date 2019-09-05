@@ -6,11 +6,6 @@
 
 .. currentmodule:: finesse.model
 
-Enums
-=====
-
-.. autoclass:: SpatialType
-
 Overview
 ========
 
@@ -45,6 +40,7 @@ Fields for accessing the various components that a model consists of.
     Model.cavities
     Model.components
     Model.detectors
+    Model.elements
 
 .. rubric:: Physical properties
 

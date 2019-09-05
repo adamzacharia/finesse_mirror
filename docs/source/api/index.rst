@@ -23,7 +23,7 @@ details of the underlying methods used.
     finesse.components
     finesse.detectors
 
-.. rubric:: The model and simulation
+.. rubric:: The model and its associated elements
 
 .. autosummary::
     :toctree: .
@@ -31,7 +31,15 @@ details of the underlying methods used.
     finesse.element
     finesse.frequency
     finesse.model
-    finesse.simulation
+
+.. rubric:: The simulation, analyses and their outputs
+
+.. autosummary::
+    :toctree: .
+
+    finesse.analysis
+    finesse.simulations
+    finesse.solutions
 
 .. rubric:: Matrix construction and solving
 
