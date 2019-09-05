@@ -10,6 +10,7 @@ import numpy as np
 from finesse import constants
 from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
@@ -228,13 +229,13 @@ class Space(Connector):
 
         # make sure there are no mismatches across the space
         nr = self.nr.eval()
-        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr, make_bp=True)
-        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr, make_bp=True)
+        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr)
+        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
 
-        if (qx_p2i != qx_p1o_propagated):
+        if not complex_equal(qx_p2i.q, qx_p1o_propagated):
             raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
                                f"qx_p2.i = {qx_p2i}, qx_p1.o propagated = {qx_p1o_propagated}")
-        if (qy_p2i != qy_p1o_propagated):
+        if not complex_equal(qy_p2i.q, qy_p1o_propagated):
             raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
                                f"qy_p2.i = {qy_p2i}, qy_p1.o propagated = {qy_p1o_propagated}")
 

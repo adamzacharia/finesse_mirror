@@ -231,7 +231,6 @@ class ArraySolution(BaseSolution):
                         plt.ylabel(f"{det.label} [{det.unit}]")
                     plt.legend()
 
-                # TODO (sjr) labels, units -- need to find where to grab x1 info from
                 if self.p1.units:
                     plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
                 else:
