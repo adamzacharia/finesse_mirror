@@ -2,13 +2,14 @@
 
 import abc
 import logging
+
 import numpy as np
+
 from ..solutions import ArraySolution
 from ..exceptions import ParameterLocked
 from .base import BaseAnalysis
 
 LOGGER = logging.getLogger(__name__)
-
 
 class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
     """Abstract multi-axis analysis.
@@ -82,8 +83,9 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
         self._solution = ArraySolution(ifo, out_shape)
 
-        for i, value in enumerate(axes):
+        for i, (value, param) in enumerate(zip(axes, params)):
             setattr(self._solution, f"x{i+1}", value)
+            setattr(self._solution, f"p{i+1}", param)
 
         try:
             if not allocated:
@@ -140,7 +142,7 @@ class X1Axis(BaseXAxis):
     def __init__(self, param, start, stop, steps, mode='lin', **kwargs):
         """
         Initialises an single xaxis simulation to later run.
-        
+
         Parameters
         ----------
         param : :class:`.ModelParameter`
@@ -155,15 +157,15 @@ class X1Axis(BaseXAxis):
             Passed to `Model.Build` when runs
         """
         super().__init__(param._model)
-        
+
         self.param = param
         self.start = start
         self.stop  = stop
         self.steps = steps
         self.mode  = mode
         self.kwargs = kwargs
-        
-    
+
+
     def _run(self):
         """Run simulation.
 
@@ -183,7 +185,7 @@ class X2Axis(BaseXAxis):
 
     This should provide an equivalent to the x2axis command in Finesse v2.
     """
-    
+
     def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
         """
         Initialises a 2D parameter sweep simulation to later run.
@@ -204,7 +206,7 @@ class X2Axis(BaseXAxis):
         """
         assert(param1._model is param2._model)
         super().__init__(param1._model)
-        
+
         self.param1 = param1
         self.start1 = start1
         self.stop1  = stop1
@@ -216,7 +218,7 @@ class X2Axis(BaseXAxis):
         self.steps2 = steps2
         self.mode2  = mode2
         self.kwargs = kwargs
-        
+
     def _run(self):
         """Run simulation.
 

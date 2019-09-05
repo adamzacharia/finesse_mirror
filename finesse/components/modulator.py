@@ -26,9 +26,9 @@ class ModulatorKnmMatrices:
     K12: np.ndarray
     K21: np.ndarray
 
-@model_parameter('f',     None, Rebuild.Frequencies & Rebuild.PlaneWave)
+@model_parameter('f',     None, Rebuild.Frequencies & Rebuild.PlaneWave, units='Hz')
 @model_parameter('midx',  None, Rebuild.PlaneWave)
-@model_parameter('phase', None, Rebuild.PlaneWave)
+@model_parameter('phase', None, Rebuild.PlaneWave, units="degrees")
 class Modulator(Connector, FrequencyGenerator):
     """
     A class representing a modulator optical component with associated

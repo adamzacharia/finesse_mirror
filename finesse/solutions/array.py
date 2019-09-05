@@ -100,7 +100,7 @@ class ArraySolution(BaseSolution):
         is copied into a new block of memory.
 
         Parameters
-        ==========
+        ----------
         shape
             Shape of new array to make
         """
@@ -119,7 +119,7 @@ class ArraySolution(BaseSolution):
         the simulation will result in duplicate entries.
 
         Parameters
-        ==========
+        ----------
 
         index : (int, ...)
            Index to calculate the outputs for, use tuples of N-size for
@@ -131,7 +131,29 @@ class ArraySolution(BaseSolution):
 
         self._num += 1
 
-    def plot(self, detectors=None, index=None, logx=False, logy=False, show=True):
+    def plot(
+            self, detectors=None,
+            index=None,
+            logx=False, logy=False, degrees=True,
+            show=True
+        ):
+        """Plots the outputs from the specified `detectors`, or all detectors in the executed
+        model if `detectors` is `None`.
+
+        Detectors are sorted by their type and the outputs of each are plotted on their own figure
+        accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power detector
+        outputs on another figure etc.
+
+        Parameters
+        ----------
+        detectors : sequence or str or :class:`.Detector`, optional
+            An iterable of strings (corresponding to detector names) or :class:`.Detector`
+            instances. Defaults to `None` so that all detector outputs are plotted.
+
+        index : int, optional
+            Applicable only for multi-dimensional analyses. Specifies which index of the run
+            to plot an image plot for.
+        """
         import matplotlib.pyplot as plt
 
         if detectors is None:
@@ -180,7 +202,7 @@ class ArraySolution(BaseSolution):
                 mag_and_phase = any([det.dtype == np.complex128 for det in det_list])
                 if mag_and_phase:
                     mag_ax = fig.add_subplot(211)
-                    phase_ax = fig.add_subplot(212)
+                    phase_ax = fig.add_subplot(212, sharex=mag_ax)
 
                 if logx and logy:
                     plot_fn = mag_ax.loglog if mag_and_phase else plt.loglog
@@ -194,19 +216,26 @@ class ArraySolution(BaseSolution):
                 for det in det_list:
                     if mag_and_phase:
                         plot_fn(self.x1, np.abs(self[det]), label=det.name + " (abs)")
-                        mag_ax.set_ylabel(f"Amplitude [{det.unit}]")
+                        mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$]")
                         mag_ax.legend()
 
-                        phase_ax.plot(self.x1, np.angle(self[det]), label=det.name + " (phase)")
-                        phase_ax.set_ylabel(f"Phase [deg]")
+                        phase = np.angle(self[det])
+                        phase_ax.plot(self.x1, np.degrees(phase) if degrees else phase, label=det.name + " (phase)")
+                        phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
                         phase_ax.legend()
                     else:
                         plot_fn(self.x1, self[det], label=det.name)
 
                 if not mag_and_phase:
+                    if det.label is not None:
+                        plt.ylabel(f"{det.label} [{det.unit}]")
                     plt.legend()
 
                 # TODO (sjr) labels, units -- need to find where to grab x1 info from
+                if self.p1.units:
+                    plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+                else:
+                    plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
 
                 figures[det_type] = fig
 

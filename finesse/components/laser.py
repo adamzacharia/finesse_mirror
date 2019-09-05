@@ -11,9 +11,9 @@ from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 
 
-@model_parameter('P', 1, Rebuild.PlaneWave)
-@model_parameter('phase', 0, Rebuild.PlaneWave)
-@model_parameter('f', 0, Rebuild.Frequencies & Rebuild.PlaneWave)
+@model_parameter('P', 1, Rebuild.PlaneWave, units='W')
+@model_parameter('phase', 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter('f', 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
 class Laser(Connector, FrequencyGenerator):
     """
     An object which produces a beam with associated

@@ -12,7 +12,7 @@ from finesse.element import model_parameter, Rebuild
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("f", None, Rebuild.Frequencies)
+@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class AmplitudeDetector(Detector):
     """
     A class representing an amplitude detector which calculates the amplitude
@@ -40,7 +40,7 @@ class AmplitudeDetector(Detector):
         m : int, optional
             TEM mode number in the y-direction. Defaults to 0.
         """
-        Detector.__init__(self, name, node, dtype=np.complex128)
+        Detector.__init__(self, name, node, dtype=np.complex128, label="Amplitude")
 
         self.f = f
         self.n = n

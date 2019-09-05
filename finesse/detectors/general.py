@@ -14,7 +14,7 @@ class Detector(ABC, ModelElement):
     Components that produce a numerical output should inherit this class. The
     simulation will then generate a dictionary of output values.
     """
-    def __init__(self, name, node=None, dtype=np.complex128, unit='arb.'):
+    def __init__(self, name, node=None, dtype=np.complex128, unit='arb.', label=None):
         """
         Constructs a new `Detector` instance (only called by sub-class
         constructors).
@@ -37,12 +37,16 @@ class Detector(ABC, ModelElement):
         self._node = node
         self.__dtype = dtype
         self.__unit = unit
+        self.__label = label
 
     @property
     def dtype(self): return self.__dtype
 
     @property
     def unit(self): return self.__unit
+
+    @property
+    def label(self): return self.__label
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -60,7 +64,7 @@ class SymbolDetector(Detector):
     def __init__(self, name, symbol, dtype=np.complex128):
         Detector.__init__(self, name, None, dtype=dtype)
         self.symbol = symbol
-        
+
     def get_output(self, *args):
         return self.dtype(self.symbol.eval())
 

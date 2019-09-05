@@ -11,18 +11,18 @@ m ITM R=0.99 T=0.01 Rc=inf
 s CAV ITM.p2 ETM.p1 L=1
 m ETM R=0.99 T=0.01 Rc=10
 
-#maxtem 4
+maxtem 4
 
+gauss L0.p1.o q=(-0.4+2j)
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &L0.f (-100M) 100M 2000 lin
+xaxis &L0.f (-100M) 100M 1000 lin
 
-ad ad00 ETM.p1.i n=0 m=0 f=&L0.f
-ad ad02 ETM.p1.i n=0 m=2 f=&L0.f
 pd C ETM.p1.i
 """)
 ifo = model.model
-ifo.maxtem = 2
-ifo.L0.p1.o.q = -0.4 + 2j
+ifo.select_modes("even")
+ifo.add_all_ad(ifo.ETM.p1.i, f=ifo.L0.f.ref)
 
-model.run().plot(logy=True)
+out = model.run()
+out.plot(logy=True)

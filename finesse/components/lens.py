@@ -30,7 +30,7 @@ class LensKnmMatrices:
     K21: np.ndarray
 
 
-@model_parameter('f', np.inf, Rebuild.HOM, "_check_f")
+@model_parameter('f', np.inf, Rebuild.HOM, validate="_check_f", units='m')
 class Lens(Connector):
     """
     A class representing a thin lens optical component with

@@ -16,7 +16,7 @@ from finesse import constants
 from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
-from finesse.detectors import Detector
+from finesse.detectors import Detector, AmplitudeDetector
 from finesse.element import ModelElement, Symbol
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
@@ -302,9 +302,15 @@ class Model(object):
     def homs(self):
         """An array of higher-order modes (HOMs) included in the model.
 
-        :getter: Returns an array of the HOMs in the model (read-only).
+        :getter: Returns an array of the HOMs in the model.
+        :setter: Sets the HOMs to be included in the model. See :meth:`Model.select_modes`
+                 for the options available.
         """
         return self.__homs
+
+    @homs.setter
+    def homs(self, value):
+        self.select_modes(value)
 
     def __update_homs_map(self):
         self.__homs_map.clear()
@@ -527,6 +533,21 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
 
         self.__update_homs_map()
+
+    def add_all_ad(self, node, f):
+        """Adds amplitude detectors at the specified `node` and frequency `f`
+        for all Higher Order Modes in the model.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            Node to add the detectors at.
+
+        f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
+            Frequency of the field to detect.
+        """
+        for n, m in self.__homs:
+            self.add(AmplitudeDetector(f"ad{n}{m}", node, f, n, m))
 
     @property
     def phase_level(self):

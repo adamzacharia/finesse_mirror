@@ -96,7 +96,7 @@ class Symbol(object):
 
     def __float__(self): return float(self.eval())
     def __complex__(self): return complex(self.eval())
-    
+
     @property
     def value(self):
         return self.eval()
@@ -277,8 +277,9 @@ class Rebuild(Flag):
 
 
 class Parameter(object):
-    def __init__(self, name, value, flag, component):
+    def __init__(self, name, value, units, flag, component):
         self.__value = value
+        self.__units = units
         self.__name  = name
         self.__component = weakref.ref(component)
         self._locked = False
@@ -295,7 +296,7 @@ class Parameter(object):
 
     @property
     def rebuild(self): return self.__rebuild_flag
-    
+
     @property
     def ref(self): return ParameterRef(self)
 
@@ -361,6 +362,11 @@ class Parameter(object):
             self.__value = value
         else:
             self.__value = fn(self.owner, value)
+
+    @property
+    def units(self):
+        if self.__units is None: return ''
+        return self.__units
 
     @property
     def name(self): return self.__name
@@ -465,7 +471,7 @@ class parameter(object):
 
 def model_parameter(
     name, default_value, rebuild_flag,
-    validate=None
+    units=None, validate=None
 ):
     if validate is None:
         vld    = None
@@ -478,7 +484,7 @@ def model_parameter(
                       lambda x: getattr(x, f'__param_{name}').locked
                      )
 
-        cls._param_dict[cls].append((name, default_value, rebuild_flag))
+        cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
 
         setattr(cls, name, p)
@@ -508,8 +514,8 @@ class ModelElement(object):
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, flag in instance._param_dict[cls]:
-            p = Parameter(name, val, flag, instance)
+        for name, val, unit, flag in instance._param_dict[cls]:
+            p = Parameter(name, val, unit, flag, instance)
             setattr(instance, f"__param_{name}", p)
             instance._params.append(p)
 
@@ -596,10 +602,10 @@ class ModelElement(object):
 
     def _reset_model(self, new_model):
         self.__model = weakref.ref(new_model)
-        
+
     def _eval_parameters(self):
         return ({p.name:(p.value.eval() if hasattr(p.value,'eval') else p.value) for p in self.parameters},
                 {p.name:(p.value.is_changing if hasattr(p.value,'eval') else p.is_tunable) for p in self.parameters})
-        
-        
-        
+
+
+

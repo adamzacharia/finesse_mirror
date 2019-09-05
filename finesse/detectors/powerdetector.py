@@ -67,7 +67,7 @@ class PowerDetector(Detector):
         else:
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
 
-        Detector.__init__(self, name, node, dtype=dtype, unit='W')
+        Detector.__init__(self, name, node, dtype=dtype, unit='W', label="Power")
 
         if len(freqs) > 10:
             LOGGER.warn("PowerDetector only supports up to 10 demodulations.")

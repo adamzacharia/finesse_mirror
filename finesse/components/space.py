@@ -16,7 +16,7 @@ from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
-@model_parameter('L', 0.0, Rebuild.HOM, "_check_L")
+@model_parameter('L', 0.0, Rebuild.HOM, validate="_check_L", units='m')
 @model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
 class Space(Connector):
     """

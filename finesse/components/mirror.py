@@ -65,11 +65,11 @@ class MirrorKnmMatrices:
 @model_parameter('R', 0.99, Rebuild.PlaneWave)
 @model_parameter('T', 0.01, Rebuild.PlaneWave)
 @model_parameter('L', 0.0, Rebuild.PlaneWave)
-@model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
-@model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
+@model_parameter('phi', 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter('Rcx', np.inf, Rebuild.HOM, units='m', validate="_check_Rc")
+@model_parameter('Rcy', np.inf, Rebuild.HOM, units='m', validate="_check_Rc")
+@model_parameter('xbeta', 0.0, Rebuild.HOM, units='radians', validate="_check_xbeta")
+@model_parameter('ybeta', 0.0, Rebuild.HOM, units='radians', validate="_check_ybeta")
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
