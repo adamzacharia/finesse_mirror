@@ -26,4 +26,4 @@ ifo.select_modes("x")
 ifo.add_all_ad(ifo.ETM.p1.i, f=ifo.L0.f.ref)
 
 out = model.run()
-out.plot(logy=True)
+out.plot(logy=True, figsize_scale=2)

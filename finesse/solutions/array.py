@@ -132,17 +132,57 @@ class ArraySolution(BaseSolution):
         self._num += 1
 
     def plot(
-            self, detectors=None,
-            index=None,
-            logx=False, logy=False, degrees=True,
-            show=True
-        ):
-        """Plots the outputs from the specified `detectors`, or all detectors in the executed
+        self, detectors=None,
+        index=None,
+        logx=False, logy=False, degrees=True,
+        figsize_scale=None,
+        show=True
+    ):
+        r"""Plots the outputs from the specified `detectors`, or all detectors in the executed
         model if `detectors` is `None`.
 
         Detectors are sorted by their type and the outputs of each are plotted on their own figure
         accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power detector
         outputs on another figure etc.
+
+        .. note::
+
+            It is recommended to use this method alongside the features of the :mod:`finesse.plotting`
+            sub-module. This then means that all figures produced by this function will use matplotlib
+            rcParams corresponding to the style selected with :func:`finesse.plotting.use`.
+
+            For example::
+
+                import finesse
+                finesse.plotting.use("default")
+
+                model = finesse.parse(\"""
+                l L0 P=1
+
+                s s0 L0.p1 ITM.p1
+
+                m ITM R=0.99 T=0.01 Rc=inf
+                s CAV ITM.p2 ETM.p1 L=1
+                m ETM R=0.99 T=0.01 Rc=10
+
+                maxtem 4
+
+                gauss L0.p1.o q=(-0.4+2j)
+                cav FP ITM.p2.o ITM.p2.i
+
+                xaxis &L0.f (-100M) 100M 1000 lin
+
+                ad ad00 ETM.p1.i f=&L0.f n=0 m=0
+                ad ad02 ETM.p1.i f=&L0.f n=0 m=2
+
+                pd C ETM.p1.i
+                \""")
+                model.run().plot(logy=True, figsize_scale=2)
+
+            will produce two figures (one for the power-detector output and another for the
+            amplitude detectors) which use rcParams from the `default` style-sheet. Using
+            `figsize_scale` here then scales these figures whilst keeping the proportions
+            defined in this style-sheet constant.
 
         Parameters
         ----------
@@ -153,6 +193,27 @@ class ArraySolution(BaseSolution):
         index : int, optional
             Applicable only for multi-dimensional analyses. Specifies which index of the run
             to plot an image plot for.
+
+        logx : bool, optional
+            Use log-scale on x-axis if appropriate, defaults to `False`.
+
+        logy : bool, optional
+            Use log-scale on y-axis if appropriate, defaults to `False`.
+
+        degrees : bool, optional
+            Plots angle and phase outputs in degrees, defaults to `True`.
+
+        figsize_scale : scalar, optional
+            Scales the size of all produced figures by a fixed amount. This has the advantage
+            of keeping the original figure proportions intact.
+
+        show : bool, optional
+            Shows all the produced figures if true, defaults to `True`.
+
+        Returns
+        -------
+        figures : dict
+            A dictionary of type(detector) : figure mappings.
         """
         import matplotlib.pyplot as plt
 
@@ -237,6 +298,10 @@ class ArraySolution(BaseSolution):
                     plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
 
                 figures[det_type] = fig
+
+        if figsize_scale is not None:
+            for fig in figures.values():
+                fig.set_size_inches(figsize_scale * fig.get_size_inches())
 
         if show:
             plt.show()
