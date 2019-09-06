@@ -5,6 +5,7 @@ import logging
 from .base import BaseSolution
 
 from finesse.detectors import Detector, CCD
+from finesse.detectors import BeamProperty, BeamPropertyDetector
 
 LOGGER = logging.getLogger(__name__)
 
@@ -213,7 +214,9 @@ class ArraySolution(BaseSolution):
         Returns
         -------
         figures : dict
-            A dictionary of type(detector) : figure mappings.
+            A dictionary of type(detector) : figure mappings. If there any :class:`.BeamPropertyDetector`
+            instances in the model then the figures of these will appear in this return dictionary as
+            (BeamPropertyDetector, detector.detecting) : figure mappings (see :attr:`.BeamPropertyDetector.detecting`).
         """
         import matplotlib.pyplot as plt
 
@@ -224,15 +227,42 @@ class ArraySolution(BaseSolution):
             detectors = [detectors]
 
         detector_type_map = {}
+        bp_detector_map = {}
         for detector in detectors:
             if isinstance(detector, str):
                 detector = self._model.elements[detector]
-            if type(detector) in detector_type_map:
-                detector_type_map[type(detector)].append(detector)
+            if isinstance(detector, BeamPropertyDetector):
+                if detector.detecting in bp_detector_map:
+                    bp_detector_map[detector.detecting].append(detector)
+                else:
+                    bp_detector_map[detector.detecting] = [detector]
             else:
-                detector_type_map[type(detector)] = [detector]
+                if type(detector) in detector_type_map:
+                    detector_type_map[type(detector)].append(detector)
+                else:
+                    detector_type_map[type(detector)] = [detector]
 
         figures = {}
+
+        for (det_type, det_prop), det_list in bp_detector_map.items():
+            if det_prop == BeamProperty.Q:
+                continue
+
+            fig = plt.figure()
+
+            for det in det_list:
+                plt.plot(self.x1, self[det], label=det.name)
+
+            if det.label is not None:
+                plt.ylabel(f"{det.label} [{det.unit}]")
+            plt.legend()
+
+            if self.p1.units:
+                plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+            else:
+                plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
+
+            figures[(det_type, det_prop)] = fig
 
         # TODO (sjr) do something different if we have a multi-dimensional parameter scan
         for det_type, det_list in detector_type_map.items():

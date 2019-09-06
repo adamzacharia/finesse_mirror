@@ -16,6 +16,12 @@ def ccd_output(
     double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
     f=None
 ):
+    """
+    ccd_output(DC, node, freqs, homs, qx, qy, nr, lambda0, x, y, zero_tem00_gouy, out, f)
+
+    Computes the output image on a CCD at a specified `node` with the given `x` and `y`
+    co-ordinate arrays.
+    """
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx, i, j
