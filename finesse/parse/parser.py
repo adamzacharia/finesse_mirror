@@ -27,19 +27,19 @@ def gauss(model, node, **kwargs):
     elif len({"qx", "qy"} & kwargs.keys()) > 0:
         if len({"qx", "qy"} & kwargs.keys()) != 2:
             raise ValueError("Must specify both qx and qy, or just q")
-        elif len(kwargs != 2):
+        elif len(kwargs) != 2:
             raise ValueError("Cannot specify qx, qy and another parameter")
         node.q = (kwargs["qx"], kwargs["qy"])
     elif len({"w0", "z"} & kwargs.keys()) > 0:
         if len({"w0", "z"} & kwargs.keys()) != 2:
             raise ValueError("Must specify both w0 and z")
-        elif len(kwargs != 2):
+        elif len(kwargs) != 2:
             raise ValueError("Cannot specify w0, z and another parameter")
         node.q = gaussian.BeamParam(**kwargs)
     elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
         if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
             raise ValueError("Must specify all of w0[xy] and z[xy]")
-        elif len(kwargs != 4):
+        elif len(kwargs) != 4:
             raise ValueError("Cannot specify w0[xy], z[xy] and another parameter")
         node.q = (gaussian.BeamParam(w0=kwargs["w0x"], z=kwargs["zx"]),
                   gaussian.BeamParam(w0=kwargs["w0y"], z=kwargs["zy"]),)
@@ -50,6 +50,10 @@ def gauss(model, node, **kwargs):
 class KatParser:
     """Kat file lexer, parser and builder."""
 
+    # Mappings of component names to constructors. These are defined in
+    # separate dictionaries, which are constructed in separate passes,
+    # as eg. Spaces need the components they are connected to to already be
+    # constructed.
     component_constructors = [
         {
             "laser": components.Laser,
@@ -80,6 +84,8 @@ class KatParser:
         },
     ]
 
+    # Commands that don't construct a component, but perform some other
+    # function (and hence don't have a mandatory name parameter)
     commands = {
         "maxtem": maxtem,
         "gauss": gauss
@@ -89,10 +95,18 @@ class KatParser:
         "xaxis": analysis.xaxis,
     }
 
-    def __init__(self):
+    def __init__(self, prefix=None):
+        """
+        Parameters
+        ----------
+        prefix : str, optional
+            String to prefix each constructed component's name with.
+        """
+
         self.lexer = _KatLEX()
-        self.parser = _KatYACC()
+        self.parser = _KatYACC(prefix)
         self.reset()
+        self.prefix = prefix
 
     def reset(self):
         """
@@ -152,25 +166,39 @@ class KatParser:
 
         LOGGER.info("Parsed %s", source)
 
-    def build(self):
+    def build(self, model=None):
         """
-        Constructs a :class:`.Model` from parsed kat code.
+        Constructs a :class:`.Kat` object from parsed kat code.
+
+        Parameters
+        ----------
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, create
+            a new model.
 
         Returns
         -------
-        Model
-            The constructed :class:`.Model`
+        Kat
+            The constructed :class:`.Kat` object.
         """
         def resolve_ports(model, args, kwargs):
             for i, v in enumerate(args):
                 if isinstance(v, str):
                     port = model
+                    if self.prefix is not None:
+                        v = self.prefix + "_" + v
+                    if v in imports:
+                        v = imports[v]
                     for attr in v.split("."):
                         port = getattr(port, attr)
                     args[i] = port
             for k, v in kwargs.items():
                 if isinstance(v, str):
                     port = model
+                    if self.prefix is not None:
+                        v = self.prefix + "_" + v
+                    if v in imports:
+                        v = imports[v]
                     for attr in v.split("."):
                         port = getattr(port, attr)
                     kwargs[k] = port
@@ -191,13 +219,36 @@ class KatParser:
                     except AttributeError:
                         pass
 
-        model = Model()
+        model = model or Model()
+        imports = {}
+        if self.prefix is not None:
+            prefix = self.prefix + "_"
+        else:
+            prefix = ""
+
+        for name, file in self.parser.kittens.items():
+            if self.prefix is not None:
+                prefix = self.prefix + "_" + name
+            else:
+                prefix = name
+            k = KatParser(prefix)
+            k.parse(path=file)
+            k.build(model=model)
+            imports.update(k.parser.exports)
+
+        for k, v in self.parser.exports.items():
+            if v in imports:
+                self.parser.exports[k] = imports[v]
+
         for constructor_pass in self.component_constructors:
             for component in self.parser.components:
                 if component[0] not in constructor_pass:
                     continue
                 constructor = constructor_pass[component[0]]
-                name = component[1]
+                if self.prefix is not None:
+                    name = self.prefix + "_" + component[1]
+                else:
+                    name = component[1]
                 args = component[2][0] or []
                 kwargs = component[2][1] or {}
 
@@ -234,7 +285,7 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "END"}
+    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXTERN", "NAME"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -273,16 +324,27 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    @_("extern")
+    def EXTERN(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
+    def NAME(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def error(self, t):
         command = t.value.split("\n")[0].split(" ")[0]
         self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
         self.index += len(command)
         return t
 
+
 class _KatComponentLEX(Lexer):
     tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME",
               "PARAMETER", "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET",
-              "RBRACKET"}
+              "RBRACKET", "END"}
     literals = {'='}
 
     FUNCTION_NAME = "cos|sin"
@@ -372,6 +434,7 @@ class _KatYACC(Parser):
     # Silence shift/reduce conflict warning
     log = logging.getLogger()
     log.setLevel(logging.ERROR)
+    #debugfile = "parser.out"
 
     tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
 
@@ -394,13 +457,16 @@ class _KatYACC(Parser):
             "sin": np.sin,
             }
 
-    def __init__(self):
+    def __init__(self, prefix):
         self.reset()
+        self.prefix = prefix
 
     def reset(self):
         self.components = []
         self.commands = []
         self.analyses = []
+        self.exports = {}
+        self.kittens = {}
         self.errors = []
 
     @_("instruction END", "statement instruction END")
@@ -452,6 +518,10 @@ class _KatYACC(Parser):
     @_("PARAMETER")
     def expr(self, p):
         string = p[0]
+        if self.prefix is not None:
+            c = string[0]
+            string = string.lstrip("$&")
+            string = c + self.prefix + "_" + string
         def fn(model, string):
             comp = model
             for attr in string.lstrip("$&").split("."):
@@ -526,6 +596,15 @@ class _KatYACC(Parser):
        "ANALYSIS LPAREN params RPAREN")
     def instruction(self, p):
         self.analyses.append((p.ANALYSIS, p.params))
+
+    @_("EXTERN LPAREN STRING STRING RPAREN",
+       "EXTERN LPAREN PARAMETER STRING RPAREN")
+    def instruction(self, p):
+        self.exports[self.prefix + "." + p[3]] = self.prefix + "_" + p[2]
+
+    @_("NAME '=' STRING")
+    def instruction(self, p):
+        self.kittens[p.NAME] = p.STRING
 
     def error(self, p):
         if p is None:
