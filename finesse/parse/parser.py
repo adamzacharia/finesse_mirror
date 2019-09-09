@@ -206,14 +206,14 @@ class KatParser:
         def resolve_parameters(model, args, kwargs):
             for i, v in enumerate(args):
                 if callable(v):
-                    args[i] = v(model)
+                    args[i] = v(model, imports)
                     try:
                         args[i] = args[i].parameter
                     except AttributeError:
                         pass
             for k, v in kwargs.items():
                 if callable(v):
-                    kwargs[k] = v(model).parameter
+                    kwargs[k] = v(model, imports).parameter
                     try:
                         kwargs[k] = kwargs[k].parameter
                     except AttributeError:
@@ -277,7 +277,7 @@ class KatParser:
 
         for comp in model.elements.values():
             for param in comp._params:
-                param.resolve()
+                param.resolve(imports)
 
         return Kat(model, analyses)
 
@@ -497,14 +497,14 @@ class _KatYACC(Parser):
             rhs_fn = lambda _: rhs
         else:
             rhs_fn = rhs
-        return lambda model: operation(lhs_fn(model), rhs_fn(model))
+        return lambda model, mapping: operation(lhs_fn(model, mapping), rhs_fn(model, mapping))
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
         rhs = p[1]
         if not callable(rhs):
             return -rhs
-        return lambda model: -rhs(model)
+        return lambda model, mapping: -rhs(model, mapping)
 
     @_("LPAREN expr RPAREN")
     def expr(self, p):
@@ -522,14 +522,17 @@ class _KatYACC(Parser):
             c = string[0]
             string = string.lstrip("$&")
             string = c + self.prefix + "_" + string
-        def fn(model, string):
+        def fn(model, mapping, string):
             comp = model
-            for attr in string.lstrip("$&").split("."):
+            param = string.lstrip("$&")
+            if param in mapping:
+                param = mapping[param]
+            for attr in param.split("."):
                 comp = getattr(comp, attr)
             if string.startswith('&'):
                 return comp.ref
             return comp.eval()
-        return lambda model: fn(model, string)
+        return lambda model, mapping: fn(model, mapping, string)
 
     @_("FUNCTION_NAME LPAREN expr RPAREN")
     def function(self, p):
@@ -537,7 +540,7 @@ class _KatYACC(Parser):
         fn = self._functions[p[0]]
         if not callable(expr):
             return fn(expr)
-        return lambda model: fn(expr(model))
+        return lambda model, mapping: fn(expr(model, mapping))
 
     @_("value", "value_list value")
     def value_list(self, p):
@@ -597,10 +600,17 @@ class _KatYACC(Parser):
     def instruction(self, p):
         self.analyses.append((p.ANALYSIS, p.params))
 
-    @_("EXTERN LPAREN STRING STRING RPAREN",
-       "EXTERN LPAREN PARAMETER STRING RPAREN")
+    @_("EXTERN LPAREN STRING STRING RPAREN")
     def instruction(self, p):
-        self.exports[self.prefix + "." + p[3]] = self.prefix + "_" + p[2]
+        name = self.prefix + "." + p.STRING1
+        param = self.prefix + "_" + p.STRING0
+        self.exports[name] = param
+
+    @_("EXTERN LPAREN PARAMETER STRING RPAREN")
+    def instruction(self, p):
+        name = self.prefix + "." + p.STRING
+        param = self.prefix + "_" + p.PARAMETER.lstrip("&$")
+        self.exports[name] = param
 
     @_("NAME '=' STRING")
     def instruction(self, p):

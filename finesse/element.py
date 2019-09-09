@@ -319,9 +319,9 @@ class Parameter(object):
 
         self.__is_tunable = value
 
-    def resolve(self):
+    def resolve(self, mapping={}):
         if callable(self.value):
-            self.value = self.value(self.__component()._model)
+            self.value = self.value(self.__component()._model, mapping)
 
     def eval(self, keep_changing_symbols=False):
         """
