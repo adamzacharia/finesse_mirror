@@ -23,8 +23,7 @@ maxtem 4
 gauss* gL0 L0 n0 -1 2
 cav FP ITM nITM2 ETM nETM1
 
-#xaxis ITM phi lin -200 180 400
-xaxis L0 f lin -100M 100M 100
+xaxis ITM phi lin -200 180 400
 
 pd C nETM1
 """

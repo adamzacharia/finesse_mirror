@@ -17,6 +17,7 @@ from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
+from finesse.components.matrixfill import beamsplitter_fill
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -396,7 +397,9 @@ class Beamsplitter(Surface):
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
 
-        _it = 1j*np.sqrt(values['T'])
+        beamsplitter_fill(self, sim, values, sim.model.lambda0)
+
+        """_it = 1j*np.sqrt(values['T'])
         _r  = np.sqrt(values['R'])
         f0 = constants.C_LIGHT / self._model.lambda0
         phi = np.deg2rad(values['phi'])
@@ -469,6 +472,7 @@ class Beamsplitter(Surface):
                     self.K42,
                     out=mat[:],
                 )
+        """
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:

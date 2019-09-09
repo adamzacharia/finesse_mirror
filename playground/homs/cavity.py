@@ -16,8 +16,9 @@ maxtem 4
 gauss L0.p1.o q=(0+2.5j)
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &L0.f (-100M) 100M 1000 lin
+#xaxis &L0.f (-100M) 100M 1000 lin
 #xaxis &ETM.xbeta (-50u) 50u 200 lin
+xaxis &ITM.phi (-180) (180) 400 lin
 
 pd refl ITM.p1.o
 pd circ ETM.p1.i

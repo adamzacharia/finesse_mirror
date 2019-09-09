@@ -424,6 +424,12 @@ class BaseSimulation(object):
                               audio=True, audio_carrier_index=i)
                 )
 
+        # TODO (sjr) more detailed profiling of multi-freq sims --- storing frequencies as ndarray
+        #            and making memory view of it to do a C for loop in
+        #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
+        #            simulations, so leaving as a list for now.
+
+        #self._frequencies = np.array(self._frequencies, dtype=object)
         self._Nf = len(self._frequencies)
 
     def _initialise_nodes(self):

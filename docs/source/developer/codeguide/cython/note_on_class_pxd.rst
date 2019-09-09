@@ -1,9 +1,9 @@
 A note on ``cdef`` classes in ``.pxd`` files
 ============================================
 
-If you are using / making an extension which includes `.pxd` files, such as the :mod:`.finesse.cmath`
+If you are adding to / making an extension which includes `.pxd` files, such as the :mod:`.finesse.cmath`
 extension, then there is a subtlety involving `cdef` classes with static-methods which you should be
-aware of. A class defined as follows in a `.pxd` file::
+aware of. To demonstrate this take a class defined as follows in a `.pxd` file::
 
     cdef class Math:
         @staticmethod
@@ -14,7 +14,7 @@ aware of. A class defined as follows in a `.pxd` file::
 
         # ...
 
-will be compiled to the following `.c` code declaration::
+this will be compiled to the following `.c` code declaration::
 
     struct __pyx_vtabstruct_5cmath_5cmath_Math {
         double (*degrees)(double);
