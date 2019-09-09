@@ -93,5 +93,12 @@ class Wire(Connector):
             return
 
         I = np.eye(sim.nhoms, dtype=np.complex128)
-        sim[(self, "p1.i->p2.o", None, None)][:] = I
-        sim[(self, "p2.i->p1.o", None, None)][:] = I
+
+        with sim.component_edge_fill(self, 'p1.i->p2.o', None, None) as mat:
+            mat[:] = I
+
+        with sim.component_edge_fill(self, 'p2.i->p1.o', None, None) as mat:
+            mat[:] = I
+
+        #sim[(self, "p1.i->p2.o", None, None)][:] = I
+        #sim[(self, "p2.i->p1.o", None, None)][:] = I

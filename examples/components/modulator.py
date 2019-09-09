@@ -1,12 +1,7 @@
 import finesse
-from finesse.parse import KatParser
-from finesse.utilities.xaxis import noxaxis
 
-k = KatParser()
-k.parse(path="modulator.kat")
+finesse.plotting.use("default")
 
-ifo = k.build()
-out = noxaxis(ifo)
-
-#finesse.init_plotting()
-#out.plot() 
+model = finesse.parse("modulator.kat", True)
+out = model.run()
+out.plot()

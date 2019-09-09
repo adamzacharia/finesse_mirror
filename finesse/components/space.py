@@ -272,13 +272,14 @@ class Space(Connector):
 
         if sim.is_audio:
             di = np.diag_indices(sim.nhoms)
+            if di == (np.zeros(1), np.zeros(1)): di = 0
             for freq in sim.frequencies:
                 # conjugate lower sideband of signal matrix
                 if freq.audio_order == -1:
-                    diag_12 = sim[(self, 'p1.i->p2.o', freq, freq)][di]
-                    diag_21 = sim[(self, 'p2.i->p1.o', freq, freq)][di]
-                    diag_12 = diag_12.conjugate()
-                    diag_21 = diag_21.conjugate()
+                    with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+                        mat[:][di] = mat[:][di].conjugate()
+                    with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+                        mat[:][di] = mat[:][di].conjugate()
 
             if self.phase_sig.enabled:
                 self._fill_space_phase_signal(sim)

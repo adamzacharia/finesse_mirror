@@ -31,7 +31,10 @@ def parse(commands, finesse2=False):
         The constructed model.
     """
     k = get_parser(finesse2)
-    k.parse(commands)
+    if commands.endswith(".kat"):
+        k.parse(path=commands)
+    else:
+        k.parse(text=commands)
     return k.build()
 
 

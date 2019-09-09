@@ -185,7 +185,7 @@ cdef complex_t k_mm(
             0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
         )
         K0 = 2.0 * creal(K)
-        # NOTE not possible for COMPLEX_1 + conj(K) to be -1 * COMPLEX_1,
+        # NOTE not possible for conj(K) to be -1 * COMPLEX_1,
         #      so we're fine to use unsafe version of inv_complex here
         k1 = ComplexMath.inv_complex_unsafe(csqrt(COMPLEX_1 + conj(K)))
         FS = 0.5 * K / (1.0 + K0)
@@ -477,7 +477,7 @@ cpdef void knm_loss(
 
     for i in range(N):
         for j in range(N):
-            out[i] -= ComplexMath.abs_sqd(knm_mat[i][j])
+            out[i] -= ComplexMath.norm(knm_mat[i][j])
 
 def log_knm_matrix(
     complex_t[:, ::1] knm,

@@ -3,16 +3,13 @@ Simple test to see if a variable can be added and then used in another model par
 """
 
 import finesse
-from finesse.parse import KatParser
 
-k = KatParser()
-
-k.parse("""
+model = finesse.parse("""
 l l1 0 0 n0
 pd pd1 n0
-""")
+""", True)
 
-ifo = k.build()
+ifo = model.model
 
 x = finesse.components.Variable('x', 10)
 ifo.add(x)

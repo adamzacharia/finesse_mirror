@@ -32,9 +32,9 @@ m m2 0.9999 0.0001 0 n5 n6
 ad R 0 n3
 ad C 0 n5
 ad T 0 n6
-""")
+""", True)
 ifo = kat.model
-        
+
 ifo.m1.T = 1-ifo.m1.R.ref
 ifo.add(finesse.detectors.SymbolDetector('m1_T', ifo.m1.T, float))
 

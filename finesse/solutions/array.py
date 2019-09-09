@@ -155,7 +155,7 @@ class ArraySolution(BaseSolution):
             For example::
 
                 import finesse
-                finesse.plotting.use("default")
+                finesse.plotting.init()
 
                 model = finesse.parse(\"""
                 l L0 P=1

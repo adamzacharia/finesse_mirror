@@ -2,7 +2,7 @@
 Not really a concrete test but a bunch of random symbol stuff from a notebook that should all run without exceptions
 """
 import finesse
-from finesse.parse import KatParser
+from finesse.parse.legacy import KatParser
 
 k = KatParser()
 
@@ -16,7 +16,7 @@ ad bessel2 2 n2
 ad bessel3 3 n2
 """)
 
-ifo = k.build()
+ifo = k.build().model
 
 ifo.add(finesse.components.Variable('fmod', 100))
 

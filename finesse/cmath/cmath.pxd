@@ -4,22 +4,22 @@ used across all the various Cython extensions of Finesse."""
 cimport cython
 cimport numpy as np
 
-cdef extern from "complex.h":
-    double cabs(double complex z) nogil
-    double carg(double complex z) nogil
-    double complex cexp(double complex z) nogil
-    double complex conj(double complex z) nogil
-    double cimag(double complex z) nogil
-    double creal(double complex z) nogil
-    double complex csqrt(double complex z) nogil
+cdef extern from "complex.h" nogil:
+    double cabs(double complex z)
+    double carg(double complex z)
+    double complex cexp(double complex z)
+    double complex conj(double complex z)
+    double cimag(double complex z)
+    double creal(double complex z)
+    double complex csqrt(double complex z)
 
-cdef extern from "math.h":
-    double cos(double arg) nogil
-    double exp(double arg) nogil
-    double fabs(double arg) nogil
-    double fmax(double x, double y) nogil
-    double sin(double arg) nogil
-    double sqrt(double arg) nogil
+cdef extern from "math.h" nogil:
+    double cos(double arg)
+    double exp(double arg)
+    double fabs(double arg)
+    double fmax(double x, double y)
+    double sin(double arg)
+    double sqrt(double arg)
 
 ### Types
 
@@ -34,7 +34,7 @@ ctypedef np.complex128_t complex_t
 
 cdef class ComplexMath:
     @staticmethod
-    cdef double abs_sqd(double complex z) nogil
+    cdef double norm(double complex z) nogil
 
     @staticmethod
     cdef bint ceq(complex_t z1, complex_t z2) nogil

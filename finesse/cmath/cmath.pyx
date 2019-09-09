@@ -21,22 +21,22 @@ this extension.**
 
 cimport numpy as np
 
-cdef extern from "complex.h":
-    double cabs(double complex z) nogil
-    double complex cpow(double complex x, double complex y) nogil
-    double cimag(double complex z) nogil
-    double creal(double complex z) nogil
-    double complex csqrt(double complex z) nogil
-    double complex conj(double complex z) nogil
+cdef extern from "complex.h" nogil:
+    double cabs(double complex z)
+    double complex cpow(double complex x, double complex y)
+    double cimag(double complex z)
+    double creal(double complex z)
+    double complex csqrt(double complex z)
+    double complex conj(double complex z)
 
-cdef extern from "math.h":
-    double atan2(double y, double x) nogil
-    double cos(double arg) nogil
-    double exp(double arg) nogil
-    double fabs(double arg) nogil
-    double fmax(double x, double y) nogil
-    double sin(double arg) nogil
-    double sqrt(double arg) nogil
+cdef extern from "math.h" nogil:
+    double atan2(double y, double x)
+    double cos(double arg)
+    double exp(double arg)
+    double fabs(double arg)
+    double fmax(double x, double y)
+    double sin(double arg)
+    double sqrt(double arg)
 
 cdef extern from "../constants.h":
     long double PI
@@ -55,7 +55,7 @@ ctypedef np.complex128_t complex_t
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
     @staticmethod
-    cdef double abs_sqd(double complex z) nogil:
+    cdef double norm(double complex z) nogil:
         return creal(z) * creal(z) + cimag(z) * cimag(z)
 
     @staticmethod
@@ -99,14 +99,14 @@ cdef class ComplexMath:
         if ComplexMath.ceq(z, COMPLEX_0):
             raise ValueError("Complex division by zero.")
 
-        inv_abs_sqd_z = 1.0 / ComplexMath.abs_sqd(z)
+        inv_abs_sqd_z = 1.0 / ComplexMath.norm(z)
 
         res[0] = creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
         return 0
 
     @staticmethod
     cdef complex_t inv_complex_unsafe(complex_t z) nogil:
-        cdef double inv_abs_sqd_z = 1.0 / ComplexMath.abs_sqd(z)
+        cdef double inv_abs_sqd_z = 1.0 / ComplexMath.norm(z)
 
         return creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
 
