@@ -16,6 +16,7 @@ If you are new to Cython, or need a refresher on some key language concepts, the
 
     extension_structure
     cmath_extension
+    note_on_class_pxd
     optimising
     exceptions
     annotations
@@ -28,7 +29,7 @@ Useful resources
 ----------------
 
 `The Cython documentation <https://cython.readthedocs.io/en/latest/>`_
-    for the documentation.
+    for the latest documentation pages.
 
 `Cython for NumPy users <https://cython.readthedocs.io/en/latest/src/userguide/numpy_tutorial.html#numpy-tutorial>`_
     on the use of Cython with NumPy.

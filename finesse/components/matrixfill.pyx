@@ -16,19 +16,26 @@ cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
 
-def mirror_fill(mirror, sim, values, double lambda0):
+def mirror_fill(mirror, sim, dict values, double lambda0):
     cdef:
         double f0 = C_LIGHT / lambda0
         double k = 2 * PI / lambda0
 
-    _it = 1.0j * sqrt(values['T'])
-    _r = sqrt(values['R'])
-    phi = Math.radians(values["phi"])
+        complex_t _it = 1.0j * sqrt(values['T'])
+        double _r = sqrt(values['R'])
 
-    fac = 1.0j * k * _r  # scaling factor for longitudinal motion
+        double phi = Math.radians(values['phi'])
+        double phi_scaled
+        complex_t _tuning
+        complex_t _ctuning
+
+        double fval # current value of the frequency object
+
+        complex_t fac = 1.0j * k * _r # scaling factor for longitudinal motion
 
     for freq in sim.frequencies:
-        phi_scaled = phi * (1 + freq.f / f0)
+        fval = <double>freq.f
+        phi_scaled = phi * (1 + fval / f0)
 
         _tuning = cexp(-2.0j * phi_scaled)
         _ctuning = conj(_tuning)

@@ -26,6 +26,7 @@ def ccd_output(
         int n, m
         Py_ssize_t freq_idx, field_idx, i, j
         double freq
+        double given_freq
         complex_t at
         complex_t z_ij = COMPLEX_0
         double phase
@@ -35,6 +36,7 @@ def ccd_output(
         Py_ssize_t Npts = x.shape[0]
 
     if f is not None:
+        given_freq = <double>f
         for i in range(Npts):
             xval = x[i]
             for j in range(Npts):
@@ -42,7 +44,7 @@ def ccd_output(
                 yval = y[j]
                 for freq_idx in range(Nfreqs):
                     freq = freqs[freq_idx]
-                    if Math.float_eq(freq, f):
+                    if Math.float_eq(freq, given_freq):
                         at = COMPLEX_0
                         for field_idx in range(Nfields):
                             n = homs[field_idx][0]
