@@ -183,7 +183,7 @@ class KatParser:
         """
         def resolve_ports(model, args, kwargs):
             for i, v in enumerate(args):
-                if isinstance(v, str):
+                if isinstance(v, str) and "." in v:
                     port = model
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
@@ -193,7 +193,7 @@ class KatParser:
                         port = getattr(port, attr)
                     args[i] = port
             for k, v in kwargs.items():
-                if isinstance(v, str):
+                if isinstance(v, str) and "." in v:
                     port = model
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
