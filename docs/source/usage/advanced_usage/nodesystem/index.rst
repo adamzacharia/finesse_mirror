@@ -1,3 +1,4 @@
+.. _ports:
 .. include:: /defs.hrst
 
 The Port and Node System

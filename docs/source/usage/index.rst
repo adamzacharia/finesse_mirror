@@ -11,3 +11,4 @@ using Finesse.
 
     simple_mode
     advanced_usage/index
+    syntax
