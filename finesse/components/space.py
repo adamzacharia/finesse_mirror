@@ -266,9 +266,9 @@ class Space(Connector):
                         )
                     )
             with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
-                mat[:] = -a
+                mat[:] = a
             with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
-                mat[:] = -a
+                mat[:] = a
 
         if sim.is_audio:
             di = np.diag_indices(sim.nhoms)
