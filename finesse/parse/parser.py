@@ -348,7 +348,7 @@ class _KatComponentLEX(Lexer):
     literals = {'='}
 
     FUNCTION_NAME = "cos|sin"
-    PARAMETER = "[$&][a-zA-Z_][a-zA-Z0-9_.]*"
+    PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
     PLUS = r"\+"
     MINUS = r"-"
     TIMES = r"\*"
@@ -368,8 +368,6 @@ class _KatComponentLEX(Lexer):
     @_(r"[+-]?inf",
        r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
     def NUMBER(self, t):
-        if t.value.startswith("$"):
-            return t
         if re.match(".*[pnumkMGT]$", t.value):
             t.value = t.value.replace("p", "e-12")
             t.value = t.value.replace("n", "e-9")
@@ -520,18 +518,16 @@ class _KatYACC(Parser):
         string = p[0]
         if self.prefix is not None:
             c = string[0]
-            string = string.lstrip("$&")
+            string = string.lstrip("&")
             string = c + self.prefix + "_" + string
         def fn(model, mapping, string):
             comp = model
-            param = string.lstrip("$&")
+            param = string.lstrip("&")
             if param in mapping:
                 param = mapping[param]
             for attr in param.split("."):
                 comp = getattr(comp, attr)
-            if string.startswith('&'):
-                return comp.ref
-            return comp.eval()
+            return comp.ref
         return lambda model, mapping: fn(model, mapping, string)
 
     @_("FUNCTION_NAME LPAREN expr RPAREN")
@@ -609,7 +605,7 @@ class _KatYACC(Parser):
     @_("EXTERN LPAREN PARAMETER STRING RPAREN")
     def instruction(self, p):
         name = self.prefix + "." + p.STRING
-        param = self.prefix + "_" + p.PARAMETER.lstrip("&$")
+        param = self.prefix + "_" + p.PARAMETER.lstrip("&")
         self.exports[name] = param
 
     @_("NAME '=' STRING")
