@@ -16,14 +16,41 @@ LOGGER = logging.getLogger(__name__)
 
 
 def maxtem(model, value):
+    """Set the model maxtem to the specified value"""
     model.maxtem = value
 
 
 def gauss(model, node, **kwargs):
+    """
+    Set the q value at a node, either directly or by specifiying waist
+    size w0 and distance to waist z. Additionally, to set different q
+    values in x and y, x-y pairs of any of the above parameters can be
+    specified, such as qx, qy, w0x etc. For more detail, see
+    :class:`.gaussian.BeamParam`
+
+    Parameters
+    ==========
+    model: :class:`.Model`:
+        The model to modify
+
+    node: :class:`.components.Node`:
+        The node to set the q value at.
+
+    q: complex, optional:
+        Complex beam parameter at the node.
+
+    w0: float, optional:
+        Size of the beam waist (in metres). Must be specified together
+        with z.
+
+    z: float, optional:
+        Distance to the beam waist(in metres). Must be specified
+        together with w0
+    """
     if "q" in kwargs:
         if len(kwargs) > 1:
             raise ValueError("Cannot specify both q and another parameter")
-        node.q = kwargs["q"]
+        node.q = complex(kwargs["q"])
     elif len({"qx", "qy"} & kwargs.keys()) > 0:
         if len({"qx", "qy"} & kwargs.keys()) != 2:
             raise ValueError("Must specify both qx and qy, or just q")
@@ -45,6 +72,14 @@ def gauss(model, node, **kwargs):
                   gaussian.BeamParam(w0=kwargs["w0y"], z=kwargs["zy"]),)
     else:
         raise ValueError("Invalid arguments to gauss")
+
+
+def modes(model, *args, **kwargs):
+    """Wrapper around :func:`.Model.select_modes`"""
+    if isinstance(args[0], list):
+        for i, mode in enumerate(args[0]):
+            args[0][i] = f"{mode:02d}"
+    model.select_modes(*args, **kwargs)
 
 
 class KatParser:
@@ -88,7 +123,8 @@ class KatParser:
     # function (and hence don't have a mandatory name parameter)
     commands = {
         "maxtem": maxtem,
-        "gauss": gauss
+        "gauss": gauss,
+        "modes": modes,
     }
 
     analysis_constructors = {
@@ -308,7 +344,7 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("maxtem", "gauss")
+    @_("maxtem", "gauss", "modes")
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -473,7 +509,8 @@ class _KatYACC(Parser):
 
     @_("expr",
        "STRING",
-       "tags")
+       "tags",
+       "numbers")
     def value(self, p):
         return p[0]
 
@@ -488,14 +525,10 @@ class _KatYACC(Parser):
         if not callable(lhs) and not callable(rhs):
             return operation(lhs, rhs)
         if not callable(lhs):
-            lhs_fn = lambda _: lhs
-        else:
-            lhs_fn = lhs
+            return lambda model, mapping: operation(lhs, rhs(model, mapping))
         if not callable(rhs):
-            rhs_fn = lambda _: rhs
-        else:
-            rhs_fn = rhs
-        return lambda model, mapping: operation(lhs_fn(model, mapping), rhs_fn(model, mapping))
+            return lambda model, mapping: operation(lhs(model, mapping), rhs)
+        return lambda model, mapping: operation(lhs(model, mapping), rhs(model, mapping))
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
@@ -569,6 +602,17 @@ class _KatYACC(Parser):
         except KeyError:
             kvlist = None
         return (vlist, kvlist)
+
+    @_("NUMBER", "number_list NUMBER")
+    def number_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
+        p[0].append(p[1])
+        return p[0]
+
+    @_("LBRACKET number_list RBRACKET")
+    def numbers(self, p):
+        return p.number_list
 
     @_("STRING", "tag_list STRING")
     def tag_list(self, p):
