@@ -522,6 +522,10 @@ class Variable(ModelElement):
         else:
             return value
 
+    @property
+    def ref(self):
+        return self.value.ref
+
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
 

@@ -102,6 +102,8 @@ class KatParser:
             "modulator": components.Modulator,
             "mod": components.Modulator,
             "lens": components.Lens,
+            "variable": components.Variable,
+            "var": components.Variable,
         },
         {
             "space": components.Space,
@@ -220,22 +222,22 @@ class KatParser:
         def resolve_ports(model, args, kwargs):
             for i, v in enumerate(args):
                 if isinstance(v, str) and "." in v:
-                    port = model
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
                     if v in imports:
                         v = imports[v]
-                    for attr in v.split("."):
+                    port = model.elements[v.split(".")[0]]
+                    for attr in v.split(".")[1:]:
                         port = getattr(port, attr)
                     args[i] = port
             for k, v in kwargs.items():
                 if isinstance(v, str) and "." in v:
-                    port = model
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
                     if v in imports:
                         v = imports[v]
-                    for attr in v.split("."):
+                    port = model.elements[v.split(".")[0]]
+                    for attr in v.split(".")[1:]:
                         port = getattr(port, attr)
                     kwargs[k] = port
 
@@ -554,11 +556,11 @@ class _KatYACC(Parser):
             string = string.lstrip("&")
             string = c + self.prefix + "_" + string
         def fn(model, mapping, string):
-            comp = model
             param = string.lstrip("&")
             if param in mapping:
                 param = mapping[param]
-            for attr in param.split("."):
+            comp = model.elements[param.split(".")[0]]
+            for attr in param.split(".")[1:]:
                 comp = getattr(comp, attr)
             return comp.ref
         return lambda model, mapping: fn(model, mapping, string)
