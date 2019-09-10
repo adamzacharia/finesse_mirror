@@ -9,6 +9,8 @@ a brief description of the contents of each.
     {contents}
 """
 
+import os
+
 import finesse.parse.legacy as legacy
 from finesse.parse.parser import KatParser, KatParserError
 
@@ -31,7 +33,7 @@ def parse(commands, finesse2=False):
         The constructed model.
     """
     k = get_parser(finesse2)
-    if commands.endswith(".kat"):
+    if os.path.isfile(commands):
         k.parse(path=commands)
     else:
         k.parse(text=commands)

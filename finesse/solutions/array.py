@@ -136,7 +136,7 @@ class ArraySolution(BaseSolution):
         self, detectors=None,
         index=None,
         logx=False, logy=False, degrees=True,
-        figsize_scale=None,
+        figsize_scale=1,
         show=True
     ):
         r"""Plots the outputs from the specified `detectors`, or all detectors in the executed
@@ -329,7 +329,7 @@ class ArraySolution(BaseSolution):
 
                 figures[det_type] = fig
 
-        if figsize_scale is not None:
+        if figsize_scale != 1:
             for fig in figures.values():
                 fig.set_size_inches(figsize_scale * fig.get_size_inches())
 
