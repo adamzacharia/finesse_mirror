@@ -93,7 +93,7 @@ cdef class ComplexMath:
         return cpow(z, n)
 
     @staticmethod
-    cdef int inv_complex(complex_t* res, complex_t z) except -1:
+    cdef int inverse(complex_t* res, complex_t z) except -1:
         cdef double inv_abs_sqd_z
 
         if ComplexMath.ceq(z, COMPLEX_0):
@@ -105,13 +105,13 @@ cdef class ComplexMath:
         return 0
 
     @staticmethod
-    cdef complex_t inv_complex_unsafe(complex_t z) nogil:
+    cdef complex_t inverse_unsafe(complex_t z) nogil:
         cdef double inv_abs_sqd_z = 1.0 / ComplexMath.norm(z)
 
         return creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
 
     @staticmethod
-    cdef complex_t z_by_phr(complex_t z, double ph) nogil:
+    cdef complex_t rotate(complex_t z, double ph) nogil:
         cdef:
             complex_t zz
             double cph = cos(ph)
@@ -150,11 +150,11 @@ cdef class ComplexMath:
         z2 = csqrt((0.0 + cimag(q)*1j) * conj(q) / ((0.0 - cimag(q)*1j) * q))
         z3 = z1 * ComplexMath.pow_complex(z2, n)
 
-        phase = (-1.0 * k * x * x / 2.0) * ComplexMath.inv_complex_unsafe(q)
+        phase = (-1.0 * k * x * x / 2.0) * ComplexMath.inverse_unsafe(q)
 
         factor *= exp(-1.0 * cimag(phase))
 
-        return factor * ComplexMath.z_by_phr(z3, creal(phase))
+        return factor * ComplexMath.rotate(z3, creal(phase))
 
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""

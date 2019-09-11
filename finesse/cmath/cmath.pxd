@@ -43,13 +43,13 @@ cdef class ComplexMath:
     cdef complex_t pow_complex(complex_t z, double n) nogil
 
     @staticmethod
-    cdef int inv_complex(complex_t* res, complex_t z) except -1
+    cdef int inverse(complex_t* res, complex_t z) except -1
 
     @staticmethod
-    cdef complex_t inv_complex_unsafe(complex_t z) nogil
+    cdef complex_t inverse_unsafe(complex_t z) nogil
 
     @staticmethod
-    cdef complex_t z_by_phr(complex_t z, double ph) nogil
+    cdef complex_t rotate(complex_t z, double ph) nogil
 
     @staticmethod
     cdef complex_t u_nm(int n, int m, complex_t qx, complex_t qy, double x, double y, double nr, double lambda0) nogil

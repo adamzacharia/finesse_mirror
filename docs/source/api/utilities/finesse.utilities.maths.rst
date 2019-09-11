@@ -14,7 +14,7 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    z_by_ph
+    zrotate
 
 .. rubric:: Higher Order Modes
 

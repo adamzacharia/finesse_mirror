@@ -57,7 +57,7 @@ def ccd_output(
 
                             at += (
                                 ComplexMath.u_nm(n, m, qx, qy, xval, yval, nr, lambda0)
-                                * ComplexMath.z_by_phr(
+                                * ComplexMath.rotate(
                                     DC.get_DC_out(node, freq_idx, field_idx), -phase
                                 )
                             )
@@ -84,7 +84,7 @@ def ccd_output(
 
                         at += (
                             ComplexMath.u_nm(n, m, qx, qy, xval, yval, nr, lambda0)
-                            * ComplexMath.z_by_phr(
+                            * ComplexMath.rotate(
                                 DC.get_DC_out(node, freq_idx, field_idx), -phase
                             )
                         )

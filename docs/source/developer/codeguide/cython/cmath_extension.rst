@@ -38,7 +38,7 @@ in / from :mod:`.finesse.cmath`. Due to the internal mechanics of Cython, these 
 defined as part of `cdef` classes as `cdef` static-methods - effectively turning the class into a
 namespace.
 
-For example, one of the functions defined is ``finesse.cmath.ComplexMath.z_by_phr`` which takes a
+For example, one of the functions defined is ``finesse.cmath.ComplexMath.rotate`` which takes a
 complex number (of type ``double complex``) as the first argument and rotates it by an amount equal
 to the second argument in radians.
 
@@ -67,7 +67,7 @@ You can import these custom functions you need into another Cython extension via
 
     cpdef some_function(complex_t z, double nr, double lambda0):
         cdef:
-            inv_z = ComplexMath.inv_complex(z)
+            inv_z = ComplexMath.inverse(z)
             w0 = Gaussian.w0_size(z, nr, lambda0)
 
         # etc. ...
@@ -90,8 +90,8 @@ given in the example below::
     from finesse.cmath cimport complex_t
     from finesse.cmath cimport ComplexMath
 
-    def z_by_phr(complex_t z, double phr):
-        return ComplexMath.z_by_phr(z, phr)
+    def rotate(complex_t z, double phr):
+        return ComplexMath.rotate(z, phr)
 
 Note the explicit typing of the function arguments here, this allows Cython to optimise the resultant
 C code file. Also note that one cannot specify a return type for a `def` function, as CPython always

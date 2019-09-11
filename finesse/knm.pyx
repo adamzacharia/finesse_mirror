@@ -43,7 +43,7 @@ cdef complex_t rev_gouy(
     phase2 = (n2 + 0.5) * gouy_qx2 + (m2 + 0.5) * gouy_qy2
     phase = phase2 - phase1
 
-    return ComplexMath.z_by_phr(k, phase)
+    return ComplexMath.rotate(k, phase)
 
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
     cdef:
@@ -186,8 +186,8 @@ cdef complex_t k_mm(
         )
         K0 = 2.0 * creal(K)
         # NOTE not possible for conj(K) to be -1 * COMPLEX_1,
-        #      so we're fine to use unsafe version of inv_complex here
-        k1 = ComplexMath.inv_complex_unsafe(csqrt(COMPLEX_1 + conj(K)))
+        #      so we're fine to use unsafe version of inverse here
+        k1 = ComplexMath.inverse_unsafe(csqrt(COMPLEX_1 + conj(K)))
         FS = 0.5 * K / (1.0 + K0)
         F = 0.5 * conj(K)
 
@@ -222,7 +222,7 @@ cdef complex_t k_mm(
     sg = S_g(X, XS, F, FS, m1, m2)
     su = S_u(X, XS, F, FS, m1, m2)
 
-    return out1 * exp(-creal(ex)) * ComplexMath.z_by_phr(out2 * (sg - su), -cimag(ex))
+    return out1 * exp(-creal(ex)) * ComplexMath.rotate(out2 * (sg - su), -cimag(ex))
 
 cdef complex_t k_nmnm(
     int n1, int m1,
@@ -358,7 +358,7 @@ cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=Non
     #for i in prange(N, nogil=True):
     for i in range(N):
         for j in range(N):
-            offset_knm = ComplexMath.z_by_phr(knm_mat[i][j], -phase_k0000)
+            offset_knm = ComplexMath.rotate(knm_mat[i][j], -phase_k0000)
 
             if out is None:
                 knm_mat[i][j] = offset_knm

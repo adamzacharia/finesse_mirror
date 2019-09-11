@@ -82,7 +82,6 @@ def parse(file):
             # check for free function docstrings
             elif line.startswith("def") and not in_mod_docstrings:
                 name = (line.split(' ')[1]).split('(')[0]
-                functions.append((f.tell(), name))
                 functions.append(FunctionInfo(
                     name=name,
                     is_private=name.startswith('_'),
@@ -98,6 +97,9 @@ def parse(file):
 
     return sfi
 
+def find_index(iterable, value):
+    return iterable.index(value)
+
 def generate_doc_file(doc_file, sfi):
     # TODO also need to check if each directory level of doc_file exists and
     #      create the necessary folders if not
@@ -105,6 +107,21 @@ def generate_doc_file(doc_file, sfi):
     exists = os.path.isfile(doc_file)
 
     if exists: return
+
+    source_dir_idx = find_index(doc_file, "source/api")
+    const_pre_path = doc_file[:source_dir_idx]
+    from_source_path = doc_file[source_dir_idx:]
+
+    accumulated_path = ""
+    subdirs = from_source_path.split('/')
+    filename = subdirs[-1]
+    if "version" in filename or "test" in filename or "__main__" in filename:
+        return
+
+    for dirname in subdirs[-1]:
+        if not os.path.isdir(const_pre_path + accumulated_path + dirname):
+            os.mkdir(const_pre_path + accumulated_path + dirname)
+        accumulated_path += dirname + '/'
 
     class_names = [ci.name for ci in sfi.classes if not ci.is_private]
 
@@ -114,6 +131,15 @@ def generate_doc_file(doc_file, sfi):
     else:
         if not class_names: class_name = None
         else: class_name = class_names[0]
+
+    class_str = ""
+    if class_name is not None:
+        class_str += f"""
+Overview
+========
+
+.. autoclass:: {class_name}
+        """
 
     if class_name in sfi.class_methods:
         all_public_methods = [m for m in sfi.class_methods[class_name] if not m.is_private]
@@ -127,6 +153,8 @@ def generate_doc_file(doc_file, sfi):
         methods = []
         constructors = []
         constructor = None
+    
+    functions = [f.name for f in sfi.functions if not f.is_private]
 
     properties_str = ""
     if properties:
@@ -158,6 +186,19 @@ Methods
         for meth in methods:
             methods_str += f"\n\t{class_name}.{meth}"
 
+    functions_str = ""
+    if functions:
+        functions_str += """
+Functions
+=========
+
+.. autosummary::
+    :toctree: generated/
+
+        """
+        for func in functions:
+            functions_str += f"\n\t{func}"
+
     module_name = (doc_file.split('/')[-1]).replace(".rst", '')
     header_thing = ''.join(['=' for _ in range(len('``'+module_name+'``'))])
     contents = f"""{header_thing}
@@ -168,14 +209,13 @@ Methods
 
 .. currentmodule:: {module_name}
 
-Overview
-========
-
-.. autoclass:: {class_name}
+{class_str}
 
 {properties_str}
 
 {methods_str}
+
+{functions_str}
     """
 
     with open(doc_file, 'w+') as f:
@@ -200,10 +240,8 @@ def recursive_generate(file, pre_path=""):
             for sub_file in os.listdir(src_to_doc_path):
                 if sub_file.endswith(".rst"):
                     sub_doc_files.append(src_to_doc_path + '/' + sub_file)
-            #check_multiple(src_file, sub_doc_files, src_to_doc_path)
         else:
             generate_doc_file(this_doc_file, sfi)
-            #check_single(src_file, this_doc_file)
     elif not '.' in file and not file.startswith('_'):
         for sub_file in os.listdir(finesse.__file__.replace("__init__.py", pre_path + file + '/')):
             recursive_generate(sub_file, pre_path + file + '/')

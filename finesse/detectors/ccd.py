@@ -70,6 +70,8 @@ class CCD(Detector):
         return self.__do_waist_scale
 
     def get_output(self, DC, AC):
+        # TODO (sjr) need to do some caching here otherwise taking an image
+        #            of the beam every data point is very slow
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 

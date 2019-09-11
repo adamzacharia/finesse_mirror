@@ -64,9 +64,9 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     cdef complex_t q2 = apply_ABCD_c(Mabcd, q1, nr1, nr2)
     return q2
 
-def z_by_ph(complex_t z, double ph):
+def zrotate(complex_t z, double ph):
     """
-    z_by_ph(z, ph)
+    zrotate(z, ph)
 
     Rotation of the phase of a complex number by an amount in radians.
 
@@ -84,7 +84,7 @@ def z_by_ph(complex_t z, double ph):
         A new complex number defined as the rotation of the phase of `z`
         by `ph` radians.
     """
-    cdef complex_t z2 = ComplexMath.z_by_phr(z, ph)
+    cdef complex_t z2 = ComplexMath.rotate(z, ph)
     return z2
 
 def complex_equal(complex_t z1, complex_t z2):
