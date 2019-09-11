@@ -47,6 +47,7 @@ def ext_modules():
     # Stops numpy version warning, cython uses an older API on purpose
     define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
     extra_compile_args = ['-O3']
+    num_jobs = len(os.sched_getaffinity(0))
 
     if conda_include is not None:
         include_dirs.append(conda_include)
@@ -132,7 +133,7 @@ def ext_modules():
     ]
 
     # annotate flag produces html files showing level of python interaction in each cython file
-    return cythonize(exts, annotate=True, language_level=3,
+    return cythonize(exts, annotate=True, language_level=3, nthreads=num_jobs,
                      compiler_directives={
                          "embedsignature" : True,
                          "cdivision" : True
@@ -202,7 +203,25 @@ def write_version_py(filename='finesse/version.py'):
         f.close()
 
 
+def make_parallel_build():
+    import multiprocessing
+
+    def build_extensions(self):
+        """
+        Function to monkey-patch Cython.Build.build_ext.build_extensions to
+        build extensions in parallel.
+        """
+        self.check_extensions_list(self.extensions)
+        num_jobs = len(os.sched_getaffinity(0))
+
+        with multiprocessing.Pool(num_jobs) as pool:
+            pool.map(self.build_extension, self.extensions)
+
+    build_ext.build_extensions = build_extensions
+
+
 write_version_py()
+make_parallel_build()
 
 setup(
     name='finesse',
