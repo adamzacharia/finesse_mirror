@@ -214,7 +214,6 @@ def make_parallel_build():
         """
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
-        num_jobs = 2; print(num_jobs)
         try:
             with multiprocessing.Pool(num_jobs) as pool:
                 pool.map(self.build_extension, self.extensions)
