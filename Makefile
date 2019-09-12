@@ -6,7 +6,7 @@ clean:
 	find . -name "*.dll" -type f -delete
 
 realclean: clean
-	rm -rf `grep -o '^[^#]*' .gitignore`
+	git clean -fX
 	
 lint:
 	pylint --rcfile=.pylintrc ./finesse/
