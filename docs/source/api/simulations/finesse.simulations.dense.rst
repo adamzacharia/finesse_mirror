@@ -8,7 +8,5 @@
 Overview
 ========
 
-.. autoclass:: DenseMatrix
-
 .. autoclass:: DenseSimulation
     :show-inheritance:

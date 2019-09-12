@@ -16,6 +16,22 @@ class BeamProperty(enum.Enum):
 
 class BeamPropertyDetector(Detector):
     def __init__(self, name, prop, node, direction='x'):
+        if isinstance(prop, str):
+            CONVERT = {
+                "w" : BeamProperty.SIZE,
+                "w0" : BeamProperty.WAISTSIZE,
+                "z" : BeamProperty.DISTANCE,
+                "zr" : BeamProperty.RAYLEIGH,
+                "gouy" : BeamProperty.GOUY,
+                "div" : BeamProperty.DIVERGENCE,
+                "Rc" : BeamProperty.ROC,
+                "q" : BeamProperty.Q
+            }
+            if prop not in CONVERT:
+                raise ValueError(f"Unrecognised property: {prop}, expected "
+                                 f"one of: {CONVERT.keys()}")
+            prop = CONVERT[prop]
+
         if prop == BeamProperty.Q:
             dtype = np.complex128
             units = ''
@@ -25,6 +41,7 @@ class BeamPropertyDetector(Detector):
                 units = "radians"
             else:
                 units = 'm'
+
         property_to_label = {
             BeamProperty.SIZE : "Beam size",
             BeamProperty.WAISTSIZE : "Beam waist-size",
@@ -35,6 +52,9 @@ class BeamPropertyDetector(Detector):
             BeamProperty.ROC : "Beam radius of curvature",
             BeamProperty.Q : "Beam parameter"
         }
+        if prop not in property_to_label:
+            raise ValueError(f"Unrecognised property: {prop}, expected "
+                             f"one of: {property_to_label.keys()}")
 
         Detector.__init__(self, name, node, dtype=dtype, unit=units, label=property_to_label[prop])
         self.__prop = prop
@@ -42,6 +62,10 @@ class BeamPropertyDetector(Detector):
 
     @property
     def detecting(self):
+        """The property of the beam which is being detected.
+
+        :getter: Returns the detected property (read-only).
+        """
         return self.__prop
 
     def get_output(self, DC, AC):

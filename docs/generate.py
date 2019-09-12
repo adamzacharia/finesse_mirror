@@ -106,6 +106,31 @@ def generate_doc_file(doc_file, sfi):
 
     exists = os.path.isfile(doc_file)
 
+    class_names = [ci.name for ci in sfi.classes if not ci.is_private]
+
+    if len(class_names) > 1:
+        for classname in class_names:
+            leading_dir, fname = os.path.split(doc_file)
+            new_dirname = fname.split('.')[-2]
+
+            full_new_dirname = os.path.join(leading_dir, new_dirname)
+            if not os.path.isdir(full_new_dirname):
+                os.mkdir(full_new_dirname)
+
+            sfi_for_class = SourceFileInfo()
+            sfi_for_class.classes = [c for c in sfi.classes if c.name == classname]
+            assert(len(sfi_for_class.classes) == 1)
+            sfi_for_class.class_methods = sfi.class_methods.copy()
+
+            generate_doc_file(os.path.join(leading_dir, fname), sfi_for_class)
+
+        # TODO stuff
+        return
+    else:
+        if not class_names: class_name = None
+        else: class_name = class_names[0]
+
+    # TODO read in the file and check for mismatches between its contents and sfi
     if exists: return
 
     source_dir_idx = find_index(doc_file, "source/api")
@@ -119,18 +144,10 @@ def generate_doc_file(doc_file, sfi):
         return
 
     for dirname in subdirs[-1]:
-        if not os.path.isdir(const_pre_path + accumulated_path + dirname):
-            os.mkdir(const_pre_path + accumulated_path + dirname)
-        accumulated_path += dirname + '/'
-
-    class_names = [ci.name for ci in sfi.classes if not ci.is_private]
-
-    if len(class_names) > 1:
-        # TODO: split off into its own file in corresponding sub-directory
-        return
-    else:
-        if not class_names: class_name = None
-        else: class_name = class_names[0]
+        full_dirname = os.path.join(os.path.join(const_pre_path, accumulated_path), dirname)
+        if not os.path.isdir(full_dirname):
+            os.mkdir(full_dirname)
+        accumulated_path = os.path.join(accumulated_path, dirname)
 
     class_str = ""
     if class_name is not None:
@@ -153,7 +170,7 @@ Overview
         methods = []
         constructors = []
         constructor = None
-    
+
     functions = [f.name for f in sfi.functions if not f.is_private]
 
     properties_str = ""
@@ -226,20 +243,20 @@ def recursive_generate(file, pre_path=""):
         src_file = os.path.abspath(finesse.__file__.replace("__init__.py", pre_path + file))
         sfi = parse(src_file)
 
+        filename = file.split('.')[0]
         doc_real_path = os.path.dirname(os.path.realpath(__file__))
-        src_to_doc_path = doc_real_path + f"/source/api/{pre_path + '/' if pre_path else ''}{file.split('.')[0]}"
+        src_to_doc_path = doc_real_path + f"/source/api/{pre_path}{filename}"
         this_doc_file = doc_real_path + "/source/api{0}finesse.{1}{2}.rst".format(
             '/' + pre_path if pre_path else '/',
-            pre_path.split('/')[0] + '.' if pre_path else '',
-            file.split('.')[0]
+            pre_path.replace('/', '.') if pre_path else '',
+            filename
         )
         # check whether the documentation for the corresponding
         # source file is split into its own sub-directory
         if os.path.isdir(src_to_doc_path):
-            sub_doc_files = [this_doc_file]
-            for sub_file in os.listdir(src_to_doc_path):
-                if sub_file.endswith(".rst"):
-                    sub_doc_files.append(src_to_doc_path + '/' + sub_file)
+            pass
+            #print(src_to_doc_path)
+            #print(f"doc_file = {this_doc_file}")
         else:
             generate_doc_file(this_doc_file, sfi)
     elif not '.' in file and not file.startswith('_'):
