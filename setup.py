@@ -47,7 +47,7 @@ def ext_modules():
     # Stops numpy version warning, cython uses an older API on purpose
     define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
     extra_compile_args = ['-O3']
-    num_jobs = len(os.sched_getaffinity(0))
+    num_jobs = os.cpu_count()
 
     if conda_include is not None:
         include_dirs.append(conda_include)
@@ -212,7 +212,7 @@ def make_parallel_build():
         build extensions in parallel.
         """
         self.check_extensions_list(self.extensions)
-        num_jobs = len(os.sched_getaffinity(0))
+        num_jobs = os.cpu_count()
 
         with multiprocessing.Pool(num_jobs) as pool:
             pool.map(self.build_extension, self.extensions)
