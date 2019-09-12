@@ -205,6 +205,7 @@ def write_version_py(filename='finesse/version.py'):
 
 def make_parallel_build():
     import multiprocessing
+    import pickle
 
     def build_extensions(self):
         """
@@ -213,9 +214,13 @@ def make_parallel_build():
         """
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
-
-        with multiprocessing.Pool(num_jobs) as pool:
-            pool.map(self.build_extension, self.extensions)
+        num_jobs = 2; print(num_jobs)
+        try:
+            with multiprocessing.Pool(num_jobs) as pool:
+                pool.map(self.build_extension, self.extensions)
+        except pickle.PicklingError:
+            for ex in self.extensions:
+                self.build_extension(ex)
 
     build_ext.build_extensions = build_extensions
 
