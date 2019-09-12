@@ -85,14 +85,14 @@ class TraceSolution(object):
                     gouy_y = np.degrees(gouy_y)
                     w_x /= SI_VALUE[SI.CENTI]
                     w_y /= SI_VALUE[SI.CENTI]
-                    table.append([node, qx, w_x, gouy_x, qy, w_y, gouy_y])
+                    table.append([node.full_name, qx, w_x, gouy_x, qy, w_y, gouy_y])
             else:
                 headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
 
                 for node, (q, w, gouy) in self.__informative.items():
                     gouy_x = np.degrees(gouy)
                     w /= SI_VALUE[SI.CENTI]
-                    table.append([node, q, w, gouy])
+                    table.append([node.full_name, q, w, gouy])
 
         elif self.__trace_type == TraceType.UTILITY:
             headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
@@ -130,7 +130,7 @@ class TraceSolution(object):
             last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
 
             table.append([
-                last_space_node,
+                last_space_node.full_name,
                 self.__data[last_space_node]['z'],
                 self.__data[last_space_node]['q'].w0/1e-3,
                 self.__data[last_space_node]['q'].w/1e-3,

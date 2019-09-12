@@ -150,6 +150,7 @@ See also: :mod:`finesse.tracing`
     Model.ABCD
     Model.beam_trace
     Model.beam_trace_path
+    Model.create_mismatch
     Model.set_q_at
 
 .. rubric:: Creating sub-models

@@ -13,19 +13,24 @@ import networkx as nx
 import logging
 
 from finesse import constants
+
 from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
+
 from finesse.detectors import Detector, AmplitudeDetector
+
 from finesse.element import ModelElement, Symbol
+from finesse.enums import SpatialType
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
+from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import check_name, pairwise
 from finesse.frequency import Fsig
-from finesse.enums import SpatialType
-from .simulations import KLUSimulation
+
+from finesse.simulations import KLUSimulation
 
 from collections import Iterable, OrderedDict, defaultdict
 from copy import deepcopy
@@ -130,7 +135,8 @@ class Model(object):
             "startnode" : None,
             "order" : None,
             "set_symmetric" : True,
-            "symbolic" : False
+            "symbolic" : False,
+            "store" : True
         }
         self.beam_trace_logging = BeamTraceLogging(
             ABCDs=False, results=False, trace_info=False
@@ -1541,6 +1547,54 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
+    def create_mismatch(self, node, w0_mm=0, z_mm=0):
+        """Sets the beam parameters such that a mismatch of the
+        specified magnitude (in terms of :math:`w_0` and :math:`z`)
+        exists at the given `node`.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node to to create the mismatch at.
+        
+        w0_mm : float or sequence, optional
+            The percentage magnitude of the mismatch in the waist size. This
+            can also be a two-element sequence specifying the waist size mismatches
+            for an astigmatic beam. Defaults to zero percent for both planes.
+        
+        z_mm : float or sequence, optional
+            The percentage magntiude of the mismatch in the distance to
+            the waist. This can also be a two-element sequence specifying the distance
+            to waist mismatches for an astigmatic beam. Defaults to zero percent for
+            both planes.
+        """
+        if not self.__network.has_node(node.full_name):
+            raise NodeException("Specified node does not exist within the model", node)
+
+        trace = self.beam_trace(store=False)
+        qx, qy, _ = trace[node]
+        qx_w0, qy_w0 = qx.w0, qy.w0
+        qx_z, qy_z = qx.z, qy.z
+
+        if not hasattr(w0_mm, "__getitem__"):
+            qx_w0 *= 1 + (w0_mm / 100)
+            qy_w0 *= 1 + (w0_mm / 100)
+        else:
+            qx_w0 *= 1 + (w0_mm[0] / 100)
+            qy_w0 *= 1 + (w0_mm[1] / 100)
+
+        if not hasattr(z_mm, "__getitem__"):
+            qx_z *= 1 + (z_mm / 100)
+            qy_z *= 1 + (z_mm / 100)
+        else:
+            qx_z *= 1 + (z_mm[0] / 100)
+            qy_z *= 1 + (z_mm[1] / 100)
+
+        qx_bp = BeamParam(w0=qx_w0, z=qx_z)
+        qy_bp = BeamParam(w0=qy_w0, z=qy_z)
+
+        self.set_q_at(node, (qx_bp, qy_bp))
+
     def set_q_at(self, node, q, direction=None):
         """Updates the beam parameter at a specified `node` in the
         configuration.
@@ -1621,7 +1675,13 @@ class Model(object):
             return ABCD_y
         return ABCD_x, ABCD_y
 
-    def beam_trace(self, startnode=None, order=None, set_symmetric=True, symbolic=False):
+    def beam_trace(self,
+        startnode=None,
+        order=None,
+        set_symmetric=True,
+        symbolic=False,
+        store=True
+    ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
 
@@ -1814,9 +1874,10 @@ class Model(object):
             for cav in self.__cavities.keys():
                 cav.update()
         else:
-            self.__last_trace = trace
-            self._retrace_required = False
-            self._trace_changed = True
+            if store:
+                self.__last_trace = trace
+                self._retrace_required = False
+                self._trace_changed = True
 
         return trace
 
