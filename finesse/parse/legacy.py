@@ -729,6 +729,8 @@ class _KatYACC(Parser):
     """Kat file parser."""
 
     tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
+    tokens.remove("COMMENT_START")
+    tokens.remove("GNUPLOT_START")
 
     def __init__(self):
         self.reset()
