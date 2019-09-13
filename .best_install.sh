@@ -10,7 +10,7 @@ conda install numpy requests -y
 cd $FINESSE_TEST_DIR
 git pull
 cd $CWD
-ln -s $FINESSE_TEST_DIR test
+ln -s $FINESSE_TEST_DIR legacy_test
 
 # Make mytest program
 PYTEST="${CWD}/test/test3.py"
