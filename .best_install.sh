@@ -16,6 +16,12 @@ ln -s $FINESSE_TEST_DIR legacy_test
 PYTEST="${CWD}/legacy_test/test3.py"
 MYTEST="${CWD}/mytest"
 
+# Build BESTDATASERVER URL
+COMMIT=`git rev-parse HEAD`
+HOST=$BESTDATASERVER
+PRE="/filestorage/"
+URI="/commit/${COMMIT}"
+
 echo "#!/bin/bash" > $MYTEST
 echo python $PYTEST '$1' "${HOST}${PRE}upload/test/"'$BEST_TEST_NUMBER'>> $MYTEST
 chmod +x $MYTEST
