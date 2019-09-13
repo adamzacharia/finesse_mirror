@@ -20,5 +20,10 @@ echo "#!/bin/bash" > $MYTEST
 echo python $PYTEST '$1' "${HOST}${PRE}upload/test/"'$BEST_TEST_NUMBER'>> $MYTEST
 chmod +x $MYTEST
 
+# Make .best_env_var.sh on the fly as well
+BESTENV=".best_env_var.sh"
+echo "export MYTEST_DIR=${CWD}"/ >> $BESTENV
+echo export PATH='${MYTEST_DIR}:$PATH' >> $BESTENV 
+
 echo "Current Directory Structure"
 ls -la
