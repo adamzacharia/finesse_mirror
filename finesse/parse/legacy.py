@@ -438,12 +438,13 @@ class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
     tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_SPLITTER", "CAVITY",
-              "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY",
-              "FTBLOCK_END", "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS",
-              "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR",
-              "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
+              "COMMENT_START", "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER",
+              "SOURCE_FREQUENCY", "FTBLOCK_END", "FTBLOCK_START", "FUNCTION",
+              "FSIG", "GAUSS", "GNUPLOT_START", "ISOLATOR", "LASER", "LENS",
+              "LOCK", "MASK", "MAXTEM", "MIRROR", "MODULATOR", "NOPLOT",
+              "NOXAXIS", "PHASE", "POWER_DETECTOR", "QUANTUM_NOISE_DETECTOR",
+              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "TEM", "VARIABLE",
+              "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -451,6 +452,7 @@ class _KatLEX(Lexer):
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
+    GNUPLOT_START = "GNUPLOT"
     NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     POWER_DETECTOR = r"pd[0-9]*"
@@ -475,6 +477,7 @@ class _KatLEX(Lexer):
     DIRECTIONAL_BEAM_SPLITTER = r"dbs"
     MODULATOR = r"mod"
     TEM = r"tem"
+    COMMENT_START = r"/\*"
     AMPLITUDE_DETECTOR = r"ad"
     BEAM_SPLITTER = r"bs[1-2]?"
     MIRROR = r"m[1-2]?"
@@ -497,9 +500,10 @@ class _KatLEX(Lexer):
         self.lineno += t.value.count('\n')
 
     def error(self, t):
-        command = t.value.split("\n")[0].split(" ")[0]
+        line = t.value.split("\n")[0]
+        command = line.split(" ")[0]
         self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
-        self.index += len(command)
+        self.index += len(line)
         return t
 
     def eof(self, t):
@@ -521,6 +525,9 @@ class _KatLEX(Lexer):
     def CAVITY(self, t):
         self.push_state(_KatComponentLEX)
         return t
+
+    def COMMENT_START(self, t):
+        self.push_state(_KatCommentLEX)
 
     def CONSTANT(self, t):
         self.push_state(_KatComponentLEX)
@@ -553,6 +560,9 @@ class _KatLEX(Lexer):
     def GAUSS(self, t):
         self.push_state(_KatComponentLEX)
         return t
+
+    def GNUPLOT_START(self, t):
+        self.push_state(_KatCommentLEX)
 
     def ISOLATOR(self, t):
         self.push_state(_KatComponentLEX)
@@ -633,6 +643,23 @@ class _KatLEX(Lexer):
     def YAXIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
+
+
+class _KatCommentLEX(Lexer):
+    """Kat file lexer, comment state."""
+    tokens = {"END"}
+
+    @_(r"\n+")
+    def ignore_newline(self, t):
+        self.lineno += t.value.count('\n')
+
+    def error(self, t):
+        self.index += 1
+        return
+
+    @_(r"\*/", "END")
+    def END(self, t):
+        self.pop_state()
 
 
 class _KatComponentLEX(Lexer):
@@ -1128,7 +1155,6 @@ class _KatYACC(Parser):
         self.blocks[block]["yaxis"].append(dict(zip(params, values)))
 
     def error(self, p):
-        print(dir(self))
         if p is None:
             msg = "Unexpected end of file"
             self.errors.append((msg, None, None))
