@@ -19,3 +19,6 @@ MYTEST="${CWD}/mytest"
 echo "#!/bin/bash" > $MYTEST
 echo python $PYTEST '$1' "${HOST}${PRE}upload/test/"'$BEST_TEST_NUMBER'>> $MYTEST
 chmod +x $MYTEST
+
+echo "Current Directory Structure"
+ls -la
