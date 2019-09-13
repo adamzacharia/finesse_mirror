@@ -444,7 +444,7 @@ class Connector(ModelElement):
         self._abcd_matrices[(from_node, to_node, direction)] = M
         self._recompute_abcd = False
 
-    def select_loggable_knm_matrices(self, loggable, couplings=None):
+    def log_knm(self, loggable, couplings=None):
         """Select the knm matrices to log and, optionally, which mode
         couplings to log in these matrices.
 

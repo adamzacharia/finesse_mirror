@@ -1556,12 +1556,12 @@ class Model(object):
         ----------
         node : :class:`.OpticalNode`
             The node to to create the mismatch at.
-        
+
         w0_mm : float or sequence, optional
             The percentage magnitude of the mismatch in the waist size. This
             can also be a two-element sequence specifying the waist size mismatches
             for an astigmatic beam. Defaults to zero percent for both planes.
-        
+
         z_mm : float or sequence, optional
             The percentage magntiude of the mismatch in the distance to
             the waist. This can also be a two-element sequence specifying the distance
@@ -1639,6 +1639,8 @@ class Model(object):
                 if node in self.__gauss_commands:
                     qx = self.__gauss_commands[node].qx
                 self.__gauss_commands[node] = TraceDataEntry(qx, q, QSetMode.USER)
+
+        self._retrace_required
 
     def ABCD(self, from_node, to_node, via_node=None, direction=None):
         """Computes the ABCD matrix between `from_node` and `to_node`,
