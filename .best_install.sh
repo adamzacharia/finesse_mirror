@@ -4,7 +4,7 @@
 CWD=`pwd`
 
 # Install numpy (required for tests)
-conda install numpy requests -y
+conda install pip numpy requests -y
 
 # update finessetest repo
 cd $FINESSE_TEST_DIR
@@ -13,7 +13,7 @@ cd $CWD
 ln -s $FINESSE_TEST_DIR legacy_test
 
 # Make mytest program
-PYTEST="${CWD}/test/test3.py"
+PYTEST="${CWD}/legacy_test/test3.py"
 MYTEST="${CWD}/mytest"
 
 echo "#!/bin/bash" > $MYTEST
