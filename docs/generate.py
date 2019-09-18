@@ -168,10 +168,10 @@ Functions
 
     return functions_str
 
-def make_docfile_contents(module_name, class_str, properties_str, methods_str, functions_str):
-    header_thing = ''.join(['=' for _ in range(len('``'+module_name+'``'))])
+def make_docfile_contents(header_name, module_name, class_str, properties_str, methods_str, functions_str):
+    header_thing = ''.join(['=' for _ in range(len('``'+header_name+'``'))])
     contents = f"""{header_thing}
-``{module_name}``
+``{header_name}``
 {header_thing}
 
 .. automodule:: {module_name}
@@ -194,6 +194,8 @@ def generate_doc_file(doc_file, sfi):
 
     class_names = [ci.name for ci in sfi.classes if not ci.is_private]
 
+    # TODO handle enums separately, don't want to have these in a separate file
+    #      but rather all in an Enums section of the owning module file
     if len(class_names) > 1:
         leading_dir, fname = os.path.split(doc_file)
         new_dirname = fname.split('.')[-2]
@@ -203,13 +205,16 @@ def generate_doc_file(doc_file, sfi):
             os.mkdir(full_new_dirname)
 
         for classname in class_names:
-
             sfi_for_class = SourceFileInfo()
             sfi_for_class.classes = [c for c in sfi.classes if c.name == classname]
             assert(len(sfi_for_class.classes) == 1)
             sfi_for_class.class_methods = sfi.class_methods.copy()
 
-            generate_doc_file(os.path.join(leading_dir, fname), sfi_for_class)
+            new_fname = '.'.join(fname.split('.')[:-1]) + f".{classname}.rst"
+            generate_doc_file(
+                os.path.join(leading_dir, os.path.join(new_dirname, new_fname)),
+                sfi_for_class
+            )
 
         class_str = f"""
 Classes
@@ -258,14 +263,25 @@ Overview
                 constructors = []
                 constructor = None
 
+    functions = [f.name for f in sfi.functions if not f.is_private]
+
     # TODO read in the file and check for mismatches between its contents and sfi
-    if exists: return
+    if exists:
+        to_add, to_rm, contents = read_doc_file(
+            doc_file, class_names, class_name, properties, methods, functions
+        )
+        #print(class_names)
+        #print(to_add)
+        #with open(doc_file, 'w') as f:
+        #    for line in contents:
+        #        if line not in to_rm:
+        #            f.write(line)
+        return
 
     # make each sub-directory if they don't exist already
     if make_subdirs(doc_file) == -1: return
 
     # get the function names of the source file
-    functions = [f.name for f in sfi.functions if not f.is_private]
 
     # generate properties section
     properties_str = properties_section(properties, class_name)
@@ -275,12 +291,169 @@ Overview
     functions_str = functions_section(functions)
 
     module_name = (os.path.split(doc_file)[1]).replace(".rst", '')
+    header_name = module_name
+    if class_name is not None and module_name.split('.')[-1] == class_name:
+        #module_name = module_name.strip(f".{class_name}")
+        module_name = module_name.replace(f".{class_name}", '')
+
     contents = make_docfile_contents(
-        module_name, class_str, properties_str, methods_str, functions_str
+        header_name, module_name, class_str, properties_str, methods_str, functions_str
     )
 
     with open(doc_file, 'w+') as f:
         f.write(contents.strip())
+
+def section_start_index(contents, section):
+    try:
+        ssi = contents.index(section)
+    except ValueError:
+        return None
+
+    if contents[ssi + 1] != ''.join(['=' for _ in range(len(section))]):
+        return None
+
+    return ssi
+
+def parse_classes_section(contents, class_names):
+    ssi = section_start_index(contents, "Classes")
+    if ssi is None: return None, None
+
+    try:
+        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+    except ValueError:
+        return class_names, None
+
+    classnames_in_docfile = set()
+    for line in contents[(autosummary_start_idx + 2):]:
+        if not line: continue
+        classnames_in_docfile.add(line.strip())
+
+    classnames_in_srcfile = set(class_names)
+
+    to_remove = classnames_in_docfile.difference(classnames_in_srcfile)
+    to_add = classnames_in_srcfile.difference(classnames_in_docfile)
+
+    return to_add, to_remove
+
+def parse_overview_section(contents, class_name):
+    ssi = section_start_index(contents, "Overview")
+    if ssi is None: return None, None
+
+    to_add = set()
+    to_remove = set()
+
+    if not f".. autoclass:: {class_name}" in contents[ssi:]:
+        to_add.add(class_name)
+
+    for line in contents[ssi:]:
+        lstrip = line.strip()
+        if lstrip.startswith("..autoclass::") and line != f".. autoclass:: {class_name}":
+            to_remove.add(lstrip.split("::")[1].strip())
+
+    return to_add, to_remove
+
+def parse_properties_section(contents, class_name, properties):
+    ssi = section_start_index(contents, "Properties")
+    if ssi is None: return None, None
+
+    try:
+        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+    except ValueError:
+        return properties, None
+
+    properties_in_docfile = set()
+    for line in contents[(autosummary_start_idx + 2):]:
+        if not line.strip(): continue
+        properties_in_docfile.add(line.strip())
+
+    properties_in_srcfile = set([f"{class_name}.{prop}" for prop in properties])
+
+    to_remove = properties_in_docfile.difference(properties_in_srcfile)
+    to_add = properties_in_srcfile.difference(properties_in_docfile)
+
+    return to_add, to_remove
+
+def parse_methods_section(contents, class_name, methods):
+    ssi = section_start_index(contents, "Methods")
+    if ssi is None: return None, None
+
+    try:
+        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+    except ValueError:
+        return methods, None
+
+    methods_in_docfile = set()
+    for line in contents[(autosummary_start_idx + 2):]:
+        if not line.strip(): continue
+        methods_in_docfile.add(line.strip())
+
+    methods_in_srcfile = set([f"{class_name}.{meth}" for meth in methods])
+
+    to_remove = methods_in_docfile.difference(methods_in_srcfile)
+    to_add = methods_in_srcfile.difference(methods_in_docfile)
+
+    return to_add, to_remove
+
+def parse_functions_section(contents, functions):
+    ssi = section_start_index(contents, "Functions")
+    if ssi is None: return None, None
+
+    try:
+        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+    except ValueError:
+        return functions, None
+
+    functions_in_docfile = set()
+    for line in contents[(autosummary_start_idx + 2):]:
+        if not line: continue
+        functions_in_docfile.add(line.strip())
+
+    functions_in_srcfile = set(functions)
+
+    to_remove = functions_in_docfile.difference(functions_in_srcfile)
+    to_add = functions_in_srcfile.difference(functions_in_docfile)
+
+    return to_add, to_remove
+
+def read_doc_file(doc_file, class_names, class_name, properties, methods, functions):
+    with open(doc_file) as f:
+        contents = f.readlines()
+
+        classes_to_add, classes_to_rm = parse_classes_section(contents, class_names)
+        class_to_add, class_to_rm = parse_overview_section(contents, class_name)
+        props_to_add, props_to_rm = parse_properties_section(contents, class_name, properties)
+        meths_to_add, meths_to_rm = parse_methods_section(contents, class_name, methods)
+        funcs_to_add, funcs_to_rm = parse_functions_section(contents, functions)
+
+    lines_to_rm = []
+    if classes_to_rm is not None:
+        for c in classes_to_rm:
+            lines_to_rm.append(f"\t{c}")
+
+    if class_to_rm is not None:
+        for c in class_to_rm:
+            lines_to_rm.append(f"\t{c}")
+
+    if props_to_rm is not None:
+        for p in props_to_rm:
+            lines_to_rm.append(f"\t{p}")
+
+    if meths_to_rm is not None:
+        for m in meths_to_rm:
+            lines_to_rm.append(f"\t{m}")
+
+    if funcs_to_rm is not None:
+        for f in funcs_to_rm:
+            lines_to_rm.append(f"\t{f}")
+
+    return {
+        "classes" : classes_to_add,
+        "class" : class_to_add,
+        "properties" : props_to_add,
+        "methods" : meths_to_add,
+        "functions" : funcs_to_add
+    }, lines_to_rm, contents
+
 
 def recursive_generate(file, pre_path=""):
     if file.endswith(".py") and file != "__init__.py":
