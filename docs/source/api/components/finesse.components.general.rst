@@ -31,3 +31,4 @@ Classes
     Connector
     FrequencyGenerator
     Surface
+    Variable

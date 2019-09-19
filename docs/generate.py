@@ -4,13 +4,13 @@ Script to generate documentation pages from the Finesse source code.
 Author: Samuel Rowlinson
 """
 
-import os
-from copy import deepcopy
 from collections import namedtuple
-import itertools
+from enum import Enum
+import os
+
 import finesse
 
-ClassInfo = namedtuple("ClassInfo", "name is_enum is_abstract is_private streampos")
+ClassInfo = namedtuple("ClassInfo", "name is_enum is_data is_abstract is_private streampos")
 FunctionInfo = namedtuple("FunctionInfo", "name is_private streampos")
 MethodInfo = namedtuple("MethodInfo", "owner name is_property is_private is_constructor streampos")
 
@@ -19,6 +19,16 @@ class SourceFileInfo(object):
         self.classes = []
         self.class_methods = {}
         self.functions = []
+
+class SectionState(Enum):
+    CLASSES = 0
+    OVERVIEW = 1
+    ENUMS = 2
+    DATACLASSES = 3
+    PROPERTIES = 4
+    METHODS = 5
+    FUNCTIONS = 6
+    NULL = 7
 
 def parse_methods(classes, file):
     methods = {}
@@ -61,6 +71,7 @@ def parse(file):
     functions = [] # holds tuples of (streampos, function_name)
     with open(file) as f:
         line = f.readline()
+        prev_line = ""
         in_mod_docstrings = False
         while line:
             if line.startswith("\"\"\"") and not in_mod_docstrings:
@@ -73,7 +84,8 @@ def parse(file):
                 name_base = (line.split(' ')[1]).split('(')
                 classes.append(ClassInfo(
                     name=name_base[0].split(':')[0],
-                    is_enum="Enum" in name_base[1] if len(name_base) > 1 else False,
+                    is_enum="Enum" in name_base[1] or "Flag" in name_base[1] if len(name_base) > 1 else False,
+                    is_data="dataclass" in prev_line,
                     is_abstract="ABC" in name_base[1] if len(name_base) > 1 else False,
                     is_private=name_base[0].startswith('_'),
                     streampos=f.tell()
@@ -88,6 +100,7 @@ def parse(file):
                     streampos=f.tell()
                 ))
 
+            prev_line = line
             line = f.readline()
 
         sfi = SourceFileInfo()
@@ -115,6 +128,38 @@ def make_subdirs(doc_file):
         accumulated_path = os.path.join(accumulated_path, dirname)
 
     return 0
+
+def enums_section(enums):
+    enums_str = ""
+    if enums:
+        enums_str += """
+Enums
+=====
+
+.. autosummary::
+    :toctree: generated/
+
+        """
+        for enum in enums:
+            enums_str += f"\n\t{enum}"
+
+    return enums_str
+
+def dataclasses_section(dataclasses):
+    dataclasses_str = ""
+    if dataclasses:
+        dataclasses_str += """
+Dataclasses
+===========
+
+.. autosummary::
+    :toctree: generated/
+
+        """
+        for dc in dataclasses:
+            dataclasses_str += f"\n\t{dc}"
+
+    return dataclasses_str
 
 def properties_section(properties, class_name):
     properties_str = ""
@@ -168,7 +213,13 @@ Functions
 
     return functions_str
 
-def make_docfile_contents(header_name, module_name, class_str, properties_str, methods_str, functions_str):
+def make_docfile_contents(
+    header_name, module_name,
+    class_str,
+    enums_str, dataclasses_str,
+    properties_str, methods_str,
+    functions_str
+):
     header_thing = ''.join(['=' for _ in range(len('``'+header_name+'``'))])
     contents = f"""{header_thing}
 ``{header_name}``
@@ -179,6 +230,10 @@ def make_docfile_contents(header_name, module_name, class_str, properties_str, m
 .. currentmodule:: {module_name}
 
 {class_str}
+
+{enums_str}
+
+{dataclasses_str}
 
 {properties_str}
 
@@ -192,7 +247,8 @@ def make_docfile_contents(header_name, module_name, class_str, properties_str, m
 def generate_doc_file(doc_file, sfi):
     exists = os.path.isfile(doc_file)
 
-    class_names = [ci.name for ci in sfi.classes if not ci.is_private]
+    class_names = [ci.name for ci in sfi.classes
+                   if not ci.is_private and not ci.is_enum and not ci.is_data]
 
     # TODO handle enums separately, don't want to have these in a separate file
     #      but rather all in an Enums section of the owning module file
@@ -263,31 +319,49 @@ Overview
                 constructors = []
                 constructor = None
 
+    enums = [c.name for c in sfi.classes if c.is_enum and not c.is_private]
+    dataclasses = [c.name for c in sfi.classes if c.is_data and not c.is_private]
     functions = [f.name for f in sfi.functions if not f.is_private]
 
     # TODO read in the file and check for mismatches between its contents and sfi
     if exists:
-        to_add, to_rm, contents = read_doc_file(
-            doc_file, class_names, class_name, properties, methods, functions
-        )
-        #print(class_names)
-        #print(to_add)
-        #with open(doc_file, 'w') as f:
-        #    for line in contents:
-        #        if line not in to_rm:
-        #            f.write(line)
+        #if doc_file.endswith("finesse.frequency.rst"):
+        #    to_add, to_rm, fcontents = read_doc_file(
+        #        doc_file, class_names, class_name, properties, methods, functions
+        #    )
+
+        #    if needs_update(to_add, to_rm):
+        #        ss = SectionState.NULL
+        #        with open(doc_file, 'w') as f:
+        #            for i, line in enumerate(fcontents):
+        #                if line not in to_rm:
+        #                    print(f"Writing line: {line}")
+        #                    f.write(line)
+
+        #                if line == "Classes\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.CLASSES
+        #                elif line == "Overview\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.OVERVIEW
+        #                elif line == "Enums\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.ENUMS
+        #                elif line == "Dataclasses\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.DATACLASSES
+        #                elif line == "Properties\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.PROPERTIES
+        #                elif line == "Methods\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.METHODS
+        #                elif line == "Functions\n" and line[i+1].startswith('='):
+        #                    ss = SectionState.FUNCTIONS
         return
 
     # make each sub-directory if they don't exist already
     if make_subdirs(doc_file) == -1: return
 
-    # get the function names of the source file
-
-    # generate properties section
+    # generate each section
+    enums_str = enums_section(enums)
+    dataclasses_str = dataclasses_section(dataclasses)
     properties_str = properties_section(properties, class_name)
-    # generate methods section
     methods_str = methods_section(methods, constructor, class_name)
-    # generate functions section
     functions_str = functions_section(functions)
 
     module_name = (os.path.split(doc_file)[1]).replace(".rst", '')
@@ -297,19 +371,29 @@ Overview
         module_name = module_name.replace(f".{class_name}", '')
 
     contents = make_docfile_contents(
-        header_name, module_name, class_str, properties_str, methods_str, functions_str
+        header_name, module_name,
+        class_str,
+        enums_str, dataclasses_str,
+        properties_str, methods_str,
+        functions_str
     )
 
     with open(doc_file, 'w+') as f:
         f.write(contents.strip())
 
+def needs_update(to_add, to_remove):
+    any_add = any([thing is not None and thing for thing in to_add.values()])
+    any_remove = True if to_remove else False
+
+    return any_add | any_remove
+
 def section_start_index(contents, section):
     try:
-        ssi = contents.index(section)
+        ssi = contents.index(section+'\n')
     except ValueError:
         return None
 
-    if contents[ssi + 1] != ''.join(['=' for _ in range(len(section))]):
+    if contents[ssi + 1] != ''.join(['=' for _ in range(len(section))]) + '\n':
         return None
 
     return ssi
@@ -319,13 +403,16 @@ def parse_classes_section(contents, class_names):
     if ssi is None: return None, None
 
     try:
-        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+        asi = contents[ssi:].index(".. autosummary::\n") + ssi
     except ValueError:
         return class_names, None
 
     classnames_in_docfile = set()
-    for line in contents[(autosummary_start_idx + 2):]:
-        if not line: continue
+    for line in contents[(asi + 2):]:
+        if not line or line == '\n': continue
+        if not line.startswith('\t') and not line.startswith("    "):
+            break
+
         classnames_in_docfile.add(line.strip())
 
     classnames_in_srcfile = set(class_names)
@@ -342,12 +429,12 @@ def parse_overview_section(contents, class_name):
     to_add = set()
     to_remove = set()
 
-    if not f".. autoclass:: {class_name}" in contents[ssi:]:
+    if not f".. autoclass:: {class_name}\n" in contents[ssi:]:
         to_add.add(class_name)
 
     for line in contents[ssi:]:
         lstrip = line.strip()
-        if lstrip.startswith("..autoclass::") and line != f".. autoclass:: {class_name}":
+        if lstrip.startswith("..autoclass::") and line != f".. autoclass:: {class_name}\n":
             to_remove.add(lstrip.split("::")[1].strip())
 
     return to_add, to_remove
@@ -357,13 +444,17 @@ def parse_properties_section(contents, class_name, properties):
     if ssi is None: return None, None
 
     try:
-        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+        asi = contents[ssi:].index(".. autosummary::\n") + ssi
     except ValueError:
         return properties, None
 
     properties_in_docfile = set()
-    for line in contents[(autosummary_start_idx + 2):]:
-        if not line.strip(): continue
+    for line in contents[(asi + 2):]:
+        if not line or line == '\n':
+            continue
+        if not line.startswith('\t') and not line.startswith("    "):
+            break
+
         properties_in_docfile.add(line.strip())
 
     properties_in_srcfile = set([f"{class_name}.{prop}" for prop in properties])
@@ -378,13 +469,16 @@ def parse_methods_section(contents, class_name, methods):
     if ssi is None: return None, None
 
     try:
-        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+        asi = contents[ssi:].index(".. autosummary::\n") + ssi
     except ValueError:
         return methods, None
 
     methods_in_docfile = set()
-    for line in contents[(autosummary_start_idx + 2):]:
-        if not line.strip(): continue
+    for line in contents[(asi + 2):]:
+        if not line or line == '\n':
+            continue
+        if not line.startswith('\t') and not line.startswith("    "):
+            break
         methods_in_docfile.add(line.strip())
 
     methods_in_srcfile = set([f"{class_name}.{meth}" for meth in methods])
@@ -399,13 +493,16 @@ def parse_functions_section(contents, functions):
     if ssi is None: return None, None
 
     try:
-        autosummary_start_idx = contents[ssi:].index(".. autosummary::")
+        asi = contents[ssi:].index(".. autosummary::\n") + ssi
     except ValueError:
         return functions, None
 
     functions_in_docfile = set()
-    for line in contents[(autosummary_start_idx + 2):]:
-        if not line: continue
+    for line in contents[(asi + 2):]:
+        if not line or line == '\n':
+            continue
+        if not line.startswith('\t') and not line.startswith("    "):
+            break
         functions_in_docfile.add(line.strip())
 
     functions_in_srcfile = set(functions)
@@ -428,23 +525,28 @@ def read_doc_file(doc_file, class_names, class_name, properties, methods, functi
     lines_to_rm = []
     if classes_to_rm is not None:
         for c in classes_to_rm:
-            lines_to_rm.append(f"\t{c}")
+            lines_to_rm.append(f"    {c}\n")
+            lines_to_rm.append(f"\t{c}\n")
 
     if class_to_rm is not None:
         for c in class_to_rm:
-            lines_to_rm.append(f"\t{c}")
+            lines_to_rm.append(f"    {c}\n")
+            lines_to_rm.append(f"\t{c}\n")
 
     if props_to_rm is not None:
         for p in props_to_rm:
-            lines_to_rm.append(f"\t{p}")
+            lines_to_rm.append(f"    {p}\n")
+            lines_to_rm.append(f"\t{p}\n")
 
     if meths_to_rm is not None:
         for m in meths_to_rm:
-            lines_to_rm.append(f"\t{m}")
+            lines_to_rm.append(f"    {m}\n")
+            lines_to_rm.append(f"\t{m}\n")
 
     if funcs_to_rm is not None:
         for f in funcs_to_rm:
-            lines_to_rm.append(f"\t{f}")
+            lines_to_rm.append(f"    {f}\n")
+            lines_to_rm.append(f"\t{f}\n")
 
     return {
         "classes" : classes_to_add,

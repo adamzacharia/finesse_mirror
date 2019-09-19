@@ -10,9 +10,10 @@ Classes
 =======
 
 .. autosummary::
-    :toctree: frequency
+    :toctree: frequency/
 
     Frequency
+    Fsig
 
 Functions
 =========

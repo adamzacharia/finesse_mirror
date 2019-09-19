@@ -5,22 +5,13 @@
 ===========================================================================
 
 .. automodule:: finesse.components.mechanical
-
-Overview
-========
 .. currentmodule:: finesse.components.mechanical
-.. autoclass:: Joint
-    :show-inheritance:
-.. autoclass:: PZT
-    :show-inheritance:
 
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a joint
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: mechanical/
 
-    Joint.__init__
-    Joint.connect
+    Joint
+    PZT

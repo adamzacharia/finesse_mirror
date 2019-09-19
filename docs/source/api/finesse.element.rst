@@ -21,6 +21,7 @@ Classes
     Operation
     Symbol
     parameter
+    Parameter
     ParameterRef
     ModelElement
 
