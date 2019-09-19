@@ -27,7 +27,7 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
-from finesse.utilities import check_name, pairwise
+from finesse.utilities import valid_name, pairwise
 from finesse.frequency import Fsig
 
 from finesse.simulations import KLUSimulation
@@ -138,6 +138,7 @@ class Model(object):
             "symbolic" : False,
             "store" : True
         }
+        self.__prev_beam_trace_args = None
         self.beam_trace_logging = BeamTraceLogging(
             ABCDs=False, results=False, trace_info=False
         )
@@ -552,8 +553,12 @@ class Model(object):
         f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
             Frequency of the field to detect.
         """
+        node_name = node.tag
+        if node_name is None or not valid_name(node_name):
+            node_name = node.full_name.replace('.', '_')
+
         for n, m in self.__homs:
-            self.add(AmplitudeDetector(f"ad{n}{m}", node, f, n, m))
+            self.add(AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m))
 
     @property
     def phase_level(self):
@@ -1715,6 +1720,10 @@ class Model(object):
             for the trace at each node. Note that if `symbolic` is true, then
             then the :attr:`Model.last_trace` attribute is NOT updated.
 
+        store : bool, optional
+            Flag to determine whether to store the results of a beam trace in
+            in the :attr:`Model.last_trace` property.
+
         Raises
         ------
         e1 : :class:`.NodeException`
@@ -1732,6 +1741,10 @@ class Model(object):
         """
         if symbolic:
             raise NotImplementedError()
+
+        state = (startnode, order, set_symmetric, symbolic, store)
+        if state != self.__prev_beam_trace_args:
+            self._retrace_required = True
 
         if not self._retrace_required:
             self._trace_changed = False
@@ -1849,7 +1862,7 @@ class Model(object):
                 for node in diff:
                     # ... but we've encountered a node which has no successors,
                     # then set node.opposite.q to -q* as it's the only option
-                    if not list(self.optical_network.successors(node.opposite)):
+                    if not list(self.optical_network.successors(node.opposite.full_name)):
                         tde = trace_results[node.opposite]
                         trace_results[node] = TraceDataEntry(
                             -tde.qx.conjugate(), -tde.qy.conjugate(), QSetMode.AUTO
@@ -1880,6 +1893,8 @@ class Model(object):
                 self.__last_trace = trace
                 self._retrace_required = False
                 self._trace_changed = True
+
+        self.__prev_beam_trace_args = (startnode, order, set_symmetric, symbolic, store)
 
         return trace
 

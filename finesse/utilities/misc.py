@@ -5,6 +5,9 @@ from itertools import tee
 
 import numpy as np
 
+def valid_name(name):
+    return re.compile("^[a-zA-Z0-9_]*$").match(name)
+
 def check_name(name):
     """Checks the validity of a component or node name.
 
@@ -23,7 +26,7 @@ def check_name(name):
     Exception
         If `name` contains non-alphanumeric / underscore characters.
     """
-    if not re.compile("^[a-zA-Z0-9_]*$").match(name):
+    if not valid_name(name):
         raise Exception("Name `{}` is not valid. Alphanumeric and underscores only".format(name))
     return name
 

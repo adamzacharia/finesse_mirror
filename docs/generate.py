@@ -325,33 +325,21 @@ Overview
 
     # TODO read in the file and check for mismatches between its contents and sfi
     if exists:
-        #if doc_file.endswith("finesse.frequency.rst"):
-        #    to_add, to_rm, fcontents = read_doc_file(
-        #        doc_file, class_names, class_name, properties, methods, functions
-        #    )
+        to_add, to_rm, fcontents = read_doc_file(
+            doc_file, class_names, class_name, properties, methods, functions
+        )
 
-        #    if needs_update(to_add, to_rm):
-        #        ss = SectionState.NULL
-        #        with open(doc_file, 'w') as f:
-        #            for i, line in enumerate(fcontents):
-        #                if line not in to_rm:
-        #                    print(f"Writing line: {line}")
-        #                    f.write(line)
+        # TODO add what needs to be added, fix issues with items in to_rm - I've noticed
+        #      lots of things getting removed which shouldn't be (constructors are an easy
+        #      fix but other items seem to be getting deleted)
+        if needs_update(to_add, to_rm) and False:
+            ss = SectionState.NULL
+            with open(doc_file, 'w') as f:
+                for i, line in enumerate(fcontents):
+                    if line not in to_rm:
+                        f.write(line)
 
-        #                if line == "Classes\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.CLASSES
-        #                elif line == "Overview\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.OVERVIEW
-        #                elif line == "Enums\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.ENUMS
-        #                elif line == "Dataclasses\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.DATACLASSES
-        #                elif line == "Properties\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.PROPERTIES
-        #                elif line == "Methods\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.METHODS
-        #                elif line == "Functions\n" and line[i+1].startswith('='):
-        #                    ss = SectionState.FUNCTIONS
+                    ss = section_state(line, fcontents, i)
         return
 
     # make each sub-directory if they don't exist already
@@ -367,7 +355,6 @@ Overview
     module_name = (os.path.split(doc_file)[1]).replace(".rst", '')
     header_name = module_name
     if class_name is not None and module_name.split('.')[-1] == class_name:
-        #module_name = module_name.strip(f".{class_name}")
         module_name = module_name.replace(f".{class_name}", '')
 
     contents = make_docfile_contents(
@@ -381,6 +368,29 @@ Overview
     with open(doc_file, 'w+') as f:
         f.write(contents.strip())
 
+def section_state(line, fcontents, idx):
+    ss = SectionState.NULL
+
+    if fcontents[idx] == fcontents[-1]:
+        return ss
+
+    if line == "Classes\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.CLASSES
+    elif line == "Overview\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.OVERVIEW
+    elif line == "Enums\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.ENUMS
+    elif line == "Dataclasses\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.DATACLASSES
+    elif line == "Properties\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.PROPERTIES
+    elif line == "Methods\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.METHODS
+    elif line == "Functions\n" and fcontents[idx+1].startswith('='):
+        ss = SectionState.FUNCTIONS
+
+    return ss
+
 def needs_update(to_add, to_remove):
     any_add = any([thing is not None and thing for thing in to_add.values()])
     any_remove = True if to_remove else False
@@ -393,7 +403,10 @@ def section_start_index(contents, section):
     except ValueError:
         return None
 
-    if contents[ssi + 1] != ''.join(['=' for _ in range(len(section))]) + '\n':
+    try:
+        if contents[ssi + 1] != ''.join(['=' for _ in range(len(section))]) + '\n':
+            return None
+    except IndexError:
         return None
 
     return ssi
