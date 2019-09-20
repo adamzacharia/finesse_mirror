@@ -1111,7 +1111,8 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
 
-    @_("MAXTEM NUMBER")
+    @_("MAXTEM NUMBER",
+       "MAXTEM STRING")
     def instruction(self, p):
         block = self.block
         self.blocks[block]["maxtem"] = p[1]
@@ -1261,10 +1262,10 @@ class KatParserError(ValueError):
         "lens":     "lens name f node1 node2",
         "l":        "l name I f [phase] node",
         "maxtem":   "maxtem order",
+        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
         "m2":       "m2 name R L phi node1 node2",
         "m1":       "m1 name T L phi node1 node2",
         "m":        "m name R T phi node1 node2",
-        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
         "noplot":   "noplot output",
         "noxaxis":  None,
         "pd":       "pdtype detector type-name",
