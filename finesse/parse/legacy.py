@@ -416,6 +416,10 @@ class KatParser():
 
                 del xaxis['component']
 
+                if xaxis['starred']:
+                    xaxis['min'] += xaxis['parameter']
+                    xaxis['max'] += xaxis['parameter']
+
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                xaxis['min'],
                                                xaxis['max'],
@@ -461,7 +465,7 @@ class _KatLEX(Lexer):
     NOPLOT = r"noplot"
     GAUSS = r"gauss\*?"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
-    XAXIS = r"xaxis"
+    XAXIS = r"xaxis\*?"
     YAXIS = r"yaxis"
     ISOLATOR = r"isol"
     LOCK = r"lock\*?"
@@ -488,6 +492,7 @@ class _KatLEX(Lexer):
     ignore = "[ \t]"
     ignore_ftblock = "%%%"
     ignore_comment = "#.*"
+    ignore_comment2 = "%((?!FT).)*"
 
     def __init__(self):
         self.reset()
@@ -711,7 +716,7 @@ class _KatComponentLEX(Lexer):
                 t.value = int(t.value)
         return t
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_:+-]*\*?", "inf")
     def STRING(self, t):
         if t.value == "inf":
             t.type = "NUMBER"
@@ -1137,8 +1142,13 @@ class _KatYACC(Parser):
 
     @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
-        params = ["component", "parameter", "scale", "min", "max", "steps"]
+        params = ["component", "parameter", "scale", "min", "max", "steps", "starred"]
         values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
 
         block = self.block
         self.blocks[block]["xaxis"].append(dict(zip(params, values)))
