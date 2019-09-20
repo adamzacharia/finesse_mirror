@@ -189,18 +189,27 @@ class KatParser():
                     model.add(constructor(*args))
                     for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
-                            LOGGER.error(f"In block '{block}': {args[0]}: "
+                            LOGGER.warn(f"In block '{block}': {args[0]}: "
                                          f"Node '{n}' already assigned to"
-                                         f"'{nodes[n][0]}'.")
+                                         f"'{nodes[n][0]}', autogenerating a "
+                                         "space")
+                            n_old = n
+                            n = f"{comp['name']}_{n_old}"
+                            d["spaces"].append({
+                                "name": f"s_{n}",
+                                "node1": n,
+                                "node2": n_old,
+                                "length": 0})
+                            nodes[n] = (args[0], ns.index(n_old) + 1)
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
-                            # get the output node object corresponding to
-                            # this node and tag it
-                            _ni = getattr(
-                                getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
-                            )
-                            try: model.tag_node(_ni, n)
-                            except: pass
+                        # get the output node object corresponding to
+                        # this node and tag it
+                        _ni = getattr(
+                            getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
+                        )
+                        try: model.tag_node(_ni, n)
+                        except: pass
 
         # Connect all of the components up with spaces
         for block, d in blocks.items():
