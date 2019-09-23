@@ -189,18 +189,27 @@ class KatParser():
                     model.add(constructor(*args))
                     for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
-                            LOGGER.error(f"In block '{block}': {args[0]}: "
+                            LOGGER.warn(f"In block '{block}': {args[0]}: "
                                          f"Node '{n}' already assigned to"
-                                         f"'{nodes[n][0]}'.")
+                                         f"'{nodes[n][0]}', autogenerating a "
+                                         "space")
+                            n_old = n
+                            n = f"{comp['name']}_{n_old}"
+                            d["spaces"].append({
+                                "name": f"s_{n}",
+                                "node1": n,
+                                "node2": n_old,
+                                "length": 0})
+                            nodes[n] = (args[0], ns.index(n_old) + 1)
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
-                            # get the output node object corresponding to
-                            # this node and tag it
-                            _ni = getattr(
-                                getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
-                            )
-                            try: model.tag_node(_ni, n)
-                            except: pass
+                        # get the output node object corresponding to
+                        # this node and tag it
+                        _ni = getattr(
+                            getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
+                        )
+                        try: model.tag_node(_ni, n)
+                        except: pass
 
         # Connect all of the components up with spaces
         for block, d in blocks.items():
@@ -416,6 +425,10 @@ class KatParser():
 
                 del xaxis['component']
 
+                if xaxis['starred']:
+                    xaxis['min'] += xaxis['parameter']
+                    xaxis['max'] += xaxis['parameter']
+
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                xaxis['min'],
                                                xaxis['max'],
@@ -461,7 +474,7 @@ class _KatLEX(Lexer):
     NOPLOT = r"noplot"
     GAUSS = r"gauss\*?"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
-    XAXIS = r"xaxis"
+    XAXIS = r"xaxis\*?"
     YAXIS = r"yaxis"
     ISOLATOR = r"isol"
     LOCK = r"lock\*?"
@@ -488,6 +501,7 @@ class _KatLEX(Lexer):
     ignore = "[ \t]"
     ignore_ftblock = "%%%"
     ignore_comment = "#.*"
+    ignore_comment2 = "%((?!FT).)*"
 
     def __init__(self):
         self.reset()
@@ -711,7 +725,7 @@ class _KatComponentLEX(Lexer):
                 t.value = int(t.value)
         return t
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_:]*\*?", "inf")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_:+-]*\*?", "inf")
     def STRING(self, t):
         if t.value == "inf":
             t.type = "NUMBER"
@@ -1097,7 +1111,8 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
 
-    @_("MAXTEM NUMBER")
+    @_("MAXTEM NUMBER",
+       "MAXTEM STRING")
     def instruction(self, p):
         block = self.block
         self.blocks[block]["maxtem"] = p[1]
@@ -1137,8 +1152,13 @@ class _KatYACC(Parser):
 
     @_("XAXIS STRING STRING STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
-        params = ["component", "parameter", "scale", "min", "max", "steps"]
+        params = ["component", "parameter", "scale", "min", "max", "steps", "starred"]
         values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
 
         block = self.block
         self.blocks[block]["xaxis"].append(dict(zip(params, values)))
@@ -1242,10 +1262,10 @@ class KatParserError(ValueError):
         "lens":     "lens name f node1 node2",
         "l":        "l name I f [phase] node",
         "maxtem":   "maxtem order",
+        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
         "m2":       "m2 name R L phi node1 node2",
         "m1":       "m1 name T L phi node1 node2",
         "m":        "m name R T phi node1 node2",
-        "mod":      "mod name f midx order am/pm/yaw/pitch node1 node2",
         "noplot":   "noplot output",
         "noxaxis":  None,
         "pd":       "pdtype detector type-name",
