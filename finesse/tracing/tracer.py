@@ -335,37 +335,40 @@ class Tracer(object):
                 successors.append((branch_nodes[0], True))
                 branched_beamsplitters.add(current.component)
 
-        for nxt in successors:
+        for nxt, is_branch_node in successors:
             # now check to see if any nodes connected to the next node in successors
             # have been set with a gauss command - if so then stop this trace branch
             # and restart from that node (user traced qs take precedence)
-            for n_name in opt_network.successors(nxt[0].full_name):
-                n = self.__model.network.node[n_name]["weakref"]()
-                if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
-                        and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
-                    if self.__model.beam_trace_logging.trace_info:
-                        LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt[0].full_name} has a user-set beam parameter, "
-                                     "stopping this trace branch.")
+            # -> note we only want to do this if nxt is an output node so that this
+            #    check is only performed across a space rather than across any component
+            if not nxt.is_input:
+                for n_name in opt_network.successors(nxt.full_name):
+                    n = self.__model.network.node[n_name]["weakref"]()
+                    if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
+                            and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt.full_name} has a user-set beam parameter, "
+                                        "stopping this trace branch.")
 
-                    successors.clear()
-                    if self.__model.beam_trace_logging.trace_info:
-                        LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
-                    self.__run_simtrace(
-                        n.opposite,
-                        trace_results,
-                        traced,
-                        branched_beamsplitters=set(),
-                        from_user=True,
-                        from_cav=None,
-                        traced_cavs=traced_cavs,
-                        set_symmetric=set_symmetric)
-                    return
+                        successors.clear()
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
+                        self.__run_simtrace(
+                            n.opposite,
+                            trace_results,
+                            traced,
+                            branched_beamsplitters=set(),
+                            from_user=True,
+                            from_cav=None,
+                            traced_cavs=traced_cavs,
+                            set_symmetric=set_symmetric)
+                        return
 
             # doing a trace from a user defined q node and a cavity has been encountered
             # => stop this trace branch and let the cavity trace its own nodes
             if from_user:
                 for cav in self.__model.cavities:
-                    if any(nxt[0] == n for n in cav.path.nodes_only):
+                    if any(nxt == n for n in cav.path.nodes_only):
                         if self.__model.beam_trace_logging.trace_info:
                             LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
                                          "to let this cavity trace its own nodes.")
@@ -376,7 +379,7 @@ class Tracer(object):
             elif from_cav is not None:
                 for cav in self.__model.cavities:
                     if (cav != from_cav and cav not in traced_cavs
-                            and any(nxt[0] == n for n in cav.path.nodes_only)):
+                            and any(nxt == n for n in cav.path.nodes_only)):
                         if self.__model.beam_trace_logging.trace_info:
                             LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
                                          "to let this cavity trace its own nodes.")
@@ -384,13 +387,13 @@ class Tracer(object):
                         return
 
             # next node is a branch node so trace back from the beamsplitter port
-            if nxt[1]:
+            if is_branch_node:
                 # branch node has now been traced from a different path so need to retrace
-                if nxt[0] in traced: continue
+                if nxt in traced: continue
                 # reset current to one of the previously traced nodes
                 pre = [
                     self.__model.network.node[n]["weakref"]()
-                    for n in list(opt_network.predecessors(nxt[0].full_name))
+                    for n in list(opt_network.predecessors(nxt.full_name))
                 ]
                 current = pre[0]
                 # if a previously traced node is traced from a user set one
@@ -402,7 +405,7 @@ class Tracer(object):
 
             # now compute the ABCD transformations and fill tracer.out accordingly
             self.__simtrace_step(
-                path=self.__model.path(current, nxt[0]).data,
+                path=self.__model.path(current, nxt).data,
                 data=trace_results,
                 from_user=from_user,
                 set_symmetric=set_symmetric
@@ -410,7 +413,7 @@ class Tracer(object):
 
             traced.add(current)
             self.__run_simtrace(
-                nxt[0],
+                nxt,
                 trace_results,
                 traced, branched_beamsplitters,
                 from_user, from_cav,

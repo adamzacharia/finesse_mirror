@@ -810,6 +810,8 @@ class Model(object):
             # yet computed
             obj.update()
 
+            self._retrace_required = True
+
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
                 raise Exception("Element with name {} already added to this model".format(obj.name))
@@ -1645,7 +1647,7 @@ class Model(object):
                     qx = self.__gauss_commands[node].qx
                 self.__gauss_commands[node] = TraceDataEntry(qx, q, QSetMode.USER)
 
-        self._retrace_required
+        self._retrace_required = True
 
     def ABCD(self, from_node, to_node, via_node=None, direction=None):
         """Computes the ABCD matrix between `from_node` and `to_node`,
@@ -1894,7 +1896,7 @@ class Model(object):
                 self._retrace_required = False
                 self._trace_changed = True
 
-        self.__prev_beam_trace_args = (startnode, order, set_symmetric, symbolic, store)
+        self.__prev_beam_trace_args = state
 
         return trace
 
