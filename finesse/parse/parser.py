@@ -2,6 +2,7 @@ import logging
 import re
 import operator
 import numpy as np
+import sys
 from collections import namedtuple
 
 from sly import Lexer, Parser
@@ -263,6 +264,20 @@ class KatParser:
                     except AttributeError:
                         pass
 
+        def clean_exception(e, instruction):
+            def sub1(match):
+                n = int(match.group())
+                return str(n - 1)
+
+            line = self.text.split("\n")[instruction.line - 1]
+            msg = e.args[0].replace("__init__()", f"'{instruction.type}'")
+            msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
+            if "arguments" in msg:
+                msg = re.sub(r"\b[0-9]+\b", sub1, msg)
+            msg = f"line {instruction.line}: {msg}\n> {line}\n"
+            if len(e.args) >= 1:
+                e.args = (msg,) + e.args[1:]
+
         model = model or Model()
         imports = {}
         if self.prefix is not None:
@@ -300,10 +315,9 @@ class KatParser:
                 try:
                     c = constructor(name, *args, **kwargs)
                     model.add(c)
-                except TypeError as e:
-                    line = self.text.split("\n")[component.line - 1]
-                    msg = e.args[0].replace("__init__()", f"'{component.type}'")
-                    raise TypeError(f"line {component.line}: {msg}\n{line}")
+                except Exception as e:
+                    clean_exception(e, component)
+                    raise
 
         for command in self.parser.commands:
             fn = self.commands[command.type]
@@ -311,7 +325,11 @@ class KatParser:
             kwargs = command.args[1] or {}
 
             resolve_ports(model, args, kwargs)
-            fn(model, *args, **kwargs)
+            try:
+                fn(model, *args, **kwargs)
+            except Exception as e:
+                clean_exception(e, command)
+                raise
 
         analyses = []
 
@@ -320,7 +338,12 @@ class KatParser:
             args = _analysis.args[0] or []
             kwargs = _analysis.args[1] or {}
             resolve_parameters(model, args, kwargs)
-            analyses.append(constructor(*args, **kwargs))
+            try:
+                a = constructor(*args, **kwargs)
+                analyses.append(a)
+            except Exception as e:
+                clean_exception(e, _analysis)
+                raise
 
         if len(analyses) == 0:
             analyses.append(analysis.noxaxis(model))
