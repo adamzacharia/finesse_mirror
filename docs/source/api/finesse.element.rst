@@ -20,7 +20,6 @@ Classes
     Constant
     Operation
     Symbol
-    parameter
     Parameter
     ParameterRef
     ModelElement

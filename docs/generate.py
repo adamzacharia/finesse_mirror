@@ -248,7 +248,8 @@ def generate_doc_file(doc_file, sfi):
     exists = os.path.isfile(doc_file)
 
     class_names = [ci.name for ci in sfi.classes
-                   if not ci.is_private and not ci.is_enum and not ci.is_data]
+                   if not ci.is_private and not ci.is_enum and not ci.is_data
+                   and not ci.name == "parameter"]
 
     # TODO handle enums separately, don't want to have these in a separate file
     #      but rather all in an Enums section of the owning module file

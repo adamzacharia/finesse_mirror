@@ -125,7 +125,7 @@ def beamsplitter_fill(beamsplitter, sim, dict values, double lambda0):
 
         # Need to conjugate lower sideband in audio calculations
         do_conj = False
-        if sim.is_audio and freq.order == -1:
+        if sim.is_audio and freq.audio_order == -1:
             do_conj = True
 
         with sim.component_edge_fill(
