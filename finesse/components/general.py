@@ -474,6 +474,34 @@ class Connector(ModelElement):
 
             self._knm_logging_info["couplings"] = np.array(couplings, dtype=np.intc)
 
+    def knmnm(self, K, n1, m1, n2, m2):
+        """Obtain the value of the coupling coefficient for the given
+        node coupling and mode indices.
+
+        Parameters
+        ----------
+        K : str or :class:`numpy.ndarray`
+            The coupling coefficient matrix or a string representation
+            (e.g. "K11" or just "11" for reflection matrix at a mirror).
+        """
+        if not self.has_model:
+            raise Exception("This component is not yet part of any model.")
+
+        i = self._model.mode_index_map[(n1, m1)]
+        j = self._model.mode_index_map[(n2, m2)]
+
+        if isinstance(K, str):
+            if not K.startswith('K'): K = 'K' + K
+
+            if not hasattr(self, K):
+                raise Exception(f"No analysis performed so {K} does not exist "
+                                f"for the component: {self.name} yet.")
+
+            return getattr(self, K)[i][j]
+
+        if isinstance(K, np.ndarray):
+            return K[i][j]
+
     def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
