@@ -2,6 +2,7 @@ import logging
 import re
 import operator
 import numpy as np
+from collections import namedtuple
 
 from sly import Lexer, Parser
 
@@ -13,6 +14,8 @@ from finesse.model import Model
 from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
+
+Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
 def maxtem(model, value):
@@ -112,6 +115,8 @@ class KatParser:
             "cav": components.Cavity,
             "amplitude_detector": detectors.AmplitudeDetector,
             "ad": detectors.AmplitudeDetector,
+            "beam_property_detector": detectors.BeamPropertyDetector,
+            "bp": detectors.BeamPropertyDetector,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
             "quantum_noise_detector": detectors.QuantumNoiseDetector,
@@ -151,6 +156,7 @@ class KatParser:
         Delete all parsed code, resetting the parser to a newly constructed
         state.
         """
+        self.text = ""
         self.parser.reset()
         self.lexer.reset()
 
@@ -193,14 +199,14 @@ class KatParser:
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
         # newline
-        text = f"{text}\n"
+        self.text += f"{text}\n"
 
-        tokens = self.lexer.tokenize(text)
+        tokens = self.lexer.tokenize(self.text)
         self.parser.parse(tokens)
         errors = sorted(self.lexer.errors + self.parser.errors,
                         key=lambda tup: tup[1])
         if len(errors) > 0:
-            raise KatParserError(errors, text)
+            raise KatParserError(errors, self.text)
 
         LOGGER.info("Parsed %s", source)
 
@@ -280,23 +286,29 @@ class KatParser:
 
         for constructor_pass in self.component_constructors:
             for component in self.parser.components:
-                if component[0] not in constructor_pass:
+                if component.type not in constructor_pass:
                     continue
-                constructor = constructor_pass[component[0]]
+                constructor = constructor_pass[component.type]
                 if self.prefix is not None:
-                    name = self.prefix + "_" + component[1]
+                    name = self.prefix + "_" + component.name
                 else:
-                    name = component[1]
-                args = component[2][0] or []
-                kwargs = component[2][1] or {}
+                    name = component.name
+                args = component.args[0] or []
+                kwargs = component.args[1] or {}
 
                 resolve_ports(model, args, kwargs)
-                model.add(constructor(name, *args, **kwargs))
+                try:
+                    c = constructor(name, *args, **kwargs)
+                    model.add(c)
+                except TypeError as e:
+                    line = self.text.split("\n")[component.line - 1]
+                    msg = e.args[0].replace("__init__()", f"'{component.type}'")
+                    raise TypeError(f"line {component.line}: {msg}\n{line}")
 
         for command in self.parser.commands:
-            fn = self.commands[command[0]]
-            args = command[1][0] or []
-            kwargs = command[1][1] or {}
+            fn = self.commands[command.type]
+            args = command.args[0] or []
+            kwargs = command.args[1] or {}
 
             resolve_ports(model, args, kwargs)
             fn(model, *args, **kwargs)
@@ -304,9 +316,9 @@ class KatParser:
         analyses = []
 
         for _analysis in self.parser.analyses:
-            constructor = self.analysis_constructors[_analysis[0]]
-            args = _analysis[1][0] or []
-            kwargs = _analysis[1][1] or {}
+            constructor = self.analysis_constructors[_analysis.type]
+            args = _analysis.args[0] or []
+            kwargs = _analysis.args[1] or {}
             resolve_parameters(model, args, kwargs)
             analyses.append(constructor(*args, **kwargs))
 
@@ -355,9 +367,9 @@ class _KatLEX(Lexer):
        "quantum_noise_detector", "amplitude_detector", "signal_generator",
        "power_detector", "beam_splitter", "attribute", "modulator", "constant",
        "function", "isolator", "variable", "cavity", "maxtem", "mirror",
-       "const", "laser", "qshot", "space", "xaxis", "fsig", "func", "isol",
-       "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem", "var", "ad",
-       "bs", "pd", "qd", "sg", "l", "m", "s")
+       "const", "laser", "qshot", "space", "xaxis", "attr", "fsig", "func",
+       "isol", "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem",
+       "var", "ad", "bs", "pd", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -630,17 +642,19 @@ class _KatYACC(Parser):
     @_("COMPONENT STRING params",
        "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
-        self.components.append((p.COMPONENT, p.STRING, p.params))
+        self.components.append(
+                Instruction(p.COMPONENT, p.STRING, p.params, p.lineno)
+        )
 
     @_("COMMAND params",
        "COMMAND LPAREN params RPAREN")
     def instruction(self, p):
-        self.commands.append((p.COMMAND, p.params))
+        self.commands.append(Instruction(p.COMMAND, None, p.params, p.lineno))
 
     @_("ANALYSIS params",
        "ANALYSIS LPAREN params RPAREN")
     def instruction(self, p):
-        self.analyses.append((p.ANALYSIS, p.params))
+        self.analyses.append(Instruction(p.ANALYSIS, None, p.params, p.lineno))
 
     @_("EXTERN LPAREN STRING STRING RPAREN")
     def instruction(self, p):
