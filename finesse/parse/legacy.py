@@ -91,6 +91,8 @@ class KatParser():
                         key=lambda tup: tup[1])
         if len(errors) > 0:
             raise KatParserError(errors, text)
+        for warning in self.lexer.warnings:
+            LOGGER.warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
         self.blocks = self.parser.blocks
 
         LOGGER.info("Parsed %s", source)
@@ -190,9 +192,10 @@ class KatParser():
                     model.add(constructor(*args))
                     for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
-                            LOGGER.error(f"In block '{block}': {args[0]}: "
-                                         f"Node '{n}' already assigned to"
-                                         f"'{nodes[n][0]}'.")
+                            #raise ValueError(f"In block '{block}': {args[0]}: "
+                            #                 f"Node '{n}' already assigned to"
+                            #                 f"'{nodes[n][0]}'.")
+                            pass
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
                             # get the output node object corresponding to
@@ -372,6 +375,11 @@ class KatParser():
         for block, d in blocks.items():
             model.phase_level = parse_parameter(d["phase"])
 
+        # Startnode command
+        for block, d in blocks.items():
+            if d["startnode"] is not None:
+                model.beam_trace_args["startnode"] = nodes[d["startnode"]]
+
         # Input TEMs
         for block, d in blocks.items():
             for tem in d["tems"]:
@@ -449,11 +457,12 @@ class _KatLEX(Lexer):
               "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
               "MODULATOR", "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
+              "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
     # longest to shortest.
+    STARTNODE = r"startnode"
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
@@ -501,6 +510,7 @@ class _KatLEX(Lexer):
 
     def reset(self):
         self.errors = []
+        self.warnings = []
 
     @_(r"\n+")
     def ignore_newline(self, t):
@@ -515,6 +525,18 @@ class _KatLEX(Lexer):
 
     def eof(self, t):
         print("EOF")
+
+    @_("gnuterm", "pyterm", "trace")
+    def obsolete(self, t):
+        self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
+
+    @_("retrace")
+    def not_implemented(self, t):
+        self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
 
     # Command type tokens.
     def AMPLITUDE_DETECTOR(self, t):
@@ -632,6 +654,10 @@ class _KatLEX(Lexer):
         return t
 
     def QUANTUM_SHOT_NOISE_DETECTOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -784,7 +810,8 @@ class _KatYACC(Parser):
                 "locks": [],
                 "puts": [],
                 "maxtem": None,
-                "phase" : 3,
+                "phase": 3,
+                "startnode": None,
                 "tems": [],
                 "masks": [],
                 "noplots": [],
@@ -1128,6 +1155,11 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["phase"] = p[1]
 
+    @_("STARTNODE STRING")
+    def instruction(self, p):
+        block = self.block
+        self.blocks[block]["startnode"] = p[1]
+
     @_("TEM STRING NUMBER NUMBER NUMBER NUMBER")
     def instruction(self, p):
         params = ["component", "n", "m", "factor", "phase"]
@@ -1227,7 +1259,7 @@ class KatParserError(ValueError):
                 pos = len(text) - 1
             else:
                 line = text.split("\n")[lineno - 1]
-                pos = self.find_column(text, idx)
+                pos = find_column(text, idx)
             expected = ""
             for pattern, exp in self.expected.items():
                 if exp is not None and re.match(pattern, line) is not None:
@@ -1238,14 +1270,6 @@ class KatParserError(ValueError):
             message += " " * (pos - 1) + "^\n"
 
         super().__init__(message.rstrip("\n"), **kwargs)
-
-    @staticmethod
-    def find_column(text, index):
-        last_cr = text.rfind('\n', 0, index)
-        if last_cr < 0:
-            last_cr = 0
-        column = (index - last_cr)
-        return column
 
     expected = {
         "ad":       "ad name [n m] f node[*]",
@@ -1286,3 +1310,11 @@ class KatParserError(ValueError):
         "xaxis":    "xaxis component parameter lin/log min max steps",
         "yaxis":    "yaxis [lin/log] abs:deg/db:deg/re:im/abs/db/deg",
     }
+
+
+def find_column(text, index):
+    last_cr = text.rfind('\n', 0, index)
+    if last_cr < 0:
+        last_cr = 0
+    column = (index - last_cr)
+    return column
