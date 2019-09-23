@@ -1249,8 +1249,9 @@ class Model(object):
         Fruchterman-Reingold force-directed algorithm."""
         import matplotlib.pyplot as plt
 
-        pos = nx.spring_layout(self.network, weight="length")
+        pos = nx.drawing.layout.planar_layout(self.network)
         nx.draw(self.network, pos)
+        labels=nx.draw_networkx_labels(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
