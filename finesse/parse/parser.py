@@ -386,13 +386,14 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("quantum_shot_noise_detector", "directional_beam_splitter",
-       "quantum_noise_detector", "amplitude_detector", "signal_generator",
-       "power_detector", "beam_splitter", "attribute", "modulator", "constant",
-       "function", "isolator", "variable", "cavity", "maxtem", "mirror",
-       "const", "laser", "qshot", "space", "xaxis", "attr", "fsig", "func",
-       "isol", "lens", "lock", "mask", "cav", "dbs", "mod", "put", "tem",
-       "var", "ad", "bs", "pd", "qd", "sg", "l", "m", "s")
+    @_("beam_property_detector", "quantum_shot_noise_detector",
+       "directional_beam_splitter", "quantum_noise_detector",
+       "amplitude_detector", "signal_generator", "power_detector",
+       "beam_splitter", "attribute", "modulator", "constant", "function",
+       "isolator", "variable", "cavity", "maxtem", "mirror", "const", "laser",
+       "qshot", "space", "xaxis", "attr", "fsig", "func", "isol", "lens",
+       "lock", "mask", "cav", "dbs", "mod", "put", "tem", "var", "ad", "bp",
+       "bs", "pd", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
