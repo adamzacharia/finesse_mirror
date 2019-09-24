@@ -1,10 +1,14 @@
-=================================
-``finesse.simulations.utilities``
-=================================
+================================================
+``finesse.simulations.matrix_digraph.utilities``
+================================================
 
-.. automodule:: finesse.simulations.utilities
+.. automodule:: finesse.simulations.matrix_digraph.utilities
 
-.. currentmodule:: finesse.simulations.utilities
+.. currentmodule:: finesse.simulations.matrix_digraph.utilities
+
+
+
+
 
 
 

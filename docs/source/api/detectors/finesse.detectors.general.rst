@@ -1,30 +1,18 @@
-.. _detectors_general:
-
-==============================================================
-``finesse.detectors.general`` --- Top-level, general detectors
-==============================================================
+=============================
+``finesse.detectors.general``
+=============================
 
 .. automodule:: finesse.detectors.general
 
-Overview
-========
 .. currentmodule:: finesse.detectors.general
-.. autoclass:: Detector
-    :show-inheritance:
 
-Methods
+
+Classes
 =======
 
-.. rubric:: Constructing a detector
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: general/
 
-    Detector.__init__
-
-.. rubric:: Computing the output
-
-.. autosummary::
-    :toctree: generated/
-
-    Detector.get_output
+        
+	Detector
+	SymbolDetector

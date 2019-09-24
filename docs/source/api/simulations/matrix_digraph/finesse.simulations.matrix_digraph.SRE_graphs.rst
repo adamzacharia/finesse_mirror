@@ -1,10 +1,14 @@
-==================================
-``finesse.simulations.SRE_graphs``
-==================================
+=================================================
+``finesse.simulations.matrix_digraph.SRE_graphs``
+=================================================
 
-.. automodule:: finesse.simulations.SRE_graphs
+.. automodule:: finesse.simulations.matrix_digraph.SRE_graphs
 
-.. currentmodule:: finesse.simulations.SRE_graphs
+.. currentmodule:: finesse.simulations.matrix_digraph.SRE_graphs
+
+
+
+
 
 
 

@@ -2,7 +2,6 @@
 ``finesse.element.Parameter``
 =============================
 
-.. automodule:: finesse.element
 
 .. currentmodule:: finesse.element
 
@@ -11,7 +10,7 @@ Overview
 ========
 
 .. autoclass:: Parameter
-            
+
 
 
 
@@ -24,7 +23,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-        
+
 	Parameter.rebuild
 	Parameter.ref
 	Parameter.is_changing
@@ -43,7 +42,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
+
 	Parameter.__init__
 	Parameter.is_tunable
 	Parameter.resolve

@@ -2,8 +2,6 @@
 ``finesse.exceptions.ComponentNotConnected``
 ============================================
 
-.. automodule:: finesse.exceptions
-
 .. currentmodule:: finesse.exceptions
 
 

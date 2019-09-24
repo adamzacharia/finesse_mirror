@@ -218,14 +218,17 @@ def make_docfile_contents(
     class_str,
     enums_str, dataclasses_str,
     properties_str, methods_str,
-    functions_str
+    functions_str,
+    doc_automod
 ):
     header_thing = ''.join(['=' for _ in range(len('``'+header_name+'``'))])
+    if doc_automod: automodule = f".. automodule:: {module_name}"
+    else: automodule = ""
     contents = f"""{header_thing}
 ``{header_name}``
 {header_thing}
 
-.. automodule:: {module_name}
+{automodule}
 
 .. currentmodule:: {module_name}
 
@@ -244,15 +247,13 @@ def make_docfile_contents(
 
     return contents
 
-def generate_doc_file(doc_file, sfi):
+def generate_doc_file(doc_file, sfi, doc_automod=True):
     exists = os.path.isfile(doc_file)
 
     class_names = [ci.name for ci in sfi.classes
                    if not ci.is_private and not ci.is_enum and not ci.is_data
                    and not ci.name == "parameter"]
 
-    # TODO handle enums separately, don't want to have these in a separate file
-    #      but rather all in an Enums section of the owning module file
     if len(class_names) > 1:
         leading_dir, fname = os.path.split(doc_file)
         new_dirname = fname.split('.')[-2]
@@ -270,7 +271,8 @@ def generate_doc_file(doc_file, sfi):
             new_fname = '.'.join(fname.split('.')[:-1]) + f".{classname}.rst"
             generate_doc_file(
                 os.path.join(leading_dir, os.path.join(new_dirname, new_fname)),
-                sfi_for_class
+                sfi_for_class,
+                doc_automod=False
             )
 
         class_str = f"""
@@ -363,7 +365,8 @@ Overview
         class_str,
         enums_str, dataclasses_str,
         properties_str, methods_str,
-        functions_str
+        functions_str,
+        doc_automod
     )
 
     with open(doc_file, 'w+') as f:

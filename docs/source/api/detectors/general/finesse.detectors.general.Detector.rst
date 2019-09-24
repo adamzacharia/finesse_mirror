@@ -2,7 +2,7 @@
 ``finesse.detectors.general.Detector``
 ======================================
 
-.. automodule:: finesse.detectors.general
+
 
 .. currentmodule:: finesse.detectors.general
 

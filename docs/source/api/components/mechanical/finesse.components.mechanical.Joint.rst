@@ -2,7 +2,7 @@
 ``finesse.components.mechanical.Joint``
 =======================================
 
-.. automodule:: finesse.components.mechanical
+
 
 .. currentmodule:: finesse.components.mechanical
 

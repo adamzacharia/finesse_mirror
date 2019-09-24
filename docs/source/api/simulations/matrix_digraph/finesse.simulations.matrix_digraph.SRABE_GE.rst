@@ -1,10 +1,14 @@
-================================
-``finesse.simulations.SRABE_GE``
-================================
+===============================================
+``finesse.simulations.matrix_digraph.SRABE_GE``
+===============================================
 
-.. automodule:: finesse.simulations.SRABE_GE
+.. automodule:: finesse.simulations.matrix_digraph.SRABE_GE
 
-.. currentmodule:: finesse.simulations.SRABE_GE
+.. currentmodule:: finesse.simulations.matrix_digraph.SRABE_GE
+
+
+
+
 
 
 

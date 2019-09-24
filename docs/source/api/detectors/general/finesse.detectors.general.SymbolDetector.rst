@@ -2,7 +2,7 @@
 ``finesse.detectors.general.SymbolDetector``
 ============================================
 
-.. automodule:: finesse.detectors.general
+
 
 .. currentmodule:: finesse.detectors.general
 

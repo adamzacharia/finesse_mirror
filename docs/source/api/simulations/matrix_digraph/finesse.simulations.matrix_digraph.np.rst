@@ -1,10 +1,14 @@
-==========================
-``finesse.simulations.np``
-==========================
+=========================================
+``finesse.simulations.matrix_digraph.np``
+=========================================
 
-.. automodule:: finesse.simulations.np
+.. automodule:: finesse.simulations.matrix_digraph.np
 
-.. currentmodule:: finesse.simulations.np
+.. currentmodule:: finesse.simulations.matrix_digraph.np
+
+
+
+
 
 
 

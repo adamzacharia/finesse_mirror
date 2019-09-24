@@ -1,17 +1,21 @@
-==============================================
-``finesse.simulations.SREdense_graph_inverse``
-==============================================
+=============================================================
+``finesse.simulations.matrix_digraph.SREdense_graph_inverse``
+=============================================================
 
-.. automodule:: finesse.simulations.SREdense_graph_inverse
+.. automodule:: finesse.simulations.matrix_digraph.SREdense_graph_inverse
 
-.. currentmodule:: finesse.simulations.SREdense_graph_inverse
+.. currentmodule:: finesse.simulations.matrix_digraph.SREdense_graph_inverse
 
 
 Overview
 ========
 
 .. autoclass:: SREDenseInverter
-        
+            
+
+
+
+
 
 
 

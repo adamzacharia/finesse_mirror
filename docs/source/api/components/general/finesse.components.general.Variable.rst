@@ -2,7 +2,7 @@
 ``finesse.components.general.Variable``
 =======================================
 
-.. automodule:: finesse.components.general
+
 
 .. currentmodule:: finesse.components.general
 

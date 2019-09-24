@@ -1,10 +1,14 @@
-================================================
-``finesse.simulations.SREdense_numeric_inverse``
-================================================
+===============================================================
+``finesse.simulations.matrix_digraph.SREdense_numeric_inverse``
+===============================================================
 
-.. automodule:: finesse.simulations.SREdense_numeric_inverse
+.. automodule:: finesse.simulations.matrix_digraph.SREdense_numeric_inverse
 
-.. currentmodule:: finesse.simulations.SREdense_numeric_inverse
+.. currentmodule:: finesse.simulations.matrix_digraph.SREdense_numeric_inverse
+
+
+
+
 
 
 
