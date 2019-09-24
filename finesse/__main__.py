@@ -6,7 +6,7 @@ import numpy as np # see note below; this shouldn't be needed
 import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
-from .parse import KatParser, KatParserError
+from .parse import parse
 
 LOGGER = logging.getLogger(__name__)
 
@@ -108,6 +108,9 @@ def set_verbosity(ctx, option, value):
 @click.option("--steps", type=int,
               help="Number of steps to simulate between --start and --stop. If specified, "
               "this overrides the number of steps specified in the parsed file.")
+@click.option("--legacy", is_flag=True, default=False,
+              help="Parse kat files using the legacy Finesse 2 syntax."
+              "this overrides the number of steps specified in the parsed file.")
 @click.option("--ignore-block", "ignored_blocks", multiple=True,
               help="Ignore the specified block. Can be specified multiple times.")
 @click.option("--plot/--no-plot", default=True, show_default=True,
@@ -126,7 +129,7 @@ def set_verbosity(ctx, option, value):
               help="Silence output.")
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
-def cli(ctx, file, start, stop, steps, ignored_blocks, plot, save_figure, kat2_compare,
+def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure, kat2_compare,
         kat2_path):
     """Base CLI command group"""
     # Get state object to set verbosity, etc.
@@ -138,28 +141,20 @@ def cli(ctx, file, start, stop, steps, ignored_blocks, plot, save_figure, kat2_c
     if kat2_compare:
         raise NotImplementedError("This feature is not yet available.")
 
-    parser = KatParser()
-
     try:
         # Parse kat file.
-        parser.parse(path=file.name)
-    except KatParserError as error:
+        kat = parse(file.name, legacy)
+    except Exception as error:
         click.echo(f"There was an error parsing '{file.name}': {error}",
                    err=True)
         return
 
     try:
-        # Build model.
-        model = parser.build(ignored_blocks)
+        # Parse kat file.
+        out = kat.run()
     except Exception as error:
-        click.echo(f"There was an error building the Finesse model: {error}",
+        click.echo(f"There was an error running '{file.name}': {error}",
                    err=True)
+        return
 
-    try:
-        carrier, signal = ifo.build()
-        # TODO: override parsed xaxis values with those passed via the CLI if present.
-
-        # Run.
-        raise NotImplementedError("Running of kat scripts is not yet implemented.")
-    except Exception as error:
-        pass
+    print(out)
