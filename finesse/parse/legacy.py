@@ -468,7 +468,7 @@ class _KatLEX(Lexer):
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
     FTBLOCK_END = r"FTend"
-    GNUPLOT_START = "GNUPLOT"
+    GNUPLOT_START = r"(?i)GNUPLOT"
     NOXAXIS = r"noxaxis"
     QUANTUM_NOISE_DETECTOR = r"qnoised"
     POWER_DETECTOR = r"pd[0-9]*"
@@ -479,7 +479,7 @@ class _KatLEX(Lexer):
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
     XAXIS = r"xaxis\*?"
     YAXIS = r"yaxis"
-    ISOLATOR = r"isol"
+    ISOLATOR = r"isol|diode"
     LOCK = r"lock\*?"
     LENS = r"lens"
     ATTRIBUTE = r"attr"
@@ -528,7 +528,7 @@ class _KatLEX(Lexer):
     def eof(self, t):
         print("EOF")
 
-    @_("gnuterm", "pyterm", "trace")
+    @_("gnuterm", "pyterm", "time", "trace")
     def obsolete(self, t):
         self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
         line = self.text.split("\n")[self.lineno - 1]
