@@ -192,10 +192,9 @@ class KatParser():
                     model.add(constructor(*args))
                     for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
-                            #raise ValueError(f"In block '{block}': {args[0]}: "
-                            #                 f"Node '{n}' already assigned to"
-                            #                 f"'{nodes[n][0]}'.")
-                            pass
+                            raise ValueError(f"In block '{block}': {args[0]}: "
+                                             f"Node '{n}' already assigned to "
+                                             f"'{nodes[n][0]}'.")
                         else:
                             nodes[n] = (args[0], ns.index(n) + 1)
                             # get the output node object corresponding to
