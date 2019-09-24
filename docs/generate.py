@@ -10,9 +10,9 @@ import os
 
 import finesse
 
-ClassInfo = namedtuple("ClassInfo", "name is_enum is_data is_abstract is_private streampos")
-FunctionInfo = namedtuple("FunctionInfo", "name is_private streampos")
-MethodInfo = namedtuple("MethodInfo", "owner name is_property is_private is_constructor streampos")
+ClassInfo = namedtuple("ClassInfo", "name is_enum is_data is_abstract is_private no_doc streampos")
+FunctionInfo = namedtuple("FunctionInfo", "name is_private no_doc streampos")
+MethodInfo = namedtuple("MethodInfo", "owner name is_property is_private is_constructor no_doc streampos")
 
 class SourceFileInfo(object):
     def __init__(self):
@@ -60,6 +60,7 @@ def parse_methods(classes, file):
                     is_property=is_property,
                     is_private=is_private,
                     is_constructor=is_constructor,
+                    no_doc="__NODOC__" in line,
                     streampos=file.tell()
                 ))
 
@@ -88,6 +89,7 @@ def parse(file):
                     is_data="dataclass" in prev_line,
                     is_abstract="ABC" in name_base[1] if len(name_base) > 1 else False,
                     is_private=name_base[0].startswith('_'),
+                    no_doc="__NODOC__" in line,
                     streampos=f.tell()
                 ))
 
@@ -97,6 +99,7 @@ def parse(file):
                 functions.append(FunctionInfo(
                     name=name,
                     is_private=name.startswith('_'),
+                    no_doc="__NODOC__" in line,
                     streampos=f.tell()
                 ))
 
@@ -252,7 +255,7 @@ def generate_doc_file(doc_file, sfi, doc_automod=True):
 
     class_names = [ci.name for ci in sfi.classes
                    if not ci.is_private and not ci.is_enum and not ci.is_data
-                   and not ci.name == "parameter"]
+                   and not ci.no_doc]
 
     if len(class_names) > 1:
         leading_dir, fname = os.path.split(doc_file)
@@ -312,7 +315,7 @@ Overview
                                       if not m.is_private]
                 properties = [m.name for m in all_public_methods if m.is_property]
                 methods = [m.name for m in all_public_methods
-                           if not m.is_property and not m.is_constructor]
+                           if not m.is_property and not m.is_constructor and not m.no_doc]
                 constructors = [m.name for m in all_public_methods if m.is_constructor]
                 if constructors: constructor = constructors[0]
                 else: constructor = None
@@ -324,7 +327,7 @@ Overview
 
     enums = [c.name for c in sfi.classes if c.is_enum and not c.is_private]
     dataclasses = [c.name for c in sfi.classes if c.is_data and not c.is_private]
-    functions = [f.name for f in sfi.functions if not f.is_private]
+    functions = [f.name for f in sfi.functions if not f.is_private and not f.no_doc]
 
     # TODO read in the file and check for mismatches between its contents and sfi
     if exists:

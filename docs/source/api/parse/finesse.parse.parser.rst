@@ -1,14 +1,24 @@
-======================================================
-``finesse.parse.parser`` --- Finesse 3 kat file parser
-======================================================
+========================
+``finesse.parse.parser``
+========================
 
 .. automodule:: finesse.parse.parser
+
 .. currentmodule:: finesse.parse.parser
+
 
 Overview
 ========
 
 .. autoclass:: KatParser
+            
+
+
+
+
+
+
+
 
 Methods
 =======
@@ -16,8 +26,20 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    KatParser.__init__
-    KatParser.parse
-    KatParser.build
-    KatParser.reset
+        
+	KatParser.__init__
+	KatParser.reset
+	KatParser.parse
+	KatParser.build
 
+
+Functions
+=========
+
+.. autosummary::
+    :toctree: generated/
+
+        
+	maxtem
+	gauss
+	modes

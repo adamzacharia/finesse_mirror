@@ -714,7 +714,7 @@ class _KatYACC(Parser):
         self.errors.append((msg, p.lineno, p.index))
 
 
-class KatParserError(ValueError):
+class KatParserError(ValueError): # __NODOC__
     """Kat file parser error"""
     def __init__(self, errors, text, **kwargs):
         message = "\n"

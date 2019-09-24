@@ -1247,7 +1247,7 @@ class _KatYACC(Parser):
         pass
 
 
-class KatParserError(ValueError):
+class KatParserError(ValueError): # __NODOC__
     """Kat file parser error"""
     def __init__(self, errors, text, **kwargs):
         message = "\n"
@@ -1314,7 +1314,7 @@ class KatParserError(ValueError):
     }
 
 
-def find_column(text, index):
+def find_column(text, index): # __NODOC__
     last_cr = text.rfind('\n', 0, index)
     if last_cr < 0:
         last_cr = 0

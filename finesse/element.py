@@ -426,7 +426,7 @@ class Parameter(object):
     def __str__(self): return str(self.value)
 
 
-class parameter(object):
+class parameter(object): # __NODOC__
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.

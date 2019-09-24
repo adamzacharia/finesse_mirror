@@ -1,14 +1,24 @@
-===================================================
-``finesse.parse.legacy`` --- Legacy kat file parser
-===================================================
+========================
+``finesse.parse.legacy``
+========================
 
 .. automodule:: finesse.parse.legacy
+
 .. currentmodule:: finesse.parse.legacy
+
 
 Overview
 ========
 
 .. autoclass:: KatParser
+            
+
+
+
+
+
+
+
 
 Methods
 =======
@@ -16,8 +26,8 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    KatParser.__init__
-    KatParser.parse
-    KatParser.build
-    KatParser.reset
-
+        
+	KatParser.__init__
+	KatParser.reset
+	KatParser.parse
+	KatParser.build
