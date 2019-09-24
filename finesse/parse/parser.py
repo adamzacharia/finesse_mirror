@@ -86,6 +86,11 @@ def modes(model, *args, **kwargs):
     model.select_modes(*args, **kwargs)
 
 
+def startnode(model, node):
+    """Set the starting node for beamtracing"""
+    model.beam_trace_args["startnode"] = node
+
+
 class KatParser:
     """Kat file lexer, parser and builder."""
 
@@ -118,6 +123,7 @@ class KatParser:
             "ad": detectors.AmplitudeDetector,
             "beam_property_detector": detectors.BeamPropertyDetector,
             "bp": detectors.BeamPropertyDetector,
+            "ccd": detectors.CCD,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
             "quantum_noise_detector": detectors.QuantumNoiseDetector,
@@ -130,9 +136,10 @@ class KatParser:
     # Commands that don't construct a component, but perform some other
     # function (and hence don't have a mandatory name parameter)
     commands = {
-        "maxtem": maxtem,
         "gauss": gauss,
+        "maxtem": maxtem,
         "modes": modes,
+        "startnode": startnode,
     }
 
     analysis_constructors = {
@@ -381,7 +388,7 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("maxtem", "gauss", "modes")
+    @_("gauss", "maxtem", "modes", "startnode")
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -390,9 +397,9 @@ class _KatLEX(Lexer):
        "directional_beam_splitter", "quantum_noise_detector",
        "amplitude_detector", "signal_generator", "power_detector",
        "beam_splitter", "attribute", "modulator", "constant", "function",
-       "isolator", "variable", "cavity", "maxtem", "mirror", "const", "laser",
-       "qshot", "space", "xaxis", "attr", "fsig", "func", "isol", "lens",
-       "lock", "mask", "cav", "dbs", "mod", "put", "tem", "var", "ad", "bp",
+       "isolator", "variable", "cavity", "mirror", "const", "laser", "qshot",
+       "space", "xaxis", "attr", "fsig", "func", "isol", "lens", "lock",
+       "mask", "cav", "ccd", "dbs", "mod", "put", "tem", "var", "ad", "bp",
        "bs", "pd", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)

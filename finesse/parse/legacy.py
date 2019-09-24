@@ -377,7 +377,10 @@ class KatParser():
         # Startnode command
         for block, d in blocks.items():
             if d["startnode"] is not None:
-                model.beam_trace_args["startnode"] = nodes[d["startnode"]]
+                comp = nodes[d["startnode"]]
+                node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
+                model.beam_trace_args["startnode"] = node
+                print(model.beam_trace_args["startnode"])
 
         # Input TEMs
         for block, d in blocks.items():
