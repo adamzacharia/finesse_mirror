@@ -11,6 +11,73 @@ from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
 cdef extern from "../constants.h":
     double complex COMPLEX_0 # 0 + 0i
 
+cpdef complex_t pixel_output(
+    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
+    double x, double y,
+    double nr, double lambda0,
+    bint zero_tem00_gouy, f=None
+):
+    cdef:
+        int n, m
+        Py_ssize_t freq_idx, field_idx
+        double freq
+        double given_freq
+        complex_t at
+        complex_t z_ij = COMPLEX_0
+        double phase
+        Py_ssize_t Nfreqs = freqs.shape[0]
+        Py_ssize_t Nfields = homs.shape[0]
+
+    if f is not None:
+        given_freq = <double>f
+
+        for freq_idx in range(Nfreqs):
+            freq = freqs[freq_idx]
+            if Math.float_eq(freq, given_freq):
+                at = COMPLEX_0
+                for field_idx in range(Nfields):
+                    n = homs[field_idx][0]
+                    m = homs[field_idx][1]
+
+                    if zero_tem00_gouy:
+                        phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
+                    else:
+                        phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+
+                    at += (
+                        ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
+                        * ComplexMath.rotate(
+                            DC.get_DC_out(node, freq_idx, field_idx), -phase
+                        )
+                    )
+
+                z_ij += at
+
+    else:
+        at = COMPLEX_0
+        for freq_idx in range(Nfreqs):
+            for field_idx in range(Nfields):
+                n = homs[field_idx][0]
+                m = homs[field_idx][1]
+
+                if zero_tem00_gouy:
+                    phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
+                else:
+                    phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+
+                at += (
+                    ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
+                    * ComplexMath.rotate(
+                        DC.get_DC_out(node, freq_idx, field_idx), -phase
+                    )
+                )
+
+            z_ij += at * conj(at)
+
+    return z_ij
+
+# TODO (sjr) call pixel_output in ccd_output to remove code duplication, need to take
+#            care with how f arg is handled
 def ccd_output(
     DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
     double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
