@@ -412,30 +412,57 @@ class KatParser():
 
         # Xaxis
         for block, d in blocks.items():
-            for xaxis in d["xaxis"]:
-                if model.xaxis is not None:
-                    raise ValueError("Cannot have more than one xaxis command.")
+            xaxis = d["xaxis"]
+            x2axis = d["x2axis"]
+            if xaxis is None:
+                continue
 
-                xaxis["steps"] = int(xaxis["steps"])
+            xaxis["steps"] = int(xaxis["steps"])
 
-                if xaxis['component'] in model.alternate_name_map:
-                    comp = model.alternate_name_map[xaxis['component']]
-                else:
-                    comp = getattr(model, f"{xaxis['component']}")
+            if xaxis['component'] in model.alternate_name_map:
+                comp = model.alternate_name_map[xaxis['component']]
+            else:
+                comp = getattr(model, f"{xaxis['component']}")
 
-                xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
+            xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
 
-                del xaxis['component']
+            del xaxis['component']
 
-                if xaxis['starred']:
-                    xaxis['min'] += xaxis['parameter']
-                    xaxis['max'] += xaxis['parameter']
+            if xaxis['starred']:
+                xaxis['min'] += xaxis['parameter']
+                xaxis['max'] += xaxis['parameter']
 
+            if x2axis is None:
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                xaxis['min'],
                                                xaxis['max'],
                                                xaxis['steps'],
                                                xaxis['scale']))
+            else:
+                x2axis["steps"] = int(x2axis["steps"])
+
+                if x2axis['component'] in model.alternate_name_map:
+                    comp = model.alternate_name_map[x2axis['component']]
+                else:
+                    comp = getattr(model, f"{x2axis['component']}")
+
+                x2axis['parameter'] = getattr(comp, f"{x2axis['parameter']}")
+
+                del x2axis['component']
+
+                if x2axis['starred']:
+                    x2axis['min'] += x2axis['parameter']
+                    x2axis['max'] += x2axis['parameter']
+                analyses.append(analysis.x2axis(xaxis['parameter'],
+                                                xaxis['min'],
+                                                xaxis['max'],
+                                                xaxis['steps'],
+                                                x2axis['parameter'],
+                                                x2axis['min'],
+                                                x2axis['max'],
+                                                x2axis['steps'],
+                                                xaxis['scale'],
+                                                x2axis['scale']))
 
         # Yaxis
         for block, d in blocks.items():
@@ -459,7 +486,8 @@ class _KatLEX(Lexer):
               "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
               "MODULATOR", "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS", "YAXIS"}
+              "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS", "X2AXIS",
+              "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -478,6 +506,7 @@ class _KatLEX(Lexer):
     GAUSS = r"gauss\*?"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
     XAXIS = r"xaxis\*?"
+    X2AXIS = r"x2axis\*?"
     YAXIS = r"yaxis"
     ISOLATOR = r"isol|diode"
     LOCK = r"lock\*?"
@@ -679,6 +708,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def X2AXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def YAXIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -817,7 +850,8 @@ class _KatYACC(Parser):
                 "tems": [],
                 "masks": [],
                 "noplots": [],
-                "xaxis": [],
+                "xaxis": None,
+                "x2axis": None,
                 "yaxis": [],
                 }
 
@@ -1201,7 +1235,20 @@ class _KatYACC(Parser):
             values.append(False)
 
         block = self.block
-        self.blocks[block]["xaxis"].append(dict(zip(params, values)))
+        self.blocks[block]["xaxis"] = dict(zip(params, values))
+
+    @_("X2AXIS STRING STRING STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["component", "parameter", "scale", "min", "max", "steps", "starred"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+
+        block = self.block
+        self.blocks[block]["x2axis"] = dict(zip(params, values))
 
     # TODO: placing the optstr before the STRING like in Finesse 2 causes a
     # shift/reduce conflict - can we solve this?
@@ -1310,6 +1357,7 @@ class KatParserError(ValueError): # __NODOC__
         "tem":      "tem input n m factor phase",
         "variable": "variable name value",
         "xaxis":    "xaxis component parameter lin/log min max steps",
+        "x2axis":   "x2axis component parameter lin/log min max steps",
         "yaxis":    "yaxis [lin/log] abs:deg/db:deg/re:im/abs/db/deg",
     }
 
