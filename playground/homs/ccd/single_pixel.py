@@ -2,7 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import finesse
 
-from finesse.detectors import CCD
+from finesse.detectors import Pixel
 
 CODE = """
 l L0 P=1
@@ -18,9 +18,7 @@ xaxis &ITM.xbeta 0 100u 400 lin
 """
 
 ifo = finesse.parse(CODE)
-ifo.model.add(CCD("ccd", ifo.model.ITM.p1.o, 0, 0, f=0, image=False))
+ifo.model.add(Pixel("pixel", ifo.model.ITM.p1.o, f=0))
 
 out = ifo.run()
 out.plot()
-
-#print(out["ccd"])
