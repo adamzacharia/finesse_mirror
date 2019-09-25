@@ -267,16 +267,49 @@ class ArraySolution(BaseSolution):
         # TODO (sjr) do something different if we have a multi-dimensional parameter scan
         for det_type, det_list in detector_type_map.items():
             if det_type == CCD:
-                plot_fn = plt.imshow
+                single_px_ccds = [det for det in det_list if not det.is_image]
+                full_image_ccds = [det for det in det_list if det.is_image]
 
-                for det in det_list:
+                if full_image_ccds:
+                    figures[det_type] = [[], None]
+                else:
+                    figures[det_type] = [None, None]
+
+                if single_px_ccds:
+                    fig_sp = plt.figure()
+                    mag_ax = fig_sp.add_subplot(211)
+                    phase_ax = fig_sp.add_subplot(212, sharex=mag_ax)
+
+                    if logx and logy: plot_fn = mag_ax.loglog
+                    elif logx: plot_fn = mag_ax.semilogx
+                    elif logy: plot_fn = mag_ax.semilogy
+                    else: plot_fn = mag_ax.plot
+
+                    for det in single_px_ccds:
+                        plot_fn(self.x1, np.abs(self[det]), label=det.name + " (abs)")
+                        mag_ax.legend()
+
+                        phase = np.angle(self[det])
+                        phase_ax.plot(self.x1, np.degrees(phase) if degrees else phase,
+                                      label=det.name + " (phase)")
+                        phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
+                        phase_ax.legend()
+
+                    if self.p1.units:
+                        plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+                    else:
+                        plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
+
+                    figures[det_type][1] = fig_sp
+
+                for det in full_image_ccds:
                     fig = plt.figure()
 
                     if index is None: data = self[det]
                     else: data = self[det][index]
 
                     # TODO (sjr) pass normalisation argument depending upon logx, logy flags
-                    plot_fn(
+                    plt.imshow(
                         np.abs(data),
                         extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
                         origin="lower"
@@ -286,7 +319,8 @@ class ArraySolution(BaseSolution):
                     plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
                     plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
                     # TODO (sjr) colour-bar
-                    figures[det_type] = fig
+                    figures[det_type][0].append(fig)
+
             else:
                 fig = plt.figure()
 
