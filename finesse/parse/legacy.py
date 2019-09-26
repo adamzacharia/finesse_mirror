@@ -294,6 +294,8 @@ class KatParser():
             for k, v in d["attributes"].items():
                 component = model.elements[k]
                 for attr, val in v:
+                    if val in consts:
+                        val = consts[val]
                     setattr(component, attr, val)
 
         # Create cavities
