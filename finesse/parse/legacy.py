@@ -138,6 +138,7 @@ class KatParser():
 
         detector_constructors = {
                 "amplitude_detectors": detectors.AmplitudeDetector,
+                "beam_detectors": detectors.Pixel,
                 "beam_property_detectors": detectors.BeamPropertyDetector,
                 "quantum_noise_detectors": detectors.QuantumNoiseDetector,
                 "power_detectors": detectors.PowerDetector
@@ -479,15 +480,15 @@ class KatParser():
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
-    tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_PROPERTY_DETECTOR",
-              "BEAM_SPLITTER", "CAVITY", "COMMENT_START", "CONSTANT",
-              "DIRECTIONAL_BEAM_SPLITTER", "SOURCE_FREQUENCY", "FTBLOCK_END",
-              "FTBLOCK_START", "FUNCTION", "FSIG", "GAUSS", "GNUPLOT_START",
-              "ISOLATOR", "LASER", "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR",
-              "MODULATOR", "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR",
-              "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR", "PUT",
-              "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS", "X2AXIS",
-              "YAXIS"}
+    tokens = {"AMPLITUDE_DETECTOR", "ATTRIBUTE", "BEAM_DETECTOR",
+              "BEAM_PROPERTY_DETECTOR", "BEAM_SPLITTER", "CAVITY",
+              "COMMENT_START", "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER",
+              "SOURCE_FREQUENCY", "FTBLOCK_END", "FTBLOCK_START", "FUNCTION",
+              "FSIG", "GAUSS", "GNUPLOT_START", "ISOLATOR", "LASER", "LENS",
+              "LOCK", "MASK", "MAXTEM", "MIRROR", "MODULATOR", "NOPLOT",
+              "NOXAXIS", "PHASE", "POWER_DETECTOR", "QUANTUM_NOISE_DETECTOR",
+              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "STARTNODE",
+              "TEM", "VARIABLE", "XAXIS", "X2AXIS", "YAXIS"}
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -512,6 +513,7 @@ class _KatLEX(Lexer):
     LOCK = r"lock\*?"
     LENS = r"lens"
     ATTRIBUTE = r"attr"
+    BEAM_DETECTOR = r"beam"
     CONSTANT = r"const"
     FUNCTION = r"func"
     FSIG = r"fsig"
@@ -575,6 +577,10 @@ class _KatLEX(Lexer):
         return t
 
     def ATTRIBUTE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def BEAM_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -830,6 +836,7 @@ class _KatYACC(Parser):
                 "modulators": [],
                 "lenses": [],
                 "amplitude_detectors": [],
+                "beam_detectors": [],
                 "beam_property_detectors": [],
                 "power_detectors": [],
                 "quantum_noise_detectors": [],
@@ -1019,7 +1026,15 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
 
-    @_("BEAM_PROPERTY_DETECTOR STRING STRING STRING")
+    @_("BEAM_DETECTOR STRING optnum STRING")
+    def instruction(self, p):
+        params = ["name", "f", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["beam_detectors"].append(dict(zip(params, values)))
+
+    @_("BEAM_PROPERTY_DETECTOR STRING STRING STRING STRING")
     def instruction(self, p):
         params = ["name", "direction", "prop", "node"]
         values = [p[i] for i in range(1, len(p))]
@@ -1323,6 +1338,7 @@ class KatParserError(ValueError): # __NODOC__
     expected = {
         "ad":       "ad name [n m] f node[*]",
         "attr":     "attr component parameter value",
+        "beam":     "beam name [f] node[*]",
         "bp":       "bp name x/y parameter node",
         "bs2":      "bs2 name R L phi alpha node1 node2 node3 node4",
         "bs1":      "bs1 name T L phi alpha node1 node2 node3 node4",
