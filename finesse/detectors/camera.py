@@ -218,15 +218,17 @@ class Pixel(Camera):
 
     # TODO (sjr) move common code to Camera.get_output (or another suitably named method)
     def get_output(self, DC, AC):
+        values, is_changing = self._eval_parameters()
+        x = values["x"]
+        y = values["y"]
+        f = values["f"]
+
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
         if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
-        else:
-            x = self.x
-            y = self.y
+            x *= qx.w0
+            y *= qy.w0
 
         # TODO (sjr) should probably cache this rather than re-constructing
         #            this array with every call to get_output
@@ -235,8 +237,8 @@ class Pixel(Camera):
         # TODO (sjr) do proper scaling of sqrt(2) in cython code (in masking factor of finesse 2)
         return pixel_output(
             DC, self._node, freqs, DC.homs, qx.q, qy.q,
-            self.x, self.y,
+            x, y,
             self._nr, DC.model.lambda0,
             DC.model.phase_config.ZERO_TEM00_GOUY,
-            f=self.f
+            f=f
         ) / np.sqrt(2)
