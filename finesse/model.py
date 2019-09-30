@@ -131,6 +131,7 @@ class Model(object):
         self.__last_trace = None
         self._retrace_required = True
         self._trace_changed = False
+        self.__force_retrace_all = False
         self.__beam_trace_args = {
             "startnode" : None,
             "order" : None,
@@ -668,6 +669,20 @@ class Model(object):
         :getter: Returns the most recent beam trace output (read-only).
         """
         return self.__last_trace
+
+    def force_retrace(self, all_points=False):
+        """Force a beam retrace of the model on the next
+        call (internal or otherwise) to :meth:`Model.beam_trace`.
+
+        Parameters
+        ----------
+        all_points : bool, optional
+            Forces a retrace for every data point in a scan, regardless
+            of whether a parameter which doesn't affect a trace is being
+            changed.
+        """
+        self._retrace_required = True
+        self.__force_retrace_all = all_points
 
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
@@ -1894,8 +1909,9 @@ class Model(object):
         else:
             if store:
                 self.__last_trace = trace
-                self._retrace_required = False
                 self._trace_changed = True
+                if not self.__force_retrace_all:
+                    self._retrace_required = False
 
         self.__prev_beam_trace_args = state
 
