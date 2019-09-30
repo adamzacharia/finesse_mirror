@@ -1317,7 +1317,7 @@ class Model(object):
         del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
-        #self.__toggle_param_locks(False)
+        self.__toggle_param_locks(False)
 
     def build(self, frequencies=None, carrier_sim_type=KLUSimulation, signal_sim_type=KLUSimulation):
         """
