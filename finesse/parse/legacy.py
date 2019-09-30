@@ -229,7 +229,7 @@ class KatParser():
                     comp1 = components.Nothing(name)
                     model.add(comp1)
                     node1 = comp1.p1
-                    nodes[space["node1"]] = (args[0], ns.index(n) + 1)
+                    nodes[space["node1"]] = (name, 1)
                 try:
                     comp2 = nodes[space["node2"]]
                     node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
@@ -238,7 +238,7 @@ class KatParser():
                     comp2 = components.Nothing(name)
                     model.add(comp2)
                     node2 = comp2.p1
-                    nodes[space["node2"]] = (args[0], ns.index(n) + 1)
+                    nodes[space["node2"]] = (name, 1)
                 args = []
                 for k in space:
                     if k not in node_names:
@@ -278,6 +278,7 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
+                            print(nodes[v])
                             node = f"p{nodes[v][1]}.{direction}"
                             n = model.elements[nodes[v][0]]
                             for attr in node.split("."):
