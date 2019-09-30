@@ -15,7 +15,10 @@ from finesse.utilities.maths import complex_equal
 from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
+from finesse.utilities.operators.optical_operators import AbstractOpticalOperator
+
 LOGGER = logging.getLogger(__name__)
+
 
 @model_parameter('L', 0.0, Rebuild.HOM, validate="_check_L", units='m')
 @model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
@@ -89,6 +92,11 @@ class Space(Connector):
         if portA is not None and portB is not None:
             self.connect(portA, portB)
 
+        self.valid_edges = [
+            {'node1': self.p1.i.full_name, 'node2': self.p2.o.full_name},
+            {'node1': self.p2.i.full_name, 'node2': self.p1.o.full_name},
+        ]
+
     @property
     def gouy_x(self):
         return np.degrees(self.__gouy_x)
@@ -153,6 +161,31 @@ class Space(Connector):
 
         return value
 
+    def get_operator(self, from_node, to_node, op_type=AbstractOpticalOperator):
+        edge_op_dict = {
+            tuple(self.valid_edges[0].values()): op_type(
+                scalar=1,
+                Mx=self.ABCD(
+                    *self.valid_edges[0].values(), direction='x', symbolic=False),
+                My=self.ABCD(
+                    *self.valid_edges[0].values(), direction='y', symbolic=False),
+                **self.valid_edges[0]),
+            tuple(self.valid_edges[1].values()): op_type(
+                scalar=1,
+                Mx=self.ABCD(
+                    *self.valid_edges[1].values(), direction='x', symbolic=False),
+                My=self.ABCD(
+                    *self.valid_edges[1].values(), direction='y', symbolic=False),
+                **self.valid_edges[1]),
+        }
+
+        return_val = edge_op_dict.get((from_node, to_node), None)
+        if return_val is None:
+            raise Exception(
+                f"edge {(from_node,to_node)} not found in object {self}")
+        else:
+            return return_val
+
     def ABCD(self, from_node, to_node, direction='x', symbolic=False):
         r"""Computes and returns the ABCD matrix of this space
         component. This is given by,
@@ -196,9 +229,15 @@ class Space(Connector):
             raise NotImplementedError()
         if not symbolic:
             if not self._recompute_abcd:
-                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                stored_M = self._abcd_matrices.get(
+                    (from_node, to_node, direction), None)
                 if stored_M is not None:
                     return stored_M
+
+        if type(from_node) is str:
+            from_node = self.nodes[from_node]
+        if type(to_node) is str:
+            to_node = self.nodes[to_node]
 
         self._ABCD_prechecks(from_node, to_node)
 
@@ -218,8 +257,8 @@ class Space(Connector):
 
     def _on_build(self, sim):
         self.__Is = np.ones((sim.nhoms, ))
-        self._n = self._model.homs[:,0]
-        self._m = self._model.homs[:,1]
+        self._n = self._model.homs[:, 0]
+        self._m = self._model.homs[:, 1]
 
     def _set_gouy_phase(self, sim):
         # get beam parameters
@@ -229,8 +268,10 @@ class Space(Connector):
 
         # make sure there are no mismatches across the space
         nr = self.nr.eval()
-        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr)
-        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
+        qx_p1o_propagated = apply(
+            self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr)
+        qy_p1o_propagated = apply(
+            self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
             raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
@@ -251,20 +292,20 @@ class Space(Connector):
             phi = pre_factor * freq.f
             if sim.model.phase_config.ZERO_TEM00_GOUY:
                 a = np.exp(
-                        1j * (
-                            -phi
-                            + self._n * self.__gouy_x
-                            + self._m * self.__gouy_y
-                        )
+                    1j * (
+                        -phi
+                        + self._n * self.__gouy_x
+                        + self._m * self.__gouy_y
                     )
+                )
             else:
                 a = np.exp(
-                        1j * (
-                            -phi
-                            + (self._n + 0.5) * self.__gouy_x
-                            + (self._m + 0.5) * self.__gouy_y
-                        )
+                    1j * (
+                        -phi
+                        + (self._n + 0.5) * self.__gouy_x
+                        + (self._m + 0.5) * self.__gouy_y
                     )
+                )
             with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
                 mat[:] = a
             with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
@@ -303,7 +344,8 @@ class Space(Connector):
                 c_p2_i = c_p2_i.conj()
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
-            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
+            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks)
+                                   * self.nr * self.L.eval()))
 
             with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
                 np.multiply(c_p1_i * factor,
@@ -313,4 +355,3 @@ class Space(Connector):
                 np.multiply(c_p2_i * factor,
                             self.__Is,
                             out=mat[:])
-

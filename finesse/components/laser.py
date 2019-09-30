@@ -10,7 +10,6 @@ from finesse.element import model_parameter, Rebuild
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 
-
 @model_parameter('P', 1, Rebuild.PlaneWave, units='W')
 @model_parameter('phase', 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter('f', 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
@@ -68,8 +67,15 @@ class Laser(Connector, FrequencyGenerator):
         self.__power_coeffs = {(0, 0) : 1.0 + 0j}
         self.__workspace = {}
 
+    def get_amplitude(self):
+        return (np.sqrt(2*self.P.ref/self._model._EPSILON0_C)
+               * np.exp(1j*np.radians(self.phase.ref)))
+
     def _source_frequencies(self):
         return [self.f.ref]
+
+    def get_field(self,field_type):
+        return self.get_amplitude()*field_type(node=self.p1.o.full_name)
 
     @property
     def power_coeffs(self):

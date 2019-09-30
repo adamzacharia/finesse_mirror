@@ -8,6 +8,9 @@ import numpy as np
 from finesse.components.general import Connector, CouplingType, InteractionType
 from finesse.components.node import NodeType, NodeDirection
 
+from finesse.utilities.operators.optical_operators import AbstractOpticalOperator
+
+
 class Nothing(Connector):
     """
     An object representing an empty point in the interferometer
@@ -21,6 +24,7 @@ class Nothing(Connector):
     to replace a component, for example if you want to remove
     a lens or a mirror in some beam path.
     """
+
     def __init__(self, name):
         """
         Constructs a new instance of `Nothing`.
@@ -35,8 +39,8 @@ class Nothing(Connector):
         # Here we register that fact this component will
         # want to have some ports and nodes as well as
         # the couplings between them
-        self._add_port('p1', NodeType.OPTICAL) # front
-        self._add_port('p2', NodeType.OPTICAL) # back
+        self._add_port('p1', NodeType.OPTICAL)  # front
+        self._add_port('p2', NodeType.OPTICAL)  # back
         # input and output optical fields at port 1 (Front face)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -48,6 +52,31 @@ class Nothing(Connector):
                                      interaction_type=InteractionType.TRANSMISSION)
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type=InteractionType.TRANSMISSION)
+
+        self.valid_edges = [
+            {'node1': self.p1.i.full_name, 'node2': self.p2.o.full_name},
+            {'node1': self.p2.i.full_name, 'node2': self.p1.o.full_name}
+        ]
+
+    def get_operator(self, from_node, to_node, op_type=AbstractOpticalOperator):
+        '''
+
+        '''
+        edge_op_dict = {
+            tuple(self.valid_edges[0].values()) : op_type(
+                scalar=1,
+                **self.valid_edges[0]),
+            tuple(self.valid_edges[1].values()) : op_type(
+                scalar=1,
+                **self.valid_edges[1]),
+        }
+
+        return_val = edge_op_dict.get((from_node, to_node), None)
+        if return_val is None:
+            raise Exception(
+                f"edge {(from_node,to_node)} not found in object {self}")
+        else:
+            return return_val
 
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
