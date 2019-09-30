@@ -174,7 +174,8 @@ class OperatorSimulation(BaseSimulation):
                     scalar=gf.get_node_obj(self.graph, node).component.get_amplitude())
             ] for node in self.source_nodes])
 
-        self.rhs_valid_paths = gf.get_all_valid_paths(self.graph, self.source_nodes, self.n_couple_diag)
+        self.rhs_all_paths = gf.get_all_valid_paths(self.graph, self.source_nodes, self.n_couple_diag)
+        self.rhs_valid_paths = gf.prune_invalid_paths(self.rhs_all_paths, self.n_couple_diag)
         self.rhs_red_op = gf.get_reduced_path_operators(
             self.graph, self.rhs_valid_paths, op_type=self.op_type)
         self.rhs_red_sum_op = ff.recursive_list_map(

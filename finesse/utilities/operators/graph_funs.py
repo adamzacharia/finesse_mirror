@@ -183,7 +183,7 @@ def make_n_couple(g_cycles, graph):
                 n_couple[i,i] = g_cycles[i_node]
             else:
                 n_couple[i,j] = get_all_valid_paths(graph, [j_node], [i_node])[0][0]
-    return n_couple
+    return prune_invalid_paths(n_couple, solved_nodes)
 
 
 ####################################################################################
