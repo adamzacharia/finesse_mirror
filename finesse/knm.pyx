@@ -1,6 +1,4 @@
-#cython: boundscheck=False
-#cython: wraparound=False
-#cython: initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 ## no bounds-checking performed on arrays / memoryviews
 ## no negative indexing of arrays
