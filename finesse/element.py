@@ -8,6 +8,7 @@ from enum import Flag, auto
 import weakref
 
 import numpy as np
+import sympy
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
@@ -21,6 +22,12 @@ LOGGER = logging.getLogger(__name__)
 
 MAKE_LOP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, self, other)
 MAKE_ROP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, other, self)
+identity = lambda x : x
+
+add = operator.add
+sub = operator.sub
+mul = operator.mul
+pow = operator.pow
 
 op_repr = {
         operator.add :  '({}+{})',
@@ -35,7 +42,8 @@ op_repr = {
         operator.pos : '-{}',
         operator.abs : '|{}|',
         np.conj : 'conj{}',
-        np.sqrt : '√({})'
+        np.sqrt : '√({})',
+        identity : '{}'
     }
 
 def display(a):
@@ -143,18 +151,39 @@ class Symbol(object):
 class Constant(Symbol):
     def __init__(self, value):
         self.__value = value
+        self.op = identity
+        self.args = (self.__value,)
 
     def __str__(self):
         return str(self.__value)
 
     def __eq__(self, obj):
         if isinstance(obj, Constant):
-            return obj.value == self.value
+            return obj.value == self.__value
         else:
             return False
 
     def eval(self, **kwargs):
         return self.__value
+
+class AlgebraicSymbol(Symbol):
+    def __init__(self, name):
+        import copy
+        self.__name = name
+        self.op = identity
+        self.args = (self.__name,)
+
+    def __str__(self):
+        return str(self.__name)
+
+    def __eq__(self, obj):
+        if isinstance(obj, Constant):
+            return obj.name == self.__name
+        else:
+            return False
+
+    def eval(self, **kwargs):
+        return self
 
 class Operation(Symbol):
     """
@@ -267,7 +296,6 @@ class ParameterRef(Symbol):
 
 
 asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
-
 
 class Rebuild(Flag):
     NA = auto() # No rebuild required
@@ -559,6 +587,10 @@ class ModelElement(object):
         return self.__name
 
     @property
+    def full_name(self):
+        return self.component.name + self.name
+
+    @property
     def _model(self):
         """
         Internal reference to the model this element has been added to.
@@ -609,3 +641,68 @@ class ModelElement(object):
 
 
 
+def my_measure(expr):
+    ADD, SUB, MUL, DIV, NEG, EXP, POW, SIN = sympy.symbols('ADD, SUB, MUL, DIV, NEG, EXP, POW, SIN')
+    CONJUGATE = sympy.symbols('CONJUGATE')
+    count = sympy.count_ops(expr, visual=True)
+#     display(count)
+    count = count.subs(NEG, 1)
+    count = count.subs(CONJUGATE, 1)
+    count = count.subs(ADD, 64)
+    count = count.subs(SUB, 64)
+    count = count.subs(MUL, 64**2)
+    count = count.subs(DIV, 64**2)
+    count = count.subs(EXP, 64**2*np.log(64))
+    count = count.subs(POW, 64**2*np.log(64))
+    count = count.subs(SIN, 64**2*np.log(64))
+#     display(count)
+    # Every other operation gets max weight
+    count = count.replace(sympy.Symbol, lambda: 64**2*np.log(64))
+    return count
+
+def finesse2sympy(expr, iter_num=0):
+#     print(iter_num)
+    iter_num += 1
+    if isinstance(expr, Constant):
+        return expr.value
+    elif isinstance(expr, ParameterRef):
+        return sympy.Symbol(expr.name)
+    elif isinstance(expr,Operation):
+        sympy_args = [finesse2sympy(arg,iter_num) for arg in expr.args]
+        if expr.op == mul:
+            op = sympy.Mul
+        elif expr.op == add:
+            op = sympy.Add
+        elif expr.op == np.conj:
+            op = sympy.conjugate
+        elif expr.op == np.radians:
+            op = sympy.rad
+        elif expr.op == np.exp:
+            op = sympy.exp
+        elif expr.op == np.sqrt:
+            op = sympy.sqrt
+        else:
+            raise Exception(f"undefined Operation {expr.op} in {expr}")
+        return op(*sympy_args)
+    else:
+        raise Exception(f'{expr} undefined')
+    
+def sympy2finesse(expr, symbol_dict, iter_num=0):
+#     print(iter_num,expr)
+    iter_num += 1
+    if expr.is_number:
+        return complex(expr)
+    elif expr.is_symbol:
+        return symbol_dict[str(expr)]
+    elif isinstance(expr,sympy.Mul):
+        return np.product([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.Add):
+        return np.sum([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.conjugate):
+        return np.conj(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.exp):
+        return np.exp(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.Pow):
+        return np.power(sympy2finesse(expr.args[0], symbol_dict), sympy2finesse(expr.args[1], symbol_dict))
+    else:
+        raise Exception(f'{expr} undefined')
