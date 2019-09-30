@@ -113,6 +113,7 @@ class KatParser():
             The constructed :class:`.Model`
         """
         def parse_parameter(param):
+            reserved_variables = ["x1", "x2"]
             if type(param) is not str or '$' not in param:
                 return param
             local = dict(map(lambda f: (f.name, f), model.frequencies))
@@ -353,22 +354,21 @@ class KatParser():
                     model.fsig.f = fsig['f']
                     model.alternate_name_map[fsig['name']] = model.fsig
                 else:
-                    signal = components.SignalGenerator(fsig["name"], fsig["amp"], fsig["phase"])
-                    model.add(signal)
-                    comp = getattr(model, fsig["component"])
+                    comp = model.elements[fsig["component"]]
                     mod_type = fsig["mod_type"]
                     if mod_type == "amp":
-                        node = comp.amp_sig
+                        node = comp.amp_sig.i
                     elif mod_type == "phase":
-                        node = comp.phase_sig
+                        node = comp.phase_sig.i
                     elif mod_type == "freq":
-                        node = comp.freq_sig
+                        node = comp.freq_sig.i
                     elif mod_type is None:
                         # TODO: determine this based on component type?
-                        node = comp.phase_sig
+                        node = comp.phase_sig.i
                     else:
                         raise ValueError(f"Unkown signal type '{mod_type}'.")
-                    model.connect(signal.p1, node)
+                    signal = components.SignalGenerator(fsig["name"], node, fsig["amp"], fsig["phase"])
+                    model.add(signal)
 
         # Max TEM
         for block, d in blocks.items():
@@ -400,18 +400,6 @@ class KatParser():
                 detector = model.elements[args.pop("detector")]
                 detector.mask(**args)
 
-        # Puts
-        for block, d in blocks.items():
-            for put in d["puts"]:
-                value = parse_parameter(put["variable"])
-                if put["add"]:
-                    component = model.elements[put["component"]]
-                    param = getattr(component, put["parameter"])
-                    setattr(component, put["parameter"], param + value)
-                else:
-                    component = model.elements[put["component"]]
-                    setattr(component, put["parameter"], value)
-
         analyses = []
 
         # Xaxis
@@ -429,6 +417,8 @@ class KatParser():
                 comp = getattr(model, f"{xaxis['component']}")
 
             xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
+            model.alternate_name_map["x1"] = xaxis['parameter'].ref
+            model.alternate_name_map["mx1"] = -xaxis['parameter'].ref
 
             del xaxis['component']
 
@@ -451,6 +441,8 @@ class KatParser():
                     comp = getattr(model, f"{x2axis['component']}")
 
                 x2axis['parameter'] = getattr(comp, f"{x2axis['parameter']}")
+                model.alternate_name_map["x2"] = x2axis['parameter'].ref
+                model.alternate_name_map["mx2"] = -x2axis['parameter'].ref
 
                 del x2axis['component']
 
@@ -474,6 +466,18 @@ class KatParser():
                 if model.yaxis is not None:
                     raise ValueError("Cannot have more than one yaxis command.")
                 model.yaxis = yaxis
+
+        # Puts
+        for block, d in blocks.items():
+            for put in d["puts"]:
+                value = parse_parameter(put["variable"])
+                if put["add"]:
+                    component = model.elements[put["component"]]
+                    param = getattr(component, put["parameter"])
+                    setattr(component, put["parameter"], param + value)
+                else:
+                    component = model.elements[put["component"]]
+                    setattr(component, put["parameter"], value)
 
         if len(analyses) == 0:
             analyses.append(analysis.noxaxis(model))
