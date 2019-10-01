@@ -368,7 +368,7 @@ class Tracer(object):
             # => stop this trace branch and let the cavity trace its own nodes
             if from_user:
                 for cav in self.__model.cavities:
-                    if any(nxt == n for n in cav.path.nodes_only):
+                    if any(nxt == n for n in cav.path.nodes_only) and not cav.is_critical:
                         if self.__model.beam_trace_logging.trace_info:
                             LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "
                                          "to let this cavity trace its own nodes.")
@@ -378,7 +378,7 @@ class Tracer(object):
             # => stop this trace branch and let that cavity trace its own nodes
             elif from_cav is not None:
                 for cav in self.__model.cavities:
-                    if (cav != from_cav and cav not in traced_cavs
+                    if (cav != from_cav and cav not in traced_cavs and not cav.is_critical
                             and any(nxt == n for n in cav.path.nodes_only)):
                         if self.__model.beam_trace_logging.trace_info:
                             LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping this trace branch "

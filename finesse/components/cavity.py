@@ -5,6 +5,7 @@ around components inside a cavity.
 
 from copy import copy
 import cmath
+import math
 
 import numpy as np
 
@@ -418,6 +419,11 @@ class Cavity(ModelElement):
         """
         return not (self.__stability_x < 0.0 or self.__stability_x > 1.0
                     or self.__stability_y < 0.0 or self.__stability_y > 1.0)
+
+    @property
+    def is_critical(self):
+        return (self.__stability_x == 0.0 or self.__stability_y == 0.0 or
+            math.isclose(self.__stability_x, 1.0) or math.isclose(self.__stability_y, 1.0))
 
     def _update_round_trip_length(self):
         rt_L = 0.0
