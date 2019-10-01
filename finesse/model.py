@@ -1780,11 +1780,14 @@ class Model(object):
             LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")
             return self.__last_trace
 
-        if not len(self.__cavities) and not len(self.__gauss_commands):
-            raise NodeException("A beam parameter must be defined at a "
-                                "node in order to complete a beam trace. You "
-                                "must add a Cavity to the model or manually "
-                                "set q at any node in the model.")
+        if not self.__cavities and not self.__gauss_commands:
+            raise Exception("No cavity given nor manual beam parameter set, unable "
+                            "to perform a beam trace")
+
+        any_stable = any((cav.is_stable and not cav.is_critical for cav in self.__cavities.keys()))
+        if not any_stable and not self.__gauss_commands:
+            raise Exception("No stable cavity given nor manual beam parameter set, unable "
+                            "to perform a beam trace.")
 
         LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
 
@@ -1803,13 +1806,10 @@ class Model(object):
             cav.update()
 
             # stability checks
-            if not cav.is_stable:
+            if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False
-                raise RuntimeError(f"Cavity {cav.name} is unstable (g = {cav.stability}), "
-                                   "unable to continue with tracing")
-            if cav.is_critical:
-                LOGGER.warn(f"Cavity {cav.name} is critical (g = {cav.stability}), "
-                            "skipping its trace.")
+                LOGGER.warn(f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
+                            f"(g= {cav.stability}), skipping its trace.")
                 continue
 
             # don't set the node to cavities' eigenmode if this node
