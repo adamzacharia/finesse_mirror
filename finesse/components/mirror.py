@@ -200,17 +200,19 @@ class Mirror(Surface):
         if symbolic:
             raise NotImplementedError()
         if not symbolic:
-            if not self._recompute_abcd:
+            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
+            if not recompute:
                 stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
                 if stored_M is not None:
                     return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
+        values, _ = self._eval_parameters()
 
         if direction == 'x':
-            Rc = self.Rcx.value
+            Rc = values["Rcx"]
         else:
-            Rc = self.Rcy.value
+            Rc = values["Rcy"]
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.space

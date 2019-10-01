@@ -75,7 +75,8 @@ class Lens(Connector):
     def _check_f(self, value):
         if np.isclose(value, 0.0):
             raise ValueError("Focal length of lens must be non-zero.")
-        self._recompute_abcd = True
+
+        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         if self.has_model:
             self._model._retrace_required = True
 
@@ -111,11 +112,12 @@ class Lens(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
+        values, _ = self._eval_parameters()
 
         if symbolic:
             raise NotImplementedError()
         else:
-            f = self.f.value
+            f = values['f']
 
         underlying = [
             [1.0, 0.0],

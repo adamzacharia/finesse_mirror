@@ -136,20 +136,26 @@ class Space(Connector):
                                      forced_name=f'{base_conn_str}.p2.o')
 
     def _check_L(self, value):
-        self._recompute_abcd = True
+        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
+
         if self.has_model:
             self._model._retrace_required = True
 
         return value
 
     def _check_nr(self, value):
-        self._recompute_abcd = True
+        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
+
         if self.has_model:
             self._model._retrace_required = True
             if isinstance(self.p1.component, Surface):
-                self.p1.component._recompute_abcd = True
+                self.p1.component._recompute_abcd = self.p1.component._recompute_abcd.fromkeys(
+                    self.p1.component._recompute_abcd, True
+                )
             if isinstance(self.p2.component, Surface):
-                self.p2.component._recompute_abcd = True
+                self.p2.component._recompute_abcd = self.p2.component._recompute_abcd.fromkeys(
+                    self.p2.component._recompute_abcd, True
+                )
 
         return value
 
@@ -195,15 +201,17 @@ class Space(Connector):
         if symbolic:
             raise NotImplementedError()
         if not symbolic:
-            if not self._recompute_abcd:
+            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
+            if not recompute:
                 stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
                 if stored_M is not None:
                     return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
+        values, _ = self._eval_parameters()
 
-        L = self.L.eval()
-        nr = self.nr.eval()
+        L = values["L"] #self.L.eval()
+        nr = values["nr"] #self.nr.eval()
 
         underlying = [
             [1.0, L / nr],

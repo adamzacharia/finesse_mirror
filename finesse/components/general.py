@@ -169,7 +169,7 @@ class Connector(ModelElement):
         self._abcd_matrices = {}
 
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
-        self._recompute_abcd = True
+        self._recompute_abcd = {}
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
@@ -442,7 +442,7 @@ class Connector(ModelElement):
 
     def _store_ABCD(self, M, from_node, to_node, direction):
         self._abcd_matrices[(from_node, to_node, direction)] = M
-        self._recompute_abcd = False
+        self._recompute_abcd[(from_node, to_node, direction)] = False
 
     def log_knm(self, loggable, couplings=None):
         """Select the knm matrices to log and, optionally, which mode
@@ -692,7 +692,8 @@ class Surface(ABC, Connector):
     def _check_Rc(self, value):
         if self.has_model:
             self._model._retrace_required = True
-        self._recompute_abcd = True
+
+        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         return value
 

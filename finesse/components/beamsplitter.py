@@ -5,6 +5,7 @@ Optical components representing physical beamsplitters.
 from dataclasses import dataclass
 import enum
 import logging
+import math
 
 import numpy as np
 
@@ -126,8 +127,12 @@ class Beamsplitter(Surface):
             Radius of curvature [in metres], defaults to ``numpy.inf`` to
             indicate a planar surface.
         """
-        self.alpha = alpha
+        # NOTE this is needed (for now) as it is used in _check_phi which is currently called
+        #      in Surface constructor when initialising phi value
+        self._cos_alpha = 1
+
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.BEAMSPLITTER)
+        self.alpha = alpha
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node('i', NodeDirection.INPUT)
@@ -190,7 +195,7 @@ class Beamsplitter(Surface):
 
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
-        self._recompute_abcd = True
+        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         self._angle_changed = True
 
         return value
@@ -284,35 +289,36 @@ class Beamsplitter(Surface):
         if symbolic:
             raise NotImplementedError()
         if not symbolic:
-            if not self._recompute_abcd:
+            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
+            if not recompute:
                 stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
                 if stored_M is not None:
                     return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
+        values, _ = self._eval_parameters()
 
         nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
 
         if direction == 'x':
-            param_Rc = self.Rcx
+            Rc = values["Rcx"]
         else:
-            param_Rc = self.Rcy
+            Rc = values["Rcy"]
 
-        Rc = param_Rc.value
-        alpha = self.alpha.value
-        alpha1 = np.radians(alpha)
+        alpha = values["alpha"]
+        alpha1 = math.radians(alpha)
 
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
+            sin_alpha2 = (nr2 / nr1) * math.sin(alpha1)
         else:
-            sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
+            sin_alpha2 = (nr1 / nr2) * math.sin(alpha1)
 
         if sin_alpha2 > 1.0:
             raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
                                         "tracing from {} to {}".format(self, from_node, to_node),
                                         from_node, to_node)
-        alpha2 = np.arcsin(sin_alpha2)
+        alpha2 = math.asin(sin_alpha2)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
@@ -324,14 +330,14 @@ class Beamsplitter(Surface):
                 M = np.array(
                     [
                         [1.0, 0.0],
-                        [-2.0*nr/(Rc*np.cos(alpha)), 1.0]
+                        [-2.0 * nr / (Rc * math.cos(alpha)), 1.0]
                     ]
                 )
             else: # sagittal plane
                 M = np.array(
                     [
                         [1.0, 0.0],
-                        [-2.0*nr*np.cos(alpha)/Rc, 1.0]
+                        [-2.0 * nr * math.cos(alpha) / Rc, 1.0]
                     ]
                 )
             if not symbolic:
@@ -340,12 +346,13 @@ class Beamsplitter(Surface):
             return M
 
         # transmission
-        cos_alpha1 = np.cos(alpha1)
-        cos_alpha2 = np.cos(alpha2)
-        delta_n = (nr2*cos_alpha2 - nr1*cos_alpha1)/(cos_alpha1*cos_alpha2)
+        cos_alpha1 = math.cos(alpha1)
+        cos_alpha2 = math.cos(alpha2)
+        delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
         if direction == 'x': # tangential plane
-            _A = cos_alpha2/cos_alpha1
-            _D = cos_alpha1/cos_alpha2
+            _A = cos_alpha2 / cos_alpha1
+            _D = cos_alpha1 / cos_alpha2
+
             # propagation direction reversed
             if from_node.port is self.p3 or from_node.port is self.p4:
                 _A = _D
@@ -354,16 +361,17 @@ class Beamsplitter(Surface):
             M = np.array(
                 [
                     [_A, 0.0],
-                    [delta_n/Rc, _D]
+                    [delta_n / Rc, _D]
                 ]
             )
         else: # sagittal plane
             M = np.array(
                 [
                     [1.0, 0.0],
-                    [delta_n/Rc, 1.0]
+                    [delta_n / Rc, 1.0]
                 ]
             )
+
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)
 
