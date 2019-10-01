@@ -202,7 +202,7 @@ class KatParser():
                             # get the output node object corresponding to
                             # this node and tag it
                             _ni = getattr(
-                                getattr(getattr(model, comp["name"]),f"p{i + 1}"), 'o'
+                                getattr(model.elements[comp["name"]],f"p{i + 1}"), 'o'
                             )
                             try: model.tag_node(_ni, n)
                             except: pass
@@ -224,7 +224,7 @@ class KatParser():
                         space[k] = v
                 try:
                     comp1 = nodes[space["node1"]]
-                    node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
+                    node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
                 except KeyError:
                     name = space["name"] + "_" + space["node1"]
                     comp1 = components.Nothing(name)
@@ -233,7 +233,7 @@ class KatParser():
                     nodes[space["node1"]] = (name, 1)
                 try:
                     comp2 = nodes[space["node2"]]
-                    node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                    node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
                 except KeyError:
                     name = space["name"] + "_" + space["node2"]
                     comp2 = components.Nothing(name)
@@ -310,8 +310,8 @@ class KatParser():
                     comp2 = nodes[cav["node2"]]
                 except KeyError:
                     raise KeyError(f"Node '{cav['node2']}' not in model.")
-                node1 = getattr(getattr(model, comp1[0]), f"p{comp1[1]}")
-                node2 = getattr(getattr(model, comp2[0]), f"p{comp2[1]}")
+                node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
+                node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
                 if (comp1[0] != comp2[0]):
                     model.add(components.Cavity(cav["name"],
                                                 node1.o, node1.i, node2.i))
@@ -325,7 +325,7 @@ class KatParser():
                     comp = nodes[gauss["node"]]
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
-                node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
+                node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
                 if "qy_re" in gauss:
                     node.q = (gauss["qx_re"] + 1j * gauss["qx_im"],
                               gauss["qy_re"] + 1j * gauss["qy_im"])
@@ -381,7 +381,7 @@ class KatParser():
         for block, d in blocks.items():
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
-                node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
+                node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
                 model.beam_trace_args["startnode"] = node
 
         # Input TEMs
@@ -412,7 +412,7 @@ class KatParser():
             if xaxis['component'] in model.alternate_name_map:
                 comp = model.alternate_name_map[xaxis['component']]
             else:
-                comp = getattr(model, f"{xaxis['component']}")
+                comp = model.elements[f"{xaxis['component']}"]
 
             xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
             model.alternate_name_map["x1"] = xaxis['parameter'].ref
@@ -436,7 +436,7 @@ class KatParser():
                 if x2axis['component'] in model.alternate_name_map:
                     comp = model.alternate_name_map[x2axis['component']]
                 else:
-                    comp = getattr(model, f"{x2axis['component']}")
+                    comp = model.elements[f"{x2axis['component']}"]
 
                 x2axis['parameter'] = getattr(comp, f"{x2axis['parameter']}")
                 model.alternate_name_map["x2"] = x2axis['parameter'].ref
@@ -564,7 +564,7 @@ class _KatLEX(Lexer):
     def eof(self, t):
         print("EOF")
 
-    @_("gnuterm", "pyterm", "time", "trace")
+    @_("debug", "gnuterm", "printmatrix", "pyterm", "time", "trace")
     def obsolete(self, t):
         self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
         line = self.text.split("\n")[self.lineno - 1]
