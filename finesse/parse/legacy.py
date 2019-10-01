@@ -754,6 +754,7 @@ class _KatComponentLEX(Lexer):
 
     ignore = ' \t'
     ignore_comment = r"\#.*"
+    ignore_comment2 = "%.*"
 
     @_(r"\n+")
     def ignore_newline(self, t):
