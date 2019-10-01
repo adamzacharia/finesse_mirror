@@ -211,8 +211,10 @@ class KatParser():
         for block, d in blocks.items():
             for space in d["spaces"]:
                 for k, v in space.items():
-                    if v in consts:
-                        space[k] = consts[v]
+                    if type(v) is str and v.strip("+-") in consts:
+                        space[k] = consts[v.strip("+-")]
+                        if v.startswith("-"):
+                            space[k] *= -1
                     elif type(v) is str and '$' in v:
                         space[k] = 0
                         d["puts"].append({
@@ -252,8 +254,10 @@ class KatParser():
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
                     for k, v in det.items():
-                        if v in consts:
-                            det[k] = consts[v]
+                        if type(v) is str and v.strip("+-") in consts:
+                            det[k] = consts[v.strip("+-")]
+                            if v.startswith("-"):
+                                det[k] *= -1
                         elif type(v) is str and '$' in v:
                             det[k] = 0
                             d["puts"].append({
@@ -1370,7 +1374,7 @@ class KatParserError(ValueError): # __NODOC__
         "m":        "m name R T phi node1 node2",
         "noplot":   "noplot output",
         "noxaxis":  None,
-        "pd":       "pdtype detector type-name",
+        "pd":       "pd[n] name [f1 [phase1 [f2 [phase2 [...] ] ] ] ] node[*]",
         "phase":    "phase 0-7",
         "put":      "put component parameter function/set/axis",
         "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
