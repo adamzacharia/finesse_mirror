@@ -279,7 +279,6 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            print(nodes[v])
                             node = f"p{nodes[v][1]}.{direction}"
                             n = model.elements[nodes[v][0]]
                             for attr in node.split("."):
@@ -384,7 +383,6 @@ class KatParser():
                 comp = nodes[d["startnode"]]
                 node = getattr(getattr(model, comp[0]), f"p{comp[1]}").o
                 model.beam_trace_args["startnode"] = node
-                print(model.beam_trace_args["startnode"])
 
         # Input TEMs
         for block, d in blocks.items():
