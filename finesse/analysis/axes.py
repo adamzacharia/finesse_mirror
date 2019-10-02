@@ -24,7 +24,8 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
         Parameters
         ----------
         *args
-            pair of parameter and array to scan it over
+            triples of parameter, array to scan it over, and offset to
+            array values
         **kwargs
             Passed to `Model.build`
 
@@ -36,12 +37,13 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
         if len(args) == 0 and self.model is not None:
             models = [self.model]
 
-        elif len(args) % 2 != 0:
-            raise Exception("Arguments must be pairs of parameter followed by an array of values "
-                            "to scan over")
+        elif len(args) % 3 != 0:
+            raise Exception("Arguments must be triples of parameter, array of "
+                            "values to scan over, and offset to array values.")
 
-        params = args[::2]
-        axes   = tuple(np.atleast_1d(_) for _ in args[1::2])
+        params = args[::3]
+        axes   = tuple(np.atleast_1d(_) for _ in args[1::3])
+        offsets = args[2::3]
 
         LOGGER.info("Scanning parameters %s", list(params))
 
@@ -54,8 +56,8 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
             if models[0].is_built:
                 for p in params:
                     if not p.is_tunable:
-                        raise ParameterLocked(f"{repr(p)} must set as tunable before buulding the "
-                                              "simulation")
+                        raise ParameterLocked(f"{repr(p)} must set as tunable "
+                                              "before building the simulation")
             else:
                 for p in params:
                     p.is_tunable = True
@@ -97,8 +99,8 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
             shapes = tuple(np.size(_) for _ in axes)
 
             for idx in np.ndindex(shapes):
-                for p, ax, i in zip(params, axes, idx):
-                    p.value = ax[i]
+                for p, ax, i, offset in zip(params, axes, idx, offsets):
+                    p.value = ax[i] + offset
 
                 carrier.run()
 
@@ -139,7 +141,7 @@ class X1Axis(BaseXAxis):
 
     This should provide an equivalent to the xaxis command in Finesse v2.
     """
-    def __init__(self, param, start, stop, steps, mode='lin', **kwargs):
+    def __init__(self, param, start, stop, steps, mode='lin', offset=0, **kwargs):
         """
         Initialises an single xaxis simulation to later run.
 
@@ -153,6 +155,9 @@ class X1Axis(BaseXAxis):
             Number of steps between start and end
         mode : str
             'lin' or 'log' for linear or logarithmic step sizes
+        offset : float, optional
+            Offset to scanned values. For a given xaxis point,
+            `param` will be set to `x[i] + offset`.
         **kwargs
             Passed to `Model.Build` when runs
         """
@@ -163,6 +168,7 @@ class X1Axis(BaseXAxis):
         self.stop  = stop
         self.steps = steps
         self.mode  = mode
+        self.offset = offset
         self.kwargs = kwargs
 
 
@@ -176,6 +182,7 @@ class X1Axis(BaseXAxis):
         """
         return super()._run(self.param,
                             self.sweep_vector(self.start, self.stop, self.steps, self.mode),
+                            self.offset,
                             **self.kwargs)
 
 
@@ -186,7 +193,8 @@ class X2Axis(BaseXAxis):
     This should provide an equivalent to the x2axis command in Finesse v2.
     """
 
-    def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2, steps2, mode1='lin', mode2='lin', **kwargs):
+    def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2,
+            steps2, mode1='lin', mode2='lin', offset1=0, offset2=0, **kwargs):
         """
         Initialises a 2D parameter sweep simulation to later run.
         Param2 is in the inner loop and param1 in the outer loop.
@@ -201,6 +209,9 @@ class X2Axis(BaseXAxis):
             Number of steps between start and end
         mode1, mode2 : str
             'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
+        offset1, offset2 : float, optional
+            Offsets to scanned values. For a given xaxis point,
+            `param` will be set to `x[i] + offset`.
         **kwargs
             Passed to `Model.Build` when  run
         """
@@ -212,11 +223,13 @@ class X2Axis(BaseXAxis):
         self.stop1  = stop1
         self.steps1 = steps1
         self.mode1  = mode1
+        self.offset1 = offset1
         self.param2 = param2
         self.start2 = start2
         self.stop2  = stop2
         self.steps2 = steps2
         self.mode2  = mode2
+        self.offset2 = offset2
         self.kwargs = kwargs
 
     def _run(self):
@@ -227,6 +240,6 @@ class X2Axis(BaseXAxis):
         :class:`.ArraySolution`
             The results of the axis sweep.
         """
-        return super()._run(self.param1, self.sweep_vector(self.start1, self.stop1, self.steps1, self.mode1),
-                            self.param2, self.sweep_vector(self.start2, self.stop2, self.steps2, self.mode2),
+        return super()._run(self.param1, self.sweep_vector(self.start1, self.stop1, self.steps1, self.mode1), self.offset1,
+                            self.param2, self.sweep_vector(self.start2, self.stop2, self.steps2, self.mode2), self.offset2,
                             **self.kwargs)

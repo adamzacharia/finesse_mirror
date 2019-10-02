@@ -425,15 +425,17 @@ class KatParser():
             del xaxis['component']
 
             if xaxis['starred']:
-                xaxis['min'] += xaxis['parameter']
-                xaxis['max'] += xaxis['parameter']
+                xaxis['offset'] = xaxis['parameter'].value
+            else:
+                xaxis['offset'] = 0
 
             if x2axis is None:
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                xaxis['min'],
                                                xaxis['max'],
                                                xaxis['steps'],
-                                               xaxis['scale']))
+                                               xaxis['scale'],
+                                               xaxis['offset']))
             else:
                 x2axis["steps"] = int(x2axis["steps"])
 
@@ -449,8 +451,9 @@ class KatParser():
                 del x2axis['component']
 
                 if x2axis['starred']:
-                    x2axis['min'] += x2axis['parameter']
-                    x2axis['max'] += x2axis['parameter']
+                    x2axis['offset'] = x2axis['parameter'].value
+                else:
+                    x2axis['offset'] = 0
                 analyses.append(analysis.x2axis(xaxis['parameter'],
                                                 xaxis['min'],
                                                 xaxis['max'],
@@ -460,7 +463,9 @@ class KatParser():
                                                 x2axis['max'],
                                                 x2axis['steps'],
                                                 xaxis['scale'],
-                                                x2axis['scale']))
+                                                x2axis['scale'],
+                                                xaxis['offset'],
+                                                x2axis['offset']))
 
         # Yaxis
         for block, d in blocks.items():
