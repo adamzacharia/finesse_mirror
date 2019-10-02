@@ -317,11 +317,11 @@ class Space(Connector):
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
 
             with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
-                np.multiply(c_p1_i * factor,
+                np.multiply(c_p2_i * factor,
                             self.__Is,
                             out=mat[:])
             with sim.component_edge_fill(self, "phase_sig.i->p2.o", None, freq) as mat:
-                np.multiply(c_p2_i * factor,
+                np.multiply(c_p1_i * factor,
                             self.__Is,
                             out=mat[:])
 
