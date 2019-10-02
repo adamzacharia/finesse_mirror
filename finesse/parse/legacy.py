@@ -381,6 +381,15 @@ class KatParser():
         for block, d in blocks.items():
             model.phase_level = parse_parameter(d["phase"])
 
+        # Retrace command
+        for block, d in blocks.items():
+            if d["retrace"] is None:
+                continue
+            if d["retrace"] == "":
+                model.force_retrace(True)
+            elif d["retrace"] == "off":
+                model.retrace_off(True)
+
         # Startnode command
         for block, d in blocks.items():
             if d["startnode"] is not None:
@@ -500,9 +509,10 @@ class _KatLEX(Lexer):
               "SOURCE_FREQUENCY", "FTBLOCK_END", "FTBLOCK_START", "FUNCTION",
               "FSIG", "GAUSS", "GNUPLOT_START", "ISOLATOR", "LASER", "LENS",
               "LOCK", "MASK", "MAXTEM", "MIRROR", "MODULATOR", "NOPLOT",
-              "NOXAXIS", "PHASE", "POWER_DETECTOR", "QUANTUM_NOISE_DETECTOR",
-              "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "STARTNODE",
-              "TEM", "VARIABLE", "XAXIS", "X2AXIS", "YAXIS"}
+              "NOXAXIS", "PHASE", "POWER_DETECTOR", "PUT",
+              "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR",
+              "RETRACE", "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS",
+              "X2AXIS", "YAXIS"}
 
     @_("color", "debug", "gnuterm", "pause", "printmatrix", "pyterm", "time",
        "trace", "width")
@@ -511,7 +521,7 @@ class _KatLEX(Lexer):
         line = self.text.split("\n")[self.lineno - 1]
         self.index += len(line) - len(t.value)
 
-    @_("multi", "retrace")
+    @_("multi")
     def not_implemented(self, t):
         self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
         line = self.text.split("\n")[self.lineno - 1]
@@ -523,6 +533,7 @@ class _KatLEX(Lexer):
     STARTNODE = r"startnode"
     VARIABLE = r"variable"
     FTBLOCK_START = r"FTblock"
+    RETRACE = r"retrace"
     FTBLOCK_END = r"FTend"
     GNUPLOT_START = r"(?i)GNUPLOT"
     NOXAXIS = r"noxaxis"
@@ -709,6 +720,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def RETRACE(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -869,6 +884,7 @@ class _KatYACC(Parser):
                 "puts": [],
                 "maxtem": None,
                 "phase": 3,
+                "retrace": None,
                 "startnode": None,
                 "tems": [],
                 "masks": [],
@@ -1222,6 +1238,11 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["phase"] = p[1]
 
+    @_("RETRACE optstr")
+    def instruction(self, p):
+        block = self.block
+        self.blocks[block]["retrace"] = p[1] or ""
+
     @_("STARTNODE STRING")
     def instruction(self, p):
         block = self.block
@@ -1385,6 +1406,7 @@ class KatParserError(ValueError): # __NODOC__
         "put":      "put component parameter function/set/axis",
         "qnoised":  "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
         "qshot":    "",
+        "retrace":  "retrace [off|force]",
         "s":        "s name L [n] node1 node2",
         "tem":      "tem input n m factor phase",
         "variable": "variable name value",
