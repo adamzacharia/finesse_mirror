@@ -371,7 +371,9 @@ class Tracer(object):
                     # TODO (sjr) repeated calls to is_stable and is_critical are slow for large
                     #            files -- pass in only the stable cavities to tracer.run
                     if cav.is_stable and not cav.is_critical:
-                        if any(nxt == n for n in cav.path.nodes_only):
+                        # TODO (sjr) make sure this fix is working
+                        #if any(nxt == n for n in cav.path.nodes_only):
+                        if nxt == cav.source or nxt == cav.target:
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
                                              "this trace branch to let this cavity trace its own nodes.")
@@ -385,7 +387,9 @@ class Tracer(object):
                     #            files -- pass in only the stable cavities to tracer.run
                     if cav.is_stable and not cav.is_critical:
                         if (cav != from_cav and cav not in traced_cavs
-                                and any(nxt == n for n in cav.path.nodes_only)):
+                                and (nxt == cav.source or nxt == cav.target)):
+                                # TODO (sjr) make sure this fix is working properly
+                                #and any(nxt == n for n in cav.path.nodes_only)):
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
                                              "this trace branch to let this cavity trace its own nodes.")
