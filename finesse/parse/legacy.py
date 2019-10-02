@@ -283,8 +283,14 @@ class KatParser():
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
+                            comp = model.elements[nodes[v][0]]
+                            if isinstance(comp, components.Nothing):
+                                if direction == "i":
+                                    direction = "o"
+                                else:
+                                    direction = "i"
                             node = f"p{nodes[v][1]}.{direction}"
-                            n = model.elements[nodes[v][0]]
+                            n = comp
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
