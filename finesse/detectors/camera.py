@@ -143,7 +143,7 @@ class CCD(Camera):
         ccd_output(
             sim, self._node, freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
-            out=self._out, f=freq.f
+            out=self._out, f=None if not self.is_monochromatic else freq.f
         )
         # TODO (sjr) do proper scaling of sqrt(2) above (in masking factor of finesse 2)
         self._out /= np.sqrt(2)
@@ -272,5 +272,5 @@ class Pixel(Camera):
             x, y,
             self._nr, sim.model.lambda0,
             sim.model.phase_config.ZERO_TEM00_GOUY,
-            f=freq.f
+            f=None if not self.is_monochromatic else freq.f
         ) / np.sqrt(2)
