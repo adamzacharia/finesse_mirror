@@ -425,15 +425,17 @@ class KatParser():
             del xaxis['component']
 
             if xaxis['starred']:
-                xaxis['min'] += xaxis['parameter']
-                xaxis['max'] += xaxis['parameter']
+                xaxis['offset'] = xaxis['parameter'].value
+            else:
+                xaxis['offset'] = 0
 
             if x2axis is None:
                 analyses.append(analysis.xaxis(xaxis['parameter'],
                                                xaxis['min'],
                                                xaxis['max'],
                                                xaxis['steps'],
-                                               xaxis['scale']))
+                                               xaxis['scale'],
+                                               xaxis['offset']))
             else:
                 x2axis["steps"] = int(x2axis["steps"])
 
@@ -449,8 +451,9 @@ class KatParser():
                 del x2axis['component']
 
                 if x2axis['starred']:
-                    x2axis['min'] += x2axis['parameter']
-                    x2axis['max'] += x2axis['parameter']
+                    x2axis['offset'] = x2axis['parameter'].value
+                else:
+                    x2axis['offset'] = 0
                 analyses.append(analysis.x2axis(xaxis['parameter'],
                                                 xaxis['min'],
                                                 xaxis['max'],
@@ -460,7 +463,9 @@ class KatParser():
                                                 x2axis['max'],
                                                 x2axis['steps'],
                                                 xaxis['scale'],
-                                                x2axis['scale']))
+                                                x2axis['scale'],
+                                                xaxis['offset'],
+                                                x2axis['offset']))
 
         # Yaxis
         for block, d in blocks.items():
@@ -498,6 +503,19 @@ class _KatLEX(Lexer):
               "NOXAXIS", "PHASE", "POWER_DETECTOR", "QUANTUM_NOISE_DETECTOR",
               "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "STARTNODE",
               "TEM", "VARIABLE", "XAXIS", "X2AXIS", "YAXIS"}
+
+    @_("color", "debug", "gnuterm", "pause", "printmatrix", "pyterm", "time",
+       "trace", "width")
+    def obsolete(self, t):
+        self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
+
+    @_("multi", "retrace")
+    def not_implemented(self, t):
+        self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
 
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
@@ -567,18 +585,6 @@ class _KatLEX(Lexer):
 
     def eof(self, t):
         print("EOF")
-
-    @_("debug", "gnuterm", "printmatrix", "pyterm", "time", "trace")
-    def obsolete(self, t):
-        self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
-        line = self.text.split("\n")[self.lineno - 1]
-        self.index += len(line) - len(t.value)
-
-    @_("retrace")
-    def not_implemented(self, t):
-        self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
-        line = self.text.split("\n")[self.lineno - 1]
-        self.index += len(line) - len(t.value)
 
     # Command type tokens.
     def AMPLITUDE_DETECTOR(self, t):
