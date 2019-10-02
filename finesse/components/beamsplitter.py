@@ -582,11 +582,12 @@ class Beamsplitter(Surface):
         # couplings (for quantum noise calcs)
         knm_loss(Knm, out=Knm_loss)
 
-    def _compute_knm_matrices(self, sim):
-        if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
-            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
-                        f"of knm matrices for: {self.name}")
-            return
+    def _compute_knm_matrices(self, sim, force=False):
+        if not force:
+            if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+                LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                            f"of knm matrices for: {self.name}")
+                return
 
         LOGGER.info(f"Computing knm matrices for: {self.name}")
 

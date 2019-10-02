@@ -229,7 +229,10 @@ class Space(Connector):
         self._n = self._model.homs[:,0]
         self._m = self._model.homs[:,1]
 
-    def _set_gouy_phase(self, sim):
+    def _set_gouy_phase(self, sim, force=False):
+        if not force and not self._model._trace_changed:
+            return
+
         # get beam parameters
         node_q_map = sim.model.last_trace
         qx_p1o, qy_p1o, _ = node_q_map[self.p1.i]

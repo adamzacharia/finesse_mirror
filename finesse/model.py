@@ -1851,6 +1851,11 @@ class Model(object):
                 if not isinstance(cav, Cavity):
                     cav = getattr(self, cav)
 
+                if not cav.is_stable or cav.is_critical:
+                    LOGGER.warn(f"Cavity {cav.name} in order sequence is unstable, skipping "
+                                 "the beam trace branch started from this cavity.")
+                    continue
+
                 if self.beam_trace_logging.trace_info:
                     LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
 
@@ -1866,6 +1871,9 @@ class Model(object):
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
+            if not cav.is_stable or cav.is_critical:
+                continue
+
             if self.beam_trace_logging.trace_info:
                 LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
 

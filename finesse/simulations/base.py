@@ -230,9 +230,9 @@ class BaseSimulation(object):
         key = (comp, edgestr, f1, f2)
         return self._submatrices[key]
 
-    def compute_knm(self):
+    def compute_knm(self, force=False):
         for fn in self._compute_knm_matrices:
-            fn(self)
+            fn(self, force)
 
     def iter_edges(self):
         _done = {}
@@ -298,9 +298,9 @@ class BaseSimulation(object):
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    def set_lasertem_spaces_gouy_phase(self):
+    def set_lasertem_spaces_gouy_phase(self, force=False):
         for fn in self._set_gouy_phases:
-            fn(self)
+            fn(self, force)
 
     def fill(self, fill_all=True):
         if fill_all:
@@ -391,6 +391,16 @@ class BaseSimulation(object):
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
+
+        if self.is_modal:
+            # Do an initial beam trace - important for retrace off models to prevent
+            # the constant trace results corresponding to first axis point rather than
+            # initial state of the model file
+            self.model.beam_trace(**self.model.beam_trace_args)
+            # force initial computation of knm matrices and gouy phases
+            # as trace_changed flag would prevent it otherwise
+            self.compute_knm(force=True)
+            self.set_lasertem_spaces_gouy_phase(force=True)
 
         self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=complex))
 
@@ -524,8 +534,11 @@ class BaseSimulation(object):
     def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
-            self.compute_knm()
-            self.set_lasertem_spaces_gouy_phase()
+            # explicitly set force to False here as we want to make sure (if some default
+            # values are changed in the future) that re-computing of knm matrices and
+            # gouy phases are only performed if necessary
+            self.compute_knm(force=False)
+            self.set_lasertem_spaces_gouy_phase(force=False)
 
         self._frequency_map = {f.f : f for f in self.frequencies}
 
