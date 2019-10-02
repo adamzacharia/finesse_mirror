@@ -369,7 +369,7 @@ class KatParser():
                         # TODO: determine this based on component type?
                         node = comp.phase_sig.i
                     else:
-                        raise ValueError(f"Unkown signal type '{mod_type}'.")
+                        raise ValueError(f"Unknown signal type '{mod_type}'.")
                     signal = components.SignalGenerator(fsig["name"], node, fsig["amp"], fsig["phase"])
                     model.add(signal)
 
@@ -388,7 +388,9 @@ class KatParser():
             if d["retrace"] == "":
                 model.force_retrace(True)
             elif d["retrace"] == "off":
-                model.retrace_off(True)
+                model.retrace_off()
+            else:
+                LOGGER.warn(f"Unknown retrace argument '{d['retrace']}', ignoring")
 
         # Startnode command
         for block, d in blocks.items():
