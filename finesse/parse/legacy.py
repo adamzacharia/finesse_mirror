@@ -504,6 +504,19 @@ class _KatLEX(Lexer):
               "QUANTUM_SHOT_NOISE_DETECTOR", "PUT", "SPACE", "STARTNODE",
               "TEM", "VARIABLE", "XAXIS", "X2AXIS", "YAXIS"}
 
+    @_("color", "debug", "gnuterm", "pause", "printmatrix", "pyterm", "time",
+       "trace", "width")
+    def obsolete(self, t):
+        self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
+
+    @_("multi", "retrace")
+    def not_implemented(self, t):
+        self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
+        line = self.text.split("\n")[self.lineno - 1]
+        self.index += len(line) - len(t.value)
+
     # In order to allow components which are substrings of other components
     # (e.g. 'l' and 'lens'), these should be sorted in length order, from
     # longest to shortest.
@@ -572,18 +585,6 @@ class _KatLEX(Lexer):
 
     def eof(self, t):
         print("EOF")
-
-    @_("debug", "gnuterm", "printmatrix", "pyterm", "time", "trace")
-    def obsolete(self, t):
-        self.warnings.append((f"Command '{t.value}' is obsolete, ignoring.", self.lineno, 1))
-        line = self.text.split("\n")[self.lineno - 1]
-        self.index += len(line) - len(t.value)
-
-    @_("retrace")
-    def not_implemented(self, t):
-        self.warnings.append((f"Command '{t.value}' not yet implemented.", self.lineno, 1))
-        line = self.text.split("\n")[self.lineno - 1]
-        self.index += len(line) - len(t.value)
 
     # Command type tokens.
     def AMPLITUDE_DETECTOR(self, t):
