@@ -19,6 +19,7 @@ class Camera(Detector, ABC):
         self.__waist_scaled = scale_to_waist
         self.f = f
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
+        self.__single_freq = f is not None
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -31,6 +32,10 @@ class Camera(Detector, ABC):
         :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
         """
         return self.__waist_scaled
+
+    @property
+    def is_monochromatic(self):
+        return self.__single_freq
 
 
 # FIXME (sjr) annoying to have to redefine model parameters for derived classes
@@ -116,7 +121,7 @@ class CCD(Camera):
             freq = AC.frequency_map.get(f, None)
             sim = AC
 
-        if freq is None:
+        if freq is None and self.is_monochromatic:
             LOGGER.warning(f"CCD: {self.name} is looking for a frequency: {f} Hz"
                             " that is not being modelled, returning None")
             return None
@@ -191,7 +196,7 @@ class CCD(Camera):
 @model_parameter('y', None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Pixel(Camera):
-    """Detector to capture an image of the beam at a specified node."""
+    """Detector to capture a single pixel of the image of a beam at a specified node."""
     def __init__(self,
         name, node,
         x=0, y=0,
@@ -245,7 +250,7 @@ class Pixel(Camera):
             freq = AC.frequency_map.get(f, None)
             sim = AC
 
-        if freq is None:
+        if freq is None and self.is_monochromatic:
             LOGGER.warning(f"Pixel detector: {self.name} is looking for a frequency: {f} Hz"
                             " that is not being modelled, returning None")
             return None
