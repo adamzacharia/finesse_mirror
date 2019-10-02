@@ -113,7 +113,6 @@ class KatParser():
             The constructed :class:`.Model`
         """
         def parse_parameter(param):
-            reserved_variables = ["x1", "x2"]
             if type(param) is not str or '$' not in param:
                 return param
             local = dict(map(lambda f: (f.name, f), model.frequencies))
@@ -536,47 +535,48 @@ class _KatLEX(Lexer):
         self.index += len(line) - len(t.value)
 
     # In order to allow components which are substrings of other components
-    # (e.g. 'l' and 'lens'), these should be sorted in length order, from
-    # longest to shortest.
-    STARTNODE = r"startnode"
-    VARIABLE = r"variable"
-    FTBLOCK_START = r"FTblock"
-    RETRACE = r"retrace"
-    FTBLOCK_END = r"FTend"
-    GNUPLOT_START = r"(?i)GNUPLOT"
-    NOXAXIS = r"noxaxis"
-    QUANTUM_NOISE_DETECTOR = r"qnoised"
-    POWER_DETECTOR = r"pd[0-9]*"
-    MAXTEM = r"maxtem"
-    PHASE = r"phase"
-    NOPLOT = r"noplot"
-    GAUSS = r"gauss\*?"
-    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
-    XAXIS = r"xaxis\*?"
-    X2AXIS = r"x2axis\*?"
-    YAXIS = r"yaxis"
-    ISOLATOR = r"isol|diode"
-    LOCK = r"lock\*?"
-    LENS = r"lens"
-    ATTRIBUTE = r"attr"
-    BEAM_DETECTOR = r"beam"
-    CONSTANT = r"const"
-    FUNCTION = r"func"
-    FSIG = r"fsig"
-    SOURCE_FREQUENCY = r"freq"
-    MASK = r"mask"
-    PUT = r"put\*?"
-    CAVITY = r"cav"
-    DIRECTIONAL_BEAM_SPLITTER = r"dbs"
-    MODULATOR = r"mod"
-    TEM = r"tem"
-    COMMENT_START = r"/\*"
+    # (e.g. 'l' and 'lens'), these should be sorted alphabetically and then in
+    # length order, such that no string is a substring of one that comes later
+    # in the list.
     AMPLITUDE_DETECTOR = r"ad"
+    ATTRIBUTE = r"attr"
+    BEAM_SPLITTER = r"(beamsplitter)|(bs)[1-2]?"
+    BEAM_DETECTOR = r"beam"
     BEAM_PROPERTY_DETECTOR = r"bp"
-    BEAM_SPLITTER = r"bs[1-2]?"
-    MIRROR = r"m[1-2]?"
-    LASER = r"l"
+    CAVITY = r"cav"
+    COMMENT_START = r"/\*"
+    CONSTANT = r"const"
+    DIRECTIONAL_BEAM_SPLITTER = r"dbs"
+    FSIG = r"fsig"
+    FTBLOCK_END = r"FTend"
+    FTBLOCK_START = r"FTblock"
+    FUNCTION = r"func"
+    GAUSS = r"gauss\*?"
+    GNUPLOT_START = r"(?i)GNUPLOT"
+    ISOLATOR = r"isol|diode"
+    LENS = r"lens"
+    LOCK = r"lock\*?"
+    LASER = r"(light)|(l)"
+    MASK = r"mask"
+    MAXTEM = r"maxtem"
+    MODULATOR = r"mod"
+    MIRROR = r"(mirror)|(m)[1-2]?"
+    NOPLOT = r"noplot"
+    NOXAXIS = r"noxaxis"
+    PHASE = r"phase"
+    POWER_DETECTOR = r"pd[0-9]*"
+    PUT = r"put\*?"
+    QUANTUM_NOISE_DETECTOR = r"qnoised"
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
+    RETRACE = r"retrace"
+    SOURCE_FREQUENCY = r"freq"
+    STARTNODE = r"startnode"
     SPACE = r"s"
+    TEM = r"tem"
+    VARIABLE = r"variable"
+    X2AXIS = r"x2axis\*?"
+    XAXIS = r"xaxis\*?"
+    YAXIS = r"yaxis"
 
     # Ignored patterns.
     ignore = "[ \t]"
@@ -1003,15 +1003,15 @@ class _KatYACC(Parser):
         params = ["name", "R", "T", "L", "phi", "alpha", "node1", "node2", "node3", "node4"]
         values = [p[i] for i in range(1, len(p))]
 
-        if p[0] == "bs":
-            # R / T
-            values.insert(3, None)
-        elif p[0] == "bs1":
-            # T / Loss.
-            values.insert(1, None)
-        elif p[0] == "bs2":
+        if p[0].endswith("2"):
             # R / Loss.
             values.insert(2, None)
+        elif p[0].endswith("1"):
+            # T / Loss.
+            values.insert(1, None)
+        else:
+            # R / T
+            values.insert(3, None)
 
         block = self.block
         self.blocks[block]["beam_splitters"].append(dict(zip(params, values)))
