@@ -145,8 +145,6 @@ class CCD(Camera):
             sim.model.phase_config.ZERO_TEM00_GOUY,
             out=self._out, f=None if not self.is_monochromatic else freq.f
         )
-        # TODO (sjr) do proper scaling of sqrt(2) above (in masking factor of finesse 2)
-        self._out /= np.sqrt(2)
 
         return self._out
 
@@ -266,11 +264,10 @@ class Pixel(Camera):
         #            this array with every call to get_output
         freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
 
-        # TODO (sjr) do proper scaling of sqrt(2) in cython code (in masking factor of finesse 2)
         return pixel_output(
             sim, self._node, freqs, sim.homs, qx.q, qy.q,
             x, y,
             self._nr, sim.model.lambda0,
             sim.model.phase_config.ZERO_TEM00_GOUY,
             f=None if not self.is_monochromatic else freq.f
-        ) / np.sqrt(2)
+        )

@@ -1,6 +1,7 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cmath.cmath cimport conj # complex.h functions
+from finesse.cmath.cmath cimport conj
+from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
@@ -23,6 +24,7 @@ cpdef complex_t pixel_output(
         complex_t at
         complex_t z_ij = COMPLEX_0
         double phase
+        double inv_root2 = 1.0 / sqrt(2.0)
         Py_ssize_t Nfreqs = freqs.shape[0]
         Py_ssize_t Nfields = homs.shape[0]
 
@@ -47,6 +49,7 @@ cpdef complex_t pixel_output(
                         * ComplexMath.rotate(
                             DC.get_DC_out(node, freq_idx, field_idx), -phase
                         )
+                        * inv_root2
                     )
 
                 z_ij += at
@@ -68,6 +71,7 @@ cpdef complex_t pixel_output(
                     * ComplexMath.rotate(
                         DC.get_DC_out(node, freq_idx, field_idx), -phase
                     )
+                    * inv_root2
                 )
 
             z_ij += at * conj(at)
@@ -96,6 +100,7 @@ def ccd_output(
         complex_t z_ij = COMPLEX_0
         double phase
         double xval, yval
+        double inv_root2 = 1.0 / sqrt(2.0)
         Py_ssize_t Nfreqs = freqs.shape[0]
         Py_ssize_t Nfields = homs.shape[0]
         Py_ssize_t Npts = x.shape[0]
@@ -125,6 +130,7 @@ def ccd_output(
                                 * ComplexMath.rotate(
                                     DC.get_DC_out(node, freq_idx, field_idx), -phase
                                 )
+                                * inv_root2
                             )
 
                         z_ij += at
@@ -152,6 +158,7 @@ def ccd_output(
                             * ComplexMath.rotate(
                                 DC.get_DC_out(node, freq_idx, field_idx), -phase
                             )
+                            * inv_root2
                         )
 
                     z_ij += at * conj(at)
