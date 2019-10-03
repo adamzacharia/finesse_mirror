@@ -65,16 +65,17 @@ class PlanewaveOperator(AbstractOpticalOperator):
                  **kwargs):
         super().__init__(scalar=scalar, node1=node1, node2=node2)
         vec_args_none = [x is not None for x in [N, vec, vec_mat]]
+        scalar_type = type(scalar)
         if sum(vec_args_none) > 1:
             raise Exception("can't set both N and vec at the same time")
         if vec_args_none == [True, False, False]:
-            self.vec_mat = np.diag(np.ones(N, dtype=np.complex128))
+            self.vec_mat = np.diag(np.ones(N, dtype=scalar_type))
         elif vec_args_none == [False, True, False]:
-            self.vec_mat = np.diag(np.array(vec, dtype=np.complex128))
+            self.vec_mat = np.diag(np.array(vec, dtype=scalar_type))
         elif vec_args_none == [False, False, True]:
             self.vec_mat = np.array(vec_mat)
         else:
-            self.vec_mat = np.array([[1]], dtype=np.complex128)
+            self.vec_mat = np.array([[1]], dtype=scalar_type)
 
         self.vec_mat *= scalar
         self.context['N'] = len(self.vec_mat)
