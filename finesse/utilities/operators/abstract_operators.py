@@ -395,6 +395,8 @@ class AbstractScalarOperator(DiGraphOperator):
         try:
             if isinstance(self.scalar, Symbol):
                 return f'({self.scalar})I'
+            elif isinstance(self.scalar, np.ndarray):
+                return f'({self.scalar.ravel()[0]:.4g})I'
             else:
                 return f'({self.scalar:.4g})I'
         except TypeError:

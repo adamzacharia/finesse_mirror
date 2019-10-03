@@ -64,44 +64,54 @@ class PlanewaveOperator(AbstractOpticalOperator):
                  *args,
                  **kwargs):
         super().__init__(scalar=scalar, node1=node1, node2=node2)
-        vec_args_none = [x is not None for x in [N,vec,vec_mat]]
-        if sum(vec_args_none) > 1 :
+        vec_args_none = [x is not None for x in [N, vec, vec_mat]]
+        if sum(vec_args_none) > 1:
             raise Exception("can't set both N and vec at the same time")
-        if vec_args_none == [True,False,False]:
-            self.vec_mat = np.diag(np.ones(N))
-        elif vec_args_none == [False,True,False]:
-            self.vec_mat = np.diag(vec)
-        elif vec_args_none == [False,False,True]:
+        if vec_args_none == [True, False, False]:
+            self.vec_mat = np.diag(np.ones(N, dtype=np.complex128))
+        elif vec_args_none == [False, True, False]:
+            self.vec_mat = np.diag(np.array(vec, dtype=np.complex128))
+        elif vec_args_none == [False, False, True]:
             self.vec_mat = np.array(vec_mat)
         else:
-            self.vec_mat = np.array([[1]])
+            self.vec_mat = np.array([[1]], dtype=np.complex128)
 
+        self.vec_mat *= scalar
         self.context['N'] = len(self.vec_mat)
 
         if self.context['N'] > 1:
-            self.op_mat = OperatorMatrix([[PlanewaveOperator(
-                scalar=el,
-                node1=self.node1,
-                node2=self.node2
-                ) if el != 0 else NullOperator() for el in row
-                ] for row in self.vec_mat])
+            op_list = []
+            for i, row in enumerate(self.vec_mat):
+                temp = []
+                for j, el in enumerate(row):
+                    # if el != 0:
+                    temp.append(PlanewaveOperator(
+                        scalar=self.vec_mat[i:i+1, j:j+1],
+                        node1=self.node1,
+                        node2=self.node2))
+                    # else:
+                    #     temp.append(NullOperator(
+                    #         node1=self.node1, node2=self.node2))
+                op_list.append(temp)
+            self.op_mat = OperatorMatrix(op_list)
+
         else:
-            # can't call PlanewaveOperator in base case
-            # otherwise will create infinite recursive loop
-            # this will be the hackiest of hacks
+            # Can't call PlanewaveOperator in base case
+            # otherwise will create infinite recursive loop.
+            # This will be the hackiest of hacks.
             op = copy.copy(self)
             op.op_mat = None
-            op._scalar = self.vec_mat[0,0]
+            op._scalar = self.vec_mat[0, 0]
             self.op_mat = OperatorMatrix([[op]])
+            self.op_mat.__init__()
 
     def _build_op_mat(self):
         self.op_mat = OperatorMatrix([[PlanewaveOperator(
             scalar=el,
             node1=self.node1,
             node2=self.node2
-            ) if el != 0 else NullOperator() for el in row
-            ] for row in self.vec_mat])
-
+        ) if el != 0 else NullOperator() for el in row
+        ] for row in self.vec_mat])
 
     def __matmul__(self, other):
         op = super().__matmul__(other)
@@ -115,14 +125,16 @@ class PlanewaveOperator(AbstractOpticalOperator):
 
     def __repr__(self):
         try:
-            if self.context['N'] == 1:
-                value = self.scalar#*self.op_mat[0,0].scalar
-            else:
+            if self.context['N'] <= 1:
                 value = self.scalar
-            if isinstance(value, Symbol):
-                return f'({value})Planewave'
+                if isinstance(value, Symbol):
+                    return f'({value})Planewave'
+                elif isinstance(self.scalar, np.ndarray):
+                    return f'({self.scalar.ravel()[0]:.4g})Planewave'
+                else:
+                    return f'({value:.4g})Planewave'
             else:
-                return f'({value:.4g})Planewave'
+                return self.op_mat.__repr__()
         except TypeError:
             return 'failed __repr__'
 
@@ -135,9 +147,9 @@ class PlanewaveOperator(AbstractOpticalOperator):
     def build(self, context=None):
         if self.context['N'] == 1:
             if isinstance(self.scalar, Symbol):
-                return (self._scalar*self.op_mat[0,0]._scalar).value
+                return (self._scalar*self.op_mat[0, 0]._scalar).value
             else:
-                return self._scalar*self.op_mat[0,0]._scalar
+                return self._scalar*self.op_mat[0, 0]._scalar
         else:
             return (self._scalar*self.op_mat).build()
 
@@ -172,19 +184,25 @@ class HermiteGaussOperator(AbstractOpticalOperator):
 
     def __init__(self,
                  scalar=1,
-                 N_freqs=1,
-                 hom_list=((0, 0)),
                  node1=None,
                  node2=None,
-                 simulation=None,
+                 N=None,
+                 vec=None,
+                 vec_mat=None,
                  *args,
                  **kwargs):
         super().__init__(scalar=scalar, node1=node1, node2=node2)
-        self._simulation = simulation
-        self.N_freqs = N_freqs
-        self.hom_list = hom_list
-        self.N_homs = len(self.hom_list)
-        self.context['N'] = self.N_freqs * self.N_homs
+        vec_args_none = [x is not None for x in [N, vec, vec_mat]]
+        if sum(vec_args_none) > 1:
+            raise Exception("can't set both N and vec at the same time")
+        if vec_args_none == [True, False, False]:
+            self.vec_mat = np.diag(np.ones(N))
+        elif vec_args_none == [False, True, False]:
+            self.vec_mat = np.diag(vec)
+        elif vec_args_none == [False, False, True]:
+            self.vec_mat = np.array(vec_mat)
+        else:
+            self.vec_mat = np.array([[1]])
 
 
 class LCTOperator(AbstractOpticalOperator):
