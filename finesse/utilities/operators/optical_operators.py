@@ -148,9 +148,9 @@ class PlanewaveOperator(AbstractOpticalOperator):
     def build(self, context=None):
         if self.context['N'] == 1:
             if isinstance(self.scalar, Symbol):
-                return (self._scalar*self.op_mat[0, 0]._scalar).value
+                return self._scalar.value
             else:
-                return self._scalar*self.op_mat[0, 0]._scalar
+                return self._scalar
         else:
             return (self._scalar*self.op_mat).build()
 
