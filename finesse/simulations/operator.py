@@ -149,13 +149,14 @@ class OperatorSimulation(BaseSimulation):
         self.n_couple_diag = gf.get_n_couple_diag(self.n_couple)
         self.N_cycles = len(self.n_couple)
 
-        self.red_op = gf.get_reduced_path_operators(
+        self.cycle_op = gf.get_path_operators(self.graph, self.n_couple, self.op_type)
+        self.cycle_red_op = gf.get_reduced_path_operators(
             self.graph, self.n_couple, op_type=self.op_type)
-        self.red_sum_op = ff.recursive_list_map(
+        self.cycle_red_sum_op = ff.recursive_list_map(
             lambda l: ff.recursive_reduce(lambda x, y: x+y, l, init=0),
-            self.red_op)
+            self.cycle_red_op)
 
-        self.op_couple = 1 - OperatorMatrix(np.array(self.red_sum_op))
+        self.op_couple = 1 - OperatorMatrix(np.array(self.cycle_red_sum_op))
 
         if self.N_cycles > 0:
             self.op_couple.concretise()
