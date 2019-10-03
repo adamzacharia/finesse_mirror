@@ -201,7 +201,7 @@ class Beamsplitter(Surface):
         self._r_sym = np.sqrt(self.R.ref)
         self._it_sym = 1j*np.sqrt(self.T.ref)
         self._phi_rad_sym = np.radians(self.phi.ref)
-        self._tuning_sym = np.exp(-2j*self._phi_rad_sym)
+        self._tuning_sym = np.exp(2j*self._phi_rad_sym)
         self._ctuning_sym = np.conj(self._tuning_sym)
 
         self.valid_edges = [
@@ -218,7 +218,7 @@ class Beamsplitter(Surface):
     def get_operator(self, from_node, to_node, op_type=AbstractOpticalOperator):
         edge_op_dict = {
             tuple(self.valid_edges[0].values()) : op_type(
-                scalar=self._r_sym*self._ctuning_sym,
+                scalar=self._r_sym*self._tuning_sym,
                 Mx=self.ABCD(*self.valid_edges[0].values(), direction='x', symbolic=False),
                 My=self.ABCD(*self.valid_edges[0].values(), direction='y', symbolic=False),
                 **self.valid_edges[0]),
@@ -228,7 +228,7 @@ class Beamsplitter(Surface):
                 My=self.ABCD(*self.valid_edges[1].values(), direction='y', symbolic=False),
                 **self.valid_edges[1]),
             tuple(self.valid_edges[2].values()) : op_type(
-                scalar=self._r_sym*self._ctuning_sym,
+                scalar=self._r_sym*self._tuning_sym,
                 Mx=self.ABCD(*self.valid_edges[2].values(), direction='x', symbolic=False),
                 My=self.ABCD(*self.valid_edges[2].values(), direction='y', symbolic=False),
                 **self.valid_edges[2]),
@@ -238,7 +238,7 @@ class Beamsplitter(Surface):
                 My=self.ABCD(*self.valid_edges[3].values(), direction='y', symbolic=False),
                 **self.valid_edges[3]),
             tuple(self.valid_edges[4].values()) : op_type(
-                scalar=self._r_sym*self._tuning_sym,
+                scalar=self._r_sym*self._ctuning_sym,
                 Mx=self.ABCD(*self.valid_edges[4].values(), direction='x', symbolic=False),
                 My=self.ABCD(*self.valid_edges[4].values(), direction='y', symbolic=False),
                 **self.valid_edges[4]),
@@ -248,7 +248,7 @@ class Beamsplitter(Surface):
                 My=self.ABCD(*self.valid_edges[5].values(), direction='y', symbolic=False),
                 **self.valid_edges[5]),
             tuple(self.valid_edges[6].values()) : op_type(
-                scalar=self._r_sym*self._tuning_sym,
+                scalar=self._r_sym*self._ctuning_sym,
                 Mx=self.ABCD(*self.valid_edges[6].values(), direction='x', symbolic=False),
                 My=self.ABCD(*self.valid_edges[6].values(), direction='y', symbolic=False),
                 **self.valid_edges[6]),
