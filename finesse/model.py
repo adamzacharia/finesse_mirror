@@ -131,6 +131,8 @@ class Model(object):
         self.__last_trace = None
         self._retrace_required = True
         self._trace_changed = False
+        self.__force_retrace_all = False
+        self.__no_retrace = False
         self.__beam_trace_args = {
             "startnode" : None,
             "order" : None,
@@ -672,6 +674,30 @@ class Model(object):
         :getter: Returns the most recent beam trace output (read-only).
         """
         return self.__last_trace
+
+    def force_retrace(self, all_points=False):
+        """Force a beam retrace of the model on the next
+        call (internal or otherwise) to :meth:`Model.beam_trace`.
+
+        Parameters
+        ----------
+        all_points : bool, optional
+            Forces a retrace for every data point in a scan, regardless
+            of whether a parameter which doesn't affect a trace is being
+            changed.
+        """
+        self.__no_retrace = False
+        self._retrace_required = True
+        self.__force_retrace_all = all_points
+
+    def retrace_off(self):
+        """Switch off retracing of the beam.
+
+        This forces the model to keep the first beam trace results only
+        and stop any retracing even if a parameter is changing which
+        would affect the trace.
+        """
+        self.__no_retrace = True
 
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
@@ -1753,16 +1779,19 @@ class Model(object):
         if state != self.__prev_beam_trace_args:
             self._retrace_required = True
 
-        if not self._retrace_required:
+        if not self._retrace_required or (self.__no_retrace and self.__last_trace is not None):
             self._trace_changed = False
             LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")
             return self.__last_trace
 
-        if not len(self.__cavities) and not len(self.__gauss_commands):
-            raise NodeException("A beam parameter must be defined at a "
-                                "node in order to complete a beam trace. You "
-                                "must add a Cavity to the model or manually "
-                                "set q at any node in the model.")
+        if not self.__cavities and not self.__gauss_commands:
+            raise Exception("No cavity given nor manual beam parameter set, unable "
+                            "to perform a beam trace")
+
+        any_stable = any((cav.is_stable and not cav.is_critical for cav in self.__cavities.keys()))
+        if not any_stable and not self.__gauss_commands:
+            raise Exception("No stable cavity given nor manual beam parameter set, unable "
+                            "to perform a beam trace.")
 
         LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
 
@@ -1779,10 +1808,14 @@ class Model(object):
 
         for cav in self.__cavities.keys(): # compute eigenmodes first
             cav.update()
-            if cav.eigenmode_x is None or cav.eigenmode_y is None:
+
+            # stability checks
+            if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False
-                raise RuntimeError(f"Cavity {cav.name} is unstable (g = {cav.stability}), "
-                                   "unable to continue with tracing")
+                LOGGER.warn(f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
+                            f"(g= {cav.stability}), skipping its trace.")
+                continue
+
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
             if cav.source in self.__gauss_commands.keys(): continue
@@ -1822,6 +1855,11 @@ class Model(object):
                 if not isinstance(cav, Cavity):
                     cav = getattr(self, cav)
 
+                if not cav.is_stable or cav.is_critical:
+                    LOGGER.warn(f"Cavity {cav.name} in order sequence is unstable, skipping "
+                                 "the beam trace branch started from this cavity.")
+                    continue
+
                 if self.beam_trace_logging.trace_info:
                     LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
 
@@ -1837,6 +1875,9 @@ class Model(object):
             other_cavities = list(set(self.__cavities.keys()).difference(order))
         # ... and then trace from the remaining cavities...
         for cav in other_cavities:
+            if not cav.is_stable or cav.is_critical:
+                continue
+
             if self.beam_trace_logging.trace_info:
                 LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
 
@@ -1863,26 +1904,7 @@ class Model(object):
             )
 
         if len(trace_results) != len(self.optical_nodes):
-            diff = list(set(self.optical_nodes).difference(trace_results.keys()))
-            # if we're not setting opposite node qs to -q* ...
-            if not set_symmetric:
-                for node in diff:
-                    # ... but we've encountered a node which has no successors,
-                    # then set node.opposite.q to -q* as it's the only option
-                    if not list(self.optical_network.successors(node.opposite.full_name)):
-                        tde = trace_results[node.opposite]
-                        trace_results[node] = TraceDataEntry(
-                            -tde.qx.conjugate(), -tde.qy.conjugate(), QSetMode.AUTO
-                        )
-                        diff.remove(node)
-            for node, tde in trace_results.items():
-                if tde.qx is None or tde.qy is None:
-                    diff.append(node)
-            if diff:
-                self._tracer.symbolic = False
-                raise RuntimeError("Fatal error in beam tracing, not all "
-                                    "node q values have been set! The following "
-                                    "nodes have not been set: {}".format(diff))
+            self.__check_qs_set(trace_results, set_symmetric)
 
         trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
 
@@ -1898,12 +1920,47 @@ class Model(object):
         else:
             if store:
                 self.__last_trace = trace
-                self._retrace_required = False
                 self._trace_changed = True
+                if not self.__force_retrace_all:
+                    self._retrace_required = False
 
         self.__prev_beam_trace_args = state
 
         return trace
+
+    def __check_qs_set(self, trace_results, set_symmetric, predecessors_traced=False):
+        diff = list(set(self.optical_nodes).difference(trace_results.keys()))
+        # if we're not setting opposite node qs to -q* ...
+        if not set_symmetric:
+            for node in diff:
+                # ... but we've encountered a node which has no successors,
+                # then set node.opposite.q to -q* as it's the only option
+                if not list(self.optical_network.successors(node.opposite.full_name)):
+                    tde = trace_results[node.opposite]
+                    trace_results[node] = TraceDataEntry(
+                        -tde.qx.conjugate(), -tde.qy.conjugate(), QSetMode.AUTO
+                    )
+                    diff.remove(node)
+        for node, tde in trace_results.items():
+            if tde.qx is None or tde.qy is None:
+                diff.append(node)
+        if diff:
+            if not predecessors_traced:
+                for node in self.__gauss_commands.keys():
+                    self._tracer.run(
+                        TraceType.SIMULATION,
+                        current=node.opposite,
+                        trace_results=trace_results,
+                        from_user=True,
+                        set_symmetric=set_symmetric
+                    )
+
+                self.__check_qs_set(trace_results, set_symmetric, predecessors_traced=True)
+            else:
+                self._tracer.symbolic = False
+                raise RuntimeError("Fatal error in beam tracing, not all "
+                                   "node q values have been set! The following "
+                                   "nodes have not been set: {}".format(diff))
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

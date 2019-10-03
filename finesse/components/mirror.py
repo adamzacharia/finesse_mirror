@@ -267,9 +267,9 @@ class Mirror(Surface):
         if symbolic:
             raise NotImplementedError()
         if not symbolic:
-            if not self._recompute_abcd:
-                stored_M = self._abcd_matrices.get(
-                    (from_node, to_node, direction), None)
+            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
+            if not recompute:
+                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
                 if stored_M is not None:
                     return stored_M
 
@@ -279,11 +279,12 @@ class Mirror(Surface):
             to_node = self.nodes[to_node]
 
         self._ABCD_prechecks(from_node, to_node)
+        values, _ = self._eval_parameters()
 
         if direction == 'x':
-            Rc = self.Rcx.value
+            Rc = values["Rcx"]
         else:
-            Rc = self.Rcy.value
+            Rc = values["Rcy"]
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.space
@@ -598,11 +599,12 @@ class Mirror(Surface):
         # couplings (for quantum noise calcs)
         knm_loss(Knm, out=Knm_loss)
 
-    def _compute_knm_matrices(self, sim):
-        if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
-            LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
-                        f"of knm matrices for: {self.name}")
-            return
+    def _compute_knm_matrices(self, sim, force=False):
+        if not force:
+            if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+                LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
+                            f"of knm matrices for: {self.name}")
+                return
 
         LOGGER.info(f"Computing knm matrices for: {self.name}")
 

@@ -19,6 +19,7 @@ class Camera(Detector, ABC):
         self.__waist_scaled = scale_to_waist
         self.f = f
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
+        self.__single_freq = f is not None
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -31,6 +32,10 @@ class Camera(Detector, ABC):
         :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
         """
         return self.__waist_scaled
+
+    @property
+    def is_monochromatic(self):
+        return self.__single_freq
 
 
 # FIXME (sjr) annoying to have to redefine model parameters for derived classes
@@ -106,7 +111,22 @@ class CCD(Camera):
     def get_output(self, DC, AC):
         # TODO (sjr) need to do some caching here otherwise taking an image
         #            of the beam every data point is very slow
-        node_q_map = DC.model.last_trace
+        values, is_changing = self._eval_parameters()
+        f = values['f']
+
+        freq = DC.frequency_map.get(f, None)
+        sim = DC
+
+        if freq is None and AC is not None:
+            freq = AC.frequency_map.get(f, None)
+            sim = AC
+
+        if freq is None and self.is_monochromatic:
+            LOGGER.warning(f"CCD: {self.name} is looking for a frequency: {f} Hz"
+                            " that is not being modelled, returning None")
+            return None
+
+        node_q_map = sim.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
         if self.is_waist_scaled:
@@ -118,12 +138,12 @@ class CCD(Camera):
 
         # TODO (sjr) should probably cache this rather than re-constructing
         #            this array with every call to get_output
-        freqs = np.array([float(freq.f) for freq in DC.frequencies])
+        freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
 
         ccd_output(
-            DC, self._node, freqs, DC.homs, qx.q, qy.q, self._nr, DC.model.lambda0, x, y,
-            DC.model.phase_config.ZERO_TEM00_GOUY,
-            out=self._out, f=self.f
+            sim, self._node, freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
+            sim.model.phase_config.ZERO_TEM00_GOUY,
+            out=self._out, f=None if not self.is_monochromatic else freq.f
         )
         # TODO (sjr) do proper scaling of sqrt(2) above (in masking factor of finesse 2)
         self._out /= np.sqrt(2)
@@ -176,7 +196,7 @@ class CCD(Camera):
 @model_parameter('y', None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Pixel(Camera):
-    """Detector to capture an image of the beam at a specified node."""
+    """Detector to capture a single pixel of the image of a beam at a specified node."""
     def __init__(self,
         name, node,
         x=0, y=0,
@@ -223,7 +243,19 @@ class Pixel(Camera):
         y = values["y"]
         f = values["f"]
 
-        node_q_map = DC.model.last_trace
+        freq = DC.frequency_map.get(f, None)
+        sim = DC
+
+        if freq is None and AC is not None:
+            freq = AC.frequency_map.get(f, None)
+            sim = AC
+
+        if freq is None and self.is_monochromatic:
+            LOGGER.warning(f"Pixel detector: {self.name} is looking for a frequency: {f} Hz"
+                            " that is not being modelled, returning None")
+            return None
+
+        node_q_map = sim.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
         if self.is_waist_scaled:
@@ -232,13 +264,13 @@ class Pixel(Camera):
 
         # TODO (sjr) should probably cache this rather than re-constructing
         #            this array with every call to get_output
-        freqs = np.array([float(freq.f) for freq in DC.frequencies])
+        freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
 
         # TODO (sjr) do proper scaling of sqrt(2) in cython code (in masking factor of finesse 2)
         return pixel_output(
-            DC, self._node, freqs, DC.homs, qx.q, qy.q,
+            sim, self._node, freqs, sim.homs, qx.q, qy.q,
             x, y,
-            self._nr, DC.model.lambda0,
-            DC.model.phase_config.ZERO_TEM00_GOUY,
-            f=f
+            self._nr, sim.model.lambda0,
+            sim.model.phase_config.ZERO_TEM00_GOUY,
+            f=None if not self.is_monochromatic else freq.f
         ) / np.sqrt(2)

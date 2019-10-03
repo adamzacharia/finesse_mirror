@@ -88,8 +88,8 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError("n + m larger than maximum order for TEM.")
         self.__power_coeffs[(n, m)] = zrotate(complex(np.sqrt(factor), 0), np.radians(phase))
 
-    def _update_tem_gouy_phases(self, sim):
-        if not self._model._trace_changed:
+    def _update_tem_gouy_phases(self, sim, force=False):
+        if not force and not self._model._trace_changed:
             return
 
         qx, qy, _ = sim.model.last_trace[self.p1.o]

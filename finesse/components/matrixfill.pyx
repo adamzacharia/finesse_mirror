@@ -120,7 +120,7 @@ def beamsplitter_fill(beamsplitter, sim, dict values, double lambda0):
         fval = <double>freq.f
         phi_scaled = phi * (1 + fval / f0)
 
-        _tuning = cexp(-2.0j * phi_scaled * _cos_alpha)
+        _tuning = cexp(2.0j * phi_scaled * _cos_alpha)
         _ctuning = conj(_tuning)
 
         # Need to conjugate lower sideband in audio calculations

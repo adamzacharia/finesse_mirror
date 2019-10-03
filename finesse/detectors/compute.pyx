@@ -1,6 +1,4 @@
-#cython: boundscheck=False
-#cython: wraparound=False
-#cython: initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cmath.cmath cimport conj # complex.h functions
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
