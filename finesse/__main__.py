@@ -158,3 +158,4 @@ def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure
         return
 
     print(out)
+    out.plot()
