@@ -1,3 +1,7 @@
+"""Detectors for capturing images, slices and single pixels of
+a beam.
+"""
+
 from abc import ABC, abstractmethod
 import numbers
 
@@ -14,6 +18,7 @@ from finesse.utilities.misc import find_nearest
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Camera(Detector, ABC):
+    """Base camera class."""
     def __init__(self, name, node, scale_to_waist, dtype, f=None):
         Detector.__init__(self, name, node, dtype)
         self.__waist_scaled = scale_to_waist
@@ -35,6 +40,11 @@ class Camera(Detector, ABC):
 
     @property
     def is_monochromatic(self):
+        """Flag indicating whether the camera is configured to detect a single
+        frequency field or multiple frequencies.
+
+        :getter: Returns `True` if only detecting a single frequency of the light field.
+        """
         return self.__single_freq
 
 
