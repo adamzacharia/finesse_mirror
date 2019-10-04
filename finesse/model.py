@@ -1903,8 +1903,7 @@ class Model(object):
                 set_symmetric=set_symmetric
             )
 
-        if len(trace_results) != len(self.optical_nodes):
-            self.__check_qs_set(trace_results, set_symmetric)
+        self.__check_qs_set(trace_results, set_symmetric)
 
         trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
 
@@ -1929,6 +1928,9 @@ class Model(object):
         return trace
 
     def __check_qs_set(self, trace_results, set_symmetric, predecessors_traced=False):
+        if len(trace_results) == len(self.optical_nodes):
+            return
+
         diff = list(set(self.optical_nodes).difference(trace_results.keys()))
         # if we're not setting opposite node qs to -q* ...
         if not set_symmetric:

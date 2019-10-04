@@ -138,30 +138,12 @@ class Tracer(object):
             current = kwargs["current"]
             trace_results = kwargs["trace_results"]
 
-            if "traced" in kwargs:
-                traced = kwargs["traced"]
-            else:
-                traced = set()
-            if "branched_beamsplitters" in kwargs:
-                branched_beamsplitters = kwargs["branched_beamsplitter"]
-            else:
-                branched_beamsplitters = set()
-            if "from_user" in kwargs:
-                from_user = kwargs["from_user"]
-            else:
-                from_user = False
-            if "from_cav" in kwargs:
-                from_cav = kwargs["from_cav"]
-            else:
-                from_cav = None
-            if "traced_cavs" in kwargs:
-                traced_cavs = kwargs["traced_cavs"]
-            else:
-                traced_cavs = set()
-            if "set_symmetric" in kwargs:
-                set_symmetric = kwargs["set_symmetric"]
-            else:
-                set_symmetric = True
+            traced = kwargs.get("traced", set())
+            branched_beamsplitters = kwargs.get("branched_beamsplitters", set())
+            from_user = kwargs.get("from_user", False)
+            from_cav = kwargs.get("from_cav", None)
+            traced_cavs = kwargs.get("traced_cavs", set())
+            set_symmetric = kwargs.get("set_symmetric", True)
 
             self.__run_simtrace(
                 current,

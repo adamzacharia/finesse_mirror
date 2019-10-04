@@ -15,11 +15,11 @@ modes x maxtem=4
 gauss L0.p1.o q=(-0.2+2.5j)
 cav FP ITM.p2.o ITM.p2.i
 
-#xaxis &ITM.phi (-180) (180) 400 lin
+xaxis &s0.L 1 10 100 lin
 """)
 ifo = model.model
 
 ifo.add(Gouy("g1", ifo.elements['s0'], ifo.elements['CAV']))
 
 out = model.run()
-print(out["g1"])
+out.plot()
