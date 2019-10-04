@@ -300,6 +300,20 @@ class KatParser():
                         args["phases"] = phases
                     model.add(constructor(**args))
 
+        # Gouy detector
+        for block, d in blocks.items():
+            for det in d["gouy"]:
+                for k, v in det.items():
+                    if type(v) is str and v in consts:
+                        det[k] = consts[v]
+                    else:
+                        det[k] = v
+                args = [det["name"]]
+                for space in det["space_list"]:
+                    args.append(model.elements[space])
+                print(args)
+                model.add(detectors.Gouy(*args, direction=det["direction"]))
+
         # Apply attributes
         for block, d in blocks.items():
             for k, v in d["attributes"].items():
@@ -515,9 +529,9 @@ class _KatLEX(Lexer):
               "BEAM_PROPERTY_DETECTOR", "BEAM_SPLITTER", "CAVITY",
               "COMMENT_START", "CONSTANT", "DIRECTIONAL_BEAM_SPLITTER",
               "SOURCE_FREQUENCY", "FTBLOCK_END", "FTBLOCK_START", "FUNCTION",
-              "FSIG", "GAUSS", "GNUPLOT_START", "ISOLATOR", "LASER", "LENS",
-              "LOCK", "MASK", "MAXTEM", "MIRROR", "MODULATOR", "NOPLOT",
-              "NOXAXIS", "PHASE", "POWER_DETECTOR", "PUT",
+              "FSIG", "GAUSS", "GNUPLOT_START", "GOUY", "ISOLATOR", "LASER",
+              "LENS", "LOCK", "MASK", "MAXTEM", "MIRROR", "MODULATOR",
+              "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR", "PUT",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR",
               "RETRACE", "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS",
               "X2AXIS", "YAXIS"}
@@ -554,6 +568,7 @@ class _KatLEX(Lexer):
     FUNCTION = r"func"
     GAUSS = r"gauss\*?"
     GNUPLOT_START = r"(?i)GNUPLOT"
+    GOUY = r"gouy"
     ISOLATOR = r"isol|diode"
     LENS = r"lens"
     LOCK = r"lock\*?"
@@ -668,6 +683,10 @@ class _KatLEX(Lexer):
 
     def GNUPLOT_START(self, t):
         self.push_state(_KatCommentLEX)
+
+    def GOUY(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
 
     def ISOLATOR(self, t):
         self.push_state(_KatComponentLEX)
@@ -878,6 +897,7 @@ class _KatYACC(Parser):
                 "amplitude_detectors": [],
                 "beam_detectors": [],
                 "beam_property_detectors": [],
+                "gouy": [],
                 "power_detectors": [],
                 "quantum_noise_detectors": [],
                 "cavities": [],
@@ -915,6 +935,15 @@ class _KatYACC(Parser):
         else:
             p.number_list.append(p.NUMBER)
             return p.number_list
+
+    # List of one or more strings
+    @_("STRING", "string_list STRING")
+    def string_list(self, p):
+        if len(p) == 1:
+            return [p.STRING]
+        else:
+            p.string_list.append(p.STRING)
+            return p.string_list
 
     # List of attribute-value pairs
     @_("STRING NUMBER", "attribute_list STRING NUMBER")
@@ -1082,6 +1111,14 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beam_property_detectors"].append(dict(zip(params, values)))
+
+    @_("GOUY STRING STRING string_list")
+    def instruction(self, p):
+        params = ["name", "direction", "space_list"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["gouy"].append(dict(zip(params, values)))
 
     @_("POWER_DETECTOR STRING STRING",
        "POWER_DETECTOR STRING number_list STRING")
@@ -1399,6 +1436,7 @@ class KatParserError(ValueError): # __NODOC__
         "fsig":     ("fsig name component [type] f phase [amp]", "fsig name f"),
         "gauss*":   "gauss* name component node q [qy]",
         "gauss":    "gauss name component node w0 z [wy0 zy]",
+        "gouy":     "gouy name x/y space-list",
         "isol":     "isol name S [Loss] node1 node2 [node3]",
         "lock":     "lock name function/set gain accuracy [offset]",
         "lens":     "lens name f node1 node2",
