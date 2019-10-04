@@ -9,7 +9,7 @@ a brief description of the contents of each.
     {contents}
 """
 
-from finesse.analysis.axes import X0Axis as noxaxis, X1Axis as xaxis, X2Axis as x2axis
+from finesse.analysis.axes import X0Axis as noxaxis, X1Axis as xaxis, X2Axis as x2axis, X3Axis as x3axis
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

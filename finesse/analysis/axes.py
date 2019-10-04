@@ -243,3 +243,70 @@ class X2Axis(BaseXAxis):
         return super()._run(self.param1, self.sweep_vector(self.start1, self.stop1, self.steps1, self.mode1), self.offset1,
                             self.param2, self.sweep_vector(self.start2, self.stop2, self.steps2, self.mode2), self.offset2,
                             **self.kwargs)
+
+
+class X3Axis(BaseXAxis):
+    """Runs a model to scan a parameter between two points for a number of steps.
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the x3axis command in Finesse v2.
+    """
+
+    def __init__(self, param1, start1, stop1, steps1, param2, start2, stop2,
+            steps2, param3, start3, stop3, steps3, mode1='lin', mode2='lin',
+            mode3='lin', offset1=0, offset2=0, offset3=0, **kwargs):
+        """
+        Initialises a 3D parameter sweep simulation to later run.
+        Param3 is in the inner loop and param1 in the outer loop.
+
+        Parameters
+        ----------
+        param1, param2, param3 : :class:`.ModelParameter`
+            Parameter of component to scan
+        start1, stop1, start2, stop2, start3, stop3 : float
+            Start and end values of the scan
+        steps1, steps2, steps3 : int
+            Number of steps between start and end
+        mode1, mode2, mode3 : str
+            'lin' or 'log' for linear or logarithmic step sizes for each axis
+        offset1, offset2, offset3 : float, optional
+            Offsets to scanned values. For a given xaxis point,
+            `param` will be set to `x[i] + offset`.
+        **kwargs
+            Passed to `Model.Build` when  run
+        """
+        assert(param1._model is param2._model)
+        super().__init__(param1._model)
+
+        self.param1 = param1
+        self.start1 = start1
+        self.stop1  = stop1
+        self.steps1 = steps1
+        self.mode1  = mode1
+        self.offset1 = offset1
+        self.param2 = param2
+        self.start2 = start2
+        self.stop2  = stop2
+        self.steps2 = steps2
+        self.mode2  = mode2
+        self.offset2 = offset2
+        self.param3 = param3
+        self.start3 = start3
+        self.stop3  = stop3
+        self.steps3 = steps3
+        self.mode3  = mode3
+        self.offset3 = offset3
+        self.kwargs = kwargs
+
+    def _run(self):
+        """Run simulation.
+
+        Returns
+        -------
+        :class:`.ArraySolution`
+            The results of the axis sweep.
+        """
+        return super()._run(self.param1, self.sweep_vector(self.start1, self.stop1, self.steps1, self.mode1), self.offset1,
+                            self.param2, self.sweep_vector(self.start2, self.stop2, self.steps2, self.mode2), self.offset2,
+                            self.param3, self.sweep_vector(self.start3, self.stop3, self.steps3, self.mode3), self.offset3,
+                            **self.kwargs)
