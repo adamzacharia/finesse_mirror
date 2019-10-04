@@ -439,6 +439,7 @@ class KatParser():
         for block, d in blocks.items():
             xaxis = d["xaxis"]
             x2axis = d["x2axis"]
+            x3axis = d["x3axis"]
             if xaxis is None:
                 continue
 
@@ -485,18 +486,55 @@ class KatParser():
                     x2axis['offset'] = x2axis['parameter'].value
                 else:
                     x2axis['offset'] = 0
-                analyses.append(analysis.x2axis(xaxis['parameter'],
-                                                xaxis['min'],
-                                                xaxis['max'],
-                                                xaxis['steps'],
-                                                x2axis['parameter'],
-                                                x2axis['min'],
-                                                x2axis['max'],
-                                                x2axis['steps'],
-                                                xaxis['scale'],
-                                                x2axis['scale'],
-                                                xaxis['offset'],
-                                                x2axis['offset']))
+                if x3axis is None:
+                    analyses.append(analysis.x2axis(xaxis['parameter'],
+                                                    xaxis['min'],
+                                                    xaxis['max'],
+                                                    xaxis['steps'],
+                                                    x2axis['parameter'],
+                                                    x2axis['min'],
+                                                    x2axis['max'],
+                                                    x2axis['steps'],
+                                                    xaxis['scale'],
+                                                    x2axis['scale'],
+                                                    xaxis['offset'],
+                                                    x2axis['offset']))
+                else:
+                    x3axis["steps"] = int(x3axis["steps"])
+
+                    if x3axis['component'] in model.alternate_name_map:
+                        comp = model.alternate_name_map[x3axis['component']]
+                    else:
+                        comp = model.elements[f"{x3axis['component']}"]
+
+                    x3axis['parameter'] = getattr(comp, f"{x3axis['parameter']}")
+                    model.alternate_name_map["x3"] = x3axis['parameter'].ref
+                    model.alternate_name_map["mx3"] = -x3axis['parameter'].ref
+
+                    del x3axis['component']
+
+                    if x3axis['starred']:
+                        x3axis['offset'] = x3axis['parameter'].value
+                    else:
+                        x3axis['offset'] = 0
+                    analyses.append(analysis.x3axis(xaxis['parameter'],
+                                                    xaxis['min'],
+                                                    xaxis['max'],
+                                                    xaxis['steps'],
+                                                    x2axis['parameter'],
+                                                    x2axis['min'],
+                                                    x2axis['max'],
+                                                    x2axis['steps'],
+                                                    x3axis['parameter'],
+                                                    x3axis['min'],
+                                                    x3axis['max'],
+                                                    x3axis['steps'],
+                                                    xaxis['scale'],
+                                                    x2axis['scale'],
+                                                    x3axis['scale'],
+                                                    xaxis['offset'],
+                                                    x2axis['offset'],
+                                                    x3axis['offset']))
 
         # Yaxis
         for block, d in blocks.items():
@@ -534,7 +572,7 @@ class _KatLEX(Lexer):
               "NOPLOT", "NOXAXIS", "PHASE", "POWER_DETECTOR", "PUT",
               "QUANTUM_NOISE_DETECTOR", "QUANTUM_SHOT_NOISE_DETECTOR",
               "RETRACE", "SPACE", "STARTNODE", "TEM", "VARIABLE", "XAXIS",
-              "X2AXIS", "YAXIS"}
+              "X2AXIS", "X3AXIS", "YAXIS"}
 
     @_("color", "debug", "gnuterm", "pause", "printmatrix", "pyterm", "time",
        "trace", "width")
@@ -572,7 +610,7 @@ class _KatLEX(Lexer):
     ISOLATOR = r"isol|diode"
     LENS = r"lens"
     LOCK = r"lock\*?"
-    LASER = r"(light)|(l)"
+    LASER = r"(laser)|(light)|(l)"
     MASK = r"mask"
     MAXTEM = r"maxtem"
     MODULATOR = r"mod"
@@ -590,6 +628,7 @@ class _KatLEX(Lexer):
     SPACE = r"s"
     TEM = r"tem"
     VARIABLE = r"variable"
+    X3AXIS = r"x3axis\*?"
     X2AXIS = r"x2axis\*?"
     XAXIS = r"xaxis\*?"
     YAXIS = r"yaxis"
@@ -776,6 +815,10 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
+    def X3AXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
     def YAXIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -920,6 +963,7 @@ class _KatYACC(Parser):
                 "noplots": [],
                 "xaxis": None,
                 "x2axis": None,
+                "x3axis": None,
                 "yaxis": [],
                 }
 
@@ -1347,6 +1391,19 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["x2axis"] = dict(zip(params, values))
+
+    @_("X3AXIS STRING STRING STRING NUMBER NUMBER NUMBER")
+    def instruction(self, p):
+        params = ["component", "parameter", "scale", "min", "max", "steps", "starred"]
+        values = [p[i] for i in range(1, len(p))]
+
+        if p[0].endswith("*"):
+            values.append(True)
+        else:
+            values.append(False)
+
+        block = self.block
+        self.blocks[block]["x3axis"] = dict(zip(params, values))
 
     # TODO: placing the optstr before the STRING like in Finesse 2 causes a
     # shift/reduce conflict - can we solve this?
