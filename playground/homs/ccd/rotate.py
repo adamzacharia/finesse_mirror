@@ -28,7 +28,6 @@ model = finesse.parse(CODE, True)
 ifo = model.model
 
 out = model.run()
-print(ifo.last_trace)
 
 #base = pykat.finesse.kat(kat_code=CODE)
 #base.verbose = False

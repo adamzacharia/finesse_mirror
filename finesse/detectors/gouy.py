@@ -1,3 +1,5 @@
+"""Accumulated Gouy phase detector."""
+
 import numpy as np
 
 from finesse.components import Space
