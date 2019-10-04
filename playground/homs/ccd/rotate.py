@@ -17,7 +17,7 @@ s s3 500 1 n3 n4
 
 gauss g1 bs1 n3 0.01 100
 
-beam b1 n3
+beam b1 n4
 
 xaxis b1 x lin -5 5 40
 x2axis bs1 xbeta lin -100u 100u 40
