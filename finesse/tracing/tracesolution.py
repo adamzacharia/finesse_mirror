@@ -5,8 +5,10 @@ Output data structure for non-utility beam trace executions.
 from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
+import networkx as nx
 import numpy as np
 
+from finesse.components import Laser
 from finesse.gaussian import BeamParam
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -70,6 +72,30 @@ class TraceSolution(object):
             raise ValueError("A TraceSolution can only be initialised with trace_type "
                              "arguments of TraceType.SIMULATION or TraceType.UTILITY.")
 
+    def __ordered_informative(self):
+        lsr_nodes = [n for n in self.__informative.keys()
+                     if isinstance(n.component, Laser)]
+        if not lsr_nodes:
+            return None
+
+        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
+        # traverse the network from the laser output
+        ordered = list(nx.dfs_preorder_nodes(
+            self.__model.optical_network, source=lsr_out_node.full_name
+        ))
+
+        d = OrderedDict()
+        for node_name in ordered:
+            node = self.__model.network.node[node_name]["weakref"]()
+            d[node] = self.__informative[node]
+
+        # tack on nodes which weren't directly reachable from the laser source traversal
+        unreachable = set(self.__informative.keys()).difference(d.keys())
+        for node in unreachable:
+            d[node] = self.__informative[node]
+
+        return d
+
     def __str__(self):
         from tabulate import tabulate
 
@@ -77,10 +103,14 @@ class TraceSolution(object):
         headers = []
         if self.__trace_type == TraceType.SIMULATION:
             headers.append("Optical node")
+
+            ordered = self.__ordered_informative()
+            if ordered is None: ordered = self.__informative
+
             if self.__astigmatism:
                 headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
                                 "Beam parameter qy (sagittal)", "Beam size [cm]", "Gouy phase [deg]"])
-                for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in self.__informative.items():
+                for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in ordered.items():
                     gouy_x = np.degrees(gouy_x)
                     gouy_y = np.degrees(gouy_y)
                     w_x /= SI_VALUE[SI.CENTI]
@@ -89,7 +119,7 @@ class TraceSolution(object):
             else:
                 headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
 
-                for node, (q, w, gouy) in self.__informative.items():
+                for node, (q, w, gouy) in ordered.items():
                     gouy_x = np.degrees(gouy)
                     w /= SI_VALUE[SI.CENTI]
                     table.append([node.full_name, q, w, gouy])

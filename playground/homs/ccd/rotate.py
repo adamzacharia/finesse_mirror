@@ -1,8 +1,9 @@
 import finesse
+import pykat
 
-model = finesse.parse("""
+CODE = """
 maxtem 3
-trace 6
+trace 8
 
 l i1 1 0 n1
 
@@ -21,6 +22,15 @@ beam b1 n4
 
 xaxis b1 x lin -5 5 40
 x2axis bs1 xbeta lin -100u 100u 40
-""", True)
+"""
+
+model = finesse.parse(CODE, True)
+ifo = model.model
 
 out = model.run()
+print(ifo.last_trace)
+
+#base = pykat.finesse.kat(kat_code=CODE)
+#base.verbose = False
+#out = base.run()
+#print(out.stdout)
