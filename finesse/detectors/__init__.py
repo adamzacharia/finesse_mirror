@@ -21,6 +21,7 @@ from finesse.detectors.general import Detector, SymbolDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
 from finesse.detectors.camera import CCD, Pixel
+from finesse.detectors.gouy import Gouy
 from finesse.detectors.powerdetector import PowerDetector
 from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector
 
