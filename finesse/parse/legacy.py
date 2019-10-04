@@ -283,7 +283,8 @@ class KatParser():
                                 v = v.strip("*")
                                 direction = "i"
                             comp = model.elements[nodes[v][0]]
-                            if isinstance(comp, components.Nothing):
+                            if (isinstance(comp, components.Nothing)
+                                    or isinstance(comp, components.Laser)):
                                 if direction == "i":
                                     direction = "o"
                                 else:
