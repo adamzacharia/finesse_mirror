@@ -185,6 +185,19 @@ class ArraySolution(BaseSolution):
             `figsize_scale` here then scales these figures whilst keeping the proportions
             defined in this style-sheet constant.
 
+        .. rubric:: Multi-dimensional scan plotting behaviour
+
+        If multiple parameters have been scanned in the underlying model associated
+        with this solution object, then the form of the resulting plots produced here
+        will depend on a number of options:
+
+        - If two parameters have been scanned then all non-CCD detector ouputs will be plotted
+          on separate image plot figures. All CCD plots will be ignored.
+        - If a single parameter has been scanned and `index` is not specified then all CCD detector
+          outputs will be plotted on separate animated figures. Or if `index` is specified, then
+          all CCD detector outputs will be plotted on separate image plot figures *at the specified index
+          of the scanned axis*.
+
         Parameters
         ----------
         detectors : sequence or str or :class:`.Detector`, optional
@@ -193,7 +206,8 @@ class ArraySolution(BaseSolution):
 
         index : int, optional
             Applicable only for multi-dimensional analyses. Specifies which index of the run
-            to plot an image plot for.
+            to plot an image plot for. Defaults to `None`. For details on the behaviour see
+            the "Multi-dimensional scan plotting behaviour" section above.
 
         logx : bool, optional
             Use log-scale on x-axis if appropriate, defaults to `False`.
@@ -219,10 +233,12 @@ class ArraySolution(BaseSolution):
             (BeamPropertyDetector, detector.detecting) : figure mappings (see :attr:`.BeamPropertyDetector.detecting`).
         """
         import matplotlib.pyplot as plt
+        import matplotlib.animation as animation
 
         if detectors is None:
             detectors = self._model.detectors
 
+        # TODO (sjr) allow detectors arg to be a Detector type (or list of)
         if isinstance(detectors, str) or isinstance(detectors, Detector):
             detectors = [detectors]
 
@@ -264,14 +280,39 @@ class ArraySolution(BaseSolution):
 
             figures[(det_type, det_prop)] = fig
 
-        # TODO (sjr) do something different if we have a multi-dimensional parameter scan
         for det_type, det_list in detector_type_map.items():
             if det_type == CCD:
                 for det in det_list:
                     fig = plt.figure()
 
-                    if index is None: data = self[det]
-                    else: data = self[det][index]
+                    if index is None:
+                        # NOTE have to check __dict__ directly here otherwise __getitem__ is
+                        #      called if hasattr(self, 'x1') is used
+                        if not 'x1' in self.__dict__:
+                            data = self[det]
+                        else:
+                            if 'x2' in self.__dict__:
+                                LOGGER.warn(f"Skipping CCD plot for {det.name} as multiple "
+                                            "axes have been defined.")
+                            ims = []
+                            for i in range(self.x1.size):
+                                im = plt.imshow(
+                                    np.abs(self[det][i]),
+                                    extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                                    animated=True
+                                )
+                                ims.append([im])
+
+                            plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                            plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                            ani = animation.ArtistAnimation(
+                                fig, ims,
+                                interval=50,
+                                blit=True,
+                            )
+                            continue
+                    else:
+                        data = self[det][index]
 
                     # TODO (sjr) pass normalisation argument depending upon logx, logy flags
                     plt.imshow(
@@ -287,6 +328,7 @@ class ArraySolution(BaseSolution):
                     figures[det_type] = fig
 
             else:
+                # TODO (sjr) do something different here if we have a multi-dimensional parameter scan
                 fig = plt.figure()
 
                 mag_and_phase = any([det.dtype == np.complex128 for det in det_list])
