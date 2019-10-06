@@ -81,6 +81,16 @@ def ext_modules():
         define_macros=define_macros,
         language='c',
     )
+    sim_ext = Extension(
+        "simulations.base",
+        sources=[root_dir+"/finesse/simulations/base.pyx"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        define_macros=define_macros,
+        language='c'
+    )
     # FIXME (sjr) handle openmp properly for different systems
     knm_ext = Extension(
         "knm",
@@ -126,6 +136,7 @@ def ext_modules():
         cmatrix_ext,
         constants_ext,
         cmath_ext,
+        sim_ext,
         knm_ext,
         matrixfill_ext,
         detector_ext,
@@ -239,7 +250,7 @@ setup(
     cmdclass={'build_ext': build_ext},
     zip_safe=False,
     package_data={
-        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd']
+        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd', 'simulations/*.pxd']
     },
     install_requires=read_requirements("requirements.txt"),
     extras_require=EXTRAS,

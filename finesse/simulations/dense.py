@@ -8,7 +8,7 @@ import weakref
 import numpy as np
 
 from finesse.densematrix import DenseMatrix
-from finesse.simulations.base import BaseMatrixSimulation
+from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 

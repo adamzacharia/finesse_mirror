@@ -10,11 +10,11 @@ a brief description of the contents of each.
     {contents}
 """
 
-from .base import BaseSimulation
-from .KLU import KLUSimulation
-from .digraph import DigraphSimulation, DigraphSimulationBase
-from .debug import DebugSimulation
-from .dense import DenseSimulation
+from finesse.simulations.base import BaseSimulation
+from finesse.simulations.KLU import KLUSimulation
+from finesse.simulations.digraph import DigraphSimulation, DigraphSimulationBase
+from finesse.simulations.debug import DebugSimulation
+from finesse.simulations.dense import DenseSimulation
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

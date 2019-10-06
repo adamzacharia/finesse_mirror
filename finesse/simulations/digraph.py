@@ -15,7 +15,8 @@ from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from collections import defaultdict, OrderedDict
 
-from . import base
+#from . import base
+from finesse.simulations.base import BaseSimulation
 from .matrix_digraph import (
     SRE_copy,
     SREdense_numeric_inverse,
@@ -33,7 +34,7 @@ def abs_sq(arr):
 
 
 #@canFreeze
-class DigraphSimulationBase(base.BaseSimulation):
+class DigraphSimulationBase(BaseSimulation):
     """
     Simulation class for executing configuration models.
 
@@ -301,7 +302,7 @@ class DigraphSimulationBase(base.BaseSimulation):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
-                        #TODO, there should be a better registry for 
+                        #TODO, there should be a better registry for
                         #diagonals support
                         if isinstance(owner, Space):
                             is_diagonal = True
@@ -404,7 +405,7 @@ class DigraphSimulation(DigraphSimulationBase):
         )
         #if self._first_solve:
         #    SREinv.plot_graph('test_network_0.pdf')
-        #solve into out_semantic, but also create the usual "out" indexed vector 
+        #solve into out_semantic, but also create the usual "out" indexed vector
         #so that output requests elsewhere in the code can work
         N = 0
         while SREinv.simplify_trivial():
@@ -618,7 +619,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
             )
             #if self._first_solve:
             #    SREinv.plot_graph('test_network_0.pdf')
-            #solve into out_semantic, but also create the usual "out" indexed vector 
+            #solve into out_semantic, but also create the usual "out" indexed vector
             #so that output requests elsewhere in the code can work
             N = 0
             while SREinv.simplify_trivial():

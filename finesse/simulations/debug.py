@@ -27,10 +27,10 @@ from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
-from . import base
+#from . import base
+from finesse.simulations.base import BaseSimulation
 
-
-class DebugSimulation(base.BaseSimulation):
+class DebugSimulation(BaseSimulation):
     def active(self):
         return self._M is not None
 

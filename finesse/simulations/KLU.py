@@ -9,7 +9,7 @@ import networkx as nx
 import gc
 
 from finesse.cmatrix import KLUMatrix
-from .base import BaseMatrixSimulation
+from .basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 

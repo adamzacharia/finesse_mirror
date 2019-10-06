@@ -7,11 +7,13 @@ from finesse.cmath cimport Math
 from finesse.cmath cimport ComplexMath
 from finesse.cmath cimport Gaussian
 
+from finesse.simulations.base cimport BaseSimulation
+
 cdef extern from "../constants.h":
     double complex COMPLEX_0
 
 cdef complex_t monochromatic_beam_pixel(
-    object DC, object node,
+    BaseSimulation DC, object node,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
@@ -56,7 +58,7 @@ cdef complex_t monochromatic_beam_pixel(
     return z_ij
 
 cdef complex_t spectral_beam_pixel(
-    object DC, object node,
+    BaseSimulation DC, object node,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
@@ -96,7 +98,7 @@ cdef complex_t spectral_beam_pixel(
     return z_ij
 
 cpdef complex_t pixel_output(
-    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
+    BaseSimulation DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy, f=None
@@ -118,7 +120,7 @@ cpdef complex_t pixel_output(
 
 
 def ccd_output(
-    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
+    BaseSimulation DC, object node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
     double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
     f=None
 ):
