@@ -156,7 +156,7 @@ class CCD(Camera):
             out=self._out, f=None if not self.is_monochromatic else freq.f
         )
 
-        return self._out
+        return self._out.copy()
 
     def at(self, x=None, y=None, magnitude=False):
         """Retrieves a slice or single pixel of the output image.
