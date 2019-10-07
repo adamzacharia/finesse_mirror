@@ -310,8 +310,8 @@ class Space(Connector):
             if freq.audio_order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of
                 # the lower sideband everywhere.
-                c_p1_i = c_p1_i.conj()
-                c_p2_i = c_p2_i.conj()
+                c_p1_i = c_p1_i.conjugate()
+                c_p2_i = c_p2_i.conjugate()
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))

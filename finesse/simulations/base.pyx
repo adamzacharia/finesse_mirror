@@ -63,7 +63,7 @@ cdef class BaseSimulation:
         NodeInfoEntry node_info_entry
 
         public np.ndarray out
-        #complex_t[::1] out_view
+        #complex_t[:, ::1] out_view
 
         public list _edge_owners
         list _fill_rhs
@@ -132,7 +132,7 @@ cdef class BaseSimulation:
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
         cdef Py_ssize_t field_idx = self.field(node, freq, hom)
-        #return self.out_view[field_idx]
+        #return self.out_view[field_idx][0]
         return self.out[field_idx]
 
     @property

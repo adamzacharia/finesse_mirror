@@ -91,6 +91,6 @@ class AmplitudeDetector(Detector):
         else:
             res = sim.get_DC_out(self._node, freq.index, 0)
 
-        if sim.is_audio and freq.audio_order < 0: res = res.conj()
+        if sim.is_audio and freq.audio_order < 0: res = res.conjugate()
 
         return np.sqrt(self._model._EPSILON0_C / 2) * res

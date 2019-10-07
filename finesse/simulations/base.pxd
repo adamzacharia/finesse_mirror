@@ -51,7 +51,7 @@ cdef class BaseSimulation:
         NodeInfoEntry node_info_entry
 
         public np.ndarray out
-        #complex_t[::1] out_view
+        #complex_t[:, ::1] out_view
 
         public list _edge_owners
         list _fill_rhs
