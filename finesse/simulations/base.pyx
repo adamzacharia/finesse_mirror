@@ -1,7 +1,7 @@
 import contextlib
 import logging
 
-import cython
+cimport cython
 
 cimport numpy as np
 import numpy as np
@@ -63,7 +63,7 @@ cdef class BaseSimulation:
         NodeInfoEntry node_info_entry
 
         public np.ndarray out
-        #complex_t[:, ::1] out_view
+        complex_t[::1] out_view
 
         public list _edge_owners
         list _fill_rhs
@@ -77,6 +77,7 @@ cdef class BaseSimulation:
         self._audio_freq  = is_audio
         self._input_frequencies = frequencies
         self._frequency_map = None
+        self._Nhom = 1
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -130,10 +131,18 @@ cdef class BaseSimulation:
         assert(hom < Nh)   # Requested hom not available for this node
         return rhs_idx + freq * Nh + hom
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
         cdef Py_ssize_t field_idx = self.field(node, freq, hom)
-        #return self.out_view[field_idx][0]
-        return self.out[field_idx]
+
+        # TODO (sjr) this check would need to be performed outside of this function
+        #            in a nogil version
+        if self.out_view is None:
+            return self.out[field_idx]
+
+        return self.out_view[field_idx]
 
     @property
     def is_audio(self):
@@ -247,7 +256,7 @@ cdef class BaseSimulation:
             mat[:].imag *= -1
         return
 
-    def component_edge_get(self, comp, edgestr, f1, f2):
+    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2):
         """
         Returns a matrix for the submatrix an element has requested
         for different connections it needs. The key is:
@@ -362,7 +371,7 @@ cdef class BaseSimulation:
         for fn in self._fill_rhs:
             fn(self)
 
-    def fill_qnoise_rhs(self):
+    cpdef fill_qnoise_rhs(self):
         from finesse.components.node import NodeType
 
         if self.is_modal:
@@ -416,6 +425,7 @@ cdef class BaseSimulation:
         self._detectors    = self.model.detectors
         self._submatrices  = {} #OrderedDict()
         self._node_info    = {} #OrderedDict()
+        self.out_view = None
 
         network = self.model.network
 
@@ -590,7 +600,7 @@ cdef class BaseSimulation:
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError
 
-    def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+    cpdef _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             # explicitly set force to False here as we want to make sure (if some default
@@ -644,6 +654,9 @@ cdef class BaseSimulation:
         self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
 
         self.solve()
+
+        # set a memory view on out to use in get_DC_out
+        self.out_view = self.out
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:

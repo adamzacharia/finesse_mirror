@@ -10,7 +10,6 @@ import re
 import networkx as nx
 
 from collections import OrderedDict, namedtuple
-from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
@@ -73,6 +72,8 @@ class BaseMatrixSimulation(BaseSimulation):
         return self._Mq
 
     def _initialise_submatrices(self):
+        from finesse.components import FrequencyGenerator, Space
+
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
             Nsm = node_inf['nfreqs']

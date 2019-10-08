@@ -51,15 +51,19 @@ cdef class BaseSimulation:
         NodeInfoEntry node_info_entry
 
         public np.ndarray out
-        #complex_t[:, ::1] out_view
+        complex_t[::1] out_view
 
         public list _edge_owners
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
 
+    # TODO see BaseSimulation optimisation issue
+
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+
+    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)

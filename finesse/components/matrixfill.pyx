@@ -12,11 +12,13 @@ from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
 from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
 
+from finesse.simulations cimport BaseSimulation
+
 cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
 
-def mirror_fill(mirror, sim, dict values, double lambda0):
+def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     cdef:
         double f0 = C_LIGHT / lambda0
         double k = 2 * PI / lambda0
@@ -32,6 +34,10 @@ def mirror_fill(mirror, sim, dict values, double lambda0):
         double fval # current value of the frequency object
 
         complex_t fac = 1.0j * k * _r # scaling factor for longitudinal motion
+
+        BaseSimulation carrier
+        Py_ssize_t _i
+        np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i
 
         # NOTE (sjr) see TODO in simulations/base.py line 427
 
@@ -62,7 +68,7 @@ def mirror_fill(mirror, sim, dict values, double lambda0):
         with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq) as mat:
             np.multiply(_it, mirror.K21, out=mat[:])
 
-        if sim.is_audio:
+        if sim._audio_freq:
             carrier = sim.DC
 
             # -------------------------------------------------
@@ -72,10 +78,10 @@ def mirror_fill(mirror, sim, dict values, double lambda0):
             # -------------------------------------------------
             # Need to modulate the reflected carrier field
             _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
+            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
 
             _i = carrier.field(mirror.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[slice(_i, _i+sim.nhoms, 1)]).T
+            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
 
             # As we've already computed the scattering matrix on
             # reflection we should use that
@@ -98,7 +104,7 @@ def mirror_fill(mirror, sim, dict values, double lambda0):
                 np.dot(mat_refl, fac * c_p2_i, out=mat[:])
 
 
-def beamsplitter_fill(beamsplitter, sim, dict values, double lambda0):
+def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, double lambda0):
     cdef:
         double f0 = C_LIGHT / lambda0
 
@@ -124,9 +130,7 @@ def beamsplitter_fill(beamsplitter, sim, dict values, double lambda0):
         _ctuning = conj(_tuning)
 
         # Need to conjugate lower sideband in audio calculations
-        do_conj = False
-        if sim.is_audio and freq.audio_order == -1:
-            do_conj = True
+        do_conj = sim._audio_freq and freq.audio_order == -1
 
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, conjugate=do_conj
