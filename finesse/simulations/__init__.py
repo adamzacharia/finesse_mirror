@@ -12,6 +12,7 @@ a brief description of the contents of each.
 
 from .base import BaseSimulation
 from .KLU import KLUSimulation
+from .operator import OperatorSimulation
 from .digraph import DigraphSimulation, DigraphSimulationBase
 from .debug import DebugSimulation
 from .dense import DenseSimulation

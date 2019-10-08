@@ -63,6 +63,9 @@ class OperatorSimulation(BaseSimulation):
     def run(self):
         self.solve()
 
+    def active(self):
+        return False
+
     def solve(self):
         if not nx.is_frozen(self.model.network):
             raise Exception("Model has not been built")
