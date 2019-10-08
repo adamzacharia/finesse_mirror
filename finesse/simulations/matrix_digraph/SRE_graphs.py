@@ -4,7 +4,6 @@
 """
 """
 from __future__ import division, print_function, unicode_literals
-import pygraphviz as pgv
 
 def SRE_graph(
     fname,
@@ -26,6 +25,8 @@ def SRABGE_graph(
     SRABGE,
     verbose = False,
 ):
+    import pygraphviz as pgv
+
     seq, req, req_alpha, seq_beta, seq_gamma, edge_map, = SRABGE
 
     G = pgv.AGraph(
