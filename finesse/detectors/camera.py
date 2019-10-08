@@ -54,7 +54,7 @@ class CCD(Camera):
     """Detector to capture an image of the beam at a specified node."""
     def __init__(self,
         name, node,
-        xlim=None, ylim=None, npts=None,
+        xlim, ylim, npts,
         f=None,
         scale_to_waist=True
     ):
