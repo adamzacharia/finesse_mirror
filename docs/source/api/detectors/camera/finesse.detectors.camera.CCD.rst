@@ -1,10 +1,10 @@
-=========================
-``finesse.detectors.ccd``
-=========================
+================================
+``finesse.detectors.camera.CCD``
+================================
 
-.. automodule:: finesse.detectors.ccd
 
-.. currentmodule:: finesse.detectors.ccd
+
+.. currentmodule:: finesse.detectors.camera
 
 
 Overview
@@ -25,7 +25,8 @@ Properties
     :toctree: generated/
 
         
-	CCD.is_waist_scaled
+	CCD.x
+	CCD.y
 
 
 Methods
