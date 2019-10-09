@@ -86,8 +86,8 @@ def ext_modules():
         sources=[root_dir+"/finesse/simulations/base.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
-        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_compile_args=extra_compile_args,#['-fopenmp'],
+        #extra_link_args=['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
@@ -97,8 +97,8 @@ def ext_modules():
         sources=[root_dir+"/finesse/knm.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
-        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_compile_args=extra_compile_args,#['-fopenmp'],
+        #extra_link_args=['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
@@ -107,18 +107,28 @@ def ext_modules():
         sources=[root_dir+"/finesse/components/matrixfill.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
-        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_compile_args=extra_compile_args,#['-fopenmp'],
+        #extra_link_args=['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
-    detector_ext = Extension(
-        "detectors.compute",
-        sources=[root_dir+"/finesse/detectors/compute.pyx"],
+    detectors_ccd_ext = Extension(
+        "detectors.compute.camera",
+        sources=[root_dir+"/finesse/detectors/compute/camera.pyx"],
         include_dirs=include_dirs,
         library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,# + ['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
-        #extra_link_args=['/openmp'] if SYS_NAME == "Windows" else ['-fopenmp'],
+        extra_compile_args=extra_compile_args,#['-fopenmp'],
+        #extra_link_args=['-fopenmp'],
+        define_macros=define_macros,
+        language='c'
+    )
+    detectors_power_ext = Extension(
+        "detectors.compute.power",
+        sources=[root_dir+"/finesse/detectors/compute/power.pyx"],
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        extra_compile_args=extra_compile_args,#['-fopenmp'],
+        #extra_link_args=['-fopenmp'],
         define_macros=define_macros,
         language='c'
     )
@@ -139,7 +149,8 @@ def ext_modules():
         sim_ext,
         knm_ext,
         matrixfill_ext,
-        detector_ext,
+        detectors_ccd_ext,
+        detectors_power_ext,
         util_math_ext
     ]
 

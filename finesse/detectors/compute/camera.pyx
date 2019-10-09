@@ -9,7 +9,7 @@ from finesse.cmath cimport Gaussian
 
 from finesse.simulations.base cimport BaseSimulation
 
-cdef extern from "../constants.h":
+cdef extern from "../../constants.h":
     double complex COMPLEX_0
 
 cdef complex_t monochromatic_beam_pixel(
