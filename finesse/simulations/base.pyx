@@ -10,6 +10,11 @@ import networkx as nx
 
 from finesse.cmath cimport complex_t
 
+cdef extern from "stdlib.h":
+    void  free(void* ptr)
+    void* malloc(size_t size)
+
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -60,7 +65,7 @@ cdef class BaseSimulation:
 
         dict _nodes
         public dict _node_info
-        NodeInfoEntry node_info_entry
+        NodeInfoEntry* _c_node_info
 
         public np.ndarray out
         complex_t[::1] out_view
@@ -81,6 +86,9 @@ cdef class BaseSimulation:
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
+
+    def __dealloc__(self):
+        if self._c_node_info: free(self._c_node_info)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -131,6 +139,15 @@ cdef class BaseSimulation:
         assert(hom < Nh)   # Requested hom not available for this node
         return rhs_idx + freq * Nh + hom
 
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef:
+            NodeInfoEntry ni = self._c_node_info[node_id]
+            Py_ssize_t Nf = ni.nfreqs
+            Py_ssize_t Nh = ni.nhoms
+            Py_ssize_t rhs_idx = ni.rhs_index
+
+        return rhs_idx + freq * Nh + hom
+
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
@@ -142,6 +159,16 @@ cdef class BaseSimulation:
         if self.out_view is None:
             return self.out[field_idx]
 
+        return self.out_view[field_idx]
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
+
+        # TODO (sjr) figure out what to do for signal sims where out_view may not yet be initialised for
+        #            the carrier when filling the matrices of certain components for the signal sim
         return self.out_view[field_idx]
 
     @property
@@ -515,11 +542,18 @@ cdef class BaseSimulation:
             Nhom = self._Nhom
             Nf   = self._Nf
 
+            int Nnodes = len(self.nodes)
+            NodeInfoEntry node_info_entry
+
         assert(Nhom > 0)
         assert(Nf > 0)
 
         s_rhs_idx = 0
         s_f_idx = 0
+
+        self._c_node_info = <NodeInfoEntry*> malloc(Nnodes * sizeof(NodeInfoEntry))
+        if not self._c_node_info:
+            raise MemoryError()
 
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
@@ -537,10 +571,15 @@ cdef class BaseSimulation:
             else:
                 raise Exception("Not handled")
 
-            self._node_info[n] = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+
+            node_info_entry = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            self._node_info[n] = node_info_entry
+            self._c_node_info[i] = node_info_entry
+
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
             #print(n, self._node_info[n])
+
 
     def _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on

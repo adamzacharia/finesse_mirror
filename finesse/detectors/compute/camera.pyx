@@ -13,7 +13,7 @@ cdef extern from "../../constants.h":
     double complex COMPLEX_0
 
 cdef complex_t monochromatic_beam_pixel(
-    BaseSimulation DC, object node,
+    BaseSimulation DC, Py_ssize_t node_id,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
@@ -48,7 +48,7 @@ cdef complex_t monochromatic_beam_pixel(
                 at += (
                     ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
                     * ComplexMath.rotate(
-                        DC.get_DC_out(node, freq_idx, field_idx), -phase
+                        DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
                     )
                     * inv_root2
                 )
@@ -58,7 +58,7 @@ cdef complex_t monochromatic_beam_pixel(
     return z_ij
 
 cdef complex_t spectral_beam_pixel(
-    BaseSimulation DC, object node,
+    BaseSimulation DC, Py_ssize_t node_id,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
@@ -88,7 +88,7 @@ cdef complex_t spectral_beam_pixel(
             at += (
                 ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
                 * ComplexMath.rotate(
-                    DC.get_DC_out(node, freq_idx, field_idx), -phase
+                    DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
                 )
                 * inv_root2
             )
@@ -98,7 +98,7 @@ cdef complex_t spectral_beam_pixel(
     return z_ij
 
 cpdef complex_t pixel_output(
-    BaseSimulation DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy, f=None
@@ -108,19 +108,19 @@ cpdef complex_t pixel_output(
     if f is not None:
         given_freq = <double>f
         return monochromatic_beam_pixel(
-            DC, node, freqs, homs, qx, qy, x, y, given_freq,
+            DC, node_id, freqs, homs, qx, qy, x, y, given_freq,
             nr, lambda0, zero_tem00_gouy
         )
 
     else:
         return spectral_beam_pixel(
-            DC, node, freqs, homs, qx, qy, x, y,
+            DC, node_id, freqs, homs, qx, qy, x, y,
             nr, lambda0, zero_tem00_gouy
         )
 
 
 def ccd_output(
-    BaseSimulation DC, object node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
     double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
     f=None
 ):
@@ -144,7 +144,7 @@ def ccd_output(
                 yval = y[j]
 
                 out[j][i] = monochromatic_beam_pixel(
-                    DC, node, freqs, homs, qx, qy, xval, yval, given_freq,
+                    DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
                     nr, lambda0, zero_tem00_gouy
                 )
     else:
@@ -154,6 +154,6 @@ def ccd_output(
                 yval = y[j]
 
                 out[j][i] = spectral_beam_pixel(
-                    DC, node, freqs, homs, qx, qy, xval, yval,
+                    DC, node_id, freqs, homs, qx, qy, xval, yval,
                     nr, lambda0, zero_tem00_gouy
                 )

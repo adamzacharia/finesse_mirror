@@ -46,9 +46,11 @@ cdef class BaseSimulation:
 
         public dict _submatrices
 
+        # NOTE assuming Python version >= 3.7 so that dicts are ordered as a language feature,
+        #      replace with OrderedDicts if we are targetting v3.6 as minimum
         dict _nodes
         public dict _node_info
-        NodeInfoEntry node_info_entry
+        NodeInfoEntry* _c_node_info
 
         public np.ndarray out
         complex_t[::1] out_view
@@ -63,7 +65,9 @@ cdef class BaseSimulation:
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+    cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
