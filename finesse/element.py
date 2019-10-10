@@ -13,6 +13,7 @@ import sympy
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 from copy import deepcopy
+from numbers import Number
 
 import operator
 import finesse.element
@@ -153,6 +154,10 @@ class Constant(Symbol):
         self.__value = value
         self.op = identity
         self.args = (self.__value,)
+
+    @property
+    def is_changing(self):
+        return False
 
     def __str__(self):
         return str(self.__value)
