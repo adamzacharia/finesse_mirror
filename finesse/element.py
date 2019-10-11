@@ -63,7 +63,9 @@ def display(a):
     -------
     String form of Symbol
     """
-    if hasattr(a, 'op'):
+    if hasattr(a, 'name'): # Anything with a name attribute just display that
+        return a.name
+    elif hasattr(a, 'op'):
         # Check if operation has a predefined string format
         if a.op in op_repr:
             sop = op_repr[a.op]
@@ -73,8 +75,6 @@ def display(a):
         sargs = (display(_) for _ in a.args)
 
         return sop.format(*sargs)
-    elif hasattr(a, 'name'): # Anything with a name attribute just display that
-        return a.name
     else:
         return str(a)
 
@@ -174,6 +174,18 @@ class Constant(Symbol):
 
     def eval(self, **kwargs):
         return self.__value
+
+class NamedConstant(Constant):
+    def __init__(self, name, value):
+        super().__init__(value)
+        self.__name__ = name
+        self.name = name
+
+    def __repr__(self):
+        return str(self.__name__)
+
+    def __str__(self):
+        return str(self.__name__)
 
 class AlgebraicSymbol(Symbol):
     def __init__(self, name):
@@ -303,7 +315,7 @@ class ParameterRef(Symbol):
             return p.value.eval()
         return p.value
 
-
+Pi = NamedConstant('Pi', np.pi)
 asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
 
 class Rebuild(Flag):
@@ -672,7 +684,12 @@ def my_measure(expr):
 def finesse2sympy(expr, iter_num=0):
 #     print(iter_num)
     iter_num += 1
-    if isinstance(expr, Constant):
+    if isinstance(expr, NamedConstant):
+        if expr.__name__ == 'Pi':
+            return sympy.pi
+        else:
+            return expr.value
+    elif isinstance(expr, Constant):
         return expr.value
     elif isinstance(expr, ParameterRef):
         return sympy.Symbol(expr.name)
@@ -698,14 +715,11 @@ def finesse2sympy(expr, iter_num=0):
     else:
         raise Exception(f'{expr} undefined')
     
-def sympy2finesse(expr, symbol_dict, iter_num=0):
+def sympy2finesse(expr, symbol_dict={}, iter_num=0):
 #     print(iter_num,expr)
     iter_num += 1
-    if expr.is_number:
-        return complex(expr)
-    elif expr.is_symbol:
-        return symbol_dict[str(expr)]
-    elif isinstance(expr,sympy.Mul):
+    print(expr,expr.is_NumberSymbol)
+    if isinstance(expr,sympy.Mul):
         return np.product([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
     elif isinstance(expr,sympy.Add):
         return np.sum([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
@@ -715,5 +729,19 @@ def sympy2finesse(expr, symbol_dict, iter_num=0):
         return np.exp(sympy2finesse(*expr.args, symbol_dict))
     elif isinstance(expr,sympy.Pow):
         return np.power(sympy2finesse(expr.args[0], symbol_dict), sympy2finesse(expr.args[1], symbol_dict))
+    elif expr.is_NumberSymbol: # sympy class for named symbols (eg Pi, golden ratio, ...)
+        if str(expr) == 'pi':
+            return Pi
+        else:
+            return complex(expr)
+    elif expr.is_number:
+        if expr.is_integer:
+            return int(expr)
+        elif expr.is_real:
+            return float(expr)
+        else:
+            return complex(expr)
+    elif expr.is_symbol:
+        return symbol_dict[str(expr)]
     else:
         raise Exception(f'{expr} undefined')
