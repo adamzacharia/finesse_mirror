@@ -127,7 +127,7 @@ class Modulator(Connector, FrequencyGenerator):
                         row.append(element.Constant(0))
                     elif len(coupled_freqs) == 1:
                         coupled_freq, order = coupled_freqs[0]
-                        row.append(1j**order * Symbol.jn(order,self.midx.ref))
+                        row.append(Symbol.jn(order,self.midx.ref) * np.exp(-1j * (self.phase.ref - element.Pi / 2) * order))
                     else:
                         raise Exception('undefined')
             freq_mat.append(row)
