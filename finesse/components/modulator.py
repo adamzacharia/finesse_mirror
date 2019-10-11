@@ -95,6 +95,10 @@ class Modulator(Connector, FrequencyGenerator):
             "couplings" : None
         }
 
+    @property
+    def _coupling_orders(self):
+        return self.__coupling_orders
+
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1+self.order))
         orders.pop(self.order) # remove 0
