@@ -110,12 +110,13 @@ cdef class BaseSimulation:
         index : int
             Index of the `node` for a given frequency.
         """
+        return self.findex_fast(self.node_id(node), freq)
+
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil:
         cdef:
-            NodeInfoEntry ni = self._node_info[node]
-            Py_ssize_t Nf = ni.nfreqs
+            NodeInfoEntry ni = self._c_node_info[node_id]
             Py_ssize_t freq_idx = ni.freq_index
 
-        assert(freq < Nf)  # Requested frequency not available for this node
         return freq_idx + freq
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
@@ -132,35 +133,18 @@ cdef class BaseSimulation:
         hom : int, optional
             Higher Order Mode index, defaults to zero.
         """
-        cdef:
-            NodeInfoEntry ni = self._node_info[node]
-            Py_ssize_t Nf = ni.nfreqs
-            Py_ssize_t Nh = ni.nhoms
-            Py_ssize_t rhs_idx = ni.rhs_index
-
-        assert(freq < Nf)  # Requested frequency not available for this node
-        assert(hom < Nh)   # Requested hom not available for this node
-        return rhs_idx + freq * Nh + hom
+        return self.field_fast(self.node_id(node), freq, hom)
 
     cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
         cdef:
             NodeInfoEntry ni = self._c_node_info[node_id]
-            Py_ssize_t Nf = ni.nfreqs
             Py_ssize_t Nh = ni.nhoms
             Py_ssize_t rhs_idx = ni.rhs_index
 
         return rhs_idx + freq * Nh + hom
 
-    @cython.boundscheck(False)
-    @cython.wraparound(False)
-    @cython.initializedcheck(False)
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
-        cdef Py_ssize_t field_idx = self.field(node, freq, hom)
-
-        if self.out_view is None:
-            return COMPLEX_0
-
-        return self.out_view[field_idx]
+        return self.get_DC_out_fast(self.node_id(node), freq, hom)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -172,6 +156,9 @@ cdef class BaseSimulation:
             return COMPLEX_0
 
         return self.out_view[field_idx]
+
+    cpdef Py_ssize_t node_id(self, object node):
+        return tuple(self._nodes).index(node.full_name)
 
     @property
     def is_audio(self):
@@ -493,33 +480,33 @@ cdef class BaseSimulation:
 
         self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=np.complex128))
 
-    def _setup_frequencies(self):
+    cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list
 
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
 
-        self._frequencies = []
+        frequencies = []
 
         LOGGER.info('Generating simulation with carrier frequencies %s', self._input_frequencies)
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
         if not self.is_audio:
             for i, f in enumerate(self._input_frequencies):
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
                 )
         else:
             for i, f in enumerate(self._input_frequencies):
                 fp = f + self.model.fsig.f.ref
                 fm = f - self.model.fsig.f.ref
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(fp.eval(keep_changing_symbols=True)),
                               self, fp, index=2*i, audio_order=1,
                               audio=True, audio_carrier_index=i)
                 )
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(fm.eval(keep_changing_symbols=True)),
                               self, fm, index=2*i+1, audio_order=-1,
                               audio=True, audio_carrier_index=i)
@@ -530,10 +517,11 @@ cdef class BaseSimulation:
         #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
         #            simulations, so leaving as a list for now.
 
-        #self._frequencies = np.array(self._frequencies, dtype=object)
+        self._frequencies = frequencies
+        #self._frequencies = np.array(frequencies, dtype=object)
         self._Nf = len(self._frequencies)
 
-    def _initialise_nodes(self):
+    cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
 
         cdef:
@@ -581,7 +569,7 @@ cdef class BaseSimulation:
             #print(n, self._node_info[n])
 
 
-    def _initialise_elements(self):
+    cpdef _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges

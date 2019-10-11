@@ -41,12 +41,11 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         # NOTE (sjr) see TODO in simulations/base.py line 427
 
-        #object[::1] freqs_view = sim.frequencies
+        #object[::1] freqs_view = sim._frequencies
         #Py_ssize_t Nfreqs = freqs_view.shape[0]
         #Py_ssize_t freq_idx
 
     for freq in sim.frequencies:
-    #for freq_idx in range(Nfreqs):
         #freq = freqs_view[freq_idx]
         fval = <double>freq.f
         phi_scaled = phi * (1 + fval / f0)
@@ -219,7 +218,13 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
 
+        #object[::1] freqs_view = sim._frequencies
+        #Py_ssize_t Nfreqs = freqs_view.shape[0]
+        #Py_ssize_t freq_idx
+
     for freq in sim.frequencies:
+    #for freq_idx in range(Nfreqs):
+        #freq = freqs_view[freq_idx]
         fval = <double>freq.f
         phi = pre_factor * fval
 
@@ -250,6 +255,9 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
         if di == (np.zeros(1), np.zeros(1)): di = 0
 
         for freq in sim.frequencies:
+        #for freq_idx in range(Nfreqs):
+            #freq  = freqs_view[freq_idx]
+
             # conjugate lower sideband of signal matrix
             if freq.audio_order == -1:
                 with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq) as mat:
@@ -259,3 +267,29 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
 
         if space.phase_sig.enabled:
             space._fill_space_phase_signal(sim)
+
+
+def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index, int[:, ::1] homs):
+    cdef:
+        double P = values['P']
+        double phase = values["phase"]
+        double epsilon0_c = sim.model._EPSILON0_C
+        complex_t pc # power coefficient of mode
+
+        # Carrier laser injection
+        complex_t Ein = sqrt(2 * P / epsilon0_c) * cexp(1.0j * Math.radians(phase))
+
+        Py_ssize_t i
+        Py_ssize_t N = homs.shape[0]
+        int n, m
+
+    for i in range(N):
+        n = homs[i][0]
+        m = homs[i][1]
+
+        pc = laser.power_coeffs.get((n, m), 0 + 0j)
+
+        sim.set_source(
+            field_idx = (laser.p1.o, fsrc_index, i),
+            vector = Ein*pc,
+        )

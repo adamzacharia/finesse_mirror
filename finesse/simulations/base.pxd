@@ -63,11 +63,14 @@ cdef class BaseSimulation:
     # TODO see BaseSimulation optimisation issue
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+
+    cpdef Py_ssize_t node_id(self, object node)
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)

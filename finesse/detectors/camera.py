@@ -150,7 +150,7 @@ class CCD(Camera):
         #            this array with every call to get_output
         freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
 
-        node_id = tuple(sim.nodes).index(self._node.full_name)
+        node_id = sim.node_id(self._node)
         ccd_output(
             sim, node_id, freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
@@ -275,7 +275,7 @@ class Pixel(Camera):
         #            this array with every call to get_output
         freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
 
-        node_id = tuple(sim.nodes).index(self._node.full_name)
+        node_id = sim.node_id(self._node)
         return pixel_output(
             sim, node_id, freqs, sim.homs, qx.q, qy.q,
             x, y,
