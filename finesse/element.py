@@ -682,6 +682,8 @@ def finesse2sympy(expr, iter_num=0):
             op = sympy.Mul
         elif expr.op == add:
             op = sympy.Add
+        elif expr.op == sub:
+            op = lambda x,y: sympy.Add(x,-y)
         elif expr.op == np.conj:
             op = sympy.conjugate
         elif expr.op == np.radians:
