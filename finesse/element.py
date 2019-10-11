@@ -92,7 +92,7 @@ class Symbol(object):
     __rfloordiv__ = MAKE_ROP(operator.floordiv)
     __matmul__  = MAKE_LOP(operator.matmul)
 
-    jn = MAKE_LOP(scipy.special.jn)
+    jn = lambda n,x: Operation(scipy.special.jn, n, x)
 
     def conjugate(self): return Operation(np.conj, self)
     def conj(self): return Operation(np.conj, self)
