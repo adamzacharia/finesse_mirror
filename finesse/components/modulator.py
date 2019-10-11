@@ -9,11 +9,13 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.element import ModelElement, model_parameter, Rebuild
+from finesse.element import ModelElement, model_parameter, Rebuild, Symbol, finesse2sympy, sympy2finesse
 from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities import refractive_indices
+
+import finesse.element as element
 
 LOGGER = logging.getLogger(__name__)
 
@@ -100,10 +102,37 @@ class Modulator(Connector, FrequencyGenerator):
         return self.__coupling_orders
 
     def _modulation_frequencies(self):
-        orders = list(range(-self.order, 1+self.order))
-        orders.pop(self.order) # remove 0
+        orders = self._modulation_orders()
         fm = np.dot(self.f.ref, orders)
         return fm
+
+    def _modulation_orders(self):
+        orders = list(range(-self.order, 1+self.order))
+        orders.pop(self.order) # remove 0
+        return orders
+
+    def get_freq_matrix(self, frequencies):
+        freq_mat = []
+        orders = self._modulation_orders()
+        sp_mod_freq = list(map(finesse2sympy, self._modulation_frequencies()))
+        for f2 in frequencies:
+            row = []
+            for f1 in frequencies:
+                if f1 == f2:
+                    row.append(Symbol.jn(0,self.midx.ref))
+                else:
+                    sp_freq_diff = finesse2sympy(f1.symbol - f2.symbol)
+                    coupled_freqs = [x for x in list(zip(sp_mod_freq, orders)) if x[0] == sp_freq_diff]
+                    if coupled_freqs == []:
+                        row.append(element.Constant(0))
+                    elif len(coupled_freqs) == 1:
+                        coupled_freq, order = coupled_freqs[0]
+                        row.append(1j**order * Symbol.jn(order,self.midx.ref))
+                    else:
+                        raise Exception('undefined')
+            freq_mat.append(row)
+
+        return freq_mat
 
     def _couples_frequency(self, sim, connection, f_in, f_out):
         if f_in == f_out:
