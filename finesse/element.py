@@ -8,6 +8,7 @@ from enum import Flag, auto
 import weakref
 
 import numpy as np
+import scipy.special
 import sympy
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
@@ -44,6 +45,7 @@ op_repr = {
         operator.abs : '|{}|',
         np.conj : 'conj{}',
         np.sqrt : '√({})',
+        scipy.special.jn : 'jn({},{})',
         identity : '{}'
     }
 
@@ -89,6 +91,8 @@ class Symbol(object):
     __floordiv__ = MAKE_LOP(operator.floordiv)
     __rfloordiv__ = MAKE_ROP(operator.floordiv)
     __matmul__  = MAKE_LOP(operator.matmul)
+
+    jn = MAKE_LOP(scipy.special.jn)
 
     def conjugate(self): return Operation(np.conj, self)
     def conj(self): return Operation(np.conj, self)
