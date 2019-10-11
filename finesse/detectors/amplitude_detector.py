@@ -6,6 +6,7 @@ import logging
 
 import numpy as np
 
+from finesse.detectors.compute import ad_output
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -43,8 +44,37 @@ class AmplitudeDetector(Detector):
         Detector.__init__(self, name, node, dtype=np.complex128, label="Amplitude")
 
         self.f = f
-        self.n = n
-        self.m = m
+
+        if n is not None:
+            if n < 0:
+                raise ValueError("Argument n of amplitude detector must be "
+                                 "positive integer or None.")
+
+            max_n = np.max(self._model.homs[:,0])
+            if n > max_n:
+                LOGGER.error(f"Mode index n = {n} is larger than the maximum "
+                             f"modelled mode index nmax = {max_n}")
+
+        if m is not None:
+            if m < 0:
+                raise ValueError("Argument m of amplitude detector must be "
+                                 "a positive integer or None.")
+
+            max_m = np.max(self._model.homs[:,1])
+            if m > max_m:
+                LOGGER.error(f"Mode index m = {m} is larger than the maximum "
+                             f"modelled mode index nmax = {max_m}")
+
+        self.__n = n
+        self.__m = m
+
+    @property
+    def n(self):
+        return self.__n
+
+    @property
+    def m(self):
+        return self.__m
 
     def get_output(self, DC, AC):
         """Computes the output of the amplitude detector.
@@ -71,26 +101,7 @@ class AmplitudeDetector(Detector):
                             " that is not being modelled, returning None")
             return None
 
-        if sim.is_modal:
-            res = complex(0)
-            if self.n is None and self.m is None:
-                for i, _ in enumerate(sim.homs):
-                    res += sim.get_DC_out(self._node, freq.index, i)
-
-            elif self.n is None and self.m is not None:
-                for i, (_, m) in enumerate(sim.homs):
-                    if m == self.m:
-                        res += sim.get_DC_out(self._node, freq.index, i)
-
-            elif self.n is not None and self.m is None:
-                for i, (n, _) in enumerate(sim.homs):
-                    if n == self.n:
-                        res += sim.get_DC_out(self._node, freq.index, i)
-            else:
-                res = sim.get_DC_out(self._node, freq.index, sim.model.mode_index_map[(self.n, self.m)])
-        else:
-            res = sim.get_DC_out(self._node, freq.index, 0)
-
-        if sim.is_audio and freq.audio_order < 0: res = res.conjugate()
-
-        return np.sqrt(self._model._EPSILON0_C / 2) * res
+        node_id = tuple(sim.nodes).index(self._node.full_name)
+        n = -1 if self.n is None else self.n
+        m = -1 if self.m is None else self.m
+        return ad_output(sim, node_id, sim.homs, freq, n, m)

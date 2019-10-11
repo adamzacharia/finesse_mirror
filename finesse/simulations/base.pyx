@@ -14,6 +14,9 @@ cdef extern from "stdlib.h":
     void  free(void* ptr)
     void* malloc(size_t size)
 
+cdef extern from "../constants.h":
+    double complex COMPLEX_0
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -154,10 +157,8 @@ cdef class BaseSimulation:
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
         cdef Py_ssize_t field_idx = self.field(node, freq, hom)
 
-        # TODO (sjr) this check would need to be performed outside of this function
-        #            in a nogil version
         if self.out_view is None:
-            return self.out[field_idx]
+            return COMPLEX_0
 
         return self.out_view[field_idx]
 
@@ -167,8 +168,9 @@ cdef class BaseSimulation:
     cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
         cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
 
-        # TODO (sjr) figure out what to do for signal sims where out_view may not yet be initialised for
-        #            the carrier when filling the matrices of certain components for the signal sim
+        if self.out_view is None:
+            return COMPLEX_0
+
         return self.out_view[field_idx]
 
     @property
@@ -310,7 +312,7 @@ cdef class BaseSimulation:
         key = (comp, edgestr, f1, f2)
         return self._submatrices[key]
 
-    def compute_knm(self, force=False):
+    cpdef compute_knm(self, bint force=False):
         for fn in self._compute_knm_matrices:
             fn(self, force)
 
@@ -381,11 +383,11 @@ cdef class BaseSimulation:
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    def set_lasertem_spaces_gouy_phase(self, force=False):
+    cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
         for fn in self._set_gouy_phases:
             fn(self, force)
 
-    def fill(self, fill_all=True):
+    cpdef fill(self, bint fill_all=True):
         if fill_all:
             todo = self._edge_owners
         else:
@@ -394,7 +396,7 @@ cdef class BaseSimulation:
         for owner in todo:
             owner._fill_matrix(self)
 
-    def fill_rhs(self):
+    cpdef fill_rhs(self):
         for fn in self._fill_rhs:
             fn(self)
 
@@ -490,8 +492,6 @@ cdef class BaseSimulation:
             self.set_lasertem_spaces_gouy_phase(force=True)
 
         self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=np.complex128))
-
-        #self.out_view = self.out
 
     def _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list
@@ -639,7 +639,10 @@ cdef class BaseSimulation:
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError
 
-    cpdef _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+    cpdef _fill(
+        self, carriers=None,
+        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
+    ):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             # explicitly set force to False here as we want to make sure (if some default
@@ -658,7 +661,10 @@ cdef class BaseSimulation:
         if fill_rhs:
             self.fill_rhs()
 
-    def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+    def run(
+        self, carriers=None,
+        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
+    ):
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:

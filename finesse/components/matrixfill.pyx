@@ -206,3 +206,56 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
                 beamsplitter.K42,
                 out=mat[:],
             )
+
+def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_gouy):
+    cdef:
+        double pre_factor = 2 * PI * values['nr'] * values['L'] / C_LIGHT
+        double fval
+        double phi
+
+        np.ndarray[int, ndim=1] ns = space._n
+        np.ndarray[int, ndim=1] ms = space._m
+
+        double gouy_x = space._gouy_x
+        double gouy_y = space._gouy_y
+
+    for freq in sim.frequencies:
+        fval = <double>freq.f
+        phi = pre_factor * fval
+
+        if zero_tem00_gouy:
+            a = np.exp(
+                    1j * (
+                        -phi
+                        + ns * gouy_x
+                        + ms * gouy_y
+                    )
+                )
+        else:
+            a = np.exp(
+                    1j * (
+                        -phi
+                        + (ns + 0.5) * gouy_x
+                        + (ms + 0.5) * gouy_y
+                    )
+                )
+
+        with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq) as mat:
+            mat[:] = a
+        with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq) as mat:
+            mat[:] = a
+
+    if sim._audio_freq:
+        di = np.diag_indices(sim.nhoms)
+        if di == (np.zeros(1), np.zeros(1)): di = 0
+
+        for freq in sim.frequencies:
+            # conjugate lower sideband of signal matrix
+            if freq.audio_order == -1:
+                with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq) as mat:
+                    mat[:][di] = mat[:][di].conjugate()
+                with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq) as mat:
+                    mat[:][di] = mat[:][di].conjugate()
+
+        if space.phase_sig.enabled:
+            space._fill_space_phase_signal(sim)
