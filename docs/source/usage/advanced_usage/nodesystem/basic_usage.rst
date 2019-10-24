@@ -113,7 +113,7 @@ You can also access all the nodes of a given :class:`.NodeType` in a Model insta
 
 Node names are used as keys in the network of a Model to get data on the node itself and edges connected to the node::
 
-    print(model.network.node[model.M2.p1.i.full_name])
+    print(model.network.nodes[model.M2.p1.i.full_name])
     print(model.network[model.M2.p1.i.full_name][model.M2.p1.o.full_name])
 
 >>> {'weakref': <weakref at [memory_address]; to 'OpticalNode' at [memory_address]>,
