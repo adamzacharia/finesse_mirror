@@ -35,6 +35,7 @@ cdef extern from "math.h" nogil:
     double exp(double arg)
     double fabs(double arg)
     double fmax(double x, double y)
+    double log(double x)
     double sin(double arg)
     double sqrt(double arg)
 
@@ -51,6 +52,9 @@ ctypedef np.complex128_t complex_t
 #    long
 #    float
 #    double
+
+cdef double NATLOGS_N[101]
+cdef int NATLOG_MAX = 0
 
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
@@ -190,15 +194,20 @@ cdef class Math:
 
     @staticmethod
     cdef double factorial(int n) nogil:
-        cdef:
-            int i
-            double ret
+        cdef int i
 
-        ret = 1.0
-        for i in range(1, n+1):
-            ret *= i
+        global NATLOGS_N
+        global NATLOG_MAX
 
-        return ret
+        if n <= NATLOG_MAX:
+            return exp(NATLOGS_N[n])
+
+        for i in range(NATLOG_MAX + 1, n + 1):
+            NATLOGS_N[i] = NATLOGS_N[i - 1] + log(i)
+
+        NATLOG_MAX = n
+
+        return exp(NATLOGS_N[n])
 
     @staticmethod
     cdef double msign(int n) nogil:

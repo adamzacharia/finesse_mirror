@@ -9,8 +9,7 @@ Functions for the computation of coupling coefficients.
 """
 
 import cython
-# TODO (sjr) use prange where commented out once openmp configured properly in setup.py
-#from cython.parallel import prange
+from cython.parallel import prange
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
 from finesse.cmath.cmath cimport exp, sqrt # math.h functions
@@ -68,8 +67,6 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
             s2 = int(m2 / 2)
 
     z = COMPLEX_0
-    # optimised for-loop
-    # see: https://stackoverflow.com/questions/21382180/cython-pure-c-loop-optimization
     for i in range(1 + s1):
         for j in range(1 + s2):
             nom1 = (
@@ -166,9 +163,6 @@ cdef complex_t k_mm(
         complex_t k1, x1, x2
         complex_t out2
         complex_t sg, su
-
-    # TODO: (sjr) confusing set of computations, I need to document this properly (using Living
-    #       review Section 9.16 and/or Bayer-Helms coupling coeff. paper)
 
     if ComplexMath.ceq(q1, q2):
         K = COMPLEX_0
@@ -299,8 +293,7 @@ cpdef void run_bayer_helms(
         Py_ssize_t i, j
         complex_t knm_single
 
-    #for i in prange(N, nogil=True):
-    for i in range(N):
+    for i in prange(N, nogil=True):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):
@@ -353,7 +346,6 @@ cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=Non
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
-    #for i in prange(N, nogil=True):
     for i in range(N):
         for j in range(N):
             offset_knm = ComplexMath.rotate(knm_mat[i][j], -phase_k0000)
@@ -430,8 +422,7 @@ cpdef void rev_all_gouy(
         complex_t gouy_rev_knm
         Py_ssize_t N = knm_mat.shape[0]
 
-    #for i in prange(N, nogil=True):
-    for i in range(N):
+    for i in prange(N, nogil=True):
         n1 = all_tem_HG[i][0]
         m1 = all_tem_HG[i][1]
         for j in range(N):

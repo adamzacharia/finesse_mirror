@@ -1,5 +1,7 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+from cython.parallel import prange
+
 from finesse.cmath.cmath cimport conj
 from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t
@@ -20,7 +22,7 @@ cdef complex_t monochromatic_beam_pixel(
     double f,
     double nr, double lambda0,
     bint zero_tem00_gouy
-):
+) nogil:
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx
@@ -64,7 +66,7 @@ cdef complex_t spectral_beam_pixel(
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy
-):
+) nogil:
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx
@@ -138,7 +140,7 @@ def ccd_output(
 
     if f is not None:
         given_freq = <double>f
-        for i in range(Npts):
+        for i in prange(Npts, nogil=True):
             xval = x[i]
             for j in range(Npts):
                 yval = y[j]
@@ -148,7 +150,7 @@ def ccd_output(
                     nr, lambda0, zero_tem00_gouy
                 )
     else:
-        for i in range(Npts):
+        for i in prange(Npts, nogil=True):
             xval = x[i]
             for j in range(Npts):
                 yval = y[j]

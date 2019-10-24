@@ -36,123 +36,94 @@ if not is_installed('numpy>=1.11.0'):
           file=sys.stderr)
     exit(1)
 
-
-def ext_modules():
+def make_extension(relpath, **kwargs):
     import numpy as np
 
+    def construct_ext_name(rp):
+        names = []
+        leading, trailing = os.path.split(rp)
+
+        while trailing != '':
+            names.append(trailing)
+
+            leading, trailing = os.path.split(leading)
+
+        names.reverse()
+        if names[-1].endswith('.pyx'):
+            names[-1] = names[-1].split('.')[0]
+
+        return ".".join(names)
+
     conda_include, conda_lib = get_conda_paths()
-    print("Conda include: ", conda_include)
     include_dirs = ['.', np.get_include(), '/usr/include/suitesparse']
     library_dirs = []
-    # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
-    extra_compile_args = ['-O3']
-    num_jobs = os.cpu_count()
 
     if conda_include is not None:
         include_dirs.append(conda_include)
         library_dirs.append(conda_lib)
+
+    libraries = None
+    if "libraries" in kwargs:
+        libs = kwargs["libraries"]
+        if isinstance(libs, str):
+            libs = [libs]
+
+        libraries = libs
+
+    # Stops numpy version warning, cython uses an older API on purpose
+    define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
+
+    extra_compile_args = ['-O3']
+    if "extra_compile_args" in kwargs:
+        eca = kwargs["extra_compile_args"]
+        if isinstance(eca, str):
+            eca = [eca]
+
+        extra_compile_args += eca
+
+    extra_link_args = None
+    if "extra_link_args" in kwargs:
+        ela = kwargs["extra_link_args"]
+        if isinstance(ela, str):
+            ela = [ela]
+
+        extra_link_args = ela
+
     root_dir = os.path.abspath(os.path.dirname(__file__))
-    cmatrix_ext = Extension(
-        'cmatrix',
-        sources=[root_dir+'/finesse/cmatrix.pyx'],
-        libraries=['klu'],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,
-        define_macros=define_macros,
-        language='c',
-    )
-    constants_ext = Extension(
-        "constants",
-        sources=[root_dir+"/finesse/constants.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,
-        define_macros=define_macros,
-        language='c',
-    )
-    cmath_ext = Extension(
-        "cmath.cmath",
-        sources=[root_dir+"/finesse/cmath/cmath.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,
-        define_macros=define_macros,
-        language='c',
-    )
-    sim_ext = Extension(
-        "simulations.base",
-        sources=[root_dir+"/finesse/simulations/base.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,#['-fopenmp'],
-        #extra_link_args=['-fopenmp'],
+    finesse_dir = os.path.join(root_dir, 'finesse')
+
+    ext_name = construct_ext_name(relpath)
+    sources = [os.path.join(finesse_dir, relpath)]
+
+    return Extension(
+        ext_name, sources,
+        include_dirs=include_dirs, library_dirs=library_dirs, libraries=libraries,
+        extra_compile_args=extra_compile_args, extra_link_args=extra_link_args,
         define_macros=define_macros,
         language='c'
-    )
-    # FIXME (sjr) handle openmp properly for different systems
-    knm_ext = Extension(
-        "knm",
-        sources=[root_dir+"/finesse/knm.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,#['-fopenmp'],
-        #extra_link_args=['-fopenmp'],
-        define_macros=define_macros,
-        language='c'
-    )
-    matrixfill_ext = Extension(
-        "components.matrixfill",
-        sources=[root_dir+"/finesse/components/matrixfill.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,#['-fopenmp'],
-        #extra_link_args=['-fopenmp'],
-        define_macros=define_macros,
-        language='c'
-    )
-    detectors_ccd_ext = Extension(
-        "detectors.compute.camera",
-        sources=[root_dir+"/finesse/detectors/compute/camera.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,#['-fopenmp'],
-        #extra_link_args=['-fopenmp'],
-        define_macros=define_macros,
-        language='c'
-    )
-    detectors_power_ext = Extension(
-        "detectors.compute.power",
-        sources=[root_dir+"/finesse/detectors/compute/power.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,#['-fopenmp'],
-        #extra_link_args=['-fopenmp'],
-        define_macros=define_macros,
-        language='c'
-    )
-    util_math_ext = Extension(
-        "utilities.maths",
-        sources=[root_dir+"/finesse/utilities/maths.pyx"],
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        extra_compile_args=extra_compile_args,
-        define_macros=define_macros,
-        language='c',
     )
 
-    exts = [
-        cmatrix_ext,
-        constants_ext,
-        cmath_ext,
-        sim_ext,
-        knm_ext,
-        matrixfill_ext,
-        detectors_ccd_ext,
-        detectors_power_ext,
-        util_math_ext
+def ext_modules():
+    # TODO add necessary extra arguments when using OpenMP on different systems - see Issue #17
+    #      -> optimisation/cython branch shouldn't be merged back into master until this is resolved
+    open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
+    ext_args = [
+        ("cmath/cmath.pyx", {}),
+        ("constants.pyx", {}),
+        ("cmatrix.pyx", {"libraries" : 'klu'}),
+        ("simulations/base.pyx", {}),
+        ("knm.pyx", open_mp_args),
+        ("components/matrixfill.pyx", {}),
+        ("detectors/compute/camera.pyx", open_mp_args),
+        ("detectors/compute/power.pyx", open_mp_args),
+        ("utilities/maths.pyx", {})
     ]
+
+    exts = []
+    for ext_rel_path, args in ext_args:
+        exts.append(make_extension(ext_rel_path, **args))
+
+    num_jobs = os.cpu_count()
 
     # annotate flag produces html files showing level of python interaction in each cython file
     return cythonize(exts, annotate=True, language_level=3, nthreads=num_jobs,
