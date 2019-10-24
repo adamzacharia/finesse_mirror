@@ -8,7 +8,6 @@ h5py
 click
 tabulate
 dataclasses
-pygraphviz
 pylint
 sphinx>=2.1.1
 sphinx_rtd_theme

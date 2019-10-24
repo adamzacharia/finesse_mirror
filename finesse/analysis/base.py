@@ -56,7 +56,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
             The simulation results.
         """
         self._pre_run(**kwargs)
-        self._run(*args, **kwargs)
+        self._run()
         self._post_run(**kwargs)
         if validate:
             self._eval_constraints()

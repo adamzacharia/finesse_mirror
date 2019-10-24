@@ -86,7 +86,7 @@ class TraceSolution(object):
 
         d = OrderedDict()
         for node_name in ordered:
-            node = self.__model.network.node[node_name]["weakref"]()
+            node = self.__model.network.nodes[node_name]["weakref"]()
             d[node] = self.__informative[node]
 
         # tack on nodes which weren't directly reachable from the laser source traversal

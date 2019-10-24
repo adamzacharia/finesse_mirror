@@ -277,7 +277,7 @@ class Tracer(object):
         # node indicates the trace from the port of a beamsplitter
         # which we otherwise cannot directly propagate to
         successors = [
-            (self.__model.network.node[n]["weakref"](), False)
+            (self.__model.network.nodes[n]["weakref"](), False)
             for n in opt_network.successors(current.full_name)
         ]
 
@@ -325,7 +325,7 @@ class Tracer(object):
             #    check is only performed across a space rather than across any component
             if not nxt.is_input:
                 for n_name in opt_network.successors(nxt.full_name):
-                    n = self.__model.network.node[n_name]["weakref"]()
+                    n = self.__model.network.nodes[n_name]["weakref"]()
                     if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
                             and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
                         if self.__model.beam_trace_logging.trace_info:
@@ -384,7 +384,7 @@ class Tracer(object):
                 if nxt in traced: continue
                 # reset current to one of the previously traced nodes
                 pre = [
-                    self.__model.network.node[n]["weakref"]()
+                    self.__model.network.nodes[n]["weakref"]()
                     for n in list(opt_network.predecessors(nxt.full_name))
                 ]
                 current = pre[0]

@@ -904,11 +904,11 @@ class Model(object):
             self.network.add_node(ref, weakref=weakref.ref(node), owner=weakref.ref(owner))
 
             if node.type == NodeType.OPTICAL:
-                self.network.node[ref]['optical'] = True
+                self.network.nodes[ref]['optical'] = True
             elif node.type == NodeType.MECHANICAL:
-                self.network.node[ref]['mechanical'] = True
+                self.network.nodes[ref]['mechanical'] = True
             elif node.type == NodeType.ELECTRICAL:
-                self.network.node[ref]['electrical'] = True
+                self.network.nodes[ref]['electrical'] = True
             else:
                 raise Exception("Type unhandled")
         else:
@@ -1493,8 +1493,8 @@ class Model(object):
             except nx.exception.NetworkXNoPath: raise
 
             path_between = [
-                (self.network.node[node]["weakref"](),
-                 self.network.node[node]["weakref"]().component) for node in path
+                (self.network.nodes[node]["weakref"](),
+                 self.network.nodes[node]["weakref"]().component) for node in path
             ]
 
             fullpath = []
@@ -1531,14 +1531,14 @@ class Model(object):
         except nx.exception.NetworkXNoPath: raise
 
         path_between = [
-            (self.network.node[node]["weakref"](),
-             self.network.node[node]["weakref"]().component) for node in paths[0]
+            (self.network.nodes[node]["weakref"](),
+             self.network.nodes[node]["weakref"]().component) for node in paths[0]
         ]
 
         for path in paths[1:]:
             path_between += [
-                (self.network.node[node]["weakref"](),
-                 self.network.node[node]["weakref"]().component) for node in path
+                (self.network.nodes[node]["weakref"](),
+                 self.network.nodes[node]["weakref"]().component) for node in path
             ][1:] # don't want to repeat via node
 
         fullpath = []
