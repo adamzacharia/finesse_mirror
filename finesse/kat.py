@@ -6,8 +6,8 @@ class Kat(object):
     @property
     def model(self): return self.__model
 
-    def run(self):
-        outs = tuple((_.run() for _ in self.analyses))
+    def run(self, **kwargs):
+        outs = tuple((_.run(**kwargs) for _ in self.analyses))
 
         if len(outs) > 1:
             return outs
