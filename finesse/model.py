@@ -1026,7 +1026,7 @@ class Model(object):
         """
         Utility function for connecting multiple connectable objects in
         a sequential list together. Between each item the connection
-        details can be specfied, such as length or refractive index.
+        details can be specified, such as length or refractive index.
         This function also adds the elements to the model and returns
         those as a tuple to for the user to store if required.
 
