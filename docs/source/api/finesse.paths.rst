@@ -19,6 +19,7 @@ Properties
 
     OpticalPath.components_only
     OpticalPath.data
+    OpticalPath.spaces
     OpticalPath.length
     OpticalPath.nodes_only
 

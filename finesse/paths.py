@@ -73,13 +73,19 @@ class OpticalPath(object):
         return [pair[1] for pair in self.__path]
 
     @property
+    def spaces(self):
+        """The spaces in the optical path.
+
+        :getter: Yields the spaces in the optical path.
+        """
+        for _, to_comp in self.__path:
+            if isinstance(to_comp, Space):
+                yield to_comp
+
+    @property
     def length(self):
         """The length of the optical path.
 
         :getter: Returns the total traversed length of the optical path [in metres].
         """
-        l = 0.0
-        for _, to_comp in self.__path:
-            if isinstance(to_comp, Space):
-                l += to_comp.L
-        return l
+        return sum([space.L for space in self.spaces])
