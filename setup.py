@@ -192,17 +192,6 @@ def git_version():
     return f"{count}.{rev}"
 
 
-# Write version info
-def write_version_py(filename='finesse/version.py'):
-    f = open(filename, 'w')
-    try:
-        f.write(f"# THIS FILE IS GENERATED FROM FINESSE SETUP.PY\n"
-                f"version = '{VERSION}'\n"
-                f"git_revision = '{git_version()}'\n")
-    finally:
-        f.close()
-
-
 def make_parallel_build():
     import multiprocessing
     import pickle
@@ -223,12 +212,13 @@ def make_parallel_build():
 
     build_ext.build_extensions = build_extensions
 
-
-write_version_py()
 make_parallel_build()
 
 setup(
     name='finesse',
+    use_scm_version={
+        "write_to" : "finesse/version.py"
+    },
     description=("Finesse is a simulation program for laser interferometers"),
     license="GPL",
     long_description=read('README.md'),
@@ -242,6 +232,7 @@ setup(
         'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd']
     },
     install_requires=read_requirements("requirements.txt"),
+    setup_requires=["setuptools_scm"],
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
     entry_points={

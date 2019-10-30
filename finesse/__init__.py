@@ -49,12 +49,8 @@ locale.setlocale(locale.LC_ALL, "")
 
 # Set version.
 try:
-    from .version import version, git_revision
-    if git_revision == "Unknown":
-        __version__ = version
-    else:
-        __version__ = "r" + git_revision
-except Exception:
+    from .version import version as __version__
+except ImportError:
     # Fallback to default.
     __version__ = '?.?.?'
 
