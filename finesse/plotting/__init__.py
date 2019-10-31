@@ -48,7 +48,6 @@ def init(mode="display", dpi=None, fmts=['svg']):
         try:
             from IPython.display import set_matplotlib_formats
             ipy = get_ipython()
-            set_matplotlib_formats(*fmts)
             try:
                 ipy.magic("matplotlib inline")
             except:
@@ -56,6 +55,8 @@ def init(mode="display", dpi=None, fmts=['svg']):
                     ipy.magic("matplotlib qt")
                 except:
                     LOGGER.warn('Could not set matplotlib backend. Tried inline and Qt.')
+            finally:
+                set_matplotlib_formats(*fmts)
         except NameError:
             pass
 
@@ -68,19 +69,7 @@ def init(mode="display", dpi=None, fmts=['svg']):
         raise (BaseException(
             "Plotting mode must be either 'display' or 'paper'."))
 
-    if dpi is None:
-        dpi = mpl.rcParams['figure.dpi']
-    else:
+    if dpi is not None:
         dpi = int(dpi)
         mpl.rcParams.update({'figure.dpi': dpi})
         mpl.rcParams.update({'savefig.dpi': dpi})
-
-    if (mpl.__version__ < '1.5'):
-        # prop_cycle doesn't exist pre-1.5, and unknown rcParams are ignored,
-        # so we have to hardcode the color cycle
-        # TODO: this can probably be removed, as we have a python 3.6+
-        # dependency, which was released after 1.5
-        mpl.rcParams.update({
-            'axes.color_cycle':
-            ['0000FF', 'FF0000', '000000', '00FF00', 'FF00FF']
-        })

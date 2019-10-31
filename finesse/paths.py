@@ -70,7 +70,7 @@ class OpticalPath(object):
 
         :getter: Returns a list of the sequence of traversed components.
         """
-        return [pair[1] for pair in self.__path]
+        return [pair[1] for pair in self.__path if pair[1] is not None]
 
     @property
     def spaces(self):

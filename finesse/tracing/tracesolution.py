@@ -44,15 +44,15 @@ class TraceSolution(object):
         """
         if symbolic:
             raise NotImplementedError()
-        self.__data = trace_results
+        self._data = trace_results
         self.__symbolic = symbolic
         self.__model = model
         self.__trace_type = trace_type
         if trace_type == TraceType.SIMULATION:
             if not self.__symbolic:
                 self.__informative = OrderedDict()
-                self.__astigmatism = any([qx != qy for qx, qy, _ in self.__data.values()])
-                for node, (qx, qy, _) in self.__data.items():
+                self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
+                for node, (qx, qy, _) in self._data.items():
                     if self.__astigmatism:
                         self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
                     else:
@@ -127,19 +127,19 @@ class TraceSolution(object):
         elif self.__trace_type == TraceType.UTILITY:
             headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
                        "RoC [m]", "Acc. Gouy [deg]", "q"]
-            nodes = self.__data["nodes"]
-            comps = self.__data["components"]
+            nodes = self._data["nodes"]
+            comps = self._data["components"]
 
             table = [
                 [
                     comp.name,
-                    self.__data[comp]['z'],
-                    self.__data[nodes[comps.index(comp)]]['q'].w0/1e-3,
-                    self.__data[nodes[comps.index(comp)]]['q'].w/1e-3,
-                    self.__data[nodes[comps.index(comp)]]['q'].Rc,
-                    self.__data[comp]['gouy'],
-                    self.__data[comp]['qout']
-                ] for comp in comps if not self.__data[comp]['is_space']
+                    self._data[comp]['z'],
+                    self._data[nodes[comps.index(comp)]]['q'].w0/1e-3,
+                    self._data[nodes[comps.index(comp)]]['q'].w/1e-3,
+                    self._data[nodes[comps.index(comp)]]['q'].Rc,
+                    self._data[comp]['gouy'],
+                    self._data[comp]['qout']
+                ] for comp in comps if not self._data[comp]['is_space']
             ]
 
             first_node = nodes[1] if nodes[0].is_input else nodes[0]
@@ -149,11 +149,11 @@ class TraceSolution(object):
                 [
                     first_node,
                     0,
-                    self.__data[first_node]['q'].w0/1e-3,
-                    self.__data[first_node]['q'].w/1e-3,
-                    self.__data[first_node]['q'].Rc,
+                    self._data[first_node]['q'].w0/1e-3,
+                    self._data[first_node]['q'].w/1e-3,
+                    self._data[first_node]['q'].Rc,
                     0,
-                    self.__data[first_node]['q'],
+                    self._data[first_node]['q'],
                 ]
             )
 
@@ -161,12 +161,12 @@ class TraceSolution(object):
 
             table.append([
                 last_space_node.full_name,
-                self.__data[last_space_node]['z'],
-                self.__data[last_space_node]['q'].w0/1e-3,
-                self.__data[last_space_node]['q'].w/1e-3,
-                self.__data[last_space_node]['q'].Rc,
-                self.__data[last_space_node]['gouy'],
-                self.__data[last_space_node]['q'],
+                self._data[last_space_node]['z'],
+                self._data[last_space_node]['q'].w0/1e-3,
+                self._data[last_space_node]['q'].w/1e-3,
+                self._data[last_space_node]['q'].Rc,
+                self._data[last_space_node]['gouy'],
+                self._data[last_space_node]['q'],
             ])
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
@@ -177,12 +177,12 @@ class TraceSolution(object):
     def __deepcopy__(self, memo):
         if self.__trace_type == TraceType.SIMULATION:
             result = type(self)(
-                deepcopy(self.__data), self.__symbolic, self.__model,
+                deepcopy(self._data), self.__symbolic, self.__model,
                 TraceType.SIMULATION
             )
         else:
             result = type(self)(
-                deepcopy(self.__data), self.__symbolic, self.__model,
+                deepcopy(self._data), self.__symbolic, self.__model,
                 TraceType.UTILITY, q_in=self.q_in, q_out=self.q_out
             )
 
@@ -192,10 +192,10 @@ class TraceSolution(object):
         return result
 
     def __getitem__(self, node):
-        return self.__data[node]
+        return self._data[node]
 
     def get(self, node, default=None):
-        return self.__data.get(node, default)
+        return self._data.get(node, default)
 
     def evaluate(self, params=None):
         if not self.__symbolic:
@@ -219,7 +219,7 @@ class TraceSolution(object):
 
         #numeric = OrderedDict()
 
-        #for node, (qx, qy, q_set_mode) in self.__data.items():
+        #for node, (qx, qy, q_set_mode) in self._data.items():
         #    sub_params_x = {}
         #    sub_params_y = {}
         #    for sx in qx.free_symbols:
@@ -253,7 +253,7 @@ class TraceSolution(object):
                                "type traces.")
 
         qxs = OrderedDict()
-        for node, (qx, _, _) in self.__data.items():
+        for node, (qx, _, _) in self._data.items():
             qxs[node] = qx
         return qxs
 
@@ -270,7 +270,7 @@ class TraceSolution(object):
                                "type traces.")
 
         qys = OrderedDict()
-        for node, (_, qy, _) in self.__data.items():
+        for node, (_, qy, _) in self._data.items():
             qys[node] = qy
         return qys
 
@@ -304,7 +304,7 @@ class TraceSolution(object):
 
         import matplotlib.pyplot as plt
 
-        data = self.__data
+        data = self._data
 
         fig = plt.figure()
         ax1 = plt.subplot(211)
