@@ -21,6 +21,7 @@ Properties
     OpticalPath.data
     OpticalPath.spaces
     OpticalPath.length
+    OpticalPath.positions
     OpticalPath.nodes_only
 
 Methods

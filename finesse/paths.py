@@ -89,3 +89,20 @@ class OpticalPath(object):
         :getter: Returns the total traversed length of the optical path [in metres].
         """
         return sum([space.L for space in self.spaces])
+
+    @property
+    def positions(self):
+        """Components and their distances from the first component.
+
+        :getter: Yields a tuple containing each component and its separation from the first
+                 component [in meters].
+        """
+        disp = 0
+        # First component, i.e. the one connected to the first node.
+        yield self.__path[0][0].component, disp
+        # The rest.
+        for _, to_comp in self.__path:
+            if isinstance(to_comp, Space):
+                disp += to_comp.L
+            else:
+                yield to_comp, disp
