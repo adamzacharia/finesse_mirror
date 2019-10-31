@@ -1,6 +1,6 @@
-=========================================================
-``finesse.tracing.tracesolution`` --- TraceSolution class
-=========================================================
+==============================================================================================
+``finesse.tracing.tracesolution`` --- SimulationTraceSolution and UtilityTraceSolution classes
+==============================================================================================
 
 .. automodule:: finesse.tracing.tracesolution
 
@@ -9,7 +9,8 @@
 Overview
 ========
 
-.. autoclass:: TraceSolution
+.. autoclass:: SimulationTraceSolution
+.. autoclass:: UtilityTraceSolution
 
 Properties
 ==========
@@ -17,19 +18,21 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    TraceSolution.data_qx
-    TraceSolution.data_qy
+    SimulationTraceSolution.data_qx
+    SimulationTraceSolution.data_qy
+    UtilityTraceSolution.data_qx
+    UtilityTraceSolution.data_qy
 
 Methods
 =======
 
 .. rubric:: Constructing a tracer output object
 
-Note that the construction of a `TraceSolution` instance is typically an internal
-operation - e.g. :meth:`.Model.beam_trace` makes and returns an object of this
-type.
+Note that the construction of a trace solution instance is typically an internal operation - e.g.
+:meth:`.Model.beam_trace` makes and returns a :class:`SimulationTraceSolution`.
 
 .. autosummary::
     :toctree: generated/
 
-    TraceSolution.__init__
+    SimulationTraceSolution.__init__
+    UtilityTraceSolution.__init__

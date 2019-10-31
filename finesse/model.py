@@ -26,7 +26,7 @@ from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
-from finesse.tracing import Tracer, TraceSolution, TraceType, TraceDataEntry
+from finesse.tracing import Tracer, SimulationTraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import valid_name, pairwise
 from finesse.frequency import Fsig
 
@@ -663,7 +663,7 @@ class Model(object):
 
     @property
     def last_trace(self):
-        """An instance of :class:`.TraceSolution` containing the output of the
+        """An instance of :class:`.SimulationTraceSolution` containing the output of the
         most recent beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy, QSetMode) as values.
 
@@ -1745,9 +1745,10 @@ class Model(object):
 
         symbolic : bool, optional
             Flag determining whether to perform the beam trace symbolically,
-            returning a :class:`.TraceSolution` object with analytic solutions
-            for the trace at each node. Note that if `symbolic` is true, then
-            then the :attr:`Model.last_trace` attribute is NOT updated.
+            returning a :class:`.BaseTraceSolution` object with analytic
+            solutions for the trace at each node. Note that if `symbolic` is
+            true, then then the :attr:`Model.last_trace` attribute is NOT
+            updated.
 
         store : bool, optional
             Flag to determine whether to store the results of a beam trace in
@@ -1765,7 +1766,7 @@ class Model(object):
 
         Returns
         -------
-        out : :class:`.TraceSolution`
+        out : :class:`.SimulationTraceSolution`
             An object representing the results of the tracing routine.
         """
         if symbolic:
@@ -1901,7 +1902,7 @@ class Model(object):
 
         self.__check_qs_set(trace_results, set_symmetric)
 
-        trace = TraceSolution(trace_results, symbolic, self, TraceType.SIMULATION)
+        trace = SimulationTraceSolution(trace_results, symbolic, self)
 
         if self.beam_trace_logging.results:
             LOGGER.info(f"\n{trace}")
@@ -1988,10 +1989,10 @@ class Model(object):
 
         Returns
         -------
-        out : :class:`.TraceSolution` (or two-element tuple of)
+        out : :class:`.UtilityTraceSolution` (or two-element tuple of)
             An object containing the data of the beam traced along
             the given path. If `direction = None` then a two-element
-            tuple of :class:`.TraceSolution` instances is returned, the
+            tuple of :class:`.UtilityTraceSolution` instances is returned, the
             first element containing the 'x' direction trace and the
             second element containing the 'y' direction trace.
 
