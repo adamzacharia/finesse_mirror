@@ -20,7 +20,7 @@ from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
 from finesse.tracing import TraceType
-from finesse.tracing.tracesolution import TraceDataEntry, TraceSolution
+from finesse.tracing.tracesolution import TraceDataEntry, UtilityTraceSolution
 
 LOGGER = logging.getLogger(__name__)
 
@@ -593,18 +593,10 @@ class Tracer(object):
                 if datay is not None: datay[to_comp]['L'] = to_comp.L
 
         if datax is not None:
-            trace_x = TraceSolution(
-                datax, False, self.__model,
-                TraceType.UTILITY,
-                q_in=q_in, q_out=qx_new
-            )
+            trace_x = UtilityTraceSolution(datax, False, self.__model, q_in, qx_new)
 
         if datay is not None:
-            trace_y = TraceSolution(
-                datay, False, self.__model,
-                TraceType.UTILITY,
-                q_in=q_in, q_out=qy_new
-            )
+            trace_y = UtilityTraceSolution(datay, False, self.__model, q_in, qy_new)
 
         if datax is not None and datay is not None:
             return trace_x, trace_y
