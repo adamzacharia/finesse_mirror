@@ -509,6 +509,9 @@ class Tracer(object):
             datay['components'] = path_comps
 
         for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp is None:
+                break
+
             if to_comp != path_comps[-1]:
                 next_node = path_nodes[i + 1]
                 Mabcd_x = to_comp.ABCD(curr_node, next_node, direction='x')
