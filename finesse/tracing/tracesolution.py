@@ -2,6 +2,7 @@
 Output data structure for non-utility beam trace executions.
 """
 
+import abc
 from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
@@ -12,21 +13,17 @@ from finesse.components import Laser
 from finesse.gaussian import BeamParam
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
-from finesse.tracing import TraceType
-
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 
-class TraceSolution(object):
-    """
-    Stores the results of a beam trace.
+class BaseTraceSolution(metaclass=abc.ABCMeta):
+    """Base class to store the results of a beam trace.
 
-    This class is used for both simulation beam traces (i.e. calls
-    to :meth:`.Model.beam_trace`) and utility beam traces (i.e.
-    calls to :meth:`.Model.beam_trace_path`).
+    Concrete subclasses store beam trace results for simulations (through calls to
+    :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.beam_trace_path`).
     """
-    def __init__(self, trace_results, symbolic, model, trace_type, **kwargs):
-        """Constructs a new instance of `TraceSolution`.
+    def __init__(self, trace_results, symbolic, model):
+        """Constructs a new instance of `BaseTraceSolution`.
 
         Parameters
         ----------
@@ -38,39 +35,12 @@ class TraceSolution(object):
 
         model : :class:`.Model`
             The model instance associated with the trace.
-
-        trace_type : :class:`.TraceType`
-            The type of trace that was performed.
         """
         if symbolic:
             raise NotImplementedError()
         self._data = trace_results
-        self.__symbolic = symbolic
+        self._symbolic = symbolic
         self.__model = model
-        self.__trace_type = trace_type
-        if trace_type == TraceType.SIMULATION:
-            if not self.__symbolic:
-                self.__informative = OrderedDict()
-                self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
-                for node, (qx, qy, _) in self._data.items():
-                    if self.__astigmatism:
-                        self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
-                    else:
-                        self.__informative[node] = (qx, qx.w, qx.gouy())
-        elif trace_type == TraceType.UTILITY:
-            q_in = kwargs.get("q_in")
-            if q_in is None:
-                raise ValueError("q_in must be specified for a utility trace.")
-
-            q_out = kwargs.get("q_out")
-            if q_out is None:
-                raise ValueError("q_out must be specified for a utility trace.")
-
-            self.q_in = q_in
-            self.q_out = q_out
-        else:
-            raise ValueError("A TraceSolution can only be initialised with trace_type "
-                             "arguments of TraceType.SIMULATION or TraceType.UTILITY.")
 
     def __ordered_informative(self):
         lsr_nodes = [n for n in self.__informative.keys()
@@ -96,100 +66,23 @@ class TraceSolution(object):
 
         return d
 
+    @abc.abstractmethod
     def __str__(self):
-        from tabulate import tabulate
-
-        table = []
-        headers = []
-        if self.__trace_type == TraceType.SIMULATION:
-            headers.append("Optical node")
-
-            ordered = self.__ordered_informative()
-            if ordered is None: ordered = self.__informative
-
-            if self.__astigmatism:
-                headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
-                                "Beam parameter qy (sagittal)", "Beam size [cm]", "Gouy phase [deg]"])
-                for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in ordered.items():
-                    gouy_x = np.degrees(gouy_x)
-                    gouy_y = np.degrees(gouy_y)
-                    w_x /= SI_VALUE[SI.CENTI]
-                    w_y /= SI_VALUE[SI.CENTI]
-                    table.append([node.full_name, qx, w_x, gouy_x, qy, w_y, gouy_y])
-            else:
-                headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
-
-                for node, (q, w, gouy) in ordered.items():
-                    gouy_x = np.degrees(gouy)
-                    w /= SI_VALUE[SI.CENTI]
-                    table.append([node.full_name, q, w, gouy])
-
-        elif self.__trace_type == TraceType.UTILITY:
-            headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
-                       "RoC [m]", "Acc. Gouy [deg]", "q"]
-            nodes = self._data["nodes"]
-            comps = self._data["components"]
-
-            table = [
-                [
-                    comp.name,
-                    self._data[comp]['z'],
-                    self._data[nodes[comps.index(comp)]]['q'].w0/1e-3,
-                    self._data[nodes[comps.index(comp)]]['q'].w/1e-3,
-                    self._data[nodes[comps.index(comp)]]['q'].Rc,
-                    self._data[comp]['gouy'],
-                    self._data[comp]['qout']
-                ] for comp in comps if not self._data[comp]['is_space']
-            ]
-
-            first_node = nodes[1] if nodes[0].is_input else nodes[0]
-
-            table.insert(
-                0,
-                [
-                    first_node,
-                    0,
-                    self._data[first_node]['q'].w0/1e-3,
-                    self._data[first_node]['q'].w/1e-3,
-                    self._data[first_node]['q'].Rc,
-                    0,
-                    self._data[first_node]['q'],
-                ]
-            )
-
-            last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
-
-            table.append([
-                last_space_node.full_name,
-                self._data[last_space_node]['z'],
-                self._data[last_space_node]['q'].w0/1e-3,
-                self._data[last_space_node]['q'].w/1e-3,
-                self._data[last_space_node]['q'].Rc,
-                self._data[last_space_node]['gouy'],
-                self._data[last_space_node]['q'],
-            ])
-
-        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
+        raise NotImplementedError
 
     def print(self):
         print(str(self))
 
     def __deepcopy__(self, memo):
-        if self.__trace_type == TraceType.SIMULATION:
-            result = type(self)(
-                deepcopy(self._data), self.__symbolic, self.__model,
-                TraceType.SIMULATION
-            )
-        else:
-            result = type(self)(
-                deepcopy(self._data), self.__symbolic, self.__model,
-                TraceType.UTILITY, q_in=self.q_in, q_out=self.q_out
-            )
-
+        result = self._obj_copy()
         memo[id(self)] = result
         for k, v in self.__dict__.items():
             setattr(result, k, deepcopy(v, memo))
         return result
+
+    @abc.abstractmethod
+    def _obj_copy(self):
+        raise NotImplementedError
 
     def __getitem__(self, node):
         return self._data[node]
@@ -198,11 +91,7 @@ class TraceSolution(object):
         return self._data.get(node, default)
 
     def evaluate(self, params=None):
-        if not self.__symbolic:
-            raise RuntimeError("evalulate can only be called on symbolic TraceSolution objects.")
-
-        if self.__trace_type == TraceType.UTILITY:
-            raise NotImplementedError()
+        raise RuntimeError("evalulate can only be called on symbolic TraceSolution objects.")
 
         # TODO (sjr) might be able to re-use some of this for non-sympy symbolic evaluations
         #as_symbols = params is None
@@ -238,7 +127,7 @@ class TraceSolution(object):
         #        q_set_mode
         #    )
 
-        #return TraceSolution(numeric, False, self.__model, TraceType.SIMULATION)
+        #return TraceSolution(numeric, False, self.__model)
 
     @property
     def data_qx(self):
@@ -248,10 +137,6 @@ class TraceSolution(object):
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
         """
-        if self.__trace_type == TraceType.UTILITY:
-            raise RuntimeError("TraceSolution.data_qx can only be accessed for simulation "
-                               "type traces.")
-
         qxs = OrderedDict()
         for node, (qx, _, _) in self._data.items():
             qxs[node] = qx
@@ -265,14 +150,147 @@ class TraceSolution(object):
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).
         """
-        if self.__trace_type == TraceType.UTILITY:
-            raise RuntimeError("TraceSolution.data_qy can only be accessed for simulation "
-                               "type traces.")
-
         qys = OrderedDict()
         for node, (_, qy, _) in self._data.items():
             qys[node] = qy
         return qys
+
+    @abc.abstractmethod
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
+        raise NotImplementedError
+
+
+class SimulationTraceSolution(BaseTraceSolution):
+    """Trace solution for a simulation."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self._symbolic:
+            self.__informative = OrderedDict()
+            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
+            for node, (qx, qy, _) in self._data.items():
+                if self.__astigmatism:
+                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+                else:
+                    self.__informative[node] = (qx, qx.w, qx.gouy())
+
+    def __str__(self):
+        from tabulate import tabulate
+
+        table = []
+        headers = ["Optical node"]
+
+        ordered = self.__ordered_informative()
+        if ordered is None: ordered = self.__informative
+
+        if self.__astigmatism:
+            headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
+                            "Beam parameter qy (sagittal)", "Beam size [cm]", "Gouy phase [deg]"])
+            for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in ordered.items():
+                gouy_x = np.degrees(gouy_x)
+                gouy_y = np.degrees(gouy_y)
+                w_x /= SI_VALUE[SI.CENTI]
+                w_y /= SI_VALUE[SI.CENTI]
+                table.append([node.full_name, qx, w_x, gouy_x, qy, w_y, gouy_y])
+        else:
+            headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
+
+            for node, (q, w, gouy) in ordered.items():
+                gouy_x = np.degrees(gouy)
+                w /= SI_VALUE[SI.CENTI]
+                table.append([node.full_name, q, w, gouy])
+
+        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
+
+    def _obj_copy(self):
+        return type(self)(
+            deepcopy(self._data), self._symbolic, self.__model
+        )
+
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
+        raise NotImplementedError
+
+
+class UtilityTraceSolution(BaseTraceSolution):
+    """Trace solution for utilities."""
+    def __init__(self, trace_results, symbolic, model, q_in, q_out, **kwargs):
+        super().__init__(trace_results, symbolic, model, **kwargs)
+        self.q_in = q_in
+        self.q_out = q_out
+
+    def __str__(self):
+        from tabulate import tabulate
+
+        table = []
+        headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
+                   "RoC [m]", "Acc. Gouy [deg]", "q"]
+        nodes = self._data["nodes"]
+        comps = self._data["components"]
+
+        table = [
+            [
+                comp.name,
+                self._data[comp]['z'],
+                self._data[nodes[comps.index(comp)]]['q'].w0/1e-3,
+                self._data[nodes[comps.index(comp)]]['q'].w/1e-3,
+                self._data[nodes[comps.index(comp)]]['q'].Rc,
+                self._data[comp]['gouy'],
+                self._data[comp]['qout']
+            ] for comp in comps if not self._data[comp]['is_space']
+        ]
+
+        first_node = nodes[1] if nodes[0].is_input else nodes[0]
+
+        table.insert(
+            0,
+            [
+                first_node,
+                0,
+                self._data[first_node]['q'].w0/1e-3,
+                self._data[first_node]['q'].w/1e-3,
+                self._data[first_node]['q'].Rc,
+                0,
+                self._data[first_node]['q'],
+            ]
+        )
+
+        last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
+
+        table.append([
+            last_space_node.full_name,
+            self._data[last_space_node]['z'],
+            self._data[last_space_node]['q'].w0/1e-3,
+            self._data[last_space_node]['q'].w/1e-3,
+            self._data[last_space_node]['q'].Rc,
+            self._data[last_space_node]['gouy'],
+            self._data[last_space_node]['q'],
+        ])
+
+        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
+
+    def _obj_copy(self):
+        return type(self)(
+            deepcopy(self._data), self._symbolic, self.__model, q_in=self.q_in, q_out=self.q_out
+        )
+
+    @property
+    def data_qx(self):
+        """A copy of the underlying `data` dictionary but with only
+        the tangential plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 tangential plane beam parameters (read-only).
+        """
+        raise RuntimeError("data_qx can only be accessed for simulation type traces.")
+
+    @property
+    def data_qy(self):
+        """A copy of the underlying `data` dictionary but with only
+        the sagittal plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 sagittal plane beam parameters (read-only).
+        """
+        raise RuntimeError("data_qy can only be accessed for simulation type traces.")
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
@@ -299,9 +317,6 @@ class TraceSolution(object):
         fig, axes : :class:`matplotlib.figure.Figure`, tuple of :class:`matplotlib.axis.Axis`
             A tuple of the figure and another tuple containing the two axis handles.
         """
-        if self.__trace_type == TraceType.SIMULATION:
-            raise NotImplementedError()
-
         import matplotlib.pyplot as plt
 
         data = self._data
