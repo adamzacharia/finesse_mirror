@@ -1,33 +1,19 @@
-import finesse
+from finesse import parse, BeamParam
 
-model = finesse.parse("""
+model = parse("""
 l L0 P=1
-
-s s0 L0.p1 BS.p1 L=2.3
-
-bs BS R=0.5 T=0.5
-
-s s1 BS.p2 ITMx.p1 L=0.5
-s s2 BS.p3 ITMy.p1 L=0.5
-
-m ITMx R=0.99 T=0.01 Rc=-2.5
-s sCAVx ITMx.p2 ETMx.p1 L=1
-m ETMx R=0.99 T=0.01 Rc=2.4
-
-m ITMy R=0.99 T=0.01 Rc=-2.5
-s sCAVy ITMy.p2 ETMy.p1 L=1
-m ETMy R=0.99 T=0.01 Rc=2.4
-
-cav CAVx ITMx.p2.o ITMx.p2.i
-cav CAVy ITMy.p2.o ITMy.p2.i
+s s0 L0.p1 M1.p1 L=2.5
+lens M1 f=-2.5
+s s1 M1.p2 M2.p1 L=0.5
+lens M2 f=0.5
+s s2 M2.p2 M3.p1 L=1.0
+lens M3 f=0.5
+s s3 M3.p2 M4.p1 L=1.0
+lens M4 f=0.01
 """)
 ifo = model.model
 
-trace = ifo.beam_trace(store=False)
-q_at_L0 = trace[ifo.L0.p1.o].qx
+qstart = BeamParam(w0=1e-3, z=0)
 
-xsolution = ifo.beam_trace_path(q_at_L0, ifo.L0.p1.o, ifo.ETMx.p2.o, direction='x')
-xsolution.plot()
-
-ysolution = ifo.beam_trace_path(q_at_L0, ifo.L0.p1.o, ifo.ETMy.p2.o, direction='x')
-ysolution.plot()
+tracex, tracey = ifo.beam_trace_path(qstart, ifo.L0.p1.o, ifo.M4.p2.o)
+tracex.plot(lstop=10, npoints=250)

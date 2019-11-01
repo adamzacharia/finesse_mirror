@@ -292,11 +292,84 @@ class UtilityTraceSolution(BaseTraceSolution):
         """
         raise RuntimeError("data_qy can only be accessed for simulation type traces.")
 
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        """Plots the beam size and Gouy phase as a function of distance
-        along the optical axis which the beam was traced through. The
-        positions of components along the traced path are marked on the
-        figure.
+    def beam_path_size(self, lstart=0, lstop=None, npoints=1000):
+        """Computes the beam size and gouy phase as a function of distance along the optical axis.
+
+        Parameters
+        ----------
+        lstart, lstop : :class:`float`, optional
+            The start and stop positions to compute. Defaults to 0 and the position of the last
+            component, respectively.
+
+        npoints : :class:`int`, optional
+            The number of points to plot. Defaults to 1000.
+
+        Returns
+        -------
+        zpath : :class:`np.ndarray`
+            The distance along the optical axis between `lstart` and `lstop` with `npoints` points.
+
+        wpath, gpath : :class:`np.ndarray`
+            The beam size and gouy phase as a function of `zpath`.
+        """
+        data = self._data
+        gouy = 0
+
+        if lstop is None:
+            # Use last component position.
+            lstop = sum([data[comp]['L'] for comp in data['components'] if data[comp]['is_space']])
+
+        # Distance along optical axis.
+        zpath = np.linspace(lstart, lstop, npoints)
+        # Beam size and gouy phase at a particular position on the optical axis.
+        wpath = np.zeros_like(zpath)
+        gpath = np.zeros_like(zpath)
+
+        # Set first index to initial parameters.
+        first_node = data[data['nodes'][0]]
+        wpath[0] = first_node['q'].beamsize()
+        gpath[0] = 0
+
+        if lstart < 0:
+            raise NotImplementedError("backwards propagation not yet implemented")
+
+        last_space = [comp for comp in data['components'] if data[comp]['is_space']][-1]
+
+        for comp, from_node in zip(data['components'], data['nodes']):
+            if data[comp]['is_space']:
+                gouy = data[comp]['gouy_i']
+                gouy_ref = data[comp]['gouy_ref']
+
+                # Space length.
+                L = data[comp]['L']
+                # Parameters at the space's start node.
+                q = data[from_node]['q']
+                # Distance from start node.
+                z = data[from_node]['z']
+
+                # Index selection criteria for this space.
+                isel = zpath > z
+                if comp != last_space:
+                    isel = np.logical_and(isel, zpath <= (z + L))
+                # Indices of zpath which lie in this space.
+                zsel = np.where(isel)
+                # Distance steps from zero for this space.
+                _z = zpath[zsel] - z
+
+                g = np.degrees(q.gouy(_z+q.z))
+                # want to plot accumulated gouy phase so need to use
+                # a reference from where it started
+                _g = gouy + g - gouy_ref
+                w = q.beamsize(_z + q.z)
+                wpath[zsel] = w
+                gpath[zsel] = _g
+
+        return zpath, wpath, gpath
+
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None, **kwargs):
+        """Plots the beam size and Gouy phase as a function of distance along the optical axis.
+
+        The positions of components along the traced path can be optionally marked on the figure.
 
         Parameters
         ----------
@@ -312,6 +385,16 @@ class UtilityTraceSolution(BaseTraceSolution):
         markers : list, optional
             Optional list of markers to place on the figure.
 
+        Other Parameters
+        ----------------
+
+        lstart, lstop : :class:`float`, optional
+            The start and stop positions to compute. Defaults to 0 and the position of the last
+            component, respectively.
+
+        npoints : :class:`int`, optional
+            The number of points to plot. Defaults to 1000.
+
         Returns
         -------
         fig, axes : :class:`matplotlib.figure.Figure`, tuple of :class:`matplotlib.axis.Axis`
@@ -319,36 +402,27 @@ class UtilityTraceSolution(BaseTraceSolution):
         """
         import matplotlib.pyplot as plt
 
-        data = self._data
+        zpath, wpath, gpath = self.beam_path_size(**kwargs)
+
+        wpath /= SI_VALUE[w_scale]
 
         fig = plt.figure()
         ax1 = plt.subplot(211)
         ax2 = plt.subplot(212)
 
-        w_max = 0
-        g_max = 0
-        gouy = 0
+        # Plot beam size and gouy phase.
+        ax1.plot(zpath, wpath)
+        ax2.plot(zpath, gpath)
 
-        for comp, from_node in zip(data['components'], data['nodes']):
-            gouy = data[comp]['gouy_i']
-            gouy_ref = data[comp]['gouy_ref']
+        xlim = (min(zpath), max(zpath))
 
-            if data[comp]['is_space']:
-                L = data[comp]['L']
-                q = data[from_node]['q']
-                z = data[from_node]['z']
-                _z = np.linspace(0, L, 1000)
-                g = np.rad2deg(q.gouy(_z+q.z))
-                # want to plot accumulated gouy phase so need to use
-                # a reference from where it started
-                _g = gouy + g - gouy_ref
-                w = q.beamsize(_z + q.z)/SI_VALUE[w_scale]
-                w_max = max(w_max, w.max())
-                g_max = max(g_max, _g.max())
-                ax1.plot(z+_z, w)
-                ax2.plot(z+_z, _g)
-            else:
-                z = data[comp]['z']
+        # Plot optic positions.
+        for comp in self._data['components']:
+            if not self._data[comp]['is_space']:
+                z = self._data[comp]['z']
+                if not xlim[0] < z < xlim[1]:
+                    continue
+
                 ax1.scatter(z, 0, marker='x', color='k')
                 ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom', zorder=100)
 
@@ -357,6 +431,9 @@ class UtilityTraceSolution(BaseTraceSolution):
 
         if markers is not None:
             for _, z in markers:
+                if not xlim[0] < z < xlim[1]:
+                    continue
+
                 ax1.scatter(z, 0, marker='x', color='r')
                 ax1.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
 
@@ -364,24 +441,26 @@ class UtilityTraceSolution(BaseTraceSolution):
                 ax2.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
 
         ax1.grid(True, zorder=-10)
-        ax1.set_xlim(0, None)
+        ax1.set_xlim(xlim)
 
         if w_scale is None:
-            ax1.set_ylabel("Beam size [m]")
+            ax1.set_ylabel("Beam size (m)")
         else:
-            ax1.set_ylabel("Beam size [{}m]".format(SI_LABEL[w_scale]))
+            ax1.set_ylabel("Beam size ({}m)".format(SI_LABEL[w_scale]))
 
-        ax1.set_xlabel("Distance [m]")
-        ax1.set_ylim(0, w_max)
-        ax2.set_xlim(0, None)
+        ax1.set_xlabel("Distance (m)")
+        ax1.set_ylim(0, max(wpath))
+        ax2.set_xlim(xlim)
         ax2.grid(True, zorder=-10)
-        ax2.set_ylabel("Gouy phase [deg]")
-        ax2.set_xlabel("Distance [m]")
-        ax2.set_ylim(0, g_max)
+        ax2.set_ylabel("Gouy phase (°)")
+        ax2.set_xlabel("Distance (m)")
+        ax2.set_ylim(0, max(gpath))
 
         plt.tight_layout()
 
-        if filename is not None: plt.savefig(filename)
-        if show: plt.show()
+        if filename is not None:
+            plt.savefig(filename)
+        if show:
+            plt.show()
 
-        return z + _z, w, _g
+        return fig, (ax1, ax2)
