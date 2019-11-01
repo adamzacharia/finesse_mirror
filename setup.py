@@ -106,7 +106,12 @@ def make_extension(relpath, **kwargs):
 def ext_modules():
     # TODO add necessary extra arguments when using OpenMP on different systems - see Issue #17
     #      -> optimisation/cython branch shouldn't be merged back into master until this is resolved
-    open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
+    if SYS_NAME == "Darwin":
+        open_mp_args = {"extra_compile_args" : ['-Xpreprocessor', '-fopenmp'],
+                        "extra_link_args" : ['-lomp']}
+    else:
+        open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
+
     ext_args = [
         ("cmath/cmath.pyx", {}),
         ("constants.pyx", {}),
