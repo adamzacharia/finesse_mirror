@@ -28,7 +28,8 @@ for nodes which have been set manually before the beam is traced.
     be accessed either via :attr:`.Model.last_trace` or :attr:`.Model.gauss_commands` - the resulting
     values will be the same.
 
-The type of :attr:`.Model.last_trace` is :class:`.TraceSolution` which acts as a wrapper around a Python ordered dictionary. The keys and mapped values of this dictionary are
+The type of :attr:`.Model.last_trace` is :class:`.SimulationTraceSolution` which acts as a wrapper
+around a Python ordered dictionary. The keys and mapped values of this dictionary are
 identical for this attribute and the :attr:`.Model.gauss_commands` dictionary. Keys are
 :class:`.OpticalNode` instances and mapped values are a 3-element list formatted as
 [qx, qx, :class:`.QSetMode`]. Therefore, one can acess a specific nodes beam parameter in

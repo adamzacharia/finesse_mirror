@@ -23,7 +23,9 @@ class TraceType(enum.Enum):
     CAVPOWER = 4
 
 from finesse.tracing.tracer import Tracer
-from finesse.tracing.tracesolution import TraceSolution, TraceDataEntry
+from finesse.tracing.tracesolution import (
+    SimulationTraceSolution, UtilityTraceSolution, TraceDataEntry
+)
 
 if __doc__:
     from finesse.utilities.misc import _collect_submodules

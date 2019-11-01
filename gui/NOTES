@@ -1,6 +1,0 @@
-Needs:
- - Python 3 (tested on 3.5.2)
- - Graphviz
- - pygraphviz
- - PyQt5
- - networkx

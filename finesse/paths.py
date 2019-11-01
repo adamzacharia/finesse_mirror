@@ -70,7 +70,17 @@ class OpticalPath(object):
 
         :getter: Returns a list of the sequence of traversed components.
         """
-        return [pair[1] for pair in self.__path]
+        return [pair[1] for pair in self.__path if pair[1] is not None]
+
+    @property
+    def spaces(self):
+        """The spaces in the optical path.
+
+        :getter: Yields the spaces in the optical path.
+        """
+        for _, to_comp in self.__path:
+            if isinstance(to_comp, Space):
+                yield to_comp
 
     @property
     def length(self):
@@ -78,8 +88,4 @@ class OpticalPath(object):
 
         :getter: Returns the total traversed length of the optical path [in metres].
         """
-        l = 0.0
-        for _, to_comp in self.__path:
-            if isinstance(to_comp, Space):
-                l += to_comp.L
-        return l
+        return sum([space.L for space in self.spaces])

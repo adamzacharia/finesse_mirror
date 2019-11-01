@@ -1,3 +1,5 @@
+"""Demonstrate the mode matching optimiser."""
+
 from finesse import Model, BeamParam
 from finesse.components import Cavity, Laser, Mirror
 from finesse.tracing.assembly import Assembly
@@ -12,24 +14,35 @@ model.chain(
     Mirror('etm', Rc=2.5)
 )
 
-model.add(Cavity('fpc', model.itm.n2.o, model.itm.n2.i))
+model.add(Cavity('fpc', model.itm.p2.o, model.itm.p2.i))
 
-model.lsr.n1.o.q = BeamParam(q=(-1.0 + 0.8j))
+model.lsr.p1.o.q = BeamParam(q=(-1.0 + 0.8j))
 
 model.beam_trace()
 print("Prior to solving:")
-print(f"Beam size at ETM n1.o = {model.etm.n1.o.q.beamsize()} m")
-print(f"Length of cavity = {model.itm.n2.o.space.L} m")
+print(f"Beam size at ETM p1.o = {model.etm.p1.o.q.beamsize()} m")
+print(f"Length of cavity = {model.itm.p2.o.space.L} m")
 print(f"ITM RoC = {model.itm.Rc} m")
+print()
 
 system = Assembly(model)
-system.allow(model.itm.n2.o.space, 'L', bounds=(0, 10))
-system.allow(model.itm, "Rc", bounds=(-2, 5))
-system.target(model.etm.n1.o, 'q', "beamsize", value=5e-4)
+
+lbounds = (0, 10)
+rcbounds = (-2, 5)
+beamsize = 5e-4
+
+print(f"Attempting to achieve beam size at ETM p1.o = {beamsize} m")
+print(f"Allowing cavity length to vary between {lbounds[0]} m and {lbounds[1]} m")
+print(f"Allowing ITM radius of curvature to vary between {rcbounds[0]} and {rcbounds[1]} m")
+print()
+
+system.allow(model.itm.p2.o.space, 'L', bounds=lbounds)
+system.allow(model.itm, "Rc", bounds=rcbounds)
+system.target(model.etm.p1.o, 'q', "beamsize", value=beamsize)
 
 result = system.solve(tol=1e-8)
 
-print("\nAfter solving:")
-print(f"Beam size at ETM n1.o = {model.etm.n1.o.q.beamsize()} m")
-print(f"Length of cavity = {model.itm.n2.o.space.L} m")
+print("After solving:")
+print(f"Beam size at ETM p1.o = {model.etm.p1.o.q.beamsize()} m")
+print(f"Length of cavity = {model.itm.p2.o.space.L} m")
 print(f"ITM RoC = {model.itm.Rc} m")
