@@ -1,0 +1,15 @@
+# Mode matching tool proof of concept
+
+## Usage
+```
+cd /path/to/finesse3/playground
+python -m mmt
+```
+
+## Requirements
+```
+pip install pyside2
+```
+
+## Credits
+Sean Leavey <sean.leavey@ligo.org>
