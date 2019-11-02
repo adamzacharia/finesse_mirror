@@ -404,6 +404,12 @@ class Parameter(object):
     def _set(self, value):
         self.value = value
 
+    def __str__(self):
+        units = self.units
+        if units:
+            units = ' ' + units
+        return f"{self.value}{units}"
+
     def __repr__(self):
         if self.__component() is None:
             return f"<LOST WEAKREF.{self.name}={self.value}>"
@@ -423,7 +429,6 @@ class Parameter(object):
     def __complex__(self): return complex(self.value)
     def __float__(self): return float(self.value)
     def __int__(self): return int(self.value)
-    def __str__(self): return str(self.value)
 
 
 class parameter(object): # __NODOC__
