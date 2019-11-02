@@ -288,9 +288,6 @@ class Surface(QGraphicsLineItem, QStandardItem, QObject):
         QStandardItem.__init__(self, self.component.name)
         QObject.__init__(self)
 
-        # needed?
-        self.setText(component.name)
-
         # Set the line.
         self.setLine(QLineF(0, height/2, 0, -height/2))
         pos = self.pos()
@@ -304,6 +301,12 @@ class Surface(QGraphicsLineItem, QStandardItem, QObject):
         self.setFlag(self.ItemIsSelectable)
         self.setFlag(self.ItemIsMovable)
         self.setFlag(self.ItemSendsGeometryChanges)
+
+        # Add branches to the tree item.
+        for param in self.component._params:
+            row = QStandardItem(f"{param.name} = {param}")
+            row.setFlags(~Qt.ItemIsSelectable)
+            self.appendRow(row)
 
     @property
     def zpos(self):
