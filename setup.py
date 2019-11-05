@@ -54,13 +54,29 @@ def make_extension(relpath, **kwargs):
 
         return ".".join(names)
 
-    conda_include, conda_lib = get_conda_paths()
-    include_dirs = ['.', np.get_include(), '/usr/include/suitesparse']
+
+    include_dirs = ['.', np.get_include()]
     library_dirs = []
 
+    USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
+    if os.path.exists(USR_SUITESPARSE_PATH):
+        include_dirs.append(USR_SUITESPARSE_PATH)
+
+    conda_include, conda_lib = get_conda_paths()
     if conda_include is not None:
+        CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
+        if os.path.exists(CONDA_SUITESPARSE_PATH):
+            include_dirs.append(CONDA_SUITESPARSE_PATH)
+
         include_dirs.append(conda_include)
         library_dirs.append(conda_lib)
+
+    if "library_dirs" in kwargs:
+        ldirs = kwargs["library_dirs"]
+        if isinstance(ldirs, str):
+            ldirs = [ldirs]
+
+        library_dirs += ldirs
 
     libraries = None
     if "libraries" in kwargs:
@@ -70,8 +86,12 @@ def make_extension(relpath, **kwargs):
 
         libraries = libs
 
-    # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
+    # defining the below causes compilation to break on Windows (may need testing again though)
+    if SYS_NAME == "Windows":
+        define_macros = None
+    else:
+        # Stops numpy version warning, cython uses an older API on purpose
+        define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
 
     extra_compile_args = ['-O3']
     if "extra_compile_args" in kwargs:
@@ -104,18 +124,24 @@ def make_extension(relpath, **kwargs):
     )
 
 def ext_modules():
-    # TODO add necessary extra arguments when using OpenMP on different systems - see Issue #17
-    #      -> optimisation/cython branch shouldn't be merged back into master until this is resolved
     if SYS_NAME == "Darwin":
         open_mp_args = {"extra_compile_args" : ['-Xpreprocessor', '-fopenmp'],
                         "extra_link_args" : ['-lomp']}
     else:
         open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
 
+    if SYS_NAME == "Windows":
+        # FIXME this still doesn't work - see Issue #15
+        cmatrix_args = {
+            "libraries" : ['amd', 'umfpack', 'ccolamd', 'cholmod', 'camd', 'klu', 'suitesparseconfig']
+        }
+    else:
+        cmatrix_args = {"libraries" : 'klu'}
+
     ext_args = [
         ("cmath/cmath.pyx", {}),
         ("constants.pyx", {}),
-        ("cmatrix.pyx", {"libraries" : 'klu'}),
+        ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
@@ -128,7 +154,10 @@ def ext_modules():
     for ext_rel_path, args in ext_args:
         exts.append(make_extension(ext_rel_path, **args))
 
-    num_jobs = os.cpu_count()
+    if SYS_NAME == "Windows":
+        num_jobs = 0
+    else:
+        num_jobs = os.cpu_count()
 
     # annotate flag produces html files showing level of python interaction in each cython file
     return cythonize(exts, annotate=True, language_level=3, nthreads=num_jobs,
@@ -210,7 +239,8 @@ def make_parallel_build():
 
     build_ext.build_extensions = build_extensions
 
-make_parallel_build()
+if SYS_NAME != "Windows":
+    make_parallel_build()
 
 setup(
     name='finesse',
