@@ -40,7 +40,7 @@
          </attribute>
          <layout class="QGridLayout" name="gridLayout">
           <item row="0" column="1" rowspan="2">
-           <widget class="QGraphicsView" name="graphicsView1">
+           <widget class="ModeMatchView" name="graphicsView1">
             <property name="sizePolicy">
              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
               <horstretch>0</horstretch>
@@ -138,6 +138,13 @@
    </property>
   </action>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ModeMatchView</class>
+   <extends>QGraphicsView</extends>
+   <header>modematchview.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

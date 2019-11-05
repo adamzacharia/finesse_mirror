@@ -4,12 +4,12 @@ from functools import total_ordering
 
 from PySide2.QtUiTools import QUiLoader
 from PySide2.QtCore import (
-    Signal, QObject, Qt, QFile, QMarginsF, QModelIndex, QLineF, QPointF, QItemSelectionModel,
+    Signal, QObject, Qt, QFile, QMarginsF, QModelIndex, QLineF, QPoint, QPointF, QItemSelectionModel,
     QItemSelection
 )
 from PySide2.QtGui import (
     QStandardItemModel, QStandardItem, QBrush, QColor, QPen, QFontMetrics, QPainter, QPainterPath,
-    QPolygonF
+    QPolygonF, QWheelEvent
 )
 from PySide2.QtWidgets import (
     QGraphicsScene, QGraphicsView, QGraphicsLineItem, QTreeView, QGraphicsPolygonItem, QFrame,
@@ -36,6 +36,8 @@ class MainWindow:
         uifile.open(QFile.ReadOnly)
         # Load main window.
         loader = QUiLoader()
+        # Register custom UI classes.
+        loader.registerCustomWidget(ModeMatchView)
         # Load.
         self.window = loader.load(uifile)
         # Set some useful references.
@@ -86,6 +88,8 @@ class ModeMatchController:
         self.scene = scene
         self.view = view
         self.component_tree = component_tree
+
+        self.view.WHEEL_EVENT.connect(self._view_wheel_event)
 
         # Build component list.
         self.component_tree_model = ComponentTreeModel()
@@ -204,6 +208,32 @@ class ModeMatchController:
                 break
         return previous_pos, next_pos
 
+    def _view_wheel_event(self, item, event):
+        """Allow zooming on the view using the cursor position.
+
+        https://stackoverflow.com/questions/19113532/qgraphicsview-zooming-in-and-out-under-mouse-position-using-mouse-wheel
+        """
+        zoom_in_factor = 1.25
+        zoom_out_factor = 1 / zoom_in_factor
+
+        self.view.setTransformationAnchor(QGraphicsView.NoAnchor)
+        self.view.setResizeAnchor(QGraphicsView.NoAnchor)
+
+        old_pos = self.view.mapToScene(event.pos())
+
+        if event.delta() > 0:
+            zoom_factor = zoom_in_factor
+        else:
+            zoom_factor = zoom_out_factor
+
+        self.view.scale(zoom_factor, zoom_factor)
+
+        new_pos = self.view.mapToScene(event.pos())
+
+        # Move scene back to old position.
+        delta = new_pos - old_pos
+        self.view.translate(delta.x(), delta.y())
+
     def _surface_scene_item_select_changed(self, surface, selected):
         self._set_tree_item_selection(surface, selected)
 
@@ -222,8 +252,6 @@ class ModeMatchController:
         self._wpath = None
         self._gpath = None
         self.beam_path.recompute()
-
-        self._fit_scene(xpad=20)
 
     def _tree_items_selected(self, selected, deselected):
         for index in selected.indexes():
@@ -246,9 +274,51 @@ class ModeMatchController:
                     this_surface.setSelected(False)
 
 
+class ModeMatchView(QGraphicsView):
+    # Signals
+    WHEEL_EVENT = Signal(QGraphicsScene, QWheelEvent)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.__mouse_prev_pos = None
+
+    def wheelEvent(self, event):
+        self.WHEEL_EVENT.emit(self, event)
+        # Don't pass wheel event to parent.
+        return
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MiddleButton:
+            # Enter drag mode.
+            self.__mouse_prev_pos = event.pos()
+            self.setCursor(Qt.ClosedHandCursor)
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MiddleButton:
+            self.__mouse_prev_pos = None
+            self.setCursor(Qt.ArrowCursor)
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if event.buttons() == Qt.MiddleButton:
+            offset = self.__mouse_prev_pos - event.pos()
+            # Move view.
+            vscroll = self.verticalScrollBar()
+            vscroll.setValue(vscroll.value() + offset.y())
+            hscroll = self.horizontalScrollBar()
+            hscroll.setValue(hscroll.value() + offset.x())
+            # Update mouse click position.
+            self.__mouse_prev_pos = event.pos()
+            return
+        super().mouseMoveEvent(event)
+
+
 class ModeMatchScene(QGraphicsScene):
     def __init__(self, controller=None, **kwargs):
-        super().__init__(**kwargs)
+        super().__init__(-1000, -1000, 2000, 2000, **kwargs)
         self.controller = controller
 
     def drawBackground(self, painter, rect):
