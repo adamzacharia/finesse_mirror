@@ -55,7 +55,7 @@ cdef class ComplexMath:
     cdef complex_t u_nm(int n, int m, complex_t qx, complex_t qy, double x, double y, double nr, double lambda0) nogil
 
     @staticmethod
-    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr) nogil
+    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr, double lambda0) nogil
 
 cdef class Gaussian:
     @staticmethod
@@ -65,7 +65,7 @@ cdef class Gaussian:
     cdef double w0_size(complex_t q, double nr, double lambda0) nogil
 
     @staticmethod
-    cdef double w_size(complex_t q, double nr) nogil
+    cdef double w_size(complex_t q, double nr, double lambda0) nogil
 
     @staticmethod
     cdef double z_q(complex_t q) nogil
