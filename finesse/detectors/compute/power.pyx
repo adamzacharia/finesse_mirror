@@ -1,6 +1,6 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cmath.cmath cimport conj
+from finesse.cmath.cmath cimport conj, creal
 from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t
 from finesse.cmath cimport Math
@@ -12,9 +12,61 @@ from finesse.simulations cimport BaseSimulation
 cdef extern from "../../constants.h":
     double complex COMPLEX_0
 
-# TODO power detector computations
+# TODO mixer type power detector computations
 
-def ad_output(BaseSimulation sim, Py_ssize_t node_id, int[:, ::1] homs, object freq, int n, int m):
+def dc_pd_output(
+    BaseSimulation sim, Py_ssize_t node_id,
+    int[:, ::1] homs, dict power_coeffs not None
+):
+    cdef:
+        complex_t power = COMPLEX_0
+        complex_t mode_power = COMPLEX_0
+        complex_t inner, outer
+
+        Py_ssize_t N = homs.shape[0]
+        Py_ssize_t field_idx
+        int n, m
+        double tem_coeff
+
+        list frequencies = sim._frequencies
+        double f1_f, f2_f
+        Py_ssize_t f1_idx, f2_idx
+        Py_ssize_t Nfreqs = len(frequencies)
+        Py_ssize_t i, j
+
+        double epsilon0_c = sim.model._EPSILON0_C
+
+    for field_idx in range(N):
+        n = homs[field_idx][0]
+        m = homs[field_idx][1]
+
+        mode_power = COMPLEX_0
+        for i in range(Nfreqs):
+            f1 = frequencies[i]
+            f1_f = f1.f
+            f1_idx = f1.index
+            for j in range(Nfreqs):
+                f2 = frequencies[j]
+
+                f2_f = f2.f
+                if not Math.float_eq(f1_f, f2_f):
+                    continue
+
+                f2_idx = f2.index
+                outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx)
+                inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx)
+
+                mode_power += outer * conj(inner)
+
+        tem_coeff = power_coeffs.get((n, m), 1.0)
+        power += mode_power * tem_coeff
+
+    return creal(power) * epsilon0_c * 0.5
+
+def ad_output(
+    BaseSimulation sim, Py_ssize_t node_id,
+    int[:, ::1] homs, object freq, int n, int m
+):
     cdef:
         complex_t res = COMPLEX_0
         Py_ssize_t field_idx
