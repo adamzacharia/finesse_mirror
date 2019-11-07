@@ -72,8 +72,6 @@ class BeamsplitterKnmMatrices:
     K42_map: np.ndarray
 
 
-
-
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
 @model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
@@ -584,7 +582,7 @@ class Beamsplitter(Surface):
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
-            if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+            if not self._model._trace_changed and not self._angle_changed:
                 LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
                             f"of knm matrices for: {self.name}")
                 return
@@ -661,7 +659,7 @@ class Beamsplitter(Surface):
         qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
-        co2 = np.cos(np.arcsin(np.sin(np.radians(self.alpha.value) * (nr1 / nr2))))
+        co2 = math.cos(math.asin(math.sin(math.radians(self.alpha.value)) * (nr1 / nr2)))
 
         # K12 calculations
         self._apply_knm_sequence(

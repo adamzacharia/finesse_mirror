@@ -166,8 +166,7 @@ cdef class BaseSimulation:
 
     @property
     def is_modal(self):
-        from finesse.enums import SpatialType
-        return self.model.spatial_type == SpatialType.MODAL
+        return self.model.is_modal
 
     @property
     def frequency_map(self):
