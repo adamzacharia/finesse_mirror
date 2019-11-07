@@ -43,6 +43,7 @@ cdef class BaseSimulation:
 
         tuple _components
         tuple _detectors
+        dict _initial_filled
 
         public dict _submatrices
 

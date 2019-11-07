@@ -212,9 +212,6 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
         double fval
         double phi
 
-        np.ndarray[int, ndim=1] ns = space._n
-        np.ndarray[int, ndim=1] ms = space._m
-
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
 
@@ -232,16 +229,16 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
             a = np.exp(
                     1j * (
                         -phi
-                        + ns * gouy_x
-                        + ms * gouy_y
+                        + space._n * gouy_x
+                        + space._m * gouy_y
                     )
                 )
         else:
             a = np.exp(
                     1j * (
                         -phi
-                        + (ns + 0.5) * gouy_x
-                        + (ms + 0.5) * gouy_y
+                        + (space._n + 0.5) * gouy_x
+                        + (space._m + 0.5) * gouy_y
                     )
                 )
 

@@ -63,6 +63,7 @@ cdef class BaseSimulation:
 
         tuple _components
         tuple _detectors
+        dict _initial_filled
 
         public dict _submatrices
 
@@ -167,6 +168,13 @@ cdef class BaseSimulation:
     @property
     def is_modal(self):
         return self.model.is_modal
+
+    @property
+    def initial_filled(self):
+        """A dictionary of `comp : flag` mappings where `flag` is true
+        if an initial matrix fill has been performed on `comp`.
+        """
+        return self._initial_filled
 
     @property
     def frequency_map(self):
@@ -467,6 +475,11 @@ cdef class BaseSimulation:
         self._initialise_elements()
         self._initialise_submatrices()
 
+        self._initial_filled = {comp : False for comp in self._components}
+        # TODO (sjr) better way of getting spaces from the model -- why was Model.spaces property removed?
+        self._initial_filled.update({el : False for el in self.model.elements.values()
+                                     if hasattr(el, '_set_gouy_phase')})
+
         if self.is_modal:
             # Do an initial beam trace - important for retrace off models to prevent
             # the constant trace results corresponding to first axis point rather than
@@ -625,6 +638,10 @@ cdef class BaseSimulation:
 
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError
+
+    cpdef _initial_fill(self):
+        self._fill()
+        self._initial_filled = dict.fromkeys(self._initial_filled, True)
 
     cpdef _fill(
         self, carriers=None,

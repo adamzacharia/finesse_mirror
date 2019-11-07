@@ -9,7 +9,7 @@ import logging
 import numpy as np
 
 from finesse import constants
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase, flip_odd_horizontal, knm_loss
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
@@ -279,8 +279,11 @@ class Mirror(Surface):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
+        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        mirror_fill(self, sim, values, sim.model.lambda0)
+        if (not sim.initial_filled[self] or self._model._trace_changed or self._angle_changed
+            or freqs_changing or any_changing(is_changing, params=['R', 'T', 'phi'])):
+            mirror_fill(self, sim, values, sim.model.lambda0)
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
         # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring

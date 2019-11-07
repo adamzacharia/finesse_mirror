@@ -46,7 +46,7 @@ class KLUSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill()
+        self._initial_fill()
         #self.print_matrix()
         self._M.factor()
 

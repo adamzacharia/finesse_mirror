@@ -42,7 +42,7 @@ class DenseSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill()
+        self._initial_fill()
         global M
         M = self._M.M
         return self

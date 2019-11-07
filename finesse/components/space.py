@@ -8,7 +8,7 @@ import logging
 import numpy as np
 
 from finesse import constants
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities.maths import complex_equal
 
@@ -262,8 +262,11 @@ class Space(Connector):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
+        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        space_fill(self, sim, values, sim.model.phase_config.ZERO_TEM00_GOUY)
+        if (not sim.initial_filled[self] or self._model._trace_changed
+            or freqs_changing or any_changing(is_changing)):
+            space_fill(self, sim, values, sim.model.phase_config.ZERO_TEM00_GOUY)
 
     def _fill_space_phase_signal(self, sim):
         f0 = constants.C_LIGHT / sim.model.lambda0

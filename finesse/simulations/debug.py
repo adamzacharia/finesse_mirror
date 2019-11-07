@@ -53,7 +53,7 @@ class DebugSimulation(BaseSimulation):
         # matrix build/memory/etc. This must be set before initialising.
 
         self._initialise()
-        self._fill()
+        self._initial_fill()
         return self
 
     def _initialise_submatrices(self):

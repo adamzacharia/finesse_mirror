@@ -67,6 +67,21 @@ def display(a):
     else:
         return str(a)
 
+def any_changing(is_changing, params=None):
+    """Given a dictionary of `param : is_changing_flag` mappings (produced from
+    a call to :meth:`.ModelElement._eval_parameters`), determine whether any
+    parameters are changing. A `param` filter can be specified to only determine
+    if anything in this sequence is changing.
+    """
+    if params is not None:
+        if not hasattr(params, "__getitem__"): params = [params]
+        p_changing = {p : is_changing[p] for p in params}
+    else:
+        p_changing = is_changing
+
+    return any(p_changing.values())
+
+
 class Symbol(object):
     __add__  = MAKE_LOP(operator.add)
     __sub__  = MAKE_LOP(operator.sub)
