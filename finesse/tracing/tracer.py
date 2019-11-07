@@ -323,7 +323,8 @@ class Tracer(object):
             # and restart from that node (user traced qs take precedence)
             # -> note we only want to do this if nxt is an output node so that this
             #    check is only performed across a space rather than across any component
-            if not nxt.is_input:
+            # TODO (sjr) check that inclusion of condition "and nxt not in trace_results" hasn't broken anything
+            if not nxt.is_input and nxt not in trace_results:
                 for n_name in opt_network.successors(nxt.full_name):
                     n = self.__model.network.nodes[n_name]["weakref"]()
                     if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
@@ -345,6 +346,19 @@ class Tracer(object):
                             traced_cavs=traced_cavs,
                             set_symmetric=set_symmetric)
                         return
+                    # also need to check if the any of the successors of nxt correspond to a cavity source
+                    # node -> if so then stop the trace branch to avoid creating mismatches across spaces
+                    else:
+                        if any(
+                            cav.source.opposite == n and (cav not in traced_cavs or cav != from_cav)
+                            for cav in self.__model.cavities
+                        ):
+                            if self.__model.beam_trace_logging.trace_info:
+                                LOGGER.info(f"\t\tSuccessor node: {n.opposite.full_name} or {nxt.full_name} is the "
+                                             "source node of a cavity. Stopping this trace branch to allow the tracer "
+                                            f"to set {nxt.full_name} from this cavity in order to avoid a mismatch "
+                                            "across spaces.")
+                            return
 
             # doing a trace from a user defined q node and a cavity has been encountered
             # => stop this trace branch and let the cavity trace its own nodes

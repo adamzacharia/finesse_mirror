@@ -40,31 +40,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
             raise NotImplementedError()
         self._data = trace_results
         self._symbolic = symbolic
-        self.__model = model
-
-    def __ordered_informative(self):
-        lsr_nodes = [n for n in self.__informative.keys()
-                     if isinstance(n.component, Laser)]
-        if not lsr_nodes:
-            return None
-
-        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
-        # traverse the network from the laser output
-        ordered = list(nx.dfs_preorder_nodes(
-            self.__model.optical_network, source=lsr_out_node.full_name
-        ))
-
-        d = OrderedDict()
-        for node_name in ordered:
-            node = self.__model.network.nodes[node_name]["weakref"]()
-            d[node] = self.__informative[node]
-
-        # tack on nodes which weren't directly reachable from the laser source traversal
-        unreachable = set(self.__informative.keys()).difference(d.keys())
-        for node in unreachable:
-            d[node] = self.__informative[node]
-
-        return d
+        self._model = model
 
     @abc.abstractmethod
     def __str__(self):
@@ -97,11 +73,11 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #as_symbols = params is None
         #if params is None:
         #    params = {}
-        #    for comp in self.__model.components:
+        #    for comp in self._model.components:
         #        for p in comp._params:
         #            if p.symbol is not None:
         #                params[p.symbol] = p.value
-        #    for space in self.__model.spaces:
+        #    for space in self._model.spaces:
         #        for p in space._params:
         #            if p.symbol is not None:
         #                params[p.symbol] = p.value
@@ -127,7 +103,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #        q_set_mode
         #    )
 
-        #return TraceSolution(numeric, False, self.__model)
+        #return TraceSolution(numeric, False, self._model)
 
     @property
     def data_qx(self):
@@ -173,6 +149,30 @@ class SimulationTraceSolution(BaseTraceSolution):
                 else:
                     self.__informative[node] = (qx, qx.w, qx.gouy())
 
+    def __ordered_informative(self):
+        lsr_nodes = [n for n in self.__informative.keys()
+                     if isinstance(n.component, Laser)]
+        if not lsr_nodes:
+            return None
+
+        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
+        # traverse the network from the laser output
+        ordered = list(nx.dfs_preorder_nodes(
+            self._model.optical_network, source=lsr_out_node.full_name
+        ))
+
+        d = OrderedDict()
+        for node_name in ordered:
+            node = self._model.network.nodes[node_name]["weakref"]()
+            d[node] = self.__informative[node]
+
+        # tack on nodes which weren't directly reachable from the laser source traversal
+        unreachable = set(self.__informative.keys()).difference(d.keys())
+        for node in unreachable:
+            d[node] = self.__informative[node]
+
+        return d
+
     def __str__(self):
         from tabulate import tabulate
 
@@ -203,7 +203,7 @@ class SimulationTraceSolution(BaseTraceSolution):
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data), self._symbolic, self.__model
+            deepcopy(self._data), self._symbolic, self._model
         )
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
@@ -269,7 +269,7 @@ class UtilityTraceSolution(BaseTraceSolution):
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data), self._symbolic, self.__model, q_in=self.q_in, q_out=self.q_out
+            deepcopy(self._data), self._symbolic, self._model, q_in=self.q_in, q_out=self.q_out
         )
 
     @property

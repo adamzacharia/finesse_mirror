@@ -245,11 +245,17 @@ class Space(Connector):
         qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
-            raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                               f"qx_p2.i = {qx_p2i}, qx_p1.o propagated = {qx_p1o_propagated}")
+            raise RuntimeError(f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> {self.p2.o.full_name}: "
+                               f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
+                               f"\n\tEXPECTED qx = {qx_p1o_propagated}"
+                               f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
+                               f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}")
         if not complex_equal(qy_p2i.q, qy_p1o_propagated):
             raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                               f"qy_p2.i = {qy_p2i}, qy_p1.o propagated = {qy_p1o_propagated}")
+                               f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
+                               f"\n\tEXPECTED qy = {qy_p1o_propagated}"
+                               f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
+                               f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}")
 
         self._gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self._gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
