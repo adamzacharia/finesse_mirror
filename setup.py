@@ -126,7 +126,7 @@ def make_extension(relpath, **kwargs):
 def ext_modules():
     if SYS_NAME == "Darwin":
         open_mp_args = {"extra_compile_args" : ['-Xpreprocessor', '-fopenmp'],
-                        "extra_link_args" : ['-lomp']}
+                        "extra_link_args" : ['-liomp5']}
     else:
         open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
 
