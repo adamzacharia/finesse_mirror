@@ -1957,9 +1957,10 @@ class Model(object):
                 self.__check_qs_set(trace_results, set_symmetric, predecessors_traced=True)
             else:
                 self._tracer.symbolic = False
+                names = [n.full_name for n in diff]
                 raise RuntimeError("Fatal error in beam tracing, not all "
                                    "node q values have been set! The following "
-                                   "nodes have not been set: {}".format(diff))
+                                  f"nodes have not been set: {names}")
 
     def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through

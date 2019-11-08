@@ -323,21 +323,22 @@ class Tracer(object):
             # and restart from that node (user traced qs take precedence)
             # -> note we only want to do this if nxt is an output node so that this
             #    check is only performed across a space rather than across any component
-            # TODO (sjr) check that inclusion of condition "and nxt not in trace_results" hasn't broken anything
             if not nxt.is_input and nxt not in trace_results:
                 for n_name in opt_network.successors(nxt.full_name):
                     n = self.__model.network.nodes[n_name]["weakref"]()
+                    rev_n = n.opposite
                     if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
-                            and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
+                            and rev_n.full_name not in opt_network.predecessors(current.full_name)):
                         if self.__model.beam_trace_logging.trace_info:
-                            LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt.full_name} has a user-set beam parameter, "
-                                        "stopping this trace branch.")
+                            LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt.full_name} "
+                                        "has a user-set beam parameter, stopping this trace branch.")
 
                         successors.clear()
                         if self.__model.beam_trace_logging.trace_info:
-                            LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
+                            LOGGER.info(f"Tracing the beam from user-set beam parameter "
+                                        f"node: {rev_n.full_name}.")
                         self.__run_simtrace(
-                            n.opposite,
+                            rev_n,
                             trace_results,
                             traced,
                             branched_beamsplitters=set(),
@@ -346,18 +347,26 @@ class Tracer(object):
                             traced_cavs=traced_cavs,
                             set_symmetric=set_symmetric)
                         return
-                    # also need to check if the any of the successors of nxt correspond to a cavity source
-                    # node -> if so then stop the trace branch to avoid creating mismatches across spaces
+                    # also need to check if the any of the successors of nxt correspond to
+                    # a cavity source node -> if so then stop the trace branch to avoid
+                    # creating mismatches across spaces
                     else:
+                        # check is as follows: if successor n of nxt is opposite of source
+                        # node of any cavity AND we haven't already traced this cavity AND
+                        # this cavity is not the same as the one we started the trace from AND
+                        # the cavity is stable, then stop the branch
                         if any(
                             cav.source.opposite == n and (cav not in traced_cavs or cav != from_cav)
+                            and cav.is_stable
                             for cav in self.__model.cavities
                         ):
                             if self.__model.beam_trace_logging.trace_info:
-                                LOGGER.info(f"\t\tSuccessor node: {n.opposite.full_name} or {nxt.full_name} is the "
-                                             "source node of a cavity. Stopping this trace branch to allow the tracer "
-                                            f"to set {nxt.full_name} from this cavity in order to avoid a mismatch "
-                                            "across spaces.")
+                                LOGGER.info(f"\t\tSuccessor node: {rev_n.full_name} "
+                                            f"of {nxt.full_name} is the "
+                                             "source node of a cavity. Stopping this trace "
+                                             "branch to allow the tracer "
+                                            f"to set {nxt.full_name} from this cavity in order "
+                                            "to avoid a mismatch across spaces.")
                             return
 
             # doing a trace from a user defined q node and a cavity has been encountered
@@ -367,8 +376,6 @@ class Tracer(object):
                     # TODO (sjr) repeated calls to is_stable and is_critical are slow for large
                     #            files -- pass in only the stable cavities to tracer.run
                     if cav.is_stable and not cav.is_critical:
-                        # TODO (sjr) make sure this fix is working
-                        #if any(nxt == n for n in cav.path.nodes_only):
                         if nxt == cav.source or nxt == cav.target:
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
@@ -384,8 +391,6 @@ class Tracer(object):
                     if cav.is_stable and not cav.is_critical:
                         if (cav != from_cav and cav not in traced_cavs
                                 and (nxt == cav.source or nxt == cav.target)):
-                                # TODO (sjr) make sure this fix is working properly
-                                #and any(nxt == n for n in cav.path.nodes_only)):
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
                                              "this trace branch to let this cavity trace its own nodes.")

@@ -65,6 +65,11 @@ class Isolator(Connector):
         self._register_node_coupling(self.p2.i, self.p1.o,
                                      interaction_type= InteractionType.TRANSMISSION)
 
+        self._knm_logging_info = {
+            "matrices" : [], # ['K12', 'K21']
+            "couplings" : None
+        }
+
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
