@@ -942,6 +942,21 @@ class Model(object):
                 n for n, attr_dict in self.network.nodes(data=True) if "optical" in attr_dict
             ])
 
+    def parse(self, commands):
+        """
+        Parses a mutliline string of Finesse commands and adds them to the
+        model.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat commands to parse.
+        """
+        from finesse.parse import get_parser
+        k = get_parser()
+        k.parse(text=commands)
+        k.build(self)
+
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
     # the two objects being merged.
