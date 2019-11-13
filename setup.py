@@ -130,13 +130,7 @@ def ext_modules():
     else:
         open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
 
-    if SYS_NAME == "Windows":
-        # FIXME this still doesn't work - see Issue #15
-        cmatrix_args = {
-            "libraries" : ['amd', 'umfpack', 'ccolamd', 'cholmod', 'camd', 'klu', 'suitesparseconfig']
-        }
-    else:
-        cmatrix_args = {"libraries" : 'klu'}
+    cmatrix_args = {"libraries" : 'klu'}
 
     ext_args = [
         ("cmath/cmath.pyx", {}),
@@ -194,30 +188,6 @@ def read_requirements(fname):
             continue
         reqs.append(requirement)
     return reqs
-
-#vformat='3.0.dev0'
-#version_format='3.0.dev0+{gitsha}'
-#setup_requires=['setuptools-git-version'],
-
-
-MAJOR = 0
-MINOR = 0
-MICRO = 0
-VERSION = f"{MAJOR}.{MINOR}.{MICRO}"
-
-
-# Return the git revision
-def git_version():
-    import subprocess
-    try:
-        rev = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'])
-        rev = rev.decode('ascii').strip()
-        count = subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'])
-        count = count.decode('ascii').strip()
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        rev = "Unknown"
-    return f"{count}.{rev}"
-
 
 def make_parallel_build():
     import multiprocessing
