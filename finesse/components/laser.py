@@ -94,14 +94,19 @@ class Laser(Connector, FrequencyGenerator):
         else:
             phase00 = 0.0
 
+        # normalise input fields to overall power
+        s = np.sqrt(
+            np.sum(
+                np.array(list(self.__power_coeffs.values()))
+            )
+        )
+        for n, m in self.__power_coeffs:
+            self.__power_coeffs[(n, m)] /= s
+
+        # set correct Gouy phase
         for (n, m), pc in self.__power_coeffs.items():
             phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
-            pc = zrotate(pc, phase - phase00)
-
-        # normalise input fields to overall power
-        s = np.sqrt(np.sum(np.array(list(self.__power_coeffs.values()))))
-        for pc in self.__power_coeffs.values():
-            pc /= s
+            self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
     def _on_unbuild(self, sim):
         if sim in self.__workspace:

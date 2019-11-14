@@ -474,7 +474,7 @@ class Connector(ModelElement):
 
             self._knm_logging_info["couplings"] = np.array(couplings, dtype=np.intc)
 
-    def knmnm(self, K, n1, m1, n2, m2):
+    def k(self, K, n1, m1, n2, m2):
         """Obtain the value of the coupling coefficient for the given
         node coupling and mode indices.
 

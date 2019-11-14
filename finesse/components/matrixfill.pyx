@@ -272,6 +272,7 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
         double phase = values["phase"]
         double epsilon0_c = sim.model._EPSILON0_C
         complex_t pc # power coefficient of mode
+        dict power_coeffs = laser.power_coeffs
 
         # Carrier laser injection
         complex_t Ein = sqrt(2 * P / epsilon0_c) * cexp(1.0j * Math.radians(phase))
@@ -284,7 +285,7 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
         n = homs[i][0]
         m = homs[i][1]
 
-        pc = laser.power_coeffs.get((n, m), 0 + 0j)
+        pc = power_coeffs.get((n, m), 0 + 0j)
 
         sim.set_source(
             field_idx = (laser.p1.o, fsrc_index, i),

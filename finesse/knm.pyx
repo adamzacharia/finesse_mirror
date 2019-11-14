@@ -329,9 +329,10 @@ cpdef void run_bayer_helms(
         Py_ssize_t N = all_tem_HG.shape[0]
         Py_ssize_t i
 
-    # NOTE: only do parallel for-loop if nfields > 75 for now -- i.e. maxtem 12 minimum
-    #       -> for 4 threads this corresponds to 19 inner loops per thread
-    if N > 75:
+    # NOTE: only do parallel for-loop if nfields > 50 for now
+    #       --> in terms of maxtem this means maxtem 9 (N=55)
+    #           is the minimum required for multi-threading here
+    if N > 50:
         # TODO do some in-depth profiling of different schedules
         for i in prange(N, nogil=True):#, schedule="static"):
             _bayer_helms_outer_loop(out, qx1, qy1, qx2, qy2,

@@ -131,6 +131,11 @@ class Beamsplitter(Surface):
 
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.BEAMSPLITTER)
         self.alpha = alpha
+        # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
+        #            a Beamsplitter with non-zero alpha
+        #            -> need to fix this in general for all model parameters by only calling
+        #               the validator when performing an analysis / scan
+        self._angle_changed = False
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node('i', NodeDirection.INPUT)

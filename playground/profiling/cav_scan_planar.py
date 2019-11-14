@@ -18,7 +18,7 @@ m ETM (
     0.01
 )
 
-xaxis &L0.f (-100M) 100M 2000 lin
+xaxis &ITM.phi (-180) 180 1000 lin
 
 pd C ETM.p1.i
 """)
