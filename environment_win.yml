@@ -5,6 +5,7 @@ channels:
 dependencies:
   - m2w64-gcc
   - m2w64-suitesparse
+  - libpython
   - tabulate
   - click
   - numpy>=1.11.0
