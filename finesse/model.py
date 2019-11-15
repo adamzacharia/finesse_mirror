@@ -834,7 +834,7 @@ class Model(object):
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
-            obj.update()
+            #obj.update()
 
             self._retrace_required = True
 
@@ -1800,6 +1800,10 @@ class Model(object):
             raise Exception("No cavity given nor manual beam parameter set, unable "
                             "to perform a beam trace")
 
+        # perform an update on all cavities in case something changed
+        for cav in self.__cavities.keys():
+            cav.update()
+
         any_stable = any((cav.is_stable and not cav.is_critical for cav in self.__cavities.keys()))
         if not any_stable and not self.__gauss_commands:
             raise Exception("No stable cavity given nor manual beam parameter set, unable "
@@ -1819,8 +1823,6 @@ class Model(object):
                 )
 
         for cav in self.__cavities.keys(): # compute eigenmodes first
-            cav.update()
-
             # stability checks
             if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False

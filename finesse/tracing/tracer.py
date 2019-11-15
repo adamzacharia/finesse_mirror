@@ -458,8 +458,8 @@ class Tracer(object):
             # get the refractive indices of the spaces attached
             # to the current and next node
             if isinstance(to_comp, Space):
-                curr_node_nr = to_comp.nr.value
-                next_node_nr = to_comp.nr.value
+                curr_node_nr = to_comp.nr.eval()
+                next_node_nr = to_comp.nr.eval()
             else:
                 curr_node_nr, next_node_nr = refractive_indices(
                     curr_node, next_node, symbols=self.symbolic
