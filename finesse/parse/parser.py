@@ -408,7 +408,7 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("gauss", "maxtem", "modes", "startnode")
+    @_("gauss", "lambda", "maxtem", "modes", "startnode")
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t

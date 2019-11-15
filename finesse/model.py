@@ -270,8 +270,13 @@ class Model(object):
         """The default wavelength to use for the model.
 
         :getter: Returns wavelength in meters
+        :setter: Sets the wavelength in meters
         """
         return self.__lambda0
+
+    @lambda0.setter
+    def lambda0(self, value):
+        self.__lambda0 = value
 
     @property
     def f0(self):
