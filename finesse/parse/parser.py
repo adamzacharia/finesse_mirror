@@ -24,6 +24,12 @@ def maxtem(model, value):
     model.maxtem = value
 
 
+def lambda0(model, value):
+    """Set the default model wavelength and epsilon"""
+    model.lambda0 = value
+    model.epsilon = value / (2 * np.pi)
+
+
 def gauss(model, node, **kwargs):
     """
     Set the q value at a node, either directly or by specifiying waist
@@ -137,6 +143,7 @@ class KatParser:
     # function (and hence don't have a mandatory name parameter)
     commands = {
         "gauss": gauss,
+        "lambda": lambda0,
         "maxtem": maxtem,
         "modes": modes,
         "startnode": startnode,
@@ -358,6 +365,9 @@ class KatParser:
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve(imports)
+
+        for cav in model.cavities:
+            cav.update()
 
         return Kat(model, analyses)
 
