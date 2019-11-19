@@ -105,6 +105,24 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
 
         #return TraceSolution(numeric, False, self._model)
 
+    @abc.abstractmethod
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
+        raise NotImplementedError
+
+
+class SimulationTraceSolution(BaseTraceSolution):
+    """Trace solution for a simulation."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self._symbolic:
+            self.__informative = OrderedDict()
+            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
+            for node, (qx, qy, _) in self._data.items():
+                if self.__astigmatism:
+                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+                else:
+                    self.__informative[node] = (qx, qx.w, qx.gouy())
+
     @property
     def data_qx(self):
         """A copy of the underlying `data` dictionary but with only
@@ -130,24 +148,6 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         for node, (_, qy, _) in self._data.items():
             qys[node] = qy
         return qys
-
-    @abc.abstractmethod
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        raise NotImplementedError
-
-
-class SimulationTraceSolution(BaseTraceSolution):
-    """Trace solution for a simulation."""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not self._symbolic:
-            self.__informative = OrderedDict()
-            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
-            for node, (qx, qy, _) in self._data.items():
-                if self.__astigmatism:
-                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
-                else:
-                    self.__informative[node] = (qx, qx.w, qx.gouy())
 
     def __ordered_informative(self):
         lsr_nodes = [n for n in self.__informative.keys()
@@ -220,6 +220,8 @@ class UtilityTraceSolution(BaseTraceSolution):
     def __str__(self):
         from tabulate import tabulate
 
+        from finesse.components import Space
+
         table = []
         headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
                    "RoC [m]", "Acc. Gouy [deg]", "q"]
@@ -243,7 +245,7 @@ class UtilityTraceSolution(BaseTraceSolution):
         table.insert(
             0,
             [
-                first_node,
+                first_node.full_name,
                 0,
                 self._data[first_node]['q'].w0/1e-3,
                 self._data[first_node]['q'].w/1e-3,
@@ -253,17 +255,18 @@ class UtilityTraceSolution(BaseTraceSolution):
             ]
         )
 
-        last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
+        if isinstance(comps[-1], Space):
+            last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
 
-        table.append([
-            last_space_node.full_name,
-            self._data[last_space_node]['z'],
-            self._data[last_space_node]['q'].w0/1e-3,
-            self._data[last_space_node]['q'].w/1e-3,
-            self._data[last_space_node]['q'].Rc,
-            self._data[last_space_node]['gouy'],
-            self._data[last_space_node]['q'],
-        ])
+            table.append([
+                last_space_node.full_name,
+                self._data[last_space_node]['z'],
+                self._data[last_space_node]['q'].w0/1e-3,
+                self._data[last_space_node]['q'].w/1e-3,
+                self._data[last_space_node]['q'].Rc,
+                self._data[last_space_node]['gouy'],
+                self._data[last_space_node]['q'],
+            ])
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
@@ -273,24 +276,23 @@ class UtilityTraceSolution(BaseTraceSolution):
         )
 
     @property
-    def data_qx(self):
-        """A copy of the underlying `data` dictionary but with only
-        the tangential plane beam parameters selected.
+    def beamsizes(self):
+        """The radii of the beam at each node in the path.
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 tangential plane beam parameters (read-only).
+        :getter: Returns a :class:`numpy.ndarray` of beam sizes at each node
+                 ordered by the path sequence (read-only).
         """
-        raise RuntimeError("data_qx can only be accessed for simulation type traces.")
+        data = [self._data[node] for node in self._data['nodes']]
+
+        ws = np.vectorize(lambda n: n['q'].w)
+        return ws(data)
 
     @property
-    def data_qy(self):
-        """A copy of the underlying `data` dictionary but with only
-        the sagittal plane beam parameters selected.
+    def distances(self):
+        data = [self._data[comp] for comp in self._data['components']]
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 sagittal plane beam parameters (read-only).
-        """
-        raise RuntimeError("data_qy can only be accessed for simulation type traces.")
+        zs = np.vectorize(lambda c: c['z'])
+        return zs(data)
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         """Plots the beam size and Gouy phase as a function of distance
