@@ -1,6 +1,7 @@
 """
 Laser-type optical components for producing beams.
 """
+import math
 
 import numpy as np
 
@@ -81,7 +82,7 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
         if n + m > self._model.maxtem:
             raise ValueError("n + m larger than maximum order for TEM.")
-        self.__power_coeffs[(n, m)] = zrotate(complex(np.sqrt(factor), 0), np.radians(phase))
+        self.__power_coeffs[(n, m)] = zrotate(complex(math.sqrt(factor), 0), math.radians(phase))
 
     def _update_tem_gouy_phases(self, sim, force=False):
         if not force and not self._model._trace_changed:
@@ -97,7 +98,7 @@ class Laser(Connector, FrequencyGenerator):
         # normalise input fields to overall power
         s = np.sqrt(
             np.sum(
-                np.array(list(self.__power_coeffs.values()))
+                np.abs(np.array(list(self.__power_coeffs.values())))**2
             )
         )
         for n, m in self.__power_coeffs:
