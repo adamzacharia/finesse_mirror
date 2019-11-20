@@ -127,21 +127,18 @@ class Tracer(object):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
 
         if trace_type == TraceType.SIMULATION:
-            if "current" not in kwargs:
-                raise KeyError("current node arg must be specified when performing "
-                               "a {} trace.".format(trace_type))
+            current = kwargs.get('current')
+            if current is None:
+                raise TypeError("Argument: 'current' node must be specified.")
 
-            if "trace_results" not in kwargs:
-                raise KeyError("trace_results arg must be specified when performing "
-                               "a {} trace.".format(trace_type))
-
-            current = kwargs["current"]
-            trace_results = kwargs["trace_results"]
+            trace_results = kwargs.get('trace_results')
+            if not isinstance(trace_results, dict):
+                raise TypeError("Argument: 'trace_results' dict must be specified.")
 
             traced = kwargs.get("traced", set())
             branched_beamsplitters = kwargs.get("branched_beamsplitters", set())
             from_user = kwargs.get("from_user", False)
-            from_cav = kwargs.get("from_cav", None)
+            from_cav = kwargs.get("from_cav")
             traced_cavs = kwargs.get("traced_cavs", set())
             set_symmetric = kwargs.get("set_symmetric", True)
 
@@ -156,30 +153,29 @@ class Tracer(object):
 
         if (trace_type == TraceType.UTILITY or
                 trace_type == TraceType.ABCD):
-            if "from_node" not in kwargs or "to_node" not in kwargs:
-                raise KeyError("from_node and to_node args must be specified when "
-                               "performing a {} trace.".format(trace_type))
-            from_node = kwargs["from_node"]
-            to_node = kwargs["to_node"]
-            try: via_node = kwargs["via_node"]
-            except KeyError: via_node = None
+            from_node = kwargs.get('from_node')
+            to_node = kwargs.get('to_node')
+            via_node = kwargs.get('via_node')
+            path = kwargs.get('path')
 
-            import networkx as nx
-            try: path = self.__model.path(from_node, to_node, via_node=via_node)
-            except (NodeException, nx.exception.NetworkXNoPath): raise
+            if path is not None:
+                if from_node is not None or to_node is not None or via_node is not None:
+                    raise ValueError("Cannot specify both path and any of "
+                                     "(from_node, to_node, via_node).")
+            else:
+                if from_node is None or to_node is None:
+                    raise ValueError("One of: path OR (from_node, to_node) must be specified.")
+
+                path = self.__model.path(from_node, to_node, via_node=via_node)
 
             if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
                 if isinstance(q_in, complex):
                     q_in = BeamParam(q=q_in, wavelength=self.__model.lambda0)
 
-                try: datax = kwargs["datax"]
-                except KeyError: datax = None
-                try: datay = kwargs["datay"]
-                except KeyError: datay = None
-                if datax is None and datay is None:
-                    raise ValueError("datax and datay args cannot both be None "
-                                     "when performing a TraceType.UTILITY trace")
+                datax = kwargs.get('datax')
+                datay = kwargs.get('datay')
+
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
             elif trace_type == TraceType.ABCD:
@@ -189,11 +185,13 @@ class Tracer(object):
         # than recomputing it for RT ABCD and cavity power tracing
         elif (trace_type == TraceType.RT_ABCD or
               trace_type == TraceType.CAVPOWER):
-            if "cavity_path" not in kwargs:
-                raise KeyError("cavity_path arg must be specified when "
-                               "performing a {} trace".format(trace_type))
-            path = kwargs["cavity_path"]
-            if isinstance(path, OpticalPath): path = path.data
+            path = kwargs.get("cavity_path")
+            if path is None:
+                raise ValueError("Argument: 'cavity_path' must be specified.")
+
+            if isinstance(path, OpticalPath):
+                path = path.data
+
             if trace_type == TraceType.RT_ABCD:
                 return self.__run_abcd(path, round_trip=True)
             if trace_type == TraceType.CAVPOWER:

@@ -240,34 +240,6 @@ class UtilityTraceSolution(BaseTraceSolution):
             ] for comp in comps if not self._data[comp]['is_space']
         ]
 
-        first_node = nodes[1] if nodes[0].is_input else nodes[0]
-
-        table.insert(
-            0,
-            [
-                first_node.full_name,
-                0,
-                self._data[first_node]['q'].w0/1e-3,
-                self._data[first_node]['q'].w/1e-3,
-                self._data[first_node]['q'].Rc,
-                0,
-                self._data[first_node]['q'],
-            ]
-        )
-
-        if isinstance(comps[-1], Space):
-            last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
-
-            table.append([
-                last_space_node.full_name,
-                self._data[last_space_node]['z'],
-                self._data[last_space_node]['q'].w0/1e-3,
-                self._data[last_space_node]['q'].w/1e-3,
-                self._data[last_space_node]['q'].Rc,
-                self._data[last_space_node]['gouy'],
-                self._data[last_space_node]['q'],
-            ])
-
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def _obj_copy(self):
@@ -386,4 +358,4 @@ class UtilityTraceSolution(BaseTraceSolution):
         if filename is not None: plt.savefig(filename)
         if show: plt.show()
 
-        return z + _z, w, _g
+        return fig, (ax1, ax2)

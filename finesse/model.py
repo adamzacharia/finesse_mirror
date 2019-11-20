@@ -1986,27 +1986,33 @@ class Model(object):
                                    "node q values have been set! The following "
                                   f"nodes have not been set: {names}")
 
-    def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
-        """Traces a beam of arbitrary geometry (specified with `q_in`) through
-        the path defined by `from_node, `to_node` and `via_node`.
+    def beam_trace_path(
+        self, q_in,
+        from_node=None, to_node=None, via_node=None, path=None,
+        direction=None
+    ):
+        """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
-        This method returns an object of type :class:`.BeamTrace` which
-        contains a dictionary (`data`) consisting of the beam parameter,
-        lengths and Gouy phases at each node and component along the path traced.
+        This method returns an object of type :class:`.UtilityTraceSolution` which
+        acts as a wrapper around a dictionary storing the results of the trace.
 
         Parameters
         ----------
         q_in : :class:`.BeamParam` or complex
             Input beam parameter at `from_node`.
 
-        from_node : :class:`.OpticalNode`
+        from_node : :class:`.OpticalNode`, optional
             Node to trace from.
 
-        to_node : :class:`.OpticalNode`
+        to_node : :class:`.OpticalNode`, optional
             Node to trace to.
 
-        via_node : :class:`.OpticalNode` (or sequence of)
-            Node(s) to traverse via in the path.
+        via_node : :class:`.OpticalNode` (or sequence of), optional
+            Node(s) to traverse via in the path. Defaults to `None` such that
+            there are no nodes that the path is forced to traverse via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
 
         direction : str, optional
             Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
@@ -2029,8 +2035,6 @@ class Model(object):
         e2 : :class:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
         """
-        if q_in is None:
-            raise ValueError("q_in arg must not be None.")
         if direction is None:
             datax = OrderedDict()
             datay = OrderedDict()
@@ -2040,10 +2044,12 @@ class Model(object):
         elif direction == 'y':
             datax = None
             datay = OrderedDict()
-        else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
+        else:
+            raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
         return self._tracer.run(
             TraceType.UTILITY,
-            from_node=from_node, to_node=to_node, via_node=via_node,
+            path=path, from_node=from_node, to_node=to_node, via_node=via_node,
             q_in=q_in,
-            datax=datax, datay=datay)
+            datax=datax, datay=datay
+        )
