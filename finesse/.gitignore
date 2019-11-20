@@ -4,3 +4,5 @@ SuiteSparse/lib
 *.c
 
 *.html
+
+*.ini

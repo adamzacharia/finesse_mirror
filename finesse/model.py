@@ -12,6 +12,8 @@ import numpy as np
 import networkx as nx
 import logging
 
+from finesse import _CONFIG
+
 from finesse import constants
 
 from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
@@ -152,8 +154,8 @@ class Model(object):
         self.yaxis  = None
 
         # constants
-        # TODO (sjr) determine where to store and set these properly
-        self.__lambda0 = 1064e-9
+        config_consts = _CONFIG['constants']
+        self.__lambda0 = config_consts.getfloat('lambda0')
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
         self.__epsilon = self.__lambda0 / (2 * np.pi)

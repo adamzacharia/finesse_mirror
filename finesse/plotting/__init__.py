@@ -6,6 +6,8 @@ and/or probe outputs.
 
 import logging
 
+from finesse import _CONFIG
+
 from finesse.plotting.style import list_styles, use, context
 
 LOGGER = logging.getLogger(__name__)
@@ -59,6 +61,8 @@ def init(mode="display", dpi=None, fmts=['svg']):
                 set_matplotlib_formats(*fmts)
         except NameError:
             pass
+
+    # TODO (sjr) handle plotting options in _CONFIG
 
     if mode == "display":
         use(["default"])
