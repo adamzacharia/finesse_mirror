@@ -171,7 +171,7 @@ class Tracer(object):
             if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
                 if isinstance(q_in, complex):
-                    q_in = BeamParam(q_in)
+                    q_in = BeamParam(q=q_in, wavelength=self.__model.lambda0)
 
                 try: datax = kwargs["datax"]
                 except KeyError: datax = None
@@ -469,10 +469,12 @@ class Tracer(object):
                 raise NotImplementedError()
             else:
                 qx = BeamParam(
-                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr),
+                    wavelength=self.__model.lambda0
                 )
                 qy = BeamParam(
-                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr),
+                    wavelength=self.__model.lambda0
                 )
 
                 if self.__model.beam_trace_logging.ABCDs:
@@ -548,8 +550,14 @@ class Tracer(object):
             else:
                 curr_node_nr, next_node_nr = refractive_indices(curr_node, next_node)
 
-            qx_new = BeamParam(q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr))
-            qy_new = BeamParam(q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr))
+            qx_new = BeamParam(
+                q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr),
+                wavelength=self.__model.lambda0
+            )
+            qy_new = BeamParam(
+                q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr),
+                wavelength=self.__model.lambda0
+            )
 
             if not Mabcd_x[1, 0]:
                 gouy_x = _gouys_x[-1]

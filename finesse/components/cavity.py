@@ -9,6 +9,8 @@ import math
 
 import numpy as np
 
+from finesse import _CONFIG
+
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
@@ -306,7 +308,14 @@ class Cavity(ModelElement):
         if self._model._tracer.symbolic:
             return self.__eigenmode_x
 
-        return None if self.__eigenmode_x is None else BeamParam(q=self.__eigenmode_x)
+        if self.has_model:
+            lambda0 = self._model.lambda0
+        else:
+            lambda0 = _CONFIG['constants'].getfloat('lambda0')
+
+        if self.__eigenmode_x is None: return None
+
+        return BeamParam(q=self.__eigenmode_x, wavelength=lambda0)
 
     @property
     def eigenmode_y(self):
@@ -322,7 +331,14 @@ class Cavity(ModelElement):
         if self._model._tracer.symbolic:
             return self.__eigenmode_y
 
-        return None if self.__eigenmode_y is None else BeamParam(q=self.__eigenmode_y)
+        if self.has_model:
+            lambda0 = self._model.lambda0
+        else:
+            lambda0 = _CONFIG['constants'].getfloat('lambda0')
+
+        if self.__eigenmode_y is None: return None
+
+        return BeamParam(q=self.__eigenmode_y, wavelength=lambda0)
 
     @property
     def resolution(self):
