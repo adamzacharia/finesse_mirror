@@ -40,31 +40,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
             raise NotImplementedError()
         self._data = trace_results
         self._symbolic = symbolic
-        self.__model = model
-
-    def __ordered_informative(self):
-        lsr_nodes = [n for n in self.__informative.keys()
-                     if isinstance(n.component, Laser)]
-        if not lsr_nodes:
-            return None
-
-        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
-        # traverse the network from the laser output
-        ordered = list(nx.dfs_preorder_nodes(
-            self.__model.optical_network, source=lsr_out_node.full_name
-        ))
-
-        d = OrderedDict()
-        for node_name in ordered:
-            node = self.__model.network.nodes[node_name]["weakref"]()
-            d[node] = self.__informative[node]
-
-        # tack on nodes which weren't directly reachable from the laser source traversal
-        unreachable = set(self.__informative.keys()).difference(d.keys())
-        for node in unreachable:
-            d[node] = self.__informative[node]
-
-        return d
+        self._model = model
 
     @abc.abstractmethod
     def __str__(self):
@@ -97,11 +73,11 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #as_symbols = params is None
         #if params is None:
         #    params = {}
-        #    for comp in self.__model.components:
+        #    for comp in self._model.components:
         #        for p in comp._params:
         #            if p.symbol is not None:
         #                params[p.symbol] = p.value
-        #    for space in self.__model.spaces:
+        #    for space in self._model.spaces:
         #        for p in space._params:
         #            if p.symbol is not None:
         #                params[p.symbol] = p.value
@@ -127,7 +103,25 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #        q_set_mode
         #    )
 
-        #return TraceSolution(numeric, False, self.__model)
+        #return TraceSolution(numeric, False, self._model)
+
+    @abc.abstractmethod
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
+        raise NotImplementedError
+
+
+class SimulationTraceSolution(BaseTraceSolution):
+    """Trace solution for a simulation."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self._symbolic:
+            self.__informative = OrderedDict()
+            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
+            for node, (qx, qy, _) in self._data.items():
+                if self.__astigmatism:
+                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+                else:
+                    self.__informative[node] = (qx, qx.w, qx.gouy())
 
     @property
     def data_qx(self):
@@ -164,20 +158,29 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
     @abc.abstractmethod
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         raise NotImplementedError
+    def __ordered_informative(self):
+        lsr_nodes = [n for n in self.__informative.keys()
+                     if isinstance(n.component, Laser)]
+        if not lsr_nodes:
+            return None
 
+        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
+        # traverse the network from the laser output
+        ordered = list(nx.dfs_preorder_nodes(
+            self._model.optical_network, source=lsr_out_node.full_name
+        ))
 
-class SimulationTraceSolution(BaseTraceSolution):
-    """Trace solution for a simulation."""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not self._symbolic:
-            self.__informative = OrderedDict()
-            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
-            for node, (qx, qy, _) in self._data.items():
-                if self.__astigmatism:
-                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
-                else:
-                    self.__informative[node] = (qx, qx.w, qx.gouy())
+        d = OrderedDict()
+        for node_name in ordered:
+            node = self._model.network.nodes[node_name]["weakref"]()
+            d[node] = self.__informative[node]
+
+        # tack on nodes which weren't directly reachable from the laser source traversal
+        unreachable = set(self.__informative.keys()).difference(d.keys())
+        for node in unreachable:
+            d[node] = self.__informative[node]
+
+        return d
 
     def __str__(self):
         from tabulate import tabulate
@@ -209,7 +212,7 @@ class SimulationTraceSolution(BaseTraceSolution):
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data), self._symbolic, self.__model
+            deepcopy(self._data), self._symbolic, self._model
         )
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
@@ -225,6 +228,8 @@ class UtilityTraceSolution(BaseTraceSolution):
 
     def __str__(self):
         from tabulate import tabulate
+
+        from finesse.components import Space
 
         table = []
         headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
@@ -244,59 +249,31 @@ class UtilityTraceSolution(BaseTraceSolution):
             ] for comp in comps if not self._data[comp]['is_space']
         ]
 
-        first_node = nodes[1] if nodes[0].is_input else nodes[0]
-
-        table.insert(
-            0,
-            [
-                first_node,
-                0,
-                self._data[first_node]['q'].w0/1e-3,
-                self._data[first_node]['q'].w/1e-3,
-                self._data[first_node]['q'].Rc,
-                0,
-                self._data[first_node]['q'],
-            ]
-        )
-
-        last_space_node = nodes[-2] if nodes[-1].is_input else nodes[-1]
-
-        table.append([
-            last_space_node.full_name,
-            self._data[last_space_node]['z'],
-            self._data[last_space_node]['q'].w0/1e-3,
-            self._data[last_space_node]['q'].w/1e-3,
-            self._data[last_space_node]['q'].Rc,
-            self._data[last_space_node]['gouy'],
-            self._data[last_space_node]['q'],
-        ])
-
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data), self._symbolic, self.__model, q_in=self.q_in, q_out=self.q_out
+            deepcopy(self._data), self._symbolic, self._model, q_in=self.q_in, q_out=self.q_out
         )
 
     @property
-    def data_qx(self):
-        """A copy of the underlying `data` dictionary but with only
-        the tangential plane beam parameters selected.
+    def beamsizes(self):
+        """The radii of the beam at each node in the path.
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 tangential plane beam parameters (read-only).
+        :getter: Returns a :class:`numpy.ndarray` of beam sizes at each node
+                 ordered by the path sequence (read-only).
         """
-        raise RuntimeError("data_qx can only be accessed for simulation type traces.")
+        data = [self._data[node] for node in self._data['nodes']]
+
+        ws = np.vectorize(lambda n: n['q'].w)
+        return ws(data)
 
     @property
-    def data_qy(self):
-        """A copy of the underlying `data` dictionary but with only
-        the sagittal plane beam parameters selected.
+    def distances(self):
+        data = [self._data[comp] for comp in self._data['components']]
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 sagittal plane beam parameters (read-only).
-        """
-        raise RuntimeError("data_qy can only be accessed for simulation type traces.")
+        zs = np.vectorize(lambda c: c['z'])
+        return zs(data)
 
     def beam_path_size(self, lstart=0, lstop=None, npoints=1000):
         """Computes the beam size and gouy phase as a function of distance along the optical axis.

@@ -24,6 +24,12 @@ def maxtem(model, value):
     model.maxtem = value
 
 
+def lambda0(model, value):
+    """Set the default model wavelength and epsilon"""
+    model.lambda0 = value
+    model.epsilon = value / (2 * np.pi)
+
+
 def gauss(model, node, **kwargs):
     """
     Set the q value at a node, either directly or by specifiying waist
@@ -137,6 +143,7 @@ class KatParser:
     # function (and hence don't have a mandatory name parameter)
     commands = {
         "gauss": gauss,
+        "lambda": lambda0,
         "maxtem": maxtem,
         "modes": modes,
         "startnode": startnode,
@@ -238,8 +245,10 @@ class KatParser:
                 if isinstance(v, str) and "." in v:
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
-                    if v in imports:
-                        v = imports[v]
+                    for i_k, i_v in imports.items():
+                        if v.startswith(i_k):
+                            v = i_v + v[len(i_k):]
+                            break
                     port = model.elements[v.split(".")[0]]
                     for attr in v.split(".")[1:]:
                         port = getattr(port, attr)
@@ -248,8 +257,10 @@ class KatParser:
                 if isinstance(v, str) and "." in v:
                     if self.prefix is not None:
                         v = self.prefix + "_" + v
-                    if v in imports:
-                        v = imports[v]
+                    for i_k, i_v in imports.items():
+                        if v.startswith(i_k):
+                            v = i_v + v[:len(i_k)]
+                            break
                     port = model.elements[v.split(".")[0]]
                     for attr in v.split(".")[1:]:
                         port = getattr(port, attr)
@@ -287,18 +298,14 @@ class KatParser:
 
         model = model or Model()
         imports = {}
-        if self.prefix is not None:
-            prefix = self.prefix + "_"
-        else:
-            prefix = ""
 
-        for name, file in self.parser.kittens.items():
+        for name, kitten in self.parser.kittens.items():
             if self.prefix is not None:
                 prefix = self.prefix + "_" + name
             else:
                 prefix = name
             k = KatParser(prefix)
-            k.parse(path=file)
+            k.parse(**kitten)
             k.build(model=model)
             imports.update(k.parser.exports)
 
@@ -359,17 +366,19 @@ class KatParser:
             for param in comp._params:
                 param.resolve(imports)
 
+        for cav in model.cavities:
+            cav.update()
+
         return Kat(model, analyses)
 
 
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXTERN", "NAME"}
+    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXTERN", "OBJECT"}
 
     # Ignored patterns.
     ignore = " \t"
-    ignore_ftblock = "%%%"
     ignore_comment = "#.*"
 
     def __init__(self):
@@ -383,12 +392,23 @@ class _KatLEX(Lexer):
     def ignore_newline(self, t):
         self.lineno += t.value.count('\n')
 
+    @_(r"[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*\(?")
+    def OBJECT(self, t):
+        if "(" in t.value:
+            self.push_state(_KatModuleLEX)
+        else:
+            self.push_state(_KatComponentLEX)
+        self.index -= len(t.value)
+        t.value = t.value.split("=")[0].strip()
+        self.index += len(t.value)
+        return t
+
     @_("xaxis")
     def ANALYSIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("gauss", "maxtem", "modes", "startnode")
+    @_("gauss", "lambda", "maxtem", "modes", "startnode")
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -410,15 +430,40 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
-    def NAME(self, t):
-        self.push_state(_KatComponentLEX)
-        return t
-
     def error(self, t):
         command = t.value.split("\n")[0].split(" ")[0]
         self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
         self.index += len(command)
+        return t
+
+
+class _KatModuleLEX(Lexer):
+    tokens = {"TEXT", "END"}
+    literals = {'='}
+
+    ignore = " \t"
+
+    @_(r"\(")
+    def TEXT(self, t):
+        nesting_level = 1
+        t.value = ""
+        while nesting_level > 0:
+            c = self.text[self.index]
+            if c == "(":
+                nesting_level += 1
+            elif c == ")":
+                nesting_level -= 1
+            elif c == r"\n":
+                self.lineno += 1
+            t.value += c
+            self.index += 1
+        t.value = t.value[:-1]
+        return t
+
+    @_("\n")
+    def END(self, t):
+        self.lineno += t.value.count('\n')
+        self.pop_state()
         return t
 
 
@@ -437,7 +482,6 @@ class _KatComponentLEX(Lexer):
 
     # Ignored patterns.
     ignore = " \t"
-    ignore_ftblock = "%%%"
     ignore_comment = "#.*"
 
     def reset(self):
@@ -515,7 +559,8 @@ class _KatYACC(Parser):
     log.setLevel(logging.ERROR)
     #debugfile = "parser.out"
 
-    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens)
+    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens,
+            _KatModuleLEX.tokens)
 
     precedence = (
        ('left', "RPAREN"),
@@ -699,9 +744,13 @@ class _KatYACC(Parser):
         param = self.prefix + "_" + p.PARAMETER.lstrip("&")
         self.exports[name] = param
 
-    @_("NAME '=' STRING")
+    @_("OBJECT '=' STRING")
     def instruction(self, p):
-        self.kittens[p.NAME] = p.STRING
+        self.kittens[p.OBJECT] = {"path": p.STRING, "text": None}
+
+    @_("OBJECT '=' TEXT")
+    def instruction(self, p):
+        self.kittens[p.OBJECT] = {"path": None, "text": p.TEXT}
 
     def error(self, p):
         if p is None:

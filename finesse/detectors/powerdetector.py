@@ -5,6 +5,7 @@ Computes the laser power in an interferometer output or the power from an electr
 import numpy as np
 import logging
 
+from finesse.detectors.compute import dc_pd_output
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -89,41 +90,25 @@ class PowerDetector(Detector):
 
     def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
-        power = 0
-        values, is_changing = self._eval_parameters()
-        freqs = []
-        phases = []
-        for k, v in values.items():
-            if v is None:
-                continue
-            if k.startswith("f"):
-                freqs.append(v)
-            elif k.startswith("phase"):
-                phases.append(v)
-
-        freqs = np.array(freqs)
-        phases = np.array(phases)
 
         if self.__mode == "dc":
-            for hom, hom_idx in DC.model.mode_index_map.items():
-                mode_power = 0
-                for f1 in DC.frequencies:
-                    for f2 in DC.frequencies:
-                        if f1.f != f2.f:
-                            continue
-
-                        #outer = DC.out[DC.field(self._node, f1.index, hom_idx)]
-                        #inner = DC.out[DC.field(self._node, f2.index, hom_idx)]
-                        outer = DC.get_DC_out(self._node, f1.index, hom_idx)
-                        inner = DC.get_DC_out(self._node, f2.index, hom_idx)
-                        mode_power += outer * np.conj(inner)
-
-                if hom in self.__power_coeffs:
-                    power += mode_power * self.__power_coeffs[hom]
-                else:
-                    power += mode_power
-            power = power.real * self._model._EPSILON0_C / 2    # Watts
+            node_id = DC.node_id(self._node)
+            power = dc_pd_output(DC, node_id, DC.homs, self.__power_coeffs)
         else:
+            values, is_changing = self._eval_parameters()
+
+            freqs = []
+            phases = []
+            for k, v in values.items():
+                if v is None:
+                    continue
+                if k.startswith("f"):
+                    freqs.append(v)
+                elif k.startswith("phase"):
+                    phases.append(v)
+            freqs = np.array(freqs)
+            phases = np.array(phases)
+
             num_demod = len(freqs)
             num_mixes, fmix = self._create_mix_table(num_demod)
             z = np.zeros(num_mixes, dtype=np.complex128)

@@ -9,7 +9,7 @@ import networkx as nx
 import gc
 
 from finesse.cmatrix import KLUMatrix
-from .base import BaseMatrixSimulation
+from .basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ class KLUSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill()
+        self._initial_fill()
         #self.print_matrix()
         self._M.factor()
 

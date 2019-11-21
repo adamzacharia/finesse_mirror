@@ -1,5 +1,7 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+from cython.parallel import prange
+
 from finesse.cmath.cmath cimport conj
 from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t
@@ -7,18 +9,20 @@ from finesse.cmath cimport Math
 from finesse.cmath cimport ComplexMath
 from finesse.cmath cimport Gaussian
 
-cdef extern from "../constants.h":
+from finesse.simulations.base cimport BaseSimulation
+
+cdef extern from "../../constants.h":
     double complex COMPLEX_0
 
 cdef complex_t monochromatic_beam_pixel(
-    object DC, object node,
+    BaseSimulation DC, Py_ssize_t node_id,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
     double f,
     double nr, double lambda0,
     bint zero_tem00_gouy
-):
+) nogil:
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx
@@ -46,7 +50,7 @@ cdef complex_t monochromatic_beam_pixel(
                 at += (
                     ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
                     * ComplexMath.rotate(
-                        DC.get_DC_out(node, freq_idx, field_idx), -phase
+                        DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
                     )
                     * inv_root2
                 )
@@ -56,13 +60,13 @@ cdef complex_t monochromatic_beam_pixel(
     return z_ij
 
 cdef complex_t spectral_beam_pixel(
-    object DC, object node,
+    BaseSimulation DC, Py_ssize_t node_id,
     double [::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy
-):
+) nogil:
     cdef:
         int n, m
         Py_ssize_t freq_idx, field_idx
@@ -86,7 +90,7 @@ cdef complex_t spectral_beam_pixel(
             at += (
                 ComplexMath.u_nm(n, m, qx, qy, x, y, nr, lambda0)
                 * ComplexMath.rotate(
-                    DC.get_DC_out(node, freq_idx, field_idx), -phase
+                    DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
                 )
                 * inv_root2
             )
@@ -96,7 +100,7 @@ cdef complex_t spectral_beam_pixel(
     return z_ij
 
 cpdef complex_t pixel_output(
-    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy, f=None
@@ -106,19 +110,19 @@ cpdef complex_t pixel_output(
     if f is not None:
         given_freq = <double>f
         return monochromatic_beam_pixel(
-            DC, node, freqs, homs, qx, qy, x, y, given_freq,
+            DC, node_id, freqs, homs, qx, qy, x, y, given_freq,
             nr, lambda0, zero_tem00_gouy
         )
 
     else:
         return spectral_beam_pixel(
-            DC, node, freqs, homs, qx, qy, x, y,
+            DC, node_id, freqs, homs, qx, qy, x, y,
             nr, lambda0, zero_tem00_gouy
         )
 
 
 def ccd_output(
-    DC, node, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
     double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
     f=None
 ):
@@ -136,22 +140,22 @@ def ccd_output(
 
     if f is not None:
         given_freq = <double>f
-        for i in range(Npts):
+        for i in prange(Npts, nogil=True):
             xval = x[i]
             for j in range(Npts):
                 yval = y[j]
 
                 out[j][i] = monochromatic_beam_pixel(
-                    DC, node, freqs, homs, qx, qy, xval, yval, given_freq,
+                    DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
                     nr, lambda0, zero_tem00_gouy
                 )
     else:
-        for i in range(Npts):
+        for i in prange(Npts, nogil=True):
             xval = x[i]
             for j in range(Npts):
                 yval = y[j]
 
                 out[j][i] = spectral_beam_pixel(
-                    DC, node, freqs, homs, qx, qy, xval, yval,
+                    DC, node_id, freqs, homs, qx, qy, xval, yval,
                     nr, lambda0, zero_tem00_gouy
                 )

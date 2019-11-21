@@ -8,7 +8,7 @@ import weakref
 import numpy as np
 
 from finesse.densematrix import DenseMatrix
-from finesse.simulations.base import BaseMatrixSimulation
+from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class DenseSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
-        self._fill()
+        self._initial_fill()
         global M
         M = self._M.M
         return self

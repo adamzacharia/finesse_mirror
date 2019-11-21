@@ -1,6 +1,7 @@
 """
 Laser-type optical components for producing beams.
 """
+import math
 
 import numpy as np
 
@@ -8,6 +9,7 @@ from finesse.utilities.maths import zrotate
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
+from finesse.components.matrixfill import laser_fill_rhs
 from finesse.components.node import NodeType, NodeDirection
 
 
@@ -80,7 +82,7 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
         if n + m > self._model.maxtem:
             raise ValueError("n + m larger than maximum order for TEM.")
-        self.__power_coeffs[(n, m)] = zrotate(complex(np.sqrt(factor), 0), np.radians(phase))
+        self.__power_coeffs[(n, m)] = zrotate(complex(math.sqrt(factor), 0), math.radians(phase))
 
     def _update_tem_gouy_phases(self, sim, force=False):
         if not force and not self._model._trace_changed:
@@ -93,14 +95,19 @@ class Laser(Connector, FrequencyGenerator):
         else:
             phase00 = 0.0
 
+        # normalise input fields to overall power
+        s = np.sqrt(
+            np.sum(
+                np.abs(np.array(list(self.__power_coeffs.values())))**2
+            )
+        )
+        for n, m in self.__power_coeffs:
+            self.__power_coeffs[(n, m)] /= s
+
+        # set correct Gouy phase
         for (n, m), pc in self.__power_coeffs.items():
             phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
-            pc = zrotate(pc, phase - phase00)
-
-        # normalise input fields to overall power
-        s = np.sqrt(np.sum(np.array(list(self.__power_coeffs.values()))))
-        for pc in self.__power_coeffs.values():
-            pc /= s
+            self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
     def _on_unbuild(self, sim):
         if sim in self.__workspace:
@@ -186,21 +193,10 @@ class Laser(Connector, FrequencyGenerator):
         if sim.is_audio:
             return  # no RHS signal injections heres
 
+        values, is_changing = self._eval_parameters()
+
         fsrc = self.__workspace[sim]['fsrc']
-
-        # Carrier laser injection
-        Ein = (np.sqrt(2*self.P/self._model._EPSILON0_C)
-               * np.exp(1j*np.deg2rad(self.phase.value)))
-
-        for i, (n, m) in enumerate(sim.homs):
-            # TODO: (sjr) I think this is adding power beyond Laser.P value,
-            #       need to fix this with normalisations
-            pc = self.__power_coeffs.get((n, m), 0 + 0j)
-            #sim.M().set_rhs(sim.field(self.p1.o, fsrc.index, i), Ein*pc)
-            sim.set_source(
-                field_idx = (self.p1.o, fsrc.index, i),
-                vector = Ein*pc,
-            )
+        laser_fill_rhs(self, sim, values, fsrc.index, sim.homs)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:

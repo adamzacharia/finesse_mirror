@@ -11,7 +11,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.exceptions import TotalReflectionError
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import run_bayer_helms, zero_tem00_phase, rev_all_gouy, flip_odd_horizontal, knm_loss
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
@@ -70,8 +70,6 @@ class BeamsplitterKnmMatrices:
     K31_map: np.ndarray
     K24_map: np.ndarray
     K42_map: np.ndarray
-
-
 
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
@@ -133,6 +131,11 @@ class Beamsplitter(Surface):
 
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.BEAMSPLITTER)
         self.alpha = alpha
+        # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
+        #            a Beamsplitter with non-zero alpha
+        #            -> need to fix this in general for all model parameters by only calling
+        #               the validator when performing an analysis / scan
+        self._angle_changed = False
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node('i', NodeDirection.INPUT)
@@ -404,8 +407,11 @@ class Beamsplitter(Surface):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
+        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        beamsplitter_fill(self, sim, values, sim.model.lambda0)
+        if (not sim.initial_filled[self] or self._model._trace_changed or self._angle_changed
+            or freqs_changing or any_changing(is_changing, params=['R', 'T', 'phi', 'alpha'])):
+            beamsplitter_fill(self, sim, values, sim.model.lambda0)
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
@@ -584,7 +590,7 @@ class Beamsplitter(Surface):
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
-            if not sim.is_modal or (not self._model._trace_changed and not self._angle_changed):
+            if not self._model._trace_changed and not self._angle_changed:
                 LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
                             f"of knm matrices for: {self.name}")
                 return
@@ -661,7 +667,7 @@ class Beamsplitter(Surface):
         qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
-        co2 = np.cos(np.arcsin(np.sin(np.radians(self.alpha.value) * (nr1 / nr2))))
+        co2 = math.cos(math.asin(math.sin(math.radians(self.alpha.value)) * (nr1 / nr2)))
 
         # K12 calculations
         self._apply_knm_sequence(

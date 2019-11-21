@@ -1,28 +1,35 @@
-"""
-Sub-module consisting of the :class:`.Simulation` for
-performing specific executions of a :class:`.Model`.
-"""
-
-import logging
-import weakref
-import numpy as np
-import re
-import networkx as nx
 import contextlib
+import logging
 
-from collections import OrderedDict, namedtuple
-from finesse.components import FrequencyGenerator, Space
-from finesse.components.node import NodeType
-from finesse.freeze import canFreeze
-from finesse.frequency import Frequency, generate_frequency_list
-from finesse.enums import SpatialType
-from finesse.element import Symbol
+cimport cython
+
+cimport numpy as np
+import numpy as np
+
+import networkx as nx
+
+from finesse.cmath cimport complex_t
+
+cdef extern from "stdlib.h":
+    void  free(void* ptr)
+    void* malloc(size_t size)
+
+cdef extern from "../constants.h":
+    double complex COMPLEX_0
+
 
 LOGGER = logging.getLogger(__name__)
 
 
-@canFreeze
-class BaseSimulation(object):
+cdef struct NodeInfoEntry:
+    Py_ssize_t index
+    Py_ssize_t rhs_index
+    Py_ssize_t freq_index
+    Py_ssize_t nfreqs
+    Py_ssize_t nhoms
+
+
+cdef class BaseSimulation:
     """
     Base Simulation class for executing a model.
 
@@ -38,16 +45,121 @@ class BaseSimulation(object):
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-    def __init__(self, model, name, frequencies=None, is_audio=False):
+
+    cdef:
+        unicode _name
+        object _model
+
+        list _to_update
+        bint _audio_freq
+
+        np.ndarray _input_frequencies
+        list _frequencies
+        dict _frequency_map
+        int _Nf
+
+        int[:, ::1] _HOMs
+        int _Nhom
+
+        tuple _components
+        tuple _detectors
+        dict _initial_filled
+
+        public dict _submatrices
+
+        dict _nodes
+        public dict _node_info
+        NodeInfoEntry* _c_node_info
+
+        public np.ndarray out
+        complex_t[::1] out_view
+
+        public list _edge_owners
+        list _fill_rhs
+        list _compute_knm_matrices
+        list _set_gouy_phases
+
+    def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
         self._model       = model
-        self._name        = name
+        self._name = name
         self._to_update   = []
-        self._audio_freq  = bool(is_audio)
+        self._audio_freq  = is_audio
         self._input_frequencies = frequencies
         self._frequency_map = None
+        self._Nhom = 1
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
+
+    def __dealloc__(self):
+        if self._c_node_info: free(self._c_node_info)
+
+    cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
+        """
+        Returns simulation unique index for a given frequency at this node.
+        Used to refer to submatrices of HOMs in the interferometer matrix.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            Node object to get the index of.
+        freq : int
+            Frequency index.
+
+        Returns
+        -------
+        index : int
+            Index of the `node` for a given frequency.
+        """
+        return self.findex_fast(self.node_id(node), freq)
+
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil:
+        cdef:
+            NodeInfoEntry ni = self._c_node_info[node_id]
+            Py_ssize_t freq_idx = ni.freq_index
+
+        return freq_idx + freq
+
+    cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        """
+        Returns simulation unique index of a field at a particular frequency
+        index at this node.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            Node object to get the index of.
+        freq : int
+            Frequency index.
+        hom : int, optional
+            Higher Order Mode index, defaults to zero.
+        """
+        return self.field_fast(self.node_id(node), freq, hom)
+
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef:
+            NodeInfoEntry ni = self._c_node_info[node_id]
+            Py_ssize_t Nh = ni.nhoms
+            Py_ssize_t rhs_idx = ni.rhs_index
+
+        return rhs_idx + freq * Nh + hom
+
+    cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        return self.get_DC_out_fast(self.node_id(node), freq, hom)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
+
+        if self.out_view is None:
+            return COMPLEX_0
+
+        return self.out_view[field_idx]
+
+    cpdef Py_ssize_t node_id(self, object node):
+        return tuple(self._nodes).index(node.full_name)
 
     @property
     def is_audio(self):
@@ -55,7 +167,14 @@ class BaseSimulation(object):
 
     @property
     def is_modal(self):
-        return self.model.spatial_type == SpatialType.MODAL
+        return self.model.is_modal
+
+    @property
+    def initial_filled(self):
+        """A dictionary of `comp : flag` mappings where `flag` is true
+        if an initial matrix fill has been performed on `comp`.
+        """
+        return self._initial_filled
 
     @property
     def frequency_map(self):
@@ -118,49 +237,6 @@ class BaseSimulation(object):
         """
         return len(self.model.network.nodes) * len(self._frequencies) * self._HOMs.shape[0]
 
-    def findex(self, node, freq):
-        """
-        Returns simulation unique index for a given frequency at this node.
-        Used to refer to submatrices of HOMs in the interferometer matrix.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-            Node object to get the index of.
-        freq : int
-            Frequency index.
-
-        Returns
-        -------
-        index : int
-            Index of the `node` for a given frequency.
-        """
-        assert(freq < self._node_info[node].nfreqs)  # Requested frequency not available for this node
-        return self._node_info[node].freq_index + freq
-
-    def field(self, node, freq=0, hom=0):
-        """
-        Returns simulation unique index of a field at a particular frequency
-        index at this node.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-            Node object to get the index of.
-        freq : int
-            Frequency index.
-        hom : int, optional
-            Higher Order Mode index, defaults to zero.
-        """
-        Nf = self._node_info[node].nfreqs
-        Nh = self._node_info[node].nhoms
-        assert(freq < Nf)  # Requested frequency not available for this node
-        assert(hom < Nh)   # Requested hom not available for this node
-        return self._node_info[node].rhs_index + freq * Nh + hom
-
-    def get_DC_out(self, node, freq=0, hom=0):
-        return self.out[self.field(node, freq, hom)]
-
     #def __getitem__(self, key):
     #    return self._submatrices[key]
 
@@ -203,7 +279,7 @@ class BaseSimulation(object):
             mat[:].imag *= -1
         return
 
-    def component_edge_get(self, comp, edgestr, f1, f2):
+    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2):
         """
         Returns a matrix for the submatrix an element has requested
         for different connections it needs. The key is:
@@ -230,11 +306,14 @@ class BaseSimulation(object):
         key = (comp, edgestr, f1, f2)
         return self._submatrices[key]
 
-    def compute_knm(self, force=False):
+    cpdef compute_knm(self, bint force=False):
         for fn in self._compute_knm_matrices:
             fn(self, force)
 
     def iter_edges(self):
+        from finesse.components.node import NodeType
+        from finesse.frequency import FrequencyGenerator
+
         _done = {}
         for owner in self._edge_owners:
             if owner in _done:
@@ -298,11 +377,11 @@ class BaseSimulation(object):
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    def set_lasertem_spaces_gouy_phase(self, force=False):
+    cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
         for fn in self._set_gouy_phases:
             fn(self, force)
 
-    def fill(self, fill_all=True):
+    cpdef fill(self, bint fill_all=True):
         if fill_all:
             todo = self._edge_owners
         else:
@@ -311,11 +390,13 @@ class BaseSimulation(object):
         for owner in todo:
             owner._fill_matrix(self)
 
-    def fill_rhs(self):
+    cpdef fill_rhs(self):
         for fn in self._fill_rhs:
             fn(self)
 
-    def fill_qnoise_rhs(self):
+    cpdef fill_qnoise_rhs(self):
+        from finesse.components.node import NodeType
+
         if self.is_modal:
             Nhom = self._HOMs.shape[0]
         else:
@@ -343,6 +424,8 @@ class BaseSimulation(object):
         f : Number or :class:`finesse.element.Symbol`
             Frequency to search for in this simulation
         """
+        from finesse.element import Symbol
+
         if isinstance(frequency, Symbol):
             if frequency.is_changing:
                 # if it's tunable we want to look for the symbol that is just this
@@ -363,9 +446,9 @@ class BaseSimulation(object):
         self._HOMs         = self.model.homs.copy()
         self._components   = self.model.components
         self._detectors    = self.model.detectors
-        self._submatrices  = OrderedDict()
-        self._node_info    = OrderedDict()
-        self.NodeInfoEntry = namedtuple("NodeInfoEntry", "index rhs_index freq_index nfreqs nhoms")
+        self._submatrices  = {} #OrderedDict()
+        self._node_info    = {} #OrderedDict()
+        self.out_view = None
 
         network = self.model.network
 
@@ -392,6 +475,11 @@ class BaseSimulation(object):
         self._initialise_elements()
         self._initialise_submatrices()
 
+        self._initial_filled = {comp : False for comp in self._components}
+        # TODO (sjr) better way of getting spaces from the model -- why was Model.spaces property removed?
+        self._initial_filled.update({el : False for el in self.model.elements.values()
+                                     if hasattr(el, '_set_gouy_phase')})
+
         if self.is_modal:
             # Do an initial beam trace - important for retrace off models to prevent
             # the constant trace results corresponding to first axis point rather than
@@ -402,33 +490,35 @@ class BaseSimulation(object):
             self.compute_knm(force=True)
             self.set_lasertem_spaces_gouy_phase(force=True)
 
-        self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=complex))
+        self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=np.complex128))
 
-    def _setup_frequencies(self):
+    cpdef _setup_frequencies(self):
+        from finesse.frequency import Frequency, generate_frequency_list
+
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
 
-        self._frequencies = []
+        frequencies = []
 
         LOGGER.info('Generating simulation with carrier frequencies %s', self._input_frequencies)
         # Now loop over the requested frequencies for this simulation
         # and generate the frequency bin objects
         if not self.is_audio:
             for i, f in enumerate(self._input_frequencies):
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
                 )
         else:
             for i, f in enumerate(self._input_frequencies):
                 fp = f + self.model.fsig.f.ref
                 fm = f - self.model.fsig.f.ref
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(fp.eval(keep_changing_symbols=True)),
                               self, fp, index=2*i, audio_order=1,
                               audio=True, audio_carrier_index=i)
                 )
-                self._frequencies.append(
+                frequencies.append(
                     Frequency(str(fm.eval(keep_changing_symbols=True)),
                               self, fm, index=2*i+1, audio_order=-1,
                               audio=True, audio_carrier_index=i)
@@ -439,18 +529,31 @@ class BaseSimulation(object):
         #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
         #            simulations, so leaving as a list for now.
 
-        #self._frequencies = np.array(self._frequencies, dtype=object)
+        self._frequencies = frequencies
+        #self._frequencies = np.array(frequencies, dtype=object)
         self._Nf = len(self._frequencies)
 
-    def _initialise_nodes(self):
-        Nhom = self._Nhom
-        Nf   = self._Nf
+    cpdef _initialise_nodes(self):
+        from finesse.components.node import NodeType
+
+        cdef:
+            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq
+
+            Nhom = self._Nhom
+            Nf   = self._Nf
+
+            int Nnodes = len(self.nodes)
+            NodeInfoEntry node_info_entry
 
         assert(Nhom > 0)
         assert(Nf > 0)
 
         s_rhs_idx = 0
         s_f_idx = 0
+
+        self._c_node_info = <NodeInfoEntry*> malloc(Nnodes * sizeof(NodeInfoEntry))
+        if not self._c_node_info:
+            raise MemoryError()
 
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
@@ -468,12 +571,17 @@ class BaseSimulation(object):
             else:
                 raise Exception("Not handled")
 
-            self._node_info[n] = self.NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+
+            node_info_entry = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
+            self._node_info[n] = node_info_entry
+            self._c_node_info[i] = node_info_entry
+
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
             #print(n, self._node_info[n])
 
-    def _initialise_elements(self):
+
+    cpdef _initialise_elements(self):
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -531,7 +639,14 @@ class BaseSimulation(object):
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError
 
-    def _fill(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+    cpdef _initial_fill(self):
+        self._fill()
+        self._initial_filled = dict.fromkeys(self._initial_filled, True)
+
+    cpdef _fill(
+        self, carriers=None,
+        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
+    ):
         if self.is_modal:
             self.model.beam_trace(**self.model.beam_trace_args)
             # explicitly set force to False here as we want to make sure (if some default
@@ -550,7 +665,10 @@ class BaseSimulation(object):
         if fill_rhs:
             self.fill_rhs()
 
-    def run(self, carriers=None, zero_rhs=True, fill_rhs=True, fill_matrix=True):
+    def run(
+        self, carriers=None,
+        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
+    ):
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -586,6 +704,9 @@ class BaseSimulation(object):
 
         self.solve()
 
+        # set a memory view on out to use in get_DC_out
+        self.out_view = self.out
+
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio and False:
             self.fill_qnoise_rhs()
@@ -597,147 +718,3 @@ class BaseSimulation(object):
 
     def __deepcopy__(self, memo):
         raise Exception("Simulation objects can not be deepcopied")
-
-
-class BaseMatrixSimulation(BaseSimulation):
-    def active(self):
-        return self._M is not None
-
-    def print_matrix(self):
-        self._M.print_matrix()
-
-    def _clear_rhs(self):
-        return self.M().clear_rhs()
-
-    def set_source(self, field_idx, vector):
-        self.M().set_rhs(self.field(*field_idx), vector)
-        return
-
-    def solve(self):
-        if not nx.is_frozen(self.model.network):
-            raise Exception("Model has not been built")
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self._M.refactor()
-        self.out = -1*self._M.solve()
-        return
-
-    @property
-    def M(self):
-        """
-        A weak reference to the underlying Matrix object.
-
-        .. note::
-
-            References to the Matrix should not be kept.
-
-        :getter: Returns a weak reference to the underlying matrix (read-only).
-        """
-        return weakref.ref(self._M)
-
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        return self._Mq
-
-    def _initialise_submatrices(self):
-        # Add in the diagonal elements of the matrix
-        for n, node_inf in self._node_info.items():
-            Nsm = node_inf.nfreqs
-            Neq = node_inf.nhoms
-            for freq in range(Nsm):
-                fidx = self.findex(n, freq)  # Get index for this submatrix
-                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
-
-        _done = {}
-        # Loop over every edge in the network which represents a bunch of
-        # connections between frequencies and HOMs between two nodes
-        for owner in self._edge_owners:
-            if owner in _done:
-                continue
-
-            couples_f = isinstance(owner, FrequencyGenerator)
-
-            # For each connection this element wants...
-            for name in owner._registered_connections:
-                # convert weak ref (input, output)
-                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
-
-                # If we are a carrier matrix only compute optics, no AC electronics or mechanics
-                if not self.is_audio:
-                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
-                        continue
-
-                # Loop over all the frequencies we can couple between and add
-                # submatrixes to the overall model
-                for i, ifreq in enumerate(self.frequencies):
-                    for j, ofreq in enumerate(self.frequencies):
-                        # For each input and output frequency check if our
-                        # element wants to couple them at this
-                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
-                            continue
-                        elif not couples_f and ifreq != ofreq:
-                            # If it doesn't couple frequencies and the
-                            # frequencies are different then ignore
-                            continue
-
-                        iodx = []  # submatrix indices
-                        tags = []  # descriptive naming tags for submatrix key
-                        key_name = re.sub(r"^[^.]*\.", "", name)
-                        key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key  = [owner, key_name]
-
-                        # Get simulation unique indices for submatrix
-                        # position. How we get these depends on the type of
-                        # the nodes involved
-                        for freq, node in zip((ifreq, ofreq), nio):
-                            if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, freq.index))
-                                tags.append(freq.name)
-                                key.append(freq)
-                            else:
-                                # Mechanical and electrical don't have multiple
-                                # freqs, so always use the zeroth frequency index
-                                iodx.append(self.findex(node, 0))
-                                tags.append('audio')
-                                key.append(None)
-
-                        assert(len(iodx) == 2)
-                        assert(len(key) == 4)
-
-                        if tuple(key) not in self._submatrices:
-                            smname = "{}__{}__{}".format(name, *tags)
-
-                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
-                            # Then we get a view of the underlying matrix which we set the values with.
-                            # Store one for each frequency. By requesting this view we are telling
-                            # the matrix that these elements should be non-zero in the model
-
-                            #TODO, there should be a better registry for diagonals
-                            #support
-                            if isinstance(owner, Space):
-                                self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(*iodx, smname)
-                            else:
-                                self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
-                        else:
-                            # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                                raise Exception("Requested submatrix has already been requested,"
-                                                "but new one has different indices")
-                            else:
-                                continue
-
-            _done[owner] = True
-
-
-

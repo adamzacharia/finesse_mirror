@@ -28,11 +28,11 @@ def refractive_indices(curr, nxt, symbols=False):
         if symbols:
             nr1 = curr_space.nr.symbol
         else:
-            nr1 = curr_space.nr.value
+            nr1 = curr_space.nr.eval()
     if next_space is not None:
         if symbols:
             nr2 = next_space.nr.symbol
         else:
-            nr2 = next_space.nr.value
+            nr2 = next_space.nr.eval()
 
     return nr1, nr2

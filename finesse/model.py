@@ -12,6 +12,8 @@ import numpy as np
 import networkx as nx
 import logging
 
+from finesse import _CONFIG
+
 from finesse import constants
 
 from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
@@ -152,8 +154,8 @@ class Model(object):
         self.yaxis  = None
 
         # constants
-        # TODO (sjr) determine where to store and set these properly
-        self.__lambda0 = 1064e-9
+        config_consts = _CONFIG['constants']
+        self.__lambda0 = config_consts.getfloat('lambda0')
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
         self.__epsilon = self.__lambda0 / (2 * np.pi)
@@ -270,8 +272,13 @@ class Model(object):
         """The default wavelength to use for the model.
 
         :getter: Returns wavelength in meters
+        :setter: Sets the wavelength in meters
         """
         return self.__lambda0
+
+    @lambda0.setter
+    def lambda0(self, value):
+        self.__lambda0 = value
 
     @property
     def f0(self):
@@ -834,7 +841,7 @@ class Model(object):
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
-            obj.update()
+            #obj.update()
 
             self._retrace_required = True
 
@@ -941,6 +948,21 @@ class Model(object):
             self.__optical_network.add_nodes_from([
                 n for n, attr_dict in self.network.nodes(data=True) if "optical" in attr_dict
             ])
+
+    def parse(self, commands):
+        """
+        Parses a mutliline string of Finesse commands and adds them to the
+        model.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat commands to parse.
+        """
+        from finesse.parse import get_parser
+        k = get_parser()
+        k.parse(text=commands)
+        k.build(self)
 
     # TODO: add overloaded + operator to perform a merge between two model instances
     # returning a third instance which is the merged object - but should not invalidate
@@ -1785,6 +1807,10 @@ class Model(object):
             raise Exception("No cavity given nor manual beam parameter set, unable "
                             "to perform a beam trace")
 
+        # perform an update on all cavities in case something changed
+        for cav in self.__cavities.keys():
+            cav.update()
+
         any_stable = any((cav.is_stable and not cav.is_critical for cav in self.__cavities.keys()))
         if not any_stable and not self.__gauss_commands:
             raise Exception("No stable cavity given nor manual beam parameter set, unable "
@@ -1804,8 +1830,6 @@ class Model(object):
                 )
 
         for cav in self.__cavities.keys(): # compute eigenmodes first
-            cav.update()
-
             # stability checks
             if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False
@@ -1957,31 +1981,38 @@ class Model(object):
                 self.__check_qs_set(trace_results, set_symmetric, predecessors_traced=True)
             else:
                 self._tracer.symbolic = False
+                names = [n.full_name for n in diff]
                 raise RuntimeError("Fatal error in beam tracing, not all "
                                    "node q values have been set! The following "
-                                   "nodes have not been set: {}".format(diff))
+                                  f"nodes have not been set: {names}")
 
-    def beam_trace_path(self, q_in, from_node, to_node, via_node=None, direction=None):
-        """Traces a beam of arbitrary geometry (specified with `q_in`) through
-        the path defined by `from_node, `to_node` and `via_node`.
+    def beam_trace_path(
+        self, q_in,
+        from_node=None, to_node=None, via_node=None, path=None,
+        direction=None
+    ):
+        """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
-        This method returns an object of type :class:`.BeamTrace` which
-        contains a dictionary (`data`) consisting of the beam parameter,
-        lengths and Gouy phases at each node and component along the path traced.
+        This method returns an object of type :class:`.UtilityTraceSolution` which
+        acts as a wrapper around a dictionary storing the results of the trace.
 
         Parameters
         ----------
         q_in : :class:`.BeamParam` or complex
             Input beam parameter at `from_node`.
 
-        from_node : :class:`.OpticalNode`
+        from_node : :class:`.OpticalNode`, optional
             Node to trace from.
 
-        to_node : :class:`.OpticalNode`
+        to_node : :class:`.OpticalNode`, optional
             Node to trace to.
 
-        via_node : :class:`.OpticalNode` (or sequence of)
-            Node(s) to traverse via in the path.
+        via_node : :class:`.OpticalNode` (or sequence of), optional
+            Node(s) to traverse via in the path. Defaults to `None` such that
+            there are no nodes that the path is forced to traverse via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
 
         direction : str, optional
             Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
@@ -2004,8 +2035,6 @@ class Model(object):
         e2 : :class:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
         """
-        if q_in is None:
-            raise ValueError("q_in arg must not be None.")
         if direction is None:
             datax = OrderedDict()
             datay = OrderedDict()
@@ -2015,10 +2044,12 @@ class Model(object):
         elif direction == 'y':
             datax = None
             datay = OrderedDict()
-        else: raise ValueError("Argument direction must be None, 'x' or 'y'.")
+        else:
+            raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
         return self._tracer.run(
             TraceType.UTILITY,
-            from_node=from_node, to_node=to_node, via_node=via_node,
+            path=path, from_node=from_node, to_node=to_node, via_node=via_node,
             q_in=q_in,
-            datax=datax, datay=datay)
+            datax=datax, datay=datay
+        )

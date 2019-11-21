@@ -127,21 +127,18 @@ class Tracer(object):
             raise TypeError("trace_type arg must be of type finesse.beamtrace.TraceType")
 
         if trace_type == TraceType.SIMULATION:
-            if "current" not in kwargs:
-                raise KeyError("current node arg must be specified when performing "
-                               "a {} trace.".format(trace_type))
+            current = kwargs.get('current')
+            if current is None:
+                raise TypeError("Argument: 'current' node must be specified.")
 
-            if "trace_results" not in kwargs:
-                raise KeyError("trace_results arg must be specified when performing "
-                               "a {} trace.".format(trace_type))
-
-            current = kwargs["current"]
-            trace_results = kwargs["trace_results"]
+            trace_results = kwargs.get('trace_results')
+            if not isinstance(trace_results, dict):
+                raise TypeError("Argument: 'trace_results' dict must be specified.")
 
             traced = kwargs.get("traced", set())
             branched_beamsplitters = kwargs.get("branched_beamsplitters", set())
             from_user = kwargs.get("from_user", False)
-            from_cav = kwargs.get("from_cav", None)
+            from_cav = kwargs.get("from_cav")
             traced_cavs = kwargs.get("traced_cavs", set())
             set_symmetric = kwargs.get("set_symmetric", True)
 
@@ -156,30 +153,29 @@ class Tracer(object):
 
         if (trace_type == TraceType.UTILITY or
                 trace_type == TraceType.ABCD):
-            if "from_node" not in kwargs or "to_node" not in kwargs:
-                raise KeyError("from_node and to_node args must be specified when "
-                               "performing a {} trace.".format(trace_type))
-            from_node = kwargs["from_node"]
-            to_node = kwargs["to_node"]
-            try: via_node = kwargs["via_node"]
-            except KeyError: via_node = None
+            from_node = kwargs.get('from_node')
+            to_node = kwargs.get('to_node')
+            via_node = kwargs.get('via_node')
+            path = kwargs.get('path')
 
-            import networkx as nx
-            try: path = self.__model.path(from_node, to_node, via_node=via_node)
-            except (NodeException, nx.exception.NetworkXNoPath): raise
+            if path is not None:
+                if from_node is not None or to_node is not None or via_node is not None:
+                    raise ValueError("Cannot specify both path and any of "
+                                     "(from_node, to_node, via_node).")
+            else:
+                if from_node is None or to_node is None:
+                    raise ValueError("One of: path OR (from_node, to_node) must be specified.")
+
+                path = self.__model.path(from_node, to_node, via_node=via_node)
 
             if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
                 if isinstance(q_in, complex):
-                    q_in = BeamParam(q_in)
+                    q_in = BeamParam(q=q_in, wavelength=self.__model.lambda0)
 
-                try: datax = kwargs["datax"]
-                except KeyError: datax = None
-                try: datay = kwargs["datay"]
-                except KeyError: datay = None
-                if datax is None and datay is None:
-                    raise ValueError("datax and datay args cannot both be None "
-                                     "when performing a TraceType.UTILITY trace")
+                datax = kwargs.get('datax')
+                datay = kwargs.get('datay')
+
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
             elif trace_type == TraceType.ABCD:
@@ -189,11 +185,13 @@ class Tracer(object):
         # than recomputing it for RT ABCD and cavity power tracing
         elif (trace_type == TraceType.RT_ABCD or
               trace_type == TraceType.CAVPOWER):
-            if "cavity_path" not in kwargs:
-                raise KeyError("cavity_path arg must be specified when "
-                               "performing a {} trace".format(trace_type))
-            path = kwargs["cavity_path"]
-            if isinstance(path, OpticalPath): path = path.data
+            path = kwargs.get("cavity_path")
+            if path is None:
+                raise ValueError("Argument: 'cavity_path' must be specified.")
+
+            if isinstance(path, OpticalPath):
+                path = path.data
+
             if trace_type == TraceType.RT_ABCD:
                 return self.__run_abcd(path, round_trip=True)
             if trace_type == TraceType.CAVPOWER:
@@ -323,20 +321,22 @@ class Tracer(object):
             # and restart from that node (user traced qs take precedence)
             # -> note we only want to do this if nxt is an output node so that this
             #    check is only performed across a space rather than across any component
-            if not nxt.is_input:
+            if not nxt.is_input and nxt not in trace_results:
                 for n_name in opt_network.successors(nxt.full_name):
                     n = self.__model.network.nodes[n_name]["weakref"]()
+                    rev_n = n.opposite
                     if (n in trace_results and trace_results[n].set_mode == QSetMode.USER
-                            and n.opposite.full_name not in opt_network.predecessors(current.full_name)):
+                            and rev_n.full_name not in opt_network.predecessors(current.full_name)):
                         if self.__model.beam_trace_logging.trace_info:
-                            LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt.full_name} has a user-set beam parameter, "
-                                        "stopping this trace branch.")
+                            LOGGER.info(f"\t\tSuccessor node: {n.full_name} of {nxt.full_name} "
+                                        "has a user-set beam parameter, stopping this trace branch.")
 
                         successors.clear()
                         if self.__model.beam_trace_logging.trace_info:
-                            LOGGER.info(f"Tracing the beam from user-set beam parameter node: {n.opposite.full_name}.")
+                            LOGGER.info(f"Tracing the beam from user-set beam parameter "
+                                        f"node: {rev_n.full_name}.")
                         self.__run_simtrace(
-                            n.opposite,
+                            rev_n,
                             trace_results,
                             traced,
                             branched_beamsplitters=set(),
@@ -345,6 +345,27 @@ class Tracer(object):
                             traced_cavs=traced_cavs,
                             set_symmetric=set_symmetric)
                         return
+                    # also need to check if the any of the successors of nxt correspond to
+                    # a cavity source node -> if so then stop the trace branch to avoid
+                    # creating mismatches across spaces
+                    else:
+                        # check is as follows: if successor n of nxt is opposite of source
+                        # node of any cavity AND we haven't already traced this cavity AND
+                        # this cavity is not the same as the one we started the trace from AND
+                        # the cavity is stable, then stop the branch
+                        if any(
+                            cav.source.opposite == n and (cav not in traced_cavs or cav != from_cav)
+                            and cav.is_stable
+                            for cav in self.__model.cavities
+                        ):
+                            if self.__model.beam_trace_logging.trace_info:
+                                LOGGER.info(f"\t\tSuccessor node: {rev_n.full_name} "
+                                            f"of {nxt.full_name} is the "
+                                             "source node of a cavity. Stopping this trace "
+                                             "branch to allow the tracer "
+                                            f"to set {nxt.full_name} from this cavity in order "
+                                            "to avoid a mismatch across spaces.")
+                            return
 
             # doing a trace from a user defined q node and a cavity has been encountered
             # => stop this trace branch and let the cavity trace its own nodes
@@ -353,8 +374,6 @@ class Tracer(object):
                     # TODO (sjr) repeated calls to is_stable and is_critical are slow for large
                     #            files -- pass in only the stable cavities to tracer.run
                     if cav.is_stable and not cav.is_critical:
-                        # TODO (sjr) make sure this fix is working
-                        #if any(nxt == n for n in cav.path.nodes_only):
                         if nxt == cav.source or nxt == cav.target:
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
@@ -370,8 +389,6 @@ class Tracer(object):
                     if cav.is_stable and not cav.is_critical:
                         if (cav != from_cav and cav not in traced_cavs
                                 and (nxt == cav.source or nxt == cav.target)):
-                                # TODO (sjr) make sure this fix is working properly
-                                #and any(nxt == n for n in cav.path.nodes_only)):
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(f"\t\tEncountered cavity: {cav.name}, stopping "
                                              "this trace branch to let this cavity trace its own nodes.")
@@ -439,8 +456,8 @@ class Tracer(object):
             # get the refractive indices of the spaces attached
             # to the current and next node
             if isinstance(to_comp, Space):
-                curr_node_nr = to_comp.nr.value
-                next_node_nr = to_comp.nr.value
+                curr_node_nr = to_comp.nr.eval()
+                next_node_nr = to_comp.nr.eval()
             else:
                 curr_node_nr, next_node_nr = refractive_indices(
                     curr_node, next_node, symbols=self.symbolic
@@ -450,10 +467,12 @@ class Tracer(object):
                 raise NotImplementedError()
             else:
                 qx = BeamParam(
-                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr)
+                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr),
+                    wavelength=self.__model.lambda0
                 )
                 qy = BeamParam(
-                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr)
+                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr),
+                    wavelength=self.__model.lambda0
                 )
 
                 if self.__model.beam_trace_logging.ABCDs:
@@ -529,8 +548,14 @@ class Tracer(object):
             else:
                 curr_node_nr, next_node_nr = refractive_indices(curr_node, next_node)
 
-            qx_new = BeamParam(q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr))
-            qy_new = BeamParam(q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr))
+            qx_new = BeamParam(
+                q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr),
+                wavelength=self.__model.lambda0
+            )
+            qy_new = BeamParam(
+                q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr),
+                wavelength=self.__model.lambda0
+            )
 
             if not Mabcd_x[1, 0]:
                 gouy_x = _gouys_x[-1]

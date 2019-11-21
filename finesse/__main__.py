@@ -122,6 +122,8 @@ def set_verbosity(ctx, option, value):
 @click.option("--kat2-path", type=click.Path(exists=True), envvar='KATPATH',
               help="Path to Finesse 2 directory for --kat2-compare. If not specified, the "
               "environment variable KATPATH is searched.")
+@click.option("--trace/--no-trace", default=True, show_default=True,
+              help="Displays the results of a beam trace of the model.")
 @click.option("-v", "--verbose", is_flag=True, default=False, callback=set_verbosity,
               expose_value=False, is_eager=True, help="Increase verbose output.")
 @click.option("-q", "--quiet", is_flag=True, default=False, callback=set_verbosity,
@@ -130,7 +132,7 @@ def set_verbosity(ctx, option, value):
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
 def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure, kat2_compare,
-        kat2_path):
+        kat2_path, trace):
     """Base CLI command group"""
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
@@ -149,6 +151,15 @@ def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure
                    err=True)
         return
 
+    # TODO make trace only perform a beam trace (no call to kat.run) optionally
+    if trace:
+        try:
+            print(kat.model.beam_trace())
+        except Exception as error:
+            click.echo(f"There was an error parsing '{file.name}': {error}",
+                    err=True)
+            return
+
     try:
         # Parse kat file.
         out = kat.run()
@@ -158,4 +169,6 @@ def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure
         return
 
     print(out)
-    out.plot()
+
+    if plot:
+        out.plot()

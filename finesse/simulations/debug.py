@@ -16,7 +16,6 @@ from numpy.lib.stride_tricks import as_strided
 
 from collections import OrderedDict, namedtuple
 from finesse.cmatrix import KLUMatrix
-from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from finesse.freeze import canFreeze
 from finesse.frequency import Frequency, generate_frequency_list
@@ -27,10 +26,10 @@ from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
-from . import base
+#from . import base
+from finesse.simulations.base import BaseSimulation
 
-
-class DebugSimulation(base.BaseSimulation):
+class DebugSimulation(BaseSimulation):
     def active(self):
         return self._M is not None
 
@@ -54,14 +53,16 @@ class DebugSimulation(base.BaseSimulation):
         # matrix build/memory/etc. This must be set before initialising.
 
         self._initialise()
-        self._fill()
+        self._initial_fill()
         return self
 
     def _initialise_submatrices(self):
+        from finesse.components import FrequencyGenerator
+
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
-            Nsm = node_inf.nfreqs
-            Neq = node_inf.nhoms
+            Nsm = node_inf['nfreqs']
+            Neq = node_inf['nhoms']
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
                 #self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
@@ -130,8 +131,8 @@ class DebugSimulation(base.BaseSimulation):
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
-                            n1size = self._node_info[node].nhoms
-                            n2size = self._node_info[node].nhoms
+                            n1size = self._node_info[node]['nhoms']
+                            n2size = self._node_info[node]['nhoms']
                             self._submatrices[tuple(key)] = np.zeros((n1size, n2size), dtype = complex)
                         else:
                             # Check if we've just requested the same submatrix.

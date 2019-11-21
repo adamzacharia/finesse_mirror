@@ -8,11 +8,12 @@ import logging
 import numpy as np
 
 from finesse import constants
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities.maths import complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
+from finesse.components.matrixfill import space_fill
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -75,8 +76,8 @@ class Space(Connector):
 
         self.nr = nr
         self.L = L
-        self.__gouy_x = 0.0
-        self.__gouy_y = 0.0
+        self._gouy_x = 0.0
+        self._gouy_y = 0.0
 
         self._add_port('p1', NodeType.OPTICAL)
         self._add_port('p2', NodeType.OPTICAL)
@@ -91,11 +92,11 @@ class Space(Connector):
 
     @property
     def gouy_x(self):
-        return np.degrees(self.__gouy_x)
+        return np.degrees(self._gouy_x)
 
     @property
     def gouy_y(self):
-        return np.degrees(self.__gouy_y)
+        return np.degrees(self._gouy_y)
 
     def connect(self, portA, portB):
         """
@@ -244,56 +245,28 @@ class Space(Connector):
         qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
-            raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                               f"qx_p2.i = {qx_p2i}, qx_p1.o propagated = {qx_p1o_propagated}")
+            raise RuntimeError(f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> {self.p2.o.full_name}: "
+                               f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
+                               f"\n\tEXPECTED qx = {qx_p1o_propagated}"
+                               f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
+                               f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}")
         if not complex_equal(qy_p2i.q, qy_p1o_propagated):
             raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                               f"qy_p2.i = {qy_p2i}, qy_p1.o propagated = {qy_p1o_propagated}")
+                               f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
+                               f"\n\tEXPECTED qy = {qy_p1o_propagated}"
+                               f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
+                               f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}")
 
-        self.__gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
-        self.__gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
+        self._gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
+        self._gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
+        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        pre_factor = 2 * np.pi * values['nr'] * values['L'] / constants.C_LIGHT
-
-        for freq in sim.frequencies:
-            phi = pre_factor * freq.f
-            if sim.model.phase_config.ZERO_TEM00_GOUY:
-                a = np.exp(
-                        1j * (
-                            -phi
-                            + self._n * self.__gouy_x
-                            + self._m * self.__gouy_y
-                        )
-                    )
-            else:
-                a = np.exp(
-                        1j * (
-                            -phi
-                            + (self._n + 0.5) * self.__gouy_x
-                            + (self._m + 0.5) * self.__gouy_y
-                        )
-                    )
-            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
-                mat[:] = a
-            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
-                mat[:] = a
-
-        if sim.is_audio:
-            di = np.diag_indices(sim.nhoms)
-            if di == (np.zeros(1), np.zeros(1)): di = 0
-            for freq in sim.frequencies:
-                # conjugate lower sideband of signal matrix
-                if freq.audio_order == -1:
-                    with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
-                        mat[:][di] = mat[:][di].conjugate()
-                    with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
-                        mat[:][di] = mat[:][di].conjugate()
-
-            if self.phase_sig.enabled:
-                self._fill_space_phase_signal(sim)
+        if (not sim.initial_filled[self] or self._model._trace_changed
+            or freqs_changing or any_changing(is_changing)):
+            space_fill(self, sim, values, sim.model.phase_config.ZERO_TEM00_GOUY)
 
     def _fill_space_phase_signal(self, sim):
         f0 = constants.C_LIGHT / sim.model.lambda0
@@ -310,8 +283,8 @@ class Space(Connector):
             if freq.audio_order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of
                 # the lower sideband everywhere.
-                c_p1_i = c_p1_i.conj()
-                c_p2_i = c_p2_i.conj()
+                c_p1_i = c_p1_i.conjugate()
+                c_p2_i = c_p2_i.conjugate()
 
             factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))

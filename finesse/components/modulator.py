@@ -269,7 +269,7 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
-            if not sim.is_modal or not self._model._trace_changed:
+            if not self._model._trace_changed:
                 LOGGER.info("No knm dependent parameters have changed, "
                             "skipping recomputation of knm matrices for:"
                             f"{self.name}")

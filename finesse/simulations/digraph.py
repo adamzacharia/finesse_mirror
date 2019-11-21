@@ -11,11 +11,11 @@ import copy
 import warnings
 import contextlib
 
-from finesse.components import FrequencyGenerator, Space
 from finesse.components.node import NodeType
 from collections import defaultdict, OrderedDict
 
-from . import base
+#from . import base
+from finesse.simulations.base import BaseSimulation
 from .matrix_digraph import (
     SRE_copy,
     SREdense_numeric_inverse,
@@ -33,7 +33,7 @@ def abs_sq(arr):
 
 
 #@canFreeze
-class DigraphSimulationBase(base.BaseSimulation):
+class DigraphSimulationBase(BaseSimulation):
     """
     Simulation class for executing configuration models.
 
@@ -204,7 +204,7 @@ class DigraphSimulationBase(base.BaseSimulation):
 
         self._initialise()
 
-        self._fill()
+        self._initial_fill()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
@@ -212,17 +212,19 @@ class DigraphSimulationBase(base.BaseSimulation):
         return self
 
     def _initialise_submatrices(self):
+        from finesse.components import FrequencyGenerator, Space
+
         for n, node_inf in self._node_info.items():
             # Optical nodes have HOM information, mech/elec don't, all have frequencies though
             if n.type is NodeType.OPTICAL:
-                Nsm = node_inf.nfreqs
+                Nsm = node_inf['nfreqs']
                 #Neq = node_inf.nhoms
                 for fidx in range(Nsm):
                     freq = self._frequencies[fidx]
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
-                    self._M_sizes[Mnode_key] = node_inf.nhoms
+                    self._M_sizes[Mnode_key] = node_inf['nhoms']
                     self._M_edges[Mnode_key, Mnode_key] = DeferredMatrixStore(
                         ms_type = MatrixStoreTypes.SCALAR,
                         matrix = -1,
@@ -301,7 +303,7 @@ class DigraphSimulationBase(base.BaseSimulation):
                         assert(len(iodx) == 2)
                         assert(len(key) == 4)
 
-                        #TODO, there should be a better registry for 
+                        #TODO, there should be a better registry for
                         #diagonals support
                         if isinstance(owner, Space):
                             is_diagonal = True
@@ -404,7 +406,7 @@ class DigraphSimulation(DigraphSimulationBase):
         )
         #if self._first_solve:
         #    SREinv.plot_graph('test_network_0.pdf')
-        #solve into out_semantic, but also create the usual "out" indexed vector 
+        #solve into out_semantic, but also create the usual "out" indexed vector
         #so that output requests elsewhere in the code can work
         N = 0
         while SREinv.simplify_trivial():
@@ -585,14 +587,14 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                     offsets = {}
                     idx_max = 0
                     for n, node_inf in self._node_info.items():
-                        Nsm = node_inf.nfreqs
-                        Neq = node_inf.nhoms
+                        Nsm = node_inf['nfreqs']
+                        Neq = node_inf['nhoms']
                         for fidx in range(Nsm):
                             freq = self._frequencies[fidx]
                             Mnode = (n, freq)
-                            idx = node_inf.rhs_index + fidx * Neq
+                            idx = node_inf['rhs_index'] + fidx * Neq
                             offsets[Mnode] = idx
-                        idx_max = max(idx, node_inf.rhs_index + (fidx + 1) * Neq)
+                        idx_max = max(idx, node_inf['rhs_index'] + (fidx + 1) * Neq)
                     offsets['rhs'] = idx_max
                 else:
                     offsets = None
@@ -618,7 +620,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
             )
             #if self._first_solve:
             #    SREinv.plot_graph('test_network_0.pdf')
-            #solve into out_semantic, but also create the usual "out" indexed vector 
+            #solve into out_semantic, but also create the usual "out" indexed vector
             #so that output requests elsewhere in the code can work
             N = 0
             while SREinv.simplify_trivial():

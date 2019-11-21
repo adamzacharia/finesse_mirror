@@ -1,6 +1,6 @@
 channels:
 - default
-- conda-forge
+- conda
 dependencies:
   - suitesparse
   - tabulate
