@@ -105,6 +105,12 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
 
         #return TraceSolution(numeric, False, self._model)
 
+    @property
+    def component_positions(self):
+        return [(comp, self._data[comp]['z'])
+                for comp in self._data['components']
+                if not self._data[comp]['is_space']]
+
     @abc.abstractmethod
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         raise NotImplementedError
@@ -149,15 +155,6 @@ class SimulationTraceSolution(BaseTraceSolution):
             qys[node] = qy
         return qys
 
-    @property
-    def component_positions(self):
-        return [(comp, self._data[comp]['z'])
-                for comp in self._data['components']
-                if not self._data[comp]['is_space']]
-
-    @abc.abstractmethod
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        raise NotImplementedError
     def __ordered_informative(self):
         lsr_nodes = [n for n in self.__informative.keys()
                      if isinstance(n.component, Laser)]
