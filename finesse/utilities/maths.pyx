@@ -23,7 +23,7 @@ from finesse.cmath.cmath cimport ComplexMath
 cdef complex_t apply_ABCD_c(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
     return nr2 * (Mabcd[0][0] * q1 / nr1 + Mabcd[0][1]) / (Mabcd[1][0] * q1 / nr1 + Mabcd[1][1])
 
-def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
+def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1.0):
     r"""
     apply_ABCD(Mabcd, q1, nr1, nr2)
 

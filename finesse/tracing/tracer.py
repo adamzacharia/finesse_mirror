@@ -237,8 +237,9 @@ class Tracer(object):
             matrices_x.append(Mabcd_x)
             matrices_y.append(Mabcd_y)
 
-        #if self.symbolic:
-        #    return reduce(dot_sym, matrices_x), reduce(dot_sym, matrices_y)
+        if not round_trip:
+            matrices_x.reverse()
+            matrices_y.reverse()
 
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 

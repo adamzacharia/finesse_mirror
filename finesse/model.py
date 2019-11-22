@@ -1698,7 +1698,7 @@ class Model(object):
 
         self._retrace_required = True
 
-    def ABCD(self, from_node, to_node, via_node=None, direction=None):
+    def ABCD(self, from_node=None, to_node=None, via_node=None, path=None, direction=None):
         """Computes the ABCD matrix between `from_node` and `to_node`,
         traversing through `via_node` optionally.
 
@@ -1725,7 +1725,8 @@ class Model(object):
         """
         ABCD_x, ABCD_y = self._tracer.run(
             TraceType.ABCD,
-            from_node=from_node, to_node=to_node, via_node=via_node
+            from_node=from_node, to_node=to_node, via_node=via_node,
+            path=path
         )
         if direction == 'x':
             return ABCD_x
