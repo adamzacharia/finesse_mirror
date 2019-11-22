@@ -16,6 +16,7 @@ import locale
 import os
 import shutil
 from datetime import datetime
+from click import get_app_dir
 
 def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
     """Add log handler to specified logger."""
@@ -39,6 +40,8 @@ set_log_verbosity(logging.WARNING)
 # Set default locale (required for number formatting in log warnings).
 locale.setlocale(locale.LC_ALL, "")
 
+APP_NAME = "finesse"
+
 def _get_config_path():
     return os.path.join(
         os.environ.get('APPDATA') or
@@ -48,7 +51,7 @@ def _get_config_path():
     )
 
 def __write_config_file():
-    configpath = _get_config_path()
+    configpath = get_app_dir(APP_NAME)
 
     os.makedirs(configpath, exist_ok=True)
 
@@ -74,10 +77,9 @@ def __read_config_file():
     if os.path.isfile("finesse.ini"):
         config.read("finesse.ini")
 
-    # then try to read from $XDG_CONFIG_HOME/finesse/finesse.ini (Unix)
-    # or %APPDATA%\finesse\finesse.ini (Windows)
+    # then try to read from user's default config directory
     else:
-        configpath = _get_config_path()
+        configpath = get_app_dir(APP_NAME)
 
         usr_ini_file = os.path.join(configpath, "finesse.ini")
         if os.path.exists(usr_ini_file):
