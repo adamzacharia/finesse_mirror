@@ -43,15 +43,10 @@ locale.setlocale(locale.LC_ALL, "")
 APP_NAME = "finesse"
 
 def _get_config_path():
-    return os.path.join(
-        os.environ.get('APPDATA') or
-        os.environ.get('XDG_CONFIG_HOME') or
-        os.path.join(os.environ['HOME'], '.config'),
-        "finesse"
-    )
+    return get_app_dir(APP_NAME, force_posix=True)
 
 def __write_config_file():
-    configpath = get_app_dir(APP_NAME)
+    configpath = _get_config_path()
 
     os.makedirs(configpath, exist_ok=True)
 
@@ -79,7 +74,7 @@ def __read_config_file():
 
     # then try to read from user's default config directory
     else:
-        configpath = get_app_dir(APP_NAME)
+        configpath = _get_config_path()
 
         usr_ini_file = os.path.join(configpath, "finesse.ini")
         if os.path.exists(usr_ini_file):
