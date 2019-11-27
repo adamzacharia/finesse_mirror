@@ -4,8 +4,9 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
+from collections import OrderedDict, defaultdict
+from copy import deepcopy
 from dataclasses import dataclass
-import enum
 import numbers
 import weakref
 import numpy as np
@@ -34,9 +35,6 @@ from finesse.frequency import Fsig
 
 from finesse.simulations import KLUSimulation
 
-from collections import Iterable, OrderedDict, defaultdict
-from copy import deepcopy
-
 LOGGER = logging.getLogger(__name__)
 
 @dataclass
@@ -57,9 +55,6 @@ class Model(object):
 
     This class stores the interferometer configuration as a directed
     graph and contains methods to interface with this data structure.
-
-    .. note::
-        The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     def __init__(self, maxtem=None, selected_modes=None):
         """Constructs a new, empty `Model` instance.
@@ -85,7 +80,6 @@ class Model(object):
             OR a string identifier for the type of modes to include. This can
             be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
         """
-
         # graph storage
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
@@ -188,9 +182,7 @@ class Model(object):
             new.network.edges[e]['out_ref'] = weakref.ref(memo[id(self.network.edges[e]['out_ref']())])
             new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
 
-        # need this to make sure optical_network of new is current
-        # but commenting out for now as untested
-        #new._update_optical_network()
+        new._update_optical_network()
 
         return new
 
@@ -312,6 +304,10 @@ class Model(object):
 
     @property
     def is_modal(self):
+        """Flag indicating whether the model is modal or plane-wave.
+
+        :getter: `True` if the modal is modal, `False` if it is plane-wave.
+        """
         return self.__spatial_type == SpatialType.MODAL
 
     @property
@@ -651,21 +647,22 @@ class Model(object):
 
     @property
     def is_built(self):
-        """
-        Flag indicating whether the model has been built.
+        """Flag indicating whether the model has been built.
 
         When this evaluates to `True`, the structure of the underlying matrix
         should not be changed.
 
-        Returns
-        -------
-        bool
-            `True` if the model has been built, `False` otherwise.
+        :getter: `True` if the model has been built, `False` otherwise.
         """
         return nx.is_frozen(self.network)
 
     @property
     def beam_trace_args(self):
+        """The arguments to be passed to calls to :meth:`.Model.beam_trace` during
+        a simulation.
+
+        :getter: Beam trace method arguments for simulations.
+        """
         return self.__beam_trace_args
 
     @property
@@ -728,9 +725,6 @@ class Model(object):
         setattr(self, tag, node)
         self._freeze()
 
-        # TODO (sjr) set an attribute of the component that the node belongs to
-        #            as well (i.e. setattr(node.component, tag, node))?
-
     def remove(self, obj):
         """Removes an object from the model.
 
@@ -783,7 +777,7 @@ class Model(object):
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if isinstance(obj, Iterable):
+        if hasattr(obj, '__getitem__'):
             for o in obj: self.add(o)
             return
 
@@ -964,9 +958,6 @@ class Model(object):
         k.parse(text=commands)
         k.build(self)
 
-    # TODO: add overloaded + operator to perform a merge between two model instances
-    # returning a third instance which is the merged object - but should not invalidate
-    # the two objects being merged.
     def merge(self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1):
         """Merges the model `other` with this model using a connection
         at the specified ports.
@@ -1605,7 +1596,7 @@ class Model(object):
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the
-        specified magnitude (in terms of :math:`w_0` and :math:`z`)
+        specified percentage magnitude (in terms of :math:`w_0` and :math:`z`)
         exists at the given `node`.
 
         Parameters
@@ -1699,8 +1690,11 @@ class Model(object):
         self._retrace_required = True
 
     def ABCD(self, from_node=None, to_node=None, via_node=None, path=None, direction=None):
-        """Computes the ABCD matrix between `from_node` and `to_node`,
-        traversing through `via_node` optionally.
+        """Computes the combined ABCD matrix through a given path.
+
+        It is recommended to use the `path` argument (passing a pre-computed
+        path generated with :meth:`.Model.path`) when calling this function in a loop,
+        as this avoids re-computing the path on every iteration.
 
         Parameters
         ----------
@@ -1712,6 +1706,9 @@ class Model(object):
 
         via_node : :class:`.Node`, optional
             Optional node to trace via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
 
         directon : str, optional
             Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
@@ -1762,20 +1759,20 @@ class Model(object):
 
         set_symmetric : bool, optional
             Flag to determine whether opposite node direction
-            beam parameters get set to `-q.conjugate()` when
+            beam parameters get set to :math:`-q^*` when
             tracing (i.e. flipping the sign of the distance
-            to the waist).
+            to the waist). Defaults to `True`.
 
         symbolic : bool, optional
             Flag determining whether to perform the beam trace symbolically,
             returning a :class:`.BaseTraceSolution` object with analytic
             solutions for the trace at each node. Note that if `symbolic` is
             true, then then the :attr:`Model.last_trace` attribute is NOT
-            updated.
+            updated. Defaults to `False.`
 
         store : bool, optional
             Flag to determine whether to store the results of a beam trace in
-            in the :attr:`Model.last_trace` property.
+            in the :attr:`Model.last_trace` property. Defaults to `True`.
 
         Raises
         ------
@@ -1993,6 +1990,10 @@ class Model(object):
         direction=None
     ):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
+
+        It is recommended to use the `path` argument (passing a pre-computed
+        path generated with :meth:`.Model.path`) when calling this function in a loop,
+        as this avoids re-computing the path on every iteration.
 
         This method returns an object of type :class:`.UtilityTraceSolution` which
         acts as a wrapper around a dictionary storing the results of the trace.

@@ -61,7 +61,6 @@ cdef class BaseSimulation:
         list _compute_knm_matrices
         list _set_gouy_phases
 
-    # TODO see BaseSimulation optimisation issue
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil

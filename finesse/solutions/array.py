@@ -228,12 +228,9 @@ class ArraySolution(BaseSolution):
         Returns
         -------
         figures : dict
-            A dictionary of type(detector) : figure mappings. If there any :class:`.BeamPropertyDetector`
-            instances in the model then the figures of these will appear in this return dictionary as
-            (BeamPropertyDetector, detector.detecting) : figure mappings (see :attr:`.BeamPropertyDetector.detecting`).
+            A dictionary of `type(detector) : figures` mappings.
         """
         import matplotlib.pyplot as plt
-        import matplotlib.animation as animation
 
         if detectors is None:
             detectors = self._model.detectors
@@ -260,7 +257,7 @@ class ArraySolution(BaseSolution):
 
         figures = {}
 
-        for (det_type, det_prop), det_list in bp_detector_map.items():
+        for det_prop, det_list in bp_detector_map.items():
             if det_prop == BeamProperty.Q:
                 continue
 
@@ -278,103 +275,221 @@ class ArraySolution(BaseSolution):
             else:
                 plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
 
-            figures[(det_type, det_prop)] = fig
+            if BeamPropertyDetector in figures:
+                figures[BeamPropertyDetector][det_prop] = fig
+            else:
+                figures[BeamPropertyDetector] = {}
 
         for det_type, det_list in detector_type_map.items():
             if det_type == CCD:
-                for det in det_list:
-                    fig = plt.figure()
+                self.__plot_cameras_out(det_list, logx and logy, index, figures)
+            else:
+                if not 'x1' in self.__dict__:
+                    LOGGER.warn("No x-axis has been defined, cannot plot outputs "
+                               f"of any detector of type: {det_type}.")
+                    continue
 
-                    if index is None:
-                        # NOTE have to check __dict__ directly here otherwise __getitem__ is
-                        #      called if hasattr(self, 'x1') is used
-                        if not 'x1' in self.__dict__:
-                            data = self[det]
-                        else:
-                            if 'x2' in self.__dict__:
-                                LOGGER.warn(f"Skipping CCD plot for {det.name} as multiple "
-                                            "axes have been defined.")
-                            ims = []
-                            for i in range(self.x1.size):
-                                im = plt.imshow(
-                                    np.abs(self[det][i]),
-                                    extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
-                                    animated=True
-                                )
-                                ims.append([im])
-
-                            plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-                            plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-                            ani = animation.ArtistAnimation(
-                                fig, ims,
-                                interval=50,
-                                blit=True,
-                            )
-                            continue
-                    else:
-                        data = self[det][index]
-
-                    # TODO (sjr) pass normalisation argument depending upon logx, logy flags
-                    plt.imshow(
-                        np.abs(data),
-                        extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
-                        origin="lower"
+                if 'x2' in self.__dict__:
+                    self.__plot_dets_out_2D(
+                        det_type, det_list, logx and logy, degrees, figures
                     )
 
-                    plt.axis(aspect="image")
-                    plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-                    plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-                    # TODO (sjr) colour-bar
-                    figures[det_type] = fig
+                elif 'x3' in self.__dict__:
+                    # TODO (sjr) animated image plots
+                    pass
 
-            else:
-                # TODO (sjr) do something different here if we have a multi-dimensional parameter scan
-                fig = plt.figure()
-
-                mag_and_phase = any([det.dtype == np.complex128 for det in det_list])
-                if mag_and_phase:
-                    mag_ax = fig.add_subplot(211)
-                    phase_ax = fig.add_subplot(212, sharex=mag_ax)
-
-                if logx and logy:
-                    plot_fn = mag_ax.loglog if mag_and_phase else plt.loglog
-                elif logx:
-                    plot_fn = mag_ax.semilogx if mag_and_phase else plt.semilogx
-                elif logy:
-                    plot_fn = mag_ax.semilogy if mag_and_phase else plt.semilogy
                 else:
-                    plot_fn = mag_ax.plot if mag_and_phase else plt.plot
-
-                for det in det_list:
-                    if mag_and_phase:
-                        plot_fn(self.x1, np.abs(self[det]), label=det.name + " (abs)")
-                        mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$]")
-                        mag_ax.legend()
-
-                        phase = np.angle(self[det])
-                        phase_ax.plot(self.x1, np.degrees(phase) if degrees else phase, label=det.name + " (phase)")
-                        phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
-                        phase_ax.legend()
-                    else:
-                        plot_fn(self.x1, self[det], label=det.name)
-
-                if not mag_and_phase:
-                    if det.label is not None:
-                        plt.ylabel(f"{det.label} [{det.unit}]")
-                    plt.legend()
-
-                if self.p1.units:
-                    plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
-                else:
-                    plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
-
-                figures[det_type] = fig
+                    figures[det_type] = self.__plot_dets_out_1D(det_list, logx, logy, degrees)
 
         if figsize_scale != 1:
-            for fig in figures.values():
-                fig.set_size_inches(figsize_scale * fig.get_size_inches())
+            for figs_t in figures.values():
+                if isinstance(figs_t, dict):
+                    figs = list(figs_t.values())
+                elif isinstance(figs_t, list):
+                    figs = figs_t
+                else:
+                    figs = [figs_t]
+
+                for fig in figs:
+                    fig.set_size_inches(figsize_scale * fig.get_size_inches())
 
         if show:
             plt.show()
 
         return figures
+
+    def __plot_dets_out_1D(self, dets, logx, logy, degrees):
+        import matplotlib.pyplot as plt
+
+        fig = plt.figure()
+
+        mag_and_phase = any([det.dtype == np.complex128 for det in dets])
+        if mag_and_phase:
+            mag_ax = fig.add_subplot(211)
+            phase_ax = fig.add_subplot(212, sharex=mag_ax)
+
+        if logx and logy:
+            plot_fn = mag_ax.loglog if mag_and_phase else plt.loglog
+        elif logx:
+            plot_fn = mag_ax.semilogx if mag_and_phase else plt.semilogx
+        elif logy:
+            plot_fn = mag_ax.semilogy if mag_and_phase else plt.semilogy
+        else:
+            plot_fn = mag_ax.plot if mag_and_phase else plt.plot
+
+        for det in dets:
+            if mag_and_phase:
+                plot_fn(self.x1, np.abs(self[det]), label=det.name + " (abs)")
+                mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$]")
+                mag_ax.legend()
+
+                phase = np.angle(self[det])
+                phase_ax.plot(self.x1, np.degrees(phase) if degrees else phase, label=det.name + " (phase)")
+                phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
+                phase_ax.legend()
+            else:
+                plot_fn(self.x1, self[det], label=det.name)
+
+        if not mag_and_phase:
+            if det.label is not None:
+                plt.ylabel(f"{det.label} [{det.unit}]")
+            plt.legend()
+
+        if self.p1.units:
+            plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+        else:
+            plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
+
+        return fig
+
+    def __plot_dets_out_2D(self, det_type, dets, log, degrees, figures):
+        import matplotlib.pyplot as plt
+        import matplotlib.colors as colors
+
+        for det in dets:
+            fig = plt.figure()
+
+            data = self[det]
+
+            extent = [self.x1.min(), self.x1.max(), self.x2.min(), self.x2.max()]
+
+            mag_and_phase = det.dtype == np.complex128
+            # TODO (sjr) colour-bars
+            if mag_and_phase:
+                mag_ax = fig.add_subplot(211)
+                mag_ax.set_title(det.name + " (abs)")
+                phase_ax = fig.add_subplot(212)
+                phase_ax.set_title(det.name + " (phase)")
+
+                amp_data = np.abs(data)
+                norm = None
+                if log:
+                    norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+
+                mag_ax.imshow(np.abs(data), extent=extent, norm=norm, origin='lower')
+
+                phase = np.angle(data)
+                phase_ax.imshow(np.degrees(phase) if degrees else phase,
+                    extent=extent, origin='lower',
+                )
+
+                if self.p1.units:
+                    mag_ax.set_xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+                    phase_ax.set_xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+                else:
+                    mag_ax.set_xlabel(f"{self.p1.component.name} {self.p1.name}")
+                    phase_ax.set_xlabel(f"{self.p1.component.name} {self.p1.name}")
+
+                if self.p2.units:
+                    mag_ax.set_ylabel(f"{self.p2.component.name} {self.p2.name} [{self.p2.units}]")
+                    phase_ax.set_ylabel(f"{self.p2.component.name} {self.p2.name} [{self.p2.units}]")
+                else:
+                    mag_ax.set_ylabel(f"{self.p2.component.name} {self.p2.name}")
+                    phase_ax.set_ylabel(f"{self.p2.component.name} {self.p2.name}")
+
+            else:
+                plt.title(det.name)
+
+                norm = None
+                if log:
+                    norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
+
+                plt.imshow(data, extent=extent, norm=norm, origin='lower')
+                if self.p1.units:
+                    plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
+                else:
+                    plt.xlabel(f"{self.p1.component.name} {self.p1.name}")
+
+                if self.p2.units:
+                    plt.ylabel(f"{self.p2.component.name} {self.p2.name} [{self.p2.units}]")
+                else:
+                    plt.ylabel(f"{self.p2.component.name} {self.p2.name}")
+
+            fig.tight_layout()
+            if det_type in figures:
+                figures[det_type].append(fig)
+            else:
+                figures[det_type] = [fig]
+
+    def __plot_cameras_out(self, dets, log, index, figures):
+        import matplotlib.pyplot as plt
+        import matplotlib.animation as animation
+        import matplotlib.colors as colors
+
+        for det in dets:
+            fig = plt.figure()
+
+            if index is None:
+                # NOTE have to check __dict__ directly here otherwise __getitem__ is
+                #      called if hasattr(self, 'x1') is used
+                if not 'x1' in self.__dict__:
+                    data = self[det]
+                else:
+                    if 'x2' in self.__dict__:
+                        LOGGER.warn(f"Skipping CCD plot for {det.name} as multiple "
+                                    "axes have been defined.")
+                        continue
+
+                    ims = []
+                    for i in np.arange(self.x1.size):
+                        im = plt.imshow(
+                            np.abs(self[det][i]),
+                            extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                            animated=True
+                        )
+                        ims.append([im])
+
+                    plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                    plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                    # TODO (sjr) return a dict of det_name : animation_handle alongside
+                    #            the figures dict already returned by ArraySolution.plot
+                    ani = animation.ArtistAnimation(
+                        fig, ims,
+                        interval=50,
+                        blit=True,
+                    )
+                    continue
+            else:
+                data = self[det][index]
+
+            amp_data = np.abs(data)
+            norm = None
+            if log:
+                norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+
+            plt.imshow(
+                amp_data,
+                extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                norm=norm,
+                origin="lower"
+            )
+
+            plt.axis(aspect="image")
+            plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+            plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+            # TODO (sjr) colour-bar
+
+            if CCD in figures:
+                figures[CCD].append(fig)
+            else:
+                figures[CCD] = [fig]
