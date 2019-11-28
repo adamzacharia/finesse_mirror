@@ -6,6 +6,7 @@ from .base import BaseSolution
 
 from finesse.detectors import Detector, CCD
 from finesse.detectors import BeamProperty, BeamPropertyDetector
+from finesse.plotting.tools import add_colorbar
 
 LOGGER = logging.getLogger(__name__)
 
@@ -135,8 +136,8 @@ class ArraySolution(BaseSolution):
     def plot(
         self, detectors=None,
         index=None,
-        logx=False, logy=False, degrees=True,
-        figsize_scale=1,
+        log=False, logx=False, logy=False, degrees=True,
+        cmap=None, figsize_scale=1,
         show=True
     ):
         r"""Plots the outputs from the specified `detectors`, or all detectors in the executed
@@ -209,6 +210,10 @@ class ArraySolution(BaseSolution):
             to plot an image plot for. Defaults to `None`. For details on the behaviour see
             the "Multi-dimensional scan plotting behaviour" section above.
 
+        log : bool, optional
+            Use log-log scale. Also applies to image plots so that colours are normalised
+            on a log-scale between limits of image data. Defaults to `False`.
+
         logx : bool, optional
             Use log-scale on x-axis if appropriate, defaults to `False`.
 
@@ -255,6 +260,9 @@ class ArraySolution(BaseSolution):
                 else:
                     detector_type_map[type(detector)] = [detector]
 
+        if cmap is None:
+            cmap = plt.get_cmap()
+
         figures = {}
 
         for det_prop, det_list in bp_detector_map.items():
@@ -282,7 +290,7 @@ class ArraySolution(BaseSolution):
 
         for det_type, det_list in detector_type_map.items():
             if det_type == CCD:
-                self.__plot_cameras_out(det_list, logx and logy, index, figures)
+                self.__plot_cameras_out(det_list, log, index, cmap, figures)
             else:
                 if not 'x1' in self.__dict__:
                     LOGGER.warn("No x-axis has been defined, cannot plot outputs "
@@ -291,7 +299,7 @@ class ArraySolution(BaseSolution):
 
                 if 'x2' in self.__dict__:
                     self.__plot_dets_out_2D(
-                        det_type, det_list, logx and logy, degrees, figures
+                        det_type, det_list, log, degrees, cmap, figures
                     )
 
                 elif 'x3' in self.__dict__:
@@ -362,11 +370,21 @@ class ArraySolution(BaseSolution):
 
         return fig
 
-    def __plot_dets_out_2D(self, det_type, dets, log, degrees, figures):
+    def __plot_dets_out_2D(self, det_type, dets, log, degrees, cmap, figures):
         import matplotlib.pyplot as plt
         import matplotlib.colors as colors
 
         for det in dets:
+            if isinstance(cmap, dict):
+                if det.name in cmap:
+                    cmap = cmap[det.name]
+                elif det_type in cmap:
+                    cmap = cmap[det_type]
+                else:
+                    LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
+                                f"using default colormap.")
+                    cmap = plt.get_cmap()
+
             fig = plt.figure()
 
             data = self[det]
@@ -374,7 +392,6 @@ class ArraySolution(BaseSolution):
             extent = [self.x1.min(), self.x1.max(), self.x2.min(), self.x2.max()]
 
             mag_and_phase = det.dtype == np.complex128
-            # TODO (sjr) colour-bars
             if mag_and_phase:
                 mag_ax = fig.add_subplot(211)
                 mag_ax.set_title(det.name + " (abs)")
@@ -386,12 +403,19 @@ class ArraySolution(BaseSolution):
                 if log:
                     norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
 
-                mag_ax.imshow(np.abs(data), extent=extent, norm=norm, origin='lower')
+                mag_im = mag_ax.imshow(
+                    np.abs(data), extent=extent, norm=norm, origin='lower',
+                    cmap=cmap, aspect='auto'
+                )
+                add_colorbar(mag_im, label=r"Amplitude [$\sqrt{W}$]")
 
                 phase = np.angle(data)
-                phase_ax.imshow(np.degrees(phase) if degrees else phase,
-                    extent=extent, origin='lower',
+                phase_im = phase_ax.imshow(
+                    np.degrees(phase) if degrees else phase,
+                    extent=extent, origin='lower', aspect='auto',
+                    cmap=cmap
                 )
+                add_colorbar(phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
 
                 if self.p1.units:
                     mag_ax.set_xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
@@ -414,7 +438,12 @@ class ArraySolution(BaseSolution):
                 if log:
                     norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
 
-                plt.imshow(data, extent=extent, norm=norm, origin='lower')
+                im = plt.imshow(
+                    data, extent=extent, norm=norm, origin='lower',
+                    cmap=cmap, aspect='auto'
+                )
+                add_colorbar(im, label=f"{det.label} [{det.unit}]")
+
                 if self.p1.units:
                     plt.xlabel(f"{self.p1.component.name} {self.p1.name} [{self.p1.units}]")
                 else:
@@ -431,13 +460,24 @@ class ArraySolution(BaseSolution):
             else:
                 figures[det_type] = [fig]
 
-    def __plot_cameras_out(self, dets, log, index, figures):
+    def __plot_cameras_out(self, dets, log, index, cmap, figures):
         import matplotlib.pyplot as plt
         import matplotlib.animation as animation
         import matplotlib.colors as colors
 
         for det in dets:
+            if isinstance(cmap, dict):
+                if det.name in cmap:
+                    cmap = cmap[det.name]
+                elif CCD in cmap:
+                    cmap = cmap[CCD]
+                else:
+                    LOGGER.info(f"No entry for {det.name} or {CCD} in cmap, "
+                                f"using default colormap.")
+                    cmap = plt.get_cmap()
+
             fig = plt.figure()
+            extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()]
 
             if index is None:
                 # NOTE have to check __dict__ directly here otherwise __getitem__ is
@@ -451,10 +491,21 @@ class ArraySolution(BaseSolution):
                         continue
 
                     ims = []
-                    for i in np.arange(self.x1.size):
+
+                    # need to do an initial plot on first data point to create
+                    # the colorbar - this then gets updated when the image changes
+                    init_im = plt.imshow(
+                        np.abs(self[det][0]),
+                        extent=extent,
+                        animated=True
+                    )
+                    add_colorbar(init_im, label=det.name + r" [$\sqrt{W}$ px]")
+                    ims.append([init_im])
+
+                    for i in np.arange(1, self.x1.size):
                         im = plt.imshow(
                             np.abs(self[det][i]),
-                            extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                            extent=extent,
                             animated=True
                         )
                         ims.append([im])
@@ -477,9 +528,9 @@ class ArraySolution(BaseSolution):
             if log:
                 norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
 
-            plt.imshow(
+            im = plt.imshow(
                 amp_data,
-                extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()],
+                extent=extent,
                 norm=norm,
                 origin="lower"
             )
@@ -487,7 +538,8 @@ class ArraySolution(BaseSolution):
             plt.axis(aspect="image")
             plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
             plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
-            # TODO (sjr) colour-bar
+
+            add_colorbar(im, label=det.name + r" [$\sqrt{W}$ px]")
 
             if CCD in figures:
                 figures[CCD].append(fig)
