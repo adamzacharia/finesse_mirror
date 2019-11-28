@@ -29,61 +29,6 @@ def lambda0(model, value):
     model.lambda0 = value
     model.epsilon = value / (2 * np.pi)
 
-
-def gauss(model, node, **kwargs):
-    """
-    Set the q value at a node, either directly or by specifiying waist
-    size w0 and distance to waist z. Additionally, to set different q
-    values in x and y, x-y pairs of any of the above parameters can be
-    specified, such as qx, qy, w0x etc. For more detail, see
-    :class:`.gaussian.BeamParam`
-
-    Parameters
-    ==========
-    model: :class:`.Model`:
-        The model to modify
-
-    node: :class:`.components.Node`:
-        The node to set the q value at.
-
-    q: complex, optional:
-        Complex beam parameter at the node.
-
-    w0: float, optional:
-        Size of the beam waist (in metres). Must be specified together
-        with z.
-
-    z: float, optional:
-        Distance to the beam waist(in metres). Must be specified
-        together with w0
-    """
-    if "q" in kwargs:
-        if len(kwargs) > 1:
-            raise ValueError("Cannot specify both q and another parameter")
-        node.q = complex(kwargs["q"])
-    elif len({"qx", "qy"} & kwargs.keys()) > 0:
-        if len({"qx", "qy"} & kwargs.keys()) != 2:
-            raise ValueError("Must specify both qx and qy, or just q")
-        elif len(kwargs) != 2:
-            raise ValueError("Cannot specify qx, qy and another parameter")
-        node.q = (kwargs["qx"], kwargs["qy"])
-    elif len({"w0", "z"} & kwargs.keys()) > 0:
-        if len({"w0", "z"} & kwargs.keys()) != 2:
-            raise ValueError("Must specify both w0 and z")
-        elif len(kwargs) != 2:
-            raise ValueError("Cannot specify w0, z and another parameter")
-        node.q = gaussian.BeamParam(**kwargs)
-    elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
-        if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
-            raise ValueError("Must specify all of w0[xy] and z[xy]")
-        elif len(kwargs) != 4:
-            raise ValueError("Cannot specify w0[xy], z[xy] and another parameter")
-        node.q = (gaussian.BeamParam(w0=kwargs["w0x"], z=kwargs["zx"]),
-                  gaussian.BeamParam(w0=kwargs["w0y"], z=kwargs["zy"]),)
-    else:
-        raise ValueError("Invalid arguments to gauss")
-
-
 def modes(model, *args, **kwargs):
     """Wrapper around :func:`.Model.select_modes`"""
     if isinstance(args[0], list):
@@ -136,13 +81,13 @@ class KatParser:
             "qd": detectors.QuantumNoiseDetector,
             "quantum_shot_noise_detector": None,
             "qshot": None,
+            "gauss": gaussian.Gauss,
         },
     ]
 
     # Commands that don't construct a component, but perform some other
     # function (and hence don't have a mandatory name parameter)
     commands = {
-        "gauss": gauss,
         "lambda": lambda0,
         "maxtem": maxtem,
         "modes": modes,
@@ -408,7 +353,7 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("gauss", "lambda", "maxtem", "modes", "startnode")
+    @_("lambda", "maxtem", "modes", "startnode")
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -417,7 +362,7 @@ class _KatLEX(Lexer):
        "directional_beam_splitter", "quantum_noise_detector",
        "amplitude_detector", "signal_generator", "power_detector",
        "beam_splitter", "attribute", "modulator", "constant", "function",
-       "isolator", "variable", "cavity", "mirror", "const", "laser", "qshot",
+       "isolator", "variable", "cavity", "mirror", "const", "gauss", "laser", "qshot",
        "space", "xaxis", "attr", "fsig", "func", "isol", "lens", "lock",
        "mask", "cav", "ccd", "dbs", "mod", "put", "tem", "var", "ad", "bp",
        "bs", "pd", "qd", "sg", "l", "m", "s")

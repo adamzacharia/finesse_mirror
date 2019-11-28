@@ -5,7 +5,122 @@ Gaussian beam related tools and utilities.
 import math
 import numpy as np
 
+from finesse import _CONFIG
+
+from finesse.element import model_parameter, Rebuild, ModelElement
 from finesse.utilities.maths import complex_equal
+
+@model_parameter('w0', None, Rebuild.HOM, validate='_validate_w0')
+@model_parameter('z', None, Rebuild.HOM, validate='_validate_z')
+@model_parameter('w0x', None, Rebuild.HOM, validate='_validate_w0x')
+@model_parameter('w0y', None, Rebuild.HOM, validate='_validate_w0y')
+@model_parameter('zx', None, Rebuild.HOM, validate='_validate_zx')
+@model_parameter('zy', None, Rebuild.HOM, validate='_validate_zy')
+class Gauss(ModelElement):
+    """User-set beam parameter(s) at a specific node of a model."""
+    def __init__(self, name, node, wl=None, nr=None, **kwargs):
+        super().__init__(name)
+
+        self.__node = node
+
+        if wl is None:
+            if self.has_model:
+                wl = self._model.lambda0
+            else:
+                wl = _CONFIG['constants'].getfloat('lambda0')
+        if nr is None:
+            if self.has_model:
+                att_space = node.space
+                if att_space is not None:
+                    nr = att_space.nr.value
+                else:
+                    nr = 1
+            else:
+                nr = 1
+
+        if "q" in kwargs:
+            if len(kwargs) > 1:
+                raise ValueError("Cannot specify both q and another parameter")
+
+            qx = qy = complex(kwargs["q"])
+        elif len({"qx", "qy"} & kwargs.keys()) > 0:
+            if len({"qx", "qy"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both qx and qy, or just q")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify qx, qy and another parameter")
+
+            qx = kwargs["qx"]
+            qy = kwargs["qy"]
+        elif len({"w0", "z"} & kwargs.keys()) > 0:
+            if len({"w0", "z"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both w0 and z")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify w0, z and another parameter")
+
+            qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
+        elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
+            if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
+                raise ValueError("Must specify all of w0[xy] and z[xy]")
+            elif len(kwargs) != 4:
+                raise ValueError("Cannot specify w0[xy], z[xy] and another parameter")
+
+            qx = BeamParam(w0=kwargs["w0x"], z=kwargs["zx"])
+            qy = BeamParam(w0=kwargs["w0y"], z=kwargs["zy"])
+        else:
+            raise ValueError("Invalid arguments to Gauss.")
+
+        if not isinstance(qx, BeamParam):
+            self.qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+        else:
+            self.qx = qx
+
+        if not isinstance(qy, BeamParam):
+            self.qy = BeamParam(q=qx, wavelength=wl, nr=nr)
+        else:
+            self.qy = qy
+
+    @property
+    def node(self):
+        return self.__node
+
+    def _validate_w0(self, value):
+        self.qx.w0 = value
+        self.qy.w0 = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qx=self.qx, qy=self.qy)
+        return value
+
+    def _validate_z(self, value):
+        self.qx.z = value
+        self.qy.z = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qx=self.qx, qy=self.qy)
+        return value
+
+    def _validate_w0x(self, value):
+        self.qx.w0 = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qx=self.qx)
+        return value
+
+    def _validate_w0y(self, value):
+        self.qy.w0 = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qy=self.qy)
+        return value
+
+    def _validate_zx(self, value):
+        self.qx.z = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qx=self.qx)
+        return value
+
+    def _validate_zy(self, value):
+        self.qy.w0 = value
+        if self.has_model:
+            self._model.update_gauss(self.node, qy=self.qy)
+        return value
+
 
 class BeamParam(object):
     """

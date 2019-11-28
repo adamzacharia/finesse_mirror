@@ -10,7 +10,7 @@ from collections import OrderedDict
 from copy import deepcopy
 from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam
+from finesse.gaussian import Gauss
 from finesse.utilities import check_name
 
 class QSetMode(enum.Enum):
@@ -431,16 +431,6 @@ class OpticalNode(Node):
         """
         return getattr(self.port, 'o' if self.is_input else 'i')
 
-    def __q_set_check(self, value):
-        if isinstance(value, complex):
-            return BeamParam(q=value)
-        if isinstance(value, BeamParam):
-            return value
-        raise TypeError(
-            "The type of q must be either "
-            "finesse.gaussian.BeamParam or complex."
-        )
-
     @property
     def q_mode(self):
         """The set-mode(s) of the nodes' `q` value.
@@ -478,14 +468,15 @@ class OpticalNode(Node):
     @q.setter
     def q(self, value):
         if hasattr(value, '__getitem__'): # both qx and qy specified
-            try:
-                self.qx = value[0]
-                self.qy = value[1]
-            except TypeError: raise
+            self.qx = value[0]
+            self.qy = value[1]
         else: # only one q specified
-            try:
-                self._model.set_q_at(self, self.__q_set_check(value), direction="both")
-            except TypeError: raise
+            if self in self._model.gauss_commands:
+                self._model.update_gauss(self, qx=value, qy=value)
+
+            else:
+                name = f"g{self.component.name}"
+                self._model.add(Gauss(name, self, qx=value, qy=value))
 
     @property
     def qx(self):
@@ -503,9 +494,12 @@ class OpticalNode(Node):
 
     @qx.setter
     def qx(self, value):
-        try:
-            self._model.set_q_at(self, self.__q_set_check(value), direction='x')
-        except TypeError: raise
+        if self in self._model.gauss_commands:
+            self._model.update_gauss(self, qx=value)
+
+        else:
+            name = f"g{self.component.name}_x"
+            self._model.add(Gauss(name, self, qx=value))
 
     @property
     def qy(self):
@@ -523,12 +517,13 @@ class OpticalNode(Node):
 
     @qy.setter
     def qy(self, value):
-        try:
-            self._model.set_q_at(self, self.__q_set_check(value), direction='y')
-        except TypeError: raise
+        if self in self._model.gauss_commands:
+            self._model.update_gauss(self, qy=value)
 
-    # FIXME (sjr) this is quite slow (run playground/beam_tracing/simulation_traces/aligo/trace_aligo.py
-    #             to get the profiling results - OpticalNode.space consumes ~25% of the cumulative time)
+        else:
+            name = f"g{self.component.name}_y"
+            self._model.add(Gauss(name, self, qy=value))
+
     @property
     def space(self):
         """A reference to the :class:`.Space`

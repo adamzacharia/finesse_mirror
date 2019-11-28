@@ -27,7 +27,7 @@ from finesse.element import ModelElement, Symbol
 from finesse.enums import SpatialType
 from finesse.exceptions import NodeException, ComponentNotConnected
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam
+from finesse.gaussian import BeamParam, Gauss
 from finesse.paths import OpticalPath
 from finesse.tracing import Tracer, SimulationTraceSolution, TraceType, TraceDataEntry
 from finesse.utilities import valid_name, pairwise
@@ -859,6 +859,9 @@ class Model(object):
             if isinstance(obj, FrequencyGenerator):
                 self._frequency_generators.append(obj)
 
+        elif isinstance(obj, Gauss):
+            self.__gauss_commands[obj.node] = TraceDataEntry(obj.qx, obj.qy, QSetMode.USER)
+
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
             # if the object isn't any of these the bare minimum contract is that we
@@ -1642,6 +1645,24 @@ class Model(object):
 
         self.set_q_at(node, (qx_bp, qy_bp))
 
+    def update_gauss(self, node, qx=None, qy=None):
+        gauss = self.__gauss_commands.get(node)
+        if gauss is None:
+            raise ValueError(f"Node {node} is not in gauss commands.")
+
+        if qx is None and qy is None:
+            LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
+
+        if qx is not None:
+            #self.__gauss_commands[node].qx = qx
+            self.__gauss_commands[node] = TraceDataEntry(qx, gauss.qy, gauss.set_mode)
+        if qy is not None:
+            #self.__gauss_commands[node].qy = qy
+            self.__gauss_commands[node] = TraceDataEntry(gauss.qx,qy, gauss.set_mode)
+
+        self._retrace_required = True
+
+    # TODO (sjr) remove this method after changing create_mismatch
     def set_q_at(self, node, q, direction=None):
         """Updates the beam parameter at a specified `node` in the
         configuration.
