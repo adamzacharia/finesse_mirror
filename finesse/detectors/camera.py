@@ -10,7 +10,7 @@ import logging
 
 LOGGER = logging.getLogger(__name__)
 
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, any_changing
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute import ccd_output, pixel_output
@@ -20,11 +20,17 @@ from finesse.utilities.misc import find_nearest
 class Camera(Detector, ABC):
     """Base camera class."""
     def __init__(self, name, node, scale_to_waist, dtype, f=None):
-        Detector.__init__(self, name, node, dtype)
+        if isinstance(self, CCD):
+            label = "CCD image"
+        else:
+            label = "Single pixel image"
+
+        Detector.__init__(self, name, node, dtype, label=label)
         self.__waist_scaled = scale_to_waist
         self.f = f
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
         self.__single_freq = f is not None
+        self._captured_first = False
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -47,6 +53,38 @@ class Camera(Detector, ABC):
         """
         return self.__single_freq
 
+    def _recompute(self, changing, freqs_changing):
+        return (
+            changing or freqs_changing
+            or self._model._trace_changed
+            or not self._captured_first
+        )
+
+    def _caching(self, is_changing, f, DC, AC):
+        changing = any_changing(is_changing)
+
+        freq = DC.frequency_map.get(f, None)
+        sim = DC
+
+        if freq is None and AC is not None:
+            freq = AC.frequency_map.get(f, None)
+            sim = AC
+
+        if freq is None and self.is_monochromatic:
+            LOGGER.warning(f"Camera {self.name} is looking for a frequency: {f} Hz"
+                            " that is not being modelled, returning None")
+            return sim, freq, True
+
+        freqs_changing = any(freq_.symbol.is_changing for freq_ in sim.frequencies)
+
+        if not self._recompute(changing, freqs_changing):
+            LOGGER.info(f"Returning cached image in {self.name} as no dependencies changed.")
+            return sim, freq, True
+
+        if freqs_changing or not self._captured_first:
+            self._cached_freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
+
+        return sim, freq, False
 
 # FIXME (sjr) annoying to have to redefine model parameters for derived classes
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
@@ -119,22 +157,13 @@ class CCD(Camera):
         return self.__y
 
     def get_output(self, DC, AC):
-        # TODO (sjr) need to do some caching here otherwise taking an image
-        #            of the beam every data point is very slow
         values, is_changing = self._eval_parameters()
-        f = values['f']
+        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        freq = DC.frequency_map.get(f, None)
-        sim = DC
-
-        if freq is None and AC is not None:
-            freq = AC.frequency_map.get(f, None)
-            sim = AC
-
-        if freq is None and self.is_monochromatic:
-            LOGGER.warning(f"CCD: {self.name} is looking for a frequency: {f} Hz"
-                            " that is not being modelled, returning None")
+        if freq is None:
             return None
+        if cache:
+            return self._out.copy()
 
         node_q_map = sim.model.last_trace
         qx, qy, _ = node_q_map[self._node]
@@ -146,13 +175,9 @@ class CCD(Camera):
             x = self.x
             y = self.y
 
-        # TODO (sjr) should probably cache this rather than re-constructing
-        #            this array with every call to get_output
-        freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
-
         node_id = sim.node_id(self._node)
         ccd_output(
-            sim, node_id, freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
+            sim, node_id, self._cached_freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
             out=self._out, f=None if not self.is_monochromatic else freq.f
         )
@@ -244,25 +269,19 @@ class Pixel(Camera):
 
         self.x = x
         self.y = y
+        self._out = complex(0, 0)
 
-    # TODO (sjr) move common code to Camera.get_output (or another suitably named method)
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
         x = values["x"]
         y = values["y"]
-        f = values["f"]
 
-        freq = DC.frequency_map.get(f, None)
-        sim = DC
+        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if freq is None and AC is not None:
-            freq = AC.frequency_map.get(f, None)
-            sim = AC
-
-        if freq is None and self.is_monochromatic:
-            LOGGER.warning(f"Pixel detector: {self.name} is looking for a frequency: {f} Hz"
-                            " that is not being modelled, returning None")
+        if freq is None:
             return None
+        if cache:
+            return self._out
 
         node_q_map = sim.model.last_trace
         qx, qy, _ = node_q_map[self._node]
@@ -271,15 +290,13 @@ class Pixel(Camera):
             x *= qx.w0
             y *= qy.w0
 
-        # TODO (sjr) should probably cache this rather than re-constructing
-        #            this array with every call to get_output
-        freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
-
         node_id = sim.node_id(self._node)
-        return pixel_output(
-            sim, node_id, freqs, sim.homs, qx.q, qy.q,
+        self._out = pixel_output(
+            sim, node_id, self._cached_freqs, sim.homs, qx.q, qy.q,
             x, y,
             self._nr, sim.model.lambda0,
             sim.model.phase_config.ZERO_TEM00_GOUY,
             f=None if not self.is_monochromatic else freq.f
         )
+
+        return self._out
