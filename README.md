@@ -11,26 +11,61 @@ At the same time we invite participation to the development of Finesse. You can 
 
 ## Installing the development environment
 
-For example, using Anaconda you could install the required packages as shown below.
+### Via conda
 
-Into a new conda environment:<br>
-```conda env create -n finesse3 -f environment.yml```
+Both guides below assume that your current working directory is the root
+of your local copy of this repository.
 
-Or into your existing conda environment:<br>
-```conda env update -f environment.yml```
+#### Linux / MacOS
 
-Finally you could collect the dependencies manually:<br>
-```conda install numpy cython```<br>
-```conda install -c conda-forge suitesparse```
+Using Anaconda you should install the required packages as shown below.
 
-For building the documentation:<br>
-```conda install sphinx sphinx_rtd_theme numpydoc```<br>
-```conda install -c conda-forge sphinxcontrib-bibtex```<br>
-```pip install sphinxcontrib-katex```
+Into a new conda environment:
 
-To install Finesse 3 (from the above conda environment) do:
-```make```
-```pip install -e .```
+```
+conda env create -n finesse3 -f environment.yml
+```
+
+Or into your existing conda environment:
+
+```
+conda env update -f environment.yml
+```
+
+Then to install Finesse 3 (from the above conda environment) in development mode, simply run:
+
+```
+pip install -e .
+```
+
+#### Windows
+
+Using Anaconda you should install the required packages as shown below.
+
+Into a new conda environment:
+
+```
+conda env create -n finesse3 -f environment_win.yml
+```
+
+Or into your existing conda environment:
+
+```
+conda env update -f environment_win.yml
+```
+
+Noting that you must use `environment_win.yml` **not** `environment.yml`. Then to
+build the Cython extensions of Finesse 3 you need to run:
+
+```
+python setup.py build_ext --compiler=mingw32 --build-lib .
+```
+
+Finally, you can then install Finesse 3 in development mode with:
+
+```
+pip install -e .
+```
 
 ## Some guiding principles for the development
 
