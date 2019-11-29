@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 import finesse
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 1 0 n0
@@ -20,8 +22,5 @@ xaxis ITM xbeta lin 0 100u 100
 pd R nITM1
 """, True)
 
-cProfile.run("model.run()", "misaligned_mirror.prof")
-p = pstats.Stats("misaligned_mirror.prof")
-p.sort_stats("time")
-p.print_stats(25)
+profile("misaligned_mirror.prof")
 

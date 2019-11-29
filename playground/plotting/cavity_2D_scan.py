@@ -16,7 +16,7 @@ m ETM R=0.99 T=0.01 Rc=10
 
 modes even maxtem=4
 
-gauss L0.p1.o q=(-0.2+2.5j)
+gauss gL0 L0.p1.o q=(-0.2+2.5j)
 cav FP ITM.p2.o ITM.p2.i
 
 pd refl ITM.p1.o

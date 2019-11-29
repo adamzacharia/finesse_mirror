@@ -1,0 +1,537 @@
+import logging
+
+import numpy as np
+
+from finesse.detectors import Detector, CCD
+from finesse.detectors import BeamProperty, BeamPropertyDetector
+from finesse.plotting.tools import add_colorbar
+
+LOGGER = logging.getLogger(__name__)
+
+
+def plot(
+    out, detectors=None,
+    index=None,
+    log=False, logx=False, logy=False, degrees=True,
+    cmap=None, figsize_scale=1,
+    show=True
+):
+    r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
+    detectors in the executed model if `detectors` is `None`.
+
+    Detectors are sorted by their type and the outputs of each are plotted on their own figure
+    accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power detector
+    outputs on another figure etc.
+
+    .. note::
+
+        It is recommended to use this method alongside the features of the :mod:`finesse.plotting`
+        sub-module. This then means that all figures produced by this function will use matplotlib
+        rcParams corresponding to the style selected with :func:`finesse.plotting.use`.
+
+        For example::
+
+            import finesse
+            finesse.plotting.init()
+
+            model = finesse.parse(\"""
+            l L0 P=1
+
+            s s0 L0.p1 ITM.p1
+
+            m ITM R=0.99 T=0.01 Rc=inf
+            s CAV ITM.p2 ETM.p1 L=1
+            m ETM R=0.99 T=0.01 Rc=10
+
+            maxtem 4
+
+            gauss L0.p1.o q=(-0.4+2j)
+            cav FP ITM.p2.o ITM.p2.i
+
+            xaxis &L0.f (-100M) 100M 1000 lin
+
+            ad ad00 ETM.p1.i f=&L0.f n=0 m=0
+            ad ad02 ETM.p1.i f=&L0.f n=0 m=2
+
+            pd C ETM.p1.i
+            \""")
+            model.run().plot(logy=True, figsize_scale=2)
+
+        will produce two figures (one for the power-detector output and another for the
+        amplitude detectors) which use rcParams from the `default` style-sheet. Using
+        `figsize_scale` here then scales these figures whilst keeping the proportions
+        defined in this style-sheet constant.
+
+    .. rubric:: Multi-dimensional scan plotting behaviour
+
+    If multiple parameters have been scanned in the underlying model associated
+    with this solution object, then the form of the resulting plots produced here
+    will depend on a number of options:
+
+    - If two parameters have been scanned then all non-CCD detector ouputs will be plotted
+        on separate image plot figures. All CCD plots will be ignored.
+    - If a single parameter has been scanned and `index` is not specified then all CCD detector
+        outputs will be plotted on separate animated figures. Or if `index` is specified, then
+        all CCD detector outputs will be plotted on separate image plot figures *at the specified index
+        of the scanned axis*.
+
+    Parameters
+    ----------
+    out : :class:`.ArraySolution`
+        The solution output object.
+
+    detectors : sequence or str or :class:`.Detector`, optional
+        An iterable of strings (corresponding to detector names) or :class:`.Detector`
+        instances. Defaults to `None` so that all detector outputs are plotted.
+
+    index : int, optional
+        Applicable only for multi-dimensional analyses. Specifies which index of the run
+        to plot an image plot for. Defaults to `None`. For details on the behaviour see
+        the "Multi-dimensional scan plotting behaviour" section above.
+
+    log : bool, optional
+        Use log-log scale. Also applies to image plots so that colours are normalised
+        on a log-scale between limits of image data. Defaults to `False`.
+
+    logx : bool, optional
+        Use log-scale on x-axis if appropriate, defaults to `False`.
+
+    logy : bool, optional
+        Use log-scale on y-axis if appropriate, defaults to `False`.
+
+    degrees : bool, optional
+        Plots angle and phase outputs in degrees, defaults to `True`.
+
+    figsize_scale : scalar, optional
+        Scales the size of all produced figures by a fixed amount. This has the advantage
+        of keeping the original figure proportions intact.
+
+    show : bool, optional
+        Shows all the produced figures if true, defaults to `True`.
+
+    Returns
+    -------
+    out : tuple (size 2) of dicts
+        A dictionary of `type(detector) : figures` mappings and a dictionary
+        of `detector.name : animation` mappings.
+    """
+    import matplotlib.pyplot as plt
+
+    if detectors is None:
+        detectors = out._model.detectors
+
+    # TODO (sjr) allow detectors arg to be a Detector type (or list of)
+    if isinstance(detectors, str) or isinstance(detectors, Detector):
+        detectors = [detectors]
+
+    detector_type_map = {}
+    bp_detector_map = {}
+    for detector in detectors:
+        if isinstance(detector, str):
+            detector = out._model.elements[detector]
+        if isinstance(detector, BeamPropertyDetector):
+            if detector.detecting in bp_detector_map:
+                bp_detector_map[detector.detecting].append(detector)
+            else:
+                bp_detector_map[detector.detecting] = [detector]
+        else:
+            if type(detector) in detector_type_map:
+                detector_type_map[type(detector)].append(detector)
+            else:
+                detector_type_map[type(detector)] = [detector]
+
+    if cmap is None:
+        cmap = plt.get_cmap()
+
+    figures = {}
+    animations = {}
+
+    for det_prop, det_list in bp_detector_map.items():
+        if det_prop == BeamProperty.Q:
+            continue
+
+        fig = plt.figure()
+
+        for det in det_list:
+            plt.plot(out.x1, out[det], label=det.name)
+
+        if det.label is not None:
+            plt.ylabel(f"{det.label} [{det.unit}]")
+        plt.legend()
+
+        if out.p1.units:
+            plt.xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+        else:
+            plt.xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+        if BeamPropertyDetector in figures:
+            figures[BeamPropertyDetector][det_prop] = fig
+        else:
+            figures[BeamPropertyDetector] = {}
+
+    for det_type, det_list in detector_type_map.items():
+        if det_type == CCD:
+            __plot_cameras_out(out,
+                det_list, log, index, cmap,
+                figures, animations
+            )
+        else:
+            if not out.axes:
+                LOGGER.warn("No x-axes have been defined, unable to plot the "
+                            f"outputs of any detectors of type {det_type}")
+            if out.axes == 1:
+                __plot_dets_out_1D(out,
+                    det_type,det_list, logx, logy, degrees, figures
+                )
+            elif out.axes == 2:
+                __plot_dets_out_2D(out,
+                    det_type, det_list, log, degrees, cmap, figures
+                )
+            elif out.axes == 3:
+                __plot_dets_out_animated(out,
+                    det_type, det_list, degrees, cmap,
+                    figures, animations
+                )
+            else:
+                LOGGER.warn(f"Unable to produce plots of {out.axes}-dimensional data.")
+
+    if figsize_scale != 1:
+        for figs_t in figures.values():
+            if isinstance(figs_t, dict):
+                figs = list(figs_t.values())
+            elif isinstance(figs_t, list):
+                figs = figs_t
+            else:
+                figs = [figs_t]
+
+            for fig in figs:
+                fig.set_size_inches(figsize_scale * fig.get_size_inches())
+
+    if show:
+        plt.show()
+
+    return figures, animations
+
+def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure()
+
+    mag_and_phase = any([det.dtype == np.complex128 for det in dets])
+    if mag_and_phase:
+        mag_ax = fig.add_subplot(211)
+        phase_ax = fig.add_subplot(212, sharex=mag_ax)
+
+    if logx and logy:
+        plot_fn = mag_ax.loglog if mag_and_phase else plt.loglog
+    elif logx:
+        plot_fn = mag_ax.semilogx if mag_and_phase else plt.semilogx
+    elif logy:
+        plot_fn = mag_ax.semilogy if mag_and_phase else plt.semilogy
+    else:
+        plot_fn = mag_ax.plot if mag_and_phase else plt.plot
+
+    for det in dets:
+        if mag_and_phase:
+            plot_fn(out.x1, np.abs(out[det]), label=det.name + " (abs)")
+            mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$]")
+            mag_ax.legend()
+
+            phase = np.angle(out[det])
+            phase_ax.plot(out.x1, np.degrees(phase) if degrees else phase, label=det.name + " (phase)")
+            phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
+            phase_ax.legend()
+        else:
+            plot_fn(out.x1, out[det], label=det.name)
+
+    if not mag_and_phase:
+        if det.label is not None:
+            plt.ylabel(f"{det.label} [{det.unit}]")
+        plt.legend()
+
+    if out.p1.units:
+        plt.xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+    else:
+        plt.xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+    figures[det_type] = fig
+
+def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
+    import matplotlib.pyplot as plt
+    import matplotlib.colors as colors
+
+    for det in dets:
+        if isinstance(cmap, dict):
+            if det.name in cmap:
+                cmap = cmap[det.name]
+            elif det_type in cmap:
+                cmap = cmap[det_type]
+            else:
+                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
+                            f"using default colormap.")
+                cmap = plt.get_cmap()
+
+        fig = plt.figure()
+
+        data = out[det]
+
+        extent = [out.x1.min(), out.x1.max(), out.x2.min(), out.x2.max()]
+
+        mag_and_phase = det.dtype == np.complex128
+        if mag_and_phase:
+            mag_ax = fig.add_subplot(211)
+            mag_ax.set_title(det.name + " (abs)")
+            phase_ax = fig.add_subplot(212)
+            phase_ax.set_title(det.name + " (phase)")
+
+            amp_data = np.abs(data)
+            norm = None
+            if log:
+                norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+
+            mag_im = mag_ax.imshow(
+                amp_data, extent=extent, norm=norm, origin='lower',
+                cmap=cmap, aspect='auto'
+            )
+            add_colorbar(mag_im, label=r"Amplitude [$\sqrt{W}$]")
+
+            phase = np.angle(data)
+            phase_im = phase_ax.imshow(
+                np.degrees(phase) if degrees else phase,
+                extent=extent, origin='lower', aspect='auto',
+                cmap=cmap
+            )
+            add_colorbar(phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
+
+            if out.p1.units:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+            else:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            if out.p2.units:
+                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+            else:
+                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
+                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
+
+        else:
+            plt.title(det.name)
+
+            norm = None
+            if log:
+                norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
+
+            im = plt.imshow(
+                data, extent=extent, norm=norm, origin='lower',
+                cmap=cmap, aspect='auto'
+            )
+            add_colorbar(im, label=f"{det.label} [{det.unit}]")
+
+            if out.p1.units:
+                plt.xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+            else:
+                plt.xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            if out.p2.units:
+                plt.ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+            else:
+                plt.ylabel(f"{out.p2.component.name} {out.p2.name}")
+
+        fig.tight_layout()
+        if det_type in figures:
+            figures[det_type].append(fig)
+        else:
+            figures[det_type] = [fig]
+
+def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animations):
+    import matplotlib.pyplot as plt
+    import matplotlib.animation as animation
+
+    for det in dets:
+        if isinstance(cmap, dict):
+            if det.name in cmap:
+                cmap = cmap[det.name]
+            elif det_type in cmap:
+                cmap = cmap[det_type]
+            else:
+                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
+                            f"using default colormap.")
+                cmap = plt.get_cmap()
+
+        fig = plt.figure()
+        extent = [out.x1.min(), out.x1.max(), out.x2.min(), out.x2.max()]
+        data = out[det]
+
+        ims = []
+
+        mag_and_phase = det.dtype == np.complex128
+        if mag_and_phase:
+            mag_ax = fig.add_subplot(211)
+            mag_ax.set_title(det.name + " (abs)")
+            phase_ax = fig.add_subplot(212)
+            phase_ax.set_title(det.name + " (phase)")
+
+            amp_data = np.abs(data)
+            phase_data = np.angle(data)
+            if degrees:
+                phase_data = np.degrees(phase_data)
+
+            init_mag_im = mag_ax.imshow(
+                amp_data[0], extent=extent, origin='lower',
+                cmap=cmap, aspect='auto', animated=True
+            )
+            add_colorbar(init_mag_im, label=r"Amplitude [$\sqrt{W}$]")
+
+            init_phase_im = phase_ax.imshow(
+                phase_data[0], extent=extent, origin='lower',
+                cmap=cmap, aspect='auto', animated=True
+            )
+            add_colorbar(init_phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
+
+            ims.append([init_mag_im, init_phase_im])
+
+            for i in np.arange(1, out.x3.size):
+                mag_im = mag_ax.imshow(
+                    amp_data[i], extent=extent, cmap=cmap, aspect='auto',
+                    animated=True
+                )
+                phase_im = phase_ax.imshow(
+                    phase_data[i], extent=extent, cmap=cmap, aspect='auto',
+                    animated=True
+                )
+                ims.append([mag_im, phase_im])
+
+            if out.p1.units:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+            else:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            if out.p2.units:
+                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+            else:
+                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
+                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
+        else:
+            plt.title(det.name)
+
+            init_im = plt.imshow(
+                data[0], extent=extent, cmap=cmap, aspect='auto',
+                animated=True
+            )
+            add_colorbar(init_im, label=f"{det.label} [{det.unit}]")
+            ims.append([init_im])
+
+            for i in np.arange(1, out.x3.size):
+                im = plt.imshow(
+                    data[i], extent=extent, cmap=cmap, aspect='auto',
+                    animated=True
+                )
+                ims.append([im])
+
+            if out.p1.units:
+                plt.xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+            else:
+                plt.xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            if out.p2.units:
+                plt.ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+            else:
+                plt.ylabel(f"{out.p2.component.name} {out.p2.name}")
+
+        animations[det.name] = animation.ArtistAnimation(
+            fig, ims, interval=50, blit=True
+        )
+
+        if det_type in figures:
+            figures[det_type].append(fig)
+        else:
+            figures[det_type] = [fig]
+
+def __plot_cameras_out(out, dets, log, index, cmap, figures, animations):
+    import matplotlib.pyplot as plt
+    import matplotlib.animation as animation
+    import matplotlib.colors as colors
+
+    for det in dets:
+        if isinstance(cmap, dict):
+            if det.name in cmap:
+                cmap = cmap[det.name]
+            elif CCD in cmap:
+                cmap = cmap[CCD]
+            else:
+                LOGGER.info(f"No entry for {det.name} or {CCD} in cmap, "
+                            f"using default colormap.")
+                cmap = plt.get_cmap()
+
+        fig = plt.figure()
+        extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()]
+
+        if index is None and out.axes:
+            if out.axes == 2:
+                LOGGER.warn(f"Skipping CCD plot for {det.name} as multiple "
+                            "axes have been defined.")
+                continue
+
+            ims = []
+
+            # need to do an initial plot on first data point to create
+            # the colorbar - this then gets updated when the image changes
+            init_im = plt.imshow(
+                np.abs(out[det][0]),
+                extent=extent,
+                animated=True
+            )
+            add_colorbar(init_im, label=det.name + r" [$\sqrt{W}$ px]")
+            ims.append([init_im])
+
+            for i in np.arange(1, out.x1.size):
+                im = plt.imshow(
+                    np.abs(out[det][i]),
+                    extent=extent,
+                    animated=True
+                )
+                ims.append([im])
+
+            plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+            plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+
+            animations[det.name] = animation.ArtistAnimation(
+                fig, ims,
+                interval=50,
+                blit=True,
+            )
+        else:
+            if index is not None:
+                data = out[det][index]
+            else:
+                data = out[det]
+
+            amp_data = np.abs(data)
+            norm = None
+            if log:
+                norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+
+            im = plt.imshow(
+                amp_data,
+                extent=extent,
+                norm=norm,
+                origin="lower"
+            )
+
+            plt.axis(aspect="image")
+            plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+            plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+
+            add_colorbar(im, label=det.name + r" [$\sqrt{W}$ px]")
+
+        if CCD in figures:
+            figures[CCD].append(fig)
+        else:
+            figures[CCD] = [fig]
+

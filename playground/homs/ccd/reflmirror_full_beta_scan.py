@@ -7,7 +7,7 @@ s s2 L0.p1 ITM.p1 L=1
 
 m ITM R=0.99 T=0.01
 
-gauss L0.p1.o q=(-2+3j)
+gauss gL0 L0.p1.o q=(-2+3j)
 modes x 4
 
 ccd refl_im ITM.p1.o xlim=3 ylim=3 npts=150 f=0

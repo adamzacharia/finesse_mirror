@@ -8,7 +8,7 @@ s s2 L0.p1 ITM.p1 L=1
 
 m ITM R=0.99 T=0.01
 
-gauss L0.p1.o q=(-2+3j)
+gauss gL0 L0.p1.o q=(-2+3j)
 maxtem 2
 
 #pixel refl_px ITM.p1.o f=0

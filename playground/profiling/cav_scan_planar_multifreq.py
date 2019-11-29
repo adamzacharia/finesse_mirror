@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 import finesse
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 P=1
@@ -23,8 +25,5 @@ xaxis &L0.f (-100M) 100M 500 lin
 pd circ ETM.p1.i
 """)
 
-cProfile.run("model.run()", "multi_freq_plane_wave_cav.prof")
-p = pstats.Stats("multi_freq_plane_wave_cav.prof")
-p.sort_stats("time")
-p.print_stats(25)
+profile("multi_freq_plane_wave_cav.prof")
 

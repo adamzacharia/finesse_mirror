@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 from finesse.parse.legacy import KatParser
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 k = KatParser()
 with open("../aligo/design.kat", "r") as file:
@@ -10,7 +12,5 @@ with open("../aligo/design.kat", "r") as file:
 k.parse(katfile)
 model = k.build()
 ifo = model.model
-cProfile.run("ifo.beam_trace()", "aligo_beamtrace_profile.prof")
-p = pstats.Stats("aligo_beamtrace_profile.prof")
-p.sort_stats("time")
-p.print_stats(25)
+
+profile("aligo_beamtrace_profile.prof", statement="ifo.beam_trace()")

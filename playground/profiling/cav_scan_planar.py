@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 import finesse
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 P=1 f=0
@@ -18,13 +20,9 @@ m ETM (
     0.01
 )
 
-xaxis &ITM.phi (-180) 180 1000 lin
+xaxis &L0.f (-100M) 100M 2000 lin
 
 pd C ETM.p1.i
 """)
 
-cProfile.run("model.run()", "cav_scan_planar.prof")
-p = pstats.Stats("cav_scan_planar.prof")
-p.sort_stats("time")
-p.print_stats(25)
-
+profile("cav_scan_planar.prof")

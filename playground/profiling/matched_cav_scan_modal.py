@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 import finesse
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 1 0 n0
@@ -19,13 +21,9 @@ maxtem 4
 
 cav FP ITM nITM2 ETM nETM1
 
-xaxis L0 f lin -100M 100M 2000
+xaxis L0 f lin -100M 100M 200
 
 pd C nETM1
 """, True)
 
-cProfile.run("model.run()", "matched_cav_scan_profile.prof")
-p = pstats.Stats("matched_cav_scan_profile.prof")
-p.sort_stats("time")
-p.print_stats(25)
-
+profile("matched_cav_scan_profile.prof")

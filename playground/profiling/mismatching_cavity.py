@@ -1,7 +1,9 @@
-import cProfile
-import pstats
-
 import finesse
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 P=1
@@ -25,8 +27,5 @@ ifo = model.model
 ifo.create_mismatch(ifo.ITM.p1.i, w0_mm=15, z_mm=7)
 ifo.add_all_ad(ifo.ETM.p2.o, 0)
 
-cProfile.run("model.run()", "mismatched_cav_scan_profile.prof")
-p = pstats.Stats("mismatched_cav_scan_profile.prof")
-p.sort_stats("time")
-p.print_stats(25)
+profile("mismatched_cav_scan_profile.prof")
 

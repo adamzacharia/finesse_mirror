@@ -1,8 +1,10 @@
-import cProfile
-import pstats
-
 import finesse
 from finesse.detectors import CCD
+
+if __name__ == "__main__":
+    from _profile import profile
+else:
+    from . import profile
 
 model = finesse.parse("""
 l L0 P=1
@@ -18,7 +20,4 @@ ifo = model.model
 
 ifo.add(CCD("ccd", ifo.ITM.p1.o, 3, 3, 300, f=0))
 
-cProfile.run("model.run()", "ccd_single.prof")
-p = pstats.Stats("ccd_single.prof")
-p.sort_stats("time")
-p.print_stats(25)
+profile("ccd_single.prof")
