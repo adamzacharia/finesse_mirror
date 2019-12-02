@@ -85,7 +85,7 @@ class Camera(Detector, ABC):
         if freqs_changing or not self._captured_first:
             self._cached_freqs = np.array(
                 [float(freq_.f) for freq_ in sim.frequencies
-                 if not freq.is_audio]
+                 if not freq_.is_audio]
             )
 
         return sim, freq, False
