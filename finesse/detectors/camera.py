@@ -71,6 +71,7 @@ class Camera(Detector, ABC):
             sim = AC
 
         if freq is None and self.is_monochromatic:
+            sim = None
             LOGGER.warning(f"Camera {self.name} is looking for a frequency: {f} Hz"
                             " that is not being modelled, returning None")
             return sim, freq, True
@@ -82,7 +83,10 @@ class Camera(Detector, ABC):
             return sim, freq, True
 
         if freqs_changing or not self._captured_first:
-            self._cached_freqs = np.array([float(freq_.f) for freq_ in sim.frequencies])
+            self._cached_freqs = np.array(
+                [float(freq_.f) for freq_ in sim.frequencies
+                 if not freq.is_audio]
+            )
 
         return sim, freq, False
 
@@ -160,7 +164,7 @@ class CCD(Camera):
         values, is_changing = self._eval_parameters()
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if freq is None:
+        if sim is None and freq is None:
             return None
         if cache:
             return self._out.copy()
@@ -278,7 +282,7 @@ class Pixel(Camera):
 
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if freq is None:
+        if sim is None and freq is None:
             return None
         if cache:
             return self._out
