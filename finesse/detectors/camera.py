@@ -90,45 +90,14 @@ class Camera(Detector, ABC):
 
         return sim, freq, False
 
-# FIXME (sjr) annoying to have to redefine model parameters for derived classes
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
-class CCD(Camera):
-    """Detector to capture an image of the beam at a specified node."""
+class ComplexCamera(Camera):
     def __init__(self,
         name, node,
         xlim, ylim, npts,
         f=None,
         scale_to_waist=True
     ):
-        """Constructs a new instance of `CCD` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the CCD.
-
-        node : :class:`.OpticalNode`
-            Node to detect at.
-
-        xlim : sequence or scalar
-            Limits of the x-dimension of the image. If a single
-            number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
-
-        ylim : sequence or scalar
-            Limits of the y-dimension of the image. If a single
-            number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
-
-        npts : int
-            Number of points for each dimension.
-
-        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
-            Frequency of the field to detect. Defaults to `None` such that all
-            fields are summed.
-
-        scale_to_waist : bool, optional
-            Flag determining whether to scale the x and y co-ordinates to the
-            waist-size of the beam. Defaults to `True`.
-        """
         Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
 
         xlim = self.__limits_check(xlim)
@@ -188,7 +157,184 @@ class CCD(Camera):
 
         return self._out.copy()
 
-    def at(self, x=None, y=None, magnitude=False):
+# FIXME (sjr) annoying to have to redefine model parameters for derived classes
+@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+class CCD(Camera):
+    """Detector to capture an image of the beam at a specified node."""
+    def __init__(self,
+        name, node,
+        xlim, ylim, npts,
+        f=None,
+        scale_to_waist=True
+    ):
+        """Constructs a new instance of `CCD` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of the CCD.
+
+        node : :class:`.OpticalNode`
+            Node to detect at.
+
+        xlim : sequence or scalar
+            Limits of the x-dimension of the image. If a single
+            number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
+
+        ylim : sequence or scalar
+            Limits of the y-dimension of the image. If a single
+            number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
+
+        npts : int
+            Number of points for each dimension.
+
+        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+            Frequency of the field to detect. Defaults to `None` such that all
+            fields are summed.
+
+        scale_to_waist : bool, optional
+            Flag determining whether to scale the x and y co-ordinates to the
+            waist-size of the beam. Defaults to `True`.
+        """
+        Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
+
+        xlim = self.__limits_check(xlim)
+        ylim = self.__limits_check(ylim)
+
+        self.__x = np.linspace(xlim[0], xlim[1], npts)
+        self.__y = np.linspace(ylim[0], ylim[1], npts)
+        self._out = np.zeros((npts, npts), dtype=np.float64)
+
+    def __limits_check(self, value):
+        if isinstance(value, numbers.Number):
+            value = [-abs(value), abs(value)]
+
+        elif hasattr(value, "__getitem__"):
+            if len(value) != 2:
+                raise TypeError("Expected limit to be a single number or sequence of size 2 "
+                                f"but got a sequence of size: {len(value)}")
+
+        else:
+            raise TypeError("Unrecognised type for limit value.")
+
+        return value
+
+    @property
+    def x(self):
+        return self.__x
+
+    @property
+    def y(self):
+        return self.__y
+
+    def get_output(self, DC, AC):
+        values, is_changing = self._eval_parameters()
+        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+
+        if sim is None and freq is None:
+            return None
+        if cache:
+            return self._out.copy()
+
+        match = list(
+            filter(
+                lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
+                sim.model.detectors
+            )
+        )[0]
+
+        self._out = np.abs(match._out)
+        return self._out.copy()
+
+@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+class PhaseCamera(Camera):
+    """Detector to capture an image of the beam at a specified node."""
+    def __init__(self,
+        name, node,
+        xlim, ylim, npts,
+        f=None,
+        scale_to_waist=True
+    ):
+        """Constructs a new instance of `PhaseCamera` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of the PhaseCamera.
+
+        node : :class:`.OpticalNode`
+            Node to detect at.
+
+        xlim : sequence or scalar
+            Limits of the x-dimension of the image. If a single
+            number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
+
+        ylim : sequence or scalar
+            Limits of the y-dimension of the image. If a single
+            number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
+
+        npts : int
+            Number of points for each dimension.
+
+        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+            Frequency of the field to detect. Defaults to `None` such that all
+            fields are summed.
+
+        scale_to_waist : bool, optional
+            Flag determining whether to scale the x and y co-ordinates to the
+            waist-size of the beam. Defaults to `True`.
+        """
+        Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
+
+        xlim = self.__limits_check(xlim)
+        ylim = self.__limits_check(ylim)
+
+        self.__x = np.linspace(xlim[0], xlim[1], npts)
+        self.__y = np.linspace(ylim[0], ylim[1], npts)
+        self._out = np.zeros((npts, npts), dtype=np.float64)
+
+    def __limits_check(self, value):
+        if isinstance(value, numbers.Number):
+            value = [-abs(value), abs(value)]
+
+        elif hasattr(value, "__getitem__"):
+            if len(value) != 2:
+                raise TypeError("Expected limit to be a single number or sequence of size 2 "
+                                f"but got a sequence of size: {len(value)}")
+
+        else:
+            raise TypeError("Unrecognised type for limit value.")
+
+        return value
+
+    @property
+    def x(self):
+        return self.__x
+
+    @property
+    def y(self):
+        return self.__y
+
+    def get_output(self, DC, AC):
+        values, is_changing = self._eval_parameters()
+        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+
+        if sim is None and freq is None:
+            return None
+        if cache:
+            return self._out.copy()
+
+        match = list(
+            filter(
+                lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
+                sim.model.detectors
+            )
+        )[0]
+
+        self._out = np.angle(match._out)
+        return self._out.copy()
+
+    def at(self, x=None, y=None):
         """Retrieves a slice or single pixel of the output image.
 
         Parameters
@@ -213,21 +359,21 @@ class CCD(Camera):
             Either a slice of the image or a single pixel at the specified co-ordinates.
         """
         if x is None and y is None:
-            return np.abs(self._out) if magnitude else self._out
+            return self._out
 
         if x is None:
             nearest_idx = find_nearest(self.y, y, index=True)
             values = self._out[nearest_idx][:]
-            return np.abs(values) if magnitude else values
+            return values
 
         if y is None:
             nearest_idx = find_nearest(self.x, x, index=True)
             values = self._out[:,nearest_idx]
-            return np.abs(values) if magnitude else values
+            return values
 
         nearest_indices = find_nearest(self.x, x, index=True), find_nearest(self.y, y, index=True)
         values = self._out[nearest_indices]
-        return np.abs(values) if magnitude else values
+        return values
 
 
 @model_parameter('x', None, Rebuild.HOM & Rebuild.Frequencies)

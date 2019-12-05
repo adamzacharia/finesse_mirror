@@ -21,7 +21,7 @@ from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavit
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
 
-from finesse.detectors import Detector, AmplitudeDetector
+from finesse.detectors import Detector, AmplitudeDetector, ComplexCamera, CCD, PhaseCamera
 
 from finesse.element import ModelElement, Symbol
 from finesse.enums import SpatialType
@@ -823,6 +823,23 @@ class Model(object):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
                 raise Exception( "Element with name {} already added to this model".format( obj.name ))
+
+            # Add a ComplexCamera at the node of the CCD / PhaseCamera - this will then
+            # be used to compute the complex beam image data once at this node (per data point)
+            # so that if a user adds both a CCD and PhaseCamera at the same node then this
+            # image data is not computed twice unnecessarily. See CCD.get_output and PhaseCamera.get_output
+            # for more details.
+            if isinstance(obj, CCD) or isinstance(obj, PhaseCamera):
+                cc_name = "_ComplexCamera__%s" % str(obj._node.full_name).replace('.', '_')
+                xlims = obj.x[0], obj.x[-1]
+                ylims = obj.y[0], obj.y[-1]
+                npts = obj.x.size
+                comp_camera = ComplexCamera(
+                    cc_name, obj._node, xlims, ylims, npts, obj.f, obj.is_waist_scaled
+                )
+                # if comp_camera already exists then that's fine, so ignore
+                try: self.add(comp_camera)
+                except: pass
 
             self.__detectors[obj] = len(self.__detectors)
 

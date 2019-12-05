@@ -2,7 +2,7 @@ import logging
 
 import numpy as np
 
-from finesse.detectors import Detector, CCD
+from finesse.detectors import Detector, ComplexCamera, CCD, PhaseCamera
 from finesse.detectors import BeamProperty, BeamPropertyDetector
 from finesse.plotting.tools import add_colorbar
 
@@ -129,6 +129,10 @@ def plot(
     for detector in detectors:
         if isinstance(detector, str):
             detector = out._model.elements[detector]
+
+        if isinstance(detector, ComplexCamera):
+            continue
+
         if isinstance(detector, BeamPropertyDetector):
             if detector.detecting in bp_detector_map:
                 bp_detector_map[detector.detecting].append(detector)
@@ -170,9 +174,9 @@ def plot(
             figures[BeamPropertyDetector] = {}
 
     for det_type, det_list in detector_type_map.items():
-        if det_type == CCD:
+        if det_type == CCD or det_type == PhaseCamera:
             __plot_cameras_out(out,
-                det_list, log, index, cmap,
+                det_list, log, index, degrees, cmap,
                 figures, animations
             )
         else:
@@ -453,46 +457,64 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
         else:
             figures[det_type] = [fig]
 
-def __plot_cameras_out(out, dets, log, index, cmap, figures, animations):
+def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations):
     import matplotlib.pyplot as plt
     import matplotlib.animation as animation
     import matplotlib.colors as colors
 
     for det in dets:
+        det_type = type(det)
         if isinstance(cmap, dict):
             if det.name in cmap:
                 cmap = cmap[det.name]
-            elif CCD in cmap:
-                cmap = cmap[CCD]
+            elif det_type in cmap:
+                cmap = cmap[det_type]
             else:
-                LOGGER.info(f"No entry for {det.name} or {CCD} in cmap, "
+                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
                             f"using default colormap.")
                 cmap = plt.get_cmap()
 
         fig = plt.figure()
         extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()]
 
+        cb_label = det.name
+        if det_type == CCD:
+            cb_label += r" [$\sqrt{W}$ px]"
+        else:
+            cb_label += f" [{'deg' if degrees else 'rad'}]"
+
         if index is None and out.axes:
             if out.axes == 2:
-                LOGGER.warn(f"Skipping CCD plot for {det.name} as multiple "
+                LOGGER.warn(f"Skipping {det_type} plot for {det.name} as multiple "
                             "axes have been defined.")
                 continue
 
             ims = []
 
+            # FIXME (sjr) By using dtype=np.ndarray in Camera, the structured numpy array of
+            #             ArraySolution stores camera outputs as array(array([[]])) rather than
+            #             array([array([[]])]) which messes everything up when trying to do anything
+            #             with this creature
+            #all_data = out[det]
+            #print(all_data.dtype)
+            #if det_type == PhaseCamera and degrees:
+            #    all_data = np.degrees(all_data)
+
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
             init_im = plt.imshow(
-                np.abs(out[det][0]),
+                #all_data[0]
+                np.degrees(out[det][0]) if det_type == PhaseCamera and degrees else out[det][0],
                 extent=extent,
                 animated=True
             )
-            add_colorbar(init_im, label=det.name + r" [$\sqrt{W}$ px]")
+            add_colorbar(init_im, label=cb_label)
             ims.append([init_im])
 
             for i in np.arange(1, out.x1.size):
                 im = plt.imshow(
-                    np.abs(out[det][i]),
+                    #all_data[i]
+                    np.degrees(out[det][i]) if det_type == PhaseCamera and degrees else out[det][i],
                     extent=extent,
                     animated=True
                 )
@@ -510,15 +532,24 @@ def __plot_cameras_out(out, dets, log, index, cmap, figures, animations):
             if index is not None:
                 data = out[det][index]
             else:
+                # FIXME (sjr) By using dtype=np.ndarray in Camera, the structured numpy array of
+                #             ArraySolution stores camera outputs as array(array([[]])) rather than
+                #             array([array([[]])]) which messes everything up when trying to do anything
+                #             with this creature -- NOTE this is only a problem here and in animated
+                #             camera above as we access the camera data in both these cases with out[det]
                 data = out[det]
 
-            amp_data = np.abs(data)
+            if det_type == PhaseCamera and degrees:
+                data = np.degrees(data)
+            elif det_type == CCD:
+                data = np.abs(data)
+
             norm = None
             if log:
-                norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+                norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
 
             im = plt.imshow(
-                amp_data,
+                data,
                 extent=extent,
                 norm=norm,
                 origin="lower"
@@ -528,10 +559,10 @@ def __plot_cameras_out(out, dets, log, index, cmap, figures, animations):
             plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
             plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
 
-            add_colorbar(im, label=det.name + r" [$\sqrt{W}$ px]")
+            add_colorbar(im, label=cb_label)
 
-        if CCD in figures:
-            figures[CCD].append(fig)
+        if det_type in figures:
+            figures[det_type].append(fig)
         else:
-            figures[CCD] = [fig]
+            figures[det_type] = [fig]
 

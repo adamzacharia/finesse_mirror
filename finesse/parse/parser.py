@@ -75,6 +75,8 @@ class KatParser:
             "beam_property_detector": detectors.BeamPropertyDetector,
             "bp": detectors.BeamPropertyDetector,
             "ccd": detectors.CCD,
+            "pcam": detectors.PhaseCamera,
+            "px": detectors.Pixel,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
             "quantum_noise_detector": detectors.QuantumNoiseDetector,
@@ -364,8 +366,8 @@ class _KatLEX(Lexer):
        "beam_splitter", "attribute", "modulator", "constant", "function",
        "isolator", "variable", "cavity", "mirror", "const", "gauss", "laser", "qshot",
        "space", "xaxis", "attr", "fsig", "func", "isol", "lens", "lock",
-       "mask", "cav", "ccd", "dbs", "mod", "put", "tem", "var", "ad", "bp",
-       "bs", "pd", "qd", "sg", "l", "m", "s")
+       "mask", "pcam", "cav", "ccd", "dbs", "mod", "put", "tem", "var", "ad", "bp",
+       "bs", "pd", "px", "qd", "sg", "l", "m", "s")
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
