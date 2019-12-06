@@ -1,5 +1,6 @@
 import finesse
 
+finesse.LOGGER.setLevel("INFO")
 ifo = finesse.parse("""
 l L0 P=1
 

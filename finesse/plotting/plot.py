@@ -491,21 +491,17 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
 
             ims = []
 
-            # FIXME (sjr) By using dtype=np.ndarray in Camera, the structured numpy array of
-            #             ArraySolution stores camera outputs as array(array([[]])) rather than
-            #             array([array([[]])]) which messes everything up when trying to do anything
-            #             with this creature
-            #all_data = out[det]
-            #print(all_data.dtype)
-            #if det_type == PhaseCamera and degrees:
-            #    all_data = np.degrees(all_data)
+            all_data = out[det]
+            if det_type == PhaseCamera and degrees:
+                for i in np.arange(all_data.size):
+                    all_data[i] = np.degrees(all_data[i])
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
             init_im = plt.imshow(
-                #all_data[0]
-                np.degrees(out[det][0]) if det_type == PhaseCamera and degrees else out[det][0],
+                all_data[0],
                 extent=extent,
+                cmap=cmap,
                 animated=True
             )
             add_colorbar(init_im, label=cb_label)
@@ -513,9 +509,9 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
 
             for i in np.arange(1, out.x1.size):
                 im = plt.imshow(
-                    #all_data[i]
-                    np.degrees(out[det][i]) if det_type == PhaseCamera and degrees else out[det][i],
+                    all_data[i],
                     extent=extent,
+                    cmap=cmap,
                     animated=True
                 )
                 ims.append([im])
@@ -532,17 +528,10 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             if index is not None:
                 data = out[det][index]
             else:
-                # FIXME (sjr) By using dtype=np.ndarray in Camera, the structured numpy array of
-                #             ArraySolution stores camera outputs as array(array([[]])) rather than
-                #             array([array([[]])]) which messes everything up when trying to do anything
-                #             with this creature -- NOTE this is only a problem here and in animated
-                #             camera above as we access the camera data in both these cases with out[det]
                 data = out[det]
 
             if det_type == PhaseCamera and degrees:
                 data = np.degrees(data)
-            elif det_type == CCD:
-                data = np.abs(data)
 
             norm = None
             if log:
@@ -552,6 +541,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
                 data,
                 extent=extent,
                 norm=norm,
+                cmap=cmap,
                 origin="lower"
             )
 
