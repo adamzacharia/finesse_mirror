@@ -1,3 +1,4 @@
+# pylint: disable=missing-docstring
 """
 Script to generate documentation pages from the Finesse source code.
 
@@ -30,6 +31,33 @@ class SectionState(Enum):
     FUNCTIONS = 6
     NULL = 7
 
+def is_documentable_method(sline, line):
+    return ((sline.startswith("def") or sline.startswith("cpdef"))
+            and '(' in line
+            and "__NODOC__" not in line
+            and len(line) - len(sline) == 4)
+
+def is_documentable_free_function(line):
+    return ((line.startswith("def") or line.startswith("cpdef"))
+            and '(' in line
+            and "__NODOC__" not in line)
+
+def is_documentable_class(line):
+    return ((line.startswith("class") or line.startswith("cdef class"))
+            and "__NODOC__" not in line)
+
+def strip_base_args_whitespace(line):
+    if '(' not in line or ')' not in line:
+        return line.split(':')[0]
+
+    start_paren_idx = line.index('(')
+    end_paren_idx = line.index(')')
+
+    bases = line[(1 + start_paren_idx):end_paren_idx]
+    reformed_bases = bases.replace(' ', '')
+
+    return line.split('(')[0] + f"({reformed_bases})"
+
 def parse_methods(classes, file):
     methods = {}
     for i, class_info in enumerate(classes):
@@ -48,8 +76,25 @@ def parse_methods(classes, file):
         for j, line in enumerate(class_lines):
             stripped_line = line.strip()
 
-            if stripped_line.startswith("def") and len(line) - len(stripped_line) == 4:
-                method_name = (stripped_line.split(' ')[1]).split('(')[0]
+            if is_documentable_method(stripped_line, line):
+                line = strip_base_args_whitespace(stripped_line)
+
+                split = line.split(' ')
+                if "cpdef" in line:
+                    if len(split) == 2:
+                        _, name_with_args = split
+                    else:
+                        if len(split) > 3:
+                            split = split[:3]
+                        _, _type, name_with_args = split
+                else:
+                    if len(split) > 2:
+                        split = split[:2]
+                    _, name_with_args = split
+
+                tmp = name_with_args.split('(')
+                method_name = tmp[0]
+
                 is_property = class_lines[j - 1].lstrip().startswith("@property")
                 is_constructor = method_name == "__init__"
                 is_private = method_name.startswith('_') and not is_constructor
@@ -66,7 +111,6 @@ def parse_methods(classes, file):
 
     return methods
 
-
 def parse(file):
     classes = [] # holds tuples of (streampos, class_name, is_abstract, is_private)
     functions = [] # holds tuples of (streampos, function_name)
@@ -81,21 +125,56 @@ def parse(file):
                 in_mod_docstrings = False
 
             # don't consider any "class" string found in docstrings
-            if line.startswith("class") and not in_mod_docstrings:
-                name_base = (line.split(' ')[1]).split('(')
+            if is_documentable_class(line) and not in_mod_docstrings:
+                line = strip_base_args_whitespace(line)
+
+                split = line.split(' ')
+                if "cdef" in line:
+                    if len(split) > 3:
+                        split = split[:3]
+                    _, _, name_with_bases = split
+                else:
+                    if len(split) > 2:
+                        split = split[:2]
+                    _, name_with_bases = split
+
+                tmp = name_with_bases.split('(')
+                if len(tmp) > 1:
+                    bases = tmp[1]
+                else:
+                    bases = ""
+                name = tmp[0].split(':')[0]
+
                 classes.append(ClassInfo(
-                    name=name_base[0].split(':')[0],
-                    is_enum="Enum" in name_base[1] or "Flag" in name_base[1] if len(name_base) > 1 else False,
+                    name=name,
+                    is_enum="Enum" in bases or "Flag" in bases,
                     is_data="dataclass" in prev_line,
-                    is_abstract="ABC" in name_base[1] if len(name_base) > 1 else False,
-                    is_private=name_base[0].startswith('_'),
+                    is_abstract="ABC" in bases,
+                    is_private=name.startswith('_'),
                     no_doc="__NODOC__" in line,
                     streampos=f.tell()
                 ))
 
             # check for free function docstrings
-            elif line.startswith("def") and not in_mod_docstrings:
-                name = (line.split(' ')[1]).split('(')[0]
+            elif is_documentable_free_function(line) and not in_mod_docstrings:
+                line = strip_base_args_whitespace(line)
+
+                split = line.split(' ')
+                if "cpdef" in line:
+                    if len(split) == 2:
+                        _, name_with_args = split
+                    else:
+                        if len(split) > 3:
+                            split = split[:3]
+                        _, _type, name_with_args = split
+                else:
+                    if len(split) > 2:
+                        split = split[:2]
+                    _, name_with_args = split
+
+                tmp = name_with_args.split('(')
+                name = tmp[0]
+
                 functions.append(FunctionInfo(
                     name=name,
                     is_private=name.startswith('_'),
@@ -576,15 +655,17 @@ def read_doc_file(doc_file, class_names, class_name, properties, methods, functi
         "functions" : funcs_to_add
     }, lines_to_rm, contents
 
+def is_matching_file(f):
+    return ((f.endswith(".py") or f.endswith(".pyx")) and
+            f != "__init__.py" and f != "__init__.pyx")
 
 def recursive_generate(file, pre_path=""):
-    if file.endswith(".py") and file != "__init__.py":
+    if is_matching_file(file) and file != "cmath.pyx":
         src_file = os.path.abspath(finesse.__file__.replace("__init__.py", pre_path + file))
         sfi = parse(src_file)
 
         filename = file.split('.')[0]
         doc_real_path = os.path.dirname(os.path.realpath(__file__))
-        #src_to_doc_path = doc_real_path + f"/source/api/{pre_path}{filename}"
         this_doc_file = doc_real_path + "/source/api{0}finesse.{1}{2}.rst".format(
             '/' + pre_path if pre_path else '/',
             pre_path.replace('/', '.') if pre_path else '',
