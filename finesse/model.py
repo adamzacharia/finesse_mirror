@@ -739,24 +739,105 @@ class Model(object):
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if isinstance(obj, ModelElement):
+            if self.is_built:
+                raise Exception("Matrix has been built")
 
-        raise NotImplementedError()
-        """
-        This isn't working properly yet, it just removes objects from a dictionary
-        not all the graph, informing any connected components it has been removed, etc.
-        """
-        # if isinstance(obj, ModelElement):
-        #     if self.is_built:
-        #         raise Exception("Matrix has been built")
-        #
-        #     if obj.name in self.__components:
-        #         del (self.__components[obj])
-        #     elif obj.name in self.detectors:
-        #         del (self.__detectors[obj])
-        #     elif obj.name in self.__cavities:
-        #         del (self.__cavities[obj])
-        #     else:
-        #         raise Exception("Element with name {} not in this model".format(obj.name))
+            if obj in self.__components:
+                if isinstance(obj, Space):
+                    raise NotImplementedError()
+
+                nodes = obj.nodes
+
+                # stores (port1, port2) keys where port1 should now connect to port2
+                pairs = {}
+                for name, node in nodes.items():
+                    if node.type != NodeType.OPTICAL or not node.is_input:
+                        continue
+
+                    predecessors = list(self.__optical_network.predecessors(name))
+                    if not predecessors:
+                        continue
+                    pre = predecessors[0]
+
+                    # immediate successors of the node - always exist
+                    im_succ = list(self.optical_network.successors(name))
+                    # find only the successor node which is at a different port
+                    match = list(filter(
+                        lambda n: self.network.nodes[n]['weakref']().port != node.port,
+                        im_succ
+                    ))[0]
+
+                    # successors of the immediate successors
+                    successors = list(self.__optical_network.successors(match))
+                    if not successors:
+                        continue
+                    succ = successors[0]
+
+                    p1 = self.network.nodes[pre]['weakref']().port
+                    p2 = self.network.nodes[succ]['weakref']().port
+
+                    # don't add the port pair again if we already did the
+                    # previous propagation from the opposite port
+                    if (p2, p1) not in pairs:
+                        p1_space = p1.space
+                        p2_space = p2.space
+                        pairs[(p1, p2)] = p1_space.L.value + p2_space.L.value
+
+                        self.network.remove_edge(pre, name)
+                        self.network.remove_edge(
+                            node.opposite.full_name,
+                            self.network.nodes[pre]['weakref']().opposite.full_name
+                        )
+                        self.network.remove_edge(match, succ)
+                        self.network.remove_edge(
+                            self.network.nodes[succ]['weakref']().opposite.full_name,
+                            self.network.nodes[match]['weakref']().opposite.full_name
+                        )
+
+                        for n in p1.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p1_space.phase_sig.i.full_name,
+                                    n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        for n in p2.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p2_space.phase_sig.i.full_name,
+                                    n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        self.network.remove_node(name)
+
+                        del self.__elements[p1_space.name]
+                        del self.__elements[p2_space.name]
+
+                for (p, s), L in pairs.items():
+                    self.connect(p, s, L=L)
+
+                self._update_optical_network()
+
+                del self.__components[obj]
+                del self.__elements[obj.name]
+            elif obj in self.detectors:
+                del (self.__detectors[obj])
+            elif obj in self.__cavities:
+                order = self.__beam_trace_args['order']
+                if order is not None:
+                    if obj in order:
+                        self.__beam_trace_args['order'].remove(obj)
+                    elif obj.name in order:
+                        self.__beam_trace_args['order'].remove(obj.name)
+
+                del (self.__cavities[obj])
+            else:
+                raise Exception("Element with name {} not in this model".format(obj.name))
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
