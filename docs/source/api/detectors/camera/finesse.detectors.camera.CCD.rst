@@ -2,21 +2,12 @@
 ``finesse.detectors.camera.CCD``
 ================================
 
-
-
 .. currentmodule:: finesse.detectors.camera
-
 
 Overview
 ========
 
 .. autoclass:: CCD
-            
-
-
-
-
-
 
 Properties
 ==========
@@ -24,10 +15,8 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-        
 	CCD.x
 	CCD.y
-
 
 Methods
 =======
@@ -35,7 +24,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	CCD.__init__
 	CCD.get_output
 	CCD.at

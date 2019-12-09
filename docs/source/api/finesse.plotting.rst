@@ -3,4 +3,9 @@
 ===========================================
 
 .. automodule:: finesse.plotting
-    :members:
+
+.. autosummary::
+    :toctree: plotting/
+
+    finesse.plotting.plot
+    finesse.plotting.tools
