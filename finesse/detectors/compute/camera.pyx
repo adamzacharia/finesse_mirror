@@ -100,7 +100,8 @@ cdef complex_t spectral_beam_pixel(
     return z_ij
 
 cpdef complex_t pixel_output(
-    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy,
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs,
+    complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy, f=None
@@ -122,9 +123,10 @@ cpdef complex_t pixel_output(
 
 
 def ccd_output(
-    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs, complex_t qx, complex_t qy, double nr,
-    double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy, complex_t[:, ::1] out,
-    f=None
+    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs,
+    complex_t qx, complex_t qy, double nr,
+    double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy,
+    complex_t[:, ::1] out, f=None
 ):
     """
     ccd_output(DC, node, freqs, homs, qx, qy, nr, lambda0, x, y, zero_tem00_gouy, out, f)
