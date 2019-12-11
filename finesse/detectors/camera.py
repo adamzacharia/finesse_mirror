@@ -85,21 +85,6 @@ class Camera(Detector, ABC):
 
         return sim, freq, False
 
-    def _matching_ccam(self, sim):
-        matches = list(
-            filter(
-                lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
-                sim.model.detectors
-            )
-        )
-        if not matches:
-            raise RuntimeError(f"No ComplexCamera instance at {self._node}")
-        if len(matches) > 1:
-            LOGGER.error(f"Multiple ComplexCamera instances at {self._node}. "
-                          "Selecting the first one by default to use for computing "
-                         f"the output of {self.name}.")
-        return matches[0]
-
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class _ImageCamera(Camera, ABC):
@@ -132,6 +117,21 @@ class _ImageCamera(Camera, ABC):
             raise TypeError("Unrecognised type for limit value.")
 
         return value
+
+    def _matching_ccam(self, sim):
+        matches = list(
+            filter(
+                lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
+                sim.model.detectors
+            )
+        )
+        if not matches:
+            raise RuntimeError(f"No ComplexCamera instance at {self._node}")
+        if len(matches) > 1:
+            LOGGER.error(f"Multiple ComplexCamera instances at {self._node}. "
+                          "Selecting the first one by default to use for computing "
+                         f"the output of {self.name}.")
+        return matches[0]
 
     @property
     def x(self):
@@ -195,19 +195,27 @@ class ComplexCamera(_ImageCamera):
         name, node,
         xlim, ylim, npts,
         f=None,
-        scale_to_waist=True
+        scale_to_waist=True,
+        auto_generated=False
     ):
         _ImageCamera.__init__(self, name, node,
             xlim, ylim, npts,
             f=f, scale_to_waist=scale_to_waist,
             dtype=np.complex128
         )
+        self.__auto = auto_generated
+
+    @property
+    def is_auto(self):
+        """Determines whether this ComplexCamera was auto-generated (via
+        CCD and/or PhaseCamera addition to the model)."""
+        return self.__auto
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if sim is None and freq is None:
+        if sim is None:
             return None
         if cache:
             return self._out.copy()
@@ -280,7 +288,7 @@ class CCD(_ImageCamera):
         values, is_changing = self._eval_parameters()
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if sim is None and freq is None:
+        if sim is None:
             return None
         if cache:
             return self._out.copy()
@@ -338,7 +346,7 @@ class PhaseCamera(_ImageCamera):
         values, is_changing = self._eval_parameters()
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if sim is None and freq is None:
+        if sim is None:
             return None
         if cache:
             return self._out.copy()
@@ -401,7 +409,7 @@ class Pixel(Camera):
 
         sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
 
-        if sim is None and freq is None:
+        if sim is None:
             return None
         if cache:
             return self._out

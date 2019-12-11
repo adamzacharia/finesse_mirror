@@ -824,9 +824,8 @@ class Model(object):
                 self._update_optical_network()
 
                 del self.__components[obj]
-                del self.__elements[obj.name]
             elif obj in self.detectors:
-                del (self.__detectors[obj])
+                del self.__detectors[obj]
             elif obj in self.__cavities:
                 order = self.__beam_trace_args['order']
                 if order is not None:
@@ -835,9 +834,14 @@ class Model(object):
                     elif obj.name in order:
                         self.__beam_trace_args['order'].remove(obj.name)
 
-                del (self.__cavities[obj])
+                del self.__cavities[obj]
             else:
                 raise Exception("Element with name {} not in this model".format(obj.name))
+
+            del self.__elements[obj.name]
+
+            if hasattr(self, obj.name):
+                delattr(self, obj.name)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -916,7 +920,8 @@ class Model(object):
                 ylims = obj.y[0], obj.y[-1]
                 npts = obj.x.size
                 comp_camera = ComplexCamera(
-                    cc_name, obj._node, xlims, ylims, npts, obj.f, obj.is_waist_scaled
+                    cc_name, obj._node, xlims, ylims, npts, obj.f, obj.is_waist_scaled,
+                    auto_generated=True
                 )
                 # if comp_camera already exists then that's fine, so ignore
                 try: self.add(comp_camera)
@@ -972,8 +977,8 @@ class Model(object):
         if obj._add_to_model_namespace:
             # If the elment requests asks it will be added to the model namespace
             if hasattr(self, obj.name):
-                raise Exception(f"Not a valid {obj.__class__.__name__} name. An attribute"
-                                "called `{obj.name}` already exists in the Model")
+                raise Exception(f"Not a valid {obj.__class__.__name__} name. An attribute "
+                                f"called `{obj.name}` already exists in the Model")
 
             parent = self
 

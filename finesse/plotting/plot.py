@@ -80,9 +80,9 @@ def plot(
     out : :class:`.ArraySolution`
         The solution output object.
 
-    detectors : sequence or str or :class:`.Detector`, optional
-        An iterable of strings (corresponding to detector names) or :class:`.Detector`
-        instances. Defaults to `None` so that all detector outputs are plotted.
+    detectors : sequence or str or type or :class:`.Detector`, optional
+        An iterable (or singular) of strings (corresponding to detector names), :class:`.Detector`
+        instances or detector types. Defaults to `None` so that all detector outputs are plotted.
 
     index : int, optional
         Applicable only for multi-dimensional analyses. Specifies which index of the run
@@ -120,8 +120,18 @@ def plot(
     if detectors is None:
         detectors = out._model.detectors
 
-    # TODO (sjr) allow detectors arg to be a Detector type (or list of)
-    if isinstance(detectors, str) or isinstance(detectors, Detector):
+    elif (isinstance(detectors, type) or
+          (hasattr(detectors, '__getitem__') and
+            all((isinstance(d, type) for d in detectors))
+          )):
+        if hasattr(detectors, '__getitem__'):
+            det_types = detectors
+        else:
+            det_types = [detectors]
+
+        detectors = list(filter(lambda x: type(x) in det_types), out._model.detectors)
+
+    elif isinstance(detectors, str) or isinstance(detectors, Detector):
         detectors = [detectors]
 
     detector_type_map = {}
@@ -130,7 +140,7 @@ def plot(
         if isinstance(detector, str):
             detector = out._model.elements[detector]
 
-        if isinstance(detector, ComplexCamera):
+        if isinstance(detector, ComplexCamera) and detector.is_auto:
             continue
 
         if isinstance(detector, BeamPropertyDetector):
@@ -176,6 +186,11 @@ def plot(
     for det_type, det_list in detector_type_map.items():
         if det_type == CCD or det_type == PhaseCamera:
             __plot_cameras_out(out,
+                det_list, log, index, degrees, cmap,
+                figures, animations
+            )
+        elif det_type == ComplexCamera:
+            __plot_complex_cameras_out(out,
                 det_list, log, index, degrees, cmap,
                 figures, animations
             )
@@ -556,3 +571,117 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
         else:
             figures[det_type] = [fig]
 
+def __plot_complex_cameras_out(out, dets, log, index, degrees, cmap, figures, animations):
+    import matplotlib.pyplot as plt
+    import matplotlib.animation as animation
+    import matplotlib.colors as colors
+
+    for det in dets:
+        if isinstance(cmap, dict):
+            if det.name in cmap:
+                cmap = cmap[det.name]
+            elif ComplexCamera in cmap:
+                cmap = cmap[ComplexCamera]
+            else:
+                LOGGER.info(f"No entry for {det.name} or {ComplexCamera} in cmap, "
+                            f"using default colormap.")
+                cmap = plt.get_cmap()
+
+        fig = plt.figure()
+        extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()]
+
+        ccd_ax = fig.add_subplot(211)
+        ccd_ax.set_title(det.name + " (abs)")
+        pcam_ax = fig.add_subplot(212)
+        pcam_ax.set_title(det.name + " (phase)")
+
+        if index is None and out.axes:
+            if out.axes == 2:
+                LOGGER.warn(f"Skipping {ComplexCamera} plot for {det.name} as multiple "
+                            "axes have been defined.")
+                continue
+
+            amp_data = np.abs(out[det])
+            phase_data = np.angle(out[det])
+            if degrees:
+                for i in np.arange(phase_data.size):
+                    phase_data[i] = np.degrees(phase_data[i])
+
+            # need to do an initial plot on first data point to create
+            # the colorbar - this then gets updated when the image changes
+            init_ccd_im = ccd_ax.imshow(
+                amp_data[0],
+                extent=extent,
+                cmap=cmap,
+                animated=True
+            )
+            add_colorbar(init_ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
+
+            init_phase_im = pcam_ax.imshow(
+                phase_data[0],
+                extent=extent,
+                cmap=cmap,
+                animated=True
+            )
+            add_colorbar(init_phase_im, label=det.name + f" Phase [{'deg' if degrees else 'rad'}]")
+            ims = [[init_ccd_im, init_phase_im]]
+
+            for i in np.arange(1, out.x1.size):
+                ccd_im = ccd_ax.imshow(
+                    amp_data[i], extent=extent, cmap=cmap, animated=True
+                )
+                phase_im = pcam_ax.imshow(
+                    phase_data[i], extent=extent, cmap=cmap, animated=True
+                )
+                ims.append([ccd_im, phase_im])
+
+            for ax in (ccd_ax, pcam_ax):
+                ax.set_xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                ax.set_ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+
+            animations[det.name] = animation.ArtistAnimation(
+                fig, ims,
+                interval=50,
+                blit=True,
+            )
+        else:
+            if index is not None:
+                amp_data = np.abs(out[det][index])
+                phase_data = np.angle(out[det][index])
+            else:
+                amp_data = np.abs(out[det])
+                phase_data = np.angle(out[det])
+
+            if degrees:
+                phase_data = np.degrees(phase_data)
+
+            norm = None
+            #if log:
+            #    norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
+            ccd_im = ccd_ax.imshow(
+                amp_data,
+                extent=extent,
+                norm=norm,
+                cmap=cmap,
+                origin="lower"
+            )
+            add_colorbar(ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
+
+            phase_im = pcam_ax.imshow(
+                phase_data,
+                extent=extent,
+                norm=norm,
+                cmap=cmap,
+                origin="lower"
+            )
+            add_colorbar(phase_im, label=det.name + f" Phase [{'deg' if degrees else 'rad'}]")
+
+            for ax in (ccd_ax, pcam_ax):
+                ax.axis(aspect="image")
+                ax.set_xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+                ax.set_ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+
+        if ComplexCamera in figures:
+            figures[ComplexCamera].append(fig)
+        else:
+            figures[ComplexCamera] = [fig]
