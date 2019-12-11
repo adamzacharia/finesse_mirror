@@ -450,6 +450,11 @@ class KatParser():
             else:
                 comp = model.elements[f"{xaxis['component']}"]
 
+            # want to effectively replace xaxis, x2axis sweeps over
+            # axes of a beam analyser with just a CCD with noxaxis
+            is_camera = isinstance(comp, detectors.Pixel)
+            x1_is_camera_x = is_camera and xaxis['parameter'] == 'x'
+
             xaxis['parameter'] = getattr(comp, f"{xaxis['parameter']}")
             model.alternate_name_map["x1"] = xaxis['parameter'].ref
             model.alternate_name_map["mx1"] = -xaxis['parameter'].ref
@@ -475,6 +480,29 @@ class KatParser():
                     comp = model.alternate_name_map[x2axis['component']]
                 else:
                     comp = model.elements[f"{x2axis['component']}"]
+
+                x2_is_camera_y = is_camera and x2axis['parameter'] == 'y'
+
+                if x1_is_camera_x and x2_is_camera_y and x3axis is None:
+                    node = comp._node
+                    name = "CCD_%s" % node.full_name.replace('.', '_')
+                    xlim = [xaxis['min'], xaxis['max']]
+                    ylim = [x2axis['min'], x2axis['max']]
+                    npts = xaxis['steps']
+                    f = comp.f
+
+                    # add a CCD replacing the x, y sweeps of the Pixel detector...
+                    model.add(
+                        detectors.CCD(
+                            name, node, xlim, ylim, npts, f
+                        )
+                    )
+                    # ...and delete the Pixel detector
+                    model.remove(comp)
+
+                    # TODO (sjr) might need to clear all xaxis entries in the blocks
+                    #            container
+                    break
 
                 x2axis['parameter'] = getattr(comp, f"{x2axis['parameter']}")
                 model.alternate_name_map["x2"] = x2axis['parameter'].ref

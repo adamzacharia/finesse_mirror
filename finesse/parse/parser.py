@@ -19,17 +19,17 @@ LOGGER = logging.getLogger(__name__)
 Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
-def maxtem(model, value):
+def maxtem(model, value): # __NODOC__
     """Set the model maxtem to the specified value"""
     model.maxtem = value
 
 
-def lambda0(model, value):
+def lambda0(model, value): # __NODOC__
     """Set the default model wavelength and epsilon"""
     model.lambda0 = value
     model.epsilon = value / (2 * np.pi)
 
-def modes(model, *args, **kwargs):
+def modes(model, *args, **kwargs): # __NODOC__
     """Wrapper around :func:`.Model.select_modes`"""
     if isinstance(args[0], list):
         for i, mode in enumerate(args[0]):
@@ -37,7 +37,7 @@ def modes(model, *args, **kwargs):
     model.select_modes(*args, **kwargs)
 
 
-def startnode(model, node):
+def startnode(model, node): # __NODOC__
     """Set the starting node for beamtracing"""
     model.beam_trace_args["startnode"] = node
 

@@ -6,19 +6,13 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Overview
-========
-
-.. autoclass:: KLUMatrix
-
-Methods
+Classes
 =======
 
-.. rubric:: Factoring
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: cmatrix/
 
-    KLUMatrix.factor
-    KLUMatrix.refactor
-    KLUMatrix.solve
+    CCSMatrix
+    KLUMatrix
+    SubCCSMatrixView
+    SubCCSMatrixViewDiagonal

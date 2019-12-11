@@ -4,16 +4,8 @@
 
 .. automodule:: finesse.plotting
 
-Functions
-=========
-.. currentmodule:: finesse.plotting
-
-.. rubric:: Setting the plotting style
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: plotting/
 
-    init
-    list_styles
-    use
-    context
+    finesse.plotting.plot
+    finesse.plotting.tools
