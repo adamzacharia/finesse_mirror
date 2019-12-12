@@ -1,7 +1,7 @@
 version: 2
 formats: all
 conda:
-    environment: docs/environment.yml
+    environment: environment.yml
 python:
     version: 3.7
     system_packages: true
