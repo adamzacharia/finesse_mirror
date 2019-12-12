@@ -119,11 +119,11 @@ class _ImageCamera(Camera, ABC):
         return value
 
     def _matching_ccam(self, sim):
+        complex_cameras = list(
+            filter(lambda x: isinstance(x, ComplexCamera), sim.model.detectors)
+        )
         matches = list(
-            filter(
-                lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
-                sim.model.detectors
-            )
+            filter(lambda x: x._node == self._node and x.f.value == self.f.value, complex_cameras)
         )
         if not matches:
             raise RuntimeError(f"No ComplexCamera instance at {self._node}")
