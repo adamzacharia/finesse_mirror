@@ -1,7 +1,10 @@
 version: 2
+
 formats: all
-conda:
-    environment: environment.yml
+
+#conda:
+#    environment: environment.yml
+
 python:
     version: 3.7
     system_packages: true
@@ -9,6 +12,7 @@ python:
         - requirements: requirements.txt
         - method: pip
           path: .
+
 submodules:
     include: all
     recursive: true
