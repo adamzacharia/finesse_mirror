@@ -1,17 +1,17 @@
 import matplotlib.pyplot as plt
 from os import path
 import finesse
-from finesse.analysis import (
-    xaxis,
-)
+from finesse.analysis import xaxis
 
 import pytest
+
 
 @pytest.fixture()
 def finesse_setup():
     # initialise matplotlib rcParams to appropriate values for a "display" mode
     finesse.plotting.init()
     finesse.LOGGER.setLevel("WARN")
+
 
 # ## Finesse 3 Introduction --- Fabry-Perot Cavity
 #
@@ -35,6 +35,7 @@ def finesse_setup():
 #
 # *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
+
 def test_FP(finesse_setup, tpath):
     ifo = finesse.parse(kat_noHOMs).model
 
@@ -44,16 +45,16 @@ def test_FP(finesse_setup, tpath):
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_HOMs(finesse_setup, tpath):
@@ -65,18 +66,19 @@ def test_FP_HOMs(finesse_setup, tpath):
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
-kat_noHOMs = ("""
+
+kat_noHOMs = """
     l l1 1 0 n0
     s s1 0 n0 n1
     mod eo1 100M .1 1 pm n1 n2
@@ -91,9 +93,8 @@ kat_noHOMs = ("""
     ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
     ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
     """
-)
 
-kat_HOMs = ("""
+kat_HOMs = """
     l l1 1 0 n0
     s s1 0 n0 n1
     mod eo1 100M .1 1 pm n1 n2
@@ -112,4 +113,3 @@ kat_HOMs = ("""
     ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
     ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
     """
-)

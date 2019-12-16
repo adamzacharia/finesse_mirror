@@ -19,7 +19,7 @@ from finesse.utilities.components import refractive_indices
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
 from finesse.utilities.misc import check_name, pairwise, valid_name
 
-#if __doc__:
+# if __doc__:
 #    from finesse.utilities.misc import _collect_submodules
 #
 #    __doc__ = __doc__.format(contents=_collect_submodules("utilities"))

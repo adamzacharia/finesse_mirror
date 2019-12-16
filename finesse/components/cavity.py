@@ -20,6 +20,7 @@ from finesse.components.space import Space
 from finesse.components.beamsplitter import Beamsplitter
 from finesse.components.mirror import Mirror
 
+
 class Cavity(ModelElement):
     """
     A class representing a cavity-type object in an interferometer
@@ -30,6 +31,7 @@ class Cavity(ModelElement):
     as setting all the node :class:`.BeamParam` instances along the
     path.
     """
+
     def __init__(self, name, source_node, target_node, via_node=None):
         """
         Constructs a new `Cavity` instance around the specified
@@ -53,9 +55,11 @@ class Cavity(ModelElement):
         """
         super().__init__(name)
         if source_node.component != target_node.component:
-            raise Exception("Source and target nodes must "
-                            "belong to the same component "
-                            "in a Cavity instance.")
+            raise Exception(
+                "Source and target nodes must "
+                "belong to the same component "
+                "in a Cavity instance."
+            )
         self.__source = source_node
         self.__target = target_node
         self.__via = via_node
@@ -289,10 +293,7 @@ class Cavity(ModelElement):
         """
         if self.__eigenmode_x == self.__eigenmode_y:
             return self.eigenmode_x
-        return (
-            self.eigenmode_x,
-            self.eigenmode_y
-        )
+        return (self.eigenmode_x, self.eigenmode_y)
 
     @property
     def eigenmode_x(self):
@@ -311,9 +312,10 @@ class Cavity(ModelElement):
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
-            lambda0 = _CONFIG['constants'].getfloat('lambda0')
+            lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__eigenmode_x is None: return None
+        if self.__eigenmode_x is None:
+            return None
 
         return BeamParam(q=self.__eigenmode_x, wavelength=lambda0)
 
@@ -334,9 +336,10 @@ class Cavity(ModelElement):
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
-            lambda0 = _CONFIG['constants'].getfloat('lambda0')
+            lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__eigenmode_y is None: return None
+        if self.__eigenmode_y is None:
+            return None
 
         return BeamParam(q=self.__eigenmode_y, wavelength=lambda0)
 
@@ -433,13 +436,21 @@ class Cavity(ModelElement):
         :getter: Returns `True` if `0.0 <= self.stability <= 1.0`,
                  `False` otherwise (for both tangential, sagittal planes).
         """
-        return not (self.__stability_x < 0.0 or self.__stability_x > 1.0
-                    or self.__stability_y < 0.0 or self.__stability_y > 1.0)
+        return not (
+            self.__stability_x < 0.0
+            or self.__stability_x > 1.0
+            or self.__stability_y < 0.0
+            or self.__stability_y > 1.0
+        )
 
     @property
     def is_critical(self):
-        return (self.__stability_x == 0.0 or self.__stability_y == 0.0 or
-            math.isclose(self.__stability_x, 1.0) or math.isclose(self.__stability_y, 1.0))
+        return (
+            self.__stability_x == 0.0
+            or self.__stability_y == 0.0
+            or math.isclose(self.__stability_x, 1.0)
+            or math.isclose(self.__stability_y, 1.0)
+        )
 
     def _update_round_trip_length(self):
         rt_L = 0.0
@@ -460,39 +471,49 @@ class Cavity(ModelElement):
     def _update_power(self):
         from finesse.tracing import TraceType
 
-        power = self._model._tracer.run(TraceType.CAVPOWER, cavity_path=self.__path.data)
+        power = self._model._tracer.run(
+            TraceType.CAVPOWER, cavity_path=self.__path.data
+        )
         self.__power = power
         self.__loss = 1.0 - power
 
     def _update_finesse(self):
         _loss = np.sqrt(1.0 - self.__loss)
-        self.__finesse = 0.5*np.pi / np.arcsin(0.5*(1.0 - _loss) / np.sqrt(_loss))
+        self.__finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
 
     def _update_FWHM(self):
-        self.__FWHM = self.__FSR/self.__finesse
+        self.__FWHM = self.__FSR / self.__finesse
 
     def _update_pole(self):
-        self.__pole = 0.5*self.__FWHM
+        self.__pole = 0.5 * self.__FWHM
 
     def _update_mode_separation(self):
         if self.__rt_gouy_x > np.pi:
-            self.__mode_separation_x = (1.0 - 0.5*self.__rt_gouy_x/np.pi)*self.__FSR
+            self.__mode_separation_x = (
+                1.0 - 0.5 * self.__rt_gouy_x / np.pi
+            ) * self.__FSR
         else:
-            self.__mode_separation_x = self.__FSR*0.5*self.__rt_gouy_x/np.pi
+            self.__mode_separation_x = self.__FSR * 0.5 * self.__rt_gouy_x / np.pi
         if self.__rt_gouy_y > np.pi:
-            self.__mode_separation_y = (1.0 - 0.5*self.__rt_gouy_y/np.pi)*self.__FSR
+            self.__mode_separation_y = (
+                1.0 - 0.5 * self.__rt_gouy_y / np.pi
+            ) * self.__FSR
         else:
-            self.__mode_separation_y = self.__FSR*0.5*self.__rt_gouy_y/np.pi
+            self.__mode_separation_y = self.__FSR * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_resolution(self):
         if self.__rt_gouy_x > np.pi:
-            self.__resolution_x = (1.0 - 0.5*self.__rt_gouy_x/np.pi)*self.__finesse
+            self.__resolution_x = (
+                1.0 - 0.5 * self.__rt_gouy_x / np.pi
+            ) * self.__finesse
         else:
-            self.__resolution_x = self.__finesse*0.5*self.__rt_gouy_x/np.pi
+            self.__resolution_x = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
         if self.__rt_gouy_y > np.pi:
-            self.__resolution_y = (1.0 - 0.5*self.__rt_gouy_y/np.pi)*self.__finesse
+            self.__resolution_y = (
+                1.0 - 0.5 * self.__rt_gouy_y / np.pi
+            ) * self.__finesse
         else:
-            self.__resolution_y = self.__finesse*0.5*self.__rt_gouy_y/np.pi
+            self.__resolution_y = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_ABCD(self):
         from finesse.tracing import TraceType
@@ -510,17 +531,21 @@ class Cavity(ModelElement):
             _minus_B = -rt[0, 1]
 
             _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
-            upper = 0.5*(_D_minus_A + _sqrt_term)/_C
-            lower = 0.5*(_D_minus_A - _sqrt_term)/_C
+            upper = 0.5 * (_D_minus_A + _sqrt_term) / _C
+            lower = 0.5 * (_D_minus_A - _sqrt_term) / _C
 
             if not i:
                 self.__eigenmode_x = None
-                if np.imag(upper) > 0.0: self.__eigenmode_x = upper
-                elif np.imag(lower) > 0.0: self.__eigenmode_x = lower
+                if np.imag(upper) > 0.0:
+                    self.__eigenmode_x = upper
+                elif np.imag(lower) > 0.0:
+                    self.__eigenmode_x = lower
             else:
                 self.__eigenmode_y = None
-                if np.imag(upper) > 0.0: self.__eigenmode_y = upper
-                elif np.imag(lower) > 0.0: self.__eigenmode_y = lower
+                if np.imag(upper) > 0.0:
+                    self.__eigenmode_y = upper
+                elif np.imag(lower) > 0.0:
+                    self.__eigenmode_y = lower
 
     def _update_stability(self):
         matrices = [self.ABCDx, self.ABCDy]
@@ -528,12 +553,12 @@ class Cavity(ModelElement):
         for i, rt in enumerate(matrices):
             _A = rt[0, 0]
             _D = rt[1, 1]
-            _m = 0.5*(_A + _D)
+            _m = 0.5 * (_A + _D)
 
             if not i:
-                self.__stability_x = 0.5*(1 + _m)
+                self.__stability_x = 0.5 * (1 + _m)
             else:
-                self.__stability_y = 0.5*(1 + _m)
+                self.__stability_y = 0.5 * (1 + _m)
 
     def update(self):
         """Performs a full update of this cavity instance, recomputing

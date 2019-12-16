@@ -2,7 +2,7 @@
 
 import logging
 import datetime
-import numpy as np # see note below; this shouldn't be needed
+import numpy as np  # see note below; this shouldn't be needed
 import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
@@ -13,10 +13,11 @@ LOGGER = logging.getLogger(__name__)
 
 class KatState:
     """Shared state for all CLI subcommands."""
-    VERBOSITY_QUIET = 0 # still shows errors
-    VERBOSITY_WARN = 1 # show warnings
-    VERBOSITY_INFO = 2 # show info
-    VERBOSITY_DEBUG = 3 # show debug
+
+    VERBOSITY_QUIET = 0  # still shows errors
+    VERBOSITY_WARN = 1  # show warnings
+    VERBOSITY_INFO = 2  # show info
+    VERBOSITY_DEBUG = 3  # show debug
 
     VERBOSITY_DEFAULT = VERBOSITY_INFO
 
@@ -76,7 +77,7 @@ class KatState:
 
         timenow = datetime.datetime.now().strftime("%d %B %Y, %H:%M:%S")
         click.echo(
-"""------------------------------------------------------------------------
+            """------------------------------------------------------------------------
                      FINESSE {}
         o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
         (\\'\".\\|                         http://www.gwoptics.org/finesse/
@@ -86,7 +87,10 @@ class KatState:
     / |
     '  '                                         {time}
 ------------------------------------------------------------------------""".format(
-            __version__, time=timenow, input_file=input_file))
+                __version__, time=timenow, input_file=input_file
+            )
+        )
+
 
 def set_verbosity(ctx, option, value):
     """Callback to set stdout verbosity for root CLI command."""
@@ -97,42 +101,106 @@ def set_verbosity(ctx, option, value):
     elif option.name == "quiet" and value:
         state.verbosity = state.VERBOSITY_QUIET
 
+
 @click.command(help=DESCRIPTION)
 @click.argument("file", type=click.File())
-@click.option("--start", type=float,
-              help="Simulation start value. If specified, this overrides the start value "
-              "specified in the parsed file.")
-@click.option("--stop", type=float,
-              help="Simulation stop value. If specified, this overrides the stop value "
-              "specified in the parsed file.")
-@click.option("--steps", type=int,
-              help="Number of steps to simulate between --start and --stop. If specified, "
-              "this overrides the number of steps specified in the parsed file.")
-@click.option("--legacy", is_flag=True, default=False,
-              help="Parse kat files using the legacy Finesse 2 syntax."
-              "this overrides the number of steps specified in the parsed file.")
-@click.option("--ignore-block", "ignored_blocks", multiple=True,
-              help="Ignore the specified block. Can be specified multiple times.")
-@click.option("--plot/--no-plot", default=True, show_default=True,
-              help="Display results as figure.")
-@click.option("--save-figure", type=click.File("wb", lazy=False), multiple=True,
-              help="Save image of figure to file. Can be specified multiple times.")
-@click.option("--kat2-compare", is_flag=True, default=False,
-              help="Simulate using both this tool and Finesse 2, and overlay the results.")
-@click.option("--kat2-path", type=click.Path(exists=True), envvar='KATPATH',
-              help="Path to Finesse 2 directory for --kat2-compare. If not specified, the "
-              "environment variable KATPATH is searched.")
-@click.option("--trace/--no-trace", default=True, show_default=True,
-              help="Displays the results of a beam trace of the model.")
-@click.option("-v", "--verbose", is_flag=True, default=False, callback=set_verbosity,
-              expose_value=False, is_eager=True, help="Increase verbose output.")
-@click.option("-q", "--quiet", is_flag=True, default=False, callback=set_verbosity,
-              expose_value=False,
-              help="Silence output.")
+@click.option(
+    "--start",
+    type=float,
+    help="Simulation start value. If specified, this overrides the start value "
+    "specified in the parsed file.",
+)
+@click.option(
+    "--stop",
+    type=float,
+    help="Simulation stop value. If specified, this overrides the stop value "
+    "specified in the parsed file.",
+)
+@click.option(
+    "--steps",
+    type=int,
+    help="Number of steps to simulate between --start and --stop. If specified, "
+    "this overrides the number of steps specified in the parsed file.",
+)
+@click.option(
+    "--legacy",
+    is_flag=True,
+    default=False,
+    help="Parse kat files using the legacy Finesse 2 syntax."
+    "this overrides the number of steps specified in the parsed file.",
+)
+@click.option(
+    "--ignore-block",
+    "ignored_blocks",
+    multiple=True,
+    help="Ignore the specified block. Can be specified multiple times.",
+)
+@click.option(
+    "--plot/--no-plot",
+    default=True,
+    show_default=True,
+    help="Display results as figure.",
+)
+@click.option(
+    "--save-figure",
+    type=click.File("wb", lazy=False),
+    multiple=True,
+    help="Save image of figure to file. Can be specified multiple times.",
+)
+@click.option(
+    "--kat2-compare",
+    is_flag=True,
+    default=False,
+    help="Simulate using both this tool and Finesse 2, and overlay the results.",
+)
+@click.option(
+    "--kat2-path",
+    type=click.Path(exists=True),
+    envvar="KATPATH",
+    help="Path to Finesse 2 directory for --kat2-compare. If not specified, the "
+    "environment variable KATPATH is searched.",
+)
+@click.option(
+    "--trace/--no-trace",
+    default=True,
+    show_default=True,
+    help="Displays the results of a beam trace of the model.",
+)
+@click.option(
+    "-v",
+    "--verbose",
+    is_flag=True,
+    default=False,
+    callback=set_verbosity,
+    expose_value=False,
+    is_eager=True,
+    help="Increase verbose output.",
+)
+@click.option(
+    "-q",
+    "--quiet",
+    is_flag=True,
+    default=False,
+    callback=set_verbosity,
+    expose_value=False,
+    help="Silence output.",
+)
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
-def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure, kat2_compare,
-        kat2_path, trace):
+def cli(
+    ctx,
+    file,
+    start,
+    stop,
+    steps,
+    legacy,
+    ignored_blocks,
+    plot,
+    save_figure,
+    kat2_compare,
+    kat2_path,
+    trace,
+):
     """Base CLI command group"""
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
@@ -147,8 +215,7 @@ def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure
         # Parse kat file.
         kat = parse(file.name, legacy)
     except Exception as error:
-        click.echo(f"There was an error parsing '{file.name}': {error}",
-                   err=True)
+        click.echo(f"There was an error parsing '{file.name}': {error}", err=True)
         return
 
     # TODO make trace only perform a beam trace (no call to kat.run) optionally
@@ -156,16 +223,14 @@ def cli(ctx, file, start, stop, steps, legacy, ignored_blocks, plot, save_figure
         try:
             print(kat.model.beam_trace())
         except Exception as error:
-            click.echo(f"There was an error parsing '{file.name}': {error}",
-                    err=True)
+            click.echo(f"There was an error parsing '{file.name}': {error}", err=True)
             return
 
     try:
         # Parse kat file.
         out = kat.run()
     except Exception as error:
-        click.echo(f"There was an error running '{file.name}': {error}",
-                   err=True)
+        click.echo(f"There was an error running '{file.name}': {error}", err=True)
         return
 
     print(out)

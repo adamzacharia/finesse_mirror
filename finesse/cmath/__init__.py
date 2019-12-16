@@ -8,7 +8,7 @@ used across all the various Cython extensions of Finesse.
     finesse.cmath.cmath
 """
 
-#if __doc__:
+# if __doc__:
 #    from finesse.utilities.misc import _collect_submodules
 #
 #    __doc__ = __doc__.format(contents=_collect_submodules("cmath"))

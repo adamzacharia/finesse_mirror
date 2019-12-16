@@ -63,6 +63,4 @@ def get_parser(finesse2=False):
 if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
-    __doc__ = __doc__.format(
-        contents=_collect_submodules("parse")
-    )
+    __doc__ = __doc__.format(contents=_collect_submodules("parse"))

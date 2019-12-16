@@ -6,18 +6,15 @@ import numpy as np
 
 
 def reduceGE(
-    SRABGE,
-    node,
-    N_limit_rel = 100,
-    node_mark = lambda n : None,
+    SRABGE, node, N_limit_rel=100, node_mark=lambda n: None,
 ):
     seq, req, req_alpha, seq_beta, seq_gamma, edge_map, = SRABGE
-    #print("NODE:", node)
+    # print("NODE:", node)
 
     self_edge = edge_map[node, node]
     CLG = self_edge.matinvN()
 
-    #remove the self edge for the simplification stage
+    # remove the self edge for the simplification stage
     seq[node].remove(node)
     req[node].remove(node)
     del edge_map[node, node]
@@ -98,19 +95,16 @@ def reduceGE(
 
 
 def reduceGE_testing(
-    SRABGE,
-    node,
-    N_limit_rel,
-    node_mark = lambda n : None,
+    SRABGE, node, N_limit_rel, node_mark=lambda n: None,
 ):
     seq, req, req_alpha, seq_beta, seq_gamma, edge_map, = SRABGE
-    #print("NODE:", node)
+    # print("NODE:", node)
 
     self_edge = edge_map[node, node]
 
     CLG = self_edge.matinvN()
 
-    #remove the self edge for the simplification stage
+    # remove the self edge for the simplification stage
     seq[node].remove(node)
     req[node].remove(node)
     del edge_map[node, node]
@@ -126,7 +120,7 @@ def reduceGE_testing(
             redge = edge_map[rnode, node]
             prod = prod_L.matmul(redge)
             if np.any(prod.abs_sq() > N_limit_rel):
-                #GE failed from testing, need to reset and return False
+                # GE failed from testing, need to reset and return False
                 seq[node].add(node)
                 req[node].add(node)
                 edge_map[node, node] = self_edge

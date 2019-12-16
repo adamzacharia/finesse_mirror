@@ -19,6 +19,7 @@ class AmplitudeDetector(Detector):
     A class representing an amplitude detector which calculates the amplitude
     and phase of light fields at one frequency.
     """
+
     def __init__(self, name, node, f, n=None, m=None):
         """
         Constructs a new `AmplitudeDetector` instance with the
@@ -47,25 +48,33 @@ class AmplitudeDetector(Detector):
 
         if n is not None:
             if n < 0:
-                raise ValueError("Argument n of amplitude detector must be "
-                                 "positive integer or None.")
+                raise ValueError(
+                    "Argument n of amplitude detector must be "
+                    "positive integer or None."
+                )
 
             if self.has_model:
-                max_n = np.max(self._model.homs[:,0])
+                max_n = np.max(self._model.homs[:, 0])
                 if n > max_n:
-                    LOGGER.error(f"Mode index n = {n} is larger than the maximum "
-                                f"modelled mode index nmax = {max_n}")
+                    LOGGER.error(
+                        f"Mode index n = {n} is larger than the maximum "
+                        f"modelled mode index nmax = {max_n}"
+                    )
 
         if m is not None:
             if m < 0:
-                raise ValueError("Argument m of amplitude detector must be "
-                                 "a positive integer or None.")
+                raise ValueError(
+                    "Argument m of amplitude detector must be "
+                    "a positive integer or None."
+                )
 
             if self.has_model:
-                max_m = np.max(self._model.homs[:,1])
+                max_m = np.max(self._model.homs[:, 1])
                 if m > max_m:
-                    LOGGER.error(f"Mode index m = {m} is larger than the maximum "
-                                f"modelled mode index nmax = {max_m}")
+                    LOGGER.error(
+                        f"Mode index m = {m} is larger than the maximum "
+                        f"modelled mode index nmax = {max_m}"
+                    )
 
         self.__n = n
         self.__m = m
@@ -90,7 +99,7 @@ class AmplitudeDetector(Detector):
         np.complex128
             The output of this `AmplitudeDetector`.
         """
-        fv  = float(self.f)
+        fv = float(self.f)
         freq = DC.frequency_map.get(fv, None)
         sim = DC
 
@@ -99,8 +108,10 @@ class AmplitudeDetector(Detector):
             sim = AC
 
         if freq is None:
-            LOGGER.warning(f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
-                            " that is not being modelled, returning None")
+            LOGGER.warning(
+                f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
+                " that is not being modelled, returning None"
+            )
             return None
 
         node_id = sim.node_id(self._node)

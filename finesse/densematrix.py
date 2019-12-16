@@ -37,6 +37,7 @@ class DenseMatrix(object):
         > v2[:] = 0.5
         > v3[:] = 0.75
     """
+
     class SubMatrixView:
         """
         This class represents a sub-matrix view of a CCS sparse matrix. This allows
@@ -47,17 +48,21 @@ class DenseMatrix(object):
         This object will get a view of a n-by-m sub-matrix starting at index (i,j).
         The values of his matrix will be set initially to the coordinates.
         """
+
         def __init__(self, Matrix, _from, _to, name, mtype):
-            self.M      = weakref.ref(Matrix)
-            self._from  = _from
-            self._to    = _to
-            self.type   = mtype
+            self.M = weakref.ref(Matrix)
+            self._from = _from
+            self._to = _to
+            self.type = mtype
             Matrix.add_submatrix(_from, _to, name, self, mtype)
 
         @property
-        def from_idx(self): return self._from
+        def from_idx(self):
+            return self._from
+
         @property
-        def to_idx(self): return self._to
+        def to_idx(self):
+            return self._to
 
         @property
         def view(self):
@@ -74,22 +79,22 @@ class DenseMatrix(object):
         def __setitem__(self, key, value):
             self.A[key] = value
 
-
     def __init__(self, name):
         self.__name = name
         self.sub_columns = {}
-        self.num_eqs     = 0
-        self.diag_map    = {} # Maps submatrix index to RHS element index
+        self.num_eqs = 0
+        self.diag_map = {}  # Maps submatrix index to RHS element index
         self.__callbacks = []
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        return self.__name
 
     def get_sub_matrix_view(self, from_node, to_node, name):
-        return DenseMatrix.SubMatrixView(self, from_node, to_node, name, 'm')
+        return DenseMatrix.SubMatrixView(self, from_node, to_node, name, "m")
 
     def get_sub_diagonal_view(self, from_node, to_node, name):
-        return DenseMatrix.SubMatrixView(self, from_node, to_node, name, 'd')
+        return DenseMatrix.SubMatrixView(self, from_node, to_node, name, "d")
 
     def add_diagonal_elements(self, Neqs, index, name):
         """
@@ -108,10 +113,14 @@ class DenseMatrix(object):
             Name used to indentify this coupling in the matrix for debugging
         """
         if index in self.sub_columns:
-            raise Exception("Diagonal elements already specified at index {}".format(index))
+            raise Exception(
+                "Diagonal elements already specified at index {}".format(index)
+            )
 
         self.sub_columns[index] = _Column(Neqs, index, name)
-        self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+        self.sub_columns[index].submatrices.append(
+            _SubMatrix("d", Neqs, Neqs, index, name)
+        )
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
@@ -128,15 +137,19 @@ class DenseMatrix(object):
             Name used to indentify this coupling in the matrix for debugging
         """
         if index in self.sub_columns:
-            raise Exception("Diagonal elements already specified at index {}".format(index))
+            raise Exception(
+                "Diagonal elements already specified at index {}".format(index)
+            )
 
         self.sub_columns[index] = _Column(Neqs, index, name)
-        self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
+        self.sub_columns[index].submatrices.append(
+            _SubMatrix("m", Neqs, Neqs, index, name)
+        )
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
 
-    def add_submatrix(self, _from, _to, name, callback=None, type_='m'):
+    def add_submatrix(self, _from, _to, name, callback=None, type_="m"):
         """
         Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
         dependency of the equations this submatrix represents, i.e. the equations in submatrix
@@ -157,16 +170,27 @@ class DenseMatrix(object):
             Either 'm' for a full submatrix or 'd' for a diagonal element only submatrix
         """
         if _from not in self.sub_columns:
-            raise Exception("Must add a diagonal submatrix at index {} first for this subcolumn".format(_from))
-        if _to   not in self.sub_columns:
-            raise Exception("Must add a diagonal submatrix at index {} first for this subcolumn".format(_to))
+            raise Exception(
+                "Must add a diagonal submatrix at index {} first for this subcolumn".format(
+                    _from
+                )
+            )
+        if _to not in self.sub_columns:
+            raise Exception(
+                "Must add a diagonal submatrix at index {} first for this subcolumn".format(
+                    _to
+                )
+            )
 
-        _to_size   = self.sub_columns[_to].size
+        _to_size = self.sub_columns[_to].size
         _from_size = self.sub_columns[_from].size
 
-        self.sub_columns[_from].submatrices.append(_SubMatrix(type_, _from_size, _to_size, _to, name))
+        self.sub_columns[_from].submatrices.append(
+            _SubMatrix(type_, _from_size, _to_size, _to, name)
+        )
 
-        if callback: self.__callbacks.append(callback)
+        if callback:
+            self.__callbacks.append(callback)
 
     def construct(self):
         """
@@ -174,8 +198,8 @@ class DenseMatrix(object):
         throughout the matrix and allocating the memory and building the various
         CCS matrix structures. After this the matrix can be populated and sovled.
         """
-        self.M   = -np.eye(self.num_eqs, dtype=complex)
-        self.rhs =  np.zeros((self.num_eqs,1), dtype=complex)
+        self.M = -np.eye(self.num_eqs, dtype=complex)
+        self.rhs = np.zeros((self.num_eqs, 1), dtype=complex)
 
         for cb in self.__callbacks:
             cb._updateview_()
@@ -189,26 +213,24 @@ class DenseMatrix(object):
         stidx = self.diag_map[_to]
 
         sm = [_ for _ in self.sub_columns[_from].submatrices if _.to == _to][0]
-        to_size   = sm.rows
+        to_size = sm.rows
         from_size = sm.columns
 
         # Only returns diagonal elements if needed
-        if sm.type == 'm':
-            slf = slice(sfidx, sfidx+from_size, 1)
-            slt = slice(stidx, stidx+to_size,   1)
-            return self.M.view()[slt,slf]
+        if sm.type == "m":
+            slf = slice(sfidx, sfidx + from_size, 1)
+            slt = slice(stidx, stidx + to_size, 1)
+            return self.M.view()[slt, slf]
 
-        elif sm.type == 'd':
-            assert(to_size == from_size)
+        elif sm.type == "d":
+            assert to_size == from_size
             return as_strided(
-                        self.M[stidx:, sfidx:],
-                        shape=(to_size,),
-                        strides=((self.num_eqs+1)*self.M.itemsize,)
+                self.M[stidx:, sfidx:],
+                shape=(to_size,),
+                strides=((self.num_eqs + 1) * self.M.itemsize,),
             )
         else:
-            raise Exception(f'unexpected submatrix type {sm.type}')
-
-
+            raise Exception(f"unexpected submatrix type {sm.type}")
 
     @property
     def num_equations(self):

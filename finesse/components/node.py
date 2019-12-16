@@ -13,20 +13,24 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import Gauss
 from finesse.utilities import check_name
 
+
 class QSetMode(enum.Enum):
     """
     Enum describing how the q (beam-parameter) value
     of a :class:`.Node` instance has been set.
     """
+
     USER = 0
     USER_TRACED = 1
     AUTO = 2
     NOTSET = 3
 
+
 class NodeType(enum.Enum):
     """
     Enum describing the physical connection type of a :class:`.Node`
     """
+
     OPTICAL = 0
     ELECTRICAL = 1
     MECHANICAL = 2
@@ -48,6 +52,7 @@ class NodeDirection(enum.Enum):
     degree of freedom, external forces can be applied to it, or
     its motion can be coupled to some external system.
     """
+
     INPUT = 0
     OUTPUT = 1
     BIDIRECTIONAL = 2
@@ -57,6 +62,7 @@ class Port(Freezable):
     """A collection of all the nodes at a specific point/surface of
     a component.
     """
+
     def __init__(self, name, component, node_type):
         """Constructs a new instance of `Port` with the specified properties.
 
@@ -105,7 +111,9 @@ class Port(Freezable):
         if node is None:
             if self.__type == NodeType.OPTICAL:
                 if direction is None:
-                    raise Exception("Node direction must be specified for optical nodes")
+                    raise Exception(
+                        "Node direction must be specified for optical nodes"
+                    )
                 node = OpticalNode(name, self, direction)
             elif self.__type == NodeType.MECHANICAL:
                 node = MechanicalNode(name, self)
@@ -114,14 +122,14 @@ class Port(Freezable):
             else:
                 raise Exception("Unexpected node type")
 
-        assert(node is not None)
+        assert node is not None
 
         if node.type != self.type:
             raise Exception("Node and port type must be the same")
 
         self.__nodes[name] = node
         self._unfreeze()
-        assert(not hasattr(self, name))
+        assert not hasattr(self, name)
         setattr(self, name, node)
         self._freeze()
 
@@ -149,7 +157,8 @@ class Port(Freezable):
         return self.__name
 
     @property
-    def _model(self): return self.__component()._model
+    def _model(self):
+        return self.__component()._model
 
     @property
     def component(self):
@@ -179,8 +188,10 @@ class Port(Freezable):
             if all([spaces[0] == _ for _ in spaces]):
                 return spaces[0]
             else:
-                raise Exception("Nodes are somehow connected to different "
-                                "spaces which should not happen")
+                raise Exception(
+                    "Nodes are somehow connected to different "
+                    "spaces which should not happen"
+                )
         else:
             raise NotImplementedError()
 
@@ -212,6 +223,7 @@ class Node(object):
     be owned by a single component instance - with weak references stored
     by the connected components.
     """
+
     def __init__(self, name, port, node_type, direction):
         """Constructs a new instance of `Node` with the specified properties.
 
@@ -245,9 +257,12 @@ class Node(object):
         return new
 
     def __repr__(self):
-        if self.__type == NodeType.OPTICAL: cls    = "OpticalNode"
-        if self.__type == NodeType.MECHANICAL: cls = "MechanicalNode"
-        if self.__type == NodeType.ELECTRICAL: cls = "ElectricalNode"
+        if self.__type == NodeType.OPTICAL:
+            cls = "OpticalNode"
+        if self.__type == NodeType.MECHANICAL:
+            cls = "MechanicalNode"
+        if self.__type == NodeType.ELECTRICAL:
+            cls = "ElectricalNode"
 
         return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
 
@@ -320,7 +335,8 @@ class Node(object):
         self.__tag_name = tag
 
     @property
-    def _model(self): return self.__component()._model
+    def _model(self):
+        return self.__component()._model
 
     @property
     def component(self):
@@ -349,17 +365,22 @@ class Node(object):
             b = node.full_name in self._model.network.neighbors(self.full_name)
             return a and b
         except ComponentNotConnected:
-            return (self.full_name, node.full_name) in self.__component()._registered_connections.values()
+            return (
+                self.full_name,
+                node.full_name,
+            ) in self.__component()._registered_connections.values()
         ##if not self.has_model():
         ##    return (self, node) in self.__component()._registered_connections.values()
         ##return (self._model.network.has_node(self) and
         ##        node in self._model.network.neighbors(self))
+
 
 class MechanicalNode(Node):
     """
     An object representation of a specific mechanical degree of freedom of a
     component.
     """
+
     def __init__(self, name, port):
         """Constructs a new instance of `MechanicalNode` with the specified properties.
 
@@ -373,11 +394,13 @@ class MechanicalNode(Node):
         """
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
 
+
 class ElectricalNode(Node):
     """
     An object representation of a specific electrical degree of freedom of a
     component.
     """
+
     def __init__(self, name, port):
         """Constructs a new instance of `MechanicalNode` with the specified properties.
 
@@ -399,6 +422,7 @@ class OpticalNode(Node):
     properties such as the beam parameter (of type :class:`.BeamParam`)
     at the nodes' position within the interferometer.
     """
+
     def __init__(self, name, port, direction):
         """Constructs a new instance of `OpticalNode` with the specified properties.
 
@@ -429,7 +453,7 @@ class OpticalNode(Node):
 
         :getter: Returns the opposite direction node to this one.
         """
-        return getattr(self.port, 'o' if self.is_input else 'i')
+        return getattr(self.port, "o" if self.is_input else "i")
 
     @property
     def q_mode(self):
@@ -467,10 +491,10 @@ class OpticalNode(Node):
 
     @q.setter
     def q(self, value):
-        if hasattr(value, '__getitem__'): # both qx and qy specified
+        if hasattr(value, "__getitem__"):  # both qx and qy specified
             self.qx = value[0]
             self.qy = value[1]
-        else: # only one q specified
+        else:  # only one q specified
             if self in self._model.gauss_commands:
                 self._model.update_gauss(self, qx=value, qy=value)
 
@@ -540,7 +564,7 @@ class OpticalNode(Node):
 
             for edge in edges:
                 edge_data = self._model.network.get_edge_data(*edge)
-                owner = edge_data['owner']()
+                owner = edge_data["owner"]()
 
                 if isinstance(owner, finesse.components.Space):
                     return owner

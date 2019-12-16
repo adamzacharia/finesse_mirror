@@ -8,19 +8,20 @@ import numpy as np
 from finesse.components.general import Connector, Surface
 from finesse.components.node import NodeDirection, NodeType
 
+
 class Photodiode(Connector):
     def __init__(self, name, qeff=1):
 
         super().__init__(name)
 
         self.qeff = qeff
-        self._add_port('p1', NodeType.OPTICAL)
-        self.p1._add_node("i",  NodeDirection.INPUT)
-        self.p1._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port("p1", NodeType.OPTICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
-        self._add_port('p2', NodeType.ELECTRICAL)
-        self.p2._add_node("i",  NodeDirection.INPUT)
-        self.p2._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port("p2", NodeType.ELECTRICAL)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling(self.p1.i, self.p2.o)
         self._register_node_coupling(self.p2.i, self.p1.o)
@@ -35,8 +36,7 @@ class Photodiode(Connector):
         if sim.is_audio:
             for freq in sim.frequencies:
                 # Get the carrier HOMs for this frequency
-                #E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
+                # E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
                 E = sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
-                with sim.component_edge_fill(self, 'p1.i->p2.o', freq, None) as mat:
+                with sim.component_edge_fill(self, "p1.i->p2.o", freq, None) as mat:
                     mat[:] = E * self.qeff * self.__I
-

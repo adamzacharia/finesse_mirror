@@ -17,10 +17,12 @@ from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
 
+
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
     between two nodes.
     """
+
     OPTICAL_TO_OPTICAL = 0
     OPTICAL_TO_ELECTRICAL = 1
     OPTICAL_TO_MECHANICAL = 2
@@ -31,8 +33,10 @@ class CouplingType(enum.Enum):
     MECHANICAL_TO_OPTICAL = 7
     MECHANICAL_TO_ELECTRICAL = 8
 
+
 class SurfaceType(enum.Enum):
     """The type of a :class:`.Surface` - either MIRROR or BEAMSPLITTER."""
+
     MIRROR = 1
     BEAMSPLITTER = 2
 
@@ -55,22 +59,36 @@ def determine_coupling_type(from_node, to_node):
         The type of coupling between the two given nodes.
     """
     convert = {
-        (NodeType.OPTICAL, NodeType.OPTICAL) : CouplingType.OPTICAL_TO_OPTICAL,
-        (NodeType.OPTICAL, NodeType.ELECTRICAL) : CouplingType.OPTICAL_TO_ELECTRICAL,
-        (NodeType.OPTICAL, NodeType.MECHANICAL) : CouplingType.OPTICAL_TO_MECHANICAL,
-        (NodeType.ELECTRICAL, NodeType.ELECTRICAL) : CouplingType.ELECTRICAL_TO_ELECTRICAL,
-        (NodeType.ELECTRICAL, NodeType.OPTICAL) : CouplingType.ELECTRICAL_TO_OPTICAL,
-        (NodeType.ELECTRICAL, NodeType.MECHANICAL) : CouplingType.ELETRICAL_TO_MECHANICAL,
-        (NodeType.MECHANICAL, NodeType.MECHANICAL) : CouplingType.MECHANICAL_TO_MECHANICAL,
-        (NodeType.MECHANICAL, NodeType.OPTICAL) : CouplingType.MECHANICAL_TO_OPTICAL,
-        (NodeType.MECHANICAL, NodeType.ELECTRICAL) : CouplingType.MECHANICAL_TO_ELECTRICAL
+        (NodeType.OPTICAL, NodeType.OPTICAL): CouplingType.OPTICAL_TO_OPTICAL,
+        (NodeType.OPTICAL, NodeType.ELECTRICAL): CouplingType.OPTICAL_TO_ELECTRICAL,
+        (NodeType.OPTICAL, NodeType.MECHANICAL): CouplingType.OPTICAL_TO_MECHANICAL,
+        (
+            NodeType.ELECTRICAL,
+            NodeType.ELECTRICAL,
+        ): CouplingType.ELECTRICAL_TO_ELECTRICAL,
+        (NodeType.ELECTRICAL, NodeType.OPTICAL): CouplingType.ELECTRICAL_TO_OPTICAL,
+        (
+            NodeType.ELECTRICAL,
+            NodeType.MECHANICAL,
+        ): CouplingType.ELETRICAL_TO_MECHANICAL,
+        (
+            NodeType.MECHANICAL,
+            NodeType.MECHANICAL,
+        ): CouplingType.MECHANICAL_TO_MECHANICAL,
+        (NodeType.MECHANICAL, NodeType.OPTICAL): CouplingType.MECHANICAL_TO_OPTICAL,
+        (
+            NodeType.MECHANICAL,
+            NodeType.ELECTRICAL,
+        ): CouplingType.MECHANICAL_TO_ELECTRICAL,
     }
     return convert[(from_node.type, to_node.type)]
+
 
 class InteractionType(enum.Enum):
     """An enum describing the type of interaction
     between two nodes.
     """
+
     REFLECTION = 0
     TRANSMISSION = 1
 
@@ -83,6 +101,7 @@ class FrequencyGenerator(object):
     the component to ask what frequencies it wants to use. Frequency generation
     comes in the form of either a laser or something that modulates.
     """
+
     def __init__(self):
         """Constructs a new, empty instance of `FrequencyGenerator`."""
         super().__init__()
@@ -135,9 +154,9 @@ class FrequencyGenerator(object):
             If passed a name to a frequency this element did not
             ask for originally.
         """
-        #if freqWeakRef() in self.__requested_frequencies:
+        # if freqWeakRef() in self.__requested_frequencies:
         self.__frequencies.append(freqWeakRef)
-        #else:
+        # else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
 
 
@@ -153,6 +172,7 @@ class Connector(ModelElement):
     The inheriting class should call ``_register_node`` and ``_register_coupling``
     to define the connections it wants to use.
     """
+
     def __init__(self, name):
         """Constructs a new `Connector` instance with the specified `name`.
 
@@ -172,7 +192,9 @@ class Connector(ModelElement):
         self._recompute_abcd = {}
 
     def __repr__(self):
-        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
+        return "<'{}' @ {} ({})>".format(
+            self.name, hex(id(self)), self.__class__.__name__
+        )
 
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
@@ -231,15 +253,17 @@ class Connector(ModelElement):
             raise Exception("Port %s already exists for this object" % name)
 
         if hasattr(self, name):
-            raise Exception("Port name %s already exists as an attribute in of this object" % name)
+            raise Exception(
+                "Port name %s already exists as an attribute in of this object" % name
+            )
 
         p = Port(name, self, type)
         self.__ports[name] = p
 
-        #self._unfreeze()
-        assert(not hasattr(self, name))
+        # self._unfreeze()
+        assert not hasattr(self, name)
         setattr(self, name, p)
-        #self._freeze()
+        # self._freeze()
 
     @property
     def _registered_connections(self):
@@ -307,8 +331,9 @@ class Connector(ModelElement):
 
         return {n.full_name: n for n in nodes}
 
-
-    def _register_node_coupling(self, from_node, to_node, interaction_type=None, forced_name=None):
+    def _register_node_coupling(
+        self, from_node, to_node, interaction_type=None, forced_name=None
+    ):
         """
         Registers that this element will connect the output of
         one of its nodes to the input of another.
@@ -357,7 +382,11 @@ class Connector(ModelElement):
             pass
 
         if name in self.__connections:
-            raise Exception("Connection called {} already set at component {}".format(self.name, name))
+            raise Exception(
+                "Connection called {} already set at component {}".format(
+                    self.name, name
+                )
+            )
 
         # TODO: decide whether we actually need this - shouldn't be possible
         #       to connect non-existing ports without python complaining about
@@ -369,15 +398,24 @@ class Connector(ModelElement):
                 raise Exception()
         else:
             if from_node.port.name not in self.__ports:
-                raise Exception("Node {}.{} is not available at component `{}`".format(from_node.port.name, from_node.name, self.name))
+                raise Exception(
+                    "Node {}.{} is not available at component `{}`".format(
+                        from_node.port.name, from_node.name, self.name
+                    )
+                )
             if to_node.port.name not in self.__ports:
-                raise Exception("Node {}.{} is not available at component `{}`".format(to_node.port.name, to_node.name, self.name))
+                raise Exception(
+                    "Node {}.{} is not available at component `{}`".format(
+                        to_node.port.name, to_node.name, self.name
+                    )
+                )
 
         self.__connections[name] = (from_node.full_name, to_node.full_name)
 
         if interaction_type is not None:
-            self.__interaction_types[(from_node.full_name, to_node.full_name)] = interaction_type
-
+            self.__interaction_types[
+                (from_node.full_name, to_node.full_name)
+            ] = interaction_type
 
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
@@ -405,33 +443,33 @@ class Connector(ModelElement):
         if from_node not in self.nodes.values():
             raise NodeException(
                 "Node {} is not associated with component {}".format(from_node, self),
-                from_node
+                from_node,
             )
 
         if to_node not in self.nodes.values():
             raise NodeException(
                 "Node {} is not associated with component {}".format(to_node, self),
-                to_node
+                to_node,
             )
 
         if from_node.is_input and to_node.is_input:
             raise NodeException(
                 "Cannot compute ABCD matrix when from_node"
                 "and to_node are both input nodes.",
-                [from_node, to_node]
+                [from_node, to_node],
             )
 
         if not from_node.is_input and not to_node.is_input:
             raise NodeException(
                 "Cannot compute ABCD matrix when from_node"
                 "and to_node are both output nodes.",
-                [from_node, to_node]
+                [from_node, to_node],
             )
 
         if not from_node.is_neighbour(to_node):
             raise NodeException(
                 f"No coupling exists between {from_node} -> {to_node}",
-                [from_node, to_node]
+                [from_node, to_node],
             )
 
     def _store_ABCD(self, M, from_node, to_node, direction):
@@ -485,18 +523,21 @@ class Connector(ModelElement):
         j = self._model.mode_index_map[(n2, m2)]
 
         if isinstance(K, str):
-            if not K.startswith('K'): K = 'K' + K
+            if not K.startswith("K"):
+                K = "K" + K
 
             if not hasattr(self, K):
-                raise Exception(f"No analysis performed so {K} does not exist "
-                                f"for the component: {self.name} yet.")
+                raise Exception(
+                    f"No analysis performed so {K} does not exist "
+                    f"for the component: {self.name} yet."
+                )
 
             return getattr(self, K)[i][j]
 
         if isinstance(K, np.ndarray):
             return K[i][j]
 
-    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
 
@@ -531,7 +572,8 @@ class Connector(ModelElement):
 
         return np.eye(2)
 
-@model_parameter('value', 1, Rebuild.NA, '_validate')
+
+@model_parameter("value", 1, Rebuild.NA, "_validate")
 class Variable(ModelElement):
     def __init__(self, name, value, validator=None):
         super().__init__(name)
@@ -549,16 +591,19 @@ class Variable(ModelElement):
         return self.value.ref
 
     def __repr__(self):
-        return "<'{}' @ {} ({})>".format(self.name, hex(id(self)), self.__class__.__name__)
+        return "<'{}' @ {} ({})>".format(
+            self.name, hex(id(self)), self.__class__.__name__
+        )
 
-@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
-@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
-@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
-@model_parameter('phi', 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter('Rcy', np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter('xbeta', 0.0, Rebuild.HOM, "_check_xbeta")
-@model_parameter('ybeta', 0.0, Rebuild.HOM, "_check_ybeta")
+
+@model_parameter("R", 0.99, Rebuild.PlaneWave, "_check_R")
+@model_parameter("T", 0.01, Rebuild.PlaneWave, "_check_T")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter("phi", 0, Rebuild.PlaneWave, "_check_phi")
+@model_parameter("Rcx", np.inf, Rebuild.HOM, "_check_Rc")
+@model_parameter("Rcy", np.inf, Rebuild.HOM, "_check_Rc")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, "_check_xbeta")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, "_check_ybeta")
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
@@ -584,6 +629,7 @@ class Surface(ABC, Connector):
     Rcy : :class:`.parameter`
         Radius of curvature in sagittal plane (in metres).
     """
+
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, stype):
         """
         Parameters
@@ -614,26 +660,28 @@ class Surface(ABC, Connector):
         if R is None and T is None and L is None:
             self.R = 0.5
             self.T = 0.5
-            self.__which_specified.add('R')
-            self.__which_specified.add('T')
+            self.__which_specified.add("R")
+            self.__which_specified.add("T")
         elif R is not None and T is not None:
             self.R = R
             self.T = T
-            self.__which_specified.add('R')
-            self.__which_specified.add('T')
+            self.__which_specified.add("R")
+            self.__which_specified.add("T")
         elif R is not None and L is not None:
             self.R = R
             self.T = 1.0 - L - R
-            self.__which_specified.add('R')
-            self.__which_specified.add('L')
+            self.__which_specified.add("R")
+            self.__which_specified.add("L")
         elif T is not None and L is not None:
             self.T = T
             self.R = 1.0 - L - T
-            self.__which_specified.add('T')
-            self.__which_specified.add('L')
+            self.__which_specified.add("T")
+            self.__which_specified.add("L")
         else:
-            raise ValueError("Incorrect combination of R, T, L values. You must "
-                             "specify one of: R and T, R and L or T and L.")
+            raise ValueError(
+                "Incorrect combination of R, T, L values. You must "
+                "specify one of: R and T, R and L or T and L."
+            )
 
         self._type = stype
 
@@ -646,28 +694,28 @@ class Surface(ABC, Connector):
         self._angle_changed = False
 
     def _check_R(self, value):
-        #self._r = np.sqrt(value)
-        #if 'T' in self.__which_specified:
+        # self._r = np.sqrt(value)
+        # if 'T' in self.__which_specified:
         #    self._t = np.sqrt(1.0 - value)
         #    self._it = 1j * self._t
         return value
 
     def _check_T(self, value):
-        #self._t = np.sqrt(value)
-        #self._it = 1j * self._t
-        #if 'R' in self.__which_specified:
+        # self._t = np.sqrt(value)
+        # self._it = 1j * self._t
+        # if 'R' in self.__which_specified:
         #    self._r = np.sqrt(1.0 - value)
         return value
 
     def _check_L(self, value):
         # don't know which of R, T to adjust if L was not specified
         # at construction time - so throw exception instead
-        #if 'L' not in self.__which_specified:
+        # if 'L' not in self.__which_specified:
         #    raise ValueError("To change the surface optical loss directly, the loss"
         #                     " must be specified during construction of the surface.")
-        #if 'R' in self.__which_specified:
+        # if 'R' in self.__which_specified:
         #    self._r = np.sqrt(1.0 - value - self.T)
-        #elif 'T' in self.__which_specified:
+        # elif 'T' in self.__which_specified:
         #    self._t = np.sqrt(1.0 - value - self.R)
         #    self._it = 1j * self._t
 

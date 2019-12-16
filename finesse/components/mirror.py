@@ -10,7 +10,13 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
-from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase, flip_odd_horizontal, knm_loss
+from finesse.knm import (
+    run_bayer_helms,
+    rev_all_gouy,
+    zero_tem00_phase,
+    flip_odd_horizontal,
+    knm_loss,
+)
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
@@ -21,11 +27,13 @@ from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
+
 class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1
     MR12 = 2
     MR21 = 3
     MR22 = 4
+
 
 @dataclass
 class MirrorKnmMatrices:
@@ -62,25 +70,22 @@ class MirrorKnmMatrices:
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter('R', 0.99, Rebuild.PlaneWave)
-@model_parameter('T', 0.01, Rebuild.PlaneWave)
-@model_parameter('L', 0.0, Rebuild.PlaneWave)
-@model_parameter('phi', 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
-@model_parameter('Rcx', np.inf, Rebuild.HOM, units='m', validate="_check_Rc")
-@model_parameter('Rcy', np.inf, Rebuild.HOM, units='m', validate="_check_Rc")
-@model_parameter('xbeta', 0.0, Rebuild.HOM, units='radians', validate="_check_xbeta")
-@model_parameter('ybeta', 0.0, Rebuild.HOM, units='radians', validate="_check_ybeta")
+@model_parameter("R", 0.99, Rebuild.PlaneWave)
+@model_parameter("T", 0.01, Rebuild.PlaneWave)
+@model_parameter("L", 0.0, Rebuild.PlaneWave)
+@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
     properties such as reflectivity, tuning and radius of curvature.
     """
-    def __init__(self,
-        name,
-        R=None, T=None, L=None,
-        phi=0.0,
-        Rc=np.inf,
-        xbeta=0.0, ybeta=0.0
+
+    def __init__(
+        self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf, xbeta=0.0, ybeta=0.0
     ):
         """
         Constructs a new `Mirror` instance with the specified properties.
@@ -109,28 +114,36 @@ class Mirror(Surface):
         """
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.MIRROR)
 
-        self._add_port('p1', NodeType.OPTICAL)
-        self.p1._add_node("i",  NodeDirection.INPUT)
-        self.p1._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port("p1", NodeType.OPTICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
-        self._add_port('p2', NodeType.OPTICAL)
-        self.p2._add_node("i",  NodeDirection.INPUT)
-        self.p2._add_node("o",  NodeDirection.OUTPUT)
+        self._add_port("p2", NodeType.OPTICAL)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
 
         # Optic to optic couplings
-        self._register_node_coupling(self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(
+            self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+        )
+        self._register_node_coupling(
+            self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+        )
+        self._register_node_coupling(
+            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+        )
+        self._register_node_coupling(
+            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+        )
 
         # Mirror motion couplings
-        self._add_port('mech', NodeType.MECHANICAL)
+        self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z")
         self.mech._add_node("yaw")
         self.mech._add_node("pitch")
 
         # Modulation inputs couple to the mirror's mechanical motion
-        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self._add_port("phase_sig", NodeType.ELECTRICAL)
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
@@ -146,12 +159,11 @@ class Mirror(Surface):
         self._register_node_coupling(self.mech.z, self.p2.o)
 
         self._knm_logging_info = {
-            "matrices" : [], #set(["K11", "K22", "K12", "K21"]),
-            "couplings" : None
+            "matrices": [],  # set(["K11", "K22", "K12", "K21"]),
+            "couplings": None,
         }
 
-
-    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the mirror. For transmission
         this is given by,
 
@@ -202,14 +214,16 @@ class Mirror(Surface):
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
-                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                stored_M = self._abcd_matrices.get(
+                    (from_node, to_node, direction), None
+                )
                 if stored_M is not None:
                     return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
         values, _ = self._eval_parameters()
 
-        if direction == 'x':
+        if direction == "x":
             Rc = values["Rcx"]
         else:
             Rc = values["Rcy"]
@@ -223,7 +237,7 @@ class Mirror(Surface):
 
             underlying = [
                 [1.0, 0.0],
-                [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0]
+                [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0],
             ]
 
             if not symbolic:
@@ -238,7 +252,7 @@ class Mirror(Surface):
 
         underlying = [
             [1.0, 0.0],
-            [(nr2-nr1)/Rc if from_node.port is self.p1 else -(nr2-nr1)/Rc, 1.0]
+            [(nr2 - nr1) / Rc if from_node.port is self.p1 else -(nr2 - nr1) / Rc, 1.0],
         ]
 
         if not symbolic:
@@ -256,7 +270,6 @@ class Mirror(Surface):
         if self.t.is_changing():
             DC_sim.changing_edge((), ())
 
-
     def _on_build(self, sim):
         nhom = sim.nhoms
         values, is_changing = self._eval_parameters()
@@ -264,7 +277,7 @@ class Mirror(Surface):
         self.__Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
-        #self._compute_knm_matrices(sim)
+        # self._compute_knm_matrices(sim)
 
         # set references
         self.K11 = self.knm_matrices.K11
@@ -281,8 +294,13 @@ class Mirror(Surface):
         values, is_changing = self._eval_parameters()
         freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        if (not sim.initial_filled[self] or self._model._trace_changed or self._angle_changed
-            or freqs_changing or any_changing(is_changing, params=['R', 'T', 'phi'])):
+        if (
+            not sim.initial_filled[self]
+            or self._model._trace_changed
+            or self._angle_changed
+            or freqs_changing
+            or any_changing(is_changing, params=["R", "T", "phi"])
+        ):
             mirror_fill(self, sim, values, sim.model.lambda0)
 
     def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
@@ -299,31 +317,33 @@ class Mirror(Surface):
 
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
-                turn = -1**tn
+                turn = -(1 ** tn)
                 car = carrier_sim.get_output(self.p1.i, freq.carrier.index, i)
                 sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
-                if (freq.order < 0):
+                if freq.order < 0:
                     # Conjugate lower sideband
                     sig = sig.conj()
-                #sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
+                # sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
                 sim.set_source(
-                    field_idx = (self.p1.o, freq.index, i),
-                    vector = sig,
+                    field_idx=(self.p1.o, freq.index, i), vector=sig,
                 )
 
             for i, hom in enumerate(sim.homs):
                 tn = int(hom[0])
-                turn = -1**tn
+                turn = -(1 ** tn)
                 idx = carrier_sim.field(self.p2.i, freq.carrier.index, i)
                 car = carrier_sim.out[idx]
-                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
-                if (freq.order < 0):
+                sig = (
+                    (turn * factor)
+                    * car
+                    * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
+                )
+                if freq.order < 0:
                     # Conjugate lower sideband
                     sig = sig.conj()
-                #sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
+                # sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
                 sim.set_source(
-                    field_idx = (self.p2.o, freq.index, i),
-                    vector = sig,
+                    field_idx=(self.p2.o, freq.index, i), vector=sig,
                 )
 
     def _fill_qnoise_rhs(self, sim):
@@ -350,18 +370,30 @@ class Mirror(Surface):
         self._prev_bh[KnmMirrorNodeDirection.MR22] = ()
 
         self.knm_matrices = MirrorKnmMatrices(
-            K11=I.copy(), K12=I.copy(), K21=I.copy(), K22=I.copy(),
-            K11_loss=losses.copy(), K12_loss=losses.copy(), K21_loss=losses.copy(), K22_loss=losses.copy(),
-            K11_bh=I.copy(), K12_bh=I.copy(), K21_bh=I.copy(), K22_bh=I.copy(),
-            K11_map=I.copy(), K12_map=I.copy(), K21_map=I.copy(), K22_map=I.copy(),
-            K11_aperture=I.copy(), K12_aperture=I.copy(), K21_aperture=I.copy(), K22_aperture=I.copy(),
+            K11=I.copy(),
+            K12=I.copy(),
+            K21=I.copy(),
+            K22=I.copy(),
+            K11_loss=losses.copy(),
+            K12_loss=losses.copy(),
+            K21_loss=losses.copy(),
+            K22_loss=losses.copy(),
+            K11_bh=I.copy(),
+            K12_bh=I.copy(),
+            K21_bh=I.copy(),
+            K22_bh=I.copy(),
+            K11_map=I.copy(),
+            K12_map=I.copy(),
+            K21_map=I.copy(),
+            K22_map=I.copy(),
+            K11_aperture=I.copy(),
+            K12_aperture=I.copy(),
+            K21_aperture=I.copy(),
+            K22_aperture=I.copy(),
         )
 
     def _compute_knm_matrix_bayer_helms(
-        self, sim,
-        qx1, qy1, qx2, qy2,
-        nr1, nr2,
-        direction, Knm
+        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm
     ):
         state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
 
@@ -388,19 +420,23 @@ class Mirror(Surface):
             nr = nr2
         # port p2 -> p1 (transmission)
         elif direction == KnmMirrorNodeDirection.MR21:
-            GAMMA_FACTOR = (1 - nr2 / nr1)
+            GAMMA_FACTOR = 1 - nr2 / nr1
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             nr = nr1
 
         run_bayer_helms(
             Knm,
-            qx1, qy1, qx2, qy2,
-            xgamma, ygamma,
+            qx1,
+            qy1,
+            qx2,
+            qy2,
+            xgamma,
+            ygamma,
             nr,
             sim.homs,
             sim.model.lambda0,
-            reverse_gouy=False
+            reverse_gouy=False,
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -449,9 +485,11 @@ class Mirror(Surface):
         # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
         # zero the phase of TEM00 -> TEM00 coefficient
-        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+        if sim.model.phase_config.ZERO_K00:
+            zero_tem00_phase(Knm)
 
-        if turn: flip_odd_horizontal(Knm, sim.homs)
+        if turn:
+            flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all
         # couplings (for quantum noise calcs)
@@ -460,8 +498,10 @@ class Mirror(Surface):
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
             if not self._model._trace_changed and not self._angle_changed:
-                LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
-                            f"of knm matrices for: {self.name}")
+                LOGGER.info(
+                    "No knm dependent parameters have changed, skipping recomputation "
+                    f"of knm matrices for: {self.name}"
+                )
                 return
 
         LOGGER.info(f"Computing knm matrices for: {self.name}")
@@ -477,57 +517,96 @@ class Mirror(Surface):
         nr1, nr2 = refractive_indices(self.p1, self.p2)
 
         if nr1 == 0:
-            raise ValueError(f"refractive index nr1 zero in _compute_knm_matrices of {self}")
+            raise ValueError(
+                f"refractive index nr1 zero in _compute_knm_matrices of {self}"
+            )
         if nr2 == 0:
-            raise ValueError(f"refractive index nr2 zero in _compute_knm_matrices of {self}")
+            raise ValueError(
+                f"refractive index nr2 zero in _compute_knm_matrices of {self}"
+            )
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'x'), qx_p1i.q, nr1, nr1)
-        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, 'y'), qy_p1i.q, nr1, nr1)
-        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'x'), qx_p2i.q, nr2, nr2)
-        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, 'y'), qy_p2i.q, nr2, nr2)
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr2, nr1)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr2, nr1)
+        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, "x"), qx_p1i.q, nr1, nr1)
+        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, "y"), qy_p1i.q, nr1, nr1)
+        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, "x"), qx_p2i.q, nr2, nr2)
+        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, "y"), qy_p2i.q, nr2, nr2)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1)
 
         # K11 calculations
         self._apply_knm_sequence(
-            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p1o.q, qy_p1o.q,
-            nr1, nr2,
-            KnmMirrorNodeDirection.MR11
+            sim,
+            qx_p1i_prefl,
+            qy_p1i_prefl,
+            qx_p1o.q,
+            qy_p1o.q,
+            nr1,
+            nr2,
+            KnmMirrorNodeDirection.MR11,
         )
 
         # K22 calculations
         self._apply_knm_sequence(
-            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p2o.q, qy_p2o.q,
-            nr1, nr2,
-            KnmMirrorNodeDirection.MR22
+            sim,
+            qx_p2i_prefl,
+            qy_p2i_prefl,
+            qx_p2o.q,
+            qy_p2o.q,
+            nr1,
+            nr2,
+            KnmMirrorNodeDirection.MR22,
         )
 
         # K12 calculations
         self._apply_knm_sequence(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr1, nr2,
-            KnmMirrorNodeDirection.MR12
+            sim,
+            qx_p1i_ptrns,
+            qy_p1i_ptrns,
+            qx_p2o.q,
+            qy_p2o.q,
+            nr1,
+            nr2,
+            KnmMirrorNodeDirection.MR12,
         )
 
         # K21 calculations
         self._apply_knm_sequence(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr1, nr2,
-            KnmMirrorNodeDirection.MR21
+            sim,
+            qx_p2i_ptrns,
+            qy_p2i_ptrns,
+            qx_p1o.q,
+            qy_p1o.q,
+            nr1,
+            nr2,
+            KnmMirrorNodeDirection.MR21,
         )
 
         matrices_to_log = self._knm_logging_info["matrices"]
         couplings_to_log = self._knm_logging_info["couplings"]
         if "K11" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K11, sim.homs, "K11 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K11, sim.homs, "K11 = \n", couplings_to_log
+                )
+            )
         if "K22" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K22, sim.homs, "K22 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K22, sim.homs, "K22 = \n", couplings_to_log
+                )
+            )
         if "K12" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log
+                )
+            )
         if "K21" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
-
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log
+                )
+            )

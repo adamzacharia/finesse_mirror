@@ -26,8 +26,9 @@ from copy import deepcopy
 
 LOGGER = logging.getLogger(__name__)
 
-#from . import base
+# from . import base
 from finesse.simulations.base import BaseSimulation
+
 
 class DebugSimulation(BaseSimulation):
     def active(self):
@@ -61,12 +62,12 @@ class DebugSimulation(BaseSimulation):
 
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
-            Nsm = node_inf['nfreqs']
-            Neq = node_inf['nhoms']
+            Nsm = node_inf["nfreqs"]
+            Neq = node_inf["nhoms"]
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                #self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
-                #Not building the diagonal currently
+                # self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+                # Not building the diagonal currently
 
         _done = {}
         # Loop over every edge in the network which represents a bunch of
@@ -80,11 +81,16 @@ class DebugSimulation(BaseSimulation):
             # For each connection this element wants...
             for name in owner._registered_connections:
                 # convert weak ref (input, output)
-                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
+                nio = tuple(
+                    (owner.nodes[_] for _ in owner._registered_connections[name])
+                )
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
-                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
+                    if (
+                        nio[0].type is not NodeType.OPTICAL
+                        or nio[1].type is not NodeType.OPTICAL
+                    ):
                         continue
 
                 # Loop over all the frequencies we can couple between and add
@@ -93,7 +99,9 @@ class DebugSimulation(BaseSimulation):
                     for j, ofreq in enumerate(self.frequencies):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
+                        if couples_f and not owner._couples_frequency(
+                            self, name, ifreq, ofreq
+                        ):
                             continue
                         elif not couples_f and ifreq != ofreq:
                             # If it doesn't couple frequencies and the
@@ -104,7 +112,7 @@ class DebugSimulation(BaseSimulation):
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key  = [owner, key_name]
+                        key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -118,28 +126,32 @@ class DebugSimulation(BaseSimulation):
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
                                 iodx.append(self.findex(node, 0))
-                                tags.append('AC')
+                                tags.append("AC")
                                 key.append(None)
 
-                        assert(len(iodx) == 2)
-                        assert(len(key) == 4)
+                        assert len(iodx) == 2
+                        assert len(key) == 4
 
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
-                            n1size = self._node_info[node]['nhoms']
-                            n2size = self._node_info[node]['nhoms']
-                            self._submatrices[tuple(key)] = np.zeros((n1size, n2size), dtype = complex)
+                            n1size = self._node_info[node]["nhoms"]
+                            n2size = self._node_info[node]["nhoms"]
+                            self._submatrices[tuple(key)] = np.zeros(
+                                (n1size, n2size), dtype=complex
+                            )
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
                             if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                                raise Exception("Requested submatrix has already been requested,"
-                                                "but new one has different indices")
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
                             else:
                                 continue
 
@@ -153,4 +165,3 @@ class DebugSimulation(BaseSimulation):
 
     def set_source(self, field_idx, vector):
         return None
-

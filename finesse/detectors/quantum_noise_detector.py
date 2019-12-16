@@ -78,7 +78,7 @@ class QuantumNoiseDetector(Detector):
         """
         if not sim.is_audio:
             return 0
-            
+
         carrier = sim.DC
 
         self.__fill_demod_f_table(sim, carrier)
@@ -123,12 +123,12 @@ class QuantumNoiseDetector(Detector):
                     if not self.shot_only:
                         # TODO: why is this factor needed?
                         val *= np.sqrt(2)
-                    rtn += abs(val) * (1 + el["f"] / sim.model.f0)**2
+                    rtn += abs(val) * (1 + el["f"] / sim.model.f0) ** 2
             else:
                 val = 0
                 for j in range(max(len(sim.homs), 1)):
-                    #val += abs(carrier.out[carrier.field(self._node, el["c_idx"][0], j)])**2
-                    val += abs(carrier.get_DC_out(self._node, el["c_idx"][0], j))**2
+                    # val += abs(carrier.out[carrier.field(self._node, el["c_idx"][0], j)])**2
+                    val += abs(carrier.get_DC_out(self._node, el["c_idx"][0], j)) ** 2
                 rtn += val * (1 + el["f"] / sim.model.f0)
 
         for f in self.freqs:

@@ -4,7 +4,8 @@ class Kat(object):
         self.analyses = list(analyses)
 
     @property
-    def model(self): return self.__model
+    def model(self):
+        return self.__model
 
     def run(self, **kwargs):
         outs = tuple((_.run(**kwargs) for _ in self.analyses))

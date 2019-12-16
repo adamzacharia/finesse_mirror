@@ -14,6 +14,7 @@ class SignalGenerator(Connector):
     """
     An object which produces a signal with a given amplitude and phase.
     """
+
     def __init__(self, name, node, amplitude=1, phase=0):
         """
         Constructs a new `SignalGenerator` element which is used to inject
@@ -38,8 +39,8 @@ class SignalGenerator(Connector):
         """
         Connector.__init__(self, name)
 
-        self._add_port('port', node.type)
-        self.port._add_node('o', None, node)
+        self._add_port("port", node.type)
+        self.port._add_node("o", None, node)
 
         self.amplitude = amplitude
         self.phase = phase

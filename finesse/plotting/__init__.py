@@ -13,6 +13,7 @@ from finesse.plotting.plot import plot
 
 LOGGER = logging.getLogger(__name__)
 
+
 def _in_ipython():
     """Checks whether the current script is running under IPython.
 
@@ -29,7 +30,7 @@ def _in_ipython():
         return True
 
 
-def init(mode="display", dpi=None, fmts=['svg']):
+def init(mode="display", dpi=None, fmts=["svg"]):
     """Sets up default plotting parameters for a desired display mode.
 
     Parameters
@@ -50,6 +51,7 @@ def init(mode="display", dpi=None, fmts=['svg']):
     if _in_ipython():
         try:
             from IPython.display import set_matplotlib_formats
+
             ipy = get_ipython()
             try:
                 ipy.magic("matplotlib inline")
@@ -57,7 +59,9 @@ def init(mode="display", dpi=None, fmts=['svg']):
                 try:
                     ipy.magic("matplotlib qt")
                 except:
-                    LOGGER.warn('Could not set matplotlib backend. Tried inline and Qt.')
+                    LOGGER.warn(
+                        "Could not set matplotlib backend. Tried inline and Qt."
+                    )
             finally:
                 set_matplotlib_formats(*fmts)
         except NameError:
@@ -71,10 +75,9 @@ def init(mode="display", dpi=None, fmts=['svg']):
         mpl.use("pgf")
         use(["default", "paper"])
     else:
-        raise (BaseException(
-            "Plotting mode must be either 'display' or 'paper'."))
+        raise (BaseException("Plotting mode must be either 'display' or 'paper'."))
 
     if dpi is not None:
         dpi = int(dpi)
-        mpl.rcParams.update({'figure.dpi': dpi})
-        mpl.rcParams.update({'savefig.dpi': dpi})
+        mpl.rcParams.update({"figure.dpi": dpi})
+        mpl.rcParams.update({"savefig.dpi": dpi})

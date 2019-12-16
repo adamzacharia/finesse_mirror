@@ -19,17 +19,18 @@ LOGGER = logging.getLogger(__name__)
 Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
-def maxtem(model, value): # __NODOC__
+def maxtem(model, value):  # __NODOC__
     """Set the model maxtem to the specified value"""
     model.maxtem = value
 
 
-def lambda0(model, value): # __NODOC__
+def lambda0(model, value):  # __NODOC__
     """Set the default model wavelength and epsilon"""
     model.lambda0 = value
     model.epsilon = value / (2 * np.pi)
 
-def modes(model, *args, **kwargs): # __NODOC__
+
+def modes(model, *args, **kwargs):  # __NODOC__
     """Wrapper around :func:`.Model.select_modes`"""
     if isinstance(args[0], list):
         for i, mode in enumerate(args[0]):
@@ -37,7 +38,7 @@ def modes(model, *args, **kwargs): # __NODOC__
     model.select_modes(*args, **kwargs)
 
 
-def startnode(model, node): # __NODOC__
+def startnode(model, node):  # __NODOC__
     """Set the starting node for beamtracing"""
     model.beam_trace_args["startnode"] = node
 
@@ -163,8 +164,7 @@ class KatParser:
 
         tokens = self.lexer.tokenize(self.text)
         self.parser.parse(tokens)
-        errors = sorted(self.lexer.errors + self.parser.errors,
-                        key=lambda tup: tup[1])
+        errors = sorted(self.lexer.errors + self.parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
             raise KatParserError(errors, self.text)
 
@@ -185,6 +185,7 @@ class KatParser:
         Kat
             The constructed :class:`.Kat` object.
         """
+
         def resolve_ports(model, args, kwargs):
             for i, v in enumerate(args):
                 if isinstance(v, str) and "." in v:
@@ -192,7 +193,7 @@ class KatParser:
                         v = self.prefix + "_" + v
                     for i_k, i_v in imports.items():
                         if v.startswith(i_k):
-                            v = i_v + v[len(i_k):]
+                            v = i_v + v[len(i_k) :]
                             break
                     port = model.elements[v.split(".")[0]]
                     for attr in v.split(".")[1:]:
@@ -204,7 +205,7 @@ class KatParser:
                         v = self.prefix + "_" + v
                     for i_k, i_v in imports.items():
                         if v.startswith(i_k):
-                            v = i_v + v[:len(i_k)]
+                            v = i_v + v[: len(i_k)]
                             break
                     port = model.elements[v.split(".")[0]]
                     for attr in v.split(".")[1:]:
@@ -335,7 +336,7 @@ class _KatLEX(Lexer):
 
     @_(r"\n+")
     def ignore_newline(self, t):
-        self.lineno += t.value.count('\n')
+        self.lineno += t.value.count("\n")
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*\(?")
     def OBJECT(self, t):
@@ -358,14 +359,53 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("beam_property_detector", "quantum_shot_noise_detector",
-       "directional_beam_splitter", "quantum_noise_detector",
-       "amplitude_detector", "signal_generator", "power_detector",
-       "beam_splitter", "attribute", "modulator", "constant", "function",
-       "isolator", "variable", "cavity", "mirror", "const", "gauss", "laser", "qshot",
-       "space", "xaxis", "attr", "fsig", "func", "isol", "lens", "lock",
-       "mask", "cav", "ccd", "dbs", "mod", "put", "tem", "var", "ad", "bp",
-       "bs", "pd", "qd", "sg", "l", "m", "s")
+    @_(
+        "beam_property_detector",
+        "quantum_shot_noise_detector",
+        "directional_beam_splitter",
+        "quantum_noise_detector",
+        "amplitude_detector",
+        "signal_generator",
+        "power_detector",
+        "beam_splitter",
+        "attribute",
+        "modulator",
+        "constant",
+        "function",
+        "isolator",
+        "variable",
+        "cavity",
+        "mirror",
+        "const",
+        "gauss",
+        "laser",
+        "qshot",
+        "space",
+        "xaxis",
+        "attr",
+        "fsig",
+        "func",
+        "isol",
+        "lens",
+        "lock",
+        "mask",
+        "cav",
+        "ccd",
+        "dbs",
+        "mod",
+        "put",
+        "tem",
+        "var",
+        "ad",
+        "bp",
+        "bs",
+        "pd",
+        "qd",
+        "sg",
+        "l",
+        "m",
+        "s",
+    )
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -377,14 +417,16 @@ class _KatLEX(Lexer):
 
     def error(self, t):
         command = t.value.split("\n")[0].split(" ")[0]
-        self.errors.append((f"Command '{command}' unrecognised", self.lineno, self.index))
+        self.errors.append(
+            (f"Command '{command}' unrecognised", self.lineno, self.index)
+        )
         self.index += len(command)
         return t
 
 
 class _KatModuleLEX(Lexer):
     tokens = {"TEXT", "END"}
-    literals = {'='}
+    literals = {"="}
 
     ignore = " \t"
 
@@ -407,16 +449,28 @@ class _KatModuleLEX(Lexer):
 
     @_("\n")
     def END(self, t):
-        self.lineno += t.value.count('\n')
+        self.lineno += t.value.count("\n")
         self.pop_state()
         return t
 
 
 class _KatComponentLEX(Lexer):
-    tokens = {"PLUS", "MINUS", "TIMES", "DIVIDE", "FUNCTION_NAME",
-              "PARAMETER", "NUMBER", "STRING", "LPAREN", "RPAREN", "LBRACKET",
-              "RBRACKET", "END"}
-    literals = {'='}
+    tokens = {
+        "PLUS",
+        "MINUS",
+        "TIMES",
+        "DIVIDE",
+        "FUNCTION_NAME",
+        "PARAMETER",
+        "NUMBER",
+        "STRING",
+        "LPAREN",
+        "RPAREN",
+        "LBRACKET",
+        "RBRACKET",
+        "END",
+    }
+    literals = {"="}
 
     FUNCTION_NAME = "cos|sin"
     PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
@@ -435,8 +489,7 @@ class _KatComponentLEX(Lexer):
 
     # Number token including scientific notation, float,
     # or +/- inf (all states).
-    @_(r"[+-]?inf",
-       r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
+    @_(r"[+-]?inf", r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
     def NUMBER(self, t):
         if re.match(".*[pnumkMGT]$", t.value):
             t.value = t.value.replace("p", "e-12")
@@ -464,32 +517,32 @@ class _KatComponentLEX(Lexer):
 
     @_("\n")
     def END(self, t):
-        self.lineno += t.value.count('\n')
+        self.lineno += t.value.count("\n")
         if len(self.nesting) == 0:
             self.pop_state()
             return t
 
-    @_(r'\(')
+    @_(r"\(")
     def LPAREN(self, t):
-        self.nesting.append(('(', self.lineno))
+        self.nesting.append(("(", self.lineno))
         self.push_state(_KatComponentLEX)
         return t
 
-    @_(r'\)')
+    @_(r"\)")
     def RPAREN(self, t):
         try:
-            assert(self.nesting.pop()[0] == "(")
+            assert self.nesting.pop()[0] == "("
             self.pop_state()
         except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
         return t
 
-    @_(r'\[')
+    @_(r"\[")
     def LBRACKET(self, t):
-        self.nesting.append(('[', self.lineno))
+        self.nesting.append(("[", self.lineno))
         return t
 
-    @_(r'\]')
+    @_(r"\]")
     def RBRACKET(self, t):
         try:
             self.nesting.pop()
@@ -502,29 +555,28 @@ class _KatYACC(Parser):
     # Silence shift/reduce conflict warning
     log = logging.getLogger()
     log.setLevel(logging.ERROR)
-    #debugfile = "parser.out"
+    # debugfile = "parser.out"
 
-    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens,
-            _KatModuleLEX.tokens)
+    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatModuleLEX.tokens)
 
     precedence = (
-       ('left', "RPAREN"),
-       ('left', "PLUS", "MINUS"),
-       ('left', "TIMES", "DIVIDE"),
-       ('right', "UMINUS"),
+        ("left", "RPAREN"),
+        ("left", "PLUS", "MINUS"),
+        ("left", "TIMES", "DIVIDE"),
+        ("right", "UMINUS"),
     )
 
     _operators = {
-            "+": operator.add,
-            "-": operator.sub,
-            "*": operator.mul,
-            "/": operator.truediv,
-            }
+        "+": operator.add,
+        "-": operator.sub,
+        "*": operator.mul,
+        "/": operator.truediv,
+    }
 
     _functions = {
-            "cos": np.cos,
-            "sin": np.sin,
-            }
+        "cos": np.cos,
+        "sin": np.sin,
+    }
 
     def __init__(self, prefix):
         self.reset()
@@ -542,17 +594,13 @@ class _KatYACC(Parser):
     def statement(self, p):
         pass
 
-    @_("expr",
-       "STRING",
-       "tags",
-       "numbers")
+    @_("expr", "STRING", "tags", "numbers")
     def value(self, p):
         return p[0]
 
-    @_("expr PLUS expr",
-       "expr MINUS expr",
-       "expr TIMES expr",
-       "expr DIVIDE expr",)
+    @_(
+        "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",
+    )
     def expr(self, p):
         operation = self._operators[p[1]]
         lhs = p[0]
@@ -563,7 +611,9 @@ class _KatYACC(Parser):
             return lambda model, mapping: operation(lhs, rhs(model, mapping))
         if not callable(rhs):
             return lambda model, mapping: operation(lhs(model, mapping), rhs)
-        return lambda model, mapping: operation(lhs(model, mapping), rhs(model, mapping))
+        return lambda model, mapping: operation(
+            lhs(model, mapping), rhs(model, mapping)
+        )
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
@@ -576,8 +626,7 @@ class _KatYACC(Parser):
     def expr(self, p):
         return p[1]
 
-    @_("NUMBER",
-       "function")
+    @_("NUMBER", "function")
     def expr(self, p):
         return p[0]
 
@@ -588,6 +637,7 @@ class _KatYACC(Parser):
             c = string[0]
             string = string.lstrip("&")
             string = c + self.prefix + "_" + string
+
         def fn(model, mapping, string):
             param = string.lstrip("&")
             if param in mapping:
@@ -596,6 +646,7 @@ class _KatYACC(Parser):
             for attr in param.split(".")[1:]:
                 comp = getattr(comp, attr)
             return comp.ref
+
         return lambda model, mapping: fn(model, mapping, string)
 
     @_("FUNCTION_NAME LPAREN expr RPAREN")
@@ -624,9 +675,7 @@ class _KatYACC(Parser):
         p[0].update(p[1])
         return p[0]
 
-    @_("value_list",
-       "value_list key_value_list",
-       "key_value_list")
+    @_("value_list", "value_list key_value_list", "key_value_list")
     def params(self, p):
         try:
             vlist = p.value_list
@@ -660,20 +709,15 @@ class _KatYACC(Parser):
     def tags(self, p):
         return p.tag_list
 
-    @_("COMPONENT STRING params",
-       "COMPONENT STRING LPAREN params RPAREN")
+    @_("COMPONENT STRING params", "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
-        self.components.append(
-                Instruction(p.COMPONENT, p.STRING, p.params, p.lineno)
-        )
+        self.components.append(Instruction(p.COMPONENT, p.STRING, p.params, p.lineno))
 
-    @_("COMMAND params",
-       "COMMAND LPAREN params RPAREN")
+    @_("COMMAND params", "COMMAND LPAREN params RPAREN")
     def instruction(self, p):
         self.commands.append(Instruction(p.COMMAND, None, p.params, p.lineno))
 
-    @_("ANALYSIS params",
-       "ANALYSIS LPAREN params RPAREN")
+    @_("ANALYSIS params", "ANALYSIS LPAREN params RPAREN")
     def instruction(self, p):
         self.analyses.append(Instruction(p.ANALYSIS, None, p.params, p.lineno))
 
@@ -708,8 +752,9 @@ class _KatYACC(Parser):
         self.errors.append((msg, p.lineno, p.index))
 
 
-class KatParserError(ValueError): # __NODOC__
+class KatParserError(ValueError):  # __NODOC__
     """Kat file parser error"""
+
     def __init__(self, errors, text, **kwargs):
         message = "\n"
         for error in errors:
@@ -736,11 +781,10 @@ class KatParserError(ValueError): # __NODOC__
 
     @staticmethod
     def find_column(text, index):
-        last_cr = text.rfind('\n', 0, index)
+        last_cr = text.rfind("\n", 0, index)
         if last_cr < 0:
             last_cr = 0
-        column = (index - last_cr)
+        column = index - last_cr
         return column
 
-    expected = {
-    }
+    expected = {}
