@@ -1,9 +1,7 @@
 import matplotlib.pyplot as plt
 from os import path
 import finesse
-from finesse.analysis import (
-    xaxis,
-)
+from finesse.analysis import xaxis
 
 from finesse.simulations import (
     DebugSimulation,
@@ -13,11 +11,13 @@ from finesse.simulations import (
 
 import pytest
 
+
 @pytest.fixture()
 def finesse_setup():
     # initialise matplotlib rcParams to appropriate values for a "display" mode
     finesse.plotting.init()
     finesse.LOGGER.setLevel("WARN")
+
 
 # ## Finesse 3 Introduction --- Fabry-Perot Cavity
 #
@@ -46,87 +46,91 @@ def test_FP_DG_base(finesse_setup, tpath, plot):
     ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
+    analysis = xaxis(
+        ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulationBase
+    )
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_DG(finesse_setup, tpath):
     ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
+    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulation)
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_DGbase_HOMs(finesse_setup, tpath):
     ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationBase)
+    analysis = xaxis(
+        ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulationBase
+    )
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_DG_HOMs(finesse_setup, tpath):
     ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulation)
+    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulation)
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
-#def test_FP_DG_matcheck(finesse_setup, tpath, plot):
+# def test_FP_DG_matcheck(finesse_setup, tpath, plot):
 #    ifoKLU = finesse.parse(kat_HOMs).model
 #    DCsimKLU, = ifoKLU.build(carrier_sim_type = DebugSimulation)
 #    ifoDG = finesse.parse(kat_HOMs).model
@@ -154,7 +158,7 @@ def test_FP_DG_HOMs(finesse_setup, tpath):
 #            pass
 
 
-kat_HOMs = ("""
+kat_HOMs = """
 l l1 1 0 n0
 s s1 0 n0 n1
 mod eo1 100M .1 1 pm n1 n2
@@ -172,9 +176,9 @@ ad C 0 n5 # amplitude detector for circulating field at carrier frequency
 ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
 ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
 ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-""")
+"""
 
-kat_noHOMs = ("""
+kat_noHOMs = """
 l l1 1 0 n0
 s s1 0 n0 n1
 mod eo1 100M .1 1 pm n1 n2
@@ -188,5 +192,4 @@ ad C 0 n5 # amplitude detector for circulating field at carrier frequency
 ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = tracking mod freq. of eo1 (upper sideband)
 ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
 ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
-""")
-
+"""

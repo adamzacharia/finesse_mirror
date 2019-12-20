@@ -37,6 +37,7 @@ class PowerDetector(Detector):
     A class representing a power detector which calculates the laser power
     and phase at an output.
     """
+
     def __init__(self, name, node, freqs=[], phases=[]):
         """
         Constructs a new `PowerDetector` instance with the specified
@@ -68,7 +69,7 @@ class PowerDetector(Detector):
         else:
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
 
-        Detector.__init__(self, name, node, dtype=dtype, unit='W', label="Power")
+        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
 
         if len(freqs) > 10:
             LOGGER.warn("PowerDetector only supports up to 10 demodulations.")
@@ -151,12 +152,11 @@ class PowerDetector(Detector):
                 if np.isclose(f1.f - f2.f, f_ref) == 0:
                     # TODO: One signal, one carrier
                     factor = 1
-                    #outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
-                    #inner = sim.out[sim.field(self._node, f2.index, hom_idx)]
+                    # outer = sim.out[sim.field(self._node, f1.index, hom_idx)]
+                    # inner = sim.out[sim.field(self._node, f2.index, hom_idx)]
                     outer = sim.get_DC_out(self._node, f1.index, hom_idx)
                     inner = sim.get_DC_out(self._node, f2.index, hom_idx)
-                    amplitude_sum += (outer * np.conj(inner)
-                                      * factor * pd_factor)
+                    amplitude_sum += outer * np.conj(inner) * factor * pd_factor
                     # TODO: is this correct? It seems wrong to re-apply this
                     # masking factor multiple times, but this is what finesse 2
                     # does
@@ -170,7 +170,7 @@ class PowerDetector(Detector):
             z1 = 0
             z2 = 0
             # Max phase
-            if (phases[demod_index] == "max"):
+            if phases[demod_index] == "max":
                 for mix_index in range(num_mixes):
                     if fmix[mix_index][demod_index] < 0:
                         z1 += z[mix_index]
@@ -183,8 +183,7 @@ class PowerDetector(Detector):
             # User-defined phase
             else:
                 for mix_index in range(num_mixes):
-                    phi[mix_index] -= (phases[demod_index]
-                                       * fmix[mix_index][demod_index])
+                    phi[mix_index] -= phases[demod_index] * fmix[mix_index][demod_index]
         z_tmp = 0
         for mix_index in range(num_mixes):
             z_tmp += z[mix_index] * np.exp(1j * phi[mix_index])
@@ -195,12 +194,13 @@ class PowerDetector(Detector):
         # Max phase
         if self.__mode == "network":
             pass
-        elif (phases[-1] == "max"):
+        elif phases[-1] == "max":
             z = np.abs(demod_amp)
         # User-defined phase
         else:
-            z = (np.real(demod_amp) * np.cos(phases[num_demod - 1])
-                 + np.imag(demod_amp) * np.sin(phases[num_demod - 1]))
-        z *= 0.5**(num_demod - 1)
+            z = np.real(demod_amp) * np.cos(phases[num_demod - 1]) + np.imag(
+                demod_amp
+            ) * np.sin(phases[num_demod - 1])
+        z *= 0.5 ** (num_demod - 1)
         # TODO: Transfer
-        return z * self._model._EPSILON0_C / 2    # Watts
+        return z * self._model._EPSILON0_C / 2  # Watts

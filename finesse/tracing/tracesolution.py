@@ -22,6 +22,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
     Concrete subclasses store beam trace results for simulations (through calls to
     :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.beam_trace_path`).
     """
+
     def __init__(self, trace_results, symbolic, model):
         """Constructs a new instance of `BaseTraceSolution`.
 
@@ -67,11 +68,13 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         return self._data.get(node, default)
 
     def evaluate(self, params=None):
-        raise RuntimeError("evalulate can only be called on symbolic TraceSolution objects.")
+        raise RuntimeError(
+            "evalulate can only be called on symbolic TraceSolution objects."
+        )
 
         # TODO (sjr) might be able to re-use some of this for non-sympy symbolic evaluations
-        #as_symbols = params is None
-        #if params is None:
+        # as_symbols = params is None
+        # if params is None:
         #    params = {}
         #    for comp in self._model.components:
         #        for p in comp._params:
@@ -82,9 +85,9 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #            if p.symbol is not None:
         #                params[p.symbol] = p.value
 
-        #numeric = OrderedDict()
+        # numeric = OrderedDict()
 
-        #for node, (qx, qy, q_set_mode) in self._data.items():
+        # for node, (qx, qy, q_set_mode) in self._data.items():
         #    sub_params_x = {}
         #    sub_params_y = {}
         #    for sx in qx.free_symbols:
@@ -103,7 +106,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #        q_set_mode
         #    )
 
-        #return TraceSolution(numeric, False, self._model)
+        # return TraceSolution(numeric, False, self._model)
 
     @abc.abstractmethod
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
@@ -112,6 +115,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
 
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not self._symbolic:
@@ -119,7 +123,14 @@ class SimulationTraceSolution(BaseTraceSolution):
             self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
             for node, (qx, qy, _) in self._data.items():
                 if self.__astigmatism:
-                    self.__informative[node] = (qx, qx.w, qx.gouy(), qy, qy.w, qy.gouy())
+                    self.__informative[node] = (
+                        qx,
+                        qx.w,
+                        qx.gouy(),
+                        qy,
+                        qy.w,
+                        qy.gouy(),
+                    )
                 else:
                     self.__informative[node] = (qx, qx.w, qx.gouy())
 
@@ -150,16 +161,19 @@ class SimulationTraceSolution(BaseTraceSolution):
         return qys
 
     def __ordered_informative(self):
-        lsr_nodes = [n for n in self.__informative.keys()
-                     if isinstance(n.component, Laser)]
+        lsr_nodes = [
+            n for n in self.__informative.keys() if isinstance(n.component, Laser)
+        ]
         if not lsr_nodes:
             return None
 
         lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
         # traverse the network from the laser output
-        ordered = list(nx.dfs_preorder_nodes(
-            self._model.optical_network, source=lsr_out_node.full_name
-        ))
+        ordered = list(
+            nx.dfs_preorder_nodes(
+                self._model.optical_network, source=lsr_out_node.full_name
+            )
+        )
 
         d = OrderedDict()
         for node_name in ordered:
@@ -180,11 +194,20 @@ class SimulationTraceSolution(BaseTraceSolution):
         headers = ["Optical node"]
 
         ordered = self.__ordered_informative()
-        if ordered is None: ordered = self.__informative
+        if ordered is None:
+            ordered = self.__informative
 
         if self.__astigmatism:
-            headers.extend(["Beam parameter qx (tangential)", "Beam size [cm]", "Gouy phase [deg]",
-                            "Beam parameter qy (sagittal)", "Beam size [cm]", "Gouy phase [deg]"])
+            headers.extend(
+                [
+                    "Beam parameter qx (tangential)",
+                    "Beam size [cm]",
+                    "Gouy phase [deg]",
+                    "Beam parameter qy (sagittal)",
+                    "Beam size [cm]",
+                    "Gouy phase [deg]",
+                ]
+            )
             for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in ordered.items():
                 gouy_x = np.degrees(gouy_x)
                 gouy_y = np.degrees(gouy_y)
@@ -202,9 +225,7 @@ class SimulationTraceSolution(BaseTraceSolution):
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def _obj_copy(self):
-        return type(self)(
-            deepcopy(self._data), self._symbolic, self._model
-        )
+        return type(self)(deepcopy(self._data), self._symbolic, self._model)
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
         raise NotImplementedError
@@ -212,6 +233,7 @@ class SimulationTraceSolution(BaseTraceSolution):
 
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
+
     def __init__(self, trace_results, symbolic, model, q_in, q_out, **kwargs):
         super().__init__(trace_results, symbolic, model, **kwargs)
         self.q_in = q_in
@@ -223,28 +245,41 @@ class UtilityTraceSolution(BaseTraceSolution):
         from finesse.components import Space
 
         table = []
-        headers = ["Name", "z [m]", "w0 [mm]", "Beam radius [mm]",
-                   "RoC [m]", "Acc. Gouy [deg]", "q"]
+        headers = [
+            "Name",
+            "z [m]",
+            "w0 [mm]",
+            "Beam radius [mm]",
+            "RoC [m]",
+            "Acc. Gouy [deg]",
+            "q",
+        ]
         nodes = self._data["nodes"]
         comps = self._data["components"]
 
         table = [
             [
                 comp.name,
-                self._data[comp]['z'],
-                self._data[nodes[comps.index(comp)]]['q'].w0/1e-3,
-                self._data[nodes[comps.index(comp)]]['q'].w/1e-3,
-                self._data[nodes[comps.index(comp)]]['q'].Rc,
-                self._data[comp]['gouy'],
-                self._data[comp]['qout']
-            ] for comp in comps if not self._data[comp]['is_space']
+                self._data[comp]["z"],
+                self._data[nodes[comps.index(comp)]]["q"].w0 / 1e-3,
+                self._data[nodes[comps.index(comp)]]["q"].w / 1e-3,
+                self._data[nodes[comps.index(comp)]]["q"].Rc,
+                self._data[comp]["gouy"],
+                self._data[comp]["qout"],
+            ]
+            for comp in comps
+            if not self._data[comp]["is_space"]
         ]
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data), self._symbolic, self._model, q_in=self.q_in, q_out=self.q_out
+            deepcopy(self._data),
+            self._symbolic,
+            self._model,
+            q_in=self.q_in,
+            q_out=self.q_out,
         )
 
     @property
@@ -254,16 +289,16 @@ class UtilityTraceSolution(BaseTraceSolution):
         :getter: Returns a :class:`numpy.ndarray` of beam sizes at each node
                  ordered by the path sequence (read-only).
         """
-        data = [self._data[node] for node in self._data['nodes']]
+        data = [self._data[node] for node in self._data["nodes"]]
 
-        ws = np.vectorize(lambda n: n['q'].w)
+        ws = np.vectorize(lambda n: n["q"].w)
         return ws(data)
 
     @property
     def distances(self):
-        data = [self._data[comp] for comp in self._data['components']]
+        data = [self._data[comp] for comp in self._data["components"]]
 
-        zs = np.vectorize(lambda c: c['z'])
+        zs = np.vectorize(lambda c: c["z"])
         return zs(data)
 
     def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
@@ -303,39 +338,39 @@ class UtilityTraceSolution(BaseTraceSolution):
         g_max = 0
         gouy = 0
 
-        for comp, from_node in zip(data['components'], data['nodes']):
-            gouy = data[comp]['gouy_i']
-            gouy_ref = data[comp]['gouy_ref']
+        for comp, from_node in zip(data["components"], data["nodes"]):
+            gouy = data[comp]["gouy_i"]
+            gouy_ref = data[comp]["gouy_ref"]
 
-            if data[comp]['is_space']:
-                L = data[comp]['L']
-                q = data[from_node]['q']
-                z = data[from_node]['z']
+            if data[comp]["is_space"]:
+                L = data[comp]["L"]
+                q = data[from_node]["q"]
+                z = data[from_node]["z"]
                 _z = np.linspace(0, L, 1000)
-                g = np.rad2deg(q.gouy(_z+q.z))
+                g = np.rad2deg(q.gouy(_z + q.z))
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouy + g - gouy_ref
-                w = q.beamsize(_z + q.z)/SI_VALUE[w_scale]
+                w = q.beamsize(_z + q.z) / SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
-                ax1.plot(z+_z, w)
-                ax2.plot(z+_z, _g)
+                ax1.plot(z + _z, w)
+                ax2.plot(z + _z, _g)
             else:
-                z = data[comp]['z']
-                ax1.scatter(z, 0, marker='x', color='k')
-                ax1.text(z, 0, comp.name+"\n", ha="center", va='bottom', zorder=100)
+                z = data[comp]["z"]
+                ax1.scatter(z, 0, marker="x", color="k")
+                ax1.text(z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100)
 
-                ax2.scatter(z, 0, marker='x', color='k')
-                ax2.text(z, 0, comp.name+"\n", ha="center", va='bottom', zorder=100)
+                ax2.scatter(z, 0, marker="x", color="k")
+                ax2.text(z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100)
 
         if markers is not None:
             for _, z in markers:
-                ax1.scatter(z, 0, marker='x', color='r')
-                ax1.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
+                ax1.scatter(z, 0, marker="x", color="r")
+                ax1.text(z, 0, _ + "\n", ha="center", va="bottom", zorder=100)
 
-                ax2.scatter(z, 0, marker='x', color='r')
-                ax2.text(z, 0, _+"\n", ha="center", va='bottom', zorder=100)
+                ax2.scatter(z, 0, marker="x", color="r")
+                ax2.text(z, 0, _ + "\n", ha="center", va="bottom", zorder=100)
 
         ax1.grid(True, zorder=-10)
         ax1.set_xlim(0, None)
@@ -355,7 +390,9 @@ class UtilityTraceSolution(BaseTraceSolution):
 
         plt.tight_layout()
 
-        if filename is not None: plt.savefig(filename)
-        if show: plt.show()
+        if filename is not None:
+            plt.savefig(filename)
+        if show:
+            plt.show()
 
         return fig, (ax1, ax2)

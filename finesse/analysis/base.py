@@ -25,6 +25,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
     model : :class:`.Model`
         The Finesse model to run.
     """
+
     def __init__(self, model):
         self._solution = None
         self._constraints = []
@@ -82,7 +83,9 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
         """Evaluates the simulation results against the constraints defined in this analysis."""
         if self._solution is None:
             raise ValueError("No solution available.")
-        statuses = [constraint.evaluate(self._solution) for constraint in self._constraints]
+        statuses = [
+            constraint.evaluate(self._solution) for constraint in self._constraints
+        ]
         if all([flag for flag, msg in statuses]):
             return
         # Some constraints failed.

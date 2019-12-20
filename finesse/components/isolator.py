@@ -19,9 +19,11 @@ from finesse.utilities import refractive_indices
 
 LOGGER = logging.getLogger(__name__)
 
+
 class KnmIsolatorNodeDirection(enum.IntEnum):
     I12 = 1
     I21 = 2
+
 
 @dataclass
 class IsolatorKnmMatrices:
@@ -29,12 +31,13 @@ class IsolatorKnmMatrices:
     K21: np.ndarray
 
 
-@model_parameter('S', 0.0, Rebuild.PlaneWave)
+@model_parameter("S", 0.0, Rebuild.PlaneWave)
 class Isolator(Connector):
     """
     A class representing an isolator optical component with a suppression
     factor.
     """
+
     def __init__(self, name, S=0.0):
         """
         Constructs a new `Isolator` with the specified properties.
@@ -52,23 +55,22 @@ class Isolator(Connector):
         self.S = S
 
         self._add_port("p1", NodeType.OPTICAL)
-        self.p1._add_node('i', NodeDirection.INPUT)
-        self.p1._add_node('o', NodeDirection.OUTPUT)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.OPTICAL)
-        self.p2._add_node('i', NodeDirection.INPUT)
-        self.p2._add_node('o', NodeDirection.OUTPUT)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
 
         # optic to optic couplings
-        self._register_node_coupling(self.p1.i, self.p2.o,
-                                     interaction_type= InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.p2.i, self.p1.o,
-                                     interaction_type= InteractionType.TRANSMISSION)
+        self._register_node_coupling(
+            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+        )
+        self._register_node_coupling(
+            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+        )
 
-        self._knm_logging_info = {
-            "matrices" : [], # ['K12', 'K21']
-            "couplings" : None
-        }
+        self._knm_logging_info = {"matrices": [], "couplings": None}  # ['K12', 'K21']
 
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
@@ -78,33 +80,31 @@ class Isolator(Connector):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
-        suppression = 10**(-values["S"] / 20)
+        suppression = 10 ** (-values["S"] / 20)
         for freq in sim.frequencies:
-            with sim.component_edge_fill(self, 'p1.i->p2.o', freq, freq) as mat:
+            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
                 mat[:] = self.K12
-            with sim.component_edge_fill(self, 'p2.i->p1.o', freq, freq) as mat:
+            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
                 np.multiply(suppression, self.K21, out=mat[:])
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
 
-        self.knm_matrices = IsolatorKnmMatrices(
-            K12=I.copy(), K21=I.copy()
-        )
+        self.knm_matrices = IsolatorKnmMatrices(K12=I.copy(), K21=I.copy())
 
-    def _compute_knm_matrix_bayer_helms(
-        self, sim,
-        qx1, qy1, qx2, qy2,
-        nr, Knm
-    ):
+    def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         run_bayer_helms(
             Knm,
-            qx1, qy1, qx2, qy2,
-            0.0, 0.0,
+            qx1,
+            qy1,
+            qx2,
+            qy2,
+            0.0,
+            0.0,
             nr,
             sim.homs,
             sim.model.lambda0,
-            reverse_gouy=True
+            reverse_gouy=True,
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -115,19 +115,20 @@ class Isolator(Connector):
             Knm = self.knm_matrices.K21
             nr = nr1
 
-        self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr, Knm
-        )
+        self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
 
         # zero the phase of TEM00 -> TEM00 coefficient
-        if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+        if sim.model.phase_config.ZERO_K00:
+            zero_tem00_phase(Knm)
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
             if not self._model._trace_changed:
-                LOGGER.info("No knm dependent parameters have changed, "
-                            "skipping recomputation of knm matrices for:"
-                            f"{self.name}")
+                LOGGER.info(
+                    "No knm dependent parameters have changed, "
+                    "skipping recomputation of knm matrices for:"
+                    f"{self.name}"
+                )
                 return
 
         LOGGER.info(f"Computing knm matrices for: {self.name}")
@@ -143,26 +144,46 @@ class Isolator(Connector):
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr2, nr1)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr2, nr1)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1)
 
         # K12 calculations
         self._apply_knm_sequence(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr1, nr2, KnmIsolatorNodeDirection.I12
+            sim,
+            qx_p1i_ptrns,
+            qy_p1i_ptrns,
+            qx_p2o.q,
+            qy_p2o.q,
+            nr1,
+            nr2,
+            KnmIsolatorNodeDirection.I12,
         )
 
         # K21
         self._apply_knm_sequence(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr1, nr2, KnmIsolatorNodeDirection.I21
+            sim,
+            qx_p2i_ptrns,
+            qy_p2i_ptrns,
+            qx_p1o.q,
+            qy_p1o.q,
+            nr1,
+            nr2,
+            KnmIsolatorNodeDirection.I21,
         )
 
         matrices_to_log = self._knm_logging_info["matrices"]
         couplings_to_log = self._knm_logging_info["couplings"]
         if "K12" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log
+                )
+            )
         if "K21" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log
+                )
+            )

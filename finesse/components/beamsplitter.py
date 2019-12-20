@@ -12,7 +12,13 @@ import numpy as np
 from finesse import constants
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild, any_changing
-from finesse.knm import run_bayer_helms, zero_tem00_phase, rev_all_gouy, flip_odd_horizontal, knm_loss
+from finesse.knm import (
+    run_bayer_helms,
+    zero_tem00_phase,
+    rev_all_gouy,
+    flip_odd_horizontal,
+    knm_loss,
+)
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
@@ -23,6 +29,7 @@ from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
+
 class KnmBSNodeDirection(enum.IntEnum):
     BS12 = 1
     BS21 = 2
@@ -32,6 +39,7 @@ class KnmBSNodeDirection(enum.IntEnum):
     BS31 = 6
     BS24 = 7
     BS42 = 8
+
 
 @dataclass
 class BeamsplitterKnmMatrices:
@@ -74,28 +82,24 @@ class BeamsplitterKnmMatrices:
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter('R', 0.99, Rebuild.PlaneWave, "_check_R")
-@model_parameter('T', 0.01, Rebuild.PlaneWave, "_check_T")
-@model_parameter('L', 0.0, Rebuild.PlaneWave, "_check_L")
-@model_parameter('phi', 0, Rebuild.PlaneWave, validate="_check_phi", units="degrees")
+@model_parameter("R", 0.99, Rebuild.PlaneWave, "_check_R")
+@model_parameter("T", 0.01, Rebuild.PlaneWave, "_check_T")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, "_check_L")
+@model_parameter("phi", 0, Rebuild.PlaneWave, validate="_check_phi", units="degrees")
 @model_parameter("alpha", 0.0, Rebuild.HOM, validate="_check_alpha", units="degrees")
-@model_parameter('Rcx', np.inf, Rebuild.HOM, units='m')
-@model_parameter('Rcy', np.inf, Rebuild.HOM, units='m')
-@model_parameter('xbeta', 0.0, Rebuild.HOM, validate="_check_xbeta", units="radians")
-@model_parameter('ybeta', 0.0, Rebuild.HOM, validate="_check_ybeta", units="radians")
+@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m")
+@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, validate="_check_xbeta", units="radians")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, validate="_check_ybeta", units="radians")
 class Beamsplitter(Surface):
     """
     A class representing a beamsplitter optical component with
     associated properties such as reflectivity, tuning and
     angle of incidence.
     """
-    def __init__(self,
-        name,
-        R=None, T=None, L=None,
-        phi=0,
-        alpha=0,
-        Rc=np.inf,
-        xbeta=0, ybeta=0
+
+    def __init__(
+        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
     ):
         """
         Constructs a new `Beamsplitter` instance with
@@ -138,43 +142,51 @@ class Beamsplitter(Surface):
         self._angle_changed = False
 
         self._add_port("p1", NodeType.OPTICAL)
-        self.p1._add_node('i', NodeDirection.INPUT)
-        self.p1._add_node('o', NodeDirection.OUTPUT)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.OPTICAL)
-        self.p2._add_node('i', NodeDirection.INPUT)
-        self.p2._add_node('o', NodeDirection.OUTPUT)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p3", NodeType.OPTICAL)
-        self.p3._add_node('i', NodeDirection.INPUT)
-        self.p3._add_node('o', NodeDirection.OUTPUT)
+        self.p3._add_node("i", NodeDirection.INPUT)
+        self.p3._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p4", NodeType.OPTICAL)
-        self.p4._add_node('i', NodeDirection.INPUT)
-        self.p4._add_node('o', NodeDirection.OUTPUT)
+        self.p4._add_node("i", NodeDirection.INPUT)
+        self.p4._add_node("o", NodeDirection.OUTPUT)
 
         # optic to optic couplings => reflections
-        self._register_node_coupling(self.p1.i, self.p2.o,
-                                     interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.p2.i, self.p1.o,
-                                     interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.p3.i, self.p4.o,
-                                     interaction_type=InteractionType.REFLECTION)
-        self._register_node_coupling(self.p4.i, self.p3.o,
-                                     interaction_type=InteractionType.REFLECTION)
+        self._register_node_coupling(
+            self.p1.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+        )
+        self._register_node_coupling(
+            self.p2.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+        )
+        self._register_node_coupling(
+            self.p3.i, self.p4.o, interaction_type=InteractionType.REFLECTION
+        )
+        self._register_node_coupling(
+            self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
+        )
         # optic to optic couplings => transmissions
-        self._register_node_coupling(self.p1.i, self.p3.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.p2.i, self.p4.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.p3.i, self.p1.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
-        self._register_node_coupling(self.p4.i, self.p2.o,
-                                     interaction_type=InteractionType.TRANSMISSION)
+        self._register_node_coupling(
+            self.p1.i, self.p3.o, interaction_type=InteractionType.TRANSMISSION
+        )
+        self._register_node_coupling(
+            self.p2.i, self.p4.o, interaction_type=InteractionType.TRANSMISSION
+        )
+        self._register_node_coupling(
+            self.p3.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+        )
+        self._register_node_coupling(
+            self.p4.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+        )
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node('z')
+        self.mech._add_node("z")
 
         # optic to motion couplings
         self._register_node_coupling(self.p1.i, self.mech.z)
@@ -192,8 +204,8 @@ class Beamsplitter(Surface):
         self._register_node_coupling(self.mech.z, self.p4.o)
 
         self._knm_logging_info = {
-            "matrices" : [], #set(["K12", "K21", "K34", "K43", "K24", "K42", "K13", "K31"]),
-            "couplings" : None
+            "matrices": [],  # set(["K12", "K21", "K34", "K43", "K24", "K42", "K13", "K31"]),
+            "couplings": None,
         }
 
     def _check_alpha(self, value):
@@ -203,7 +215,7 @@ class Beamsplitter(Surface):
 
         return value
 
-    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the beam splitter in
         the specified direction ('x' is the tangential plane and 'y' is
         the sagittal plane).
@@ -294,7 +306,9 @@ class Beamsplitter(Surface):
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
-                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                stored_M = self._abcd_matrices.get(
+                    (from_node, to_node, direction), None
+                )
                 if stored_M is not None:
                     return stored_M
 
@@ -303,7 +317,7 @@ class Beamsplitter(Surface):
 
         nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
 
-        if direction == 'x':
+        if direction == "x":
             Rc = values["Rcx"]
         else:
             Rc = values["Rcy"]
@@ -318,9 +332,12 @@ class Beamsplitter(Surface):
             sin_alpha2 = (nr1 / nr2) * math.sin(alpha1)
 
         if abs(sin_alpha2) > 1.0:
-            raise TotalReflectionError("Total reflection at beamsplitter: {}, when "
-                                        "tracing from {} to {}".format(self, from_node, to_node),
-                                        from_node, to_node)
+            raise TotalReflectionError(
+                "Total reflection at beamsplitter: {}, when "
+                "tracing from {} to {}".format(self, from_node, to_node),
+                from_node,
+                to_node,
+            )
         alpha2 = math.asin(sin_alpha2)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
@@ -328,21 +345,12 @@ class Beamsplitter(Surface):
             if (from_node.port is self.p3 or from_node.port is self.p4) and Rc > 0.0:
                 Rc *= -1
                 alpha = -alpha2
-            else: alpha = alpha1
-            if direction == 'x': # tangential plane
-                M = np.array(
-                    [
-                        [1.0, 0.0],
-                        [-2.0 * nr / (Rc * math.cos(alpha)), 1.0]
-                    ]
-                )
-            else: # sagittal plane
-                M = np.array(
-                    [
-                        [1.0, 0.0],
-                        [-2.0 * nr * math.cos(alpha) / Rc, 1.0]
-                    ]
-                )
+            else:
+                alpha = alpha1
+            if direction == "x":  # tangential plane
+                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * math.cos(alpha)), 1.0]])
+            else:  # sagittal plane
+                M = np.array([[1.0, 0.0], [-2.0 * nr * math.cos(alpha) / Rc, 1.0]])
             if not symbolic:
                 self._store_ABCD(M, from_node, to_node, direction)
 
@@ -352,7 +360,7 @@ class Beamsplitter(Surface):
         cos_alpha1 = math.cos(alpha1)
         cos_alpha2 = math.cos(alpha2)
         delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
-        if direction == 'x': # tangential plane
+        if direction == "x":  # tangential plane
             _A = cos_alpha2 / cos_alpha1
             _D = cos_alpha1 / cos_alpha2
 
@@ -361,19 +369,9 @@ class Beamsplitter(Surface):
                 _A = _D
                 _D = _A
 
-            M = np.array(
-                [
-                    [_A, 0.0],
-                    [delta_n / Rc, _D]
-                ]
-            )
-        else: # sagittal plane
-            M = np.array(
-                [
-                    [1.0, 0.0],
-                    [delta_n / Rc, 1.0]
-                ]
-            )
+            M = np.array([[_A, 0.0], [delta_n / Rc, _D]])
+        else:  # sagittal plane
+            M = np.array([[1.0, 0.0], [delta_n / Rc, 1.0]])
 
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)
@@ -384,7 +382,7 @@ class Beamsplitter(Surface):
         nhom = sim.nhoms
 
         self._allocate_knm_matrices(sim)
-        #self._compute_knm_matrices(sim)
+        # self._compute_knm_matrices(sim)
 
         # set references
         self.K12 = self.knm_matrices.K12
@@ -409,8 +407,13 @@ class Beamsplitter(Surface):
         values, is_changing = self._eval_parameters()
         freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        if (not sim.initial_filled[self] or self._model._trace_changed or self._angle_changed
-            or freqs_changing or any_changing(is_changing, params=['R', 'T', 'phi', 'alpha'])):
+        if (
+            not sim.initial_filled[self]
+            or self._model._trace_changed
+            or self._angle_changed
+            or freqs_changing
+            or any_changing(is_changing, params=["R", "T", "phi", "alpha"])
+        ):
             beamsplitter_fill(self, sim, values, sim.model.lambda0)
 
     def _fill_qnoise_rhs(self, sim):
@@ -421,14 +424,14 @@ class Beamsplitter(Surface):
                     L2 = self.R * self.K12_loss[k] + self.T * self.K42_loss[k]
                     L3 = self.R * self.K43_loss[k] + self.T * self.K13_loss[k]
                     L4 = self.R * self.K34_loss[k] + self.T * self.K24_loss[k]
-                    #TODO, can't access matrix like this!
+                    # TODO, can't access matrix like this!
                     sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
                     sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
                     sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
                     sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
         else:
             for freq in sim.frequencies:
-                #TODO, can't access matrix like this!
+                # TODO, can't access matrix like this!
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
@@ -437,23 +440,42 @@ class Beamsplitter(Surface):
         losses = np.ones(sim.nhoms)
 
         self.knm_matrices = BeamsplitterKnmMatrices(
-            K12=I.copy(), K21=I.copy(), K34=I.copy(), K43=I.copy(),
-            K13=I.copy(), K31=I.copy(), K24=I.copy(), K42=I.copy(),
-            K12_loss=losses.copy(), K21_loss=losses.copy(),
-            K34_loss=losses.copy(), K43_loss=losses.copy(),
-            K13_loss=losses.copy(), K31_loss=losses.copy(),
-            K24_loss=losses.copy(), K42_loss=losses.copy(),
-            K12_bh=I.copy(), K21_bh=I.copy(), K34_bh=I.copy(), K43_bh=I.copy(),
-            K13_bh=I.copy(), K31_bh=I.copy(), K24_bh=I.copy(), K42_bh=I.copy(),
-            K12_map=I.copy(), K21_map=I.copy(), K34_map=I.copy(), K43_map=I.copy(),
-            K13_map=I.copy(), K31_map=I.copy(), K24_map=I.copy(), K42_map=I.copy(),
+            K12=I.copy(),
+            K21=I.copy(),
+            K34=I.copy(),
+            K43=I.copy(),
+            K13=I.copy(),
+            K31=I.copy(),
+            K24=I.copy(),
+            K42=I.copy(),
+            K12_loss=losses.copy(),
+            K21_loss=losses.copy(),
+            K34_loss=losses.copy(),
+            K43_loss=losses.copy(),
+            K13_loss=losses.copy(),
+            K31_loss=losses.copy(),
+            K24_loss=losses.copy(),
+            K42_loss=losses.copy(),
+            K12_bh=I.copy(),
+            K21_bh=I.copy(),
+            K34_bh=I.copy(),
+            K43_bh=I.copy(),
+            K13_bh=I.copy(),
+            K31_bh=I.copy(),
+            K24_bh=I.copy(),
+            K42_bh=I.copy(),
+            K12_map=I.copy(),
+            K21_map=I.copy(),
+            K34_map=I.copy(),
+            K43_map=I.copy(),
+            K13_map=I.copy(),
+            K31_map=I.copy(),
+            K24_map=I.copy(),
+            K42_map=I.copy(),
         )
 
     def _compute_knm_matrix_bayer_helms(
-        self, sim,
-        qx1, qy1, qx2, qy2,
-        nr1, nr2, co2,
-        direction, Knm
+        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, Knm
     ):
         # port p1 -> p2 (reflection)
         if direction == KnmBSNodeDirection.BS12:
@@ -483,7 +505,7 @@ class Beamsplitter(Surface):
             nr = nr2
         # port p3 -> p1 (transmission)
         elif direction == KnmBSNodeDirection.BS31:
-            GAMMA_FACTOR = (1 - nr2 / nr1)
+            GAMMA_FACTOR = 1 - nr2 / nr1
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             nr = nr1
@@ -495,22 +517,28 @@ class Beamsplitter(Surface):
             nr = nr2
         # port p4 -> p2 (transmission)
         elif direction == KnmBSNodeDirection.BS42:
-            GAMMA_FACTOR = (1 - nr2 / nr1)
+            GAMMA_FACTOR = 1 - nr2 / nr1
             xgamma = -GAMMA_FACTOR * self.xbeta
             ygamma = GAMMA_FACTOR * self.ybeta
             nr = nr1
 
         run_bayer_helms(
             Knm,
-            qx1, qy1, qx2, qy2,
-            xgamma, ygamma,
+            qx1,
+            qy1,
+            qx2,
+            qy2,
+            xgamma,
+            ygamma,
             nr,
             sim.homs,
             sim.model.lambda0,
-            reverse_gouy=False
+            reverse_gouy=False,
         )
 
-    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, total_refl=False):
+    def _apply_knm_sequence(
+        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, total_refl=False
+    ):
         if direction == KnmBSNodeDirection.BS12:
             Knm = self.knm_matrices.K12
             Knm_loss = self.knm_matrices.K12_loss
@@ -580,9 +608,11 @@ class Beamsplitter(Surface):
             # apply the reverse gouy phase
             rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
             # zero the phase of TEM00 -> TEM00 coefficient
-            if sim.model.phase_config.ZERO_K00: zero_tem00_phase(Knm)
+            if sim.model.phase_config.ZERO_K00:
+                zero_tem00_phase(Knm)
 
-            if turn: flip_odd_horizontal(Knm, sim.homs)
+            if turn:
+                flip_odd_horizontal(Knm, sim.homs)
 
         # compute total losses from each (n,m) to all
         # couplings (for quantum noise calcs)
@@ -591,8 +621,10 @@ class Beamsplitter(Surface):
     def _compute_knm_matrices(self, sim, force=False):
         if not force:
             if not self._model._trace_changed and not self._angle_changed:
-                LOGGER.info("No knm dependent parameters have changed, skipping recomputation "
-                            f"of knm matrices for: {self.name}")
+                LOGGER.info(
+                    "No knm dependent parameters have changed, skipping recomputation "
+                    f"of knm matrices for: {self.name}"
+                )
                 return
 
         LOGGER.info(f"Computing knm matrices for: {self.name}")
@@ -612,139 +644,242 @@ class Beamsplitter(Surface):
         nr1, nr2 = refractive_indices(self.p1, self.p3)
 
         if nr1 == 0:
-            raise ValueError(f"refractive index nr1 zero in _compute_knm_matrices of {self}")
+            raise ValueError(
+                f"refractive index nr1 zero in _compute_knm_matrices of {self}"
+            )
         if nr2 == 0:
-            raise ValueError(f"refractive index nr2 zero in _compute_knm_matrices of {self}")
+            raise ValueError(
+                f"refractive index nr2 zero in _compute_knm_matrices of {self}"
+            )
 
         total_reflections = {
-            KnmBSNodeDirection.BS12 : False, KnmBSNodeDirection.BS21 : False,
-            KnmBSNodeDirection.BS34 : False, KnmBSNodeDirection.BS43 : False
+            KnmBSNodeDirection.BS12: False,
+            KnmBSNodeDirection.BS21: False,
+            KnmBSNodeDirection.BS34: False,
+            KnmBSNodeDirection.BS43: False,
         }
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
         # -> reflections
         try:
-            qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1i.q, nr1, nr1)
-            qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1i.q, nr1, nr1)
+            qx_p1i_prefl = apply(
+                self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr1
+            )
+            qy_p1i_prefl = apply(
+                self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr1
+            )
         except TotalReflectionError:
             total_reflections[KnmBSNodeDirection.BS12] = True
             qx_p1i_prefl = None
             qy_p1i_prefl = None
 
         try:
-            qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'x'), qx_p2i.q, nr1, nr1)
-            qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p1.o, 'y'), qy_p2i.q, nr1, nr1)
+            qx_p2i_prefl = apply(
+                self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr1, nr1
+            )
+            qy_p2i_prefl = apply(
+                self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr1, nr1
+            )
         except TotalReflectionError:
             total_reflections[KnmBSNodeDirection.BS21] = True
             qx_p2i_prefl = None
             qy_p2i_prefl = None
 
         try:
-            qx_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'x'), qx_p3i.q, nr2, nr2)
-            qy_p3i_prefl = apply(self.ABCD(self.p3.i, self.p4.o, 'y'), qy_p3i.q, nr2, nr2)
+            qx_p3i_prefl = apply(
+                self.ABCD(self.p3.i, self.p4.o, "x"), qx_p3i.q, nr2, nr2
+            )
+            qy_p3i_prefl = apply(
+                self.ABCD(self.p3.i, self.p4.o, "y"), qy_p3i.q, nr2, nr2
+            )
         except TotalReflectionError:
             total_reflections[KnmBSNodeDirection.BS34] = True
             qx_p3i_prefl = None
             qy_p3i_prefl = None
 
         try:
-            qx_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'x'), qx_p4i.q, nr2, nr2)
-            qy_p4i_prefl = apply(self.ABCD(self.p4.i, self.p3.o, 'y'), qy_p4i.q, nr2, nr2)
+            qx_p4i_prefl = apply(
+                self.ABCD(self.p4.i, self.p3.o, "x"), qx_p4i.q, nr2, nr2
+            )
+            qy_p4i_prefl = apply(
+                self.ABCD(self.p4.i, self.p3.o, "y"), qy_p4i.q, nr2, nr2
+            )
         except TotalReflectionError:
             total_reflections[KnmBSNodeDirection.BS43] = True
             qx_p4i_prefl = None
             qy_p4i_prefl = None
 
         # -> transmissions
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'x'), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, 'y'), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'x'), qx_p2i.q, nr1, nr2)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, 'y'), qy_p2i.q, nr1, nr2)
-        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'x'), qx_p3i.q, nr2, nr1)
-        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, 'y'), qy_p3i.q, nr2, nr1)
-        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'x'), qx_p4i.q, nr2, nr1)
-        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, 'y'), qy_p4i.q, nr2, nr1)
+        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, "x"), qx_p1i.q, nr1, nr2)
+        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, "y"), qy_p1i.q, nr1, nr2)
+        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, "x"), qx_p2i.q, nr1, nr2)
+        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, "y"), qy_p2i.q, nr1, nr2)
+        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, "x"), qx_p3i.q, nr2, nr1)
+        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, "y"), qy_p3i.q, nr2, nr1)
+        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, "x"), qx_p4i.q, nr2, nr1)
+        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, "y"), qy_p4i.q, nr2, nr1)
 
         # angle coefficient that scales depending on beam rotation
-        co2 = math.cos(math.asin(math.sin(math.radians(self.alpha.value)) * (nr1 / nr2)))
+        co2 = math.cos(
+            math.asin(math.sin(math.radians(self.alpha.value)) * (nr1 / nr2))
+        )
 
         # K12 calculations
         self._apply_knm_sequence(
-            sim, qx_p1i_prefl, qy_p1i_prefl, qx_p2o.q, qy_p2o.q,
-            nr1, nr2, co2,
+            sim,
+            qx_p1i_prefl,
+            qy_p1i_prefl,
+            qx_p2o.q,
+            qy_p2o.q,
+            nr1,
+            nr2,
+            co2,
             KnmBSNodeDirection.BS12,
-            total_reflections[KnmBSNodeDirection.BS12]
+            total_reflections[KnmBSNodeDirection.BS12],
         )
 
         # K21 calculations
         self._apply_knm_sequence(
-            sim, qx_p2i_prefl, qy_p2i_prefl, qx_p1o.q, qy_p1o.q,
-            nr1, nr2, co2,
+            sim,
+            qx_p2i_prefl,
+            qy_p2i_prefl,
+            qx_p1o.q,
+            qy_p1o.q,
+            nr1,
+            nr2,
+            co2,
             KnmBSNodeDirection.BS21,
-            total_reflections[KnmBSNodeDirection.BS21]
+            total_reflections[KnmBSNodeDirection.BS21],
         )
 
         # K34 calculations
         self._apply_knm_sequence(
-            sim, qx_p3i_prefl, qy_p3i_prefl, qx_p4o.q, qy_p4o.q,
-            nr1, nr2, co2,
+            sim,
+            qx_p3i_prefl,
+            qy_p3i_prefl,
+            qx_p4o.q,
+            qy_p4o.q,
+            nr1,
+            nr2,
+            co2,
             KnmBSNodeDirection.BS34,
-            total_reflections[KnmBSNodeDirection.BS34]
+            total_reflections[KnmBSNodeDirection.BS34],
         )
 
         # K43 calculations
         self._apply_knm_sequence(
-            sim, qx_p4i_prefl, qy_p4i_prefl, qx_p3o.q, qy_p3o.q,
-            nr1, nr2, co2,
+            sim,
+            qx_p4i_prefl,
+            qy_p4i_prefl,
+            qx_p3o.q,
+            qy_p3o.q,
+            nr1,
+            nr2,
+            co2,
             KnmBSNodeDirection.BS43,
-            total_reflections[KnmBSNodeDirection.BS43]
+            total_reflections[KnmBSNodeDirection.BS43],
         )
 
         # K13 calculations
         self._apply_knm_sequence(
-            sim, qx_p1i_ptrns, qy_p1i_ptrns, qx_p3o.q, qy_p3o.q,
-            nr1, nr2, co2,
-            KnmBSNodeDirection.BS13
+            sim,
+            qx_p1i_ptrns,
+            qy_p1i_ptrns,
+            qx_p3o.q,
+            qy_p3o.q,
+            nr1,
+            nr2,
+            co2,
+            KnmBSNodeDirection.BS13,
         )
 
         # K31 calculations
         self._apply_knm_sequence(
-            sim, qx_p3i_ptrns, qy_p3i_ptrns, qx_p1o.q, qy_p1o.q,
-            nr1, nr2, co2,
-            KnmBSNodeDirection.BS31
+            sim,
+            qx_p3i_ptrns,
+            qy_p3i_ptrns,
+            qx_p1o.q,
+            qy_p1o.q,
+            nr1,
+            nr2,
+            co2,
+            KnmBSNodeDirection.BS31,
         )
 
         # K24 calculations
         self._apply_knm_sequence(
-            sim, qx_p2i_ptrns, qy_p2i_ptrns, qx_p4o.q, qy_p4o.q,
-            nr1, nr2, co2,
-            KnmBSNodeDirection.BS24
+            sim,
+            qx_p2i_ptrns,
+            qy_p2i_ptrns,
+            qx_p4o.q,
+            qy_p4o.q,
+            nr1,
+            nr2,
+            co2,
+            KnmBSNodeDirection.BS24,
         )
 
         # K42 calculations
         self._apply_knm_sequence(
-            sim, qx_p4i_ptrns, qy_p4i_ptrns, qx_p2o.q, qy_p2o.q,
-            nr1, nr2, co2,
-            KnmBSNodeDirection.BS42
+            sim,
+            qx_p4i_ptrns,
+            qy_p4i_ptrns,
+            qx_p2o.q,
+            qy_p2o.q,
+            nr1,
+            nr2,
+            co2,
+            KnmBSNodeDirection.BS42,
         )
 
         matrices_to_log = self._knm_logging_info["matrices"]
         couplings_to_log = self._knm_logging_info["couplings"]
         if "K12" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log
+                )
+            )
         if "K21" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log
+                )
+            )
         if "K34" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K34, sim.homs, "K34 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K34, sim.homs, "K34 = \n", couplings_to_log
+                )
+            )
         if "K43" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K43, sim.homs, "K43 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K43, sim.homs, "K43 = \n", couplings_to_log
+                )
+            )
         if "K13" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K13, sim.homs, "K13 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K13, sim.homs, "K13 = \n", couplings_to_log
+                )
+            )
         if "K31" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K31, sim.homs, "K31 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K31, sim.homs, "K31 = \n", couplings_to_log
+                )
+            )
         if "K24" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K24, sim.homs, "K24 = \n", couplings_to_log))
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K24, sim.homs, "K24 = \n", couplings_to_log
+                )
+            )
         if "K42" in matrices_to_log:
-            LOGGER.info(log_knm_matrix(self.knm_matrices.K42, sim.homs, "K42 = \n", couplings_to_log))
-
+            LOGGER.info(
+                log_knm_matrix(
+                    self.knm_matrices.K42, sim.homs, "K42 = \n", couplings_to_log
+                )
+            )

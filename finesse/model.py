@@ -17,11 +17,26 @@ from finesse import _CONFIG
 
 from finesse import constants
 
-from finesse.components import Port, Connector, Space, FrequencyGenerator, Cavity, Wire, Joint, Variable
+from finesse.components import (
+    Port,
+    Connector,
+    Space,
+    FrequencyGenerator,
+    Cavity,
+    Wire,
+    Joint,
+    Variable,
+)
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
 
-from finesse.detectors import Detector, AmplitudeDetector, ComplexCamera, CCD, PhaseCamera
+from finesse.detectors import (
+    Detector,
+    AmplitudeDetector,
+    ComplexCamera,
+    CCD,
+    PhaseCamera,
+)
 
 from finesse.element import ModelElement, Symbol
 from finesse.enums import SpatialType
@@ -37,16 +52,19 @@ from finesse.simulations import KLUSimulation
 
 LOGGER = logging.getLogger(__name__)
 
+
 @dataclass
 class PhaseConfig:
     ZERO_K00: bool
     ZERO_TEM00_GOUY: bool
+
 
 @dataclass
 class BeamTraceLogging:
     ABCDs: bool
     results: bool
     trace_info: bool
+
 
 @canFreeze
 class Model(object):
@@ -56,6 +74,7 @@ class Model(object):
     This class stores the interferometer configuration as a directed
     graph and contains methods to interface with this data structure.
     """
+
     def __init__(self, maxtem=None, selected_modes=None):
         """Constructs a new, empty `Model` instance.
 
@@ -98,15 +117,17 @@ class Model(object):
         self._frequency_generators = []
 
         # HOM related attributes
-        self.__homs = np.zeros(1, dtype=(np.intc, 2)) # [(0, 0)]
+        self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self.__homs_map = OrderedDict()
         self.__update_homs_map()
 
         self.alternate_name_map = {}
 
         if maxtem is not None and selected_modes is not None:
-            raise ValueError(f"maxtem and selected_modes arguments cannot be "
-                             "specified simulataneously.")
+            raise ValueError(
+                f"maxtem and selected_modes arguments cannot be "
+                "specified simulataneously."
+            )
 
         # set to plane-wave model here just for initialisation reasons, this
         # will be reset in either maxtem setter or self.select_modes method anyway
@@ -130,11 +151,11 @@ class Model(object):
         self.__force_retrace_all = False
         self.__no_retrace = False
         self.__beam_trace_args = {
-            "startnode" : None,
-            "order" : None,
-            "set_symmetric" : True,
-            "symbolic" : False,
-            "store" : True
+            "startnode": None,
+            "order": None,
+            "set_symmetric": True,
+            "symbolic": False,
+            "store": True,
         }
         self.__prev_beam_trace_args = None
         self.beam_trace_logging = BeamTraceLogging(
@@ -143,13 +164,13 @@ class Model(object):
 
         self.__simulations = []  # list of simulations this model is associated with
 
-        self.xaxis  = None
+        self.xaxis = None
         self.x2axis = None
-        self.yaxis  = None
+        self.yaxis = None
 
         # constants
-        config_consts = _CONFIG['constants']
-        self.__lambda0 = config_consts.getfloat('lambda0')
+        config_consts = _CONFIG["constants"]
+        self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
         self.__epsilon = self.__lambda0 / (2 * np.pi)
@@ -160,10 +181,10 @@ class Model(object):
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
 
-        self.__elements = OrderedDict() # list of all model elements
+        self.__elements = OrderedDict()  # list of all model elements
 
         # signal element
-        self.add(Fsig('fsig', None))
+        self.add(Fsig("fsig", None))
 
         self._freeze()
 
@@ -174,13 +195,23 @@ class Model(object):
 
         # update all the weakrefs we have in the network
         for n in new.network.nodes:
-            new.network.nodes[n]['weakref'] = weakref.ref(memo[id(self.network.nodes[n]['weakref']())])
-            new.network.nodes[n]['owner'] = weakref.ref(memo[id(self.network.nodes[n]['owner']())])
+            new.network.nodes[n]["weakref"] = weakref.ref(
+                memo[id(self.network.nodes[n]["weakref"]())]
+            )
+            new.network.nodes[n]["owner"] = weakref.ref(
+                memo[id(self.network.nodes[n]["owner"]())]
+            )
 
         for e in new.network.edges:
-            new.network.edges[e]['in_ref'] = weakref.ref(memo[id(self.network.edges[e]['in_ref']())])
-            new.network.edges[e]['out_ref'] = weakref.ref(memo[id(self.network.edges[e]['out_ref']())])
-            new.network.edges[e]['owner'] = weakref.ref(memo[id(self.network.edges[e]['owner']())])
+            new.network.edges[e]["in_ref"] = weakref.ref(
+                memo[id(self.network.edges[e]["in_ref"]())]
+            )
+            new.network.edges[e]["out_ref"] = weakref.ref(
+                memo[id(self.network.edges[e]["out_ref"]())]
+            )
+            new.network.edges[e]["owner"] = weakref.ref(
+                memo[id(self.network.edges[e]["owner"]())]
+            )
 
         new._update_optical_network()
 
@@ -222,8 +253,11 @@ class Model(object):
         return self.__optical_network
 
     def __nodes_of(self, node_type):
-        return [attr['weakref']() for _, attr in self.__network.nodes(data=True)
-                if attr['weakref']().type == node_type]
+        return [
+            attr["weakref"]()
+            for _, attr in self.__network.nodes(data=True)
+            if attr["weakref"]().type == node_type
+        ]
 
     @property
     def optical_nodes(self):
@@ -355,15 +389,18 @@ class Model(object):
         if value is None or (isinstance(value, str) and value.casefold() == "off"):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
-                LOGGER.info(f"Turning off HOMs and switching model: {self} to plane waves")
+                LOGGER.info(
+                    f"Turning off HOMs and switching model: {self} to plane waves"
+                )
             self.__homs = np.zeros(1, dtype=(np.intc, 2))
             self.__maxtem = None
 
         else:
-            if (value < 0
-                    or (hasattr(value, "is_integer")
-                        and not value.is_integer()
-                        and not isinstance(value, numbers.Integral))):
+            if value < 0 or (
+                hasattr(value, "is_integer")
+                and not value.is_integer()
+                and not isinstance(value, numbers.Integral)
+            ):
                 raise ValueError("maxtem must be a non-negative integer")
 
             if self.spatial_type == SpatialType.PLANE:
@@ -414,14 +451,18 @@ class Model(object):
 
         if isinstance(select, str):
             switch = {
-                "even" : self.select_even_modes, "odd" : self.select_odd_modes,
-                "tangential" : self.select_tangential_modes,
-                "sagittal" : self.select_sagittal_modes,
-                "x" : self.select_tangential_modes, "y" : self.select_sagittal_modes
+                "even": self.select_even_modes,
+                "odd": self.select_odd_modes,
+                "tangential": self.select_tangential_modes,
+                "sagittal": self.select_sagittal_modes,
+                "x": self.select_tangential_modes,
+                "y": self.select_sagittal_modes,
             }
             if select.casefold() not in switch:
-                raise ValueError("Unrecognised select string given - see the Model.select_modes "
-                                 "documentation for all of the available options.")
+                raise ValueError(
+                    "Unrecognised select string given - see the Model.select_modes "
+                    "documentation for all of the available options."
+                )
 
             switch[select.casefold()](maxtem)
         else:
@@ -432,7 +473,7 @@ class Model(object):
             for i, mode in enumerate(select):
                 self.__homs[i] = (int(mode[0]), int(mode[1]))
 
-            self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+            self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
             self.__update_homs_map()
 
     def __select_modes_check(self, maxtem=None):
@@ -517,9 +558,10 @@ class Model(object):
         """
         self.maxtem = self.__select_modes_check(maxtem)
 
-        self.__homs = np.array([(n, m) for n, m in self.__homs
-                                if not n % 2 and not m % 2])
-        self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+        self.__homs = np.array(
+            [(n, m) for n, m in self.__homs if not n % 2 and not m % 2]
+        )
+        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
         self.__update_homs_map()
 
@@ -540,9 +582,10 @@ class Model(object):
         """
         self.maxtem = self.__select_modes_check(maxtem)
 
-        self.__homs = np.array([(n, m) for n, m in self.__homs
-                                if (n % 2 or not n) and (m % 2 or not m)])
-        self.__maxtem = np.max(self.__homs[:,0] + self.__homs[:,1])
+        self.__homs = np.array(
+            [(n, m) for n, m in self.__homs if (n % 2 or not n) and (m % 2 or not m)]
+        )
+        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
         self.__update_homs_map()
 
@@ -560,7 +603,7 @@ class Model(object):
         """
         node_name = node.tag
         if node_name is None or not valid_name(node_name):
-            node_name = node.full_name.replace('.', '_')
+            node_name = node.full_name.replace(".", "_")
 
         for n, m in self.__homs:
             self.add(AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m))
@@ -575,8 +618,10 @@ class Model(object):
                  for the scaling of coupling coefficient and Gouy phases.
         """
         lvl = 0
-        if self.phase_config.ZERO_K00: lvl += 1
-        if self.phase_config.ZERO_TEM00_GOUY: lvl += 2
+        if self.phase_config.ZERO_K00:
+            lvl += 1
+        if self.phase_config.ZERO_TEM00_GOUY:
+            lvl += 2
         return lvl
 
     @phase_level.setter
@@ -739,24 +784,108 @@ class Model(object):
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if isinstance(obj, ModelElement):
+            if self.is_built:
+                raise Exception("Matrix has been built")
 
-        raise NotImplementedError()
-        """
-        This isn't working properly yet, it just removes objects from a dictionary
-        not all the graph, informing any connected components it has been removed, etc.
-        """
-        # if isinstance(obj, ModelElement):
-        #     if self.is_built:
-        #         raise Exception("Matrix has been built")
-        #
-        #     if obj.name in self.__components:
-        #         del (self.__components[obj])
-        #     elif obj.name in self.detectors:
-        #         del (self.__detectors[obj])
-        #     elif obj.name in self.__cavities:
-        #         del (self.__cavities[obj])
-        #     else:
-        #         raise Exception("Element with name {} not in this model".format(obj.name))
+            if obj in self.__components:
+                if isinstance(obj, Space):
+                    raise NotImplementedError()
+
+                nodes = obj.nodes
+
+                # stores (port1, port2) keys where port1 should now connect to port2
+                pairs = {}
+                for name, node in nodes.items():
+                    if node.type != NodeType.OPTICAL or not node.is_input:
+                        continue
+
+                    predecessors = list(self.__optical_network.predecessors(name))
+                    if not predecessors:
+                        continue
+                    pre = predecessors[0]
+
+                    # immediate successors of the node - always exist
+                    im_succ = list(self.optical_network.successors(name))
+                    # find only the successor node which is at a different port
+                    match = list(
+                        filter(
+                            lambda n: self.network.nodes[n]["weakref"]().port
+                            != node.port,
+                            im_succ,
+                        )
+                    )[0]
+
+                    # successors of the immediate successors
+                    successors = list(self.__optical_network.successors(match))
+                    if not successors:
+                        continue
+                    succ = successors[0]
+
+                    p1 = self.network.nodes[pre]["weakref"]().port
+                    p2 = self.network.nodes[succ]["weakref"]().port
+
+                    # don't add the port pair again if we already did the
+                    # previous propagation from the opposite port
+                    if (p2, p1) not in pairs:
+                        p1_space = p1.space
+                        p2_space = p2.space
+                        pairs[(p1, p2)] = p1_space.L.value + p2_space.L.value
+
+                        self.network.remove_edge(pre, name)
+                        self.network.remove_edge(
+                            node.opposite.full_name,
+                            self.network.nodes[pre]["weakref"]().opposite.full_name,
+                        )
+                        self.network.remove_edge(match, succ)
+                        self.network.remove_edge(
+                            self.network.nodes[succ]["weakref"]().opposite.full_name,
+                            self.network.nodes[match]["weakref"]().opposite.full_name,
+                        )
+
+                        for n in p1.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p1_space.phase_sig.i.full_name, n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        for n in p2.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p2_space.phase_sig.i.full_name, n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        self.network.remove_node(name)
+
+                        del self.__elements[p1_space.name]
+                        del self.__elements[p2_space.name]
+
+                for (p, s), L in pairs.items():
+                    self.connect(p, s, L=L)
+
+                self._update_optical_network()
+
+                del self.__components[obj]
+                del self.__elements[obj.name]
+            elif obj in self.detectors:
+                del self.__detectors[obj]
+            elif obj in self.__cavities:
+                order = self.__beam_trace_args["order"]
+                if order is not None:
+                    if obj in order:
+                        self.__beam_trace_args["order"].remove(obj)
+                    elif obj.name in order:
+                        self.__beam_trace_args["order"].remove(obj.name)
+
+                del self.__cavities[obj]
+            else:
+                raise Exception(
+                    "Element with name {} not in this model".format(obj.name)
+                )
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -777,8 +906,9 @@ class Model(object):
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if hasattr(obj, '__getitem__'):
-            for o in obj: self.add(o)
+        if hasattr(obj, "__getitem__"):
+            for o in obj:
+                self.add(o)
             return
 
         if self.is_built:
@@ -786,15 +916,19 @@ class Model(object):
 
         try:
             if obj._model is not None:
-                raise Exception(f"Element {obj.name} already thinks it is attached to a different model")
+                raise Exception(
+                    f"Element {obj.name} already thinks it is attached to a different model"
+                )
         except ComponentNotConnected:
             pass
 
         if obj.name in self.__elements:
-            raise Exception(f"An element with the name {obj.name} is already present"
-                            f" in the model ({self.__elements[obj.name]})")
+            raise Exception(
+                f"An element with the name {obj.name} is already present"
+                f" in the model ({self.__elements[obj.name]})"
+            )
 
-        assert(isinstance(obj, ModelElement))
+        assert isinstance(obj, ModelElement)
 
         obj._set_model(self)
 
@@ -806,7 +940,7 @@ class Model(object):
                 From, To = obj._registered_connections[key]
                 From_name, To_name = obj._registered_connections[key]
                 From = obj.nodes[From_name]
-                To   = obj.nodes[To_name]
+                To = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
 
             self._update_optical_network()
@@ -822,7 +956,9 @@ class Model(object):
         elif isinstance(obj, Detector):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
-                raise Exception( "Element with name {} already added to this model".format( obj.name ))
+                raise Exception(
+                    "Element with name {} already added to this model".format(obj.name)
+                )
 
             # Add a ComplexCamera at the node of the CCD / PhaseCamera - this will then
             # be used to compute the complex beam image data once at this node (per data point)
@@ -830,7 +966,9 @@ class Model(object):
             # image data is not computed twice unnecessarily. See CCD.get_output and PhaseCamera.get_output
             # for more details.
             if isinstance(obj, CCD) or isinstance(obj, PhaseCamera):
-                cc_name = "_ComplexCamera__%s" % str(obj._node.full_name).replace('.', '_')
+                cc_name = "_ComplexCamera__%s" % str(obj._node.full_name).replace(
+                    ".", "_"
+                )
                 xlims = obj.x[0], obj.x[-1]
                 ylims = obj.y[0], obj.y[-1]
                 npts = obj.x.size
@@ -838,27 +976,33 @@ class Model(object):
                     cc_name, obj._node, xlims, ylims, npts, obj.f, obj.is_waist_scaled
                 )
                 # if comp_camera already exists then that's fine, so ignore
-                try: self.add(comp_camera)
-                except: pass
+                try:
+                    self.add(comp_camera)
+                except:
+                    pass
 
             self.__detectors[obj] = len(self.__detectors)
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
-                raise Exception("Cavity with name {} already added to this model".format(obj.name))
+                raise Exception(
+                    "Cavity with name {} already added to this model".format(obj.name)
+                )
 
             self.__cavities[obj] = len(self.__cavities)
 
             # if model trace not yet performed, skip trying to do a trace on the
             # cavity itself as previous q values required for the trace are not
             # yet computed
-            #obj.update()
+            # obj.update()
 
             self._retrace_required = True
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
-                raise Exception("Element with name {} already added to this model".format(obj.name))
+                raise Exception(
+                    "Element with name {} already added to this model".format(obj.name)
+                )
 
             for _ in obj.nodes.values():
                 self.__add_node_to_graph(_, obj)
@@ -866,7 +1010,7 @@ class Model(object):
             for key in obj._registered_connections:
                 From_name, To_name = obj._registered_connections[key]
                 From = obj.nodes[From_name]
-                To   = obj.nodes[To_name]
+                To = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
 
             self._update_optical_network()
@@ -877,7 +1021,9 @@ class Model(object):
                 self._frequency_generators.append(obj)
 
         elif isinstance(obj, Gauss):
-            self.__gauss_commands[obj.node] = TraceDataEntry(obj.qx, obj.qy, QSetMode.USER)
+            self.__gauss_commands[obj.node] = TraceDataEntry(
+                obj.qx, obj.qy, QSetMode.USER
+            )
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
@@ -891,13 +1037,15 @@ class Model(object):
         if obj._add_to_model_namespace:
             # If the elment requests asks it will be added to the model namespace
             if hasattr(self, obj.name):
-                raise Exception(f"Not a valid {obj.__class__.__name__} name. An attribute"
-                                "called `{obj.name}` already exists in the Model")
+                raise Exception(
+                    f"Not a valid {obj.__class__.__name__} name. An attribute"
+                    "called `{obj.name}` already exists in the Model"
+                )
 
             parent = self
 
-            for _ in obj._namespace.split('.'):
-                if len(_)>0:
+            for _ in obj._namespace.split("."):
+                if len(_) > 0:
                     if hasattr(parent, _):
                         curr = getattr(parent, _)
                     else:
@@ -911,8 +1059,10 @@ class Model(object):
             setattr(parent, obj.name, obj)
             parent._freeze()
 
-        if hasattr(obj, "_on_add"): obj._on_add(self)
-        if hasattr(obj, "_on_frequency_change"): self.__frequency_change_callbacks.append(obj._on_frequency_change)
+        if hasattr(obj, "_on_add"):
+            obj._on_add(self)
+        if hasattr(obj, "_on_frequency_change"):
+            self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements[obj.name] = obj
 
@@ -922,19 +1072,25 @@ class Model(object):
 
         if not self.network.has_node(node.full_name):
             ref = node.full_name
-            self.network.add_node(ref, weakref=weakref.ref(node), owner=weakref.ref(owner))
+            self.network.add_node(
+                ref, weakref=weakref.ref(node), owner=weakref.ref(owner)
+            )
 
             if node.type == NodeType.OPTICAL:
-                self.network.nodes[ref]['optical'] = True
+                self.network.nodes[ref]["optical"] = True
             elif node.type == NodeType.MECHANICAL:
-                self.network.nodes[ref]['mechanical'] = True
+                self.network.nodes[ref]["mechanical"] = True
             elif node.type == NodeType.ELECTRICAL:
-                self.network.nodes[ref]['electrical'] = True
+                self.network.nodes[ref]["electrical"] = True
             else:
                 raise Exception("Type unhandled")
         else:
             # Spaces have duplicate optical nodes so don't complain about them
-            if not(isinstance(owner, Space) or isinstance(owner, Wire) or isinstance(owner, Joint)):
+            if not (
+                isinstance(owner, Space)
+                or isinstance(owner, Wire)
+                or isinstance(owner, Joint)
+            ):
                 if node.type == NodeType.OPTICAL:
                     raise Exception("Node {} already added".format(node))
 
@@ -946,22 +1102,36 @@ class Model(object):
             if not self.network.has_node(_.full_name):
                 raise Exception("Node {} hasn't been added".format(_))
 
-        self.network.add_edge(From.full_name, To.full_name, name=name,
-                                    in_ref=weakref.ref(From), out_ref=weakref.ref(To),
-                                    owner=weakref.ref(owner), length=1,
-                                    coupling_type= owner.coupling_type(From, To))
+        self.network.add_edge(
+            From.full_name,
+            To.full_name,
+            name=name,
+            in_ref=weakref.ref(From),
+            out_ref=weakref.ref(To),
+            owner=weakref.ref(owner),
+            length=1,
+            coupling_type=owner.coupling_type(From, To),
+        )
 
     def _update_optical_network(self):
         self.__optical_network = nx.DiGraph(
-            [e for e in self.network.edges
-             if self.network[e[0]][e[1]]["coupling_type"] == CouplingType.OPTICAL_TO_OPTICAL]
+            [
+                e
+                for e in self.network.edges
+                if self.network[e[0]][e[1]]["coupling_type"]
+                == CouplingType.OPTICAL_TO_OPTICAL
+            ]
         )
         # if only a single component exists in the network then no edges will have
         # been added, so add the optical nodes of that component directly here
         if not len(self.__optical_network.nodes):
-            self.__optical_network.add_nodes_from([
-                n for n, attr_dict in self.network.nodes(data=True) if "optical" in attr_dict
-            ])
+            self.__optical_network.add_nodes_from(
+                [
+                    n
+                    for n, attr_dict in self.network.nodes(data=True)
+                    if "optical" in attr_dict
+                ]
+            )
 
     def parse(self, commands):
         """
@@ -974,11 +1144,14 @@ class Model(object):
             The kat commands to parse.
         """
         from finesse.parse import get_parser
+
         k = get_parser()
         k.parse(text=commands)
         k.build(self)
 
-    def merge(self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1):
+    def merge(
+        self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
+    ):
         """Merges the model `other` with this model using a connection
         at the specified ports.
 
@@ -1019,13 +1192,17 @@ class Model(object):
 
         # combine components/detectors
         for node in list(other.network.nodes):
-            try: self.add(node.component)
-            except Exception: continue
+            try:
+                self.add(node.component)
+            except Exception:
+                continue
         # combine spaces
         for edge_tuple in list(other.network.edges):
             for edge in edge_tuple:
-                try: self.add(edge.space)
-                except Exception: continue
+                try:
+                    self.add(edge.space)
+                except Exception:
+                    continue
 
         # combine cavities
         for cav in other.cavities:
@@ -1146,23 +1323,27 @@ class Model(object):
                 raise Exception("Component %s is not in this model" % start)
 
             if port is None:
-                raise Exception("Port keyword argument must also be"
-                                "provided if specifying a start for"
-                                "the chain.")
+                raise Exception(
+                    "Port keyword argument must also be"
+                    "provided if specifying a start for"
+                    "the chain."
+                )
 
             connectors.append(start)
             was_prev_connector = True
 
         for i, item in enumerate(args):
-            if (isinstance(item, Space)
-                    or isinstance(item, Wire)
-                    or isinstance(item, Joint)):
-                connections.append({'connector': item})
+            if (
+                isinstance(item, Space)
+                or isinstance(item, Wire)
+                or isinstance(item, Joint)
+            ):
+                connections.append({"connector": item})
                 was_prev_connector = False
             elif isinstance(item, Connector):
                 if was_prev_connector:
                     if i == 0 and start is not None:
-                        connections.append({'port': port})
+                        connections.append({"port": port})
                     else:
                         connections.append({})
 
@@ -1170,10 +1351,10 @@ class Model(object):
                 was_prev_connector = True
                 self.add(item)
             elif isinstance(item, numbers.Number):
-                connections.append({'L':item})
+                connections.append({"L": item})
 
                 if i == 0 and start is not None:
-                    connections[-1]['port'] = port
+                    connections[-1]["port"] = port
 
                 was_prev_connector = False
             else:
@@ -1184,12 +1365,12 @@ class Model(object):
 
         # There should always be an equal number of connections
         # for each pair of components, otherwise we are missing something...
-        assert(len(pairs) == len(connections))
+        assert len(pairs) == len(connections)
 
         for (a, b), conn in zip(pairs, connections):
-            if 'port' in conn:
-                port = conn['port']
-                del conn['port']
+            if "port" in conn:
+                port = conn["port"]
+                del conn["port"]
             else:
                 if len(a.optical_nodes) == 2:
                     port = a.p1
@@ -1250,16 +1431,19 @@ class Model(object):
             `portB` are not valid options at the specified component(s).
         """
         if self.is_built:
-            raise Exception("Matrix has already been built, you must finish"
-                            "the simulation before altering its layout.")
+            raise Exception(
+                "Matrix has already been built, you must finish"
+                "the simulation before altering its layout."
+            )
         ports = [None, None]
 
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
-            #if item._model is None:
-            try: _ = item._model
+            # if item._model is None:
+            try:
+                _ = item._model
             except ComponentNotConnected:
-                if hasattr(item, 'component'):
+                if hasattr(item, "component"):
                     # In case some port or node has been provided instead
                     # get the actual component to add
                     self.add(item.component)
@@ -1269,7 +1453,7 @@ class Model(object):
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
         for i, obj in enumerate([A, B]):
-            if isinstance(obj, Port): # User gave us a port so just use that
+            if isinstance(obj, Port):  # User gave us a port so just use that
                 ports[i] = obj
             elif isinstance(obj, ModelElement):
                 Np = len(A.ports)
@@ -1282,21 +1466,25 @@ class Model(object):
                             break
 
                     if ports[i] is None:
-                        raise Exception("No unconnected ports left at {}".format(obj.name))
+                        raise Exception(
+                            "No unconnected ports left at {}".format(obj.name)
+                        )
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
             else:
-                raise Exception("Don't know how to handle object of type {}".format(obj.__class__))
+                raise Exception(
+                    "Don't know how to handle object of type {}".format(obj.__class__)
+                )
 
-        assert(ports[0]._model == ports[1]._model)
-        assert(ports[0].type == ports[1].type)
+        assert ports[0]._model == ports[1]._model
+        assert ports[0].type == ports[1].type
 
         if connector is None:
-            if (ports[0].type == NodeType.OPTICAL):
+            if ports[0].type == NodeType.OPTICAL:
                 connector = Space(name, *ports, L=L, nr=nr)
-            elif (ports[0].type == NodeType.ELECTRICAL):
+            elif ports[0].type == NodeType.ELECTRICAL:
                 connector = Wire(name, *ports)
-            elif (ports[0].type == NodeType.MECHANICAL):
+            elif ports[0].type == NodeType.MECHANICAL:
                 connector = Joint(name, *ports)
         else:
             connector.connect(*ports)
@@ -1310,7 +1498,7 @@ class Model(object):
 
         pos = nx.drawing.layout.planar_layout(self.network)
         nx.draw(self.network, pos)
-        labels=nx.draw_networkx_labels(self.network, pos)
+        labels = nx.draw_networkx_labels(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1341,11 +1529,12 @@ class Model(object):
             a dictionary of elements and which parameter is changing
         """
         from collections import defaultdict
+
         changing_elements = defaultdict(set)
         changing_edges = set()
 
         for _ in self.network.edges():
-            owner = self.network.edges[_]['owner']
+            owner = self.network.edges[_]["owner"]
             if owner() not in changing_elements:
                 for p in owner().parameters:
                     if p.is_changing:
@@ -1374,7 +1563,12 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-    def build(self, frequencies=None, carrier_sim_type=KLUSimulation, signal_sim_type=KLUSimulation):
+    def build(
+        self,
+        frequencies=None,
+        carrier_sim_type=KLUSimulation,
+        signal_sim_type=KLUSimulation,
+    ):
         """
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
@@ -1427,9 +1621,9 @@ class Model(object):
         self._freeze()
 
         if self.fsig.f.value is not None:
-            self.__signal  = signal_sim_type(self, "signal",
-                                                    frequencies=frequencies,
-                                                    is_audio=True)
+            self.__signal = signal_sim_type(
+                self, "signal", frequencies=frequencies, is_audio=True
+            )
             self.__signal.DC = self.__carrier
             return (self.__carrier, self.__signal)
         else:
@@ -1516,18 +1710,24 @@ class Model(object):
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
-        except NodeException: raise
+        except NodeException:
+            raise
 
         from_node = from_node.full_name
         to_node = to_node.full_name
 
         if via_node is None:
-            try: path = nx.shortest_path(self.optical_network, from_node, to_node)
-            except nx.exception.NetworkXNoPath: raise
+            try:
+                path = nx.shortest_path(self.optical_network, from_node, to_node)
+            except nx.exception.NetworkXNoPath:
+                raise
 
             path_between = [
-                (self.network.nodes[node]["weakref"](),
-                 self.network.nodes[node]["weakref"]().component) for node in path
+                (
+                    self.network.nodes[node]["weakref"](),
+                    self.network.nodes[node]["weakref"]().component,
+                )
+                for node in path
             ]
 
             fullpath = []
@@ -1539,40 +1739,40 @@ class Model(object):
 
             return OpticalPath(fullpath)
 
-        if not hasattr(via_node, '__getitem__'): via_node = [via_node]
+        if not hasattr(via_node, "__getitem__"):
+            via_node = [via_node]
 
         via_node = [via.full_name for via in via_node]
 
         try:
-            paths = [
-                nx.shortest_path(
-                    self.optical_network, from_node, via_node[0]
-                )
-            ]
+            paths = [nx.shortest_path(self.optical_network, from_node, via_node[0])]
             # find intermediate paths
             for i, node in enumerate(via_node[:-1]):
                 paths.append(
-                    nx.shortest_path(
-                        self.optical_network, node, via_node[i+1]
-                    )
+                    nx.shortest_path(self.optical_network, node, via_node[i + 1])
                 )
-            paths.append(
-                nx.shortest_path(
-                    self.optical_network, via_node[-1], to_node
-                )
-            )
-        except nx.exception.NetworkXNoPath: raise
+            paths.append(nx.shortest_path(self.optical_network, via_node[-1], to_node))
+        except nx.exception.NetworkXNoPath:
+            raise
 
         path_between = [
-            (self.network.nodes[node]["weakref"](),
-             self.network.nodes[node]["weakref"]().component) for node in paths[0]
+            (
+                self.network.nodes[node]["weakref"](),
+                self.network.nodes[node]["weakref"]().component,
+            )
+            for node in paths[0]
         ]
 
         for path in paths[1:]:
             path_between += [
-                (self.network.nodes[node]["weakref"](),
-                 self.network.nodes[node]["weakref"]().component) for node in path
-            ][1:] # don't want to repeat via node
+                (
+                    self.network.nodes[node]["weakref"](),
+                    self.network.nodes[node]["weakref"]().component,
+                )
+                for node in path
+            ][
+                1:
+            ]  # don't want to repeat via node
 
         fullpath = []
         for node, comp in path_between:
@@ -1603,7 +1803,8 @@ class Model(object):
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
-        except NodeException: raise
+        except NodeException:
+            raise
 
         nodes_between_set = {
             node
@@ -1671,11 +1872,11 @@ class Model(object):
             LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
-            #self.__gauss_commands[node].qx = qx
+            # self.__gauss_commands[node].qx = qx
             self.__gauss_commands[node] = TraceDataEntry(qx, gauss.qy, gauss.set_mode)
         if qy is not None:
-            #self.__gauss_commands[node].qy = qy
-            self.__gauss_commands[node] = TraceDataEntry(gauss.qx,qy, gauss.set_mode)
+            # self.__gauss_commands[node].qy = qy
+            self.__gauss_commands[node] = TraceDataEntry(gauss.qx, qy, gauss.set_mode)
 
         self._retrace_required = True
 
@@ -1710,16 +1911,18 @@ class Model(object):
             self.__gauss_commands[node] = TraceDataEntry(q[0], q[1], QSetMode.USER)
         else:
             if direction is None:
-                raise ValueError("direction arg must not be None when setting the beam "
-                                 "parameter for a node in a given plane.")
+                raise ValueError(
+                    "direction arg must not be None when setting the beam "
+                    "parameter for a node in a given plane."
+                )
             if direction == "both":
                 self.__gauss_commands[node] = TraceDataEntry(q, q, QSetMode.USER)
-            elif direction == 'x':
+            elif direction == "x":
                 qy = None
                 if node in self.__gauss_commands:
                     qy = self.__gauss_commands[node].qy
                 self.__gauss_commands[node] = TraceDataEntry(q, qy, QSetMode.USER)
-            elif direction == 'y':
+            elif direction == "y":
                 qx = None
                 if node in self.__gauss_commands:
                     qx = self.__gauss_commands[node].qx
@@ -1727,7 +1930,9 @@ class Model(object):
 
         self._retrace_required = True
 
-    def ABCD(self, from_node=None, to_node=None, via_node=None, path=None, direction=None):
+    def ABCD(
+        self, from_node=None, to_node=None, via_node=None, path=None, direction=None
+    ):
         """Computes the combined ABCD matrix through a given path.
 
         It is recommended to use the `path` argument (passing a pre-computed
@@ -1760,21 +1965,19 @@ class Model(object):
         """
         ABCD_x, ABCD_y = self._tracer.run(
             TraceType.ABCD,
-            from_node=from_node, to_node=to_node, via_node=via_node,
-            path=path
+            from_node=from_node,
+            to_node=to_node,
+            via_node=via_node,
+            path=path,
         )
-        if direction == 'x':
+        if direction == "x":
             return ABCD_x
-        if direction == 'y':
+        if direction == "y":
             return ABCD_y
         return ABCD_x, ABCD_y
 
-    def beam_trace(self,
-        startnode=None,
-        order=None,
-        set_symmetric=True,
-        symbolic=False,
-        store=True
+    def beam_trace(
+        self, startnode=None, order=None, set_symmetric=True, symbolic=False, store=True
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -1834,23 +2037,33 @@ class Model(object):
         if state != self.__prev_beam_trace_args:
             self._retrace_required = True
 
-        if not self._retrace_required or (self.__no_retrace and self.__last_trace is not None):
+        if not self._retrace_required or (
+            self.__no_retrace and self.__last_trace is not None
+        ):
             self._trace_changed = False
-            LOGGER.info("No beam trace dependent parameters have changed, skipping retrace")
+            LOGGER.info(
+                "No beam trace dependent parameters have changed, skipping retrace"
+            )
             return self.__last_trace
 
         if not self.__cavities and not self.__gauss_commands:
-            raise Exception("No cavity given nor manual beam parameter set, unable "
-                            "to perform a beam trace")
+            raise Exception(
+                "No cavity given nor manual beam parameter set, unable "
+                "to perform a beam trace"
+            )
 
         # perform an update on all cavities in case something changed
         for cav in self.__cavities.keys():
             cav.update()
 
-        any_stable = any((cav.is_stable and not cav.is_critical for cav in self.__cavities.keys()))
+        any_stable = any(
+            (cav.is_stable and not cav.is_critical for cav in self.__cavities.keys())
+        )
         if not any_stable and not self.__gauss_commands:
-            raise Exception("No stable cavity given nor manual beam parameter set, unable "
-                            "to perform a beam trace.")
+            raise Exception(
+                "No stable cavity given nor manual beam parameter set, unable "
+                "to perform a beam trace."
+            )
 
         LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
 
@@ -1865,17 +2078,20 @@ class Model(object):
                     -tde.qx.conjugate(), -tde.qy.conjugate(), tde.set_mode
                 )
 
-        for cav in self.__cavities.keys(): # compute eigenmodes first
+        for cav in self.__cavities.keys():  # compute eigenmodes first
             # stability checks
             if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False
-                LOGGER.warn(f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
-                            f"(g= {cav.stability}), skipping its trace.")
+                LOGGER.warn(
+                    f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
+                    f"(g= {cav.stability}), skipping its trace."
+                )
                 continue
 
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
-            if cav.source in self.__gauss_commands.keys(): continue
+            if cav.source in self.__gauss_commands.keys():
+                continue
             trace_results[cav.source] = TraceDataEntry(
                 cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO
             )
@@ -1883,7 +2099,7 @@ class Model(object):
                 trace_results[cav.source.opposite] = TraceDataEntry(
                     -cav.eigenmode_x.conjugate(),
                     -cav.eigenmode_y.conjugate(),
-                    QSetMode.AUTO
+                    QSetMode.AUTO,
                 )
 
         # start trace from explicitly user-defined node...
@@ -1896,7 +2112,7 @@ class Model(object):
                 current=startnode,
                 trace_results=trace_results,
                 from_user=True,
-                set_symmetric=set_symmetric
+                set_symmetric=set_symmetric,
             )
 
         other_cavities = self.__cavities.keys()
@@ -1904,7 +2120,8 @@ class Model(object):
         # ... then start tracing from the cavities given
         # in the order parameter...
         if order is not None:
-            if not hasattr(order, '__getitem__'): order = [order]
+            if not hasattr(order, "__getitem__"):
+                order = [order]
 
             for cav in order:
                 # user can provide cavity names rather than instances
@@ -1913,8 +2130,10 @@ class Model(object):
                     cav = getattr(self, cav)
 
                 if not cav.is_stable or cav.is_critical:
-                    LOGGER.warn(f"Cavity {cav.name} in order sequence is unstable, skipping "
-                                 "the beam trace branch started from this cavity.")
+                    LOGGER.warn(
+                        f"Cavity {cav.name} in order sequence is unstable, skipping "
+                        "the beam trace branch started from this cavity."
+                    )
                     continue
 
                 if self.beam_trace_logging.trace_info:
@@ -1926,7 +2145,7 @@ class Model(object):
                     trace_results=trace_results,
                     from_cav=cav,
                     traced_cavs=traced_cavities,
-                    set_symmetric=set_symmetric
+                    set_symmetric=set_symmetric,
                 )
 
             other_cavities = list(set(self.__cavities.keys()).difference(order))
@@ -1944,20 +2163,22 @@ class Model(object):
                 trace_results=trace_results,
                 from_cav=cav,
                 traced_cavs=traced_cavities,
-                set_symmetric=set_symmetric
+                set_symmetric=set_symmetric,
             )
 
         # ... finally trace from user defined node q values
         for node in self.__gauss_commands.keys():
             if self.beam_trace_logging.trace_info:
-                LOGGER.info(f"Tracing the beam from user-set beam parameter node: {node}")
+                LOGGER.info(
+                    f"Tracing the beam from user-set beam parameter node: {node}"
+                )
 
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=node,
                 trace_results=trace_results,
                 from_user=True,
-                set_symmetric=set_symmetric
+                set_symmetric=set_symmetric,
             )
 
         self.__check_qs_set(trace_results, set_symmetric)
@@ -2011,21 +2232,29 @@ class Model(object):
                         current=node.opposite,
                         trace_results=trace_results,
                         from_user=True,
-                        set_symmetric=set_symmetric
+                        set_symmetric=set_symmetric,
                     )
 
-                self.__check_qs_set(trace_results, set_symmetric, predecessors_traced=True)
+                self.__check_qs_set(
+                    trace_results, set_symmetric, predecessors_traced=True
+                )
             else:
                 self._tracer.symbolic = False
                 names = [n.full_name for n in diff]
-                raise RuntimeError("Fatal error in beam tracing, not all "
-                                   "node q values have been set! The following "
-                                  f"nodes have not been set: {names}")
+                raise RuntimeError(
+                    "Fatal error in beam tracing, not all "
+                    "node q values have been set! The following "
+                    f"nodes have not been set: {names}"
+                )
 
     def beam_trace_path(
-        self, q_in,
-        from_node=None, to_node=None, via_node=None, path=None,
-        direction=None
+        self,
+        q_in,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction=None,
     ):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
@@ -2078,10 +2307,10 @@ class Model(object):
         if direction is None:
             datax = OrderedDict()
             datay = OrderedDict()
-        elif direction == 'x':
+        elif direction == "x":
             datax = OrderedDict()
             datay = None
-        elif direction == 'y':
+        elif direction == "y":
             datax = None
             datay = OrderedDict()
         else:
@@ -2089,7 +2318,11 @@ class Model(object):
 
         return self._tracer.run(
             TraceType.UTILITY,
-            path=path, from_node=from_node, to_node=to_node, via_node=via_node,
+            path=path,
+            from_node=from_node,
+            to_node=to_node,
+            via_node=via_node,
             q_in=q_in,
-            datax=datax, datay=datay
+            datax=datax,
+            datay=datay,
         )

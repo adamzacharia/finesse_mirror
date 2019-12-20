@@ -13,14 +13,15 @@ from finesse.components.matrixfill import laser_fill_rhs
 from finesse.components.node import NodeType, NodeDirection
 
 
-@model_parameter('P', 1, Rebuild.PlaneWave, units='W')
-@model_parameter('phase', 0, Rebuild.PlaneWave, units="degrees")
-@model_parameter('f', 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
+@model_parameter("P", 1, Rebuild.PlaneWave, units="W")
+@model_parameter("phase", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter("f", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
 class Laser(Connector, FrequencyGenerator):
     """
     An object which produces a beam with associated
     properties such as power and frequency.
     """
+
     def __init__(self, name, P=1, f=0, phase=0):
         """
         Constructs a new `Laser` instance with the specified properties.
@@ -44,18 +45,18 @@ class Laser(Connector, FrequencyGenerator):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
-        self._add_port('p1', NodeType.OPTICAL)
+        self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
-        self._add_port('amp_sig', NodeType.ELECTRICAL)
+        self._add_port("amp_sig", NodeType.ELECTRICAL)
         self.amp_sig._add_node("i", NodeDirection.INPUT)
         self.amp_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self._add_port("phase_sig", NodeType.ELECTRICAL)
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port('freq_sig', NodeType.ELECTRICAL)
+        self._add_port("freq_sig", NodeType.ELECTRICAL)
         self.freq_sig._add_node("i", NodeDirection.INPUT)
         self.freq_sig._add_node("o", NodeDirection.OUTPUT)
 
@@ -67,7 +68,7 @@ class Laser(Connector, FrequencyGenerator):
 
         self.P = P
         self.phase = phase
-        self.__power_coeffs = {(0, 0) : 1.0 + 0j}
+        self.__power_coeffs = {(0, 0): 1.0 + 0j}
         self.__workspace = {}
 
     def _source_frequencies(self):
@@ -82,7 +83,9 @@ class Laser(Connector, FrequencyGenerator):
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
         if n + m > self._model.maxtem:
             raise ValueError("n + m larger than maximum order for TEM.")
-        self.__power_coeffs[(n, m)] = zrotate(complex(math.sqrt(factor), 0), math.radians(phase))
+        self.__power_coeffs[(n, m)] = zrotate(
+            complex(math.sqrt(factor), 0), math.radians(phase)
+        )
 
     def _update_tem_gouy_phases(self, sim, force=False):
         if not force and not self._model._trace_changed:
@@ -96,11 +99,7 @@ class Laser(Connector, FrequencyGenerator):
             phase00 = 0.0
 
         # normalise input fields to overall power
-        s = np.sqrt(
-            np.sum(
-                np.abs(np.array(list(self.__power_coeffs.values())))**2
-            )
-        )
+        s = np.sqrt(np.sum(np.abs(np.array(list(self.__power_coeffs.values()))) ** 2))
         for n, m in self.__power_coeffs:
             self.__power_coeffs[(n, m)] /= s
 
@@ -116,7 +115,7 @@ class Laser(Connector, FrequencyGenerator):
     def _on_build(self, sim):
         self.__workspace[sim] = {}
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
-        self.__workspace[sim]['fsrc'] = None
+        self.__workspace[sim]["fsrc"] = None
 
         # Let's get the correct frequency references from the simulation for filling later
         if self.f.is_tunable:
@@ -124,19 +123,20 @@ class Laser(Connector, FrequencyGenerator):
             # lasers frequency, as it will be changing
             for f in sim.frequencies:
                 if f.symbol == self.f.ref:
-                    self.__workspace[sim]['fsrc'] = f
+                    self.__workspace[sim]["fsrc"] = f
                     break
         else:
             # otherwise do some value comparisons
             for f in sim.frequencies:
                 if float(f.f) == float(self.f):
-                    self.__workspace[sim]['fsrc'] = f
+                    self.__workspace[sim]["fsrc"] = f
                     break
 
         # Didn't find a Frequency bin for this laser in carrier simulation
-        if not sim.is_audio: assert(self.__workspace[sim]['fsrc'] is not None)
+        if not sim.is_audio:
+            assert self.__workspace[sim]["fsrc"] is not None
 
-        #if sim.is_modal: self._update_tem_gouy_phases(sim)
+        # if sim.is_modal: self._update_tem_gouy_phases(sim)
 
     def _fill_matrix(self, sim):
         if not sim.is_audio:
@@ -155,7 +155,7 @@ class Laser(Connector, FrequencyGenerator):
 
                 # As we carry the conjugate of the lower sideband everywhere, we
                 # have to use the conjugate of the carrier
-                if (freq.order < 0):
+                if freq.order < 0:
                     car = car.conj()
 
                 # factor in power coefficient map corresponding to hom
@@ -172,22 +172,22 @@ class Laser(Connector, FrequencyGenerator):
                 amp_sig = 0.5
                 phase_sig = np.exp(1j * freq.order * np.pi / 2)
                 freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
-                freq_sig /= 4 * np.pi**2 * sim.model.fsig.f
+                freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f
 
-                with sim.component_edge_fill(self, "amp_sig.i->p1.o", None, freq) as mat:
-                    np.multiply(car * pc * factor * amp_sig,
-                                self.__I,
-                                out=mat[:])
+                with sim.component_edge_fill(
+                    self, "amp_sig.i->p1.o", None, freq
+                ) as mat:
+                    np.multiply(car * pc * factor * amp_sig, self.__I, out=mat[:])
 
-                with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
-                    np.multiply(car * factor * phase_sig,
-                                self.__I,
-                                out=mat[:])
+                with sim.component_edge_fill(
+                    self, "phase_sig.i->p1.o", None, freq
+                ) as mat:
+                    np.multiply(car * factor * phase_sig, self.__I, out=mat[:])
 
-                with sim.component_edge_fill(self, "freq_sig.i->p1.o", None, freq) as mat:
-                    np.multiply(car * factor * freq_sig,
-                                self.__I,
-                                out=mat[:])
+                with sim.component_edge_fill(
+                    self, "freq_sig.i->p1.o", None, freq
+                ) as mat:
+                    np.multiply(car * factor * freq_sig, self.__I, out=mat[:])
 
     def _fill_rhs(self, sim):
         if sim.is_audio:
@@ -195,7 +195,7 @@ class Laser(Connector, FrequencyGenerator):
 
         values, is_changing = self._eval_parameters()
 
-        fsrc = self.__workspace[sim]['fsrc']
+        fsrc = self.__workspace[sim]["fsrc"]
         laser_fill_rhs(self, sim, values, fsrc.index, sim.homs)
 
     def _fill_qnoise_rhs(self, sim):
@@ -204,7 +204,9 @@ class Laser(Connector, FrequencyGenerator):
                 idx = sim.field(self.p1.o, freq.index, hom)
                 # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
                 # laser noise attribute is implemented
-                sim.Mq[idx] = sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
+                sim.Mq[idx] = (
+                    sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
+                )
 
     def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

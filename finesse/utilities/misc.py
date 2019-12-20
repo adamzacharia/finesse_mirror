@@ -5,8 +5,10 @@ from itertools import tee
 
 import numpy as np
 
+
 def valid_name(name):
     return re.compile("^[a-zA-Z0-9_]*$").match(name)
+
 
 def check_name(name):
     """Checks the validity of a component or node name.
@@ -27,8 +29,11 @@ def check_name(name):
         If `name` contains non-alphanumeric / underscore characters.
     """
     if not valid_name(name):
-        raise Exception("Name `{}` is not valid. Alphanumeric and underscores only".format(name))
+        raise Exception(
+            "Name `{}` is not valid. Alphanumeric and underscores only".format(name)
+        )
     return name
+
 
 def pairwise(iterable):
     """Iterates through each pair in a iterable.
@@ -48,6 +53,7 @@ def pairwise(iterable):
     next(b, None)
     return zip(a, b)
 
+
 def find(x, value):
     """Finds `value` in the list `x` and returns its index, returning
     `None` if `value` is not in the list."""
@@ -56,36 +62,40 @@ def find(x, value):
     except ValueError:
         return None
 
+
 def find_nearest(x, value, index=False):
     idx = np.argmin(np.abs(x - value))
-    if index: return idx
+    if index:
+        return idx
     return x[idx]
 
-def _collect_submodules(name=''):
+
+def _collect_submodules(name=""):
     import os
     import finesse
 
-    if name and not name.endswith('/'): name += '/'
-    autodocs = ''
+    if name and not name.endswith("/"):
+        name += "/"
+    autodocs = ""
     submods = []
 
     exclude = ("__init__.py", "__main__.py", "version.py")
 
     for file in os.listdir(finesse.__file__.replace("__init__.py", name)):
         if file.endswith(".pyx") or (file.endswith(".py") and file not in exclude):
-            submods.append(file.split('.')[0])
-        elif not '.' in file and file != "__pycache__":
+            submods.append(file.split(".")[0])
+        elif not "." in file and file != "__pycache__":
             if not name:
-                if "__init__.py" in os.listdir(finesse.__file__.replace("__init__.py", file + '/')):
+                if "__init__.py" in os.listdir(
+                    finesse.__file__.replace("__init__.py", file + "/")
+                ):
                     submods.append(file)
 
     # alphabetically sort sub-module list
     submods.sort()
     for submod in submods:
         if name:
-            autodocs += "\n\tfinesse.{}.{}".format(
-               name.split('/')[0], submod
-            )
+            autodocs += "\n\tfinesse.{}.{}".format(name.split("/")[0], submod)
         else:
             autodocs += f"\n\tfinesse.{submod}"
 

@@ -12,6 +12,7 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
+
 class DenseSimulation(BaseMatrixSimulation):
     def solve(self):
         if not self.model.is_built:
@@ -23,7 +24,7 @@ class DenseSimulation(BaseMatrixSimulation):
         # matrix. Why? Because the -1 sign only gets applied once along the
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
-        self.out = -1*self._M.solve()
+        self.out = -1 * self._M.solve()
         return self.out
 
     def __enter__(self):
@@ -50,7 +51,6 @@ class DenseSimulation(BaseMatrixSimulation):
     def __exit__(self, type_, value, traceback):
         self._unbuild()
 
-        self._M           = None
-        self._Mq          = None
+        self._M = None
+        self._Mq = None
         self._submatrices = None
-

@@ -2,6 +2,7 @@
 Tools for making an arbitrary Finesse object freezable.
 """
 
+
 def canFreeze(cls):
     """
     A function to be used as a decorator for classes which should have
@@ -30,11 +31,18 @@ def canFreeze(cls):
             ...
     """
 
-    def _freeze(self): self.__dict__["____FROZEN____"] = True
-    def _unfreeze(self): self.__dict__["____FROZEN____"] = False
+    def _freeze(self):
+        self.__dict__["____FROZEN____"] = True
+
+    def _unfreeze(self):
+        self.__dict__["____FROZEN____"] = False
 
     def frozensetattr(self, name, value):
-        if "____FROZEN____" in self.__dict__ and self.__dict__["____FROZEN____"] and not hasattr(self, name):
+        if (
+            "____FROZEN____" in self.__dict__
+            and self.__dict__["____FROZEN____"]
+            and not hasattr(self, name)
+        ):
             if hasattr(self, "name"):
                 n = self.name
             elif hasattr(self, "__name"):
@@ -51,12 +59,14 @@ def canFreeze(cls):
     cls._unfreeze = _unfreeze
     return cls
 
+
 @canFreeze
 class Freezable(object):
     """
     An object which can be frozen and unfrozen, it is frozen
     upon construction.
     """
+
     def __init__(self):
         """Constructs a new instance of `Freezable` and freezes it."""
         self._freeze()

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-#Code originally from phasor2, Lee McCuller (Apache license v2.0)
-#modified to include some additional documentation
+# Code originally from phasor2, Lee McCuller (Apache license v2.0)
+# modified to include some additional documentation
 """
 """
 from __future__ import division, print_function, unicode_literals
@@ -9,9 +9,7 @@ import collections
 import numpy as np
 import scipy.linalg
 
-from .np import (
-    broadcast_shapes,
-)
+from .np import broadcast_shapes
 
 from .lin_op import (
     DeferredMatrixStore,
@@ -20,10 +18,7 @@ from .lin_op import (
 
 
 def SREdense_numeric_inverse(
-    seq, req, edges, inputs, outputs,
-    node_order     = None,
-    node_sizes     = None,
-    metamat        = None,
+    seq, req, edges, inputs, outputs, node_order=None, node_sizes=None, metamat=None,
 ):
     """
     This is a matrix inversion routine starting from a digraph of dense matrices
@@ -64,11 +59,11 @@ def SREdense_numeric_inverse(
     if req is None:
         req = collections.defaultdict(set)
         for cnode, sset in seq.items():
-            #rnode for row
+            # rnode for row
             for rnode in sset:
                 req[rnode].add(cnode)
 
-    #then it is a trivial inversion!
+    # then it is a trivial inversion!
     if not inputs or not outputs:
         return dict(), dict(), dict()
 
@@ -94,9 +89,9 @@ def SREdense_numeric_inverse(
     dtype_bc = np.find_common_type([], dtypes)
 
     if node_sizes is None:
-        #this loop broadcasts all edges to a common size, as well as filters to
-        #only include edges represented in the seq/req edges
-        #it also establishes the vector sizes at each node
+        # this loop broadcasts all edges to a common size, as well as filters to
+        # only include edges represented in the seq/req edges
+        # it also establishes the vector sizes at each node
         check_sizes = True
         edgesBcast = dict()
         node_sizes = dict()
@@ -109,7 +104,7 @@ def SREdense_numeric_inverse(
                 edge = edges[n_fr, n_to]
 
                 if edge.ms_type == MatrixStoreTypes.SCALAR:
-                    assert(False)
+                    assert False
                 elif edge.ms_type == MatrixStoreTypes.DIAGONAL:
                     matrix = edge.matrix
                     edgesBcast[n_fr, n_to] = np.diag(
@@ -118,29 +113,33 @@ def SREdense_numeric_inverse(
                     fsize = node_sizes.setdefault(n_fr, matrix.shape[-1])
                     tsize = node_sizes.setdefault(n_to, matrix.shape[-1])
                     if check_sizes:
-                        assert(fsize == matrix.shape[-1])
-                        assert(tsize == matrix.shape[-1])
+                        assert fsize == matrix.shape[-1]
+                        assert tsize == matrix.shape[-1]
                 elif edge.ms_type == MatrixStoreTypes.MATRIX:
                     matrix = edge.matrix
-                    edgesBcast[n_fr, n_to] = np.broadcast_to(matrix, shape_bc + matrix.shape[-2:])
+                    edgesBcast[n_fr, n_to] = np.broadcast_to(
+                        matrix, shape_bc + matrix.shape[-2:]
+                    )
                     fsize = node_sizes.setdefault(n_fr, matrix.shape[-1])
                     tsize = node_sizes.setdefault(n_to, matrix.shape[-2])
                     if check_sizes:
-                        assert(fsize == matrix.shape[-1])
-                        assert(tsize == matrix.shape[-2])
+                        assert fsize == matrix.shape[-1]
+                        assert tsize == matrix.shape[-2]
     else:
         edgesBcast = dict()
         for n_fr in node_sizes.keys():
             sset = seq[n_fr]
             for n_to in sset:
                 edge = np.asarray(edges[n_fr, n_to].matrix)
-                edgesBcast[n_fr, n_to] = np.broadcast_to(edge, shape_bc + edge.shape[-2:])
+                edgesBcast[n_fr, n_to] = np.broadcast_to(
+                    edge, shape_bc + edge.shape[-2:]
+                )
 
     for (n_fr, n_to) in scalar_edges:
         edge = edges[n_fr, n_to].matrix
         size_fr = node_sizes[n_fr]
         size_to = node_sizes[n_to]
-        assert(size_fr == size_to)
+        assert size_fr == size_to
         edge = np.broadcast_to(np.eye(size_fr) * edge, shape_bc + (size_fr, size_to))
         edgesBcast[n_fr, n_to] = edge
 
@@ -149,7 +148,7 @@ def SREdense_numeric_inverse(
     else:
         node_list = list(node_sizes.keys())
 
-    #enumerate the intern vector space of the full matrix
+    # enumerate the intern vector space of the full matrix
     node_offset_cnt = 0
     node_offsets = dict()
     for node in node_list:
@@ -157,31 +156,29 @@ def SREdense_numeric_inverse(
         node_offset_cnt += node_sizes[node]
     dense_size = node_offset_cnt
 
-    #metamat stores the large block matrix to invert
-    #it is assembled using the node offsets and counts established above, and
-    #the edge/matrix representation
-    #this could alternatively be done using scipy.sparse representations
+    # metamat stores the large block matrix to invert
+    # it is assembled using the node offsets and counts established above, and
+    # the edge/matrix representation
+    # this could alternatively be done using scipy.sparse representations
     if metamat is None:
-        metamat = np.zeros(shape_bc + (dense_size, dense_size), dtype = dtype_bc)
+        metamat = np.zeros(shape_bc + (dense_size, dense_size), dtype=dtype_bc)
 
-    #populate the dense submatrix
+    # populate the dense submatrix
     for (n_fr, n_to), edge in edgesBcast.items():
         size_fr = node_sizes[n_fr]
         size_to = node_sizes[n_to]
         offset_fr = node_offsets[n_fr]
         offset_to = node_offsets[n_to]
         metamat[
-            ...,
-            offset_to:offset_to + size_to,
-            offset_fr:offset_fr + size_fr,
+            ..., offset_to : offset_to + size_to, offset_fr : offset_fr + size_fr,
         ] = edge
-    #free some memory perhaps
+    # free some memory perhaps
     del edgesBcast
 
-    #now perform the inversion, this could also be done using KLU, although
-    #in principle it is dense and KLU's methods don't accelerate it
+    # now perform the inversion, this could also be done using KLU, although
+    # in principle it is dense and KLU's methods don't accelerate it
     if shape_bc == ():
-        imetamat = scipy.linalg.inv(metamat, overwrite_a = True, check_finite = True)
+        imetamat = scipy.linalg.inv(metamat, overwrite_a=True, check_finite=True)
     else:
         imetamat = np.linalg.inv(metamat)
     del metamat
@@ -190,7 +187,7 @@ def SREdense_numeric_inverse(
     req2 = collections.defaultdict(set)
     edges2 = dict()
 
-    #now demux the backing-store matrix into the output
+    # now demux the backing-store matrix into the output
     for n_fr in inputs:
         size_fr = node_sizes[n_fr]
         offset_fr = node_offsets[n_fr]
@@ -200,13 +197,12 @@ def SREdense_numeric_inverse(
             seq2[n_fr].add(n_to)
             req2[n_to].add(n_fr)
             edges2[n_fr, n_to] = DeferredMatrixStore(
-                ms_type = MatrixStoreTypes.MATRIX,
-                matrix = imetamat[
+                ms_type=MatrixStoreTypes.MATRIX,
+                matrix=imetamat[
                     ...,
-                    offset_to:offset_to + size_to,
-                    offset_fr:offset_fr + size_fr,
+                    offset_to : offset_to + size_to,
+                    offset_fr : offset_fr + size_fr,
                 ],
-                needs_build = False,
+                needs_build=False,
             )
     return seq2, req2, edges2
-

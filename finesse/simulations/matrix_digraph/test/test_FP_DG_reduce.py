@@ -3,9 +3,7 @@ from os import path
 import finesse
 import numpy as np
 import matplotlib.pyplot as plt
-from finesse.analysis import (
-    xaxis,
-)
+from finesse.analysis import xaxis
 
 from finesse.simulations import (
     DenseSimulation,
@@ -19,11 +17,13 @@ from finesse.simulations.digraph import (
 
 import pytest
 
+
 @pytest.fixture()
 def finesse_setup():
     # initialise matplotlib rcParams to appropriate values for a "display" mode
     finesse.plotting.init()
     finesse.LOGGER.setLevel("WARN")
+
 
 # ## Finesse 3 Introduction --- Fabry-Perot Cavity
 #
@@ -52,42 +52,46 @@ def test_FP_DGred(finesse_setup, tpath):
     ifo = finesse.parse(kat_noHOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = xaxis(
+        ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulationReducingCSC
+    )
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_DGred_HOMs(finesse_setup, tpath):
     ifo = finesse.parse(kat_HOMs).model
 
     # run a simulation where we vary the tuning of m1 from -100 deg to 280 deg with 1000 steps
-    analysis = xaxis(ifo.m1.phi, -100, 280, 1000, carrier_sim_type = DigraphSimulationReducingCSC)
+    analysis = xaxis(
+        ifo.m1.phi, -100, 280, 1000, carrier_sim_type=DigraphSimulationReducingCSC
+    )
     out = analysis.run()
 
     fig = plt.figure(figsize=(12, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.semilogy(out.x1, abs(out['R']), label="reflected")
-    ax.semilogy(out.x1, abs(out['C']), label="circulating")
-    ax.semilogy(out.x1, abs(out['Cp1']), label="circulating upper sideband")
-    ax.semilogy(out.x1, abs(out['Cm1']), label="circulating lower sideband")
-    ax.semilogy(out.x1, abs(out['T']), label="transmitted")
+    ax.semilogy(out.x1, abs(out["R"]), label="reflected")
+    ax.semilogy(out.x1, abs(out["C"]), label="circulating")
+    ax.semilogy(out.x1, abs(out["Cp1"]), label="circulating upper sideband")
+    ax.semilogy(out.x1, abs(out["Cm1"]), label="circulating lower sideband")
+    ax.semilogy(out.x1, abs(out["T"]), label="transmitted")
     ax.legend()
     ax.set_xlabel(r"m1 $\phi$ [deg]")
     ax.set_ylabel(r"amplitude [$\sqrt{W}$]")
 
-    fig.savefig(path.join(tpath, 'Fabry_scan.pdf'))
+    fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
 def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
@@ -97,8 +101,8 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
     ifoKLU.m1.phi.is_tunable = True
     ifoDG.m1.phi.is_tunable = True
 
-    DCsimKLU, = ifoKLU.build(carrier_sim_type = DenseSimulation)
-    DCsimDG, = ifoDG.build(carrier_sim_type = DigraphSimulationReducingCSC)
+    (DCsimKLU,) = ifoKLU.build(carrier_sim_type=DenseSimulation)
+    (DCsimDG,) = ifoDG.build(carrier_sim_type=DigraphSimulationReducingCSC)
 
     with DCsimKLU as xDCsimKLU, DCsimDG as xDCsimDG:
         for phi in np.linspace(-100, -1, 4):
@@ -111,14 +115,19 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
         print(DCsimDG._presolve)
 
         from icecream import ic
+
         def map(k):
-            #print(k)
+            # print(k)
             n, p2p, f1, f2 = k
             return n.name, p2p, f1.f, f2.f
-        sKLU = {map(k):v for k,v in DCsimKLU._submatrices.items()}
-        sDG = {map(k):v['iodx_semantic'] for k,v in DCsimDG._submatrix_semantic_map.items()}
 
-        #for k, M_klu in sKLU.items():
+        sKLU = {map(k): v for k, v in DCsimKLU._submatrices.items()}
+        sDG = {
+            map(k): v["iodx_semantic"]
+            for k, v in DCsimDG._submatrix_semantic_map.items()
+        }
+
+        # for k, M_klu in sKLU.items():
         #    ekey = tuple(sDG[k])
         #    M_DG = DCsimDG._M_edges[ekey]
         #    M_DGklu = DCsimDG._presolve.edgesKLU.get(ekey, None)
@@ -129,39 +138,39 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
         #    #ic(M_klu)
         #    #ic(M_DG)
         #    pass
-        #for ekey, M_DGklu in DCsimDG._presolve.edgesKLU.items():
+        # for ekey, M_DGklu in DCsimDG._presolve.edgesKLU.items():
         #    n_fr, n_to = ekey
         #    #if n_fr == n_to:
         #    #    ic(n_fr, M_DGklu.view)
 
-        #M1 = DCsimKLU.M().M
-        #plt.imshow(abs(M1), origin='upper')
-        #plt.colorbar()
-        #plt.savefig('test1.png', dpi = 1000)
-        #plt.clf()
+        # M1 = DCsimKLU.M().M
+        # plt.imshow(abs(M1), origin='upper')
+        # plt.colorbar()
+        # plt.savefig('test1.png', dpi = 1000)
+        # plt.clf()
 
-        #KM = DCsimDG._presolve.sumKLU
-        #N = KM.num_equations
-        #vals = KM.get_matrix_elements()
-        #M2 = np.zeros((N,N), dtype=complex)
-        #for _ in vals:
+        # KM = DCsimDG._presolve.sumKLU
+        # N = KM.num_equations
+        # vals = KM.get_matrix_elements()
+        # M2 = np.zeros((N,N), dtype=complex)
+        # for _ in vals:
         #    M2[_[1],_[0]] = _[2]
-        #shape1 = M1.shape
-        #M2x = M2[:shape1[0], :shape1[0]]
-        #plt.imshow(abs(M2x - M1), origin='upper')
-        #plt.colorbar()
-        #plt.savefig('test2.png', dpi = 1000)
+        # shape1 = M1.shape
+        # M2x = M2[:shape1[0], :shape1[0]]
+        # plt.imshow(abs(M2x - M1), origin='upper')
+        # plt.colorbar()
+        # plt.savefig('test2.png', dpi = 1000)
 
         ##print(, )
         ##print(DCsimDG._presolve.betaCSC.tocoo())
-        #ic(np.any(abs(M2x - M1) > 1e-8))
+        # ic(np.any(abs(M2x - M1) > 1e-8))
         ##ic(DCsimKLU.M().rhs)
         ##ic(M2[:, -1])
         ic(DCsimDG._presolve.out)
         ic(DCsimKLU.out)
 
-    
-#def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
+
+# def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
 #    ifoKLU = finesse.parse(kat_HOMs)
 #
 #    ifoKLU.m1.phi.is_tunable = True
@@ -184,8 +193,8 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
 #        plt.colorbar()
 #        plt.savefig('test1.png', dpi = 1000)
 
-    
-#def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
+
+# def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
 #    ifoKLU = finesse.parse(kat_HOMs)
 #
 #    ifoKLU.m1.phi.is_tunable = True
@@ -210,9 +219,7 @@ def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
 #        plt.savefig('test1.png', dpi = 1000)
 
 
-
-kat_HOMs = (
-"""
+kat_HOMs = """
 l l1 1 0 n0
 s s1 0 n0 n1
 mod eo1 100M .1 1 pm n1 n2
@@ -231,10 +238,8 @@ ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = track
 ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
 ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
 """
-)
 
-kat_noHOMs = (
-"""
+kat_noHOMs = """
 l l1 1 0 n0
 s s1 0 n0 n1
 mod eo1 100M .1 1 pm n1 n2
@@ -249,4 +254,3 @@ ad Cp1 $eo1.f n5 # amplitude detector for circulating field at frequency = track
 ad Cm1 $-1*eo1.f n5 # amplitude detector for circulating field at frequency = -1 * tracking mod freq. of eo1 (lower sideband)
 ad T 0 n6 # amplitude detector for transmitted field at carrier frequency
 """
-)

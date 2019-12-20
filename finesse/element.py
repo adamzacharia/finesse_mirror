@@ -19,24 +19,25 @@ import logging
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, self, other)
-MAKE_ROP = lambda opfn : lambda self,other : finesse.element.Operation(opfn, other, self)
+MAKE_LOP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, self, other)
+MAKE_ROP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, other, self)
 
 op_repr = {
-        operator.add :  '({}+{})',
-        operator.sub :  '({}-{})',
-        operator.mul :  '{}*{}',
-        operator.pow :  '{}**{}',
-        operator.truediv :  '{}/{}',
-        operator.floordiv :  '{}//{}',
-        operator.mod :  '({}%{})',
-        operator.matmul :  '({}@{})',
-        operator.neg : '-{}',
-        operator.pos : '-{}',
-        operator.abs : '|{}|',
-        np.conj : 'conj{}',
-        np.sqrt : '√({})'
-    }
+    operator.add: "({}+{})",
+    operator.sub: "({}-{})",
+    operator.mul: "{}*{}",
+    operator.pow: "{}**{}",
+    operator.truediv: "{}/{}",
+    operator.floordiv: "{}//{}",
+    operator.mod: "({}%{})",
+    operator.matmul: "({}@{})",
+    operator.neg: "-{}",
+    operator.pos: "-{}",
+    operator.abs: "|{}|",
+    np.conj: "conj{}",
+    np.sqrt: "√({})",
+}
+
 
 def display(a):
     """
@@ -52,20 +53,21 @@ def display(a):
     -------
     String form of Symbol
     """
-    if hasattr(a, 'op'):
+    if hasattr(a, "op"):
         # Check if operation has a predefined string format
         if a.op in op_repr:
             sop = op_repr[a.op]
-        else: # if not just treat it as a function
-            sop = a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(',') + ")"
+        else:  # if not just treat it as a function
+            sop = a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(",") + ")"
 
         sargs = (display(_) for _ in a.args)
 
         return sop.format(*sargs)
-    elif hasattr(a, 'name'): # Anything with a name attribute just display that
+    elif hasattr(a, "name"):  # Anything with a name attribute just display that
         return a.name
     else:
         return str(a)
+
 
 def any_changing(is_changing, params=None):
     """Given a dictionary of `param : is_changing_flag` mappings (produced from
@@ -74,8 +76,9 @@ def any_changing(is_changing, params=None):
     if anything in this sequence is changing.
     """
     if params is not None:
-        if not hasattr(params, "__getitem__"): params = [params]
-        p_changing = {p : is_changing[p] for p in params}
+        if not hasattr(params, "__getitem__"):
+            params = [params]
+        p_changing = {p: is_changing[p] for p in params}
     else:
         p_changing = is_changing
 
@@ -83,34 +86,57 @@ def any_changing(is_changing, params=None):
 
 
 class Symbol(object):
-    __add__  = MAKE_LOP(operator.add)
-    __sub__  = MAKE_LOP(operator.sub)
-    __mul__  = MAKE_LOP(operator.mul)
+    __add__ = MAKE_LOP(operator.add)
+    __sub__ = MAKE_LOP(operator.sub)
+    __mul__ = MAKE_LOP(operator.mul)
     __radd__ = MAKE_ROP(operator.add)
     __rsub__ = MAKE_ROP(operator.sub)
     __rmul__ = MAKE_ROP(operator.mul)
-    __pow__  = MAKE_LOP(operator.pow)
+    __pow__ = MAKE_LOP(operator.pow)
     __truediv__ = MAKE_LOP(operator.truediv)
     __rtruediv__ = MAKE_ROP(operator.truediv)
     __floordiv__ = MAKE_LOP(operator.floordiv)
     __rfloordiv__ = MAKE_ROP(operator.floordiv)
-    __matmul__  = MAKE_LOP(operator.matmul)
+    __matmul__ = MAKE_LOP(operator.matmul)
 
-    def conjugate(self): return Operation(np.conj, self)
-    def conj(self): return Operation(np.conj, self)
-    def exp(self):  return Operation(np.exp, self)
-    def sin(self):  return Operation(np.sin, self)
-    def cos(self):  return Operation(np.cos, self)
-    def tan(self):  return Operation(np.tan, self)
-    def sqrt(self): return Operation(np.sqrt, self)
-    def radians(self): return Operation(np.radians, self)
+    def conjugate(self):
+        return Operation(np.conj, self)
 
-    def __abs__(self): return Operation(operator.abs, self)
-    def __neg__(self): return Operation(operator.neg, self)
-    def __pos__(self): return Operation(operator.pos, self)
+    def conj(self):
+        return Operation(np.conj, self)
 
-    def __float__(self): return float(self.eval())
-    def __complex__(self): return complex(self.eval())
+    def exp(self):
+        return Operation(np.exp, self)
+
+    def sin(self):
+        return Operation(np.sin, self)
+
+    def cos(self):
+        return Operation(np.cos, self)
+
+    def tan(self):
+        return Operation(np.tan, self)
+
+    def sqrt(self):
+        return Operation(np.sqrt, self)
+
+    def radians(self):
+        return Operation(np.radians, self)
+
+    def __abs__(self):
+        return Operation(operator.abs, self)
+
+    def __neg__(self):
+        return Operation(operator.neg, self)
+
+    def __pos__(self):
+        return Operation(operator.pos, self)
+
+    def __float__(self):
+        return float(self.eval())
+
+    def __complex__(self):
+        return complex(self.eval())
 
     @property
     def value(self):
@@ -130,9 +156,9 @@ class Symbol(object):
         """
         res = False
 
-        if hasattr(self, 'op'):
+        if hasattr(self, "op"):
             res = any([_.is_changing for _ in self.args])
-        elif hasattr(self, 'parameter'):
+        elif hasattr(self, "parameter"):
             res = self.parameter.is_tunable or self.parameter.is_changing
 
         return res
@@ -144,9 +170,10 @@ class Symbol(object):
         if memo is None:
             memo = set()
 
-        if hasattr(self, 'op'):
-            for _ in self.args: _.parameters(memo)
-        elif hasattr(self, 'parameter'):
+        if hasattr(self, "op"):
+            for _ in self.args:
+                _.parameters(memo)
+        elif hasattr(self, "parameter"):
             memo.add(self)
 
         return list(memo)
@@ -154,6 +181,7 @@ class Symbol(object):
     def changing_parameters(self):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
+
 
 class Constant(Symbol):
     def __init__(self, value):
@@ -170,6 +198,7 @@ class Constant(Symbol):
 
     def eval(self, **kwargs):
         return self.__value
+
 
 class Operation(Symbol):
     """
@@ -200,9 +229,10 @@ class Operation(Symbol):
 
     This could be fixed by making operators more
     """
+
     def __init__(self, operation, *args):
         self.args = tuple(asSymbol(_) for _ in args)
-        self.op   = operation
+        self.op = operation
 
     def eval(self, **kwargs):
         return self.op(*(_.eval(**kwargs) for _ in self.args))
@@ -210,11 +240,12 @@ class Operation(Symbol):
     def __eq__(self, obj):
         if isinstance(obj, Operation):
             if self.op == obj.op:
-                return all([a==b for a,b in zip(self.args, obj.args)])
+                return all([a == b for a, b in zip(self.args, obj.args)])
             else:
                 return False
         else:
             return False
+
 
 class ParameterRef(Symbol):
     """
@@ -222,6 +253,7 @@ class ParameterRef(Symbol):
     is owned by some model element, which can be used to connect
     its value to other aspects of the simulation.
     """
+
     def __init__(self, param):
         self.__param = weakref.ref(param)
 
@@ -246,9 +278,11 @@ class ParameterRef(Symbol):
 
     def __eq__(self, obj):
         if isinstance(obj, ParameterRef):
-            if obj.parameter is self.parameter: return True
+            if obj.parameter is self.parameter:
+                return True
         elif isinstance(obj, Parameter):
-            if obj is self.parameter: return True
+            if obj is self.parameter:
+                return True
 
     def __hash__(self):
         return hash(self.parameter)
@@ -265,7 +299,9 @@ class ParameterRef(Symbol):
             result.__param_name = self.parameter.name
             result.__param = None
         else:
-            raise Exception(f"Symbol {self.name} could not find a new deepcopied parameter for {self.parameter.name}")
+            raise Exception(
+                f"Symbol {self.name} could not find a new deepcopied parameter for {self.parameter.name}"
+            )
 
         return result
 
@@ -281,11 +317,11 @@ class ParameterRef(Symbol):
         return p.value
 
 
-asSymbol = lambda x : x if isinstance(x, Symbol) else Constant(x)
+asSymbol = lambda x: x if isinstance(x, Symbol) else Constant(x)
 
 
 class Rebuild(Flag):
-    NA = auto() # No rebuild required
+    NA = auto()  # No rebuild required
     PlaneWave = auto()
     Frequencies = auto()
     HOM = auto()
@@ -295,7 +331,7 @@ class Parameter(object):
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units
-        self.__name  = name
+        self.__name = name
         self.__component = weakref.ref(component)
         self._locked = False
         self.__rebuild_flag = flag
@@ -310,10 +346,12 @@ class Parameter(object):
         return new
 
     @property
-    def rebuild(self): return self.__rebuild_flag
+    def rebuild(self):
+        return self.__rebuild_flag
 
     @property
-    def ref(self): return ParameterRef(self)
+    def ref(self):
+        return ParameterRef(self)
 
     @property
     def is_changing(self):
@@ -328,9 +366,12 @@ class Parameter(object):
 
     @is_tunable.setter
     def is_tunable(self, value):
-        if self.locked: raise ParameterLocked()
+        if self.locked:
+            raise ParameterLocked()
         if value and isinstance(self.__value, Symbol):
-            raise Exception(f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic.")
+            raise Exception(
+                f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
+            )
 
         self.__is_tunable = value
 
@@ -347,7 +388,7 @@ class Parameter(object):
         of a model.
         """
         self.resolve()
-        if hasattr(self.value, 'eval'):
+        if hasattr(self.value, "eval"):
             y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
 
             fn = ModelElement._validators[type(self.owner)][self.name]
@@ -366,10 +407,13 @@ class Parameter(object):
 
     @value.setter
     def value(self, value):
-        if self.locked: raise ParameterLocked()
+        if self.locked:
+            raise ParameterLocked()
         if self.__is_tunable and isinstance(value, Symbol):
-            LOGGER.warn(f"{repr(self)}: Setting `is_tunable` to False as new "
-                                 "value is symbolic, is_tunable was previously True.")
+            LOGGER.warn(
+                f"{repr(self)}: Setting `is_tunable` to False as new "
+                "value is symbolic, is_tunable was previously True."
+            )
             self.__is_tunable = False
 
         fn = ModelElement._validators[type(self.owner)][self.name]
@@ -380,17 +424,21 @@ class Parameter(object):
 
     @property
     def units(self):
-        if self.__units is None: return ''
+        if self.__units is None:
+            return ""
         return self.__units
 
     @property
-    def name(self): return self.__name
+    def name(self):
+        return self.__name
 
     @property
-    def component(self): return self.__component()
+    def component(self):
+        return self.__component()
 
     @property
-    def owner(self): return self.__component()
+    def owner(self):
+        return self.__component()
 
     @property
     def locked(self):
@@ -422,7 +470,7 @@ class Parameter(object):
     def __str__(self):
         units = self.units
         if units:
-            units = ' ' + units
+            units = " " + units
         return f"{self.value}{units}"
 
     def __repr__(self):
@@ -431,22 +479,47 @@ class Parameter(object):
         else:
             return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
 
-    def __pow__(self, power): return self.value**power
-    def __mul__(self, other): return  other * self.value
-    def __rmul__(self, other): return other * self.value
-    def __add__(self, other): return  other + self.value
-    def __radd__(self, other): return other + self.value
-    def __sub__(self, other): return  self.value - other
-    def __rsub__(self, other): return other - self.value
-    def __floordiv__(self, other): return self.value // other
-    def __truediv__(self, other): return self.value / other
-    def __rtruediv__(self, other): return other / self.value
-    def __complex__(self): return complex(self.value)
-    def __float__(self): return float(self.value)
-    def __int__(self): return int(self.value)
+    def __pow__(self, power):
+        return self.value ** power
+
+    def __mul__(self, other):
+        return other * self.value
+
+    def __rmul__(self, other):
+        return other * self.value
+
+    def __add__(self, other):
+        return other + self.value
+
+    def __radd__(self, other):
+        return other + self.value
+
+    def __sub__(self, other):
+        return self.value - other
+
+    def __rsub__(self, other):
+        return other - self.value
+
+    def __floordiv__(self, other):
+        return self.value // other
+
+    def __truediv__(self, other):
+        return self.value / other
+
+    def __rtruediv__(self, other):
+        return other / self.value
+
+    def __complex__(self):
+        return complex(self.value)
+
+    def __float__(self):
+        return float(self.value)
+
+    def __int__(self):
+        return int(self.value)
 
 
-class parameter(object): # __NODOC__
+class parameter(object):  # __NODOC__
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -458,6 +531,7 @@ class parameter(object): # __NODOC__
     Parameters can then be superficially locked once a model has been built so accidentally
     changing some parameter that isn't expected to change can flag a warning.
     """
+
     def __init__(self, fget, fset, flocked, doc=None):
         self.fget = fget
         self.fset = fset
@@ -489,20 +563,18 @@ class parameter(object): # __NODOC__
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(
-    name, default_value, rebuild_flag,
-    units=None, validate=None
-):
+def model_parameter(name, default_value, rebuild_flag, units=None, validate=None):
     if validate is None:
-        vld    = None
+        vld = None
     else:
-        vld    = lambda x,v: getattr(x, validate)(v)
+        vld = lambda x, v: getattr(x, validate)(v)
 
     def func(cls):
-        p = parameter(lambda x: getattr(x, f'__param_{name}'),
-                      lambda x, v: getattr(x, f'__param_{name}')._set(v),
-                      lambda x: getattr(x, f'__param_{name}').locked
-                     )
+        p = parameter(
+            lambda x: getattr(x, f"__param_{name}"),
+            lambda x, v: getattr(x, f"__param_{name}")._set(v),
+            lambda x: getattr(x, f"__param_{name}").locked,
+        )
 
         cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
@@ -551,7 +623,7 @@ class ModelElement(object):
             Name of newly created sub-instance of `ModelElement`.
         """
         self.__model = None
-        self.__name  = check_name(name)
+        self.__name = check_name(name)
         self._add_to_model_namespace = True
         self._namespace = "."
 
@@ -624,8 +696,15 @@ class ModelElement(object):
         self.__model = weakref.ref(new_model)
 
     def _eval_parameters(self):
-        return ({p.name:(p.value.eval() if hasattr(p.value,'eval') else p.value) for p in self.parameters},
-                {p.name:(p.value.is_changing if hasattr(p.value,'eval') else p.is_tunable) for p in self.parameters})
-
-
-
+        return (
+            {
+                p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
+                for p in self.parameters
+            },
+            {
+                p.name: (
+                    p.value.is_changing if hasattr(p.value, "eval") else p.is_tunable
+                )
+                for p in self.parameters
+            },
+        )

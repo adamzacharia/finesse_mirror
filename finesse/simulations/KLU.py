@@ -26,7 +26,7 @@ class KLUSimulation(BaseMatrixSimulation):
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
         self._M.refactor()
-        self.out = -1*self._M.solve()
+        self.out = -1 * self._M.solve()
         return
 
     def __enter__(self):
@@ -47,7 +47,7 @@ class KLUSimulation(BaseMatrixSimulation):
 
         self._M.construct()
         self._initial_fill()
-        #self.print_matrix()
+        # self.print_matrix()
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
@@ -63,17 +63,19 @@ class KLUSimulation(BaseMatrixSimulation):
 
         _ref = self._M
 
-        self._M           = None
-        self._Mq          = None
+        self._M = None
+        self._Mq = None
         self._submatrices = None
 
         refs = gc.get_referrers(_ref)
         Nref = len(refs)
 
         if Nref > 0:
-            LOGGER.warn(f"Something other than the Simulation object (N={Nref}) is keeping"
-                        f" a reference to the matrix object {repr(self._M)}."
-                        " Could lead to excessive memory usage if not released.")
+            LOGGER.warn(
+                f"Something other than the Simulation object (N={Nref}) is keeping"
+                f" a reference to the matrix object {repr(self._M)}."
+                " Could lead to excessive memory usage if not released."
+            )
             for _ in refs:
                 LOGGER.warn(f" - {repr(_)}")
 

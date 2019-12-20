@@ -4,6 +4,7 @@ Containers for paths traversed through a configuration.
 
 from finesse.components import Space
 
+
 class OpticalPath(object):
     """A class representing a path traversing through optical
     connections of a :class:`.Model` instance.
@@ -20,6 +21,7 @@ class OpticalPath(object):
     through the path entries however, as this class provides iterator access
     itself.
     """
+
     def __init__(self, path):
         """Constructs a new `OpticalPath` instance using the specified
         `path` as the underlying data.
@@ -35,11 +37,12 @@ class OpticalPath(object):
 
     def __str__(self):
         from tabulate import tabulate
+
         return tabulate(
             self.__path,
             ["From optical node", "Into component"],
             tablefmt="fancy_grid",
-            missingval="None"
+            missingval="None",
         )
 
     def __iter__(self):

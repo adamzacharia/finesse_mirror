@@ -10,11 +10,16 @@ LOGGER = logging.getLogger(__name__)
 
 
 def plot(
-    out, detectors=None,
+    out,
+    detectors=None,
     index=None,
-    log=False, logx=False, logy=False, degrees=True,
-    cmap=None, figsize_scale=1,
-    show=True
+    log=False,
+    logx=False,
+    logy=False,
+    degrees=True,
+    cmap=None,
+    figsize_scale=1,
+    show=True,
 ):
     r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
     detectors in the executed model if `detectors` is `None`.
@@ -175,26 +180,24 @@ def plot(
 
     for det_type, det_list in detector_type_map.items():
         if det_type == CCD or det_type == PhaseCamera:
-            __plot_cameras_out(out,
-                det_list, log, index, degrees, cmap,
-                figures, animations
+            __plot_cameras_out(
+                out, det_list, log, index, degrees, cmap, figures, animations
             )
         else:
             if not out.axes:
-                LOGGER.warn("No x-axes have been defined, unable to plot the "
-                            f"outputs of any detectors of type {det_type}")
+                LOGGER.warn(
+                    "No x-axes have been defined, unable to plot the "
+                    f"outputs of any detectors of type {det_type}"
+                )
             if out.axes == 1:
-                __plot_dets_out_1D(out,
-                    det_type,det_list, logx, logy, degrees, figures
+                __plot_dets_out_1D(
+                    out, det_type, det_list, logx, logy, degrees, figures
                 )
             elif out.axes == 2:
-                __plot_dets_out_2D(out,
-                    det_type, det_list, log, degrees, cmap, figures
-                )
+                __plot_dets_out_2D(out, det_type, det_list, log, degrees, cmap, figures)
             elif out.axes == 3:
-                __plot_dets_out_animated(out,
-                    det_type, det_list, degrees, cmap,
-                    figures, animations
+                __plot_dets_out_animated(
+                    out, det_type, det_list, degrees, cmap, figures, animations
                 )
             else:
                 LOGGER.warn(f"Unable to produce plots of {out.axes}-dimensional data.")
@@ -215,6 +218,7 @@ def plot(
         plt.show()
 
     return figures, animations
+
 
 def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
     import matplotlib.pyplot as plt
@@ -242,7 +246,11 @@ def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
             mag_ax.legend()
 
             phase = np.angle(out[det])
-            phase_ax.plot(out.x1, np.degrees(phase) if degrees else phase, label=det.name + " (phase)")
+            phase_ax.plot(
+                out.x1,
+                np.degrees(phase) if degrees else phase,
+                label=det.name + " (phase)",
+            )
             phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
             phase_ax.legend()
         else:
@@ -260,6 +268,7 @@ def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
 
     figures[det_type] = fig
 
+
 def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
     import matplotlib.pyplot as plt
     import matplotlib.colors as colors
@@ -271,8 +280,10 @@ def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
             elif det_type in cmap:
                 cmap = cmap[det_type]
             else:
-                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
-                            f"using default colormap.")
+                LOGGER.info(
+                    f"No entry for {det.name} or {det_type} in cmap, "
+                    f"using default colormap."
+                )
                 cmap = plt.get_cmap()
 
         fig = plt.figure()
@@ -294,29 +305,43 @@ def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
                 norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
 
             mag_im = mag_ax.imshow(
-                amp_data, extent=extent, norm=norm, origin='lower',
-                cmap=cmap, aspect='auto'
+                amp_data,
+                extent=extent,
+                norm=norm,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
             )
             add_colorbar(mag_im, label=r"Amplitude [$\sqrt{W}$]")
 
             phase = np.angle(data)
             phase_im = phase_ax.imshow(
                 np.degrees(phase) if degrees else phase,
-                extent=extent, origin='lower', aspect='auto',
-                cmap=cmap
+                extent=extent,
+                origin="lower",
+                aspect="auto",
+                cmap=cmap,
             )
             add_colorbar(phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
 
             if out.p1.units:
-                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
-                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+                mag_ax.set_xlabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+                phase_ax.set_xlabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
             else:
                 mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
                 phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
 
             if out.p2.units:
-                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
-                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+                mag_ax.set_ylabel(
+                    f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]"
+                )
+                phase_ax.set_ylabel(
+                    f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]"
+                )
             else:
                 mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
                 phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
@@ -329,8 +354,7 @@ def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
                 norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
 
             im = plt.imshow(
-                data, extent=extent, norm=norm, origin='lower',
-                cmap=cmap, aspect='auto'
+                data, extent=extent, norm=norm, origin="lower", cmap=cmap, aspect="auto"
             )
             add_colorbar(im, label=f"{det.label} [{det.unit}]")
 
@@ -350,6 +374,7 @@ def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
         else:
             figures[det_type] = [fig]
 
+
 def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animations):
     import matplotlib.pyplot as plt
     import matplotlib.animation as animation
@@ -361,8 +386,10 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
             elif det_type in cmap:
                 cmap = cmap[det_type]
             else:
-                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
-                            f"using default colormap.")
+                LOGGER.info(
+                    f"No entry for {det.name} or {det_type} in cmap, "
+                    f"using default colormap."
+                )
                 cmap = plt.get_cmap()
 
         fig = plt.figure()
@@ -384,14 +411,22 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
                 phase_data = np.degrees(phase_data)
 
             init_mag_im = mag_ax.imshow(
-                amp_data[0], extent=extent, origin='lower',
-                cmap=cmap, aspect='auto', animated=True
+                amp_data[0],
+                extent=extent,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
+                animated=True,
             )
             add_colorbar(init_mag_im, label=r"Amplitude [$\sqrt{W}$]")
 
             init_phase_im = phase_ax.imshow(
-                phase_data[0], extent=extent, origin='lower',
-                cmap=cmap, aspect='auto', animated=True
+                phase_data[0],
+                extent=extent,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
+                animated=True,
             )
             add_colorbar(init_phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
 
@@ -399,25 +434,35 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
 
             for i in np.arange(1, out.x3.size):
                 mag_im = mag_ax.imshow(
-                    amp_data[i], extent=extent, cmap=cmap, aspect='auto',
-                    animated=True
+                    amp_data[i], extent=extent, cmap=cmap, aspect="auto", animated=True
                 )
                 phase_im = phase_ax.imshow(
-                    phase_data[i], extent=extent, cmap=cmap, aspect='auto',
-                    animated=True
+                    phase_data[i],
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="auto",
+                    animated=True,
                 )
                 ims.append([mag_im, phase_im])
 
             if out.p1.units:
-                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
-                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]")
+                mag_ax.set_xlabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+                phase_ax.set_xlabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
             else:
                 mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
                 phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
 
             if out.p2.units:
-                mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
-                phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]")
+                mag_ax.set_ylabel(
+                    f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]"
+                )
+                phase_ax.set_ylabel(
+                    f"{out.p2.component.name} {out.p2.name} [{out.p2.units}]"
+                )
             else:
                 mag_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
                 phase_ax.set_ylabel(f"{out.p2.component.name} {out.p2.name}")
@@ -425,16 +470,14 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
             plt.title(det.name)
 
             init_im = plt.imshow(
-                data[0], extent=extent, cmap=cmap, aspect='auto',
-                animated=True
+                data[0], extent=extent, cmap=cmap, aspect="auto", animated=True
             )
             add_colorbar(init_im, label=f"{det.label} [{det.unit}]")
             ims.append([init_im])
 
             for i in np.arange(1, out.x3.size):
                 im = plt.imshow(
-                    data[i], extent=extent, cmap=cmap, aspect='auto',
-                    animated=True
+                    data[i], extent=extent, cmap=cmap, aspect="auto", animated=True
                 )
                 ims.append([im])
 
@@ -457,6 +500,7 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
         else:
             figures[det_type] = [fig]
 
+
 def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations):
     import matplotlib.pyplot as plt
     import matplotlib.animation as animation
@@ -470,12 +514,14 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             elif det_type in cmap:
                 cmap = cmap[det_type]
             else:
-                LOGGER.info(f"No entry for {det.name} or {det_type} in cmap, "
-                            f"using default colormap.")
+                LOGGER.info(
+                    f"No entry for {det.name} or {det_type} in cmap, "
+                    f"using default colormap."
+                )
                 cmap = plt.get_cmap()
 
         fig = plt.figure()
-        extent=[det.x.min(), det.x.max(), det.y.min(), det.y.max()]
+        extent = [det.x.min(), det.x.max(), det.y.min(), det.y.max()]
 
         cb_label = det.name
         if det_type == CCD:
@@ -485,8 +531,10 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
 
         if index is None and out.axes:
             if out.axes == 2:
-                LOGGER.warn(f"Skipping {det_type} plot for {det.name} as multiple "
-                            "axes have been defined.")
+                LOGGER.warn(
+                    f"Skipping {det_type} plot for {det.name} as multiple "
+                    "axes have been defined."
+                )
                 continue
 
             ims = []
@@ -495,28 +543,32 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             #             ArraySolution stores camera outputs as array(array([[]])) rather than
             #             array([array([[]])]) which messes everything up when trying to do anything
             #             with this creature
-            #all_data = out[det]
-            #print(all_data.dtype)
-            #if det_type == PhaseCamera and degrees:
+            # all_data = out[det]
+            # print(all_data.dtype)
+            # if det_type == PhaseCamera and degrees:
             #    all_data = np.degrees(all_data)
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
             init_im = plt.imshow(
-                #all_data[0]
-                np.degrees(out[det][0]) if det_type == PhaseCamera and degrees else out[det][0],
+                # all_data[0]
+                np.degrees(out[det][0])
+                if det_type == PhaseCamera and degrees
+                else out[det][0],
                 extent=extent,
-                animated=True
+                animated=True,
             )
             add_colorbar(init_im, label=cb_label)
             ims.append([init_im])
 
             for i in np.arange(1, out.x1.size):
                 im = plt.imshow(
-                    #all_data[i]
-                    np.degrees(out[det][i]) if det_type == PhaseCamera and degrees else out[det][i],
+                    # all_data[i]
+                    np.degrees(out[det][i])
+                    if det_type == PhaseCamera and degrees
+                    else out[det][i],
                     extent=extent,
-                    animated=True
+                    animated=True,
                 )
                 ims.append([im])
 
@@ -524,9 +576,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
 
             animations[det.name] = animation.ArtistAnimation(
-                fig, ims,
-                interval=50,
-                blit=True,
+                fig, ims, interval=50, blit=True,
             )
         else:
             if index is not None:
@@ -548,12 +598,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             if log:
                 norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
 
-            im = plt.imshow(
-                data,
-                extent=extent,
-                norm=norm,
-                origin="lower"
-            )
+            im = plt.imshow(data, extent=extent, norm=norm, origin="lower")
 
             plt.axis(aspect="image")
             plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
@@ -565,4 +610,3 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             figures[det_type].append(fig)
         else:
             figures[det_type] = [fig]
-

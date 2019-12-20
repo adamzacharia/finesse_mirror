@@ -29,26 +29,19 @@ if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
     def compile_toc(entries):
-        toc = ''
+        toc = ""
         for section, objs in entries:
-            toc += '\n\n.. rubric:: {}\n\n'.format(section)
-            toc += '.. autosummary::\n\n'
+            toc += "\n\n.. rubric:: {}\n\n".format(section)
+            toc += ".. autosummary::\n\n"
             for obj in objs:
-                toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
+                toc += "\t~{}.{}\n".format(obj.__module__, obj.__name__)
         return toc
 
     toc = (
-        ('General Detectors', (
-            Detector,
-        )),
-        ('Detectors', (
-            AmplitudeDetector,
-            PowerDetector,
-            QuantumNoiseDetector,
-        )),
+        ("General Detectors", (Detector,)),
+        ("Detectors", (AmplitudeDetector, PowerDetector, QuantumNoiseDetector,)),
     )
 
     __doc__ = __doc__.format(
-        contents=_collect_submodules("detectors"),
-        toc=compile_toc(toc),
+        contents=_collect_submodules("detectors"), toc=compile_toc(toc),
     )

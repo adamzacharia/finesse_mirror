@@ -10,14 +10,16 @@ from finesse import _CONFIG
 from finesse.element import model_parameter, Rebuild, ModelElement
 from finesse.utilities.maths import complex_equal
 
-@model_parameter('w0', None, Rebuild.HOM, validate='_validate_w0')
-@model_parameter('z', None, Rebuild.HOM, validate='_validate_z')
-@model_parameter('w0x', None, Rebuild.HOM, validate='_validate_w0x')
-@model_parameter('w0y', None, Rebuild.HOM, validate='_validate_w0y')
-@model_parameter('zx', None, Rebuild.HOM, validate='_validate_zx')
-@model_parameter('zy', None, Rebuild.HOM, validate='_validate_zy')
+
+@model_parameter("w0", None, Rebuild.HOM, validate="_validate_w0")
+@model_parameter("z", None, Rebuild.HOM, validate="_validate_z")
+@model_parameter("w0x", None, Rebuild.HOM, validate="_validate_w0x")
+@model_parameter("w0y", None, Rebuild.HOM, validate="_validate_w0y")
+@model_parameter("zx", None, Rebuild.HOM, validate="_validate_zx")
+@model_parameter("zy", None, Rebuild.HOM, validate="_validate_zy")
 class Gauss(ModelElement):
     """User-set beam parameter(s) at a specific node of a model."""
+
     def __init__(self, name, node, wl=None, nr=None, **kwargs):
         super().__init__(name)
 
@@ -27,7 +29,7 @@ class Gauss(ModelElement):
             if self.has_model:
                 wl = self._model.lambda0
             else:
-                wl = _CONFIG['constants'].getfloat('lambda0')
+                wl = _CONFIG["constants"].getfloat("lambda0")
         if nr is None:
             if self.has_model:
                 att_space = node.space
@@ -149,6 +151,7 @@ class BeamParam(object):
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
     """
+
     def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
         """
         Constructs a new `BeamParam` instance with the specified properties.
@@ -172,19 +175,27 @@ class BeamParam(object):
             if "q" in kwargs:
                 self.__q = complex(kwargs["q"])
             else:
-                raise Exception("Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter")
+                raise Exception(
+                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
+                )
 
         elif len(kwargs) == 2:
 
             if "w0" in kwargs and "z" in kwargs:
-                q = kwargs["z"] + 1j * math.pi*kwargs["w0"]**2/(self.__lambda/self.__nr)
+                q = kwargs["z"] + 1j * math.pi * kwargs["w0"] ** 2 / (
+                    self.__lambda / self.__nr
+                )
             elif "z" in kwargs and "zr" in kwargs:
                 q = kwargs["z"] + 1j * kwargs["zr"]
             elif "rc" in kwargs and "w" in kwargs:
-                one_q = 1 / kwargs["rc"] - 1j * wavelength / (math.pi * nr * kwargs["w"]**2)
-                q = 1/one_q
+                one_q = 1 / kwargs["rc"] - 1j * wavelength / (
+                    math.pi * nr * kwargs["w"] ** 2
+                )
+                q = 1 / one_q
             else:
-                raise Exception("Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter")
+                raise Exception(
+                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
+                )
 
             self.__q = q
         else:
@@ -200,10 +211,17 @@ class BeamParam(object):
         return self.__lambda
 
     @wavelength.setter
-    def wavelength(self,value): self.__lambda = value
+    def wavelength(self, value):
+        self.__lambda = value
 
     def __repr__(self):
-        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (self.__class__.__name__, self.w0, self.w, self.z, hex(id(self)))
+        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
+            self.__class__.__name__,
+            self.w0,
+            self.w,
+            self.z,
+            hex(id(self)),
+        )
 
     @property
     def nr(self):
@@ -235,7 +253,7 @@ class BeamParam(object):
 
     @z.setter
     def z(self, value):
-        self.__q = complex(1j*self.__q.imag + float(value))
+        self.__q = complex(1j * self.__q.imag + float(value))
 
     @property
     def zr(self):
@@ -249,11 +267,13 @@ class BeamParam(object):
 
     @zr.setter
     def zr(self, value):
-        self.__q = complex(self.__q.real + 1j*float(value))
+        self.__q = complex(self.__q.real + 1j * float(value))
 
     @property
     def w(self, z=None):
-        return np.abs(self.__q)* np.sqrt(self.__lambda / (self.__nr * math.pi * self.__q.imag))
+        return np.abs(self.__q) * np.sqrt(
+            self.__lambda / (self.__nr * math.pi * self.__q.imag)
+        )
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
         """Computes the radius of the beam at a specified distance from/to
@@ -299,9 +319,9 @@ class BeamParam(object):
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0 **2 / (wavelength/nr)
+        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
-        return np.abs(q)*np.sqrt(wavelength / (nr * math.pi * q.imag))
+        return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * q.imag))
 
     def gouy(self, z=None, wavelength=None, nr=None, w0=None):
         """Computes the Gouy-phase at a specified distance from/to
@@ -347,7 +367,7 @@ class BeamParam(object):
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0**2 / (wavelength / nr)
+        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
         return np.arctan2(q.real, q.imag)
 
@@ -366,7 +386,7 @@ class BeamParam(object):
 
         :getter: Returns the beam divergence.
         """
-        return self.wavelength/ (self.w0 * np.pi)
+        return self.wavelength / (self.w0 * np.pi)
 
     @property
     def w0(self):
@@ -376,9 +396,12 @@ class BeamParam(object):
         :setter: Sets the beam waist-size.
         """
         return np.sqrt(self.__q.imag * self.__lambda / (self.__nr * math.pi))
+
     @w0.setter
-    def w0(self,value ):
-        self.__q = complex(self.__q.real + 1j*value**2 * (self.__nr * math.pi)/self.__lambda)
+    def w0(self, value):
+        self.__q = complex(
+            self.__q.real + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+        )
 
     @property
     def Rc(self):
@@ -386,9 +409,10 @@ class BeamParam(object):
 
         :getter: Returns the beams' radius of curvature.
         """
+
         def __rc(z, zr):
             if z != 0:
-                return z * (1 + (zr/z)**2)
+                return z * (1 + (zr / z) ** 2)
             else:
                 return float("inf")
 
@@ -438,9 +462,9 @@ class BeamParam(object):
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0 **2 / (wavelength*nr)
+        q = z + 1j * math.pi * w0 ** 2 / (wavelength * nr)
 
-        return q.real * (1+ (q.imag/q.real)**2)
+        return q.real * (1 + (q.imag / q.real) ** 2)
 
     @staticmethod
     def overlap(q1, q2):
@@ -467,8 +491,7 @@ class BeamParam(object):
         overlap : float
             The overlap between `q1` and `q2` as defined above.
         """
-        return abs(4*q1.imag * q2.imag)/abs(q1.conjugate()-q2)**2
-
+        return abs(4 * q1.imag * q2.imag) / abs(q1.conjugate() - q2) ** 2
 
     @staticmethod
     def mismatch(q1, q2):
@@ -479,7 +502,7 @@ class BeamParam(object):
 
         Added by Alexei Ciobanu on 02/05/2018
         """
-        return abs(q1-q2)**2/abs(q1-q2.conjugate())**2
+        return abs(q1 - q2) ** 2 / abs(q1 - q2.conjugate()) ** 2
 
     @staticmethod
     def overlap_contour(q1, M, t):
@@ -518,20 +541,20 @@ class BeamParam(object):
 
         """
         from numpy import vectorize
-        assert(M < 1 and M >= 0)
-        assert(q1.imag > 0)
+
+        assert M < 1 and M >= 0
+        assert q1.imag > 0
 
         vbp = vectorize(lambda x: BeamParam(self.__lambda, self.__nr, x))
 
         z1 = np.real(q1)
         zR1 = np.imag(q1)
-        r = (2*np.sqrt(M)*zR1)/(1-M)
-        y0 = ((M+1)*zR1)/(1-M)
+        r = (2 * np.sqrt(M) * zR1) / (1 - M)
+        y0 = ((M + 1) * zR1) / (1 - M)
         x0 = z1
-        q2 = r*np.cos(t) + x0 + 1j*(r*np.sin(t) + y0)
+        q2 = r * np.cos(t) + x0 + 1j * (r * np.sin(t) + y0)
 
         return vbp(q2)
-
 
     def conjugate(self):
         """Computes and returns the complex conjugate of the beam parameter.
@@ -591,7 +614,7 @@ class BeamParam(object):
         return self
 
     def __pow__(self, q):
-        return BeamParam(self.__lambda, self.__nr, self.__q**q)
+        return BeamParam(self.__lambda, self.__nr, self.__q ** q)
 
     def __neg__(self):
         return BeamParam(self.__lambda, self.__nr, -self.__q)
@@ -611,8 +634,10 @@ class BeamParam(object):
         :setter: Sets the real part of the beam parameter.
         """
         return self.__q.real
+
     @real.setter
-    def real(self, value): self.__q.real = value
+    def real(self, value):
+        self.__q.real = value
 
     @property
     def imag(self):
@@ -623,8 +648,10 @@ class BeamParam(object):
         :setter: Sets the imaginary part of the beam parameter.
         """
         return self.__q.imag
+
     @imag.setter
-    def imag(self, value): self.__q.imag = value
+    def imag(self, value):
+        self.__q.imag = value
 
     def reverse(self):
         """Reverses the direction of the beam parameter by setting

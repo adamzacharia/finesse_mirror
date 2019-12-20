@@ -16,9 +16,11 @@ from finesse.detectors.general import Detector
 from finesse.detectors.compute import ccd_output, pixel_output
 from finesse.utilities.misc import find_nearest
 
+
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Camera(Detector, ABC):
     """Base camera class."""
+
     def __init__(self, name, node, scale_to_waist, dtype, f=None):
         if isinstance(self, CCD):
             label = "CCD image"
@@ -55,7 +57,8 @@ class Camera(Detector, ABC):
 
     def _recompute(self, changing, freqs_changing):
         return (
-            changing or freqs_changing
+            changing
+            or freqs_changing
             or self._model._trace_changed
             or not self._captured_first
         )
@@ -72,32 +75,31 @@ class Camera(Detector, ABC):
 
         if freq is None and self.is_monochromatic:
             sim = None
-            LOGGER.warning(f"Camera {self.name} is looking for a frequency: {f} Hz"
-                            " that is not being modelled, returning None")
+            LOGGER.warning(
+                f"Camera {self.name} is looking for a frequency: {f} Hz"
+                " that is not being modelled, returning None"
+            )
             return sim, freq, True
 
         freqs_changing = any(freq_.symbol.is_changing for freq_ in sim.frequencies)
 
         if not self._recompute(changing, freqs_changing):
-            LOGGER.info(f"Returning cached image in {self.name} as no dependencies changed.")
+            LOGGER.info(
+                f"Returning cached image in {self.name} as no dependencies changed."
+            )
             return sim, freq, True
 
         if freqs_changing or not self._captured_first:
             self._cached_freqs = np.array(
-                [float(freq_.f) for freq_ in sim.frequencies
-                 if not freq_.is_audio]
+                [float(freq_.f) for freq_ in sim.frequencies if not freq_.is_audio]
             )
 
         return sim, freq, False
 
+
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class ComplexCamera(Camera):
-    def __init__(self,
-        name, node,
-        xlim, ylim, npts,
-        f=None,
-        scale_to_waist=True
-    ):
+    def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
         Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
 
         xlim = self.__limits_check(xlim)
@@ -113,8 +115,10 @@ class ComplexCamera(Camera):
 
         elif hasattr(value, "__getitem__"):
             if len(value) != 2:
-                raise TypeError("Expected limit to be a single number or sequence of size 2 "
-                                f"but got a sequence of size: {len(value)}")
+                raise TypeError(
+                    "Expected limit to be a single number or sequence of size 2 "
+                    f"but got a sequence of size: {len(value)}"
+                )
 
         else:
             raise TypeError("Unrecognised type for limit value.")
@@ -131,7 +135,7 @@ class ComplexCamera(Camera):
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
-        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None and freq is None:
             return None
@@ -150,23 +154,30 @@ class ComplexCamera(Camera):
 
         node_id = sim.node_id(self._node)
         ccd_output(
-            sim, node_id, self._cached_freqs, sim.homs, qx.q, qy.q, self._nr, sim.model.lambda0, x, y,
+            sim,
+            node_id,
+            self._cached_freqs,
+            sim.homs,
+            qx.q,
+            qy.q,
+            self._nr,
+            sim.model.lambda0,
+            x,
+            y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
-            out=self._out, f=None if not self.is_monochromatic else freq.f
+            out=self._out,
+            f=None if not self.is_monochromatic else freq.f,
         )
 
         return self._out.copy()
+
 
 # FIXME (sjr) annoying to have to redefine model parameters for derived classes
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class CCD(Camera):
     """Detector to capture an image of the beam at a specified node."""
-    def __init__(self,
-        name, node,
-        xlim, ylim, npts,
-        f=None,
-        scale_to_waist=True
-    ):
+
+    def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
         """Constructs a new instance of `CCD` with the specified properties.
 
         Parameters
@@ -211,8 +222,10 @@ class CCD(Camera):
 
         elif hasattr(value, "__getitem__"):
             if len(value) != 2:
-                raise TypeError("Expected limit to be a single number or sequence of size 2 "
-                                f"but got a sequence of size: {len(value)}")
+                raise TypeError(
+                    "Expected limit to be a single number or sequence of size 2 "
+                    f"but got a sequence of size: {len(value)}"
+                )
 
         else:
             raise TypeError("Unrecognised type for limit value.")
@@ -229,7 +242,7 @@ class CCD(Camera):
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
-        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None and freq is None:
             return None
@@ -239,22 +252,19 @@ class CCD(Camera):
         match = list(
             filter(
                 lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
-                sim.model.detectors
+                sim.model.detectors,
             )
         )[0]
 
         self._out = np.abs(match._out)
         return self._out.copy()
 
+
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class PhaseCamera(Camera):
     """Detector to capture an image of the beam at a specified node."""
-    def __init__(self,
-        name, node,
-        xlim, ylim, npts,
-        f=None,
-        scale_to_waist=True
-    ):
+
+    def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
         """Constructs a new instance of `PhaseCamera` with the specified properties.
 
         Parameters
@@ -299,8 +309,10 @@ class PhaseCamera(Camera):
 
         elif hasattr(value, "__getitem__"):
             if len(value) != 2:
-                raise TypeError("Expected limit to be a single number or sequence of size 2 "
-                                f"but got a sequence of size: {len(value)}")
+                raise TypeError(
+                    "Expected limit to be a single number or sequence of size 2 "
+                    f"but got a sequence of size: {len(value)}"
+                )
 
         else:
             raise TypeError("Unrecognised type for limit value.")
@@ -317,7 +329,7 @@ class PhaseCamera(Camera):
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
-        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None and freq is None:
             return None
@@ -327,7 +339,7 @@ class PhaseCamera(Camera):
         match = list(
             filter(
                 lambda x: isinstance(x, ComplexCamera) and x._node == self._node,
-                sim.model.detectors
+                sim.model.detectors,
             )
         )[0]
 
@@ -368,25 +380,24 @@ class PhaseCamera(Camera):
 
         if y is None:
             nearest_idx = find_nearest(self.x, x, index=True)
-            values = self._out[:,nearest_idx]
+            values = self._out[:, nearest_idx]
             return values
 
-        nearest_indices = find_nearest(self.x, x, index=True), find_nearest(self.y, y, index=True)
+        nearest_indices = (
+            find_nearest(self.x, x, index=True),
+            find_nearest(self.y, y, index=True),
+        )
         values = self._out[nearest_indices]
         return values
 
 
-@model_parameter('x', None, Rebuild.HOM & Rebuild.Frequencies)
-@model_parameter('y', None, Rebuild.HOM & Rebuild.Frequencies)
+@model_parameter("x", None, Rebuild.HOM & Rebuild.Frequencies)
+@model_parameter("y", None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Pixel(Camera):
     """Detector to capture a single pixel of the image of a beam at a specified node."""
-    def __init__(self,
-        name, node,
-        x=0, y=0,
-        f=None,
-        scale_to_waist=True
-    ):
+
+    def __init__(self, name, node, x=0, y=0, f=None, scale_to_waist=True):
         """Constructs a new instance of `Pixel` with the specified properties.
 
         Parameters
@@ -412,8 +423,10 @@ class Pixel(Camera):
             waist-size of the beam. Defaults to `True`.
         """
         if not isinstance(x, numbers.Number) or not isinstance(y, numbers.Number):
-            raise TypeError("Both xlim and ylim must be single numbers when creating "
-                            "a single pixel CCD.")
+            raise TypeError(
+                "Both xlim and ylim must be single numbers when creating "
+                "a single pixel CCD."
+            )
 
         Camera.__init__(self, name, node, scale_to_waist, dtype=np.complex128, f=f)
 
@@ -426,7 +439,7 @@ class Pixel(Camera):
         x = values["x"]
         y = values["y"]
 
-        sim, freq, cache = self._caching(is_changing, values['f'], DC, AC)
+        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None and freq is None:
             return None
@@ -442,11 +455,18 @@ class Pixel(Camera):
 
         node_id = sim.node_id(self._node)
         self._out = pixel_output(
-            sim, node_id, self._cached_freqs, sim.homs, qx.q, qy.q,
-            x, y,
-            self._nr, sim.model.lambda0,
+            sim,
+            node_id,
+            self._cached_freqs,
+            sim.homs,
+            qx.q,
+            qy.q,
+            x,
+            y,
+            self._nr,
+            sim.model.lambda0,
             sim.model.phase_config.ZERO_TEM00_GOUY,
-            f=None if not self.is_monochromatic else freq.f
+            f=None if not self.is_monochromatic else freq.f,
         )
 
         return self._out

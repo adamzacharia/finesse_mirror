@@ -2,8 +2,14 @@
 Finesse functions and class methods.
 """
 
-class ComponentNotConnected(Exception): pass
-class ParameterLocked(Exception): pass
+
+class ComponentNotConnected(Exception):
+    pass
+
+
+class ParameterLocked(Exception):
+    pass
+
 
 class NodeException(Exception):
     """
@@ -14,6 +20,7 @@ class NodeException(Exception):
     as an optional reference to the node(s) which caused the exception
     to be raised.
     """
+
     def __init__(self, message, node=None):
         """Constructs a new instance of `NodeException` with the specified properties.
 
@@ -39,11 +46,13 @@ class NodeException(Exception):
         """
         return self.__node
 
+
 class TotalReflectionError(Exception):
     """
     Exception type indicating total reflection of a beam at a component
     when performing beam tracing.
     """
+
     def __init__(self, message, from_node, to_node):
         """Constructs a new instance of `TotalReflectionError` with the specified properties.
 

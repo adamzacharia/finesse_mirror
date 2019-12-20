@@ -18,16 +18,21 @@ import shutil
 from datetime import datetime
 from click import get_app_dir
 
-def add_log_handler(logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"):
+
+def add_log_handler(
+    logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"
+):
     """Add log handler to specified logger."""
     handler.setFormatter(logging.Formatter(format_str))
     logger.addHandler(handler)
+
 
 def set_log_verbosity(level, logger=None):
     """Enable logging to stdout with a certain level"""
     if logger is None:
         logger = LOGGER
     logger.setLevel(level)
+
 
 # Suppress warnings when code does not include a handler. This is the catch-all root logger.
 logging.getLogger().addHandler(logging.NullHandler())
@@ -42,8 +47,10 @@ locale.setlocale(locale.LC_ALL, "")
 
 APP_NAME = "finesse"
 
+
 def _get_config_path():
     return get_app_dir(APP_NAME, force_posix=True)
+
 
 def __write_config_file():
     configpath = _get_config_path()
@@ -64,6 +71,7 @@ def __write_config_file():
     #            preserving the changes they have made to existing options
     if not os.path.exists(usr_ini_file):
         shutil.copyfile(default_ini_file, usr_ini_file)
+
 
 def __read_config_file():
     config = configparser.ConfigParser()
@@ -91,17 +99,19 @@ def __read_config_file():
 
     return config
 
+
 def __generate_default_config_file():
     LOGGER.info("Generating default configuration file as it does not exist yet.")
     config = configparser.ConfigParser()
 
     # TODO (sjr) add more config options here as and when they are needed
-    config['plotting'] = {'mpl_backend': '', 'style': ''}
-    config['constants'] = {'lambda0': 1064e-9}
+    config["plotting"] = {"mpl_backend": "", "style": ""}
+    config["constants"] = {"lambda0": 1064e-9}
 
     path = os.path.join(os.path.dirname(__file__), "finesse.ini")
-    with open(path, 'w') as configfile:
+    with open(path, "w") as configfile:
         config.write(configfile)
+
 
 __write_config_file()
 _CONFIG = __read_config_file()
@@ -123,7 +133,7 @@ try:
     from .version import version as __version__
 except ImportError:
     # Fallback to default.
-    __version__ = '?.?.?'
+    __version__ = "?.?.?"
 
 
 PROGRAM = "finesse"
@@ -133,20 +143,20 @@ if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
     def compile_toc(entries):
-        toc = ''
+        toc = ""
         for section, objs in entries:
-            toc += '\n\n.. rubric:: {}\n\n'.format(section)
-            toc += '.. autosummary::\n\n'
+            toc += "\n\n.. rubric:: {}\n\n".format(section)
+            toc += ".. autosummary::\n\n"
             for obj in objs:
-                toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
+                toc += "\t~{}.{}\n".format(obj.__module__, obj.__name__)
         return toc
 
     # TODO redo the summary of key exposed classes, functions in the documentation
     #      when the code is in a more stable state
-    #from finesse.utilities import check_name
-    #from finesse.components import Node, Connector
+    # from finesse.utilities import check_name
+    # from finesse.components import Node, Connector
 
-    #toc = (
+    # toc = (
     #    ('Components', (
     #        Node, Connector,
     #    )),
@@ -162,9 +172,9 @@ if __doc__:
     #    ('Utilities', (
     #        check_name,
     #    )),
-    #)
+    # )
 
     __doc__ = __doc__.format(
         contents=_collect_submodules(),
-        #toc=compile_toc(toc)
+        # toc=compile_toc(toc)
     )

@@ -20,6 +20,7 @@ class Assembly:
     target_parameters : :class:`list`
         Sequence of :class:`.TargetParameter`
     """
+
     def __init__(self, model):
         """Creates a new optical assembly using the speficied model.
 
@@ -29,8 +30,8 @@ class Assembly:
             The model to trace.
         """
         self.model = model
-        self.free_parameters = []   # order is important!
-        self.target_parameters = [] # order is important!
+        self.free_parameters = []  # order is important!
+        self.target_parameters = []  # order is important!
 
     def allow(self, comp, attr, bounds):
         """Set a free parameter for the optical assembly.
@@ -87,7 +88,9 @@ class Assembly:
         self._trace(update_values=values)
 
         # Total cost.
-        return np.sqrt(sum([parameter.cost() ** 2 for parameter in self.target_parameters]))
+        return np.sqrt(
+            sum([parameter.cost() ** 2 for parameter in self.target_parameters])
+        )
 
     @property
     def _bounds(self):
@@ -114,7 +117,9 @@ class Assembly:
         result = minimize(
             self._cost,
             [getattr(fp.param[0], fp.param[1]) for fp in self.free_parameters],
-            bounds=self._bounds, tol=tol, options=options
+            bounds=self._bounds,
+            tol=tol,
+            options=options,
         )
 
         if result.success:
@@ -123,7 +128,7 @@ class Assembly:
             raise Exception("unable to converge on solution: %s" % result.message)
 
         solutions = OrderedDict.fromkeys(
-            [fp.param[0].name +'.'+fp.param[1] for fp in self.free_parameters]
+            [fp.param[0].name + "." + fp.param[1] for fp in self.free_parameters]
         )
         for k, r in zip(solutions, result.x):
             solutions[k] = r
@@ -133,6 +138,7 @@ class Assembly:
 
 class FreeParameter:
     """A free parameter (or degree of freedom) of a :class:`.Assembly` instance."""
+
     def __init__(self, comp, attr, bounds):
         """Creates a new free parameter from the given component-attribute
         pair.
@@ -155,6 +161,7 @@ class FreeParameter:
 
 class TargetParameter:
     """A target parameter of a :class:`.Assembly` instance."""
+
     def __init__(self, node, item, param, target):
         """Creates a new target parameter with the specified target value.
 

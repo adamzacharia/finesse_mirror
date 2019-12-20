@@ -15,8 +15,9 @@ def list_styles():
     list
         A list containing the names of all available styles.
     """
-    return [os.path.splitext(f)[0]
-            for f in os.listdir(style_dir) if f.endswith(".mplstyle")]
+    return [
+        os.path.splitext(f)[0] for f in os.listdir(style_dir) if f.endswith(".mplstyle")
+    ]
 
 
 def get_style_path(style):
@@ -32,13 +33,12 @@ def get_style_path(style):
     list of str
         A list containing the paths of all requested styles.
     """
-    if isinstance(style, str) or hasattr(style, 'keys'):
+    if isinstance(style, str) or hasattr(style, "keys"):
         # If name is a single str or dict, make it a single element list.
         styles = [style]
     else:
         styles = style
-    styles = list(map((lambda s: os.path.join(style_dir, s + ".mplstyle")),
-                  styles))
+    styles = list(map((lambda s: os.path.join(style_dir, s + ".mplstyle")), styles))
     return styles
 
 
@@ -61,6 +61,7 @@ def use(style):
         fplt.use('default')
     """
     import matplotlib.pyplot as plt
+
     plt.style.use(get_style_path(style))
 
 
@@ -89,4 +90,5 @@ def context(style, after_reset=False):
             ...
     """
     import matplotlib.pyplot as plt
+
     return plt.style.context(get_style_path(style), after_reset)

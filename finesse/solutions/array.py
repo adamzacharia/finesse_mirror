@@ -53,9 +53,9 @@ class ArraySolution(BaseSolution):
         self._outputs = {}
         self._num = -1
         self._model = model
-        self._units  = []
+        self._units = []
 
-        if hasattr(shape, '__getitem__'):
+        if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
         else:
             self._axes = 1
@@ -67,7 +67,7 @@ class ArraySolution(BaseSolution):
 
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
-        self._dtype   = np.dtype(dtypes)
+        self._dtype = np.dtype(dtypes)
         self._outputs = np.zeros(shape, dtype=self._dtype)
 
     def __getattr__(self, key):
@@ -77,7 +77,8 @@ class ArraySolution(BaseSolution):
         return str(self._outputs)
 
     @property
-    def axes(self): return self._axes
+    def axes(self):
+        return self._axes
 
     @property
     def entries(self):
@@ -111,7 +112,7 @@ class ArraySolution(BaseSolution):
         self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
 
     def __getitem__(self, key):
-        if hasattr(key, 'name'):
+        if hasattr(key, "name"):
             return self._outputs[key.name]
         else:
             return self._outputs[key]
@@ -130,21 +131,25 @@ class ArraySolution(BaseSolution):
            N-dimensional outputs
         """
         for det in self._model.detectors:
-            o = det.get_output(self._model.carrier_simulation, self._model.signal_simulation)
+            o = det.get_output(
+                self._model.carrier_simulation, self._model.signal_simulation
+            )
             self[det][index] = o
 
         self._num += 1
 
     def plot(
-        self, detectors=None,
+        self,
+        detectors=None,
         index=None,
-        log=False, logx=False, logy=False, degrees=True,
-        cmap=None, figsize_scale=1,
-        show=True
+        log=False,
+        logx=False,
+        logy=False,
+        degrees=True,
+        cmap=None,
+        figsize_scale=1,
+        show=True,
     ):
         return plot(
-            self, detectors, index,
-            log, logx, logy, degrees,
-            cmap, figsize_scale,
-            show
+            self, detectors, index, log, logx, logy, degrees, cmap, figsize_scale, show
         )

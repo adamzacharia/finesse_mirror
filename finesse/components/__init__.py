@@ -42,57 +42,30 @@ if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
     def compile_toc(entries):
-        toc = ''
+        toc = ""
         for section, objs in entries:
-            toc += '\n\n.. rubric:: {}\n\n'.format(section)
-            toc += '.. autosummary::\n\n'
+            toc += "\n\n.. rubric:: {}\n\n".format(section)
+            toc += ".. autosummary::\n\n"
             for obj in objs:
-                toc += '\t~{}.{}\n'.format(obj.__module__, obj.__name__)
+                toc += "\t~{}.{}\n".format(obj.__module__, obj.__name__)
         return toc
 
     toc = (
-        ('Base Components', (
-            Connector, FrequencyGenerator,
-        )),
-        ('Beamsplitters', (
-            Beamsplitter,
-        )),
-        ('Cavities', (
-            Cavity,
-        )),
-        ('Isolators', (
-            Isolator,
-        )),
-        ('Lasers', (
-            Laser,
-        )),
-        ('Lenses', (
-            Lens,
-        )),
-        ('Mirrors', (
-            Mirror,
-        )),
-        ('Modulators', (
-            Modulator,
-        )),
-        ('Photodiodes', (
-            Photodiode,
-        )),
-        ('Ports and Nodes', (
-            Port, Node,
-        )),
-        ('Signals', (
-            SignalGenerator,
-        )),
-        ('Spaces', (
-            Space, Nothing,
-        )),
-        ('Wires', (
-            Wire,
-        )),
+        ("Base Components", (Connector, FrequencyGenerator,)),
+        ("Beamsplitters", (Beamsplitter,)),
+        ("Cavities", (Cavity,)),
+        ("Isolators", (Isolator,)),
+        ("Lasers", (Laser,)),
+        ("Lenses", (Lens,)),
+        ("Mirrors", (Mirror,)),
+        ("Modulators", (Modulator,)),
+        ("Photodiodes", (Photodiode,)),
+        ("Ports and Nodes", (Port, Node,)),
+        ("Signals", (SignalGenerator,)),
+        ("Spaces", (Space, Nothing,)),
+        ("Wires", (Wire,)),
     )
 
     __doc__ = __doc__.format(
-        contents=_collect_submodules("components"),
-        toc=compile_toc(toc)
+        contents=_collect_submodules("components"), toc=compile_toc(toc)
     )

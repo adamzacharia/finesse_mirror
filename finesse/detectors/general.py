@@ -9,12 +9,14 @@ from scipy.special import jn
 
 from finesse import ModelElement
 
+
 class Detector(ABC, ModelElement):
     """
     Components that produce a numerical output should inherit this class. The
     simulation will then generate a dictionary of output values.
     """
-    def __init__(self, name, node=None, dtype=np.complex128, unit='arb.', label=None):
+
+    def __init__(self, name, node=None, dtype=np.complex128, unit="arb.", label=None):
         """
         Constructs a new `Detector` instance (only called by sub-class
         constructors).
@@ -40,13 +42,16 @@ class Detector(ABC, ModelElement):
         self.__label = label
 
     @property
-    def dtype(self): return self.__dtype
+    def dtype(self):
+        return self.__dtype
 
     @property
-    def unit(self): return self.__unit
+    def unit(self):
+        return self.__unit
 
     @property
-    def label(self): return self.__label
+    def label(self):
+        return self.__label
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -60,6 +65,7 @@ class Detector(ABC, ModelElement):
             The detectors output.
         """
 
+
 class SymbolDetector(Detector):
     def __init__(self, name, symbol, dtype=np.complex128):
         Detector.__init__(self, name, None, dtype=dtype)
@@ -67,7 +73,3 @@ class SymbolDetector(Detector):
 
     def get_output(self, *args):
         return self.dtype(self.symbol.eval())
-
-
-
-

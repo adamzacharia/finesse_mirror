@@ -19,6 +19,4 @@ from finesse.simulations.dense import DenseSimulation
 if __doc__:
     from finesse.utilities.misc import _collect_submodules
 
-    __doc__ = __doc__.format(
-        contents=_collect_submodules("simulations")
-    )
+    __doc__ = __doc__.format(contents=_collect_submodules("simulations"))

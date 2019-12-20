@@ -1,5 +1,6 @@
 """Utility functions related to component objects."""
 
+
 def refractive_indices(curr, nxt, symbols=False):
     """Obtains the refractive indices of the spaces attached to
     the ports/nodes `curr` and `nxt`.

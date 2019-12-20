@@ -35,8 +35,10 @@ class Joint(Connector):
         connections : ?
         """
         if (portA is None) != (portB is None):
-            LOGGER.warn("Can't construct a joint with only one port "
-                        "connected, ignoring ports.")
+            LOGGER.warn(
+                "Can't construct a joint with only one port "
+                "connected, ignoring ports."
+            )
             portA = None
             portB = None
 
@@ -51,8 +53,9 @@ class Joint(Connector):
                 compB = portB.component.name
                 name = f"{compA}_{portA.name}__{compB}_{portB.name}"
             else:
-                raise ValueError("Cannot create an unconnected wire without "
-                                 "providing a name")
+                raise ValueError(
+                    "Cannot create an unconnected wire without " "providing a name"
+                )
 
         super().__init__(name)
         self._add_to_model_namespace = False
@@ -62,8 +65,8 @@ class Joint(Connector):
         yaw, pitch. We just make copies of the nodes here that are in
         each mechanical port.
         """
-        self._add_port('n1', NodeType.MECHANICAL)
-        self._add_port('n2', NodeType.MECHANICAL)
+        self._add_port("n1", NodeType.MECHANICAL)
+        self._add_port("n2", NodeType.MECHANICAL)
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
@@ -118,10 +121,10 @@ class PZT(Connector):
 
         super().__init__(name)
 
-        self._add_port('pzt', NodeType.ELECTRICAL)
+        self._add_port("pzt", NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
 
-        self._add_port('mech', NodeType.MECHANICAL)
+        self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z")
 
         self._register_node_coupling(self.p1.i, self.mech.o)
@@ -129,5 +132,5 @@ class PZT(Connector):
     def _fill_matrix(self, sim):
         if sim.is_audio:
             for freq in sim.frequencies:
-                with sim.component_edge_fill(self, 'pzt.i->mech.z', freq, None) as mat:
+                with sim.component_edge_fill(self, "pzt.i->mech.z", freq, None) as mat:
                     mat[:] = self.__I

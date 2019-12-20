@@ -13,7 +13,6 @@ Classes
 .. autosummary::
     :toctree: camera/
 
-        
 	Camera
 	CCD
 	Pixel

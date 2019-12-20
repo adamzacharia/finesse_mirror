@@ -46,7 +46,7 @@ class BaseMatrixSimulation(BaseSimulation):
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
         self._M.refactor()
-        self.out = -1*self._M.solve()
+        self.out = -1 * self._M.solve()
         return
 
     @property
@@ -76,11 +76,13 @@ class BaseMatrixSimulation(BaseSimulation):
 
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
-            Nsm = node_inf['nfreqs']
-            Neq = node_inf['nhoms']
+            Nsm = node_inf["nfreqs"]
+            Neq = node_inf["nhoms"]
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
+                self.M().add_diagonal_elements(
+                    Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
+                )
 
         _done = {}
         # Loop over every edge in the network which represents a bunch of
@@ -94,11 +96,16 @@ class BaseMatrixSimulation(BaseSimulation):
             # For each connection this element wants...
             for name in owner._registered_connections:
                 # convert weak ref (input, output)
-                nio = tuple((owner.nodes[_] for _ in owner._registered_connections[name]))
+                nio = tuple(
+                    (owner.nodes[_] for _ in owner._registered_connections[name])
+                )
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
-                    if (nio[0].type is not NodeType.OPTICAL or nio[1].type is not NodeType.OPTICAL):
+                    if (
+                        nio[0].type is not NodeType.OPTICAL
+                        or nio[1].type is not NodeType.OPTICAL
+                    ):
                         continue
 
                 # Loop over all the frequencies we can couple between and add
@@ -107,7 +114,9 @@ class BaseMatrixSimulation(BaseSimulation):
                     for j, ofreq in enumerate(self.frequencies):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and not owner._couples_frequency(self, name, ifreq, ofreq):
+                        if couples_f and not owner._couples_frequency(
+                            self, name, ifreq, ofreq
+                        ):
                             continue
                         elif not couples_f and ifreq != ofreq:
                             # If it doesn't couple frequencies and the
@@ -118,7 +127,7 @@ class BaseMatrixSimulation(BaseSimulation):
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key  = [owner, key_name]
+                        key = [owner, key_name]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -132,36 +141,39 @@ class BaseMatrixSimulation(BaseSimulation):
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
                                 iodx.append(self.findex(node, 0))
-                                tags.append('audio')
+                                tags.append("audio")
                                 key.append(None)
 
-                        assert(len(iodx) == 2)
-                        assert(len(key) == 4)
+                        assert len(iodx) == 2
+                        assert len(key) == 4
 
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            #print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
                             # Then we get a view of the underlying matrix which we set the values with.
                             # Store one for each frequency. By requesting this view we are telling
                             # the matrix that these elements should be non-zero in the model
 
-                            #TODO, there should be a better registry for diagonals
-                            #support
+                            # TODO, there should be a better registry for diagonals
+                            # support
                             if isinstance(owner, Space):
-                                self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(*iodx, smname)
+                                self._submatrices[
+                                    tuple(key)
+                                ] = self._M.get_sub_diagonal_view(*iodx, smname)
                             else:
-                                self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(*iodx, smname)
+                                self._submatrices[
+                                    tuple(key)
+                                ] = self._M.get_sub_matrix_view(*iodx, smname)
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
                             if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                                raise Exception("Requested submatrix has already been requested,"
-                                                "but new one has different indices")
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
                             else:
                                 continue
 
             _done[owner] = True
-
-
-

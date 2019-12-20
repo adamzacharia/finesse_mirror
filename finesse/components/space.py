@@ -18,8 +18,9 @@ from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
-@model_parameter('L', 0.0, Rebuild.HOM, validate="_check_L", units='m')
-@model_parameter('nr', 1.0, Rebuild.HOM, "_check_nr")
+
+@model_parameter("L", 0.0, Rebuild.HOM, validate="_check_L", units="m")
+@model_parameter("nr", 1.0, Rebuild.HOM, "_check_nr")
 class Space(Connector):
     """
     A class representing a space between two components in the
@@ -50,8 +51,10 @@ class Space(Connector):
             default is unity.
         """
         if (portA is None) != (portB is None):
-            LOGGER.warn("Can't construct a space with only one port "
-                        "connected, ignoring ports.")
+            LOGGER.warn(
+                "Can't construct a space with only one port "
+                "connected, ignoring ports."
+            )
             portA = None
             portB = None
 
@@ -66,24 +69,25 @@ class Space(Connector):
                 compB = portB.component.name
                 name = f"{compA}_{portA.name}__{compB}_{portB.name}"
             else:
-                raise ValueError("Cannot create an unconnected space without "
-                                 "providing a name")
+                raise ValueError(
+                    "Cannot create an unconnected space without " "providing a name"
+                )
 
         super().__init__(name)
 
         self._add_to_model_namespace = True
-        self._namespace = '.spaces'
+        self._namespace = ".spaces"
 
         self.nr = nr
         self.L = L
         self._gouy_x = 0.0
         self._gouy_y = 0.0
 
-        self._add_port('p1', NodeType.OPTICAL)
-        self._add_port('p2', NodeType.OPTICAL)
+        self._add_port("p1", NodeType.OPTICAL)
+        self._add_port("p2", NodeType.OPTICAL)
 
         # Modulation input
-        self._add_port('phase_sig', NodeType.ELECTRICAL)
+        self._add_port("phase_sig", NodeType.ELECTRICAL)
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
@@ -112,29 +116,31 @@ class Space(Connector):
         """
         # From the Space's perspective the input and output
         # nodes are swapped around for its ports
-        self.p1._add_node('i', None, portA.o)
-        self.p1._add_node('o', None, portA.i)
-        self.p2._add_node('i', None, portB.o)
-        self.p2._add_node('o', None, portB.i)
+        self.p1._add_node("i", None, portA.o)
+        self.p1._add_node("o", None, portA.i)
+        self.p2._add_node("i", None, portB.o)
+        self.p2._add_node("o", None, portB.i)
 
         self._register_node_coupling(
             self.p1.i,
             self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f'{self.name}.p1.i->{self.name}.p2.o')
+            forced_name=f"{self.name}.p1.i->{self.name}.p2.o",
+        )
         self._register_node_coupling(
             self.p2.i,
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f'{self.name}.p2.i->{self.name}.p1.o')
+            forced_name=f"{self.name}.p2.i->{self.name}.p1.o",
+        )
 
-        base_conn_str = f'{self.name}.{self.phase_sig.name}.i->{self.name}'
-        self._register_node_coupling(self.phase_sig.i,
-                                     self.p1.o,
-                                     forced_name=f'{base_conn_str}.p1.o')
-        self._register_node_coupling(self.phase_sig.i,
-                                     self.p2.o,
-                                     forced_name=f'{base_conn_str}.p2.o')
+        base_conn_str = f"{self.name}.{self.phase_sig.name}.i->{self.name}"
+        self._register_node_coupling(
+            self.phase_sig.i, self.p1.o, forced_name=f"{base_conn_str}.p1.o"
+        )
+        self._register_node_coupling(
+            self.phase_sig.i, self.p2.o, forced_name=f"{base_conn_str}.p2.o"
+        )
 
     def _check_L(self, value):
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
@@ -160,7 +166,7 @@ class Space(Connector):
 
         return value
 
-    def ABCD(self, from_node, to_node, direction='x', symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of this space
         component. This is given by,
 
@@ -204,20 +210,19 @@ class Space(Connector):
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
-                stored_M = self._abcd_matrices.get((from_node, to_node, direction), None)
+                stored_M = self._abcd_matrices.get(
+                    (from_node, to_node, direction), None
+                )
                 if stored_M is not None:
                     return stored_M
 
         self._ABCD_prechecks(from_node, to_node)
         values, _ = self._eval_parameters()
 
-        L = values["L"] #self.L.eval()
-        nr = values["nr"] #self.nr.eval()
+        L = values["L"]  # self.L.eval()
+        nr = values["nr"]  # self.nr.eval()
 
-        underlying = [
-            [1.0, L / nr],
-            [0.0, 1.0]
-        ]
+        underlying = [[1.0, L / nr], [0.0, 1.0]]
 
         M = np.array(underlying)
 
@@ -226,9 +231,9 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        self.__Is = np.ones((sim.nhoms, ))
-        self._n = self._model.homs[:,0]
-        self._m = self._model.homs[:,1]
+        self.__Is = np.ones((sim.nhoms,))
+        self._n = self._model.homs[:, 0]
+        self._m = self._model.homs[:, 1]
 
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:
@@ -241,21 +246,25 @@ class Space(Connector):
 
         # make sure there are no mismatches across the space
         nr = self.nr.eval()
-        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'x'), qx_p1o, nr, nr)
-        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, 'y'), qy_p1o, nr, nr)
+        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1o, nr, nr)
+        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1o, nr, nr)
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
-            raise RuntimeError(f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> {self.p2.o.full_name}: "
-                               f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
-                               f"\n\tEXPECTED qx = {qx_p1o_propagated}"
-                               f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
-                               f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}")
+            raise RuntimeError(
+                f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> {self.p2.o.full_name}: "
+                f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
+                f"\n\tEXPECTED qx = {qx_p1o_propagated}"
+                f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
+                f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}"
+            )
         if not complex_equal(qy_p2i.q, qy_p1o_propagated):
-            raise RuntimeError(f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                               f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
-                               f"\n\tEXPECTED qy = {qy_p1o_propagated}"
-                               f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
-                               f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}")
+            raise RuntimeError(
+                f"Mismatch in space: {self.name} from p1.o->p2.i: "
+                f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
+                f"\n\tEXPECTED qy = {qy_p1o_propagated}"
+                f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
+                f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
+            )
 
         self._gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
         self._gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
@@ -264,16 +273,20 @@ class Space(Connector):
         values, is_changing = self._eval_parameters()
         freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        if (not sim.initial_filled[self] or self._model._trace_changed
-            or freqs_changing or any_changing(is_changing)):
+        if (
+            not sim.initial_filled[self]
+            or self._model._trace_changed
+            or freqs_changing
+            or any_changing(is_changing)
+        ):
             space_fill(self, sim, values, sim.model.phase_config.ZERO_TEM00_GOUY)
 
     def _fill_space_phase_signal(self, sim):
         f0 = constants.C_LIGHT / sim.model.lambda0
         kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
 
-        #c_p1_i = carrier.out[carrier.field(self.p1.i)]
-        #c_p2_i = carrier.out[carrier.field(self.p2.i)]
+        # c_p1_i = carrier.out[carrier.field(self.p1.i)]
+        # c_p2_i = carrier.out[carrier.field(self.p2.i)]
         c_p1_i = sim.DC.get_DC_out(self.p1.i)
         c_p2_i = sim.DC.get_DC_out(self.p2.i)
 
@@ -290,11 +303,6 @@ class Space(Connector):
             factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
 
             with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
-                np.multiply(c_p2_i * factor,
-                            self.__Is,
-                            out=mat[:])
+                np.multiply(c_p2_i * factor, self.__Is, out=mat[:])
             with sim.component_edge_fill(self, "phase_sig.i->p2.o", None, freq) as mat:
-                np.multiply(c_p1_i * factor,
-                            self.__Is,
-                            out=mat[:])
-
+                np.multiply(c_p1_i * factor, self.__Is, out=mat[:])
