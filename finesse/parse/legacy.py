@@ -510,16 +510,17 @@ class KatParser:
 
                 if x1_is_camera_x and x2_is_camera_y and x3axis is None:
                     node = comp._node
-                    name = "CCD_%s" % node.full_name.replace(".", "_")
                     xlim = [xaxis["min"], xaxis["max"]]
                     ylim = [x2axis["min"], x2axis["max"]]
                     npts = xaxis["steps"]
-                    f = comp.f
+                    f = comp.f.value
 
-                    # add a CCD replacing the x, y sweeps of the Pixel detector...
-                    model.add(detectors.CCD(name, node, xlim, ylim, npts, f))
-                    # ...and delete the Pixel detector
+                    # remove the Pixel detector and add a ComplexCamera
+                    # in replacement of axes sweeps
                     model.remove(comp)
+                    model.add(
+                        detectors.ComplexCamera(comp.name, node, xlim, ylim, npts, f)
+                    )
 
                     # TODO (sjr) might need to clear all xaxis entries in the blocks
                     #            container

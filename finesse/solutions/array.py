@@ -113,8 +113,17 @@ class ArraySolution(BaseSolution):
 
     def __getitem__(self, key):
         if hasattr(key, "name"):
+            # need to do this otherwise retrieval of detector ouputs with dtype=np.ndarray
+            # will give an array(array([[]])) creature rather than just array([[]]) - the
+            # former of which is not nice to try to manipulate for users unaware of this
+            if self.shape == ():
+                return self._outputs[key.name][()]
+
             return self._outputs[key.name]
         else:
+            if self.shape == ():
+                return self._outputs[key][()]
+
             return self._outputs[key]
 
     def update(self, index):
@@ -134,7 +143,9 @@ class ArraySolution(BaseSolution):
             o = det.get_output(
                 self._model.carrier_simulation, self._model.signal_simulation
             )
-            self[det][index] = o
+            # don't use __getitem__ here as it would try to item assign via a scalar
+            # for simulations with no x-axis (see comment in __getitem__ for more info)
+            self._outputs[det.name][index] = o
 
         self._num += 1
 

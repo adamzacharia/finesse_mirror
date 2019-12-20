@@ -14,6 +14,5 @@ gauss* gL0 L0 n0 -2 3
 maxtem 0
 """, True)
 
-print(model.model.detectors)
 out = model.run()
 out.plot()

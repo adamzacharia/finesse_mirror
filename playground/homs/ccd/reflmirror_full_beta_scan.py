@@ -12,6 +12,7 @@ modes x 4
 
 ccd refl_im ITM.p1.o xlim=3 ylim=3 npts=150 f=0
 pcam refl_im_phase ITM.p1.o xlim=3 ylim=3 npts=150 f=0
+pd refl_pd ITM.p1.o
 
 xaxis &ITM.xbeta 0 400u 20 lin
 """)
