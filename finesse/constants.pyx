@@ -1,17 +1,25 @@
 """
-Physical constants module exposing a single tuple (`values`)
-containing the constant values.
+Physical constants module exposing a single named-tuple
+which contains each of the constants values.
 
-This tuple is imported in the top-level Finesse module via
-``from finesse.constants import values as constants``, allowing
+This tuple is imported in the top-level Finesse module - allowing
 access to this structure with::
 
     from finesse import constants
 
-    # get the speed of light
+    # get the speed of light for example
     c = constants.C_LIGHT
 
-TODO add list of all defined constants exposed by the values tuple
+The table below lists all of the constants exposed in this module.
+
++-----------+------------------------------------+
+| Name      | Details                            |
++===========+====================================+
+| `C_LIGHT` | The speed of light in m/s.         |
++-----------+------------------------------------+
+| `PI`      | Mathematical constant :math:`\pi`. |
++-----------+------------------------------------+
+
 """
 
 cdef extern from "constants.h":

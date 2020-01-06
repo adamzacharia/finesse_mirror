@@ -15,9 +15,9 @@ class Assembly:
 
     Attributes
     ----------
-    free_parameters : :class:`list`
+    free_parameters : list
         Sequence of :class:`.FreeParameter`
-    target_parameters : :class:`list`
+    target_parameters : list
         Sequence of :class:`.TargetParameter`
     """
 

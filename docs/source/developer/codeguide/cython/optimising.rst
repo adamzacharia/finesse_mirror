@@ -50,7 +50,7 @@ typed returns as they must always return* ``PyObject*``)::
         cdef:
             Py_ssize_t i
             Py_ssize_t N = a.shape[0]
-            double sum
+            double sum = 0.0
 
         for i in range(N):
             sum += a[i]
@@ -66,10 +66,7 @@ In order to allow Cython to convert a for-loop into pure C, all loop incrementin
 should be declared with ``cdef`` (if any of these are left untyped then they are assumed to be Python objects and
 so the loop cannot be translated to a simple, pure C loop). An example of this is shown in the ``mean``
 function above - both ``i`` and ``N`` (which are used as the incrementing/indexing and limit variables,
-respectively) are declared as the type ``Py_ssize_t``. As a result of this, the loop is optimised as
-shown in the annotation image below.
-
-TODO add image of annotated html of mean function above
+respectively) are declared as the type ``Py_ssize_t``.
 
 .. _cython_memoryviews:
 
