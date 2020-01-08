@@ -135,6 +135,7 @@ except ImportError:
 html_theme_options = {
     "logo_only": True,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
+    "style_nav_header_background": "#7d3024",
 }
 
 # explicitly include __init__ method in documentation

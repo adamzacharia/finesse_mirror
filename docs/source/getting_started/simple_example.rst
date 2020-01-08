@@ -31,16 +31,25 @@ To represent the above layout with a Finesse model we can write the following Py
     import finesse
 
     ifo = finesse.parse("""
+    # add a Laser named L0 with a power of 1 W
     l L0 P=1
 
+    # space attaching L0 <-> ITM with length of 0 m (default)
     s s0 L0.p1 ITM.p1
 
+    # input mirror of cavity
     m ITM R=0.99 T=0.01
+
+    # intra-cavity space with length of 1 m
     s CAV ITM.p2 ETM.p1 L=1
+
+    # end mirror of cavity
     m ETM R=0.99 T=0.01
 
+    # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
     xaxis &ITM.phi (-180) (180) 400
 
+    # power detectors on reflection, circulation and transmission
     pd refl ITM.p1.o
     pd circ ETM.p1.i
     pd trns ETM.p2.o

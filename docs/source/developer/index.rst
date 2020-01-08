@@ -4,6 +4,6 @@ Developer Guide
 .. toctree::
     :maxdepth: 2
 
-    contribute
+    get_started/index
     codeguide/index
     documenting

@@ -15,6 +15,12 @@ can find the executables for the stable Finesse 2 at* `<http://www.gwoptics.org/
 From source
 -----------
 
+.. note::
+
+    If you want to contribute to the development of Finesse 3 then you should read
+    :ref:`dev_get_started` as this will tell you how to set-up a development environment
+    which is separate to any stable version you may have installed.
+
 Follow the steps below to install the latest state of Finesse 3. Make sure to follow the guide
 corresponding to the system you are installing to.
 
@@ -46,25 +52,52 @@ corresponding to the system you are installing to.
 
 1. If you have not already done so, install the `Conda package manager <https://docs.conda.io/en/latest/miniconda.html>`_.
 
-2. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via::
+2. Again, if you have not already done so, install `Git for Windows <https://gitforwindows.org/>`_. You can either
+   use the tools this provides directly to clone the Finesse 3 repository (see step 5 below) or add the path
+   to your git executable to the Windows environment variables - details on how to do this are shown in the next step,
+   but you can skip this if you intend to use the *git bash/gui here* feature(s) of Git for Windows.
+
+3. (Optional) To be able to use git from the command line, and via an Anaconda Prompt, you need to add the path to your
+   git executable (installed in the step above) to the Windows environment variables.
+
+   Type "environment variables" into the Windows search bar and open the first result. Click the "Environment Variables..."
+   button.
+
+   In the new window that pops up, navigate to the lower panel (System Variables) and find the field named "Path". Click the
+   "Edit" button with this field highlighted. You will now be presented with a window showing all the currently stored paths.
+   Click the "New" button in this Window and add the following two paths separately::
+
+    C:\Program Files\Git\bin\git.exe
+    C:\Program Files\Git\cmd
+
+   Note that these paths above are assuming that you did not change the default install location of Git for Windows in step 2.
+
+4. Open an Anaconda Prompt using the Windows search bar.
+
+5. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via::
 
     git clone https://git.ligo.org/finesse/finesse3
 
-3. Change directory to your local copy of the Finesse 3 repository::
+   Note that if you skipped step 3 then you will need to use *git bash here* or *git gui here* by right clicking
+   in the File Explorer. If you select *git bash here* then you will be presented with a bash-like terminal
+   in which you can run the git clone command above. Close this terminal after cloning the repository and return
+   to your Anaconda Prompt.
+
+6. Change directory to your local copy of the Finesse 3 repository::
 
     cd finesse3
 
-4. Create a new conda environment using the Finesse 3 **Windows** environment file::
+7. Create a new conda environment using the Finesse 3 **Windows** environment file::
 
     conda env create -n <name_of_environment> -f environment_win.yml
 
    where you should substitute ``<name_of_environment>`` for a suitable name of your choice, e.g: ``finesse3``.
 
-5. To build the Cython extensions of Finesse 3 you must now run::
+8. To build the Cython extensions of Finesse 3 you must now run::
 
     python setup.py build_ext --compiler=mingw32 --build-lib .
 
-6. Installation of Finesse 3 in development mode is now simple, just run::
+9. Installation of Finesse 3 in development mode is now simple, just run::
 
     pip install -e .
 
@@ -73,6 +106,23 @@ corresponding to the system you are installing to.
 
 If you encounter any issues here then refer to the troubleshooting guide below.
 
+Note that in the final step of both guides above we use the ``-e`` option with pip
+install. This options means that the install is performed in "editable" mode such
+that any changes to Python source code files in Finesse 3 (i.e. after pulling the
+latest changes on master from the repository) will be reflected in a version installed
+in this way.
+
+.. rubric:: Keeping your development version up to date
+
+If you want to use all the new features of Finesse 3 as they are developed then you will
+need to pull changes from the repository as and when you need them. To do this, simply run::
+
+    git pull
+
+when in any directory of your local copy of the Finesse 3 repository. If the changes include
+any modifications to (or additions / deletions of) ``.pyx`` / ``.pxd`` files then you will need
+to re-build the Cython extensions. On Linux / MacOS this means just repeating step 5 whilst on
+Windows you should repeat step 8, from the above guides.
 
 Troubleshooting installation from source on Windows
 ---------------------------------------------------
@@ -81,13 +131,13 @@ A number of different errors may occur when attempting to install Finesse 3 from
 source on Windows. The list below should be a comprehensive guide to addressing
 these issues.
 
-- I'm getting the following error during the compilation process for the Cython
-  extensions: ``cannot find -lmsvcr140``.
+- **I'm getting the following error during the compilation process for the Cython
+  extensions:** ``cannot find -lmsvcr140``.
 
-Here are the steps to resolve this error::
+Here are the steps to resolve this error:
 
 1. Use the Windows search bar to find a ``vcruntime140.dll`` file. Open the folder
-   location of this file and copy it.
+   location of this file and copy the file.
 2. Paste this file to: ``C:\<ANACONDA_PATH>\envs\<ENV_NAME>\Library\mingw-w64\lib`` where
    ``<ANACONDA_PATH>`` is the path to your conda installation and ``<ENV_NAME>`` is the name
    of your conda environment that you are using for your Finesse 3 installation.

@@ -15,7 +15,7 @@ For guides on the installation of Finesse 3 see: https://finesse.readthedocs.io/
 
 ## Some guiding principles for the development
 
-Your first step should be to run
+Your first step (after installing Finesse in developer mode) should be to run
 
 ```bash
 pre-commit install
