@@ -1,6 +1,6 @@
-========================================================
-``finesse.tracing.assembly.Assembly`` --- Assembly class
-========================================================
+=====================================
+``finesse.tracing.assembly.Assembly``
+=====================================
 
 .. currentmodule:: finesse.tracing.assembly
 
@@ -12,24 +12,10 @@ Overview
 Methods
 =======
 
-.. rubric:: Constructing an assembly class
-
 .. autosummary::
     :toctree: generated/
 
-    Assembly.__init__
-
-.. rubric:: Parameters of the optimiser
-
-.. autosummary::
-    :toctree: generated/
-
+	Assembly.__init__
     Assembly.allow
-    Assembly.target
-
-.. rubric:: Executing the minimisation routine
-
-.. autosummary::
-    :toctree: generated/
-
-    Assembly.solve
+	Assembly.target
+	Assembly.solve

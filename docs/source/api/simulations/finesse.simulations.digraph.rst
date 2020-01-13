@@ -6,27 +6,16 @@
 
 .. currentmodule:: finesse.simulations.digraph
 
-
 Classes
 =======
 
 .. autosummary::
     :toctree: digraph/
 
-        
-	DigraphSimulationBase
+    DigraphSimulationBase
 	DigraphSimulation
 	DigraphSimulationReducing
 	DigraphSimulationReducingCSC
-
-
-
-
-
-
-
-
-
 
 Functions
 =========
@@ -34,5 +23,4 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-        
-	abs_sq
+    abs_sq

@@ -1,6 +1,6 @@
-===================================================================
-``finesse.components.node.ElectricalNode`` --- ElectricalNode class
-===================================================================
+==========================================
+``finesse.components.node.ElectricalNode``
+==========================================
 
 .. currentmodule:: finesse.components.node
 
@@ -8,13 +8,3 @@ Overview
 ========
 
 .. autoclass:: ElectricalNode
-
-Methods
-=======
-
-.. rubric:: Constructing an electrical node
-
-.. autosummary::
-    :toctree: generated/
-
-    ElectricalNode.__init__

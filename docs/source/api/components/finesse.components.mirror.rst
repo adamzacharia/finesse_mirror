@@ -1,30 +1,31 @@
-.. _components_mirror:
-
-================================================================
-``finesse.components.mirror`` --- Mirror type optical components
-================================================================
+=============================
+``finesse.components.mirror``
+=============================
 
 .. automodule:: finesse.components.mirror
 
-Overview
-========
 .. currentmodule:: finesse.components.mirror
-.. autoclass:: Mirror
-    :show-inheritance:
 
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a mirror
+.. autosummary::
+    :toctree: mirror/
+
+    Mirror
+
+Dataclasses
+===========
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: mirror/
 
-    Mirror.__init__
+    MirrorKnmMatrices
 
-.. rubric:: Beam parameter tracing
+Enums
+=====
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: mirror/
 
-    Mirror.ABCD
+    KnmMirrorNodeDirection

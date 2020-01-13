@@ -1,6 +1,12 @@
-==========================================
-``finesse.tracing`` --- Beam tracing tools
-==========================================
+===================
+``finesse.tracing``
+===================
 
 .. automodule:: finesse.tracing
-    :members:
+
+.. autosummary::
+    :toctree: tracing/
+
+    finesse.tracing.assembly
+	finesse.tracing.tracer
+	finesse.tracing.tracesolution

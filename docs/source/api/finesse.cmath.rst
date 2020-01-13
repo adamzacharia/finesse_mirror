@@ -1,6 +1,10 @@
-===================================================
-``finesse.cmath`` --- C-based mathematical routines
-===================================================
+=================
+``finesse.cmath``
+=================
 
 .. automodule:: finesse.cmath
-    :members:
+
+.. autosummary::
+    :toctree: cmath/
+
+    finesse.cmath.cmath

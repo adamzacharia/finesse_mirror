@@ -1,6 +1,6 @@
-============================================
-``finesse.gaussian`` --- Gaussian beam tools
-============================================
+====================
+``finesse.gaussian``
+====================
 
 .. automodule:: finesse.gaussian
 
@@ -12,5 +12,5 @@ Classes
 .. autosummary::
     :toctree: gaussian/
 
+    Gauss
 	BeamParam
-	Gauss

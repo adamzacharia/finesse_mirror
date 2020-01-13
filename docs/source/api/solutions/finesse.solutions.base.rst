@@ -1,11 +1,15 @@
-======================================================
-``finesse.solutions.base`` --- Base solution interface
-======================================================
+==========================
+``finesse.solutions.base``
+==========================
 
 .. automodule:: finesse.solutions.base
+
 .. currentmodule:: finesse.solutions.base
 
-Overview
-========
+Classes
+=======
 
-.. autoclass:: BaseSolution
+.. autosummary::
+    :toctree: base/
+
+    BaseSolution

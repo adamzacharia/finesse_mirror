@@ -1,30 +1,15 @@
-==================================================
-``finesse.tracing.tracer`` -- Beam trace execution
-==================================================
+==========================
+``finesse.tracing.tracer``
+==========================
 
 .. automodule:: finesse.tracing.tracer
 
 .. currentmodule:: finesse.tracing.tracer
 
-
-Overview
-========
-
-.. autoclass:: Tracer
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a tracer object
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: tracer/
 
-    Tracer.__init__
-
-.. rubric:: Executing/modifying a trace
-
-.. autosummary::
-    :toctree: generated/
-
-    Tracer.run
+    Tracer

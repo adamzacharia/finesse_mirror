@@ -1,22 +1,15 @@
-finesse.components.electronics
-==============================
+==================================
+``finesse.components.electronics``
+==================================
 
 .. automodule:: finesse.components.electronics
 
-   
-   
-   
+.. currentmodule:: finesse.components.electronics
 
-   
-   
-   .. rubric:: Classes
+Classes
+=======
 
-   .. autosummary::
-   
-      FilterZPK
-   
-   
+.. autosummary::
+    :toctree: electronics/
 
-   
-   
-   
+    FilterZPK

@@ -12,5 +12,5 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-	dc_pd_output
+    dc_pd_output
 	ad_output

@@ -1,6 +1,11 @@
-============================================
-``finesse.analysis`` --- Analyses on a model
-============================================
+====================
+``finesse.analysis``
+====================
 
 .. automodule:: finesse.analysis
-    :members:
+
+.. autosummary::
+    :toctree: analysis/
+
+    finesse.analysis.axes
+	finesse.analysis.base

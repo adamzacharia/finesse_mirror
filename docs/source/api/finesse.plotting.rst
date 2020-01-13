@@ -1,6 +1,6 @@
-===========================================
-``finesse.plotting`` --- Tools for plotting
-===========================================
+====================
+``finesse.plotting``
+====================
 
 .. automodule:: finesse.plotting
 
@@ -8,4 +8,5 @@
     :toctree: plotting/
 
     finesse.plotting.plot
-    finesse.plotting.tools
+	finesse.plotting.style
+	finesse.plotting.tools

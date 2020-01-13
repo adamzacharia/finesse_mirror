@@ -3,11 +3,6 @@ The ``finesse`` module collects the most commonly used classes and functions of
 Finesse into a single namespace for convenience. Access to the full packages'
 components can be obtained through directly importing the relevant sub-modules which
 are listed in the table below.
-
-.. autosummary::
-    {contents}
-
---------
 """
 
 import configparser
@@ -138,43 +133,3 @@ except ImportError:
 
 PROGRAM = "finesse"
 DESCRIPTION = "Simulation program for laser interferometers."
-
-if __doc__:
-    from finesse.utilities.misc import _collect_submodules
-
-    def compile_toc(entries):
-        toc = ""
-        for section, objs in entries:
-            toc += "\n\n.. rubric:: {}\n\n".format(section)
-            toc += ".. autosummary::\n\n"
-            for obj in objs:
-                toc += "\t~{}.{}\n".format(obj.__module__, obj.__name__)
-        return toc
-
-    # TODO redo the summary of key exposed classes, functions in the documentation
-    #      when the code is in a more stable state
-    # from finesse.utilities import check_name
-    # from finesse.components import Node, Connector
-
-    # toc = (
-    #    ('Components', (
-    #        Node, Connector,
-    #    )),
-    #    ('Element of a Model', (
-    #        ModelElement,
-    #    )),
-    #    ('Gaussian Beams', (
-    #        BeamParam,
-    #    )),
-    #    ('Configuration and Simulation Handlers', (
-    #        Model, Simulation,
-    #    )),
-    #    ('Utilities', (
-    #        check_name,
-    #    )),
-    # )
-
-    __doc__ = __doc__.format(
-        contents=_collect_submodules(),
-        # toc=compile_toc(toc)
-    )

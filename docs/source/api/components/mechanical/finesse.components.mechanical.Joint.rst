@@ -2,23 +2,12 @@
 ``finesse.components.mechanical.Joint``
 =======================================
 
-
-
 .. currentmodule:: finesse.components.mechanical
-
 
 Overview
 ========
 
 .. autoclass:: Joint
-            
-
-
-
-
-
-
-
 
 Methods
 =======
@@ -26,6 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	Joint.__init__
-	Joint.connect
+    Joint.connect

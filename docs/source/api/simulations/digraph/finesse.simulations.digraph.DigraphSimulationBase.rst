@@ -2,22 +2,12 @@
 ``finesse.simulations.digraph.DigraphSimulationBase``
 =====================================================
 
-
 .. currentmodule:: finesse.simulations.digraph
-
 
 Overview
 ========
 
 .. autoclass:: DigraphSimulationBase
-
-
-
-
-
-
-
-
 
 Methods
 =======
@@ -25,8 +15,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-
-	DigraphSimulationBase.print_matrix
+    DigraphSimulationBase.print_matrix
 	DigraphSimulationBase.active
 	DigraphSimulationBase.set_source
 	DigraphSimulationBase.component_edge_fill

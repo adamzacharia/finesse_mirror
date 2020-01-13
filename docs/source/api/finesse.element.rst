@@ -1,28 +1,32 @@
-==========================================
-``finesse.element`` --- Element of a model
-==========================================
+===================
+``finesse.element``
+===================
 
 .. automodule:: finesse.element
 
 .. currentmodule:: finesse.element
 
-Enums
-=====
-
-.. autoclass:: Rebuild
-
 Classes
 =======
 
 .. autosummary::
-    :toctree: element
+    :toctree: element/
 
-    Constant
-    Operation
     Symbol
-    Parameter
-    ParameterRef
-    ModelElement
+	Constant
+	Operation
+	ParameterRef
+	Parameter
+	parameter
+	ModelElement
+
+Enums
+=====
+
+.. autosummary::
+    :toctree: element/
+
+    Rebuild
 
 Functions
 =========
@@ -31,4 +35,5 @@ Functions
     :toctree: generated/
 
     display
-    model_parameter
+	any_changing
+	model_parameter

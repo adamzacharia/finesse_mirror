@@ -1,34 +1,15 @@
-===============================================
-``finesse.paths`` --- Traversed path containers
-===============================================
+=================
+``finesse.paths``
+=================
 
 .. automodule:: finesse.paths
 
 .. currentmodule:: finesse.paths
 
-Overview
-========
-
-.. autoclass:: OpticalPath
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    OpticalPath.components_only
-    OpticalPath.data
-    OpticalPath.spaces
-    OpticalPath.length
-    OpticalPath.nodes_only
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing an optical path
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: paths/
 
-    OpticalPath.__init__
+    OpticalPath

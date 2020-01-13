@@ -1,12 +1,16 @@
-================================================
-``finesse.utilities.units`` -- Unit manipulation
-================================================
+finesse.utilities.units
+=======================
 
 .. automodule:: finesse.utilities.units
 
-.. currentmodule:: finesse.utilities.units
 
-Enums
-=====
 
-.. autoclass:: SI
+
+
+
+
+   .. rubric:: Classes
+
+   .. autosummary::
+
+      SI

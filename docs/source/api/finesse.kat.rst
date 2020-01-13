@@ -6,28 +6,10 @@
 
 .. currentmodule:: finesse.kat
 
-Overview
-========
-
-.. autoclass:: Kat
-
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-        
-	Kat.model
-
-
-Methods
+Classes
 =======
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: kat/
 
-        
-	Kat.__init__
-	Kat.run
+    Kat

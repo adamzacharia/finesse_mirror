@@ -1,6 +1,6 @@
-===========================================
-``finesse.frequency`` --- Frequency classes
-===========================================
+=====================
+``finesse.frequency``
+=====================
 
 .. automodule:: finesse.frequency
 
@@ -12,8 +12,8 @@ Classes
 .. autosummary::
     :toctree: frequency/
 
-    Frequency
     Fsig
+	Frequency
 
 Functions
 =========

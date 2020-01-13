@@ -1,33 +1,15 @@
-.. _components_laser:
-
-=================================================
-``finesse.components.laser`` --- Laser components
-=================================================
+============================
+``finesse.components.laser``
+============================
 
 .. automodule:: finesse.components.laser
 
-Overview
-========
 .. currentmodule:: finesse.components.laser
-.. autoclass:: Laser
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Laser.f
-    Laser.P
-    Laser.phase
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a laser
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: laser/
 
-    Laser.__init__
+    Laser

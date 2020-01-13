@@ -1,6 +1,11 @@
-=========================================================
-``finesse.detectors.compute`` --- Fast detection routines
-=========================================================
+=============================
+``finesse.detectors.compute``
+=============================
 
 .. automodule:: finesse.detectors.compute
-    :members:
+
+.. autosummary::
+    :toctree: compute/
+
+    finesse.detectors.compute.camera
+	finesse.detectors.compute.power

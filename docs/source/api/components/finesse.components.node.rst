@@ -1,18 +1,10 @@
-.. _components_node:
-
-=================================================================
-``finesse.components.node`` --- Objects for connecting components
-=================================================================
+===========================
+``finesse.components.node``
+===========================
 
 .. automodule:: finesse.components.node
+
 .. currentmodule:: finesse.components.node
-
-Enums
-=====
-
-.. autoclass:: QSetMode
-.. autoclass:: NodeType
-.. autoclass:: NodeDirection
 
 Classes
 =======
@@ -21,7 +13,17 @@ Classes
     :toctree: node/
 
     Port
-    Node
-    ElectricalNode
-    MechanicalNode
-    OpticalNode
+	Node
+	MechanicalNode
+	ElectricalNode
+	OpticalNode
+
+Enums
+=====
+
+.. autosummary::
+    :toctree: node/
+
+    QSetMode
+	NodeType
+	NodeDirection

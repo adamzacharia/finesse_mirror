@@ -6,25 +6,13 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.utilities
 
-
-
-
-
-
-
-
-
-
-
-
 Functions
 =========
 
 .. autosummary::
     :toctree: generated/
 
-        
-	SRE_matrix_mult
+    SRE_matrix_mult
 	SRE_check
 	dictset_copy
 	SRE_copy

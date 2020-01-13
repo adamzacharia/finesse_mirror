@@ -2,22 +2,12 @@
 ``finesse.simulations.digraph.DigraphSimulationReducing``
 =========================================================
 
-
 .. currentmodule:: finesse.simulations.digraph
-
 
 Overview
 ========
 
 .. autoclass:: DigraphSimulationReducing
-
-
-
-
-
-
-
-
 
 Methods
 =======
@@ -25,5 +15,4 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-
-	DigraphSimulationReducing.solve
+    DigraphSimulationReducing.solve

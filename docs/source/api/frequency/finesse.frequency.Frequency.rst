@@ -1,6 +1,6 @@
-===================================================
-``finesse.frequency.Frequency`` --- Frequency class
-===================================================
+===============================
+``finesse.frequency.Frequency``
+===============================
 
 .. currentmodule:: finesse.frequency
 
@@ -15,21 +15,11 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Frequency.audio_order
-    Frequency.audio_carrier_index
-    Frequency.f
-    Frequency.index
-    Frequency.is_audio
-    Frequency.name
     Frequency.simulation
-    Frequency.symbol
-
-Methods
-=======
-
-.. rubric:: Constructing a frequency object
-
-.. autosummary::
-    :toctree: generated/
-
-    Frequency.__init__
+	Frequency.symbol
+	Frequency.f
+	Frequency.is_audio
+	Frequency.audio_carrier_index
+	Frequency.name
+	Frequency.audio_order
+	Frequency.index

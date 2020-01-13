@@ -1,6 +1,13 @@
-==================================================
-``finesse.utilities`` --- Common Finesse utilities
-==================================================
+=====================
+``finesse.utilities``
+=====================
 
 .. automodule:: finesse.utilities
-    :members:
+
+.. autosummary::
+    :toctree: utilities/
+
+    finesse.utilities.components
+	finesse.utilities.maths
+	finesse.utilities.misc
+	finesse.utilities.units

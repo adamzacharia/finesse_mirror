@@ -1,6 +1,6 @@
-==============================================================================
-``finesse.components.general.FrequencyGenerator`` --- FrequencyGenerator class
-==============================================================================
+=================================================
+``finesse.components.general.FrequencyGenerator``
+=================================================
 
 .. currentmodule:: finesse.components.general
 
@@ -8,13 +8,3 @@ Overview
 ========
 
 .. autoclass:: FrequencyGenerator
-
-Methods
-=======
-
-.. rubric Constructing a frequency generator
-
-.. autosummary::
-    :toctree: generated/
-
-    FrequencyGenerator.__init__

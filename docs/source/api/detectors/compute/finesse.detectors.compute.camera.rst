@@ -12,4 +12,5 @@ Functions
 .. autosummary::
     :toctree: generated/
 
+    pixel_output
 	ccd_output

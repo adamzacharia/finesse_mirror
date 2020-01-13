@@ -1,38 +1,31 @@
-.. _components_lens:
-
-============================================================
-``finesse.components.lens`` --- Lens type optical components
-============================================================
+===========================
+``finesse.components.lens``
+===========================
 
 .. automodule:: finesse.components.lens
 
-Overview
-========
 .. currentmodule:: finesse.components.lens
-.. autoclass:: Lens
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Lens.f
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a lens
+.. autosummary::
+    :toctree: lens/
+
+    Lens
+
+Dataclasses
+===========
 
 .. autosummary::
-    :toctree: generated
+    :toctree: lens/
 
-    Lens.__init__
+    LensKnmMatrices
 
-.. rubric:: Beam parameter tracing
+Enums
+=====
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: lens/
 
-    Lens.ABCD
+    KnmLensNodeDirection

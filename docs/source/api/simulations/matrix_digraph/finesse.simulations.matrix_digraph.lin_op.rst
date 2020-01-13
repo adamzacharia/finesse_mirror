@@ -6,48 +6,18 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.lin_op
 
+Classes
+=======
 
-Overview
-========
+.. autosummary::
+    :toctree: lin_op/
 
-.. autoclass:: DeferredMatrixStore
-            
-
+    DeferredMatrixStore
 
 Enums
 =====
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: lin_op/
 
-        
-	MatrixStoreTypes
-
-
-
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-        
-	DeferredMatrixStore.matrix
-
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-        
-	DeferredMatrixStore.__init__
-	DeferredMatrixStore.ensure_built
-	DeferredMatrixStore.matadd
-	DeferredMatrixStore.matmul
-	DeferredMatrixStore.matmuladd
-	DeferredMatrixStore.matinv
-	DeferredMatrixStore.matinvN
-	DeferredMatrixStore.abs_sq
+    MatrixStoreTypes

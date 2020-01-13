@@ -1,6 +1,6 @@
-=========================================
-``finesse.knm`` --- Coupling coefficients
-=========================================
+===============
+``finesse.knm``
+===============
 
 .. automodule:: finesse.knm
 
@@ -9,10 +9,12 @@
 Functions
 =========
 
-.. rubric:: Coupling coefficient matrix computation
-
 .. autosummary::
     :toctree: generated/
 
-    zero_tem00_phase
     run_bayer_helms
+	zero_tem00_phase
+	flip_odd_horizontal
+	rev_all_gouy
+	knm_loss
+	log_knm_matrix

@@ -1,6 +1,6 @@
-===============================================
-``finesse.components.node.Port`` --- Port class
-===============================================
+================================
+``finesse.components.node.Port``
+================================
 
 .. currentmodule:: finesse.components.node
 
@@ -15,19 +15,11 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Port.attached_to
-    Port.component
-    Port.is_connected
-    Port.name
-    Port.nodes
-    Port.type
-
-Methods
-=======
-
-.. rubric:: Constructing a port
-
-.. autosummary::
-    :toctree: generated/
-
-    Port.__init__
+    Port.enabled
+	Port.type
+	Port.name
+	Port.component
+	Port.is_connected
+	Port.attached_to
+	Port.space
+	Port.nodes

@@ -2,23 +2,12 @@
 ``finesse.detectors.general.SymbolDetector``
 ============================================
 
-
-
 .. currentmodule:: finesse.detectors.general
-
 
 Overview
 ========
 
 .. autoclass:: SymbolDetector
-            
-
-
-
-
-
-
-
 
 Methods
 =======
@@ -26,6 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	SymbolDetector.__init__
-	SymbolDetector.get_output
+    SymbolDetector.get_output

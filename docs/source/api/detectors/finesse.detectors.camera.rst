@@ -6,13 +6,12 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-
 Classes
 =======
 
 .. autosummary::
     :toctree: camera/
 
-	Camera
+    Camera
 	CCD
 	Pixel

@@ -1,6 +1,6 @@
-=================================================
-``finesse.element.Operation`` --- Operation class
-=================================================
+=============================
+``finesse.element.Operation``
+=============================
 
 .. currentmodule:: finesse.element
 
@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    Operation.__init__
+	Operation.__init__
     Operation.eval

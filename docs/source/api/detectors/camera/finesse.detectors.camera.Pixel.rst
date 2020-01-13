@@ -16,4 +16,4 @@ Methods
     :toctree: generated/
 
 	Pixel.__init__
-	Pixel.get_output
+    Pixel.get_output

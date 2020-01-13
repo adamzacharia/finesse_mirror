@@ -6,37 +6,10 @@
 
 .. currentmodule:: finesse.simulations.basematrix
 
-
-Overview
-========
-
-.. autoclass:: BaseMatrixSimulation
-            
-
-
-
-
-
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-        
-	BaseMatrixSimulation.M
-	BaseMatrixSimulation.Mq
-
-
-Methods
+Classes
 =======
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: basematrix/
 
-        
-	BaseMatrixSimulation.active
-	BaseMatrixSimulation.print_matrix
-	BaseMatrixSimulation.set_source
-	BaseMatrixSimulation.solve
+    BaseMatrixSimulation

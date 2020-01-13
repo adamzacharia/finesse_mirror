@@ -1,38 +1,31 @@
-.. _components_beamsplitter:
-
-=================================================================
-``finesse.components.beamsplitter`` --- Beam-splitting components
-=================================================================
+===================================
+``finesse.components.beamsplitter``
+===================================
 
 .. automodule:: finesse.components.beamsplitter
 
-Overview
-========
 .. currentmodule:: finesse.components.beamsplitter
-.. autoclass:: Beamsplitter
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Beamsplitter.alpha
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a beam splitter
+.. autosummary::
+    :toctree: beamsplitter/
+
+    Beamsplitter
+
+Dataclasses
+===========
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: beamsplitter/
 
-    Beamsplitter.__init__
+    BeamsplitterKnmMatrices
 
-.. rubric:: Beam parameter tracing
+Enums
+=====
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: beamsplitter/
 
-    Beamsplitter.ABCD
+    KnmBSNodeDirection

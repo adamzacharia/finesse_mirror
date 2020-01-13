@@ -1,10 +1,9 @@
-.. _components_mechanical:
-
-===========================================================================
-``finesse.components.mechanical`` --- Mechanical components and connections
-===========================================================================
+=================================
+``finesse.components.mechanical``
+=================================
 
 .. automodule:: finesse.components.mechanical
+
 .. currentmodule:: finesse.components.mechanical
 
 Classes
@@ -14,4 +13,4 @@ Classes
     :toctree: mechanical/
 
     Joint
-    PZT
+	PZT

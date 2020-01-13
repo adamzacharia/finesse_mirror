@@ -2,21 +2,12 @@
 ``finesse.gaussian.BeamParam``
 ==============================
 
-
-
 .. currentmodule:: finesse.gaussian
-
 
 Overview
 ========
 
 .. autoclass:: BeamParam
-            
-
-
-
-
-
 
 Properties
 ==========
@@ -24,19 +15,11 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-        
-	BeamParam.wavelength
-	BeamParam.nr
+    BeamParam.nr
 	BeamParam.q
-	BeamParam.z
-	BeamParam.zr
 	BeamParam.w
 	BeamParam.divergence
-	BeamParam.w0
 	BeamParam.Rc
-	BeamParam.real
-	BeamParam.imag
-
 
 Methods
 =======
@@ -44,9 +27,8 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	BeamParam.__init__
-	BeamParam.wavelength
+    BeamParam.wavelength
 	BeamParam.z
 	BeamParam.zr
 	BeamParam.beamsize

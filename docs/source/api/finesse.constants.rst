@@ -1,5 +1,6 @@
-============================================
-``finesse.constants`` --- Physical constants
-============================================
+finesse.constants
+=================
 
-.. automodule:: finesse.constants
+.. currentmodule:: finesse
+
+.. autodata:: constants

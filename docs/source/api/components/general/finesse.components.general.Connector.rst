@@ -1,6 +1,6 @@
-============================================================
-``finesse.components.general.Connector`` --- Connector class
-============================================================
+========================================
+``finesse.components.general.Connector``
+========================================
 
 .. currentmodule:: finesse.components.general
 
@@ -15,33 +15,21 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Connector.nodes
-    Connector.electrical_nodes
-    Connector.mechanical_nodes
     Connector.optical_nodes
-    Connector.ports
+	Connector.mechanical_nodes
+	Connector.electrical_nodes
+	Connector.ports
+	Connector.nodes
 
 Methods
 =======
 
-.. rubric:: Constructing a connector
-
 .. autosummary::
     :toctree: generated/
 
-    Connector.__init__
-
-.. rubric:: Node coupling and interaction information
-
-.. autosummary::
-    :toctree: generated/
-
+	Connector.__init__
     Connector.coupling_type
-    Connector.interaction_type
-
-.. rubric:: Beam parameter tracing
-
-.. autosummary::
-    :toctree: generated/
-
-    Connector.ABCD
+	Connector.interaction_type
+	Connector.log_knm
+	Connector.k
+	Connector.ABCD

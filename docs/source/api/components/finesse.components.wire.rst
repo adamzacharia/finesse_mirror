@@ -1,24 +1,15 @@
-.. _components_wire:
-
-====================================================================
-``finesse.components.wire`` --- Wire-type objects between components
-====================================================================
+===========================
+``finesse.components.wire``
+===========================
 
 .. automodule:: finesse.components.wire
 
-Overview
-========
 .. currentmodule:: finesse.components.wire
-.. autoclass:: Wire
-    :show-inheritance:
 
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a wire
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: wire/
 
-    Wire.__init__
-    Wire.connect
+    Wire

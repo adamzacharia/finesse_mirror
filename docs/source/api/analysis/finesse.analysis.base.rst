@@ -1,28 +1,15 @@
-=================================================
-``finesse.analysis.base`` --- Base analysis class
-=================================================
+=========================
+``finesse.analysis.base``
+=========================
 
 .. automodule:: finesse.analysis.base
+
 .. currentmodule:: finesse.analysis.base
 
-Overview
-========
-
-.. autoclass:: BaseAnalysis
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    BaseAnalysis.solution
-
-Methods
+Classes
 =======
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: base/
 
-    BaseAnalysis.add_constraint
-    BaseAnalysis.run
+    BaseAnalysis

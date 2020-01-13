@@ -1,31 +1,31 @@
-.. _components_isolator:
-
-====================================================================
-``finesse.components.isolator`` --- Isolator type optical components
-====================================================================
+===============================
+``finesse.components.isolator``
+===============================
 
 .. automodule:: finesse.components.isolator
 
-Overview
-========
 .. currentmodule:: finesse.components.isolator
-.. autoclass:: Isolator
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Isolator.S
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing an isolator
+.. autosummary::
+    :toctree: isolator/
+
+    Isolator
+
+Dataclasses
+===========
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: isolator/
 
-    Isolator.__init__
+    IsolatorKnmMatrices
+
+Enums
+=====
+
+.. autosummary::
+    :toctree: isolator/
+
+    KnmIsolatorNodeDirection

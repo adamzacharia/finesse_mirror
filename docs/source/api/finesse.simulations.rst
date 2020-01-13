@@ -1,6 +1,16 @@
-===========================================
-``finesse.simulations`` --- Model execution
-===========================================
+=======================
+``finesse.simulations``
+=======================
 
 .. automodule:: finesse.simulations
-    :members:
+
+.. autosummary::
+    :toctree: simulations/
+
+    finesse.simulations.KLU
+	finesse.simulations.base
+	finesse.simulations.basematrix
+	finesse.simulations.debug
+	finesse.simulations.dense
+	finesse.simulations.digraph
+	finesse.simulations.matrix_digraph

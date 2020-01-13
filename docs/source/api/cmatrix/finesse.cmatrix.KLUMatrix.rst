@@ -2,23 +2,12 @@
 ``finesse.cmatrix.KLUMatrix``
 =============================
 
-
-
 .. currentmodule:: finesse.cmatrix
-
 
 Overview
 ========
 
 .. autoclass:: KLUMatrix
-            
-
-
-
-
-
-
-
 
 Methods
 =======
@@ -26,7 +15,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
-	KLUMatrix.factor
+    KLUMatrix.factor
 	KLUMatrix.refactor
 	KLUMatrix.solve
