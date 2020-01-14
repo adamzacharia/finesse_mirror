@@ -1,10 +1,10 @@
-========================================
-``finesse.exceptions`` --- Custom errors
-========================================
+======================
+``finesse.exceptions``
+======================
 
 .. automodule:: finesse.exceptions
-.. currentmodule:: finesse.exceptions
 
+.. currentmodule:: finesse.exceptions
 
 Classes
 =======
@@ -13,6 +13,6 @@ Classes
     :toctree: exceptions/
 
     ComponentNotConnected
-    NodeException
-    ParameterLocked
-    TotalReflectionError
+	ParameterLocked
+	NodeException
+	TotalReflectionError

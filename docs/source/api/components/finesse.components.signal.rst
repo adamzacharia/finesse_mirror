@@ -1,32 +1,15 @@
-.. _components_signal:
-
-==============================================================
-``finesse.components.signal`` --- Signal generation components
-==============================================================
+=============================
+``finesse.components.signal``
+=============================
 
 .. automodule:: finesse.components.signal
 
-Overview
-========
 .. currentmodule:: finesse.components.signal
-.. autoclass:: SignalGenerator
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    SignalGenerator.amplitude
-    SignalGenerator.phase
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a SignalGenerator
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: signal/
 
-    SignalGenerator.__init__
+    SignalGenerator

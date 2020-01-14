@@ -15,7 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-	CCD.x
+    CCD.x
 	CCD.y
 
 Methods
@@ -25,5 +25,5 @@ Methods
     :toctree: generated/
 
 	CCD.__init__
-	CCD.get_output
+    CCD.get_output
 	CCD.at

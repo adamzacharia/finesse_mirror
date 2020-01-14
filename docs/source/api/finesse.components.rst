@@ -1,6 +1,26 @@
-====================================================
-``finesse.components`` --- Interferometer components
-====================================================
+======================
+``finesse.components``
+======================
 
 .. automodule:: finesse.components
-    :members:
+
+.. autosummary::
+    :toctree: components/
+
+    finesse.components.beamsplitter
+	finesse.components.cavity
+	finesse.components.electronics
+	finesse.components.general
+	finesse.components.isolator
+	finesse.components.laser
+	finesse.components.lens
+	finesse.components.matrixfill
+	finesse.components.mechanical
+	finesse.components.mirror
+	finesse.components.modulator
+	finesse.components.node
+	finesse.components.nothing
+	finesse.components.photodiode
+	finesse.components.signal
+	finesse.components.space
+	finesse.components.wire

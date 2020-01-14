@@ -1,9 +1,14 @@
-===========================================================
-``finesse.analysis.axes`` --- Basic parameter scan analyses
-===========================================================
+finesse.analysis.axes
+=====================
 
 .. automodule:: finesse.analysis.axes
-.. currentmodule:: finesse.analysis.axes
 
-Overview
-========
+   .. rubric:: Classes
+
+   .. autosummary::
+
+      BaseXAxis
+      X0Axis
+      X1Axis
+      X2Axis
+      X3Axis

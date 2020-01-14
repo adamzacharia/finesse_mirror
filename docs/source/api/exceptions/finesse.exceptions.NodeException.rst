@@ -2,20 +2,12 @@
 ``finesse.exceptions.NodeException``
 ====================================
 
-
 .. currentmodule:: finesse.exceptions
-
 
 Overview
 ========
 
 .. autoclass:: NodeException
-
-
-
-
-
-
 
 Properties
 ==========
@@ -23,15 +15,4 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-
-	NodeException.node
-
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-
-	NodeException.__init__
+    NodeException.node

@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-
 Overview
 ========
 
@@ -16,7 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-	Camera.is_waist_scaled
+    Camera.is_waist_scaled
 	Camera.is_monochromatic
 
 Methods
@@ -26,4 +25,4 @@ Methods
     :toctree: generated/
 
 	Camera.__init__
-	Camera.get_output
+    Camera.get_output

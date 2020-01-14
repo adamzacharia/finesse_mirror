@@ -6,23 +6,11 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SRABE_GE
 
-
-
-
-
-
-
-
-
-
-
-
 Functions
 =========
 
 .. autosummary::
     :toctree: generated/
 
-        
-	reduceGE
+    reduceGE
 	reduceGE_testing

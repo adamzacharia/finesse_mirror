@@ -6,13 +6,11 @@
 
 .. currentmodule:: finesse.detectors.general
 
-
 Classes
 =======
 
 .. autosummary::
     :toctree: general/
 
-        
-	Detector
+    Detector
 	SymbolDetector

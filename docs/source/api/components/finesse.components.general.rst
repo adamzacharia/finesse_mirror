@@ -1,18 +1,31 @@
-.. _components_general:
-
-===========================================================
-``finesse.components.general`` --- Base component interface
-===========================================================
+==============================
+``finesse.components.general``
+==============================
 
 .. automodule:: finesse.components.general
+
 .. currentmodule:: finesse.components.general
+
+Classes
+=======
+
+.. autosummary::
+    :toctree: general/
+
+    FrequencyGenerator
+	Connector
+	Variable
+	Surface
 
 Enums
 =====
 
-.. autoclass:: CouplingType
-.. autoclass:: InteractionType
-.. autoclass:: SurfaceType
+.. autosummary::
+    :toctree: general/
+
+    CouplingType
+	SurfaceType
+	InteractionType
 
 Functions
 =========
@@ -21,14 +34,3 @@ Functions
     :toctree: generated/
 
     determine_coupling_type
-
-Classes
-=======
-
-.. autosummary::
-    :toctree: general/
-
-    Connector
-    FrequencyGenerator
-    Surface
-    Variable

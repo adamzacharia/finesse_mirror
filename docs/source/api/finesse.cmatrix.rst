@@ -1,6 +1,6 @@
-======================================================
-``finesse.cmatrix`` --- Sparse matrix solving with KLU
-======================================================
+===================
+``finesse.cmatrix``
+===================
 
 .. automodule:: finesse.cmatrix
 
@@ -13,6 +13,6 @@ Classes
     :toctree: cmatrix/
 
     CCSMatrix
-    KLUMatrix
-    SubCCSMatrixView
-    SubCCSMatrixViewDiagonal
+	SubCCSMatrixView
+	SubCCSMatrixViewDiagonal
+	KLUMatrix

@@ -2,21 +2,12 @@
 ``finesse.tracing.tracesolution.UtilityTraceSolution``
 ======================================================
 
-
-
 .. currentmodule:: finesse.tracing.tracesolution
-
 
 Overview
 ========
 
 .. autoclass:: UtilityTraceSolution
-            
-
-
-
-
-
 
 Properties
 ==========
@@ -24,10 +15,8 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-        
-	UtilityTraceSolution.beamsizes
+    UtilityTraceSolution.beamsizes
 	UtilityTraceSolution.distances
-
 
 Methods
 =======
@@ -35,6 +24,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	UtilityTraceSolution.__init__
-	UtilityTraceSolution.plot
+    UtilityTraceSolution.plot

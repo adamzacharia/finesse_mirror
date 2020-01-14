@@ -4,10 +4,6 @@ instance.
 
 Listed below are all the sub-modules of the ``tracing`` module with
 a brief description of the contents of each.
-
-.. autosummary::
-    :toctree: tracing/
-    {contents}
 """
 
 import enum
@@ -31,8 +27,3 @@ from finesse.tracing.tracesolution import (
     UtilityTraceSolution,
     TraceDataEntry,
 )
-
-if __doc__:
-    from finesse.utilities.misc import _collect_submodules
-
-    __doc__ = __doc__.format(contents=_collect_submodules("tracing"))

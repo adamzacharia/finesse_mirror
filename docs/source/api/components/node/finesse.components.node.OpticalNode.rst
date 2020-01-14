@@ -1,6 +1,6 @@
-=============================================================
-``finesse.components.node.OpticalNode`` --- OpticalNode class
-=============================================================
+=======================================
+``finesse.components.node.OpticalNode``
+=======================================
 
 .. currentmodule:: finesse.components.node
 
@@ -15,14 +15,10 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    OpticalNode.space
     OpticalNode.is_input
-    OpticalNode.opposite
-    OpticalNode.port
-    OpticalNode.q
-    OpticalNode.q_mode
-    OpticalNode.qx
-    OpticalNode.qy
+	OpticalNode.opposite
+	OpticalNode.q_mode
+	OpticalNode.space
 
 Methods
 =======
@@ -30,4 +26,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    OpticalNode.__init__
+	OpticalNode.__init__
+    OpticalNode.q
+	OpticalNode.qx
+	OpticalNode.qy

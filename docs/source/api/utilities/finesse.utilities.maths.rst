@@ -1,6 +1,6 @@
-====================================================
-``finesse.utilities.maths`` -- Mathematical routines
-====================================================
+===========================
+``finesse.utilities.maths``
+===========================
 
 .. automodule:: finesse.utilities.maths
 
@@ -9,16 +9,9 @@
 Functions
 =========
 
-.. rubric:: Complex numbers
-
-.. autosummary::
-    :toctree: generated/
-
-    zrotate
-
-.. rubric:: Higher Order Modes
-
 .. autosummary::
     :toctree: generated/
 
     apply_ABCD
+	zrotate
+	complex_equal

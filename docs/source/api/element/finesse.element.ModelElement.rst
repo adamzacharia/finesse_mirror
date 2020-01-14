@@ -1,6 +1,6 @@
-=======================================================
-``finesse.element.ModelElement`` --- Element of a model
-=======================================================
+================================
+``finesse.element.ModelElement``
+================================
 
 .. currentmodule:: finesse.element
 
@@ -16,13 +16,5 @@ Properties
     :toctree: generated/
 
     ModelElement.parameters
-    ModelElement.name
-    ModelElement.has_model
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    ModelElement.__init__
+	ModelElement.name
+	ModelElement.has_model

@@ -1,6 +1,6 @@
-======================================================================
-``finesse.tracing.assembly.TargetParameter`` --- TargetParameter class
-======================================================================
+============================================
+``finesse.tracing.assembly.TargetParameter``
+============================================
 
 .. currentmodule:: finesse.tracing.assembly
 
@@ -12,8 +12,6 @@ Overview
 Properties
 ==========
 
-.. rubric:: Current value
-
 .. autosummary::
     :toctree: generated/
 
@@ -22,16 +20,8 @@ Properties
 Methods
 =======
 
-.. rubric:: Constructing a target parameter
-
 .. autosummary::
     :toctree: generated/
 
-    TargetParameter.__init__
-
-.. rubric:: Cost function
-
-.. autosummary::
-    :toctree: generated/
-
+	TargetParameter.__init__
     TargetParameter.cost

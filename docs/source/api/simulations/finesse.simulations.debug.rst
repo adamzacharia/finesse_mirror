@@ -1,12 +1,15 @@
-======================================================
-``finesse.simulations.debug`` --- Debugging simulation
-======================================================
+=============================
+``finesse.simulations.debug``
+=============================
 
 .. automodule:: finesse.simulations.debug
+
 .. currentmodule:: finesse.simulations.debug
 
-Overview
-========
+Classes
+=======
 
-.. autoclass:: DebugSimulation
-    :show-inheritance:
+.. autosummary::
+    :toctree: debug/
+
+    DebugSimulation

@@ -1,6 +1,17 @@
-============================================
-``finesse.detectors`` --- Nonphysical probes
-============================================
+=====================
+``finesse.detectors``
+=====================
 
 .. automodule:: finesse.detectors
-    :members:
+
+.. autosummary::
+    :toctree: detectors/
+
+    finesse.detectors.amplitude_detector
+	finesse.detectors.bpdetector
+	finesse.detectors.camera
+	finesse.detectors.compute
+	finesse.detectors.general
+	finesse.detectors.gouy
+	finesse.detectors.powerdetector
+	finesse.detectors.quantum_noise_detector

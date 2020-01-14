@@ -1,33 +1,31 @@
-.. _components_modulator:
-
-======================================================================
-``finesse.components.modulator`` --- Modulator type optical components
-======================================================================
+================================
+``finesse.components.modulator``
+================================
 
 .. automodule:: finesse.components.modulator
 
-Overview
-========
 .. currentmodule:: finesse.components.modulator
-.. autoclass:: Modulator
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Modulator.f
-    Modulator.phase
-    Modulator.order
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a modulator
+.. autosummary::
+    :toctree: modulator/
+
+    Modulator
+
+Dataclasses
+===========
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: modulator/
 
-    Modulator.__init__
+    ModulatorKnmMatrices
+
+Enums
+=====
+
+.. autosummary::
+    :toctree: modulator/
+
+    KnmModulatorNodeDirection

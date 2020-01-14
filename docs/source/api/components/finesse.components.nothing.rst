@@ -1,23 +1,15 @@
-.. _components_nothing:
-
-=================================================================
-``finesse.components.nothing`` --- Object representing null point
-=================================================================
+==============================
+``finesse.components.nothing``
+==============================
 
 .. automodule:: finesse.components.nothing
 
-Overview
-========
 .. currentmodule:: finesse.components.nothing
-.. autoclass:: Nothing
-    :show-inheritance:
 
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a null point
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: nothing/
 
-    Nothing.__init__
+    Nothing

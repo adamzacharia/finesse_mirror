@@ -12,4 +12,4 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-	plot
+    plot

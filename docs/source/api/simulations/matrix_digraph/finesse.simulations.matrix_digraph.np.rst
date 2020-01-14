@@ -6,24 +6,12 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.np
 
-
-
-
-
-
-
-
-
-
-
-
 Functions
 =========
 
 .. autosummary::
     :toctree: generated/
 
-        
-	matrix_stack
+    matrix_stack
 	broadcast_deep
 	broadcast_shapes

@@ -1,22 +1,15 @@
-finesse.detectors.quantum\_noise\_detector
-==========================================
+============================================
+``finesse.detectors.quantum_noise_detector``
+============================================
 
 .. automodule:: finesse.detectors.quantum_noise_detector
 
-   
-   
-   
+.. currentmodule:: finesse.detectors.quantum_noise_detector
 
-   
-   
-   .. rubric:: Classes
+Classes
+=======
 
-   .. autosummary::
-   
-      QuantumNoiseDetector
-   
-   
+.. autosummary::
+    :toctree: quantum_noise_detector/
 
-   
-   
-   
+    QuantumNoiseDetector

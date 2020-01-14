@@ -1,6 +1,6 @@
-============================================================
-``finesse.tracing.tracesolution`` --- Beam tracing solutions
-============================================================
+=================================
+``finesse.tracing.tracesolution``
+=================================
 
 .. automodule:: finesse.tracing.tracesolution
 
@@ -12,6 +12,6 @@ Classes
 .. autosummary::
     :toctree: tracesolution/
 
-	BaseTraceSolution
+    BaseTraceSolution
 	SimulationTraceSolution
 	UtilityTraceSolution

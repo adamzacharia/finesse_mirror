@@ -161,6 +161,9 @@ class ArraySolution(BaseSolution):
         figsize_scale=1,
         show=True,
     ):
+        """
+        See :func:`finesse.plotting.plot`.
+        """
         return plot(
             self, detectors, index, log, logx, logy, degrees, cmap, figsize_scale, show
         )

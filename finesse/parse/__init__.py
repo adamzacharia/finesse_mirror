@@ -3,10 +3,6 @@ Parsing of both Finesse 3 model files and Finesse 2 `.kat` files.
 
 Listed below are all the sub-modules of the ``parse`` module with
 a brief description of the contents of each.
-
-.. autosummary::
-    :toctree: parse/
-    {contents}
 """
 
 import os
@@ -58,9 +54,3 @@ def get_parser(finesse2=False):
     else:
         k = KatParser()
     return k
-
-
-if __doc__:
-    from finesse.utilities.misc import _collect_submodules
-
-    __doc__ = __doc__.format(contents=_collect_submodules("parse"))

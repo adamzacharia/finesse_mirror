@@ -1,40 +1,15 @@
-.. _components_space:
-
-======================================================================
-``finesse.components.space`` --- Space-type objects between components
-======================================================================
+============================
+``finesse.components.space``
+============================
 
 .. automodule:: finesse.components.space
 
-Overview
-========
 .. currentmodule:: finesse.components.space
-.. autoclass:: Space
-    :show-inheritance:
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Space.L
-    Space.nr
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a space
-
 .. autosummary::
-    :toctree: generated/
+    :toctree: space/
 
-    Space.__init__
-    Space.connect
-
-.. rubric:: Beam parameter tracing
-
-.. autosummary::
-    :toctree: generated/
-
-    Space.ABCD
+    Space

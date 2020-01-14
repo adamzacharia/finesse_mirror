@@ -99,13 +99,58 @@ cdef complex_t spectral_beam_pixel(
 
     return z_ij
 
-cpdef complex_t pixel_output(
-    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs,
+def pixel_output(
+    BaseSimulation DC, Py_ssize_t node_id,
+    double[::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double x, double y,
     double nr, double lambda0,
     bint zero_tem00_gouy, f=None
 ):
+    """
+    Computes a single pixel, at the specified `x` and `y` positions, of the image
+    of a beam.
+
+    Parameters
+    ----------
+    DC : BaseSimulation
+        The simulation handle.
+
+    node_id : int
+        Index / ID of the node to compute the image at.
+
+    freqs : array-like
+        Array of frequency values in the simulation.
+
+    homs : : np.ndarray
+        Array of HG modes included in the simulation, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    qx : complex
+        Beam parameter at the node, in the tangential plane.
+
+    qy : complex
+        Beam parameter at the node, in the sagittal plane.
+
+    x : double
+        Position of pixel in x-dimension.
+
+    y : double
+        Position of pixel in y-dimension.
+
+    nr : double
+        Refractive index of the associated space attached to the node.
+
+    lambda0 : double
+        Default wavelength of the model.
+
+    zero_tem00_gouy : bool
+        Flag indicating whether to to zero the phase of TEM00.
+
+    f : double, optional
+        Probing frequency. Defaults to `None` such that the image pixel
+        is computed over all frequencies.
+    """
     cdef double given_freq
 
     if f is not None:
@@ -123,16 +168,60 @@ cpdef complex_t pixel_output(
 
 
 def ccd_output(
-    BaseSimulation DC, Py_ssize_t node_id, double[::1] freqs, int[:, ::1] homs,
-    complex_t qx, complex_t qy, double nr,
-    double lambda0, double[::1] x, double[::1] y, bint zero_tem00_gouy,
-    complex_t[:, ::1] out, f=None
+    BaseSimulation DC, Py_ssize_t node_id,
+    double[::1] freqs, int[:, ::1] homs,
+    complex_t qx, complex_t qy,
+    double nr, double lambda0,
+    double[::1] x, double[::1] y,
+    bint zero_tem00_gouy, complex_t[:, ::1] out,
+    f=None
 ):
     """
-    ccd_output(DC, node, freqs, homs, qx, qy, nr, lambda0, x, y, zero_tem00_gouy, out, f)
-
-    Computes the output image on a CCD at a specified `node` with the given `x` and `y`
+    Computes the output image on a CCD at a specified node with the given `x` and `y`
     co-ordinate arrays.
+
+    Parameters
+    ----------
+    DC : BaseSimulation
+        The simulation handle.
+
+    node_id : int
+        Index / ID of the node to compute the image at.
+
+    freqs : array-like
+        Array of frequency values in the simulation.
+
+    homs : : np.ndarray
+        Array of HG modes included in the simulation, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    qx : complex
+        Beam parameter at the node, in the tangential plane.
+
+    qy : complex
+        Beam parameter at the node, in the sagittal plane.
+
+    nr : double
+        Refractive index of the associated space attached to the node.
+
+    lambda0 : double
+        Default wavelength of the model.
+
+    x : array-like
+        Array of x co-ordinates for image data.
+
+    y : array-like
+        Array of y co-ordinates for image data.
+
+    zero_tem00_gouy : bool
+        Flag indicating whether to to zero the phase of TEM00.
+
+    out : array-like
+        Array in which to store the output image data.
+
+    f : double, optional
+        Probing frequency. Defaults to `None` such that the image
+        is computed over all frequencies.
     """
     cdef:
         Py_ssize_t i, j

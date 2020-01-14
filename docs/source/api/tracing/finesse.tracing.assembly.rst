@@ -6,14 +6,12 @@
 
 .. currentmodule:: finesse.tracing.assembly
 
-
 Classes
 =======
 
 .. autosummary::
     :toctree: assembly/
 
-        
-	Assembly
+    Assembly
 	FreeParameter
 	TargetParameter

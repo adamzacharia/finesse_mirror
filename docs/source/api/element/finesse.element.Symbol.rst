@@ -1,6 +1,6 @@
-===========================================
-``finesse.element.Symbol`` --- Symbol class
-===========================================
+==========================
+``finesse.element.Symbol``
+==========================
 
 .. currentmodule:: finesse.element
 
@@ -15,22 +15,8 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Symbol.is_changing
     Symbol.value
-
-.. rubric:: Mathematical operations
-
-.. autosummary::
-    :toctree: generated/
-
-    Symbol.conjugate
-    Symbol.conj
-    Symbol.exp
-    Symbol.radians
-    Symbol.sin
-    Symbol.cos
-    Symbol.tan
-    Symbol.sqrt
+	Symbol.is_changing
 
 Methods
 =======
@@ -38,5 +24,13 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    Symbol.changing_parameters
-    Symbol.parameters
+    Symbol.conjugate
+	Symbol.conj
+	Symbol.exp
+	Symbol.sin
+	Symbol.cos
+	Symbol.tan
+	Symbol.sqrt
+	Symbol.radians
+	Symbol.parameters
+	Symbol.changing_parameters

@@ -1,12 +1,15 @@
-=====================================================
-``finesse.simulations.KLU`` --- KLU matrix simulation
-=====================================================
+===========================
+``finesse.simulations.KLU``
+===========================
 
 .. automodule:: finesse.simulations.KLU
+
 .. currentmodule:: finesse.simulations.KLU
 
-Overview
-========
+Classes
+=======
 
-.. autoclass:: KLUSimulation
-    :show-inheritance:
+.. autosummary::
+    :toctree: KLU/
+
+    KLUSimulation

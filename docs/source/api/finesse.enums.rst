@@ -6,7 +6,10 @@
 
 .. currentmodule:: finesse.enums
 
-Overview
-========
+Enums
+=====
 
-.. autoclass:: SpatialType
+.. autosummary::
+    :toctree: enums/
+
+    SpatialType

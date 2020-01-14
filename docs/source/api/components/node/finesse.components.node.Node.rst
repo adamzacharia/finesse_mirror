@@ -1,6 +1,6 @@
-===============================================
-``finesse.components.node.Node`` --- Node class
-===============================================
+================================
+``finesse.components.node.Node``
+================================
 
 .. currentmodule:: finesse.components.node
 
@@ -15,19 +15,20 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Node.component
-    Node.direction
     Node.full_name
-    Node.name
-    Node.port_name
-    Node.type
+	Node.port_name
+	Node.type
+	Node.direction
+	Node.port
+	Node.name
+	Node.tag
+	Node.component
 
 Methods
 =======
 
-.. rubric:: Constructing a node
-
 .. autosummary::
     :toctree: generated/
 
-    Node.__init__
+	Node.__init__
+    Node.is_neighbour

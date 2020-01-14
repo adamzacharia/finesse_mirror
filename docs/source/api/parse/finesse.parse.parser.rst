@@ -6,20 +6,21 @@
 
 .. currentmodule:: finesse.parse.parser
 
-
-Overview
-========
-
-.. autoclass:: KatParser
-
-Methods
+Classes
 =======
+
+.. autosummary::
+    :toctree: parser/
+
+    KatParser
+
+Functions
+=========
 
 .. autosummary::
     :toctree: generated/
 
-
-	KatParser.__init__
-	KatParser.reset
-	KatParser.parse
-	KatParser.build
+    maxtem
+	lambda0
+	modes
+	startnode

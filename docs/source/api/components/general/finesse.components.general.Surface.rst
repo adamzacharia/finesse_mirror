@@ -1,6 +1,6 @@
-========================================================
-``finesse.components.general.Surface`` --- Surface class
-========================================================
+======================================
+``finesse.components.general.Surface``
+======================================
 
 .. currentmodule:: finesse.components.general
 
@@ -15,5 +15,14 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    Surface.mass
+    Surface.type
+
+Methods
+=======
+
+.. autosummary::
+    :toctree: generated/
+
+	Surface.__init__
     Surface.Rc
+	Surface.mass

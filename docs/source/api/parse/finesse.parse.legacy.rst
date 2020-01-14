@@ -6,19 +6,18 @@
 
 .. currentmodule:: finesse.parse.legacy
 
-
-Overview
-========
-
-.. autoclass:: KatParser
-
-Methods
+Classes
 =======
+
+.. autosummary::
+    :toctree: legacy/
+
+    KatParser
+
+Functions
+=========
 
 .. autosummary::
     :toctree: generated/
 
-	KatParser.__init__
-	KatParser.reset
-	KatParser.parse
-	KatParser.build
+    find_column

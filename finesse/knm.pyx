@@ -277,7 +277,7 @@ cdef void _bayer_helms_outer_loop(
             )
         out[i][j] = knm_single
 
-cpdef void run_bayer_helms(
+def run_bayer_helms(
     complex_t[:, ::1] out,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
@@ -287,15 +287,13 @@ cpdef void run_bayer_helms(
     double lambda0,
     bint reverse_gouy
 ):
-    """
-    run_bayer_helms(out, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, lambda0)
-
-    Compute the knmn'm' matrix using the Bayer-Helms analytic method.
+    r"""
+    Compute the :math:`k_{nmn'm'}` matrix using the Bayer-Helms analytic method.
 
     Parameters
     ----------
     out : np.ndarray
-        Array (2D) in which the coupling coefficient matrix is stored.
+        Matrix in which the coupling coefficient matrix is stored.
 
     qx1 : np.complex128
         Input beam parameter in tangential plane.
@@ -324,6 +322,10 @@ cpdef void run_bayer_helms(
 
     lambda0 : float
         Default wavelength of the light field, in metres.
+
+    reverse_gouy : bool
+        If true sets the coupling coefficients, for each mode coupling,
+        using the reverse gouy phase.
     """
     cdef:
         Py_ssize_t N = all_tem_HG.shape[0]
@@ -346,26 +348,15 @@ cpdef void run_bayer_helms(
                              all_tem_HG, lambda0, reverse_gouy,
                              i, N)
 
-cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
+def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
     """
-    zero_tem00_phase(knm_mat, all_tem_HG, turn)
-
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
 
     Parameters
     ----------
     knm_mat : np.ndarray
-        The array (2D) of coupling coefficients.
-
-    all_tem_HG : np.ndarray
-        Array of HG modes that the couplings were computed between, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    turn : bool
-        Flag indicating whether to check for the need to flip specific elements
-        of the coupling coefficient matrix; set to `True` for any :class:`.Mirror`
-        or :class:`.Beamsplitter` reflection couplings.
+        The matrix of coupling coefficients.
 
     out : np.ndarray, optional
         Optional array in which store the computed results. Defaults
@@ -387,8 +378,26 @@ cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=Non
             else:
                 out[i][j] = offset_knm
 
-cpdef void flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG,
+def flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG,
                                complex_t[:, ::1] out=None):
+    """
+    Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
+    the :math:`k_{0000}` coupling coefficient.
+
+    Parameters
+    ----------
+    knm_mat : np.ndarray
+        The matrix of coupling coefficients.
+
+    all_tem_HG : np.ndarray
+        Array of HG modes to compute couplings between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    out : np.ndarray, optional
+        Optional array in which store the computed results. Defaults
+        to `None` such that `knm_mat` itself is modified. Note that,
+        if specified, `out.shape` must be identical to `knm_mat.shape`.
+    """
     cdef:
         Py_ssize_t i, j
         int n2
@@ -404,7 +413,7 @@ cpdef void flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG
                 else:
                     out[i][j] = -knm_mat[i][j]
 
-cpdef void rev_all_gouy(
+def rev_all_gouy(
     complex_t[:, ::1] knm_mat,
     int[:, ::1] all_tem_HG,
     complex_t qx1, complex_t qy1,
@@ -412,12 +421,10 @@ cpdef void rev_all_gouy(
     complex_t[:, ::1] out=None
 ):
     """
-    rev_all_gouy(knm_mat, all_tem_HG, qx1, qy1, qx2, qy2, out)
-
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
 
-    This is required for k_nmnm calculations because in Finesse the Gouy phase
+    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the Gouy phase
     is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
     the coupling coefficients are derived using a formula in which the Gouy phase
     resides in the equation for the spatial profile.
@@ -472,17 +479,16 @@ cpdef void rev_all_gouy(
             else:
                 out[i][j] = gouy_rev_knm
 
-cpdef void knm_loss(
+def knm_loss(
     complex_t[:, ::1] knm_mat,
     double[::1] out
 ):
     """
-    knm_loss(knm_mat, out)
-
     Computes total losses from each mode (n, m) to all
-    (ni, mi) coupling. Note this function requires that
-    the array underlying the view `out` be initialised
-    with all ones.
+    (ni, mi) coupling.
+
+    *Note this function requires that the array underlying
+    the view `out` be initialised with all ones.*
 
     Parameters
     ----------
@@ -506,6 +512,31 @@ def log_knm_matrix(
     unicode pre_string,
     int[:, ::1] couplings=None
 ):
+    """
+    Translates a coupling coefficient matrix into an easily-readable
+    string.
+
+    Parameters
+    ----------
+    knm : np.ndarray
+        The matrix of coupling coefficients.
+
+    homs : np.ndarray
+        Array of HG modes that the couplings were computed between, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    pre_string : str
+        String to precede the coupling coefficient matrix string.
+
+    couplings : np.ndarray, optional
+        HG mode couplings to include. Defaults to `None` such that all couplings
+        are logged. Formatted indentically to the `homs` argument.
+
+    Returns
+    -------
+    out : str
+        A string showing the values of the couplings in `knm`.
+    """
     cdef:
         Py_ssize_t i, j, k
         int n1, m1, n2, m2, nc1, mc1, nc2, mc2
@@ -521,7 +552,8 @@ def log_knm_matrix(
             m2 = homs[j][1]
 
             if couplings is None:
-                log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+                log_string += (f"\telement [{i}][{j}]: coupling {n1} {m1} "
+                               f"-> {n2} {m2} = {knm[i][j]}\n")
             else:
                 for k in range(couplings.shape[0]):
                     nc1 = couplings[k][0]
@@ -529,7 +561,8 @@ def log_knm_matrix(
                     nc2 = couplings[k][2]
                     mc2 = couplings[k][3]
                     if n1 == nc1 and m1 == mc1 and n2 == nc2 and m2 == mc2:
-                        log_string += f"\telement [{i}][{j}]: coupling {n1} {m1} -> {n2} {m2} = {knm[i][j]}\n"
+                        log_string += (f"\telement [{i}][{j}]: coupling {n1} {m1} "
+                                       f"-> {n2} {m2} = {knm[i][j]}\n")
                         break
 
     return log_string

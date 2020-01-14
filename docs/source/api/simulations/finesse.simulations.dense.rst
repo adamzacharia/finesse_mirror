@@ -1,12 +1,15 @@
-=========================================================
-``finesse.simulations.dense`` --- Dense matrix simulation
-=========================================================
+=============================
+``finesse.simulations.dense``
+=============================
 
 .. automodule:: finesse.simulations.dense
+
 .. currentmodule:: finesse.simulations.dense
 
-Overview
-========
+Classes
+=======
 
-.. autoclass:: DenseSimulation
-    :show-inheritance:
+.. autosummary::
+    :toctree: dense/
+
+    DenseSimulation

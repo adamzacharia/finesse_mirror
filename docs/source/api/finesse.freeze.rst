@@ -1,8 +1,18 @@
-=================================================
-``finesse.freeze`` --- Freezable object utilities
-=================================================
+==================
+``finesse.freeze``
+==================
 
 .. automodule:: finesse.freeze
+
+.. currentmodule:: finesse.freeze
+
+Classes
+=======
+
+.. autosummary::
+    :toctree: freeze/
+
+    Freezable
 
 Functions
 =========
@@ -11,20 +21,3 @@ Functions
     :toctree: generated/
 
     canFreeze
-
-Classes
-=======
-.. currentmodule:: finesse.freeze
-.. autoclass:: Freezable
-
---------
-
-``Freezable`` Methods
-=====================
-
-.. rubric:: Constructing a freezable instance
-
-.. autosummary::
-    :toctree: generated/
-
-    Freezable.__init__

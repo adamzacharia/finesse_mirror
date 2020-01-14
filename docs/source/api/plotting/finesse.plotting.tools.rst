@@ -12,4 +12,4 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-	add_colorbar
+    add_colorbar

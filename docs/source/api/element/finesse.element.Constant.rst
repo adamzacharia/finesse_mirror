@@ -1,6 +1,6 @@
-===============================================
-``finesse.element.Constant`` --- Constant class
-===============================================
+============================
+``finesse.element.Constant``
+============================
 
 .. currentmodule:: finesse.element
 
@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    Constant.__init__
+	Constant.__init__
     Constant.eval

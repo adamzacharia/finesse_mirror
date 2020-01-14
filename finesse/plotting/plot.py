@@ -30,9 +30,9 @@ def plot(
 
     .. note::
 
-        It is recommended to use this method alongside the features of the :mod:`finesse.plotting`
-        sub-module. This then means that all figures produced by this function will use matplotlib
-        rcParams corresponding to the style selected with :func:`finesse.plotting.use`.
+        It is recommended to use this function with :func:`finesse.plotting.init`. This then means
+        that all figures produced by this function will use matplotlib rcParams corresponding to the
+        style selected.
 
         For example::
 

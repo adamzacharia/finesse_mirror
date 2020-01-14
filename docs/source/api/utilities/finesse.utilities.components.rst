@@ -1,17 +1,12 @@
-=======================================================
-``finesse.utilities.components`` -- Component utilities
-=======================================================
+finesse.utilities.components
+============================
 
 .. automodule:: finesse.utilities.components
 
-.. currentmodule:: finesse.utilities.components
 
-Functions
-=========
 
-.. rubric:: Space utilities
+   .. rubric:: Functions
 
-.. autosummary::
-    :toctree: generated/
+   .. autosummary::
 
-    refractive_indices
+      refractive_indices

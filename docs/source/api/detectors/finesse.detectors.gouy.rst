@@ -1,7 +1,16 @@
-==========================
-``finesse.detectors.gouy``
-==========================
+finesse.detectors.gouy
+======================
 
 .. automodule:: finesse.detectors.gouy
 
-.. currentmodule:: finesse.detectors.gouy
+
+
+
+
+
+
+   .. rubric:: Classes
+
+   .. autosummary::
+
+      Gouy

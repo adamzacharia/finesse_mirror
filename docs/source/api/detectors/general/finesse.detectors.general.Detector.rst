@@ -2,21 +2,12 @@
 ``finesse.detectors.general.Detector``
 ======================================
 
-
-
 .. currentmodule:: finesse.detectors.general
-
 
 Overview
 ========
 
 .. autoclass:: Detector
-            
-
-
-
-
-
 
 Properties
 ==========
@@ -24,11 +15,9 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-        
-	Detector.dtype
+    Detector.dtype
 	Detector.unit
 	Detector.label
-
 
 Methods
 =======
@@ -36,6 +25,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-        
 	Detector.__init__
-	Detector.get_output
+    Detector.get_output

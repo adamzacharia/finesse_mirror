@@ -6,31 +6,13 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SRE_presolved_CSC
 
-
-Overview
-========
-
-.. autoclass:: SREPresolvedCSC
-            
-
-
-
-
-
-
-
-
-Methods
+Classes
 =======
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: SRE_presolved_CSC/
 
-        
-	SREPresolvedCSC.__init__
-	SREPresolvedCSC.from_inverter
-	SREPresolvedCSC.update_solve
-
+    SREPresolvedCSC
 
 Functions
 =========
@@ -38,5 +20,4 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-        
-	to_csc
+    to_csc

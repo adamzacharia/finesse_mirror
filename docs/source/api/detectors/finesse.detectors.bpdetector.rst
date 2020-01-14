@@ -1,39 +1,23 @@
-===========================================================
-``finesse.detectors.bpdetector`` --- Beam property detector
-===========================================================
+================================
+``finesse.detectors.bpdetector``
+================================
 
 .. automodule:: finesse.detectors.bpdetector
+
 .. currentmodule:: finesse.detectors.bpdetector
 
-Overview
-========
-
-.. autoclass:: BeamProperty
-
-.. autoclass:: BeamPropertyDetector
-    :show-inheritance:
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated
-
-    BeamPropertyDetector.detecting
-
-Methods
+Classes
 =======
 
-.. rubric:: Constructing a beam property detector
+.. autosummary::
+    :toctree: bpdetector/
+
+    BeamPropertyDetector
+
+Enums
+=====
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: bpdetector/
 
-    BeamPropertyDetector.__init__
-
-.. rubric:: Computing the output
-
-.. autosummary::
-    :toctree: generated/
-
-    BeamPropertyDetector.get_output
+    BeamProperty

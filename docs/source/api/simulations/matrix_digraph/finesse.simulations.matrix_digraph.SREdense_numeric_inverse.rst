@@ -6,22 +6,10 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SREdense_numeric_inverse
 
-
-
-
-
-
-
-
-
-
-
-
 Functions
 =========
 
 .. autosummary::
     :toctree: generated/
 
-        
-	SREdense_numeric_inverse
+    SREdense_numeric_inverse

@@ -2,20 +2,12 @@
 ``finesse.element.Parameter``
 =============================
 
-
 .. currentmodule:: finesse.element
-
 
 Overview
 ========
 
 .. autoclass:: Parameter
-
-
-
-
-
-
 
 Properties
 ==========
@@ -23,18 +15,14 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-
-	Parameter.rebuild
+    Parameter.rebuild
 	Parameter.ref
 	Parameter.is_changing
-	Parameter.is_tunable
-	Parameter.value
 	Parameter.units
 	Parameter.name
 	Parameter.component
 	Parameter.owner
 	Parameter.locked
-
 
 Methods
 =======
@@ -42,9 +30,8 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-
 	Parameter.__init__
-	Parameter.is_tunable
+    Parameter.is_tunable
 	Parameter.resolve
 	Parameter.eval
 	Parameter.value

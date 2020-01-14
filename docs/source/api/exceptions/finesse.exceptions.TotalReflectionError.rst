@@ -2,20 +2,12 @@
 ``finesse.exceptions.TotalReflectionError``
 ===========================================
 
-
 .. currentmodule:: finesse.exceptions
-
 
 Overview
 ========
 
 .. autoclass:: TotalReflectionError
-
-
-
-
-
-
 
 Properties
 ==========
@@ -23,15 +15,4 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-
-	TotalReflectionError.coupling
-
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-
-	TotalReflectionError.__init__
+    TotalReflectionError.coupling
