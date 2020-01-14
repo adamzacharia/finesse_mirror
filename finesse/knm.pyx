@@ -277,7 +277,7 @@ cdef void _bayer_helms_outer_loop(
             )
         out[i][j] = knm_single
 
-cpdef void run_bayer_helms(
+def run_bayer_helms(
     complex_t[:, ::1] out,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
@@ -288,8 +288,6 @@ cpdef void run_bayer_helms(
     bint reverse_gouy
 ):
     r"""
-    run_bayer_helms(out, qx1, qy1, qx2, qy2, xgamma, ygamma, nr_out, all_tem_HG, lambda0, reverse_gouy)
-
     Compute the :math:`k_{nmn'm'}` matrix using the Bayer-Helms analytic method.
 
     Parameters
@@ -350,10 +348,8 @@ cpdef void run_bayer_helms(
                              all_tem_HG, lambda0, reverse_gouy,
                              i, N)
 
-cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
+def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
     """
-    zero_tem00_phase(knm_mat, out)
-
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
 
@@ -382,11 +378,9 @@ cpdef void zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=Non
             else:
                 out[i][j] = offset_knm
 
-cpdef void flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG,
+def flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG,
                                complex_t[:, ::1] out=None):
     """
-    flip_odd_horizontal(knm_mat, all_tem_HG, out)
-
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
 
@@ -419,7 +413,7 @@ cpdef void flip_odd_horizontal(complex_t[:, ::1] knm_mat, int[:, ::1] all_tem_HG
                 else:
                     out[i][j] = -knm_mat[i][j]
 
-cpdef void rev_all_gouy(
+def rev_all_gouy(
     complex_t[:, ::1] knm_mat,
     int[:, ::1] all_tem_HG,
     complex_t qx1, complex_t qy1,
@@ -427,8 +421,6 @@ cpdef void rev_all_gouy(
     complex_t[:, ::1] out=None
 ):
     """
-    rev_all_gouy(knm_mat, all_tem_HG, qx1, qy1, qx2, qy2, out)
-
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
 
@@ -487,13 +479,11 @@ cpdef void rev_all_gouy(
             else:
                 out[i][j] = gouy_rev_knm
 
-cpdef void knm_loss(
+def knm_loss(
     complex_t[:, ::1] knm_mat,
     double[::1] out
 ):
     """
-    knm_loss(knm_mat, out)
-
     Computes total losses from each mode (n, m) to all
     (ni, mi) coupling.
 
@@ -523,8 +513,6 @@ def log_knm_matrix(
     int[:, ::1] couplings=None
 ):
     """
-    log_knm_matrix(knm, homs, pre_string, couplings)
-
     Translates a coupling coefficient matrix into an easily-readable
     string.
 
