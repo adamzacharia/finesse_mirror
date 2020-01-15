@@ -1,16 +1,19 @@
-finesse.utilities.misc
-======================
+==========================
+``finesse.utilities.misc``
+==========================
 
 .. automodule:: finesse.utilities.misc
 
+.. currentmodule:: finesse.utilities.misc
 
+Functions
+=========
 
-   .. rubric:: Functions
+.. autosummary::
+    :toctree: generated/
 
-   .. autosummary::
-
-      check_name
-      find
-      find_nearest
-      pairwise
-      valid_name
+    valid_name
+	check_name
+	pairwise
+	find
+	find_nearest

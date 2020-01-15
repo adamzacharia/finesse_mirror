@@ -1,14 +1,19 @@
-finesse.analysis.axes
-=====================
+=========================
+``finesse.analysis.axes``
+=========================
 
 .. automodule:: finesse.analysis.axes
 
-   .. rubric:: Classes
+.. currentmodule:: finesse.analysis.axes
 
-   .. autosummary::
+Classes
+=======
 
-      BaseXAxis
-      X0Axis
-      X1Axis
-      X2Axis
-      X3Axis
+.. autosummary::
+    :toctree: axes/
+
+    BaseXAxis
+	X0Axis
+	X1Axis
+	X2Axis
+	X3Axis

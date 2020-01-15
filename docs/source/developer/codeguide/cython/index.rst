@@ -1,8 +1,8 @@
 .. _cython_guide:
 
-======================================
-Working with Finesse Cython extensions
-======================================
+=============================
+The Finesse Cython extensions
+=============================
 
 For performance reasons, all of the code which involves factoring and solving the interferometer
 matrix, and much of the code associated with the mathematically intensive tasks, must be written

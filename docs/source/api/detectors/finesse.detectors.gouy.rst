@@ -1,16 +1,15 @@
-finesse.detectors.gouy
-======================
+==========================
+``finesse.detectors.gouy``
+==========================
 
 .. automodule:: finesse.detectors.gouy
 
+.. currentmodule:: finesse.detectors.gouy
 
+Classes
+=======
 
+.. autosummary::
+    :toctree: gouy/
 
-
-
-
-   .. rubric:: Classes
-
-   .. autosummary::
-
-      Gouy
+    Gouy

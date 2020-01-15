@@ -46,9 +46,8 @@ class Modulator(Connector, FrequencyGenerator):
         name : str
             Name of newly created `Modulator` instance.
 
-        f : float or :class:`.SourceFrequency` or :class:`.Frequency`, optional
-            Frequency of the modulation (in Hz) or :class:`.SourceFrequency` or
-            :class:`.Frequency` object.
+        f : float or :class:`.Frequency`, optional
+            Frequency of the modulation (in Hz) or :class:`.Frequency` object.
 
         midx : float
             Modulation index, >= 0.

@@ -11,6 +11,22 @@ class Gouy(Detector):
     a sequence of specified spaces."""
 
     def __init__(self, name, *args, direction="x"):
+        """
+        Constructs a new `Gouy` detector instance with the
+        specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Unique name of newly created detector instance.
+
+        *args : sequence
+            A sequence of spaces.
+
+        direction : str
+            Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults
+            to 'x'.
+        """
         Detector.__init__(
             self, name, dtype=np.float64, unit="degrees", label="Gouy phase"
         )

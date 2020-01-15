@@ -282,22 +282,23 @@ cdef class BaseSimulation:
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2):
         """
         Returns a matrix for the submatrix an element has requested
-        for different connections it needs. The key is:
+        for different connections it needs. The key is::
 
             (element, connection_name, ifreq, ofreq)
 
-        element : finesse.component.Connector
-            Is the object reference that created the requests
-        connection_name : str
-            String name given to the connection
-        ifreq : finesse.Frequency
-            Incoming frequency
-        ofreq : finesse.Frequency
-            Outgoing frequency
+        element
+            is the object reference that created the requests
+        connection_name
+            the string name given to the connection
+        ifreq
+            incoming frequency
+        ofreq
+            outgoing frequency
 
-        this is a context manager, to be used like
-        with sim.component_edge_fill(key) as mat:
-          mat[:] = computations
+        this is a context manager, to be used like::
+
+            with sim.component_edge_fill(key) as mat:
+                mat[:] = computations
 
         Returns
         -------

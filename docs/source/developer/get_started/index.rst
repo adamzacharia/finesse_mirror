@@ -20,8 +20,8 @@ When reporting a bug, please include the following:
 - A short, top-level summary of the bug. In most cases, this should be 1-2 sentences.
 - A **minimal** but *complete and verifiable* code snippet example to reproduce the bug.
 - The actual result(s) of the example provided versus the expected result(s)
-- The Finesse 3 version, Python version and platform you are using. You can find these from a
-  Python interpreter with, e.g.::
+- The Finesse 3 version, Python version and platform (i.e. OS version) you are using. You can find the
+  first two from a Python interpreter with, e.g:
 
 >>> import platform
 >>> platform.python_version()

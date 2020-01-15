@@ -97,18 +97,18 @@ class DigraphSimulationBase(BaseSimulation):
     def component_edge_fill(self, comp, edgestr, f1, f2, conjugate=False):
         """
         Returns a dictionary of all the submatrices an element has requested
-        for different connections it needs. The key is:
+        for different connections it needs. The key is::
 
             (element, connection_name, ifreq, ofreq)
 
-        element : finesse.component.Connector
-            Is the object reference that created the requests
-        connection_name : str
-            String name given to the connection
-        ifreq : finesse.Frequency
-            Incoming frequency
-        ofreq : finesse.Frequency
-            Outgoing frequency
+        element
+            is the object reference that created the requests
+        connection_name
+            the string name given to the connection
+        ifreq
+            incoming frequency
+        ofreq
+            outgoing frequency
 
         Returns
         -------

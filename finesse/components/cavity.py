@@ -150,7 +150,7 @@ class Cavity(ModelElement):
 
         where :math:`B` is the corresponding element of the round-trip
         ABCD matrix and :math:`g` is the cavity stability parameter
-        returned by :attr:`.Cavity.stability`. If the stabilities in
+        returned by :attr:`Cavity.stability`. If the stabilities in
         the tangential and sagittal planes are different, then this property
         will return a tuple of both planes' round-trip Gouy phases.
 

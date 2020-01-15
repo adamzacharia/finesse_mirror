@@ -1,16 +1,15 @@
-finesse.utilities.units
-=======================
+===========================
+``finesse.utilities.units``
+===========================
 
 .. automodule:: finesse.utilities.units
 
+.. currentmodule:: finesse.utilities.units
 
+Enums
+=====
 
+.. autosummary::
+    :toctree: units/
 
-
-
-
-   .. rubric:: Classes
-
-   .. autosummary::
-
-      SI
+    SI

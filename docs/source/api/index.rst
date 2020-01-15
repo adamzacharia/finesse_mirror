@@ -48,6 +48,7 @@ details of the underlying methods used.
     :toctree: .
 
     finesse.cmatrix
+    finesse.densematrix
 
 .. rubric:: Higher Order Modes
 

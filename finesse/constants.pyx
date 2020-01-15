@@ -13,7 +13,7 @@ access to this structure with::
 The table below lists all of the constants exposed in this module.
 
 +-----------+------------------------------------+
-| Name      | Details                            |
+| Name      | Description                        |
 +===========+====================================+
 | `C_LIGHT` | The speed of light in m/s.         |
 +-----------+------------------------------------+

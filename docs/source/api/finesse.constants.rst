@@ -1,6 +1,5 @@
-finesse.constants
-=================
+=====================
+``finesse.constants``
+=====================
 
-.. currentmodule:: finesse
-
-.. autodata:: constants
+.. automodule:: finesse.constants
