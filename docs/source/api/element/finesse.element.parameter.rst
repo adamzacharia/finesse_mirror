@@ -1,24 +1,40 @@
-finesse.element.parameter
-=========================
+=============================
+``finesse.element.Parameter``
+=============================
 
 .. currentmodule:: finesse.element
 
-.. autoclass:: parameter
+Overview
+========
 
-   
-   .. automethod:: __init__
+.. autoclass:: Parameter
 
-   
-   .. rubric:: Methods
+Properties
+==========
 
-   .. autosummary::
-   
-      ~parameter.__init__
-      ~parameter.getter
-      ~parameter.setter
-   
-   
+.. autosummary::
+    :toctree: generated/
 
-   
-   
-   
+    Parameter.rebuild
+	Parameter.ref
+	Parameter.is_changing
+	Parameter.units
+	Parameter.name
+	Parameter.component
+	Parameter.owner
+	Parameter.locked
+
+Methods
+=======
+
+.. autosummary::
+    :toctree: generated/
+
+	Parameter.__init__
+    Parameter.is_tunable
+	Parameter.resolve
+	Parameter.eval
+	Parameter.value
+	Parameter.getter
+	Parameter.setter
+	Parameter.func

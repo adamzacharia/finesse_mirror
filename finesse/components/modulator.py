@@ -10,7 +10,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
-from finesse.knm import run_bayer_helms, rev_all_gouy, zero_tem00_phase
+from finesse.knm import compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 from finesse.utilities import refractive_indices
@@ -242,8 +242,7 @@ class Modulator(Connector, FrequencyGenerator):
         self.knm_matrices = ModulatorKnmMatrices(K12=I.copy(), K21=I.copy())
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
-        run_bayer_helms(
-            Knm,
+        compute_knm_matrix_bh(
             qx1,
             qy1,
             qx2,
@@ -254,6 +253,7 @@ class Modulator(Connector, FrequencyGenerator):
             sim.homs,
             sim.model.lambda0,
             reverse_gouy=False,
+            out=Knm,
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -268,10 +268,10 @@ class Modulator(Connector, FrequencyGenerator):
 
         # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
 
-        rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2)
+        rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
         # zero the phase of TEM00 -> TEM00 coefficient
         if sim.model.phase_config.ZERO_K00:
-            zero_tem00_phase(Knm)
+            zero_tem00_phase(Knm, out=Knm)
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:

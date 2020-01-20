@@ -8,7 +8,7 @@ import logging
 
 import numpy as np
 
-from finesse.knm import run_bayer_helms, zero_tem00_phase
+from finesse.knm import compute_knm_matrix_bh, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import apply_ABCD as apply
 
@@ -148,8 +148,7 @@ class Lens(Connector):
         self.knm_matrices = LensKnmMatrices(K12=I.copy(), K21=I.copy())
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
-        run_bayer_helms(
-            Knm,
+        compute_knm_matrix_bh(
             qx1,
             qy1,
             qx2,
@@ -160,6 +159,7 @@ class Lens(Connector):
             sim.homs,
             sim.model.lambda0,
             reverse_gouy=True,
+            out=Knm,
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -174,7 +174,7 @@ class Lens(Connector):
 
         # zero the phase of TEM00 -> TEM00 coefficient
         if sim.model.phase_config.ZERO_K00:
-            zero_tem00_phase(Knm)
+            zero_tem00_phase(Knm, out=Knm)
 
     def _compute_knm_matrices(self, sim, force=False):
         if not force:

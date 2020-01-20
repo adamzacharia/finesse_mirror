@@ -11,7 +11,7 @@ import numpy as np
 from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import (
-    run_bayer_helms,
+    compute_knm_matrix_bh,
     rev_all_gouy,
     zero_tem00_phase,
     flip_odd_horizontal,
@@ -425,8 +425,7 @@ class Mirror(Surface):
             ygamma = GAMMA_FACTOR * self.ybeta
             nr = nr1
 
-        run_bayer_helms(
-            Knm,
+        compute_knm_matrix_bh(
             qx1,
             qy1,
             qx2,
@@ -437,6 +436,7 @@ class Mirror(Surface):
             sim.homs,
             sim.model.lambda0,
             reverse_gouy=False,
+            out=Knm,
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
@@ -486,10 +486,10 @@ class Mirror(Surface):
         rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
         # zero the phase of TEM00 -> TEM00 coefficient
         if sim.model.phase_config.ZERO_K00:
-            zero_tem00_phase(Knm)
+            zero_tem00_phase(Knm, out=Knm)
 
         if turn:
-            flip_odd_horizontal(Knm, sim.homs)
+            flip_odd_horizontal(Knm, sim.homs, out=Knm)
 
         # compute total losses from each (n,m) to all
         # couplings (for quantum noise calcs)
