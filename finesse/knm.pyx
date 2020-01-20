@@ -323,7 +323,7 @@ def compute_knm_matrix_bh(
     nr_out : float
         Index of refraction of output section.
 
-    all_tem_HG : np.ndarray
+    all_tem_HG : array-like
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -334,9 +334,15 @@ def compute_knm_matrix_bh(
         If true sets the coupling coefficients, for each mode coupling,
         using the reverse gouy phase.
 
-    out : np.ndarray, optional
+    out : array-like, optional
         Matrix in which the coupling coefficients are stored. If not specified
-        then a new np.ndarray is returned.
+        then a new :class:`numpy.ndarray` object is returned.
+
+    Returns
+    -------
+    knm_matrix : :class:`numpy.ndarray`
+        The matrix of coupling coefficient values as a numpy array. If `out`
+        is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t N = all_tem_HG.shape[0]
@@ -365,8 +371,7 @@ def compute_knm_matrix_bh(
                              all_tem_HG, lambda0, reverse_gouy,
                              i, N)
 
-    if make_new:
-        return matrix
+    return out.base
 
 
 def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
@@ -376,12 +381,18 @@ def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
 
     Parameters
     ----------
-    knm_mat : np.ndarray
+    knm_mat : array-like
         The matrix of coupling coefficients.
 
-    out : np.ndarray, optional
+    out : array-like, optional
         Optional matrix in which store the computed results. If not specified
-        then a new np.ndarray is returned.
+        then a new :class:`numpy.ndarray` is returned.
+
+    Returns
+    -------
+    knm_matrix : :class:`numpy.ndarray`
+        The matrix of coupling coefficient values, with phases modified, as a
+        numpy array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -399,8 +410,7 @@ def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
         for j in range(N):
             out[i][j] = ComplexMath.rotate(knm_mat[i][j], -phase_k0000)
 
-    if make_new:
-        return matrix
+    return out.base
 
 
 def flip_odd_horizontal(
@@ -409,21 +419,26 @@ def flip_odd_horizontal(
     complex_t[:, ::1] out=None
 ):
     """
-    Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
-    the :math:`k_{0000}` coupling coefficient.
+    Flips the sign of all odd couplings in the sagittal plane.
 
     Parameters
     ----------
-    knm_mat : np.ndarray
+    knm_mat : array-like
         The matrix of coupling coefficients.
 
-    all_tem_HG : np.ndarray
+    all_tem_HG : array-like
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
-    out : np.ndarray, optional
+    out : array-like, optional
         Optional matrix in which store the computed results. If not specified
-        then a new np.ndarray is returned.
+        then a new :class:`numpy.ndarray` is returned.
+
+    Returns
+    -------
+    knm_matrix : :class:`numpy.ndarray`
+        The matrix of coupling coefficient values, with flipped values, as a numpy
+        array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -444,8 +459,7 @@ def flip_odd_horizontal(
             if Math.msign(n2) == -1:
                 out[i][j] = -knm_mat[i][j]
 
-    if make_new:
-        return matrix
+    return out.base
 
 
 def rev_all_gouy(
@@ -466,10 +480,10 @@ def rev_all_gouy(
 
     Parameters
     ----------
-    knm_mat : np.ndarray
+    knm_mat : array-like
         The matrix of coupling coefficients.
 
-    all_tem_HG
+    all_tem_HG : array-like
         Array of HG modes that the couplings were computed between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -485,9 +499,15 @@ def rev_all_gouy(
     qy2 : np.complex128
         Output beam parameter in sagittal plane.
 
-    out : np.ndarray, optional
+    out : array-like, optional
         Optional matrix in which store the computed results. If not specified
-        then a new np.ndarray is returned.
+        then a new :class:`numpy.ndarray` is returned.
+
+    Returns
+    -------
+    knm_matrix : :class:`numpy.ndarray`
+        The matrix of coupling coefficient values, with reversed Gouy phases, as a numpy
+        array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -514,8 +534,7 @@ def rev_all_gouy(
                 qx1, qy1, qx2, qy2
             )
 
-    if make_new:
-        return matrix
+    return out.base
 
 
 def knm_loss(
@@ -532,12 +551,18 @@ def knm_loss(
 
     Parameters
     ----------
-    knm_mat : np.ndarray
+    knm_mat : array-like
         The matrix of coupling coefficients.
 
-    out : np.ndarray, optional
+    out : array-like, optional
         Optional array in which store the computed results. If not specified
-        then a new np.ndarray is returned.
+        then a new :class:`numpy.ndarray` is returned.
+
+    Returns
+    -------
+    losses : :class:`numpy.ndarray`
+        The array of losses from each mode to the other modes. If `out` is
+        specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -554,14 +579,13 @@ def knm_loss(
         for j in range(N):
             out[i] -= ComplexMath.norm(knm_mat[i][j])
 
-    if make_new:
-        return losses
+    return out.base
 
 
 def log_knm_matrix(
     complex_t[:, ::1] knm,
     int[:, ::1] homs,
-    unicode pre_string,
+    unicode pre_string="",
     int[:, ::1] couplings=None
 ):
     """
@@ -570,17 +594,17 @@ def log_knm_matrix(
 
     Parameters
     ----------
-    knm : np.ndarray
+    knm : array-like
         The matrix of coupling coefficients.
 
-    homs : np.ndarray
+    homs : array-like
         Array of HG modes that the couplings were computed between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
     pre_string : str
         String to precede the coupling coefficient matrix string.
 
-    couplings : np.ndarray, optional
+    couplings : array-like, optional
         HG mode couplings to include. Defaults to `None` such that all couplings
         are logged. Formatted indentically to the `homs` argument.
 

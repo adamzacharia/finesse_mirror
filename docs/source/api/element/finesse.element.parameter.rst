@@ -35,6 +35,3 @@ Methods
 	Parameter.resolve
 	Parameter.eval
 	Parameter.value
-	Parameter.getter
-	Parameter.setter
-	Parameter.func
