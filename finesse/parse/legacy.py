@@ -512,7 +512,7 @@ class KatParser:
                     node = comp._node
                     xlim = [xaxis["min"], xaxis["max"]]
                     ylim = [x2axis["min"], x2axis["max"]]
-                    npts = xaxis["steps"]
+                    npts = xaxis["steps"] + 1
                     f = comp.f.value
 
                     # remove the Pixel detector and add a ComplexCamera
