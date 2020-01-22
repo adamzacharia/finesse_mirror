@@ -1,3 +1,4 @@
+import copy
 import numbers
 import weakref
 import numpy as np
@@ -7,17 +8,17 @@ from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
 
 def generate_frequency_list(model):
     """
-    For a given model a symbolic list of frequencies is generated. 
+    For a given model a symbolic list of frequencies is generated.
     The result can be used to generate a set of frequencies bins to
     be modelled in a simulation.
-    
+
     This method relies on using :class:`finesse.element.Symbol`. Using
     symbolic statements this method attempts to isolate uniqe frequency
     bins whilst leaving those changing during a simulation present.
-    
+
     Returns
     -------
-    List of :class:`finesse.element.Symbol` 
+    List of :class:`finesse.element.Symbol`
     """
 
     def unique_indices(arr):
@@ -116,8 +117,7 @@ class Fsig(ModelElement):
 class Frequency(object):
     """An object representation of a frequency "bin" with a specific index.
 
-    The value of the frequency is calculated from the name of the
-    frequency and any :class:`.SourceFrequency` objects present.
+    The value of the frequency is calculated from the name of the frequency.
     """
 
     def __init__(
@@ -130,7 +130,7 @@ class Frequency(object):
         audio_carrier_index=None,
         audio_order=0,
     ):
-        """Constructs a new :class:`Frequency` object with the specified
+        """Constructs a new `Frequency` object with the specified
         values.
 
         Parameters
@@ -171,7 +171,7 @@ class Frequency(object):
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
-        new.__dict__.update(deepcopy(self.__dict__, memo))
+        new.__dict__.update(copy.deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
         if self.__carrier is not None:
             new.__carrier = weakref.ref(memo[id(self.__carrier())])

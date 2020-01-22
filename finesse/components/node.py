@@ -197,7 +197,7 @@ class Port(Freezable):
 
     @property
     def space(self):
-        """Space that the port is attached to. Equivalent to :attr:`.Port.attached_to`.
+        """Space that the port is attached to. Equivalent to :attr:`Port.attached_to`.
 
         :getter: Returns the space that this port is attached to (read-only).
         """

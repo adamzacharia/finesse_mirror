@@ -12,7 +12,7 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    run_bayer_helms
+    compute_knm_matrix_bh
 	zero_tem00_phase
 	flip_odd_horizontal
 	rev_all_gouy

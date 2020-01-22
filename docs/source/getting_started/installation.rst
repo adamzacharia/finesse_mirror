@@ -1,7 +1,7 @@
 Installation
 ============
 
-For most users we recommend installing the release version of Finesse as this will
+For most users we recommend installing the **release version** of Finesse as this will
 always be the most stable. Any bugs found in release versions can be debugged more
 easily than in an arbitrary development version, so subsequent minor releases will
 typically address these issues faster.
@@ -28,9 +28,13 @@ corresponding to the system you are installing to.
 
 1. If you have not already done so, install the `Conda package manager <https://docs.conda.io/en/latest/miniconda.html>`_.
 
-2. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via::
+2. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via HTTPS::
 
     git clone https://git.ligo.org/finesse/finesse3
+
+   Or via SSH::
+
+    git clone git@git.ligo.org:finesse/finesse3.git
 
 3. Change directory to your local copy of the Finesse 3 repository::
 
@@ -74,9 +78,13 @@ corresponding to the system you are installing to.
 
 4. Open an Anaconda Prompt using the Windows search bar.
 
-5. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via::
+5. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via HTTPS::
 
     git clone https://git.ligo.org/finesse/finesse3
+
+   Or via SSH::
+
+    git clone git@git.ligo.org:finesse/finesse3.git
 
    Note that if you skipped step 3 then you will need to use *git bash here* or *git gui here* by right clicking
    in the File Explorer. If you select *git bash here* then you will be presented with a bash-like terminal
@@ -142,11 +150,14 @@ Here are the steps to resolve this error:
    ``<ANACONDA_PATH>`` is the path to your conda installation and ``<ENV_NAME>`` is the name
    of your conda environment that you are using for your Finesse 3 installation.
 3. If you still get this error after the steps above, then use the Windows search bar
-   to find the file ``cygwinccompiler.py``. Open this file and edit the following lines::
+   to find the file ``cygwinccompiler.py``. Open this file and edit the following lines, from this::
 
     elif int(msc_ver) >= 1900:
         # VS2015 / MSVC 14.0
-        # FROM THIS...
-        #return ['msvcr140']
-        # ... TO THIS
+        return ['msvcr140']
+
+   to this::
+
+    elif int(msc_ver) >= 1900:
+        # VS2015/ MSVC 14.0
         return ['vcruntime140']

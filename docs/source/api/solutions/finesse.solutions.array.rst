@@ -1,16 +1,15 @@
-finesse.solutions.array
-=======================
+===========================
+``finesse.solutions.array``
+===========================
 
 .. automodule:: finesse.solutions.array
 
+.. currentmodule:: finesse.solutions.array
 
+Classes
+=======
 
+.. autosummary::
+    :toctree: array/
 
-
-
-
-   .. rubric:: Classes
-
-   .. autosummary::
-
-      ArraySolution
+    ArraySolution

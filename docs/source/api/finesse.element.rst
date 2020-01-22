@@ -17,7 +17,6 @@ Classes
 	Operation
 	ParameterRef
 	Parameter
-	parameter
 	ModelElement
 
 Enums

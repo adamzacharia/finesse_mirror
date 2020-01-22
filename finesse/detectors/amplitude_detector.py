@@ -28,7 +28,7 @@ class AmplitudeDetector(Detector):
         Parameters
         ----------
         name : str
-            Name of newly created :class:`.AmplitudeDetector` instance.
+            Unique name of newly created detector instance.
 
         node : :class:`.Node`
             Node to read output from.
@@ -92,12 +92,16 @@ class AmplitudeDetector(Detector):
 
         Parameters
         ----------
-        sim : :class:`finesse.simulation.Simulation`
+        DC : :class:`.BaseSimulation`
+            The DC simulation handle.
+
+        AC : :class:`.BaseSimulation`
+            The AC simulation handle.
 
         Returns
         -------
-        np.complex128
-            The output of this `AmplitudeDetector`.
+        out : np.complex128
+            The complex field value at this amplitude detector.
         """
         fv = float(self.f)
         freq = DC.frequency_map.get(fv, None)

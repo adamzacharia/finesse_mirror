@@ -29,7 +29,6 @@ Methods
     CCSMatrix.get_sub_matrix_view
 	CCSMatrix.get_sub_diagonal_view
 	CCSMatrix.add_diagonal_elements
-	CCSMatrix.SuiteSparse_long
 	CCSMatrix.set_rhs
 	CCSMatrix.construct
 	CCSMatrix.get_matrix

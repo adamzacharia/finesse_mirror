@@ -6,6 +6,12 @@ from finesse.detectors.general import Detector
 
 
 class BeamProperty(enum.Enum):
+    """An enumeration of different properties of a beam.
+
+    This includes properties such as ``SIZE`` (for the beam-radius),
+    ``DISTANCE`` (for the distance to waist) and ``ROC`` (for the
+    radius of curvature of the beam wavefront).
+    """
     SIZE = 0
     WAISTSIZE = 1
     DISTANCE = 2
@@ -18,6 +24,25 @@ class BeamProperty(enum.Enum):
 
 class BeamPropertyDetector(Detector):
     def __init__(self, name, prop, node, direction="x"):
+        """
+        Constructs a new `BeamPropertyDetector` instance with the
+        specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Unique name of newly created detector instance.
+
+        prop : :class:`BeamProperty`
+            The property of the beam to detect.
+
+        node : :class:`.Node`
+            Node to read output from.
+
+        direction : str
+            Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults
+            to 'x'.
+        """
         if isinstance(prop, str):
             CONVERT = {
                 "w": BeamProperty.SIZE,

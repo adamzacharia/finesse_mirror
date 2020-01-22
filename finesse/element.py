@@ -71,9 +71,25 @@ def display(a):
 
 def any_changing(is_changing, params=None):
     """Given a dictionary of `param : is_changing_flag` mappings (produced from
-    a call to :meth:`.ModelElement._eval_parameters`), determine whether any
-    parameters are changing. A `param` filter can be specified to only determine
-    if anything in this sequence is changing.
+    a call to the ``_eval_parameters`` method of a :class:`ModelElement`), determine whether any
+    parameters are changing.
+
+    A `param` filter can be specified to determine if anything only in this sequence is changing.
+
+    Parameters
+    ----------
+    is_changing : dict
+        A dictionary of mappings from `parameter : is_changing_flag`.
+
+    params : sequence, optional
+        An optional sequence of parameters which is a subset of the parameters
+        in `is_changing.keys()`. Defaults to `None` so that all parameters in
+        `is_changing` are checked.
+
+    Returns
+    -------
+    flag : bool
+        A boolean value indicating whether any of the parameters are changing.
     """
     if params is not None:
         if not hasattr(params, "__getitem__"):
