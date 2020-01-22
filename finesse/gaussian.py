@@ -141,7 +141,6 @@ class BeamParam(object):
         q = BeamParam(z=z, zr=zr)
         q = BeamParam(w=w, rc=rc)
         q = BeamParam(q=c) # where c is a complex number
-        qnull = BeamParam() # a null beam parameter
 
     where :math:`w_0` is the radius of the beam at the waist-position
     :math:`z_0`, and :math:`z_R` is the Rayleigh range.
@@ -201,6 +200,15 @@ class BeamParam(object):
         else:
             raise Exception("Incorrect usage for gauss_param constructor")
 
+    def __repr__(self):
+        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
+            self.__class__.__name__,
+            self.w0,
+            self.w,
+            self.z,
+            hex(id(self)),
+        )
+
     @property
     def wavelength(self):
         """The wavelength of the beam (in metres).
@@ -213,15 +221,6 @@ class BeamParam(object):
     @wavelength.setter
     def wavelength(self, value):
         self.__lambda = value
-
-    def __repr__(self):
-        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
-            self.__class__.__name__,
-            self.w0,
-            self.w,
-            self.z,
-            hex(id(self)),
-        )
 
     @property
     def nr(self):
@@ -270,7 +269,8 @@ class BeamParam(object):
         self.__q = complex(self.__q.real + 1j * float(value))
 
     @property
-    def w(self, z=None):
+    def w(self):
+        """The radius of the beam."""
         return np.abs(self.__q) * np.sqrt(
             self.__lambda / (self.__nr * math.pi * self.__q.imag)
         )
@@ -545,7 +545,7 @@ class BeamParam(object):
         assert M < 1 and M >= 0
         assert q1.imag > 0
 
-        vbp = vectorize(lambda x: BeamParam(self.__lambda, self.__nr, x))
+        vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
 
         z1 = np.real(q1)
         zR1 = np.imag(q1)
@@ -656,4 +656,4 @@ class BeamParam(object):
     def reverse(self):
         """Reverses the direction of the beam parameter by setting
         `q.real = - q.real`."""
-        self.__q = -1.0 * self.__q.real + 1j * self.__q.imag
+        return BeamParam(self.__lambda, self.__nr, -1.0 * self.__q.conjugate())

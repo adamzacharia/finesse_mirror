@@ -3,7 +3,9 @@ Objects defining optical-cavities existing as "node-wrappers"
 around components inside a cavity.
 """
 
-from copy import copy
+from __future__ import division
+
+from copy import deepcopy
 import cmath
 import math
 
@@ -109,9 +111,10 @@ class Cavity(ModelElement):
 
         :getter: Returns a copy of the cavity round-trip matrix/matrices (read-only).
         """
-        if np.all(np.equal(self.__rt_ABCD_x, self.__rt_ABCD_y)):
-            return copy(self.__rt_ABCD_x)
-        return (copy(self.__rt_ABCD_x), copy(self.__rt_ABCD_y))
+        if np.allclose(self.__rt_ABCD_x, self.__rt_ABCD_y):
+            return deepcopy(self.__rt_ABCD_x)
+
+        return deepcopy(self.__rt_ABCD_x), deepcopy(self.__rt_ABCD_y)
 
     @property
     def ABCDx(self):
@@ -120,7 +123,7 @@ class Cavity(ModelElement):
         :getter: Returns a copy of the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        return copy(self.__rt_ABCD_x)
+        return deepcopy(self.__rt_ABCD_x)
 
     @property
     def ABCDy(self):
@@ -129,7 +132,7 @@ class Cavity(ModelElement):
         :getter: Returns a copy of the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        return copy(self.__rt_ABCD_y)
+        return deepcopy(self.__rt_ABCD_y)
 
     @property
     def round_trip_length(self):
@@ -156,9 +159,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the accumulated round-trip Gouy phase (read-only).
         """
-        if self.__rt_gouy_x == self.__rt_gouy_y:
+        if math.isclose(self.__rt_gouy_x, self.__rt_gouy_y):
             return self.__rt_gouy_x
-        return (self.__rt_gouy_x, self.__rt_gouy_y)
+
+        return self.__rt_gouy_x, self.__rt_gouy_y
 
     @property
     def power(self):
@@ -271,9 +275,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the mode separation frequency (read-only).
         """
-        if self.__mode_separation_x == self.__mode_separation_y:
+        if math.isclose(self.__mode_separation_x, self.__mode_separation_y):
             return self.__mode_separation_x
-        return (self.__mode_separation_x, self.__mode_separation_y)
+
+        return self.__mode_separation_x, self.__mode_separation_y
 
     @property
     def eigenmode(self):
@@ -291,9 +296,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
-        if self.__eigenmode_x == self.__eigenmode_y:
+        if cmath.isclose(self.__eigenmode_x, self.__eigenmode_y):
             return self.eigenmode_x
-        return (self.eigenmode_x, self.eigenmode_y)
+
+        return self.eigenmode_x, self.eigenmode_y
 
     @property
     def eigenmode_x(self):
@@ -361,9 +367,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's resolution (read-only).
         """
-        if self.__resolution_x == self.__resolution_y:
+        if math.isclose(self.__resolution_x, self.__resolution_y):
             return self.__resolution_x
-        return (self.__resolution_x, self.__resolution_y)
+
+        return self.__resolution_x, self.__resolution_y
 
     @property
     def stability(self):
@@ -387,9 +394,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability/stabilities (read-only).
         """
-        if self.__stability_x == self.__stability_y:
+        if math.isclose(self.__stability_x, self.__stability_y):
             return self.__stability_x
-        return (self.__stability_x, self.__stability_y)
+
+        return self.__stability_x, self.__stability_y
 
     @property
     def stability_x(self):
@@ -433,37 +441,57 @@ class Cavity(ModelElement):
     def is_stable(self):
         """Flag indicating whether the cavity is stable or not.
 
+        This only returns `True` if *both* planes of the cavity eigenmode
+        are stable.
+
         :getter: Returns `True` if `0.0 <= self.stability <= 1.0`,
                  `False` otherwise (for both tangential, sagittal planes).
         """
-        return not (
-            self.__stability_x < 0.0
-            or self.__stability_x > 1.0
-            or self.__stability_y < 0.0
-            or self.__stability_y > 1.0
-        )
+        return self.is_stable_x and self.is_stable_y
+
+    @property
+    def is_stable_x(self):
+        return not (self.__stability_x < 0.0 or self.__stability_x > 1.0)
+
+    @property
+    def is_stable_y(self):
+        return not (self.__stability_y < 0.0 or self.__stability_y > 1.0)
 
     @property
     def is_critical(self):
-        return (
-            self.__stability_x == 0.0
-            or self.__stability_y == 0.0
-            or math.isclose(self.__stability_x, 1.0)
-            or math.isclose(self.__stability_y, 1.0)
-        )
+        return self.is_critical_x and self.is_critical_y
+
+    @property
+    def is_critical_x(self):
+        return self.__stability_x == 0.0 or math.isclose(self.__stability_x, 1.0)
+
+    @property
+    def is_critical_y(self):
+        return self.__stability_y == 0.0 or math.isclose(self.__stability_y, 1.0)
 
     def _update_round_trip_length(self):
-        rt_L = 0.0
-        for from_node, to_comp in self.__path.data:
-            if isinstance(to_comp, Space):
-                rt_L += to_comp.L
-        self.__length = rt_L
+        self.__length = 0.0
+        for _, comp in self.__path.data:
+            if isinstance(comp, Space):
+                self.__length += comp.L
 
     def _update_round_trip_gouy(self):
-        _B_x = self.ABCDx[0, 1]
-        _B_y = self.ABCDy[0, 1]
-        self.__rt_gouy_x = 2.0 * np.arccos(np.sign(_B_x) * np.sqrt(self.__stability_x))
-        self.__rt_gouy_y = 2.0 * np.arccos(np.sign(_B_y) * np.sqrt(self.__stability_y))
+        Bx = self.ABCDx[0, 1]
+        By = self.ABCDy[0, 1]
+
+        if not self.is_stable_x:
+            self.__rt_gouy_x = None
+        else:
+            self.__rt_gouy_x = 2.0 * np.arccos(
+                np.sign(Bx) * np.sqrt(self.__stability_x)
+            )
+
+        if not self.is_stable_y:
+            self.__rt_gouy_y = None
+        else:
+            self.__rt_gouy_y = 2.0 * np.arccos(
+                np.sign(By) * np.sqrt(self.__stability_y)
+            )
 
     def _update_FSR(self):
         self.__FSR = constants.C_LIGHT / self.__length
@@ -488,32 +516,46 @@ class Cavity(ModelElement):
         self.__pole = 0.5 * self.__FWHM
 
     def _update_mode_separation(self):
-        if self.__rt_gouy_x > np.pi:
-            self.__mode_separation_x = (
-                1.0 - 0.5 * self.__rt_gouy_x / np.pi
-            ) * self.__FSR
+        if not self.is_stable_x:
+            self.__mode_separation_x = None
         else:
-            self.__mode_separation_x = self.__FSR * 0.5 * self.__rt_gouy_x / np.pi
-        if self.__rt_gouy_y > np.pi:
-            self.__mode_separation_y = (
-                1.0 - 0.5 * self.__rt_gouy_y / np.pi
-            ) * self.__FSR
+            if self.__rt_gouy_x > np.pi:
+                self.__mode_separation_x = (
+                    1.0 - 0.5 * self.__rt_gouy_x / np.pi
+                ) * self.__FSR
+            else:
+                self.__mode_separation_x = self.__FSR * 0.5 * self.__rt_gouy_x / np.pi
+
+        if not self.is_stable_y:
+            self.__mode_separation_y = None
         else:
-            self.__mode_separation_y = self.__FSR * 0.5 * self.__rt_gouy_y / np.pi
+            if self.__rt_gouy_y > np.pi:
+                self.__mode_separation_y = (
+                    1.0 - 0.5 * self.__rt_gouy_y / np.pi
+                ) * self.__FSR
+            else:
+                self.__mode_separation_y = self.__FSR * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_resolution(self):
-        if self.__rt_gouy_x > np.pi:
-            self.__resolution_x = (
-                1.0 - 0.5 * self.__rt_gouy_x / np.pi
-            ) * self.__finesse
+        if not self.is_stable_x:
+            self.__resolution_x = None
         else:
-            self.__resolution_x = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
-        if self.__rt_gouy_y > np.pi:
-            self.__resolution_y = (
-                1.0 - 0.5 * self.__rt_gouy_y / np.pi
-            ) * self.__finesse
+            if self.__rt_gouy_x > np.pi:
+                self.__resolution_x = (
+                    1.0 - 0.5 * self.__rt_gouy_x / np.pi
+                ) * self.__finesse
+            else:
+                self.__resolution_x = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
+
+        if not self.is_stable_y:
+            self.__resolution_y = None
         else:
-            self.__resolution_y = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
+            if self.__rt_gouy_y > np.pi:
+                self.__resolution_y = (
+                    1.0 - 0.5 * self.__rt_gouy_y / np.pi
+                ) * self.__finesse
+            else:
+                self.__resolution_y = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_ABCD(self):
         from finesse.tracing import TraceType
@@ -523,42 +565,50 @@ class Cavity(ModelElement):
         )
 
     def _update_eigenmode(self):
-        matrices = [self.ABCDx, self.ABCDy]
+        for direction, ABCD in zip(["x", "y"], [self.__rt_ABCD_x, self.__rt_ABCD_y]):
+            C = ABCD[1, 0]
 
-        for i, rt in enumerate(matrices):
-            _C = rt[1, 0]
-            _D_minus_A = rt[1, 1] - rt[0, 0]
-            _minus_B = -rt[0, 1]
+            # confocal cavity - g = 0 (critical)
+            if C == 0.0:
+                if direction == "x":
+                    self.__eigenmode_x = None
+                else:
+                    self.__eigenmode_y = None
+                break
 
-            _sqrt_term = cmath.sqrt(_D_minus_A * _D_minus_A - 4 * _C * _minus_B)
-            upper = 0.5 * (_D_minus_A + _sqrt_term) / _C
-            lower = 0.5 * (_D_minus_A - _sqrt_term) / _C
+            D_minus_A = ABCD[1, 1] - ABCD[0, 0]
+            minus_B = -ABCD[0, 1]
 
-            if not i:
-                self.__eigenmode_x = None
-                if np.imag(upper) > 0.0:
+            sqrt_term = cmath.sqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
+            upper = 0.5 * (D_minus_A + sqrt_term) / C
+            lower = 0.5 * (D_minus_A - sqrt_term) / C
+
+            if direction == "x":
+                if upper.imag > 0.0:
                     self.__eigenmode_x = upper
-                elif np.imag(lower) > 0.0:
+                elif lower.imag > 0.0:
                     self.__eigenmode_x = lower
+                else:
+                    self.__eigenmode_x = None
+
             else:
-                self.__eigenmode_y = None
-                if np.imag(upper) > 0.0:
+                if upper.imag > 0.0:
                     self.__eigenmode_y = upper
-                elif np.imag(lower) > 0.0:
+                elif lower.imag > 0.0:
                     self.__eigenmode_y = lower
+                else:
+                    self.__eigenmode_y = None
 
     def _update_stability(self):
-        matrices = [self.ABCDx, self.ABCDy]
+        for direction, ABCD in zip(["x", "y"], [self.__rt_ABCD_x, self.__rt_ABCD_y]):
+            A = ABCD[0, 0]
+            D = ABCD[1, 1]
+            m = 0.5 * (A + D)
 
-        for i, rt in enumerate(matrices):
-            _A = rt[0, 0]
-            _D = rt[1, 1]
-            _m = 0.5 * (_A + _D)
-
-            if not i:
-                self.__stability_x = 0.5 * (1 + _m)
+            if direction == "x":
+                self.__stability_x = 0.5 * (1 + m)
             else:
-                self.__stability_y = 0.5 * (1 + _m)
+                self.__stability_y = 0.5 * (1 + m)
 
     def update(self):
         """Performs a full update of this cavity instance, recomputing
