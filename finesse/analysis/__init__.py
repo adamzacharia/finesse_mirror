@@ -11,3 +11,8 @@ from finesse.analysis.axes import (
     X2Axis as x2axis,
     X3Axis as x3axis,
 )
+
+from finesse.analysis.beamtrace import (
+    BeamTrace as beam_trace,
+    UtilityTrace as utility_trace,
+)

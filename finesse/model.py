@@ -33,7 +33,7 @@ from finesse.components.general import CouplingType
 from finesse.detectors import Detector, AmplitudeDetector
 
 from finesse.element import ModelElement, Symbol
-from finesse.enums import SpatialType
+from finesse.enums import SpatialType, TraceType
 from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
@@ -41,7 +41,7 @@ from finesse.exceptions import (
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.paths import OpticalPath
-from finesse.tracing import Tracer, SimulationTraceSolution, TraceType, TraceDataEntry
+from finesse.tracing import Tracer, SimulationTraceSolution, TraceDataEntry
 from finesse.utilities import valid_name, pairwise
 from finesse.frequency import Fsig
 

@@ -12,3 +12,15 @@ class SpatialType(enum.Enum):
 
     PLANE = 0
     MODAL = 1
+
+
+class TraceType(enum.Enum):
+    """Enum determining the type of tracing algorithm
+    to be run by a :class:`.Tracer` object.
+    """
+
+    SIMULATION = 0
+    UTILITY = 1
+    RT_ABCD = 2
+    ABCD = 3
+    CAVPOWER = 4

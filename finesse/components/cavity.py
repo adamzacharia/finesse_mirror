@@ -16,11 +16,8 @@ from finesse import _CONFIG
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
-from finesse.utilities.maths import apply_ABCD
 
 from finesse.components.space import Space
-from finesse.components.beamsplitter import Beamsplitter
-from finesse.components.mirror import Mirror
 
 
 class Cavity(ModelElement):
@@ -67,6 +64,27 @@ class Cavity(ModelElement):
         self.__via = via_node
         self.__source_comp = source_node.component
         self.__path = None
+
+        # physical properties
+        self.__length = 0.0
+        self.__rt_gouy_x = None
+        self.__rt_gouy_y = None
+        self.__FSR = None
+        self.__power = None
+        self.__loss = None
+        self.__finesse = None
+        self.__FWHM = None
+        self.__pole = None
+        self.__mode_separation_x = None
+        self.__mode_separation_y = None
+        self.__resolution_x = None
+        self.__resolution_y = None
+        self.__rt_ABCD_x = None
+        self.__rt_ABCD_y = None
+        self.__eigenmode_x = None
+        self.__eigenmode_y = None
+        self.__stability_x = None
+        self.__stability_y = None
 
     @property
     def path(self):
@@ -497,7 +515,7 @@ class Cavity(ModelElement):
         self.__FSR = constants.C_LIGHT / self.__length
 
     def _update_power(self):
-        from finesse.tracing import TraceType
+        from finesse.enums import TraceType
 
         power = self._model._tracer.run(
             TraceType.CAVPOWER, cavity_path=self.__path.data
@@ -558,7 +576,7 @@ class Cavity(ModelElement):
                 self.__resolution_y = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_ABCD(self):
-        from finesse.tracing import TraceType
+        from finesse.enums import TraceType
 
         self.__rt_ABCD_x, self.__rt_ABCD_y = self._model._tracer.run(
             TraceType.RT_ABCD, cavity_path=self.__path.data
