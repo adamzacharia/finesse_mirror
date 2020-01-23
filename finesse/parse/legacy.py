@@ -424,7 +424,8 @@ class KatParser:
 
         # Lambda command
         for block, d in blocks.items():
-            model.lambda0 = d["lambda"]
+            if d["lambda"] is not None:
+                model.lambda0 = d["lambda"]
 
         # Retrace command
         for block, d in blocks.items():
