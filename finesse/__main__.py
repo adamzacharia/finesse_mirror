@@ -2,11 +2,12 @@
 
 import logging
 import datetime
-import numpy as np  # see note below; this shouldn't be needed
+
 import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
-from .parse import parse
+import finesse.analysis as analysis
+from finesse.parse import parse
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ class KatState:
     VERBOSITY_INFO = 2  # show info
     VERBOSITY_DEBUG = 3  # show debug
 
-    VERBOSITY_DEFAULT = VERBOSITY_INFO
+    VERBOSITY_DEFAULT = VERBOSITY_WARN
 
     def __init__(self):
         self._verbosity = None
@@ -212,28 +213,26 @@ def cli(
         raise NotImplementedError("This feature is not yet available.")
 
     try:
-        # Parse kat file.
         kat = parse(file.name, legacy)
     except Exception as error:
-        click.echo(f"There was an error parsing '{file.name}': {error}", err=True)
+        click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
 
-    # TODO make trace only perform a beam trace (no call to kat.run) optionally
     if trace:
-        try:
-            print(kat.model.beam_trace())
-        except Exception as error:
-            click.echo(f"There was an error parsing '{file.name}': {error}", err=True)
-            return
+        kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
 
     try:
-        # Parse kat file.
-        out = kat.run()
+        solutions = kat.run()
     except Exception as error:
-        click.echo(f"There was an error running '{file.name}': {error}", err=True)
+        click.echo(f"ANALYSIS ERROR:\n\t{error}", err=True)
         return
 
-    print(out)
+    for a, solution in solutions.items():
+        if isinstance(a, analysis.axes.BaseXAxis):
+            print(solution)
 
-    if plot:
-        out.plot()
+            if plot:
+                solution.plot()
+
+        elif isinstance(a, analysis.BeamTrace):
+            print(solution)

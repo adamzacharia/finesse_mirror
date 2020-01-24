@@ -1,6 +1,4 @@
-#cython: boundscheck=False
-#cython: wraparound=False
-#cython: initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport numpy as np
 import numpy as np

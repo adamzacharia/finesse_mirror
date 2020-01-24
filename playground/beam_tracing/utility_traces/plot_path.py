@@ -1,6 +1,7 @@
 import finesse
 
-model = finesse.parse("""
+model = finesse.parse(
+    """
 l L0 P=1
 
 s s0 L0.p1 BS.p1 L=2.3
@@ -20,14 +21,15 @@ m ETMy R=0.99 T=0.01 Rc=2.4
 
 cav CAVx ITMx.p2.o ITMx.p2.i
 cav CAVy ITMy.p2.o ITMy.p2.i
-""")
+"""
+)
 ifo = model.model
 
 trace = ifo.beam_trace(store=False)
 q_at_L0 = trace[ifo.L0.p1.o].qx
 
-xsolution = ifo.beam_trace_path(q_at_L0, ifo.L0.p1.o, ifo.ETMx.p2.o, direction='x')
+xsolution = ifo.utility_trace(q_at_L0, ifo.L0.p1.o, ifo.ETMx.p2.o, direction="x")
 xsolution.plot()
 
-ysolution = ifo.beam_trace_path(q_at_L0, ifo.L0.p1.o, ifo.ETMy.p2.o, direction='x')
+ysolution = ifo.utility_trace(q_at_L0, ifo.L0.p1.o, ifo.ETMy.p2.o, direction="x")
 ysolution.plot()

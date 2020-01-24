@@ -78,4 +78,4 @@ Methods
 	Model.set_q_at
 	Model.ABCD
 	Model.beam_trace
-	Model.beam_trace_path
+	Model.utility_trace

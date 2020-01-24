@@ -13,6 +13,7 @@ from finesse.analysis.axes import (
 )
 
 from finesse.analysis.beamtrace import (
-    BeamTrace as beam_trace,
-    UtilityTrace as utility_trace,
+    beam_trace,
+    utility_trace,
+    abcd,
 )

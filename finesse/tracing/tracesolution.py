@@ -20,7 +20,7 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
     """Base class to store the results of a beam trace.
 
     Concrete subclasses store beam trace results for simulations (through calls to
-    :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.beam_trace_path`).
+    :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.utility_trace`).
     """
 
     def __init__(self, trace_results, symbolic, model):

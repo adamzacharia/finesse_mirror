@@ -37,6 +37,7 @@ from finesse.enums import SpatialType, TraceType
 from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
+    BeamTraceException,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
@@ -2023,11 +2024,10 @@ class Model(object):
             return self.__last_trace
 
         if not self.__cavities and not self.__gauss_commands:
-            LOGGER.error(
+            raise BeamTraceException(
                 "No cavity given nor manual beam parameter set, unable "
                 "to perform a beam trace"
             )
-            return None
 
         # perform an update on all cavities in case something changed
         for cav in self.__cavities.keys():
@@ -2037,13 +2037,12 @@ class Model(object):
             (cav.is_stable and not cav.is_critical for cav in self.__cavities.keys())
         )
         if not any_stable and not self.__gauss_commands:
-            LOGGER.error(
+            raise BeamTraceException(
                 "No stable cavity given nor manual beam parameter set, unable "
                 "to perform a beam trace. Make sure you have set the correct signs "
                 "on the surface curvatures - i.e. typically negative for input mirror "
                 "and positive for end mirror, in the case of a Fabry-Perot cavity."
             )
-            return None
 
         LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
 
@@ -2161,8 +2160,7 @@ class Model(object):
                 set_symmetric=set_symmetric,
             )
 
-        if not self.__check_qs_set(trace_results, set_symmetric):
-            return None
+        self.__check_qs_set(trace_results, set_symmetric)
 
         trace = SimulationTraceSolution(trace_results, symbolic, self)
 
@@ -2188,7 +2186,7 @@ class Model(object):
 
     def __check_qs_set(self, trace_results, set_symmetric, predecessors_traced=False):
         if len(trace_results) == len(self.optical_nodes):
-            return True
+            return
 
         diff = list(set(self.optical_nodes).difference(trace_results.keys()))
         # if we're not setting opposite node qs to -q* ...
@@ -2222,16 +2220,13 @@ class Model(object):
             else:
                 self._tracer.symbolic = False
                 names = [n.full_name for n in diff]
-                LOGGER.error(
+                raise BeamTraceException(
                     "Fatal error in beam tracing, not all "
                     "node q values have been set! The following "
                     f"nodes have not been set: {names}"
                 )
-                return False
 
-        return True
-
-    def beam_trace_path(
+    def utility_trace(
         self,
         q_in,
         from_node=None,
