@@ -43,16 +43,9 @@ class KLUSimulation(BaseMatrixSimulation):
         # Initialising the simulation expects there to be a self._M class that handles the
         # matrix build/memory/etc. This must be set before initialising.
 
-        init_status = self._initialise()
-        if init_status == -1:
-            return None
-
+        self._initialise()
         self._M.construct()
-
-        fill_status = self._initial_fill()
-        if fill_status == -1:
-            return None
-
+        self._initial_fill()
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on

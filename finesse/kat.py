@@ -8,9 +8,7 @@ class Kat(object):
         return self.__model
 
     def run(self, **kwargs):
-        outs = tuple((_.run(**kwargs) for _ in self.analyses))
+        if len(self.analyses) > 1:
+            return {analysis: analysis.run(**kwargs) for analysis in self.analyses}
 
-        if len(outs) > 1:
-            return outs
-        else:
-            return outs[0]
+        return self.analyses[0].run(**kwargs)

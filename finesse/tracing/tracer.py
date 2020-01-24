@@ -13,13 +13,14 @@ from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
 from finesse.components.node import QSetMode
 
+from finesse.enums import TraceType
+from finesse.exceptions import TotalReflectionError
 from finesse.gaussian import BeamParam
-from finesse.exceptions import NodeException, TotalReflectionError
 from finesse.paths import OpticalPath
+
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from finesse.tracing import TraceType
 from finesse.tracing.tracesolution import TraceDataEntry, UtilityTraceSolution
 
 LOGGER = logging.getLogger(__name__)

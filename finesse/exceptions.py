@@ -3,6 +3,11 @@ Finesse functions and class methods.
 """
 
 
+class FinesseException(Exception):
+    """The exception type which gets raised upon the failure
+    of running an analysis."""
+
+
 class ComponentNotConnected(Exception):
     pass
 
@@ -45,6 +50,10 @@ class NodeException(Exception):
                  (read-only).
         """
         return self.__node
+
+
+class BeamTraceException(Exception):
+    pass
 
 
 class TotalReflectionError(Exception):

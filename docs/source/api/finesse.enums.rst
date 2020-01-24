@@ -13,3 +13,4 @@ Enums
     :toctree: enums/
 
     SpatialType
+	TraceType

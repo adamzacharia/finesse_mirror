@@ -110,14 +110,10 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 for p, ax, i, offset in zip(params, axes, idx, offsets):
                     p.value = ax[i] + offset
 
-                cstatus = carrier.run()
-                if cstatus is None:
-                    break
+                carrier.run()
 
                 if signal is not None:
-                    sstatus = signal.run(carrier)
-                    if sstatus is None:
-                        break
+                    signal.run(carrier)
 
                 self._solution.update(idx)
         finally:

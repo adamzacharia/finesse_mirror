@@ -422,6 +422,11 @@ class KatParser:
         for block, d in blocks.items():
             model.phase_level = parse_parameter(d["phase"])
 
+        # Lambda command
+        for block, d in blocks.items():
+            if d["lambda"] is not None:
+                model.lambda0 = d["lambda"]
+
         # Retrace command
         for block, d in blocks.items():
             if d["retrace"] is None:
@@ -513,7 +518,7 @@ class KatParser:
                     xlim = [xaxis["min"], xaxis["max"]]
                     ylim = [x2axis["min"], x2axis["max"]]
                     npts = xaxis["steps"] + 1
-                    f = comp.f.value
+                    f = comp.f
 
                     # remove the Pixel detector and add a ComplexCamera
                     # in replacement of axes sweeps
@@ -641,6 +646,7 @@ class _KatLEX(Lexer):
         "GNUPLOT_START",
         "GOUY",
         "ISOLATOR",
+        "LAMBDA",
         "LASER",
         "LENS",
         "LOCK",
@@ -713,6 +719,7 @@ class _KatLEX(Lexer):
     GNUPLOT_START = r"(?i)GNUPLOT"
     GOUY = r"gouy"
     ISOLATOR = r"isol|diode"
+    LAMBDA = r"lambda"
     LENS = r"lens"
     LOCK = r"lock\*?"
     LASER = r"(laser)|(light)|(l)"
@@ -835,6 +842,10 @@ class _KatLEX(Lexer):
         return t
 
     def ISOLATOR(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def LAMBDA(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -1077,6 +1088,7 @@ class _KatYACC(Parser):
             "x2axis": None,
             "x3axis": None,
             "yaxis": [],
+            "lambda": None,
         }
 
     @_("instruction", "statement instruction")
@@ -1496,6 +1508,11 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["noplots"].append(dict(zip(params, values)))
 
+    @_("LAMBDA NUMBER")
+    def instruction(self, p):
+        block = self.block
+        self.blocks[block]["lambda"] = p.NUMBER
+
     @_("NOXAXIS")
     def instruction(self, p):
         self.noxaxis = True
@@ -1630,6 +1647,7 @@ class KatParserError(ValueError):  # __NODOC__
         "gauss": "gauss name component node w0 z [wy0 zy]",
         "gouy": "gouy name x/y space-list",
         "isol": "isol name S [Loss] node1 node2 [node3]",
+        "lambda": "lambda wavelength",
         "lock": "lock name function/set gain accuracy [offset]",
         "lens": "lens name f node1 node2",
         "l": "l name I f [phase] node",

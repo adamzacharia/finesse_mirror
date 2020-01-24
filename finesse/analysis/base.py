@@ -10,6 +10,9 @@ always subclass the base analysis defined here.
 
 import abc
 import logging
+import sys
+
+from finesse.exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,7 +46,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
         self._constraints.append(constraint)
 
     def run(self, *args, validate=True, **kwargs):
-        """Run the simulation.
+        """Run the analysis.
 
         Parameters
         ----------
@@ -53,11 +56,22 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
         Returns
         -------
-        :class:`.BaseSolution`
-            The simulation results.
+        out : :class:`.BaseSolution`
+            The solution of the analysis.
+
+        Raises
+        ------
+        ex : :class:`FinesseException`
+            If an error occurs during the execution of the analysis.
         """
         self._pre_run(**kwargs)
-        self._run()
+
+        try:
+            self._run()
+        except Exception as e:
+            tb = sys.exc_info()[2]
+            raise FinesseException(str(e)).with_traceback(tb)
+
         self._post_run(**kwargs)
         if validate:
             self._eval_constraints()

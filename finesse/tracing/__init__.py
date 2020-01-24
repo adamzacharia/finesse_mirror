@@ -8,18 +8,6 @@ a brief description of the contents of each.
 
 import enum
 
-# TODO (sjr) move this (and all other enums?) to finesse.enums
-class TraceType(enum.Enum):
-    """Enum determining the type of tracing algorithm
-    to be run by a :class:`.Tracer` object.
-    """
-
-    SIMULATION = 0
-    UTILITY = 1
-    RT_ABCD = 2
-    ABCD = 3
-    CAVPOWER = 4
-
 
 from finesse.tracing.tracer import Tracer
 from finesse.tracing.tracesolution import (

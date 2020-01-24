@@ -485,8 +485,7 @@ cdef class BaseSimulation:
             # Do an initial beam trace - important for retrace off models to prevent
             # the constant trace results corresponding to first axis point rather than
             # initial state of the model file
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
-                return -1
+            self.model.beam_trace(**self.model.beam_trace_args)
 
             # force initial computation of knm matrices and gouy phases
             # as trace_changed flag would prevent it otherwise
@@ -494,8 +493,6 @@ cdef class BaseSimulation:
             self.set_lasertem_spaces_gouy_phase(force=True)
 
         self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=np.complex128))
-
-        return 0
 
     cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list
@@ -645,22 +642,15 @@ cdef class BaseSimulation:
         raise NotImplementedError
 
     cpdef _initial_fill(self):
-        status = self._fill()
-        if status == -1:
-            return -1
-
+        self._fill()
         self._initial_filled = dict.fromkeys(self._initial_filled, True)
-
-        return 0
 
     cpdef _fill(
         self, carriers=None,
         bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
     ):
         if self.is_modal:
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
-                return -1
-
+            self.model.beam_trace(**self.model.beam_trace_args)
             # explicitly set force to False here as we want to make sure (if some default
             # values are changed in the future) that re-computing of knm matrices and
             # gouy phases are only performed if necessary
@@ -676,8 +666,6 @@ cdef class BaseSimulation:
             self._clear_rhs()
         if fill_rhs:
             self.fill_rhs()
-
-        return 0
 
     def run(
         self, carriers=None,
@@ -714,9 +702,7 @@ cdef class BaseSimulation:
         if not self.model.is_built:
             raise Exception("Model has not been built")
 
-        status = self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
-        if status == -1:
-            return None
+        self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
 
         self.solve()
 
