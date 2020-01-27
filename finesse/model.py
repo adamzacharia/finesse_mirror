@@ -25,14 +25,13 @@ from finesse.components import (
     Cavity,
     Wire,
     Joint,
-    Variable,
 )
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
 
 from finesse.detectors import Detector, AmplitudeDetector
 
-from finesse.element import ModelElement, Symbol
+from finesse.element import ModelElement
 from finesse.enums import SpatialType, TraceType
 from finesse.exceptions import (
     NodeException,
@@ -42,11 +41,12 @@ from finesse.exceptions import (
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.paths import OpticalPath
-from finesse.tracing import Tracer, SimulationTraceSolution, TraceDataEntry
+from finesse.simulations import KLUSimulation
+from finesse.solutions import SimulationTraceSolution, TraceDataEntry
+from finesse.tracing import Tracer
 from finesse.utilities import valid_name, pairwise
 from finesse.frequency import Fsig
 
-from finesse.simulations import KLUSimulation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1505,8 +1505,6 @@ class Model(object):
             on the edge can be retreived directly from the model network. Also returned is
             a dictionary of elements and which parameter is changing
         """
-        from collections import defaultdict
-
         changing_elements = defaultdict(set)
         changing_edges = set()
 
@@ -1838,7 +1836,11 @@ class Model(object):
         qx_bp = BeamParam(w0=qx_w0, z=qx_z)
         qy_bp = BeamParam(w0=qy_w0, z=qy_z)
 
-        self.set_q_at(node, (qx_bp, qy_bp))
+        if node in self.__gauss_commands:
+            self.update_gauss(node, qx_bp, qy_bp)
+        else:
+            name = f"AUTO_MM_{node.component.name}"
+            self.add(Gauss(name, node, qx=qx_bp, qy=qy_bp))
 
     def update_gauss(self, node, qx=None, qy=None):
         gauss = self.__gauss_commands.get(node)
@@ -1849,61 +1851,9 @@ class Model(object):
             LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
-            # self.__gauss_commands[node].qx = qx
             self.__gauss_commands[node] = TraceDataEntry(qx, gauss.qy, gauss.set_mode)
         if qy is not None:
-            # self.__gauss_commands[node].qy = qy
             self.__gauss_commands[node] = TraceDataEntry(gauss.qx, qy, gauss.set_mode)
-
-        self._retrace_required = True
-
-    # TODO (sjr) remove this method after changing create_mismatch
-    def set_q_at(self, node, q, direction=None):
-        """Updates the beam parameter at a specified `node` in the
-        configuration.
-
-        This method is similar in functionality to the Finesse 2.x
-        `gauss` command. Any node beam parameters set either via
-        this method directly, or using the setter of :attr:`OpticalNode.q`,
-        will notify the beam tracing routine accordingly.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-
-            Node to update the beam parameter for.
-
-        q : :class:`.BeamParam` or list/tuple of two beam parameters
-
-            Value of the beam parameter to set.
-
-        direction : str, optional
-
-            Plane to set the parameter for.
-        """
-        if not self.__network.has_node(node.full_name):
-            raise NodeException("Specified node does not exist within the model", node)
-
-        if hasattr(q, "__getitem__") and not isinstance(q, complex):
-            self.__gauss_commands[node] = TraceDataEntry(q[0], q[1], QSetMode.USER)
-        else:
-            if direction is None:
-                raise ValueError(
-                    "direction arg must not be None when setting the beam "
-                    "parameter for a node in a given plane."
-                )
-            if direction == "both":
-                self.__gauss_commands[node] = TraceDataEntry(q, q, QSetMode.USER)
-            elif direction == "x":
-                qy = None
-                if node in self.__gauss_commands:
-                    qy = self.__gauss_commands[node].qy
-                self.__gauss_commands[node] = TraceDataEntry(q, qy, QSetMode.USER)
-            elif direction == "y":
-                qx = None
-                if node in self.__gauss_commands:
-                    qx = self.__gauss_commands[node].qx
-                self.__gauss_commands[node] = TraceDataEntry(qx, q, QSetMode.USER)
 
         self._retrace_required = True
 

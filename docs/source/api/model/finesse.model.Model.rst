@@ -75,7 +75,6 @@ Methods
 	Model.sub_model
 	Model.create_mismatch
 	Model.update_gauss
-	Model.set_q_at
 	Model.ABCD
 	Model.beam_trace
 	Model.utility_trace

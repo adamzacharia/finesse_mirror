@@ -234,5 +234,5 @@ def cli(
             if plot:
                 solution.plot()
 
-        elif isinstance(a, analysis.BeamTrace):
+        elif isinstance(a, analysis.beamtrace.BeamTrace):
             print(solution)

@@ -9,4 +9,3 @@
 
     finesse.tracing.assembly
 	finesse.tracing.tracer
-	finesse.tracing.tracesolution

@@ -1,8 +1,8 @@
-======================================================
-``finesse.tracing.tracesolution.UtilityTraceSolution``
-======================================================
+====================================================
+``finesse.solutions.beamtrace.UtilityTraceSolution``
+====================================================
 
-.. currentmodule:: finesse.tracing.tracesolution
+.. currentmodule:: finesse.solutions.beamtrace
 
 Overview
 ========

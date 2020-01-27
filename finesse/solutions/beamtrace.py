@@ -67,6 +67,10 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
     def get(self, node, default=None):
         return self._data.get(node, default)
 
+    @property
+    def data(self):
+        return deepcopy(self._data)
+
     def evaluate(self, params=None):
         raise RuntimeError(
             "evalulate can only be called on symbolic TraceSolution objects."
@@ -107,10 +111,6 @@ class BaseTraceSolution(metaclass=abc.ABCMeta):
         #    )
 
         # return TraceSolution(numeric, False, self._model)
-
-    @abc.abstractmethod
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        raise NotImplementedError
 
 
 class SimulationTraceSolution(BaseTraceSolution):
@@ -167,25 +167,27 @@ class SimulationTraceSolution(BaseTraceSolution):
         if not lsr_nodes:
             return None
 
-        lsr_out_node = lsr_nodes[0] if not lsr_nodes[0].is_input else lsr_nodes[1]
-        # traverse the network from the laser output
-        ordered = list(
-            nx.dfs_preorder_nodes(
-                self._model.optical_network, source=lsr_out_node.full_name
+        lsr_out_nodes = list(filter(lambda x: not x.is_input, lsr_nodes))
+
+        ordered = OrderedDict()
+        # traverse the network from the laser outputs
+        for lsr_node in lsr_out_nodes:
+            dfs = list(
+                nx.dfs_preorder_nodes(
+                    self._model.optical_network, source=lsr_node.full_name
+                )
             )
-        )
 
-        d = OrderedDict()
-        for node_name in ordered:
-            node = self._model.network.nodes[node_name]["weakref"]()
-            d[node] = self.__informative[node]
+            for node_name in dfs:
+                node = self._model.network.nodes[node_name]["weakref"]()
+                ordered[node] = self.__informative[node]
 
-        # tack on nodes which weren't directly reachable from the laser source traversal
-        unreachable = set(self.__informative.keys()).difference(d.keys())
+        # tack on nodes which weren't directly reachable from a laser source traversal
+        unreachable = set(self.__informative.keys()).difference(ordered.keys())
         for node in unreachable:
-            d[node] = self.__informative[node]
+            ordered[node] = self.__informative[node]
 
-        return d
+        return ordered
 
     def __str__(self):
         from tabulate import tabulate
@@ -226,9 +228,6 @@ class SimulationTraceSolution(BaseTraceSolution):
 
     def _obj_copy(self):
         return type(self)(deepcopy(self._data), self._symbolic, self._model)
-
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        raise NotImplementedError
 
 
 class UtilityTraceSolution(BaseTraceSolution):

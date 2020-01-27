@@ -3,7 +3,6 @@ Beam traces used by models and simulations for setting
 beam parameters at nodes of a :class:`.Model`.
 """
 
-from collections import OrderedDict
 from functools import reduce
 import logging
 
@@ -17,11 +16,11 @@ from finesse.enums import TraceType
 from finesse.exceptions import TotalReflectionError
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
+from finesse.solutions import TraceDataEntry, UtilityTraceSolution
 
 from finesse.utilities import refractive_indices
 from finesse.utilities.maths import apply_ABCD as apply
 
-from finesse.tracing.tracesolution import TraceDataEntry, UtilityTraceSolution
 
 LOGGER = logging.getLogger(__name__)
 
