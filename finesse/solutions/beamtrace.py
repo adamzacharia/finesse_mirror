@@ -160,6 +160,13 @@ class SimulationTraceSolution(BaseTraceSolution):
             qys[node] = qy
         return qys
 
+    def print(self, path=None):
+        if path is None:
+            super().print()
+        else:
+            path_map = {node: self.__informative[node] for node in path.nodes_only}
+            print(self.__make_table(path_map))
+
     def __ordered_informative(self):
         lsr_nodes = [
             n for n in self.__informative.keys() if isinstance(n.component, Laser)
@@ -189,15 +196,11 @@ class SimulationTraceSolution(BaseTraceSolution):
 
         return ordered
 
-    def __str__(self):
+    def __make_table(self, data):
         from tabulate import tabulate
 
         table = []
         headers = ["Optical node"]
-
-        ordered = self.__ordered_informative()
-        if ordered is None:
-            ordered = self.__informative
 
         if self.__astigmatism:
             headers.extend(
@@ -210,7 +213,7 @@ class SimulationTraceSolution(BaseTraceSolution):
                     "Gouy phase [deg]",
                 ]
             )
-            for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in ordered.items():
+            for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in data.items():
                 gouy_x = np.degrees(gouy_x)
                 gouy_y = np.degrees(gouy_y)
                 w_x /= SI_VALUE[SI.CENTI]
@@ -219,12 +222,19 @@ class SimulationTraceSolution(BaseTraceSolution):
         else:
             headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
 
-            for node, (q, w, gouy) in ordered.items():
+            for node, (q, w, gouy) in data.items():
                 gouy_x = np.degrees(gouy)
                 w /= SI_VALUE[SI.CENTI]
                 table.append([node.full_name, q, w, gouy])
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
+
+    def __str__(self):
+        ordered = self.__ordered_informative()
+        if ordered is None:
+            ordered = self.__informative
+
+        return self.__make_table(ordered)
 
     def _obj_copy(self):
         return type(self)(deepcopy(self._data), self._symbolic, self._model)
