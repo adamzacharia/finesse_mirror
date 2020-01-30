@@ -604,6 +604,8 @@ class Variable(ModelElement):
 @model_parameter("Rcy", np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter("xbeta", 0.0, Rebuild.HOM, "_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, "_check_ybeta")
+@model_parameter("mass", 0.0, Rebuild.PlaneWave, "")
+@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Surface(ABC, Connector):
     """
     An abstract optical surface interface providing an object with common properties
@@ -628,9 +630,15 @@ class Surface(ABC, Connector):
 
     Rcy : :class:`.parameter`
         Radius of curvature in sagittal plane (in metres).
+
+    mass : :class:`.parameter`
+        Mass of the surface (in kilograms).
+
+    signal_gain : :class:`.parameter`
+        Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, stype):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, stype):
         """
         Parameters
         ----------
@@ -653,6 +661,12 @@ class Surface(ABC, Connector):
             Radius of curvature [in metres], defaults to ``numpy.inf`` to
             indicate a planar surface. An astigmatic surface can be set with
             `Rc = (Rcx, Rcy)`.
+
+        mass : :class:`.parameter`
+            Mass of the surface (in kilograms).
+
+        signal_gain : :class:`.parameter`
+            Actuator gain for applied signals (in metres / volt).
         """
         super().__init__(name)
 
@@ -687,9 +701,10 @@ class Surface(ABC, Connector):
 
         self.phi = phi
         self.Rc = Rc
-        self.mass = np.inf
+        self.mass = mass
         self.xbeta = xbeta
         self.ybeta = ybeta
+        self.signal_gain = signal_gain
 
         self._angle_changed = False
 
@@ -781,19 +796,6 @@ class Surface(ABC, Connector):
             self.Rcy = value
 
         self._check_Rc(value)
-
-    @property
-    def mass(self):
-        """Mass of the mirror in kg.
-
-        :getter: Returns the mass of the mirror.
-        :setter: Returns the mass of the mirror.
-        """
-        return self._mass
-
-    @mass.setter
-    def mass(self, value):
-        self._mass = value
 
     def _check_xbeta(self, value):
         self._angle_changed = True

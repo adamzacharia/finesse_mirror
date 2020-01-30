@@ -78,6 +78,8 @@ class MirrorKnmMatrices:
 @model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
+@model_parameter("mass", 0.0, Rebuild.PlaneWave, "")
+@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Mirror(Surface):
     """
     A class representing a mirror optical component with associated
@@ -85,7 +87,8 @@ class Mirror(Surface):
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf, xbeta=0.0, ybeta=0.0
+        self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf, xbeta=0.0,
+        ybeta=0.0, mass=np.inf, signal_gain=1e-9
     ):
         """
         Constructs a new `Mirror` instance with the specified properties.
@@ -111,8 +114,16 @@ class Mirror(Surface):
             The radius of curvature of the mirror (in metres), default
             is a flat mirror (`Rc=np.inf`). Astigmatic mirrors can also
             be set with `Rc=(Rcx, Rcy)`.
+
+        mass : :class:`.parameter`
+            Mass of the mirror (in kilograms), defaults to
+            ``numpy.inf`` to indicate a fixed surface.
+
+        signal_gain : float, optional
+            The gain applied to actuation signal input (in metres / volt),
+            default is 1e-9 (1 nm per volt).
         """
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.MIRROR)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.MIRROR)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -150,10 +161,10 @@ class Mirror(Surface):
         self._register_node_coupling(self.phase_sig.i, self.mech.z)
 
         # Optic to motion couplings
-        # self._register_node_coupling(self.p1.i, self.mech.z)
-        # self._register_node_coupling(self.p2.i, self.mech.z)
-        # self._register_node_coupling(self.p1.o, self.mech.z)
-        # self._register_node_coupling(self.p2.o, self.mech.z)
+        self._register_node_coupling(self.p1.i, self.mech.z)
+        self._register_node_coupling(self.p2.i, self.mech.z)
+        self._register_node_coupling(self.p1.o, self.mech.z)
+        self._register_node_coupling(self.p2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
@@ -274,7 +285,7 @@ class Mirror(Surface):
         nhom = sim.nhoms
         values, is_changing = self._eval_parameters()
 
-        self.__Is = np.ones((sim.nhoms, 1))
+        self._Is = np.ones((sim.nhoms, 1))
 
         self._allocate_knm_matrices(sim)
         # self._compute_knm_matrices(sim)
@@ -302,49 +313,6 @@ class Mirror(Surface):
             or any_changing(is_changing, params=["R", "T", "phi"])
         ):
             mirror_fill(self, sim, values, sim.model.lambda0)
-
-    def _fsig(self, sim, carrier_sim, phase, mod_type, amp=1):
-        # TODO: for now, just assuming phase fsig on a fixed mirror, ignoring
-        # mass, knm matrix etc.
-        for freq in sim.frequencies.values():
-            ph = 90 + freq.order * phase
-            # TODO: Replace factor of 1 with epsilon (is this EPSILON0_C?)
-            factor = amp * 1 * 0.5
-            # TODO: Remove hardcoded f0 value
-            f0 = constants.C_LIGHT / 1064e-9
-            factor *= 2 * (1 + freq.carrier.f / f0) * self._r
-            ph1 = self.phi * ((1 + freq.f / f0) + (1 + freq.carrier.f / f0))
-
-            for i, hom in enumerate(sim.homs):
-                tn = int(hom[0])
-                turn = -(1 ** tn)
-                car = carrier_sim.get_output(self.p1.i, freq.carrier.index, i)
-                sig = (turn * factor) * car * np.exp(1j * np.deg2rad(ph + ph1))
-                if freq.order < 0:
-                    # Conjugate lower sideband
-                    sig = sig.conj()
-                # sim.M().set_rhs(sim.field(self.p1.o, freq.index, i), sig)
-                sim.set_source(
-                    field_idx=(self.p1.o, freq.index, i), vector=sig,
-                )
-
-            for i, hom in enumerate(sim.homs):
-                tn = int(hom[0])
-                turn = -(1 ** tn)
-                idx = carrier_sim.field(self.p2.i, freq.carrier.index, i)
-                car = carrier_sim.out[idx]
-                sig = (
-                    (turn * factor)
-                    * car
-                    * np.exp(1j * np.deg2rad(ph - ph1 + 180 * freq.order))
-                )
-                if freq.order < 0:
-                    # Conjugate lower sideband
-                    sig = sig.conj()
-                # sim.M().set_rhs(sim.field(self.p2.o, freq.index, i), sig)
-                sim.set_source(
-                    field_idx=(self.p2.o, freq.index, i), vector=sig,
-                )
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:

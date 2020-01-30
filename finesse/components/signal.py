@@ -26,11 +26,10 @@ class SignalGenerator(Connector):
             Name of the SignalGenerator instance.
 
         node : .class:`finesse.components.node.Node`
-            A node to inject a signal into
+            A node to inject a signal into.
 
         amplitude : float, optional
-            Amplitude of the signal, units depends on the type of the `node`
-            or `type` parameter
+            Amplitude of the signal in volts.
 
         phase : float, optional
             Phase-offset of the signal from the default in degrees,

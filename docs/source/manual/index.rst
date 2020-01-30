@@ -12,3 +12,4 @@ point for various functions and components to link to.
 
     mathematical_description/index.rst
     higher_order_modes/index.rst
+    radiation_pressure/index.rst

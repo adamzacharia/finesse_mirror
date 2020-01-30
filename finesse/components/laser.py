@@ -146,15 +146,15 @@ class Laser(Connector, FrequencyGenerator):
         for freq in sim.frequencies:
             carrier = sim.DC.frequencies[freq.audio_carrier_index]
 
-            if carrier.f != self.f:
+            if carrier.f != self.f.value:
                 continue
 
             for i, (n, m) in enumerate(sim.homs):
-                car = carrier.out[carrier.field(self.p1.o, self.f.index, i)]
+                car = sim.DC.out[sim.DC.field(self.p1.o, carrier.index, i)]
 
                 # As we carry the conjugate of the lower sideband everywhere, we
                 # have to use the conjugate of the carrier
-                if freq.order < 0:
+                if freq.audio_order < 0:
                     car = car.conj()
 
                 # factor in power coefficient map corresponding to hom
@@ -169,8 +169,8 @@ class Laser(Connector, FrequencyGenerator):
                 # For explanations of the below equations, see in the manual
                 # "Input fields or the 'right hand side' vector".
                 amp_sig = 0.5
-                phase_sig = np.exp(1j * freq.order * np.pi / 2)
-                freq_sig = np.exp(1j * (np.pi / 2 - freq.order * np.pi / 2))
+                phase_sig = np.exp(1j * freq.audio_order * np.pi / 2)
+                freq_sig = np.exp(1j * (np.pi / 2 - freq.audio_order * np.pi / 2))
                 freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f
 
                 with sim.component_edge_fill(

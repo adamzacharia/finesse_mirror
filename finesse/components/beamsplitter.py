@@ -91,6 +91,8 @@ class BeamsplitterKnmMatrices:
 @model_parameter("Rcy", np.inf, Rebuild.HOM, units="m")
 @model_parameter("xbeta", 0.0, Rebuild.HOM, validate="_check_xbeta", units="radians")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, validate="_check_ybeta", units="radians")
+@model_parameter("mass", 0.0, Rebuild.PlaneWave, "")
+@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
     """
     A class representing a beamsplitter optical component with
@@ -99,7 +101,18 @@ class Beamsplitter(Surface):
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
+        self,
+        name,
+        R=None,
+        T=None,
+        L=None,
+        phi=0,
+        alpha=0,
+        Rc=np.inf,
+        xbeta=0,
+        ybeta=0,
+        mass=np.inf,
+        signal_gain=1e-9,
     ):
         """
         Constructs a new `Beamsplitter` instance with
@@ -128,12 +141,22 @@ class Beamsplitter(Surface):
         Rc : float, optional
             Radius of curvature [in metres], defaults to ``numpy.inf`` to
             indicate a planar surface.
+
+        mass : :class:`.parameter`
+            Mass of the beam splitter (in kilograms), defaults to
+            ``numpy.inf`` to indicate a fixed surface.
+
+        signal_gain : float, optional
+            The gain applied to actuation signal input (in metres / volt).
+            Default is 1e-9 (1 nm per volt).
         """
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1
 
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, SurfaceType.BEAMSPLITTER)
+        super().__init__(
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.BEAMSPLITTER
+        )
         self.alpha = alpha
         # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
         #            a Beamsplitter with non-zero alpha
@@ -184,19 +207,27 @@ class Beamsplitter(Surface):
             self.p4.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
         )
 
+
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z")
 
+        # Signal input
+        self._add_port("phase_sig", NodeType.ELECTRICAL)
+        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling(self.phase_sig.i, self.mech.z)
+
         # optic to motion couplings
-        self._register_node_coupling(self.p1.i, self.mech.z)
-        self._register_node_coupling(self.p2.i, self.mech.z)
-        self._register_node_coupling(self.p3.i, self.mech.z)
-        self._register_node_coupling(self.p4.i, self.mech.z)
-        self._register_node_coupling(self.p1.o, self.mech.z)
-        self._register_node_coupling(self.p2.o, self.mech.z)
-        self._register_node_coupling(self.p3.o, self.mech.z)
-        self._register_node_coupling(self.p4.o, self.mech.z)
+        # self._register_node_coupling(self.p1.i, self.mech.z)
+        # self._register_node_coupling(self.p2.i, self.mech.z)
+        # self._register_node_coupling(self.p3.i, self.mech.z)
+        # self._register_node_coupling(self.p4.i, self.mech.z)
+        # self._register_node_coupling(self.p1.o, self.mech.z)
+        # self._register_node_coupling(self.p2.o, self.mech.z)
+        # self._register_node_coupling(self.p3.o, self.mech.z)
+        # self._register_node_coupling(self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
