@@ -62,7 +62,6 @@ class Cavity(ModelElement):
         self.__source = source_node
         self.__target = target_node
         self.__via = via_node
-        self.__source_comp = source_node.component
         self.__path = None
 
         # physical properties

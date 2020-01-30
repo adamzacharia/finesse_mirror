@@ -189,7 +189,13 @@ class Model(object):
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
-        new.__dict__.update(deepcopy(self.__dict__, memo))
+        # need to ensure cavities are copied after everything else otherwise
+        # the copy operations on the source and target nodes may result in
+        # key errors on the memo as the new nodes haven't been created yet
+        sdict = {k: v for k, v in self.__dict__.items() if k != "_Model__cavities"}
+        cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
+        new.__dict__.update(deepcopy(sdict, memo))
+        new.__dict__.update(deepcopy(cdict, memo))
 
         # update all the weakrefs we have in the network
         for n in new.network.nodes:
