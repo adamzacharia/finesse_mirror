@@ -604,7 +604,7 @@ class Variable(ModelElement):
 @model_parameter("Rcy", np.inf, Rebuild.HOM, "_check_Rc")
 @model_parameter("xbeta", 0.0, Rebuild.HOM, "_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, "_check_ybeta")
-@model_parameter("mass", 0.0, Rebuild.PlaneWave, "")
+@model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
 @model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Surface(ABC, Connector):
     """

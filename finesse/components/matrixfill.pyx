@@ -113,7 +113,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             # -------------------------------------------------
             # - Longitudinal
             # -------------------------------------------------
-            field_to_long = free_mass_tf(fval) / (mass * C_LIGHT * x_scale)
+            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
 
             with sim.component_edge_fill(
                 mirror, 'p1.i->mech.z', freq, None
