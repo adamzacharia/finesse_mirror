@@ -7,6 +7,7 @@ a brief description of the contents of each.
 
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.beamtrace import (
+    ABCDSolution,
     SimulationTraceSolution,
     UtilityTraceSolution,
     TraceDataEntry,

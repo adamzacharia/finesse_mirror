@@ -11,12 +11,116 @@ import numpy as np
 
 from finesse.components import Laser
 from finesse.gaussian import BeamParam
+from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 
-class BaseTraceSolution(metaclass=abc.ABCMeta):
+class ABCDSolution(BaseSolution):
+    """Solution for a composite ABCD calculation."""
+
+    def __init__(self, M, direction, symbolic):
+        """Constructs a new instance of `ABCDSolution`.
+
+        Parameters
+        ----------
+        M : array-like or two-element tuple of array-like
+            The ABCD matrix / matrices.
+
+        direction : str
+            Direction / plane of computation.
+
+            ``"both"`` indicates that `M` is a tuple of the ABCD matrices
+            computed over both the tangential and sagittal planes.
+
+            ``"x"`` implies M is the ABCD matrix computed over the tangential plane.
+
+            ``"y"`` implies M is the ABCD matrix computed over the sagittal plane.
+
+        symbolic : bool
+            Flag indicating whether the calculations are symbolic.
+        """
+        if symbolic:
+            raise NotImplementedError()
+
+        if direction == "both":
+            if not hasattr(M, "__getitem__") or len(M) != 2:
+                raise ValueError(
+                    "Expected a sequence of size 2 for M but "
+                    f"got a sequence of size {len(M)}"
+                )
+
+            self._Mx, self._My = M
+        elif direction == "x":
+            self._Mx = M
+            self._My = None
+        elif direction == "y":
+            self._Mx = None
+            self._My = M
+
+        self.__direction = direction
+
+    @property
+    def Mx(self):
+        return self._Mx
+
+    @property
+    def My(self):
+        return self._My
+
+    @property
+    def M(self):
+        if self.__direction == "x":
+            return self._Mx
+
+        if self.__direction == "y":
+            return self._My
+
+        return self._Mx, self._My
+
+    @property
+    def A(self):
+        if self.__direction == "x":
+            return self._Mx[0][0]
+
+        if self.__direction == "y":
+            return self._My[0][0]
+
+        return self._Mx[0][0], self._My[0][0]
+
+    @property
+    def B(self):
+        if self.__direction == "x":
+            return self._Mx[0][1]
+
+        if self.__direction == "y":
+            return self._My[0][1]
+
+        return self._Mx[0][1], self._My[0][1]
+
+    @property
+    def C(self):
+        if self.__direction == "x":
+            return self._Mx[1][0]
+
+        if self.__direction == "y":
+            return self._My[1][0]
+
+        return self._Mx[1][0], self._My[1][0]
+
+    @property
+    def D(self):
+        if self.__direction == "x":
+            return self._Mx[1][1]
+
+        if self.__direction == "y":
+            return self._My[1][1]
+
+        return self._Mx[1][1], self._My[1][1]
+
+
+class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     """Base class to store the results of a beam trace.
 
     Concrete subclasses store beam trace results for simulations (through calls to

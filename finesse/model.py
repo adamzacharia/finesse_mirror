@@ -42,7 +42,7 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.paths import OpticalPath
 from finesse.simulations import KLUSimulation
-from finesse.solutions import SimulationTraceSolution, TraceDataEntry
+from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
 from finesse.utilities import valid_name, pairwise
 from finesse.frequency import Fsig
@@ -1864,7 +1864,13 @@ class Model(object):
         self._retrace_required = True
 
     def ABCD(
-        self, from_node=None, to_node=None, via_node=None, path=None, direction=None
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction=None,
+        symbolic=False,
     ):
         """Computes the combined ABCD matrix through a given path.
 
@@ -1903,11 +1909,16 @@ class Model(object):
             via_node=via_node,
             path=path,
         )
+
         if direction == "x":
-            return ABCD_x
-        if direction == "y":
-            return ABCD_y
-        return ABCD_x, ABCD_y
+            M = ABCD_x
+        elif direction == "y":
+            M = ABCD_y
+        else:
+            M = ABCD_x, ABCD_y
+            direction = "both"
+
+        return ABCDSolution(M, direction, symbolic)
 
     def beam_trace(
         self, startnode=None, order=None, set_symmetric=True, symbolic=False, store=True
