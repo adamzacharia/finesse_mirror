@@ -96,7 +96,7 @@ class ArraySolution(BaseSolution):
         """
         Returns all the outputs that have been stored.
         """
-        return self._Output__outputs.dtype.names
+        return self._outputs.dtype.names
 
     def expand(self, shape):
         """

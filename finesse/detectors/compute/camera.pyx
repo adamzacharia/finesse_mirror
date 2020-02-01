@@ -2,6 +2,9 @@
 
 from cython.parallel import prange
 
+cimport numpy as np
+import numpy as np
+
 from finesse.cmath.cmath cimport conj
 from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t
@@ -167,14 +170,71 @@ def pixel_output(
         )
 
 
+def line_output(
+    BaseSimulation DC, Py_ssize_t node_id,
+    double[::1] freqs, int[:, ::1] homs,
+    complex_t qx, complex_t qy,
+    double nr, double lambda0,
+    double[::1] line, double const_coord,
+    unicode direction,
+    bint zero_tem00_gouy,
+    f=None,
+    complex_t[::1] out=None
+):
+    cdef:
+        Py_ssize_t i
+        double given_freq
+        double xval, yval
+        Py_ssize_t Npts = line.shape[0]
+        bint scan_x = direction == 'x'
+
+        np.ndarray[complex_t, ndim=1] scan_line
+        bint make_new = out is None
+
+    if make_new:
+        scan_line = np.zeros(Npts, dtype=np.complex128)
+        out = scan_line
+
+    if f is not None:
+        given_freq = <double>f
+        for i in prange(Npts, nogil=True):
+            if scan_x:
+                xval = line[i]
+                yval = const_coord
+            else:
+                xval = const_coord
+                yval = line[i]
+
+            out[i] = monochromatic_beam_pixel(
+                DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
+                nr, lambda0, zero_tem00_gouy
+            )
+    else:
+        for i in prange(Npts, nogil=True):
+            if scan_x:
+                xval = line[i]
+                yval = const_coord
+            else:
+                xval = const_coord
+                yval = line[i]
+
+            out[i] = spectral_beam_pixel(
+                DC, node_id, freqs, homs, qx, qy, xval, yval,
+                nr, lambda0, zero_tem00_gouy
+            )
+
+    return out.base
+
+
 def ccd_output(
     BaseSimulation DC, Py_ssize_t node_id,
     double[::1] freqs, int[:, ::1] homs,
     complex_t qx, complex_t qy,
     double nr, double lambda0,
     double[::1] x, double[::1] y,
-    bint zero_tem00_gouy, complex_t[:, ::1] out,
-    f=None
+    bint zero_tem00_gouy,
+    f=None,
+    complex_t[:, ::1] out=None
 ):
     """
     Computes the output image on a CCD at a specified node with the given `x` and `y`
@@ -229,6 +289,13 @@ def ccd_output(
         double xval, yval
         Py_ssize_t Npts = x.shape[0]
 
+        np.ndarray[complex_t, ndim=2] image
+        bint make_new = out is None
+
+    if make_new:
+        image = np.zeros((Npts, Npts), dtype=np.complex128)
+        out = image
+
     if f is not None:
         given_freq = <double>f
         for i in prange(Npts, nogil=True):
@@ -250,3 +317,5 @@ def ccd_output(
                     DC, node_id, freqs, homs, qx, qy, xval, yval,
                     nr, lambda0, zero_tem00_gouy
                 )
+
+    return out.base

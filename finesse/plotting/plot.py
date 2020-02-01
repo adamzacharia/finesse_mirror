@@ -2,11 +2,21 @@ import logging
 
 import numpy as np
 
-from finesse.detectors import Detector, ComplexCamera, CCD, PhaseCamera
+from finesse.detectors import Detector, ComplexCamera, CCD, PhaseCamera, ScanLine
 from finesse.detectors import BeamProperty, BeamPropertyDetector
 from finesse.plotting.tools import add_colorbar
 
 LOGGER = logging.getLogger(__name__)
+
+# TODO (sjr) Could do with making a Plotter class here with a goal
+#            of reducing code duplication in functions below. It may
+#            also allow for some smart stuff like plotting several
+#            output objects at once (e.g. Plotter.__init__ could take
+#            *args list of ArraySolution objects).
+#
+#            This is not really a priority though as the below code is
+#            working pretty well for the most part, just needs a clean-up
+#            at some point.
 
 
 def plot(
@@ -20,6 +30,7 @@ def plot(
     cmap=None,
     figsize_scale=1,
     show=True,
+    tight_layout=True,
 ):
     r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
     detectors in the executed model if `detectors` is `None`.
@@ -193,6 +204,10 @@ def plot(
             __plot_cameras_out(
                 out, det_list, log, index, degrees, cmap, figures, animations
             )
+        elif det_type == ScanLine:
+            __plot_scan_lines_out(
+                out, det_list, log, index, degrees, cmap, figures, animations
+            )
         elif det_type == ComplexCamera:
             __plot_complex_cameras_out(
                 out, det_list, log, index, degrees, cmap, figures, animations
@@ -216,17 +231,19 @@ def plot(
             else:
                 LOGGER.warn(f"Unable to produce plots of {out.axes}-dimensional data.")
 
-    if figsize_scale != 1:
-        for figs_t in figures.values():
-            if isinstance(figs_t, dict):
-                figs = list(figs_t.values())
-            elif isinstance(figs_t, list):
-                figs = figs_t
-            else:
-                figs = [figs_t]
+    for figs_t in figures.values():
+        if isinstance(figs_t, dict):
+            figs = list(figs_t.values())
+        elif isinstance(figs_t, list):
+            figs = figs_t
+        else:
+            figs = [figs_t]
 
-            for fig in figs:
-                fig.set_size_inches(figsize_scale * fig.get_size_inches())
+        for fig in figs:
+            fig.set_size_inches(figsize_scale * fig.get_size_inches())
+
+            if tight_layout:
+                fig.tight_layout()
 
     if show:
         plt.show()
@@ -382,7 +399,6 @@ def __plot_dets_out_2D(out, det_type, dets, log, degrees, cmap, figures):
             else:
                 plt.ylabel(f"{out.p2.component.name} {out.p2.name}")
 
-        fig.tight_layout()
         if det_type in figures:
             figures[det_type].append(fig)
         else:
@@ -513,6 +529,165 @@ def __plot_dets_out_animated(out, det_type, dets, degrees, cmap, figures, animat
             figures[det_type].append(fig)
         else:
             figures[det_type] = [fig]
+
+
+def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animations):
+    import matplotlib.pyplot as plt
+    import matplotlib.animation as animation
+    import matplotlib.colors as colors
+
+    if out.axes > 2:
+        LOGGER.warn(f"Skipping {ScanLine} plots as more than 2 axes have been defined.")
+        return
+
+    if out.axes == 0:
+        fig = plt.figure()
+
+    for det in dets:
+        if out.axes > 0:
+            fig = plt.figure()
+
+        mag_ax = fig.add_subplot(211)
+        phase_ax = fig.add_subplot(212, sharex=mag_ax)
+
+        if det.direction == "x":
+            x = det.x
+        else:
+            x = det.y
+
+        if out.axes == 0:
+            if log:
+                mag_ax_plot_fn = mag_ax.semilogy
+            else:
+                mag_ax_plot_fn = mag_ax.plot
+
+            mag_ax_plot_fn(x, np.abs(out[det]), label=det.name)
+            mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$ px]")
+            mag_ax.legend()
+
+            phase = np.angle(out[det])
+            phase_ax.plot(x, np.degrees(phase) if degrees else phase, label=det.name)
+            phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
+            phase_ax.legend()
+        elif out.axes == 1:
+            data = np.vstack(out[det][:])
+            extent = [x.min(), x.max(), out.x1.min(), out.x1.max()]
+
+            amp_data = np.abs(data)
+
+            norm = None
+            if log:
+                norm = colors.LogNorm(vmin=amp_data.min(), vmax=amp_data.max())
+
+            mag_im = mag_ax.imshow(
+                amp_data,
+                extent=extent,
+                norm=norm,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
+            )
+            add_colorbar(mag_im, label=r"Amplitude [$\sqrt{W}$ px]")
+
+            phase = np.angle(data)
+            phase_im = phase_ax.imshow(
+                np.degrees(phase) if degrees else phase,
+                extent=extent,
+                origin="lower",
+                aspect="auto",
+                cmap=cmap,
+            )
+            add_colorbar(phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
+
+            if out.p1.units:
+                mag_ax.set_ylabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+                phase_ax.set_ylabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+            else:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            if ScanLine in figures:
+                figures[ScanLine].append(fig)
+            else:
+                figures[ScanLine] = [fig]
+        else:
+            data = out[det]
+            extent = [x.min(), x.max(), out.x1.min(), out.x1.max()]
+
+            ims = []
+
+            init_mag_im = mag_ax.imshow(
+                np.abs(np.vstack(data[0][:])),
+                extent=extent,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
+                animated=True,
+            )
+            add_colorbar(init_mag_im, label=r"Amplitude [$\sqrt{W}$ px]")
+
+            init_phase_data = np.angle(np.vstack(data[0][:]))
+            if degrees:
+                init_phase_data = np.degrees(init_phase_data)
+
+            init_phase_im = phase_ax.imshow(
+                init_phase_data,
+                extent=extent,
+                origin="lower",
+                cmap=cmap,
+                aspect="auto",
+                animated=True,
+            )
+            add_colorbar(init_phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
+
+            ims.append([init_mag_im, init_phase_im])
+
+            for i in np.arange(1, out.x2.size):
+                mag_im = mag_ax.imshow(
+                    np.abs(np.vstack(data[i][:])),
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="auto",
+                    animated=True,
+                )
+
+                phase_data = np.angle(np.vstack(data[i][:]))
+                if degrees:
+                    phase_data = np.degrees(phase_data)
+
+                phase_im = phase_ax.imshow(
+                    phase_data, extent=extent, cmap=cmap, aspect="auto", animated=True,
+                )
+                ims.append([mag_im, phase_im])
+
+            if out.p1.units:
+                mag_ax.set_ylabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+                phase_ax.set_ylabel(
+                    f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
+                )
+            else:
+                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+
+            animations[det.name] = animation.ArtistAnimation(
+                fig, ims, interval=50, blit=True
+            )
+
+            if ScanLine in figures:
+                figures[ScanLine].append(fig)
+            else:
+                figures[ScanLine] = [fig]
+
+    plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
+
+    if out.axes == 0:
+        figures[ScanLine] = fig
 
 
 def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations):

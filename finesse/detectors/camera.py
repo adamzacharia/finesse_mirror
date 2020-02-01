@@ -13,7 +13,7 @@ LOGGER = logging.getLogger(__name__)
 from finesse.element import model_parameter, Rebuild, any_changing
 
 from finesse.detectors.general import Detector
-from finesse.detectors.compute import ccd_output, pixel_output
+from finesse.detectors.compute import ccd_output, line_output, pixel_output
 from finesse.utilities.misc import find_nearest
 
 
@@ -107,28 +107,12 @@ class _ImageCamera(Camera, ABC):
     ):
         Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
 
-        xlim = self.__limits_check(xlim)
-        ylim = self.__limits_check(ylim)
+        xl, xu = _check_limits(xlim)
+        yl, yu = _check_limits(ylim)
 
-        self.__x = np.linspace(xlim[0], xlim[1], npts)
-        self.__y = np.linspace(ylim[0], ylim[1], npts)
+        self.__x = np.linspace(xl, xu, npts)
+        self.__y = np.linspace(yl, yu, npts)
         self._out = np.zeros((npts, npts), dtype=dtype)
-
-    def __limits_check(self, value):
-        if isinstance(value, numbers.Number):
-            value = [-abs(value), abs(value)]
-
-        elif hasattr(value, "__getitem__"):
-            if len(value) != 2:
-                raise TypeError(
-                    "Expected limit to be a single number or sequence of size 2 "
-                    f"but got a sequence of size: {len(value)}"
-                )
-
-        else:
-            raise TypeError("Unrecognised type for limit value.")
-
-        return value
 
     def _matching_ccam(self, sim):
         complex_cameras = list(
@@ -274,8 +258,8 @@ class ComplexCamera(_ImageCamera):
             x,
             y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
-            out=self._out,
             f=None if not self.is_monochromatic else freq.f,
+            out=self._out,
         )
 
         return self._out.copy()
@@ -387,6 +371,131 @@ class PhaseCamera(_ImageCamera):
         return self._out
 
 
+@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+class ScanLine(Camera):
+    """Detector to capture a scan line of the image of a beam at a specified node."""
+
+    def __init__(
+        self, name, node, npts, direction, x=None, y=None, f=None, scale_to_waist=True
+    ):
+        """Constructs a new instance of `ScanLine` with the specified properties.
+
+        Parameters
+        ----------
+        name : str
+            Name of the Pixel detector.
+
+        node : :class:`.OpticalNode`
+            Node to detect at.
+
+        npts : int
+            Number of points in scanning axis.
+
+        direction : str
+            Scanning axis - 'x' for x-axis, 'y' for y-axis.
+
+        x : float or array-like
+            The x co-ordinate(s) of the scan-line to measure. If this is the
+            scanning axis then it should be specified as a limit of this axis,
+            i.e. a single number gives :math:`x_{\mathrm{axis}} \in [-x, +x]`, or
+            a tuple of size two gives :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
+
+        y : float or array-like
+            The y co-ordinate(s) of the scan-line to measure. If this is the
+            scanning axis then it should be specified as a limit of this axis,
+            i.e. a single number gives :math:`y_{\mathrm{axis}} \in [-y, +y]`, or
+            a tuple of size two gives :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
+
+        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+            Frequency of the field to detect. Defaults to `None` such that all
+            fields are summed.
+
+        scale_to_waist : bool, optional
+            Flag determining whether to scale the x and y co-ordinates to the
+            waist-size of the beam. Defaults to `True`.
+        """
+        if x is None and y is None:
+            raise TypeError()
+
+        Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
+
+        self.__direction = direction
+
+        if self.__direction == "x":
+            xl, xu = _check_limits(x)
+            self.__x = np.linspace(xl, xu, npts)
+
+            if y is None:
+                self.__y = 0
+            else:
+                self.__y = y
+        else:
+            yl, yu = _check_limits(y)
+            self.__y = np.linspace(yl, yu, npts)
+
+            if x is None:
+                self.__x = 0
+            else:
+                self.__x = x
+
+        self._out = np.zeros(npts, dtype=np.complex128)
+
+    @property
+    def x(self):
+        return self.__x
+
+    @property
+    def y(self):
+        return self.__y
+
+    @property
+    def direction(self):
+        return self.__direction
+
+    def get_output(self, DC, AC):
+        values, is_changing = self._eval_parameters()
+        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
+
+        if sim is None:
+            return None
+        if cache:
+            return self._out.copy()
+
+        node_q_map = sim.model.last_trace
+        qx, qy, _ = node_q_map[self._node]
+
+        if self.is_waist_scaled:
+            if self.__direction == "x":
+                x = qx.w0 * self.x.copy()
+                y = qy.w0 * self.y
+            else:
+                x = qx.w0 * self.x
+                y = qy.w0 * self.y.copy()
+        else:
+            x = self.x
+            y = self.y
+
+        node_id = sim.node_id(self._node)
+        line_output(
+            sim,
+            node_id,
+            self._cached_freqs,
+            sim.homs,
+            qx.q,
+            qy.q,
+            self._nr,
+            sim.model.lambda0,
+            x if self.__direction == "x" else y,
+            y if self.__direction == "x" else x,
+            self.__direction,
+            sim.model.phase_config.ZERO_TEM00_GOUY,
+            f=None if not self.is_monochromatic else freq.f,
+            out=self._out,
+        )
+
+        return self._out.copy()
+
+
 @model_parameter("x", None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("y", None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
@@ -466,3 +575,20 @@ class Pixel(Camera):
         )
 
         return self._out
+
+
+def _check_limits(value):
+    if isinstance(value, numbers.Number):
+        value = [-abs(value), abs(value)]
+
+    elif hasattr(value, "__getitem__"):
+        if len(value) != 2:
+            raise TypeError(
+                "Expected limit to be a single number or sequence of size 2 "
+                f"but got a sequence of size: {len(value)}"
+            )
+
+    else:
+        raise TypeError("Unrecognised type for limit value.")
+
+    return value
