@@ -21,6 +21,8 @@ from finesse.components import (
     Port,
     Connector,
     Space,
+    Mirror,
+    Beamsplitter,
     FrequencyGenerator,
     Cavity,
     Wire,
@@ -1795,6 +1797,136 @@ class Model(object):
             for node in path
         }
         return self.__network.subgraph(nodes_between_set)
+
+    def detect_mismatches(self):
+        """Detect mismatches at each surface of the model.
+
+        Returns
+        -------
+        mismatches : dict
+            A dictionary of `surface : mm_couplings` where `surface`
+            is a component of type :class:`.Surface` and `mm_couplings`
+            is a dictionary of `(n1, n2) : mm` where `n1, n2` are optical
+            nodes and `mm` is the dictionary of mismatch values in the x
+            and y directions.
+
+            If a surface has no mismatches then it will not appear in the
+            resultant dictionary.
+        """
+        from finesse.utilities.maths import apply_ABCD as apply
+        from finesse.utilities.maths import complex_equal as ceq
+        from finesse.utilities.components import refractive_indices
+
+        def _iter_couplings(surface, couplings, mismatches):
+            for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
+                qx = apply(surface.ABCD(n1, n2, "x"), qxi, nr1, nr2)
+                qy = apply(surface.ABCD(n1, n2, "y"), qyi, nr1, nr2)
+
+                mismatches[surface][(n1, n2)] = {}
+
+                if not ceq(qx, qxo):
+                    print(n1, n2, qx, qxo)
+                    mismatches[surface][(n1, n2)]["x"] = BeamParam.mismatch(qx, qxo)
+                if not ceq(qy, qyo):
+                    mismatches[surface][(n1, n2)]["y"] = BeamParam.mismatch(qy, qyo)
+
+                if not mismatches[surface][(n1, n2)]:
+                    del mismatches[surface][(n1, n2)]
+
+        mirrors = []
+        beamsplitters = []
+
+        for comp in self.__components:
+            if isinstance(comp, Mirror):
+                mirrors.append(comp)
+            elif isinstance(comp, Beamsplitter):
+                beamsplitters.append(comp)
+
+        trace = self.last_trace
+        if trace is None:
+            trace = self.beam_trace(store=False)
+
+        mismatches = {}
+
+        for mirror in mirrors:
+            qx_p1o, qy_p1o, _ = trace[mirror.p1.o]
+            qx_p1i, qy_p1i, _ = trace[mirror.p1.i]
+            qx_p2o, qy_p2o, _ = trace[mirror.p2.o]
+            qx_p2i, qy_p2i, _ = trace[mirror.p2.i]
+
+            nr1, nr2 = refractive_indices(mirror.p1, mirror.p2)
+
+            couplings = {
+                (mirror.p1.i, mirror.p1.o): (
+                    qx_p1i.q,
+                    qy_p1i.q,
+                    qx_p1o.q,
+                    qy_p1o.q,
+                    nr1,
+                    nr1,
+                ),
+                (mirror.p2.i, mirror.p2.o): (
+                    qx_p2i.q,
+                    qy_p2i.q,
+                    qx_p2o.q,
+                    qy_p2o.q,
+                    nr2,
+                    nr2,
+                ),
+                (mirror.p1.i, mirror.p2.o): (
+                    qx_p1i.q,
+                    qy_p1i.q,
+                    qx_p2o.q,
+                    qy_p2o.q,
+                    nr1,
+                    nr2,
+                ),
+                (mirror.p2.i, mirror.p1.o): (
+                    qx_p2i.q,
+                    qy_p2i.q,
+                    qx_p1o.q,
+                    qy_p1o.q,
+                    nr2,
+                    nr1,
+                ),
+            }
+
+            mismatches[mirror] = {}
+            _iter_couplings(mirror, couplings, mismatches)
+
+            if not mismatches[mirror]:
+                del mismatches[mirror]
+
+        for bs in beamsplitters:
+            qx_p1i, qy_p1i, _ = trace[bs.p1.i]
+            qx_p1o, qy_p1o, _ = trace[bs.p1.o]
+            qx_p2i, qy_p2i, _ = trace[bs.p2.i]
+            qx_p2o, qy_p2o, _ = trace[bs.p2.o]
+            qx_p3i, qy_p3i, _ = trace[bs.p3.i]
+            qx_p3o, qy_p3o, _ = trace[bs.p3.o]
+            qx_p4i, qy_p4i, _ = trace[bs.p4.i]
+            qx_p4o, qy_p4o, _ = trace[bs.p4.o]
+
+            nr1, nr2 = refractive_indices(bs.p1, bs.p3)
+
+            couplings = {
+                (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),
+                (bs.p2.i, bs.p1.o): (qx_p2i.q, qy_p2i.q, qx_p1o.q, qy_p1o.q, nr1, nr1),
+                (bs.p3.i, bs.p4.o): (qx_p3i.q, qy_p3i.q, qx_p4o.q, qy_p4o.q, nr2, nr2),
+                (bs.p4.i, bs.p3.o): (qx_p4i.q, qy_p4i.q, qx_p3o.q, qy_p3o.q, nr2, nr2),
+                (bs.p1.i, bs.p3.o): (qx_p1i.q, qy_p1i.q, qx_p3o.q, qy_p3o.q, nr1, nr2),
+                (bs.p3.i, bs.p1.o): (qx_p3i.q, qy_p3i.q, qx_p1o.q, qy_p1o.q, nr2, nr1),
+                (bs.p2.i, bs.p4.o): (qx_p2i.q, qy_p2i.q, qx_p4o.q, qy_p4o.q, nr1, nr2),
+                (bs.p4.i, bs.p2.o): (qx_p4i.q, qy_p4i.q, qx_p2o.q, qy_p2o.q, nr2, nr1),
+            }
+
+            mismatches[bs] = {}
+            _iter_couplings(bs, couplings, mismatches)
+
+            if not mismatches[bs]:
+                del mismatches[bs]
+
+        return mismatches
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the
