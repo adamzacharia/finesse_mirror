@@ -126,6 +126,9 @@ class ArraySolution(BaseSolution):
 
             return self._outputs[key]
 
+    # TODO (sjr) add a convenience method to return stacked data from _outputs for detectors
+    #            which have dtype=np.ndarray
+
     def update(self, index):
         """
         Calling this will compute all detector outputs and add an entry to

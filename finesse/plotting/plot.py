@@ -630,6 +630,21 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
             )
             add_colorbar(init_mag_im, label=r"Amplitude [$\sqrt{W}$ px]")
 
+            form_txt = (
+                lambda idx: f"{out.p2.component.name} {out.p2.name} = {out.x2[idx]:.3e}"
+            )
+            units_txt = f" [{out.p2.units}]" if out.p2.units else ""
+
+            m_txt_handle = mag_ax.text(
+                0.8,
+                0.95,
+                form_txt(0) + units_txt,
+                ha="center",
+                va="center",
+                transform=mag_ax.transAxes,
+                color="white",
+            )
+
             init_phase_data = np.angle(np.vstack(data[0][:]))
             if degrees:
                 init_phase_data = np.degrees(init_phase_data)
@@ -644,7 +659,17 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
             )
             add_colorbar(init_phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
 
-            ims.append([init_mag_im, init_phase_im])
+            p_txt_handle = phase_ax.text(
+                0.8,
+                0.95,
+                form_txt(0) + units_txt,
+                ha="center",
+                va="center",
+                transform=phase_ax.transAxes,
+                color="white",
+            )
+
+            ims.append([init_mag_im, init_phase_im, m_txt_handle, p_txt_handle])
 
             for i in np.arange(1, out.x2.size):
                 mag_im = mag_ax.imshow(
@@ -655,6 +680,16 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                     animated=True,
                 )
 
+                m_txt_handle = mag_ax.text(
+                    0.8,
+                    0.95,
+                    form_txt(i) + units_txt,
+                    ha="center",
+                    va="center",
+                    transform=mag_ax.transAxes,
+                    color="white",
+                )
+
                 phase_data = np.angle(np.vstack(data[i][:]))
                 if degrees:
                     phase_data = np.degrees(phase_data)
@@ -662,7 +697,18 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                 phase_im = phase_ax.imshow(
                     phase_data, extent=extent, cmap=cmap, aspect="auto", animated=True,
                 )
-                ims.append([mag_im, phase_im])
+
+                p_txt_handle = phase_ax.text(
+                    0.8,
+                    0.95,
+                    form_txt(i) + units_txt,
+                    ha="center",
+                    va="center",
+                    transform=phase_ax.transAxes,
+                    color="white",
+                )
+
+                ims.append([mag_im, phase_im, m_txt_handle, p_txt_handle])
 
             if out.p1.units:
                 mag_ax.set_ylabel(
@@ -672,8 +718,8 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                     f"{out.p1.component.name} {out.p1.name} [{out.p1.units}]"
                 )
             else:
-                mag_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
-                phase_ax.set_xlabel(f"{out.p1.component.name} {out.p1.name}")
+                mag_ax.set_ylabel(f"{out.p1.component.name} {out.p1.name}")
+                phase_ax.set_ylabel(f"{out.p1.component.name} {out.p1.name}")
 
             animations[det.name] = animation.ArtistAnimation(
                 fig, ims, interval=50, blit=True
@@ -710,6 +756,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
                 cmap = plt.get_cmap()
 
         fig = plt.figure()
+        ax = fig.add_subplot(111)
         extent = [det.x.min(), det.x.max(), det.y.min(), det.y.max()]
 
         cb_label = det.name
@@ -737,11 +784,36 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             # the colorbar - this then gets updated when the image changes
             init_im = plt.imshow(all_data[0], extent=extent, cmap=cmap, animated=True)
             add_colorbar(init_im, label=cb_label)
-            ims.append([init_im])
+
+            form_txt = (
+                lambda idx: f"{out.p1.component.name} {out.p1.name} = {out.x1[idx]:.3e}"
+            )
+            units_txt = f" [{out.p1.units}]" if out.p1.units else ""
+
+            txt_handle = plt.text(
+                0.8,
+                0.95,
+                form_txt(0) + units_txt,
+                ha="center",
+                va="center",
+                transform=ax.transAxes,
+                color="white",
+            )
+
+            ims.append([init_im, txt_handle])
 
             for i in np.arange(1, out.x1.size):
                 im = plt.imshow(all_data[i], extent=extent, cmap=cmap, animated=True)
-                ims.append([im])
+                txt_handle = plt.text(
+                    0.8,
+                    0.95,
+                    form_txt(i) + units_txt,
+                    ha="center",
+                    va="center",
+                    transform=ax.transAxes,
+                    color="white",
+                )
+                ims.append([im, txt_handle])
 
             plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
             plt.ylabel("$y$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
