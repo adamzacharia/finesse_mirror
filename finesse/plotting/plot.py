@@ -200,6 +200,12 @@ def plot(
             figures[BeamPropertyDetector] = {}
 
     for det_type, det_list in detector_type_map.items():
+        # TODO (sjr) smarting handling of camera plotting based on
+        #            probing frequency - i.e. should only plot CCD
+        #            output (intensity per unit area) if f is None,
+        #            otherwise plot amplitude per unit area and phase
+        #            separately as I'm doing now. Note this should just
+        #            apply to ScanLine and ComplexCamera plotting.
         if det_type == CCD or det_type == PhaseCamera:
             __plot_cameras_out(
                 out, det_list, log, index, degrees, cmap, figures, animations

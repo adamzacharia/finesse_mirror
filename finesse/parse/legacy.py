@@ -479,7 +479,7 @@ class KatParser:
             # want to effectively replace xaxis, x2axis sweeps over
             # axes of a beam analyser with just a CCD with noxaxis
             is_camera = isinstance(comp, detectors.Pixel)
-            x1_is_camera_x = is_camera and xaxis["parameter"] == "x"
+            xax_param = xaxis["parameter"]
 
             xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
             model.alternate_name_map["x1"] = xaxis["parameter"].ref
@@ -493,16 +493,36 @@ class KatParser:
                 xaxis["offset"] = 0
 
             if x2axis is None:
-                analyses.append(
-                    analysis.xaxis(
-                        xaxis["parameter"],
-                        xaxis["min"],
-                        xaxis["max"],
-                        xaxis["steps"],
-                        xaxis["scale"],
-                        xaxis["offset"],
+                if is_camera and xax_param in ("x", "y"):
+                    node = comp._node
+                    lim = [xaxis["min"], xaxis["max"]]
+                    npts = xaxis["steps"] + 1
+                    f = comp.f.value
+                    direction = xax_param
+
+                    model.remove(comp)
+                    model.add(
+                        detectors.ScanLine(
+                            comp.name,
+                            node,
+                            npts,
+                            direction,
+                            x=lim if direction == "x" else 0,
+                            y=lim if direction == "y" else 0,
+                            f=f,
+                        )
                     )
-                )
+                else:
+                    analyses.append(
+                        analysis.xaxis(
+                            xaxis["parameter"],
+                            xaxis["min"],
+                            xaxis["max"],
+                            xaxis["steps"],
+                            xaxis["scale"],
+                            xaxis["offset"],
+                        )
+                    )
             else:
                 x2axis["steps"] = int(x2axis["steps"])
 
@@ -511,14 +531,30 @@ class KatParser:
                 else:
                     comp = model.elements[f"{x2axis['component']}"]
 
-                x2_is_camera_y = is_camera and x2axis["parameter"] == "y"
-
-                if x1_is_camera_x and x2_is_camera_y and x3axis is None:
+                if (
+                    is_camera
+                    and x3axis is None
+                    and xax_param in ("x", "y")
+                    and x2axis["parameter"] in ("x", "y")
+                ):
                     node = comp._node
-                    xlim = [xaxis["min"], xaxis["max"]]
-                    ylim = [x2axis["min"], x2axis["max"]]
+                    x1ax_dir = xax_param
+                    x2ax_dir = x2axis["parameter"]
+
+                    if x1ax_dir == x2ax_dir:
+                        raise ValueError(
+                            "Cannot scan the same axis of the " "beam analyser twice."
+                        )
+
+                    if x1ax_dir == "x":
+                        xlim = [xaxis["min"], xaxis["max"]]
+                        ylim = [x2axis["min"], x2axis["max"]]
+                    else:
+                        xlim = [x2axis["min"], x2axis["max"]]
+                        ylim = [xaxis["min"], xaxis["max"]]
+
                     npts = xaxis["steps"] + 1
-                    f = comp.f
+                    f = comp.f.value
 
                     # remove the Pixel detector and add a ComplexCamera
                     # in replacement of axes sweeps
@@ -526,9 +562,6 @@ class KatParser:
                     model.add(
                         detectors.ComplexCamera(comp.name, node, xlim, ylim, npts, f)
                     )
-
-                    # TODO (sjr) might need to clear all xaxis entries in the blocks
-                    #            container
                     break
 
                 x2axis["parameter"] = getattr(comp, f"{x2axis['parameter']}")

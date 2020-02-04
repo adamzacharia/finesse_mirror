@@ -305,7 +305,7 @@ class CCD(_ImageCamera):
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
-        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
+        sim, _, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None:
             return None
@@ -318,11 +318,11 @@ class CCD(_ImageCamera):
         return self._out
 
 
-@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class PhaseCamera(_ImageCamera):
     """Detector to capture a phase image of a beam at a specified node."""
 
-    def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
+    def __init__(self, name, node, xlim, ylim, npts, f=0, scale_to_waist=True):
         """Constructs a new instance of `PhaseCamera` with the specified properties.
 
         Parameters
@@ -358,7 +358,7 @@ class PhaseCamera(_ImageCamera):
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
-        sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
+        sim, _, cache = self._caching(is_changing, values["f"], DC, AC)
 
         if sim is None:
             return None
@@ -378,7 +378,7 @@ class ScanLine(Camera):
     def __init__(
         self, name, node, npts, direction, x=None, y=None, f=None, scale_to_waist=True
     ):
-        """Constructs a new instance of `ScanLine` with the specified properties.
+        r"""Constructs a new instance of `ScanLine` with the specified properties.
 
         Parameters
         ----------
