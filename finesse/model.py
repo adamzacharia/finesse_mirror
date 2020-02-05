@@ -1798,8 +1798,20 @@ class Model(object):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def detect_mismatches(self):
+    def detect_mismatches(self, use_last_trace=True):
         """Detect mismatches at each surface of the model.
+
+        If you want to display these mismatches in a nicely formatted
+        table then use :meth:`Model.print_mismatches`.
+
+        Parameters
+        ----------
+        use_last_trace : bool
+            Uses the results of the last beam trace if `True`, otherwise
+            re-computes a beam trace and uses this to determine mismatches.
+
+            Note that this flag has no effect if no beam trace has been
+            performed yet. In this case, a new beam trace is executed anyway.
 
         Returns
         -------
@@ -1825,7 +1837,6 @@ class Model(object):
                 mismatches[surface][(n1, n2)] = {}
 
                 if not ceq(qx, qxo):
-                    print(n1, n2, qx, qxo)
                     mismatches[surface][(n1, n2)]["x"] = BeamParam.mismatch(qx, qxo)
                 if not ceq(qy, qyo):
                     mismatches[surface][(n1, n2)]["y"] = BeamParam.mismatch(qy, qyo)
@@ -1843,7 +1854,7 @@ class Model(object):
                 beamsplitters.append(comp)
 
         trace = self.last_trace
-        if trace is None:
+        if trace is None or not use_last_trace:
             trace = self.beam_trace(store=False)
 
         mismatches = {}
@@ -1927,6 +1938,38 @@ class Model(object):
                 del mismatches[bs]
 
         return mismatches
+
+    def print_mismatches(self, table_fmt="fancy_grid"):
+        """Prints the mismatches computed by :meth:`Model.detect_mismatches`
+        to an easily readable table.
+
+        Parameters
+        ----------
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+
+        Returns
+        -------
+        out : str
+            A string representation of the formatted table.
+        """
+        from tabulate import tabulate
+
+        headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
+        table = []
+
+        mismatches = self.detect_mismatches()
+        for _, couplings in mismatches.items():
+            for (n1, n2), mm_values in couplings.items():
+                mmx = mm_values.get("x", 0)
+                mmy = mm_values.get("y", 0)
+
+                table.append([f"{n1.full_name} -> {n2.full_name}", mmx, mmy])
+
+        tb = tabulate(table, headers, tablefmt=table_fmt)
+        print(tb)
+
+        return tb
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the
