@@ -16,6 +16,7 @@ cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
 
+
 def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     cdef:
         double f0 = C_LIGHT / lambda0
@@ -328,15 +329,16 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
             vector = Ein*pc,
         )
 
-cdef complex_t free_mass_tf(double f):
+cdef complex_t free_mass_tf(double f) nogil:
     cdef:
-        np.ndarray[complex_t] poles = np.zeros(2, dtype=np.complex128)
-        np.ndarray[complex_t] zeros = np.empty(0, dtype=np.complex128)
+        double PI2 = 2 * PI
+        complex_t num = 1 + 0j
+        double denom = -1 * (PI2 * f) * (PI2 * f)
 
-    return transfer_func(1, 0, poles, zeros, f)
+    return num / denom
 
 cdef complex_t transfer_func(double gain, double phase, const complex_t[::1] poles,
-        const complex_t[::1] zeros, double f):
+        const complex_t[::1] zeros, double f) nogil:
     cdef:
         double PI2 = 2 * PI
         complex_t s = 1j * PI2 * f

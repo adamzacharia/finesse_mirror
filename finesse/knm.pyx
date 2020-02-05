@@ -254,7 +254,7 @@ cdef void _bayer_helms_outer_loop(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int[:, ::1] all_tem_HG,
+    const int[:, ::1] all_tem_HG,
     double lambda0,
     bint reverse_gouy,
     Py_ssize_t outer_index,
@@ -292,7 +292,7 @@ def compute_knm_matrix_bh(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    int[:, ::1] all_tem_HG,
+    const int[:, ::1] all_tem_HG not None,
     double lambda0,
     bint reverse_gouy,
     complex_t[:, ::1] out=None
@@ -374,7 +374,10 @@ def compute_knm_matrix_bh(
     return out.base
 
 
-def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
+def zero_tem00_phase(
+    const complex_t[:, ::1] knm_mat not None,
+    complex_t[:, ::1] out=None
+):
     """
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
@@ -414,8 +417,8 @@ def zero_tem00_phase(complex_t[:, ::1] knm_mat, complex_t[:, ::1] out=None):
 
 
 def flip_odd_horizontal(
-    complex_t[:, ::1] knm_mat,
-    int[:, ::1] all_tem_HG,
+    const complex_t[:, ::1] knm_mat not None,
+    const int[:, ::1] all_tem_HG not None,
     complex_t[:, ::1] out=None
 ):
     """
@@ -463,8 +466,8 @@ def flip_odd_horizontal(
 
 
 def rev_all_gouy(
-    complex_t[:, ::1] knm_mat,
-    int[:, ::1] all_tem_HG,
+    const complex_t[:, ::1] knm_mat not None,
+    const int[:, ::1] all_tem_HG not None,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     complex_t[:, ::1] out=None
@@ -538,7 +541,7 @@ def rev_all_gouy(
 
 
 def knm_loss(
-    complex_t[:, ::1] knm_mat,
+    const complex_t[:, ::1] knm_mat not None,
     double[::1] out=None
 ):
     """
@@ -583,8 +586,8 @@ def knm_loss(
 
 
 def log_knm_matrix(
-    complex_t[:, ::1] knm,
-    int[:, ::1] homs,
+    const complex_t[:, ::1] knm not None,
+    const int[:, ::1] homs not None,
     unicode pre_string="",
     int[:, ::1] couplings=None
 ):

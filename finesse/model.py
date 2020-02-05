@@ -153,6 +153,7 @@ class Model(object):
         self.__beam_trace_args = {
             "startnode": None,
             "order": None,
+            "disable": None,
             "set_symmetric": True,
             "symbolic": False,
             "store": True,
@@ -2096,7 +2097,13 @@ class Model(object):
         return ABCDSolution(M, direction, symbolic)
 
     def beam_trace(
-        self, startnode=None, order=None, set_symmetric=True, symbolic=False, store=True
+        self,
+        startnode=None,
+        order=None,
+        disable=None,
+        set_symmetric=True,
+        symbolic=False,
+        store=True,
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2152,7 +2159,7 @@ class Model(object):
         if symbolic:
             raise NotImplementedError()
 
-        state = (startnode, order, set_symmetric, symbolic, store)
+        state = (startnode, order, disable, set_symmetric, symbolic, store)
         if state != self.__prev_beam_trace_args:
             self._retrace_required = True
 
@@ -2175,10 +2182,33 @@ class Model(object):
         for cav in self.__cavities.keys():
             cav.update()
 
-        any_stable = any(
-            (cav.is_stable and not cav.is_critical for cav in self.__cavities.keys())
+        cavities = list(self.__cavities.keys())
+        gauss = self.__gauss_commands
+
+        if disable is not None:
+            if not hasattr(disable, "__getitem__") or isinstance(disable, str):
+                disable = [disable]
+
+            gauss_to_rm = set()
+            for item in disable:
+                if isinstance(item, str):
+                    item = self.__elements.get(item)
+
+                if isinstance(item, Gauss):
+                    gauss_to_rm.add(item.node)
+                elif isinstance(item, Cavity):
+                    cavities.remove(item)
+                else:
+                    LOGGER.warn("Unrecognised item %s in disable sequence", item)
+
+            gauss = {
+                k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
+            }
+
+        stable_cavities = list(
+            filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
-        if not any_stable and not self.__gauss_commands:
+        if not stable_cavities and not gauss:
             raise BeamTraceException(
                 "No stable cavity given nor manual beam parameter set, unable "
                 "to perform a beam trace. Make sure you have set the correct signs "
@@ -2192,14 +2222,14 @@ class Model(object):
 
         self._tracer.symbolic = symbolic
 
-        for node, tde in self.__gauss_commands.items():
+        for node, tde in gauss.items():
             trace_results[node] = tde
             if set_symmetric:
                 trace_results[node.opposite] = TraceDataEntry(
                     -tde.qx.conjugate(), -tde.qy.conjugate(), tde.set_mode
                 )
 
-        for cav in self.__cavities.keys():  # compute eigenmodes first
+        for cav in cavities:  # compute eigenmodes first
             # stability checks
             if not cav.is_stable or cav.is_critical:
                 self._tracer.symbolic = False
@@ -2211,8 +2241,9 @@ class Model(object):
 
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
-            if cav.source in self.__gauss_commands.keys():
+            if cav.source in gauss:
                 continue
+
             trace_results[cav.source] = TraceDataEntry(
                 cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO
             )
@@ -2234,9 +2265,9 @@ class Model(object):
                 trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric,
+                cavities=stable_cavities,
             )
 
-        other_cavities = self.__cavities.keys()
         traced_cavities = set()
         # ... then start tracing from the cavities given
         # in the order parameter...
@@ -2244,12 +2275,12 @@ class Model(object):
             if not hasattr(order, "__getitem__"):
                 order = [order]
 
-            for cav in order:
-                # user can provide cavity names rather than instances
-                # so convert them to a Cavity object here
-                if not isinstance(cav, Cavity):
-                    cav = getattr(self, cav)
+            # replace all cavity names with cavity instances
+            for i, item in enumerate(order):
+                if isinstance(item, str):
+                    order[i] = getattr(self, item)
 
+            for cav in order:
                 if not cav.is_stable or cav.is_critical:
                     LOGGER.warn(
                         f"Cavity {cav.name} in order sequence is unstable, skipping "
@@ -2267,12 +2298,17 @@ class Model(object):
                     from_cav=cav,
                     traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric,
+                    cavities=stable_cavities,
                 )
 
-            other_cavities = list(set(self.__cavities.keys()).difference(order))
+            cavities = list(set(cavities).difference(order))
         # ... and then trace from the remaining cavities...
-        for cav in other_cavities:
+        for cav in cavities:
             if not cav.is_stable or cav.is_critical:
+                LOGGER.warn(
+                    f"Cavity {cav.name}  is unstable, skipping "
+                    "the beam trace branch started from this cavity."
+                )
                 continue
 
             if self.beam_trace_logging.trace_info:
@@ -2285,10 +2321,11 @@ class Model(object):
                 from_cav=cav,
                 traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric,
+                cavities=stable_cavities,
             )
 
         # ... finally trace from user defined node q values
-        for node in self.__gauss_commands.keys():
+        for node in gauss:
             if self.beam_trace_logging.trace_info:
                 LOGGER.info(
                     f"Tracing the beam from user-set beam parameter node: {node}"
@@ -2300,9 +2337,10 @@ class Model(object):
                 trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric,
+                cavities=stable_cavities,
             )
 
-        self.__check_qs_set(trace_results, set_symmetric)
+        self.__check_qs_set(stable_cavities, gauss, trace_results, set_symmetric)
 
         trace = SimulationTraceSolution(trace_results, symbolic, self)
 
@@ -2313,7 +2351,7 @@ class Model(object):
         if symbolic:
             # all cavities will have symbolic properties at this point if symbolic is True
             # so recalculate the properties with the numeric values
-            for cav in self.__cavities.keys():
+            for cav in self.__cavities:
                 cav.update()
         else:
             if store:
@@ -2326,7 +2364,9 @@ class Model(object):
 
         return trace
 
-    def __check_qs_set(self, trace_results, set_symmetric, predecessors_traced=False):
+    def __check_qs_set(
+        self, cavities, gauss, trace_results, set_symmetric, predecessors_traced=False
+    ):
         if len(trace_results) == len(self.optical_nodes):
             return
 
@@ -2347,17 +2387,22 @@ class Model(object):
                 diff.append(node)
         if diff:
             if not predecessors_traced:
-                for node in self.__gauss_commands.keys():
+                for node in gauss:
                     self._tracer.run(
                         TraceType.SIMULATION,
                         current=node.opposite,
                         trace_results=trace_results,
                         from_user=True,
                         set_symmetric=set_symmetric,
+                        cavities=cavities,
                     )
 
                 self.__check_qs_set(
-                    trace_results, set_symmetric, predecessors_traced=True
+                    cavities,
+                    gauss,
+                    trace_results,
+                    set_symmetric,
+                    predecessors_traced=True,
                 )
             else:
                 self._tracer.symbolic = False

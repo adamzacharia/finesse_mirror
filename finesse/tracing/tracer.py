@@ -144,11 +144,13 @@ class Tracer(object):
             from_cav = kwargs.get("from_cav")
             traced_cavs = kwargs.get("traced_cavs", set())
             set_symmetric = kwargs.get("set_symmetric", True)
+            cavities = kwargs.get("cavities", [])
 
             self.__run_simtrace(
                 current,
                 trace_results,
                 traced,
+                cavities,
                 branched_beamsplitters,
                 from_user,
                 from_cav,
@@ -288,6 +290,7 @@ class Tracer(object):
         current,
         trace_results,
         traced,
+        cavities,
         branched_beamsplitters,
         from_user,
         from_cav,
@@ -383,6 +386,7 @@ class Tracer(object):
                             rev_n,
                             trace_results,
                             traced,
+                            cavities,
                             branched_beamsplitters=set(),
                             from_user=True,
                             from_cav=None,
@@ -401,8 +405,7 @@ class Tracer(object):
                         if any(
                             cav.source.opposite == n
                             and (cav not in traced_cavs or cav != from_cav)
-                            and cav.is_stable
-                            for cav in self.__model.cavities
+                            for cav in cavities
                         ):
                             if self.__model.beam_trace_logging.trace_info:
                                 LOGGER.info(
@@ -418,37 +421,31 @@ class Tracer(object):
             # doing a trace from a user defined q node and a cavity has been encountered
             # => stop this trace branch and let the cavity trace its own nodes
             if from_user:
-                for cav in self.__model.cavities:
-                    # TODO (sjr) repeated calls to is_stable and is_critical are slow for large
-                    #            files -- pass in only the stable cavities to tracer.run
-                    if cav.is_stable and not cav.is_critical:
-                        if nxt == cav.source or nxt == cav.target:
-                            if self.__model.beam_trace_logging.trace_info:
-                                LOGGER.info(
-                                    f"\t\tEncountered cavity: {cav.name}, stopping "
-                                    "this trace branch to let this cavity trace its own nodes."
-                                )
-                            return
+                for cav in cavities:
+                    if nxt == cav.source or nxt == cav.target:
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(
+                                f"\t\tEncountered cavity: {cav.name}, stopping "
+                                "this trace branch to let this cavity trace its own nodes."
+                            )
+                        return
 
             # doing a trace from a cavity and a different cavity has been encountered
             # => stop this trace branch and let that cavity trace its own nodes
             elif from_cav is not None:
-                for cav in self.__model.cavities:
-                    # TODO (sjr) repeated calls to is_stable and is_critical are slow for large
-                    #            files -- pass in only the stable cavities to tracer.run
-                    if cav.is_stable and not cav.is_critical:
-                        if (
-                            cav != from_cav
-                            and cav not in traced_cavs
-                            and (nxt == cav.source or nxt == cav.target)
-                        ):
-                            if self.__model.beam_trace_logging.trace_info:
-                                LOGGER.info(
-                                    f"\t\tEncountered cavity: {cav.name}, stopping "
-                                    "this trace branch to let this cavity trace its own nodes."
-                                )
-                            traced_cavs.add(cav)
-                            return
+                for cav in cavities:
+                    if (
+                        cav != from_cav
+                        and cav not in traced_cavs
+                        and (nxt == cav.source or nxt == cav.target)
+                    ):
+                        if self.__model.beam_trace_logging.trace_info:
+                            LOGGER.info(
+                                f"\t\tEncountered cavity: {cav.name}, stopping "
+                                "this trace branch to let this cavity trace its own nodes."
+                            )
+                        traced_cavs.add(cav)
+                        return
 
             # next node is a branch node so trace back from the beamsplitter port
             if is_branch_node:
@@ -481,6 +478,7 @@ class Tracer(object):
                 nxt,
                 trace_results,
                 traced,
+                cavities,
                 branched_beamsplitters,
                 from_user,
                 from_cav,

@@ -85,6 +85,13 @@ class Gauss(ModelElement):
     def node(self):
         return self.__node
 
+    @property
+    def model_entry(self):
+        if not self.has_model:
+            return None
+
+        return self._model.gauss_commands.get(self.node)
+
     def _validate_w0(self, value):
         self.qx.w0 = value
         self.qy.w0 = value
