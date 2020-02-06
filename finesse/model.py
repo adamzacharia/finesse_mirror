@@ -31,7 +31,12 @@ from finesse.components import (
 from finesse.components.node import QSetMode, NodeType
 from finesse.components.general import CouplingType
 
-from finesse.detectors import Detector, AmplitudeDetector
+from finesse.detectors import (
+    Detector,
+    AmplitudeDetector,
+    ComplexCamera,
+    CCD,
+)
 
 from finesse.element import ModelElement
 from finesse.enums import SpatialType, TraceType
@@ -877,7 +882,6 @@ class Model(object):
                 self._update_optical_network()
 
                 del self.__components[obj]
-                del self.__elements[obj.name]
             elif obj in self.detectors:
                 del self.__detectors[obj]
             elif obj in self.__cavities:
@@ -893,6 +897,11 @@ class Model(object):
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
                 )
+
+            del self.__elements[obj.name]
+
+            if hasattr(self, obj.name):
+                delattr(self, obj.name)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -967,6 +976,45 @@ class Model(object):
                     "Element with name {} already added to this model".format(obj.name)
                 )
 
+            # Add a ComplexCamera at the node of the CCD - this will then
+            # be used to compute the complex beam image data once at this node
+            # per data point
+            if isinstance(obj, CCD):
+                f_repr = None
+                if obj.f.value is not None:
+                    f_repr = round(obj.f.value)
+                cc_name = "_ComplexCamera__%s_f%s" % (
+                    str(obj._node.full_name).replace(".", "_"),
+                    f_repr,
+                )
+
+                complex_cameras = list(
+                    filter(
+                        lambda x: isinstance(x, ComplexCamera), self.__detectors.keys()
+                    )
+                )
+                # check if a ComplexCamera at this node and frequency already exists
+                if not any(
+                    (
+                        cc._node == obj._node and cc.f.value == obj.f.value
+                        for cc in complex_cameras
+                    )
+                ):
+                    xlims = obj.x[0], obj.x[-1]
+                    ylims = obj.y[0], obj.y[-1]
+                    npts = obj.x.size
+                    comp_camera = ComplexCamera(
+                        cc_name,
+                        obj._node,
+                        xlims,
+                        ylims,
+                        npts,
+                        obj.f.value,
+                        obj.is_waist_scaled,
+                        auto_generated=True,
+                    )
+                    self.add(comp_camera)
+
             self.__detectors[obj] = len(self.__detectors)
 
         elif isinstance(obj, Cavity):
@@ -1024,8 +1072,8 @@ class Model(object):
             # If the elment requests asks it will be added to the model namespace
             if hasattr(self, obj.name):
                 raise Exception(
-                    f"Not a valid {obj.__class__.__name__} name. An attribute"
-                    "called `{obj.name}` already exists in the Model"
+                    f"Not a valid {obj.__class__.__name__} name. An attribute "
+                    f"called `{obj.name}` already exists in the Model"
                 )
 
             parent = self

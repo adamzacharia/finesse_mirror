@@ -76,6 +76,8 @@ class KatParser:
             "beam_property_detector": detectors.BeamPropertyDetector,
             "bp": detectors.BeamPropertyDetector,
             "ccd": detectors.CCD,
+            "line": detectors.ScanLine,
+            "px": detectors.Pixel,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
             "quantum_noise_detector": detectors.QuantumNoiseDetector,
@@ -360,9 +362,9 @@ class _KatLEX(Lexer):
         return t
 
     @_(
-        "beam_property_detector",
         "quantum_shot_noise_detector",
         "directional_beam_splitter",
+        "beam_property_detector",
         "quantum_noise_detector",
         "amplitude_detector",
         "signal_generator",
@@ -387,6 +389,7 @@ class _KatLEX(Lexer):
         "func",
         "isol",
         "lens",
+        "line",
         "lock",
         "mask",
         "cav",
@@ -400,6 +403,7 @@ class _KatLEX(Lexer):
         "bp",
         "bs",
         "pd",
+        "px",
         "qd",
         "sg",
         "l",
