@@ -222,8 +222,7 @@ class ComplexCamera(_ImageCamera):
 
     @property
     def is_auto(self):
-        """Determines whether this ComplexCamera was auto-generated (via
-        CCD and/or PhaseCamera addition to the model)."""
+        """Determines whether this ComplexCamera was auto-generated."""
         return self.__auto
 
     def get_output(self, DC, AC):
@@ -315,59 +314,6 @@ class CCD(_ImageCamera):
         match = self._matching_ccam(sim)
 
         self._out = np.abs(match._out)
-        return self._out
-
-
-@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
-class PhaseCamera(_ImageCamera):
-    """Detector to capture a phase image of a beam at a specified node."""
-
-    def __init__(self, name, node, xlim, ylim, npts, f=0, scale_to_waist=True):
-        """Constructs a new instance of `PhaseCamera` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the PhaseCamera.
-
-        node : :class:`.OpticalNode`
-            Node to detect at.
-
-        xlim : sequence or scalar
-            Limits of the x-dimension of the image. If a single
-            number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
-
-        ylim : sequence or scalar
-            Limits of the y-dimension of the image. If a single
-            number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
-
-        npts : int
-            Number of points for each dimension.
-
-        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
-            Frequency of the field to detect. Defaults to `None` such that all
-            fields are summed.
-
-        scale_to_waist : bool, optional
-            Flag determining whether to scale the x and y co-ordinates to the
-            waist-size of the beam. Defaults to `True`.
-        """
-        _ImageCamera.__init__(
-            self, name, node, xlim, ylim, npts, f=f, scale_to_waist=scale_to_waist
-        )
-
-    def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, _, cache = self._caching(is_changing, values["f"], DC, AC)
-
-        if sim is None:
-            return None
-        if cache:
-            return self._out.copy()
-
-        match = self._matching_ccam(sim)
-
-        self._out = np.angle(match._out)
         return self._out
 
 

@@ -9,7 +9,7 @@ descriptions of what is contained in each.
 from finesse.detectors.general import Detector, SymbolDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
-from finesse.detectors.camera import CCD, Pixel, PhaseCamera, ComplexCamera, ScanLine
+from finesse.detectors.camera import CCD, Pixel, ComplexCamera, ScanLine
 from finesse.detectors.gouy import Gouy
 from finesse.detectors.powerdetector import PowerDetector
 from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector

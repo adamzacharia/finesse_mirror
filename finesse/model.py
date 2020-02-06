@@ -35,7 +35,6 @@ from finesse.detectors import (
     AmplitudeDetector,
     ComplexCamera,
     CCD,
-    PhaseCamera,
 )
 
 from finesse.element import ModelElement, Symbol
@@ -968,12 +967,10 @@ class Model(object):
                     "Element with name {} already added to this model".format(obj.name)
                 )
 
-            # Add a ComplexCamera at the node of the CCD / PhaseCamera - this will then
-            # be used to compute the complex beam image data once at this node (per data point)
-            # so that if a user adds both a CCD and PhaseCamera at the same node then this
-            # image data is not computed twice unnecessarily. See CCD.get_output and PhaseCamera.get_output
-            # for more details.
-            if isinstance(obj, CCD) or isinstance(obj, PhaseCamera):
+            # Add a ComplexCamera at the node of the CCD - this will then
+            # be used to compute the complex beam image data once at this node
+            # per data point
+            if isinstance(obj, CCD):
                 f_repr = None
                 if obj.f.value is not None:
                     f_repr = round(obj.f.value)

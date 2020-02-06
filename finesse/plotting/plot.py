@@ -2,7 +2,7 @@ import logging
 
 import numpy as np
 
-from finesse.detectors import Detector, ComplexCamera, CCD, PhaseCamera, ScanLine
+from finesse.detectors import Detector, ComplexCamera, CCD, ScanLine
 from finesse.detectors import BeamProperty, BeamPropertyDetector
 from finesse.plotting.tools import add_colorbar
 
@@ -206,7 +206,7 @@ def plot(
         #            otherwise plot amplitude per unit area and phase
         #            separately as I'm doing now. Note this should just
         #            apply to ScanLine and ComplexCamera plotting.
-        if det_type == CCD or det_type == PhaseCamera:
+        if det_type == CCD:
             __plot_cameras_out(
                 out, det_list, log, index, degrees, cmap, figures, animations
             )
@@ -782,9 +782,6 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             ims = []
 
             all_data = out[det]
-            if det_type == PhaseCamera and degrees:
-                for i in np.arange(all_data.size):
-                    all_data[i] = np.degrees(all_data[i])
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
@@ -792,9 +789,9 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             add_colorbar(init_im, label=cb_label)
 
             form_txt = (
-                lambda idx: f"{out.p1.component.name} {out.p1.name} = {out.x1[idx]:.3e}"
+                lambda idx: f"{out.p1.component.name} {out.p1.name} = {out.x1[idx]:.3f}"
             )
-            units_txt = f" [{out.p1.units}]" if out.p1.units else ""
+            units_txt = f"\n[{out.p1.units}]" if out.p1.units else ""
 
             txt_handle = plt.text(
                 0.8,
@@ -832,9 +829,6 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
                 data = out[det][index]
             else:
                 data = out[det]
-
-            if det_type == PhaseCamera and degrees:
-                data = np.degrees(data)
 
             norm = None
             if log:

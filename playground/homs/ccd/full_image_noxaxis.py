@@ -12,7 +12,6 @@ gauss gL0 L0.p1.o q=(-2+3j)
 maxtem 2
 
 ccd refl_im_amp ITM.p1.o xlim=3 ylim=3 npts=300 f=0
-pcam refl_im_phase ITM.p1.o xlim=3 ylim=3 npts=300 f=0
 """
 )
 
