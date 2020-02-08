@@ -9,15 +9,6 @@ Overview
 
 .. autoclass:: CCD
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    CCD.x
-	CCD.y
-
 Methods
 =======
 
@@ -26,4 +17,3 @@ Methods
 
 	CCD.__init__
     CCD.get_output
-	CCD.at

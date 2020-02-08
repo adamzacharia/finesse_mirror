@@ -24,6 +24,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
+	Symbol.__init__
     Symbol.conjugate
 	Symbol.conj
 	Symbol.exp

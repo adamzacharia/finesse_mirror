@@ -16,3 +16,5 @@ Properties
     :toctree: generated/
 
     Gauss.node
+	Gauss.state
+	Gauss.model_entry

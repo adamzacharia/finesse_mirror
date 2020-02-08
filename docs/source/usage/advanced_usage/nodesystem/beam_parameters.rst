@@ -32,7 +32,7 @@ The type of :attr:`.Model.last_trace` is :class:`.SimulationTraceSolution` which
 around a Python ordered dictionary. The keys and mapped values of this dictionary are
 identical for this attribute and the :attr:`.Model.gauss_commands` dictionary. Keys are
 :class:`.OpticalNode` instances and mapped values are a 3-element list formatted as
-[qx, qx, :class:`.QSetMode`]. Therefore, one can acess a specific nodes beam parameter in
+[qx, qx, :class:`.BeamParamSetState`]. Therefore, one can acess a specific nodes beam parameter in
 the following way (where ``L0`` is a :class:`.Laser` instance owned by the model)::
 
     # model has had a beam trace performed on it in this case
@@ -40,7 +40,7 @@ the following way (where ``L0`` is a :class:`.Laser` instance owned by the model
     # then can access the individual parameters with, e.g:
     L0_qx = L0_q.qx
 
-Note that the last element of the mapped tuple is always ``QSetMode.USER`` in the case
+Note that the last element of the mapped tuple is always ``BeamParamSetState.USER`` in the case
 of :attr:`.Model.gauss_commands`.
 
 .. rubric:: Setting beam parameters

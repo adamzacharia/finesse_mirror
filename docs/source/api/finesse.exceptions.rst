@@ -12,9 +12,9 @@ Classes
 .. autosummary::
     :toctree: exceptions/
 
-	FinesseException
-    ComponentNotConnected
-	NodeException
+    FinesseException
+	ComponentNotConnected
 	ParameterLocked
+	NodeException
 	BeamTraceException
 	TotalReflectionError

@@ -73,6 +73,8 @@ Methods
 	Model.build
 	Model.path
 	Model.sub_model
+	Model.detect_mismatches
+	Model.print_mismatches
 	Model.create_mismatch
 	Model.update_gauss
 	Model.ABCD

@@ -38,7 +38,11 @@ Properties
 	Cavity.stability_x
 	Cavity.stability_y
 	Cavity.is_stable
+	Cavity.is_stable_x
+	Cavity.is_stable_y
 	Cavity.is_critical
+	Cavity.is_critical_x
+	Cavity.is_critical_y
 
 Methods
 =======

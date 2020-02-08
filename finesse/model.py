@@ -28,7 +28,7 @@ from finesse.components import (
     Wire,
     Joint,
 )
-from finesse.components.node import QSetMode, NodeType
+from finesse.components.node import NodeType
 from finesse.components.general import CouplingType
 
 from finesse.detectors import (
@@ -39,7 +39,11 @@ from finesse.detectors import (
 )
 
 from finesse.element import ModelElement
-from finesse.enums import SpatialType, TraceType
+from finesse.enums import (
+    BeamParamSetState,
+    SpatialType,
+    TraceType,
+)
 from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
@@ -726,7 +730,7 @@ class Model(object):
     def last_trace(self):
         """An instance of :class:`.SimulationTraceSolution` containing the output of the
         most recent beam trace performed on the model. Stores nodes as keys and tuples
-        of (qx, qy, QSetMode) as values.
+        of (qx, qy, BeamParamSetState) as values.
 
         :getter: Returns the most recent beam trace output (read-only).
         """
@@ -1055,9 +1059,7 @@ class Model(object):
                 self._frequency_generators.append(obj)
 
         elif isinstance(obj, Gauss):
-            self.__gauss_commands[obj.node] = TraceDataEntry(
-                obj.qx, obj.qy, QSetMode.USER
-            )
+            self.__gauss_commands[obj.node] = obj
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
@@ -2075,15 +2077,16 @@ class Model(object):
     def update_gauss(self, node, qx=None, qy=None):
         gauss = self.__gauss_commands.get(node)
         if gauss is None:
-            raise ValueError(f"Node {node} is not in gauss commands.")
+            raise ValueError(f"Node {node} is not in gauss_commands.")
 
         if qx is None and qy is None:
             LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
+            return
 
         if qx is not None:
-            self.__gauss_commands[node] = TraceDataEntry(qx, gauss.qy, gauss.set_mode)
+            self.__gauss_commands[node].qx = qx
         if qy is not None:
-            self.__gauss_commands[node] = TraceDataEntry(gauss.qx, qy, gauss.set_mode)
+            self.__gauss_commands[node].qy = qy
 
         self._retrace_required = True
 
@@ -2231,7 +2234,7 @@ class Model(object):
             cav.update()
 
         cavities = list(self.__cavities.keys())
-        gauss = self.__gauss_commands
+        gausses = self.__gauss_commands
 
         if disable is not None:
             if not hasattr(disable, "__getitem__") or isinstance(disable, str):
@@ -2249,14 +2252,14 @@ class Model(object):
                 else:
                     LOGGER.warn("Unrecognised item %s in disable sequence", item)
 
-            gauss = {
+            gausses = {
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
-        if not stable_cavities and not gauss:
+        if not stable_cavities and not gausses:
             raise BeamTraceException(
                 "No stable cavity given nor manual beam parameter set, unable "
                 "to perform a beam trace. Make sure you have set the correct signs "
@@ -2270,11 +2273,13 @@ class Model(object):
 
         self._tracer.symbolic = symbolic
 
-        for node, tde in gauss.items():
-            trace_results[node] = tde
+        for node, gauss in gausses.items():
+            qx = gauss.qx
+            qy = gauss.qy
+            trace_results[node] = TraceDataEntry(qx, qy, gauss.state)
             if set_symmetric:
                 trace_results[node.opposite] = TraceDataEntry(
-                    -tde.qx.conjugate(), -tde.qy.conjugate(), tde.set_mode
+                    qx.reverse(), qy.reverse(), gauss.state
                 )
 
         for cav in cavities:  # compute eigenmodes first
@@ -2289,17 +2294,17 @@ class Model(object):
 
             # don't set the node to cavities' eigenmode if this node
             # is in gauss_commands => use user set param preferentially
-            if cav.source in gauss:
+            if cav.source in gausses:
                 continue
 
             trace_results[cav.source] = TraceDataEntry(
-                cav.eigenmode_x, cav.eigenmode_y, QSetMode.AUTO
+                cav.eigenmode_x, cav.eigenmode_y, BeamParamSetState.AUTO
             )
             if set_symmetric:
                 trace_results[cav.source.opposite] = TraceDataEntry(
-                    -cav.eigenmode_x.conjugate(),
-                    -cav.eigenmode_y.conjugate(),
-                    QSetMode.AUTO,
+                    cav.eigenmode_x.reverse(),
+                    cav.eigenmode_y.reverse(),
+                    BeamParamSetState.AUTO,
                 )
 
         # start trace from explicitly user-defined node...
@@ -2373,7 +2378,7 @@ class Model(object):
             )
 
         # ... finally trace from user defined node q values
-        for node in gauss:
+        for node in gausses:
             if self.beam_trace_logging.trace_info:
                 LOGGER.info(
                     f"Tracing the beam from user-set beam parameter node: {node}"
@@ -2388,7 +2393,7 @@ class Model(object):
                 cavities=stable_cavities,
             )
 
-        self.__check_qs_set(stable_cavities, gauss, trace_results, set_symmetric)
+        self.__check_qs_set(stable_cavities, gausses, trace_results, set_symmetric)
 
         trace = SimulationTraceSolution(trace_results, symbolic, self)
 
@@ -2413,7 +2418,7 @@ class Model(object):
         return trace
 
     def __check_qs_set(
-        self, cavities, gauss, trace_results, set_symmetric, predecessors_traced=False
+        self, cavities, gausses, trace_results, set_symmetric, predecessors_traced=False
     ):
         if len(trace_results) == len(self.optical_nodes):
             return
@@ -2427,7 +2432,7 @@ class Model(object):
                 if not list(self.optical_network.successors(node.opposite.full_name)):
                     tde = trace_results[node.opposite]
                     trace_results[node] = TraceDataEntry(
-                        -tde.qx.conjugate(), -tde.qy.conjugate(), QSetMode.AUTO
+                        -tde.qx.conjugate(), -tde.qy.conjugate(), BeamParamSetState.AUTO
                     )
                     diff.remove(node)
         for node, tde in trace_results.items():
@@ -2435,7 +2440,7 @@ class Model(object):
                 diff.append(node)
         if diff:
             if not predecessors_traced:
-                for node in gauss:
+                for node in gausses:
                     self._tracer.run(
                         TraceType.SIMULATION,
                         current=node.opposite,
@@ -2447,7 +2452,7 @@ class Model(object):
 
                 self.__check_qs_set(
                     cavities,
-                    gauss,
+                    gausses,
                     trace_results,
                     set_symmetric,
                     predecessors_traced=True,

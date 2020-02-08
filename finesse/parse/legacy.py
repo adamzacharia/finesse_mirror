@@ -365,20 +365,23 @@ class KatParser:
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
                 node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
+
+                gauss_kwargs = {}
                 if "qy_re" in gauss:
-                    node.q = (
-                        gauss["qx_re"] + 1j * gauss["qx_im"],
-                        gauss["qy_re"] + 1j * gauss["qy_im"],
-                    )
+                    gauss_kwargs["qx"] = gauss["qx_re"] + 1j * gauss["qx_im"]
+                    gauss_kwargs["qy"] = gauss["qy_re"] + 1j * gauss["qy_im"]
                 elif "qx_re" in gauss:
-                    node.q = gauss["qx_re"] + 1j * gauss["qx_im"]
+                    gauss_kwargs["q"] = gauss["qx_re"] + 1j * gauss["qx_im"]
                 elif "w0y" in gauss:
-                    node.q = (
-                        gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"]),
-                        gaussian.BeamParam(w0=gauss["w0y"], z=gauss["zy"]),
-                    )
+                    gauss_kwargs["w0x"] = gauss["w0x"]
+                    gauss_kwargs["zx"] = gauss["zx"]
+                    gauss_kwargs["w0y"] = gauss["w0y"]
+                    gauss_kwargs["zy"] = gauss["zy"]
                 else:
-                    node.q = gaussian.BeamParam(w0=gauss["w0x"], z=gauss["zx"])
+                    gauss_kwargs["w0"] = gauss["w0x"]
+                    gauss_kwargs["z"] = gauss["zx"]
+
+                model.add(gaussian.Gauss(gauss["name"], node, **gauss_kwargs))
 
         # Create fsigs
         for block, d in blocks.items():

@@ -25,4 +25,3 @@ Methods
 
 	Surface.__init__
     Surface.Rc
-	Surface.mass

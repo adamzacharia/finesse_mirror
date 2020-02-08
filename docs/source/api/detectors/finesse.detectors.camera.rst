@@ -13,5 +13,7 @@ Classes
     :toctree: camera/
 
     Camera
+	ComplexCamera
 	CCD
+	ScanLine
 	Pixel

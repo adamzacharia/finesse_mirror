@@ -2,7 +2,8 @@ import finesse
 
 finesse.plotting.init()
 
-model = finesse.parse("""
+model = finesse.parse(
+    """
 l L0 P=1
 s s0 L0.p1 ITM.p1
 
@@ -16,8 +17,9 @@ maxtem 4
 
 pd trns ETM.p2.o
 
-#xaxis &ETM.phi (-180) 180 500 lin
 xaxis &gL0.w0 0.001 0.005 100
-""")
+"""
+)
+
 out = model.run()
 out.plot()

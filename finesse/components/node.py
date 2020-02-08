@@ -14,18 +14,6 @@ from finesse.gaussian import Gauss
 from finesse.utilities import check_name
 
 
-class QSetMode(enum.Enum):
-    """
-    Enum describing how the q (beam-parameter) value
-    of a :class:`.Node` instance has been set.
-    """
-
-    USER = 0
-    USER_TRACED = 1
-    AUTO = 2
-    NOTSET = 3
-
-
 class NodeType(enum.Enum):
     """
     Enum describing the physical connection type of a :class:`.Node`
@@ -511,9 +499,13 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        qx, _, _ = self._model.gauss_commands.get(self, (None, None, None))
-        if qx is None:
+        gauss = self._model.gauss_commands.get(self)
+
+        if gauss is None:
             qx, _, _ = self._model.last_trace.get(self, (None, None, None))
+        else:
+            qx = gauss.qx
+
         return qx
 
     @qx.setter
@@ -522,8 +514,8 @@ class OpticalNode(Node):
             self._model.update_gauss(self, qx=value)
 
         else:
-            name = f"g{self.component.name}_x"
-            self._model.add(Gauss(name, self, qx=value))
+            name = f"g{self.component.name}"
+            self._model.add(Gauss(name, self, q=value))
 
     @property
     def qy(self):
@@ -534,9 +526,13 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        _, qy, _ = self._model.gauss_commands.get(self, (None, None, None))
-        if qy is None:
+        gauss = self._model.gauss_commands.get(self)
+
+        if gauss is None:
             _, qy, _ = self._model.last_trace.get(self, (None, None, None))
+        else:
+            qy = gauss.qy
+
         return qy
 
     @qy.setter
@@ -545,8 +541,8 @@ class OpticalNode(Node):
             self._model.update_gauss(self, qy=value)
 
         else:
-            name = f"g{self.component.name}_y"
-            self._model.add(Gauss(name, self, qy=value))
+            name = f"g{self.component.name}"
+            self._model.add(Gauss(name, self, q=value))
 
     @property
     def space(self):

@@ -9,4 +9,4 @@
 
     finesse.analysis.axes
 	finesse.analysis.base
-    finesse.analysis.beamtrace
+	finesse.analysis.beamtrace

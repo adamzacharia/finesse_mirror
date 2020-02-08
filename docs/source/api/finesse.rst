@@ -5,7 +5,6 @@
 .. automodule:: finesse
 
 .. autosummary::
-	:toctree: .
 
     finesse.analysis
 	finesse.cmath

@@ -10,9 +10,8 @@ import numpy as np
 
 from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
-from finesse.components.node import QSetMode
 
-from finesse.enums import TraceType
+from finesse.enums import BeamParamSetState, TraceType
 from finesse.exceptions import TotalReflectionError
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
@@ -73,7 +72,7 @@ class Tracer(object):
               on which all branch tracing has been accounted for - see :ref:`tracing_manual`
               for details
             * `from_user` -- a flag indicating whether the trace started from a node with
-              :class:`.QSetMode` as ``QSetMode == QSetMode.USER``
+              :class:`.BeamParamSetState` as ``BeamParamSetState == BeamParamSetState.USER``
             * `from_cav` -- a reference to the :class:`.Cavity` from which the trace
               was started - if any
             * `set_symmetric` -- a flag indicating whether to set the :attr:`.OpticalNode.opposite`
@@ -366,7 +365,7 @@ class Tracer(object):
                     rev_n = n.opposite
                     if (
                         n in trace_results
-                        and trace_results[n].set_mode == QSetMode.USER
+                        and trace_results[n].set_mode == BeamParamSetState.USER
                         and rev_n.full_name
                         not in opt_network.predecessors(current.full_name)
                     ):
@@ -461,7 +460,7 @@ class Tracer(object):
                 # if a previously traced node is traced from a user set one
                 # then use this one preferentially
                 for p in pre:
-                    if trace_results[p].set_mode == QSetMode.USER_TRACED:
+                    if trace_results[p].set_mode == BeamParamSetState.USER_TRACED:
                         current = p
                         break
 
@@ -532,11 +531,11 @@ class Tracer(object):
                 raise NotImplementedError()
             else:
                 qx = BeamParam(
-                    q=apply(Mabcd_x, data[curr_node].qx, curr_node_nr, next_node_nr),
+                    q=apply(Mabcd_x, data[curr_node].qx.q, curr_node_nr, next_node_nr),
                     wavelength=self.__model.lambda0,
                 )
                 qy = BeamParam(
-                    q=apply(Mabcd_y, data[curr_node].qy, curr_node_nr, next_node_nr),
+                    q=apply(Mabcd_y, data[curr_node].qy.q, curr_node_nr, next_node_nr),
                     wavelength=self.__model.lambda0,
                 )
 
@@ -567,7 +566,9 @@ class Tracer(object):
                     LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
                     LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
 
-            q_set_mode = QSetMode.USER_TRACED if from_user else QSetMode.AUTO
+            q_set_mode = (
+                BeamParamSetState.USER_TRACED if from_user else BeamParamSetState.AUTO
+            )
             data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
 
             if set_symmetric:
@@ -577,7 +578,7 @@ class Tracer(object):
                     )
 
                 data[next_node.opposite] = TraceDataEntry(
-                    -qx.conjugate(), -qy.conjugate(), q_set_mode
+                    qx.reverse(), qy.reverse(), q_set_mode
                 )
 
     def __run_utiltrace(self, path, q_in, datax, datay):

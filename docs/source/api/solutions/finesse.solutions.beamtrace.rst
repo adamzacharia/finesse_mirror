@@ -12,6 +12,7 @@ Classes
 .. autosummary::
     :toctree: beamtrace/
 
-    BaseTraceSolution
+    ABCDSolution
+	BaseTraceSolution
 	SimulationTraceSolution
 	UtilityTraceSolution

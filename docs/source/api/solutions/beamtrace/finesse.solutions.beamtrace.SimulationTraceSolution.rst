@@ -17,3 +17,12 @@ Properties
 
     SimulationTraceSolution.data_qx
 	SimulationTraceSolution.data_qy
+
+Methods
+=======
+
+.. autosummary::
+    :toctree: generated/
+
+	SimulationTraceSolution.__init__
+    SimulationTraceSolution.print

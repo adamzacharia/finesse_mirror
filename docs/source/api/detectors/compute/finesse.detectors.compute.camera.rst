@@ -13,4 +13,5 @@ Functions
     :toctree: generated/
 
     pixel_output
+	line_output
 	ccd_output

@@ -1,4 +1,5 @@
-finesse.cmath.cmath
-===================
+=======================
+``finesse.cmath.cmath``
+=======================
 
 .. automodule:: finesse.cmath.cmath

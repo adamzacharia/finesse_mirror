@@ -24,6 +24,5 @@ Enums
 .. autosummary::
     :toctree: node/
 
-    QSetMode
-	NodeType
+    NodeType
 	NodeDirection

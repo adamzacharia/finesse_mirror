@@ -9,4 +9,4 @@
 
     finesse.solutions.array
 	finesse.solutions.base
-    finesse.solutions.beamtrace
+	finesse.solutions.beamtrace

@@ -12,5 +12,6 @@ Enums
 .. autosummary::
     :toctree: enums/
 
-    SpatialType
+    BeamParamSetState
+	SpatialType
 	TraceType
