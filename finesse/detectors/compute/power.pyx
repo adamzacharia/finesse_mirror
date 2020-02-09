@@ -6,6 +6,7 @@ from finesse.cmath cimport complex_t
 from finesse.cmath cimport Math
 from finesse.cmath cimport ComplexMath
 from finesse.cmath cimport Gaussian
+from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 
@@ -16,7 +17,7 @@ cdef extern from "../../constants.h":
 
 def dc_pd_output(
     BaseSimulation sim, Py_ssize_t node_id,
-    int[:, ::1] homs, dict power_coeffs not None
+    const int[:, ::1] homs, const int[:, ::1] mask
 ):
     cdef:
         complex_t power = COMPLEX_0
@@ -26,7 +27,6 @@ def dc_pd_output(
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t field_idx
         int n, m
-        double tem_coeff
 
         list frequencies = sim._frequencies
         double f1_f, f2_f
@@ -39,6 +39,9 @@ def dc_pd_output(
     for field_idx in range(N):
         n = homs[field_idx][0]
         m = homs[field_idx][1]
+
+        if HOM.in_mask(n, m, mask):
+            continue
 
         mode_power = COMPLEX_0
         for i in range(Nfreqs):
@@ -58,16 +61,17 @@ def dc_pd_output(
 
                 mode_power += outer * conj(inner)
 
-        tem_coeff = power_coeffs.get((n, m), 1.0)
-        power += mode_power * tem_coeff
+        power += mode_power
 
     return creal(power) * epsilon0_c * 0.5
 
 def ad_output(
     BaseSimulation sim, Py_ssize_t node_id,
-    int[:, ::1] homs, object freq, int n, int m
+    const int[:, ::1] homs, object freq, int n, int m,
+    const int[:, ::1] mask
 ):
     cdef:
+        int ni, mi
         complex_t res = COMPLEX_0
         Py_ssize_t field_idx
         Py_ssize_t freq_idx = freq.index
@@ -77,6 +81,12 @@ def ad_output(
     if sim.is_modal:
         if n == -1 and m == -1:
             for field_idx in range(N):
+                ni = homs[field_idx][0]
+                mi = homs[field_idx][1]
+
+                if HOM.in_mask(ni, mi, mask):
+                    continue
+
                 res += sim.get_DC_out_fast(node_id, freq_idx, field_idx)
 
         elif n == -1 and m != -1:
@@ -90,6 +100,9 @@ def ad_output(
                     res += sim.get_DC_out_fast(node_id, freq_idx, field_idx)
 
         else:
+            if HOM.in_mask(n, m, mask):
+                return res
+
             res = sim.get_DC_out_fast(node_id, freq_idx, sim.model.mode_index_map[(n, m)])
 
     else:

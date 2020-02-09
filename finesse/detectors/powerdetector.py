@@ -80,21 +80,12 @@ class PowerDetector(Detector):
         for i, p in enumerate(phases):
             setattr(self, f"phase{i}", p)
 
-        self.__power_coeffs = {}
-
-    def mask(self, n, m, factor):
-        if not self._model.is_modal:
-            raise ValueError(f"model is not modal, cannot set TEMs for laser: {self}")
-        if n + m > self._model.maxtem:
-            raise ValueError("n + m larger than maximum order for TEM.")
-        self.__power_coeffs[(n, m)] = factor
-
     def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
 
         if self.__mode == "dc":
             node_id = DC.node_id(self._node)
-            power = dc_pd_output(DC, node_id, DC.homs, self.__power_coeffs)
+            power = dc_pd_output(DC, node_id, DC.homs, self.mask)
         else:
             values, is_changing = self._eval_parameters()
 
@@ -138,11 +129,12 @@ class PowerDetector(Detector):
     def _get_mixed_amplitude(self, mix_index, f_ref, sim):
         amplitude = 0
         for hom, hom_idx in sim.model.mode_index_map.items():
+            # TODO (sjr) check if hom is in mask and continue if so
+            #            -> this should be done in Cython power.pyx
+            #               extension now, using finesse.cmath.HOM.in_mask
+            #               function to perform the check
             z = self._get_amplitude_sum(mix_index, f_ref, 1, sim, hom, hom_idx)
-            if hom in self.__power_coeffs:
-                amplitude += z * self.__power_coeffs[hom]
-            else:
-                amplitude += z
+            amplitude += z
         return amplitude
 
     def _get_amplitude_sum(self, mix_index, f_ref, pd_factor, sim, hom, hom_idx):
@@ -157,11 +149,6 @@ class PowerDetector(Detector):
                     outer = sim.get_DC_out(self._node, f1.index, hom_idx)
                     inner = sim.get_DC_out(self._node, f2.index, hom_idx)
                     amplitude_sum += outer * np.conj(inner) * factor * pd_factor
-                    # TODO: is this correct? It seems wrong to re-apply this
-                    # masking factor multiple times, but this is what finesse 2
-                    # does
-                    if hom in self.__power_coeffs:
-                        amplitude_sum *= self.__power_coeffs[hom]
         return amplitude_sum
 
     def _set_demodulation_phase(self, num_demod, z, fmix, num_mixes, phases):

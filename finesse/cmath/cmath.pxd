@@ -32,6 +32,20 @@ ctypedef np.complex128_t complex_t
 #    float
 #    double
 
+cdef struct UnmPrecomputedData:
+    double k
+    double w0x
+    double w0y
+    double root2_on_wx
+    double root2_on_wy
+    complex_t inv_qx
+    complex_t inv_qy
+    complex_t z1x
+    complex_t z1y
+    complex_t z2x
+    complex_t z2y
+
+
 cdef class ComplexMath:
     @staticmethod
     cdef double norm(double complex z) nogil
@@ -51,11 +65,6 @@ cdef class ComplexMath:
     @staticmethod
     cdef complex_t rotate(complex_t z, double ph) nogil
 
-    @staticmethod
-    cdef complex_t u_nm(int n, int m, complex_t qx, complex_t qy, double x, double y, double nr, double lambda0) nogil
-
-    @staticmethod
-    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr, double lambda0) nogil
 
 cdef class Gaussian:
     @staticmethod
@@ -72,6 +81,23 @@ cdef class Gaussian:
 
     @staticmethod
     cdef double z_R(complex_t q) nogil
+
+
+cdef class HOM:
+    @staticmethod
+    cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil
+
+    @staticmethod
+    cdef complex_t u_single_plane(
+        int n, double x, double k,
+        double w0, double root2_on_w,
+        complex_t inv_q,
+        complex_t z1, complex_t z2
+    ) nogil
+
+    @staticmethod
+    cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil
+
 
 cdef class Math:
     @staticmethod
@@ -94,4 +120,3 @@ cdef class Math:
 
     @staticmethod
     cdef double hermite(int n, double x) nogil
-

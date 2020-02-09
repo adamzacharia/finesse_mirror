@@ -114,9 +114,14 @@ class _ImageCamera(Camera, ABC):
         self.__y = np.linspace(yl, yu, npts)
         self._out = np.zeros((npts, npts), dtype=dtype)
 
-    def _matching_ccam(self, sim):
+    def _matching_ccam(self, sim=None):
+        if sim is None:
+            detectors = self._model.detectors
+        else:
+            detectors = sim.model.detectors
+
         complex_cameras = list(
-            filter(lambda x: isinstance(x, ComplexCamera), sim.model.detectors)
+            filter(lambda x: isinstance(x, ComplexCamera), detectors)
         )
         matches = list(
             filter(
@@ -257,6 +262,7 @@ class ComplexCamera(_ImageCamera):
             x,
             y,
             sim.model.phase_config.ZERO_TEM00_GOUY,
+            self.mask,
             f=None if not self.is_monochromatic else freq.f,
             out=self._out,
         )
@@ -301,6 +307,12 @@ class CCD(_ImageCamera):
         _ImageCamera.__init__(
             self, name, node, xlim, ylim, npts, f=f, scale_to_waist=scale_to_waist
         )
+
+    @Detector.mask.setter
+    def mask(self, value):
+        Detector.mask.fset(self, value)
+        ccam = self._matching_ccam()
+        ccam._mask = Detector.mask.fget(self)
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
@@ -435,6 +447,7 @@ class ScanLine(Camera):
             y if self.__direction == "x" else x,
             self.__direction,
             sim.model.phase_config.ZERO_TEM00_GOUY,
+            self.mask,
             f=None if not self.is_monochromatic else freq.f,
             out=self._out,
         )
@@ -517,6 +530,7 @@ class Pixel(Camera):
             self._nr,
             sim.model.lambda0,
             sim.model.phase_config.ZERO_TEM00_GOUY,
+            self.mask,
             f=None if not self.is_monochromatic else freq.f,
         )
 

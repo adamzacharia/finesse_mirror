@@ -121,4 +121,4 @@ class AmplitudeDetector(Detector):
         node_id = sim.node_id(self._node)
         n = -1 if self.n is None else self.n
         m = -1 if self.m is None else self.m
-        return ad_output(sim, node_id, sim.homs, freq, n, m)
+        return ad_output(sim, node_id, sim.homs, freq, n, m, self.mask)

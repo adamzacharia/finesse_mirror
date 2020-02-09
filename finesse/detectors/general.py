@@ -40,6 +40,7 @@ class Detector(ABC, ModelElement):
         self.__dtype = dtype
         self.__unit = unit
         self.__label = label
+        self._mask = np.zeros(0, dtype=(np.intc, 2))
 
     @property
     def dtype(self):
@@ -52,6 +53,18 @@ class Detector(ABC, ModelElement):
     @property
     def label(self):
         return self.__label
+
+    @property
+    def mask(self):
+        return self._mask
+
+    @mask.setter
+    def mask(self, value):
+        # TODO (sjr) some checks on value, and options for specifying
+        #            similarly to how I do it in Model.select_modes
+        self._mask = np.zeros(len(value), dtype=(np.intc, 2))
+        for i, mode in enumerate(value):
+            self._mask[i] = (int(mode[0]), int(mode[1]))
 
     @abstractmethod
     def get_output(self, DC, AC):

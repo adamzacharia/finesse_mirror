@@ -1,3 +1,5 @@
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
+
 """Fast C functions for common mathematical routines
 used across all the various Cython extensions of Finesse.
 
@@ -41,6 +43,7 @@ cdef extern from "math.h" nogil:
 
 cdef extern from "../constants.h":
     long double PI
+    double TWO_ON_PI_QRT
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
 
@@ -53,8 +56,23 @@ ctypedef np.complex128_t complex_t
 #    float
 #    double
 
+cdef struct UnmPrecomputedData:
+    double k
+    double w0x
+    double w0y
+    double root2_on_wx
+    double root2_on_wy
+    complex_t inv_qx
+    complex_t inv_qy
+    complex_t z1x
+    complex_t z1y
+    complex_t z2x
+    complex_t z2y
+
+
 cdef double NATLOGS_N[101]
 cdef int NATLOG_MAX = 0
+
 
 cdef class ComplexMath:
     """A namespace of functions for complex mathematical routines."""
@@ -125,40 +143,6 @@ cdef class ComplexMath:
 
         return zz
 
-    @staticmethod
-    cdef complex_t u_nm(
-        int n, int m, complex_t qx, complex_t qy,
-        double x, double y, double nr, double lambda0
-    ) nogil:
-        cdef:
-            complex_t zx, zy
-
-        zx = ComplexMath.u_single_plane(n, qx, x, nr, lambda0)
-        zy = ComplexMath.u_single_plane(m, qy, y, nr, lambda0)
-
-        return zx * zy
-
-    @staticmethod
-    cdef complex_t u_single_plane(int n, complex_t q, double x, double nr, double lambda0) nogil:
-        cdef:
-            double factor
-            complex_t phase, z1, z2, z3
-            double k = 2.0 * PI / lambda0 * nr
-
-        factor = (
-            (2.0/PI)**0.25 / sqrt(2**n * Math.factorial(n) * Gaussian.w0_size(q, nr, lambda0))
-            * Math.hermite(n, sqrt(2) * x / Gaussian.w_size(q, nr, lambda0))
-        )
-
-        z1 = csqrt((0.0 + cimag(q)*1j) / q)
-        z2 = csqrt((0.0 + cimag(q)*1j) * conj(q) / ((0.0 - cimag(q)*1j) * q))
-        z3 = z1 * ComplexMath.pow_complex(z2, n)
-
-        phase = (-1.0 * k * x * x / 2.0) * ComplexMath.inverse_unsafe(q)
-
-        factor *= exp(-1.0 * cimag(phase))
-
-        return factor * ComplexMath.rotate(z3, creal(phase))
 
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
@@ -181,6 +165,62 @@ cdef class Gaussian:
     @staticmethod
     cdef double z_R(complex_t q) nogil:
         return cimag(q)
+
+
+cdef class HOM:
+    @staticmethod
+    cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil:
+        cdef:
+            complex_t zx, zy
+
+        zx = HOM.u_single_plane(
+            n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
+        )
+        zy = HOM.u_single_plane(
+            m, y, upd.k, upd.w0x, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
+        )
+
+        return zx * zy
+
+    @staticmethod
+    cdef complex_t u_single_plane(
+        int n, double x, double k,
+        double w0, double root2_on_w,
+        complex_t inv_q,
+        complex_t z1, complex_t z2
+    ) nogil:
+        cdef:
+            double factor
+            complex_t z3, phase
+
+        phase = -0.5 * k * x * x * inv_q
+
+        factor = (
+            TWO_ON_PI_QRT / sqrt(2**n * Math.factorial(n) * w0)
+            * Math.hermite(n, root2_on_w * x)
+            * exp(-1.0 * cimag(phase))
+        )
+
+        z3 = z1 * ComplexMath.pow_complex(z2, n)
+
+        return factor * ComplexMath.rotate(z3, creal(phase))
+
+    @staticmethod
+    cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
+        cdef:
+            Py_ssize_t i
+            Py_ssize_t Nmasks = mask.shape[0]
+            int n_mask, m_mask
+
+        for i in range(Nmasks):
+            n_mask = mask[i][0]
+            m_mask = mask[i][1]
+
+            if n_mask == n and m_mask == m:
+                return True
+
+        return False
+
 
 cdef class Math:
     """A namespace of functions for non-complex mathematical routines."""

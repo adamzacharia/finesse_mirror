@@ -348,9 +348,8 @@ def compute_knm_matrix_bh(
         Py_ssize_t N = all_tem_HG.shape[0]
         Py_ssize_t i
         np.ndarray[complex_t, ndim=2] matrix
-        bint make_new = out is None
 
-    if make_new:
+    if out is None:
         matrix = np.zeros((N, N), dtype=np.complex128)
         out = matrix
 
@@ -403,9 +402,8 @@ def zero_tem00_phase(
         double phase_k0000 = carg(knm_mat[0][0])
 
         np.ndarray[complex_t, ndim=2] matrix
-        bint make_new = out is None
 
-    if make_new:
+    if out is None:
         matrix = np.zeros((N, N), dtype=np.complex128)
         out = matrix
 
@@ -449,9 +447,8 @@ def flip_odd_horizontal(
         Py_ssize_t N = knm_mat.shape[0]
 
         np.ndarray[complex_t, ndim=2] matrix
-        bint make_new = out is None
 
-    if make_new:
+    if out is None:
         matrix = np.zeros((N, N), dtype=np.complex128)
         out = matrix
 
@@ -518,9 +515,8 @@ def rev_all_gouy(
         Py_ssize_t N = knm_mat.shape[0]
 
         np.ndarray[complex_t, ndim=2] matrix
-        bint make_new = out is None
 
-    if make_new:
+    if out is None:
         matrix = np.zeros((N, N), dtype=np.complex128)
         out = matrix
 
@@ -572,9 +568,8 @@ def knm_loss(
         Py_ssize_t N = knm_mat.shape[0]
 
         np.ndarray[double, ndim=1] losses
-        bint make_new = out is None
 
-    if make_new:
+    if out is None:
         losses = np.ones(N)
         out = losses
 
