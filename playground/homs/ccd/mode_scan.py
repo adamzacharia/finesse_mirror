@@ -17,7 +17,7 @@ maxtem 3
 cav FP ITM.p2.o ITM.p2.i
 
 ccd trns ETM.p2.o xlim=3 ylim=3 npts=300 f=0
-ad ad00 ETM.p2.o 0 0 0
+ad adnm ETM.p2.o 0
 
 xaxis &ITM.phi (-180) 0 150 lin
 """

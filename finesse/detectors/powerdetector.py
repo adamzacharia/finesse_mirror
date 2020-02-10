@@ -5,7 +5,7 @@ Computes the laser power in an interferometer output or the power from an electr
 import numpy as np
 import logging
 
-from finesse.detectors.compute import dc_pd_output
+from finesse.detectors.compute import dc_pd_output, mixer_pd_output
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -83,9 +83,9 @@ class PowerDetector(Detector):
     def get_output(self, DC, AC):
         # TODO: User-defined photodetectors
 
+        dc_node_id = DC.node_id(self._node)
         if self.__mode == "dc":
-            node_id = DC.node_id(self._node)
-            power = dc_pd_output(DC, node_id, DC.homs, self.mask)
+            power = dc_pd_output(DC, dc_node_id, DC.homs, self.mask)
         else:
             values, is_changing = self._eval_parameters()
 
@@ -100,6 +100,13 @@ class PowerDetector(Detector):
                     phases.append(v)
             freqs = np.array(freqs)
             phases = np.array(phases)
+
+            # TODO (sjr) uncomment once tested
+            # power = mixer_pd_output(
+            #    DC, dc_node_id,
+            #    DC.homs, self.mask,
+            #    freqs, phases
+            # )
 
             num_demod = len(freqs)
             num_mixes, fmix = self._create_mix_table(num_demod)
