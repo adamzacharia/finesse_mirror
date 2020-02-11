@@ -9,6 +9,7 @@ import platform
 
 SYS_NAME = platform.system()
 
+
 def is_installed(requirement):
     try:
         pkg_resources.require(requirement)
@@ -20,21 +21,25 @@ def is_installed(requirement):
 def get_conda_paths():
     import os
     import sys
+
     try:
         library = sys.prefix
-        #library = os.environ["CONDA_PREFIX"]
-        if sys.platform == 'win32':
+        # library = os.environ["CONDA_PREFIX"]
+        if sys.platform == "win32":
             library = os.path.join(library, "Library")
         return (os.path.join(library, "include"), os.path.join(library, "lib"))
     except KeyError:
         return (None, None)
 
 
-if not is_installed('numpy>=1.11.0'):
-    print('Error: numpy needs to be installed first. '
-          'You can install it via:\n$ pip install numpy',
-          file=sys.stderr)
+if not is_installed("numpy>=1.11.0"):
+    print(
+        "Error: numpy needs to be installed first. "
+        "You can install it via:\n$ pip install numpy",
+        file=sys.stderr,
+    )
     exit(1)
+
 
 def make_extension(relpath, **kwargs):
     import numpy as np
@@ -43,19 +48,18 @@ def make_extension(relpath, **kwargs):
         names = []
         leading, trailing = os.path.split(rp)
 
-        while trailing != '':
+        while trailing != "":
             names.append(trailing)
 
             leading, trailing = os.path.split(leading)
 
         names.reverse()
-        if names[-1].endswith('.pyx'):
-            names[-1] = names[-1].split('.')[0]
+        if names[-1].endswith(".pyx"):
+            names[-1] = names[-1].split(".")[0]
 
         return ".".join(names)
 
-
-    include_dirs = ['.', np.get_include()]
+    include_dirs = [".", np.get_include()]
     library_dirs = []
 
     USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
@@ -91,9 +95,9 @@ def make_extension(relpath, **kwargs):
         define_macros = None
     else:
         # Stops numpy version warning, cython uses an older API on purpose
-        define_macros = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
+        define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
 
-    extra_compile_args = ['-O3']
+    extra_compile_args = ["-O3"]
     if "extra_compile_args" in kwargs:
         eca = kwargs["extra_compile_args"]
         if isinstance(eca, str):
@@ -110,27 +114,34 @@ def make_extension(relpath, **kwargs):
         extra_link_args = ela
 
     root_dir = os.path.abspath(os.path.dirname(__file__))
-    finesse_dir = os.path.join(root_dir, 'finesse')
+    finesse_dir = os.path.join(root_dir, "finesse")
 
     ext_name = construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
 
     return Extension(
-        ext_name, sources,
-        include_dirs=include_dirs, library_dirs=library_dirs, libraries=libraries,
-        extra_compile_args=extra_compile_args, extra_link_args=extra_link_args,
+        ext_name,
+        sources,
+        include_dirs=include_dirs,
+        library_dirs=library_dirs,
+        libraries=libraries,
+        extra_compile_args=extra_compile_args,
+        extra_link_args=extra_link_args,
         define_macros=define_macros,
-        language='c'
+        language="c",
     )
+
 
 def ext_modules():
     if SYS_NAME == "Darwin":
-        open_mp_args = {"extra_compile_args" : ['-Xpreprocessor', '-fopenmp'],
-                        "extra_link_args" : ['-liomp5']}
+        open_mp_args = {
+            "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
+            "extra_link_args": ["-liomp5"],
+        }
     else:
-        open_mp_args = {"extra_compile_args" : '-fopenmp', "extra_link_args" : '-fopenmp'}
+        open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
-    cmatrix_args = {"libraries" : 'klu'}
+    cmatrix_args = {"libraries": "klu"}
 
     ext_args = [
         ("cmath/cmath.pyx", {}),
@@ -141,12 +152,12 @@ def ext_modules():
         ("components/matrixfill.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
-        ("utilities/maths.pyx", {})
+        ("utilities/maths.pyx", {}),
     ]
 
     exts = []
     for ext_rel_path, args in ext_args:
-        exts.append(make_extension(ext_rel_path, **args))
+        exts.append(make_extension(os.path.normpath(ext_rel_path), **args))
 
     if SYS_NAME == "Windows":
         num_jobs = 0
@@ -154,40 +165,51 @@ def ext_modules():
         num_jobs = os.cpu_count()
 
     # annotate flag produces html files showing level of python interaction in each cython file
-    return cythonize(exts, annotate=True, language_level=3, nthreads=num_jobs,
-                     compiler_directives={
-                         "embedsignature" : True,
-                         "cdivision" : True
-                     })
+    return cythonize(
+        exts,
+        annotate=True,
+        language_level=3,
+        nthreads=num_jobs,
+        compiler_directives={"embedsignature": True, "cdivision": True},
+    )
 
 
 EXTRAS = {
-    'dev': ['sphinx >= 2.1.1',
-            'sphinx_rtd_theme',
-            'sphinxcontrib-bibtex',
-            'sphinxcontrib-katex',
-            'numpydoc']
+    "dev": [
+        "sphinx >= 2.1.1",
+        "sphinx_rtd_theme",
+        "sphinxcontrib-bibtex",
+        "sphinxcontrib-katex",
+        "numpydoc",
+    ]
 }
 
 CLASSIFIERS = [
-        "Development Status :: 3 - Alpha",
-        "Topic :: Scientific/Engineering :: Physics",
-        "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"
+    "Development Status :: 3 - Alpha",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
 ]
+
 
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
+
 
 def read_requirements(fname):
     reqfile = read(fname)
     reqs = []
     for requirement in reqfile.splitlines():
         requirement = requirement.strip()
-        if "sphinx" in requirement or requirement == "pylint" or requirement == "numpydoc":
+        if (
+            "sphinx" in requirement
+            or requirement == "pylint"
+            or requirement == "numpydoc"
+        ):
             continue
         reqs.append(requirement)
     return reqs
+
 
 def make_parallel_build():
     import multiprocessing
@@ -209,33 +231,28 @@ def make_parallel_build():
 
     build_ext.build_extensions = build_extensions
 
+
 if SYS_NAME != "Windows":
     make_parallel_build()
 
 setup(
-    name='finesse',
-    use_scm_version={
-        "write_to" : "finesse/version.py"
-    },
+    name="finesse",
+    use_scm_version={"write_to": "finesse/version.py"},
     description=("Finesse is a simulation program for laser interferometers"),
     license="GPL",
-    long_description=read('README.md'),
-    long_description_content_type='text/markdown',
+    long_description=read("README.md"),
+    long_description_content_type="text/markdown",
     packages=find_packages(),
-    ext_package='finesse',
+    ext_package="finesse",
     ext_modules=ext_modules(),
-    cmdclass={'build_ext': build_ext},
+    cmdclass={"build_ext": build_ext},
     zip_safe=False,
     package_data={
-        'finesse': ['plotting/style/*.mplstyle', 'cmath/*.pxd', 'simulations/*.pxd']
+        "finesse": ["plotting/style/*.mplstyle", "cmath/*.pxd", "simulations/*.pxd"]
     },
     install_requires=read_requirements("requirements.txt"),
     setup_requires=["setuptools_scm"],
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
-    entry_points={
-        'console_scripts': [
-            'kat3 = finesse.__main__:cli'
-            ],
-        }
-    )
+    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"],},
+)

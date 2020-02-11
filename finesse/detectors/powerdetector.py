@@ -98,25 +98,38 @@ class PowerDetector(Detector):
                     freqs.append(v)
                 elif k.startswith("phase"):
                     phases.append(v)
-            freqs = np.array(freqs)
-            phases = np.array(phases)
 
-            # TODO (sjr) uncomment once tested
-            # power = mixer_pd_output(
-            #    DC, dc_node_id,
-            #    DC.homs, self.mask,
-            #    freqs, phases
-            # )
+            max_phase_indices = []
+            for phase_index, phase in enumerate(phases):
+                if phase == "max":
+                    phases[phase_index] = 0
+                    max_phase_indices.append(phase_index)
 
-            num_demod = len(freqs)
-            num_mixes, fmix = self._create_mix_table(num_demod)
-            z = np.zeros(num_mixes, dtype=np.complex128)
-            for mix_index in range(num_mixes):
-                # TODO: Is self.freqs correct here?
-                f_ref = sum(fmix[mix_index] * freqs)
-                z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
-            z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes, phases)
-            power = self._get_demodulation_signal(num_demod, z_tmp, phases)
+            freqs = np.array(freqs, dtype=np.double)
+            phases = np.array(phases, dtype=np.double)
+            max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
+
+            # TODO (sjr) remove python code below once this is tested
+            power = mixer_pd_output(
+                DC,
+                dc_node_id,
+                DC.homs,
+                self.mask,
+                freqs,
+                phases,
+                max_phase_indices,
+                self.__mode == "network",
+            )
+
+            # num_demod = len(freqs)
+            # num_mixes, fmix = self._create_mix_table(num_demod)
+            # z = np.zeros(num_mixes, dtype=np.complex128)
+            # for mix_index in range(num_mixes):
+            #    # TODO: Is self.freqs correct here?
+            #    f_ref = sum(fmix[mix_index] * freqs)
+            #    z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
+            # z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes, phases)
+            # power = self._get_demodulation_signal(num_demod, z_tmp, phases)
 
         return self.dtype(power)
 

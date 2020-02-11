@@ -3,7 +3,7 @@
 cimport numpy as np
 import numpy as np
 
-from finesse.cmath.cmath cimport conj, creal, cimag, cexp
+from finesse.cmath.cmath cimport conj, creal, cimag, cexp, carg, cabs
 from finesse.cmath.cmath cimport sqrt, sin, cos
 from finesse.cmath cimport complex_t
 from finesse.cmath cimport Math
@@ -73,13 +73,16 @@ def dc_pd_output(
 
     return creal(power) * epsilon0_c * 0.5
 
+
 def mixer_pd_output(
     BaseSimulation sim, Py_ssize_t node_id,
     const int[:, ::1] homs, const int[:, ::1] mask,
-    np.ndarray[double, ndim=1] freqs, double[::1] phases,
+    double[::1] freqs, double[::1] phases,
+    unsigned long long[::1] max_phase_indices,
+    bint mode_is_network
 ):
     cdef:
-        Py_ssize_t num_demod = freqs.size
+        Py_ssize_t num_demod = freqs.shape[0]
         Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
 
         np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
@@ -93,22 +96,26 @@ def mixer_pd_output(
 
         complex_t dm_amp
 
-        double power
+        complex_t power
         double epsilon0_c = sim.model._EPSILON0_C
 
     _create_mix_table(num_demod, fmix_view)
 
     for mix_index in range(num_mixes):
-        f_ref = np.sum(fmix[mix_index] * freqs)
+        f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
+
         zview[mix_index] = _get_mixed_amplitude(
             sim, node_id,
-            mix_index,
             homs, mask,
             f_ref
         )
 
-    dm_amp = _set_demodulation_phase(num_demod, zview, fmix_view, num_mixes, phases)
-    power = _get_demodulation_signal(num_demod, dm_amp, phases, epsilon0_c)
+    dm_amp = _set_demodulation_phase(
+        num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
+    )
+    power = _get_demodulation_signal(
+        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network
+    )
 
     return power
 
@@ -129,10 +136,25 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
             fmix_view[num_mixes - 1][:] = fmix_tmp_view[:]
 
 
+cdef double _get_reference_freq(
+    Py_ssize_t num_demod,
+    Py_ssize_t mix_index,
+    double[:, ::1] fmix_view,
+    double[::1] freqs
+) nogil:
+    cdef:
+        double f_ref = 0.0
+        Py_ssize_t demod_index
+
+    for demod_index in range(num_demod):
+        f_ref += fmix_view[mix_index][demod_index] * freqs[demod_index]
+
+    return f_ref
+
+
 cdef complex_t _get_mixed_amplitude(
     BaseSimulation sim,
     Py_ssize_t node_id,
-    Py_ssize_t mix_index,
     const int[:, ::1] homs,
     const int[:, ::1] mask,
     double f_ref
@@ -189,22 +211,40 @@ cdef complex_t _set_demodulation_phase(
     complex_t[::1] zview,
     double[:, ::1] fmix_view,
     Py_ssize_t num_mixes,
-    double[::1] phases
+    double[::1] phases,
+    unsigned long long[::1] max_phase_indices
 ) nogil:
     cdef:
         Py_ssize_t demod_index, mix_index
         complex_t demod_amp = COMPLEX_0
 
+        complex_t z1, z2
+        double phi_max
+
         double* phi = <double*> malloc(num_mixes * sizeof(double))
 
     for demod_index in range(num_demod - 1):
-        # TODO max phase (need way round phases[demod_index] == "max"
-        #      as don't want to store anything other than doubles in
-        #      phases in order to use memory-views)
-        for mix_index in range(num_mixes):
-            phi[mix_index] -= (
-                phases[demod_index] * fmix_view[mix_index][demod_index]
-            )
+        z1 = COMPLEX_0
+        z2 = COMPLEX_0
+        # max phase
+        if in_index_array(max_phase_indices, demod_index):
+            for mix_index in range(num_mixes):
+                if fmix_view[mix_index][demod_index] < 0.0:
+                    z1 += zview[mix_index]
+                else:
+                    z2 += zview[mix_index]
+
+            phi_max = 0.5 * (carg(z2) - carg(z1))
+            phases[demod_index] = phi_max
+
+            for mix_index in range(num_mixes):
+                phi[mix_index] -= phi_max * fmix_view[mix_index][demod_index]
+        # user defined phase
+        else:
+            for mix_index in range(num_mixes):
+                phi[mix_index] -= (
+                    phases[demod_index] * fmix_view[mix_index][demod_index]
+                )
 
     for mix_index in range(num_mixes):
         demod_amp += zview[mix_index] * cexp(1j * phi[mix_index])
@@ -214,28 +254,33 @@ cdef complex_t _set_demodulation_phase(
     return demod_amp
 
 
-cdef double _get_demodulation_signal(
+cdef complex_t _get_demodulation_signal(
     Py_ssize_t num_demod,
     complex_t demod_amp,
     double[::1] phases,
-    double epsilon0_c
+    unsigned long long[::1] max_phase_indices,
+    double epsilon0_c,
+    bint mode_is_network
 ) nogil:
     cdef:
-        double P
+        complex_t z = demod_amp
 
-    # TODO mode == network
-    # TODO max phase (see note in _set_demodulation_phase above)
+    if not mode_is_network:
+        # TODO max phase (see note in _set_demodulation_phase above)
+        if in_index_array(max_phase_indices, num_demod - 1):
+            z = cabs(demod_amp) + 0j
+        else:
+            z = (
+                creal(demod_amp) * cos(phases[num_demod - 1]) +
+                cimag(demod_amp) * sin(phases[num_demod - 1]) +
+                0j
+            )
 
-    P = (
-        creal(demod_amp) * cos(phases[num_demod - 1]) +
-        cimag(demod_amp) * sin(phases[num_demod - 1])
-    )
-
-    P *= 0.5**(num_demod - 1)
+    z *= 0.5**(num_demod - 1)
 
     # TODO transfer
 
-    return P * epsilon0_c * 0.5
+    return z * epsilon0_c * 0.5
 
 
 def ad_output(
@@ -285,3 +330,15 @@ def ad_output(
         res = conj(res)
 
     return sqrt(0.5 * epsilon0_c) * res
+
+
+cdef bint in_index_array(unsigned long long[::] indices, Py_ssize_t idx) nogil:
+    cdef:
+        Py_ssize_t i
+        Py_ssize_t N = indices.shape[0]
+
+    for i in range(N):
+        if i == idx:
+            return True
+
+    return False
