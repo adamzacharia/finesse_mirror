@@ -9,7 +9,7 @@ import logging
 import numpy as np
 
 from finesse.knm import compute_knm_matrix_bh, zero_tem00_phase, log_knm_matrix
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType

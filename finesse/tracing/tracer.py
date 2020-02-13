@@ -18,7 +18,7 @@ from finesse.paths import OpticalPath
 from finesse.solutions import TraceDataEntry, UtilityTraceSolution
 
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 
 
 LOGGER = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ class Tracer(object):
         """
         self.__model = model
         self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
+        # TODO (sjr) REMOVE THIS - symbolic should be a kwarg to run now, not an attribute
         self.symbolic = False
 
     def run(self, trace_type, **kwargs):
@@ -162,6 +163,7 @@ class Tracer(object):
             to_node = kwargs.get("to_node")
             via_node = kwargs.get("via_node")
             path = kwargs.get("path")
+            symbolic = kwargs.get("symbolic", False)
 
             if path is not None:
                 if from_node is not None or to_node is not None or via_node is not None:
@@ -188,7 +190,7 @@ class Tracer(object):
                 return self.__run_utiltrace(path, q_in, datax, datay)
 
             elif trace_type == TraceType.ABCD:
-                return self.__run_abcd(path.data, round_trip=False)
+                return self.__run_abcd(path.data, round_trip=False, symbolic=symbolic)
 
         # use the path already stored by Cavity instances rather
         # than recomputing it for RT ABCD and cavity power tracing
@@ -205,7 +207,7 @@ class Tracer(object):
             if trace_type == TraceType.CAVPOWER:
                 return self.__run_cavpower(path)
 
-    def __run_abcd(self, path, round_trip=False):
+    def __run_abcd(self, path, round_trip=False, symbolic=False):
         """Runs a round-trip ABCD matrix trace - to be used
         by instances of :class:`.Cavity`.
 
@@ -216,10 +218,7 @@ class Tracer(object):
         """
         matrices_x = []
         matrices_y = []
-        if self.symbolic:
-            raise NotImplementedError()
-        else:
-            reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
+        reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
@@ -233,7 +232,7 @@ class Tracer(object):
                     break
 
             Mabcd_x = to_comp.ABCD(
-                curr_node, next_node, direction="x", symbolic=self.symbolic
+                curr_node, next_node, direction="x", symbolic=symbolic
             )
 
             # co-ordinate system transformation on reflection due
@@ -243,10 +242,12 @@ class Tracer(object):
                     to_comp.interaction_type(curr_node, next_node)
                     == InteractionType.REFLECTION
                 ):
-                    Mabcd_x = reflection_transform @ Mabcd_x
+                    Mabcd_x = np.dot(
+                        reflection_transform, Mabcd_x
+                    )  # reflection_transform @ Mabcd_x
 
             Mabcd_y = to_comp.ABCD(
-                curr_node, next_node, direction="y", symbolic=self.symbolic
+                curr_node, next_node, direction="y", symbolic=symbolic
             )
 
             matrices_x.append(Mabcd_x)
@@ -524,7 +525,7 @@ class Tracer(object):
                 next_node_nr = to_comp.nr.eval()
             else:
                 curr_node_nr, next_node_nr = refractive_indices(
-                    curr_node, next_node, symbols=self.symbolic
+                    curr_node, next_node, symbolic=self.symbolic
                 )
 
             if self.symbolic:

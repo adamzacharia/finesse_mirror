@@ -9,7 +9,20 @@ from finesse import _CONFIG
 
 from finesse.enums import BeamParamSetState
 from finesse.element import model_parameter, Rebuild, ModelElement
-from finesse.utilities.maths import complex_equal
+from finesse.utilities.maths import complex_equal, transform_q
+
+
+# TODO (sjr) need to change examples to use this rather than transform_q directly
+def transform_beam_param(ABCD, q1, nr1=1, nr2=1, symbolic=False):
+    if symbolic:
+        q1_factor = q1 / nr1
+        A = ABCD[0][0]
+        B = ABCD[0][1]
+        C = ABCD[1][0]
+        D = ABCD[1][1]
+        return nr2 * (A * q1_factor + B) / (C * q1_factor + D)
+
+    return transform_q(ABCD, q1, nr1, nr2)
 
 
 @model_parameter("w0", None, Rebuild.HOM, validate="_validate_w0")

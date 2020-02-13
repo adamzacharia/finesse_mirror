@@ -2,6 +2,8 @@
 Transmissive optical components which focus or disperse light beams.
 """
 
+from __future__ import division
+
 from dataclasses import dataclass
 import enum
 import logging
@@ -10,7 +12,7 @@ import numpy as np
 
 from finesse.knm import compute_knm_matrix_bh, zero_tem00_phase
 from finesse.knm import log_knm_matrix
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
@@ -116,18 +118,14 @@ class Lens(Connector):
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
         self._ABCD_prechecks(from_node, to_node)
-        values, _ = self._eval_parameters()
 
-        if symbolic:
-            raise NotImplementedError()
-        else:
+        if not symbolic:
+            values, _ = self._eval_parameters()
             f = values["f"]
+        else:
+            f = self.f.ref
 
-        underlying = [[1.0, 0.0], [-1.0 / f, 1.0]]
-
-        M = np.array(underlying)
-
-        return M
+        return np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
 
     def _on_build(self, sim):
         self._allocate_knm_matrices(sim)

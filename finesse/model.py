@@ -1876,7 +1876,7 @@ class Model(object):
             If a surface has no mismatches then it will not appear in the
             resultant dictionary.
         """
-        from finesse.utilities.maths import apply_ABCD as apply
+        from finesse.utilities.maths import transform_q as apply
         from finesse.utilities.maths import complex_equal as ceq
         from finesse.utilities.components import refractive_indices
 
@@ -2135,6 +2135,7 @@ class Model(object):
             to_node=to_node,
             via_node=via_node,
             path=path,
+            symbolic=symbolic,
         )
 
         if direction == "x":

@@ -2,6 +2,8 @@
 Space-type objects representing physical distances between components.
 """
 
+from __future__ import division
+
 from dataclasses import dataclass
 import enum
 import logging
@@ -9,7 +11,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 from finesse.utilities.maths import complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
@@ -205,8 +207,8 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        if symbolic:
-            raise NotImplementedError()
+        self._ABCD_prechecks(from_node, to_node)
+
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
@@ -216,15 +218,15 @@ class Space(Connector):
                 if stored_M is not None:
                     return stored_M
 
-        self._ABCD_prechecks(from_node, to_node)
-        values, _ = self._eval_parameters()
+            values, _ = self._eval_parameters()
 
-        L = values["L"]  # self.L.eval()
-        nr = values["nr"]  # self.nr.eval()
+            L = values["L"]
+            nr = values["nr"]
+        else:
+            L = self.L.ref
+            nr = self.nr.ref
 
-        underlying = [[1.0, L / nr], [0.0, 1.0]]
-
-        M = np.array(underlying)
+        M = np.array([[1.0, L / nr], [0.0, 1.0]])
 
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)

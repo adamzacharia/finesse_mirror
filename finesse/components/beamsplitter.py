@@ -2,6 +2,8 @@
 Optical components representing physical beamsplitters.
 """
 
+from __future__ import division
+
 from dataclasses import dataclass
 import enum
 import logging
@@ -21,7 +23,7 @@ from finesse.knm import (
 )
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.matrixfill import beamsplitter_fill
@@ -155,7 +157,17 @@ class Beamsplitter(Surface):
         self._cos_alpha = 1
 
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.BEAMSPLITTER
+            name,
+            R,
+            T,
+            L,
+            phi,
+            Rc,
+            xbeta,
+            ybeta,
+            mass,
+            signal_gain,
+            SurfaceType.BEAMSPLITTER,
         )
         self.alpha = alpha
         # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
@@ -206,7 +218,6 @@ class Beamsplitter(Surface):
         self._register_node_coupling(
             self.p4.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
         )
-
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
@@ -332,8 +343,8 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        if symbolic:
-            raise NotImplementedError()
+        self._ABCD_prechecks(from_node, to_node)
+
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
@@ -343,53 +354,73 @@ class Beamsplitter(Surface):
                 if stored_M is not None:
                     return stored_M
 
-        self._ABCD_prechecks(from_node, to_node)
-        values, _ = self._eval_parameters()
+            values, _ = self._eval_parameters()
 
-        nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
+            if direction == "x":
+                Rc = values["Rcx"]
+            else:
+                Rc = values["Rcy"]
 
-        if direction == "x":
-            Rc = values["Rcx"]
+            alpha = values["alpha"]
+
+            # choose math functions for speed (don't need array operations)
+            f_radians = math.radians
+            f_sin = math.sin
+            f_cos = math.cos
+            f_asin = math.asin
         else:
-            Rc = values["Rcy"]
+            if direction == "x":
+                Rc = self.Rcx.ref
+            else:
+                Rc = self.Rcy.ref
 
-        alpha = values["alpha"]
-        alpha1 = math.radians(alpha)
+            alpha = self.alpha.ref
+
+            # choose np ufuncs for compatibility with Symbol objects
+            f_radians = np.radians
+            f_sin = np.sin
+            f_cos = np.cos
+            f_asin = np.arcsin
+
+        nr1, nr2 = refractive_indices(from_node, to_node, symbolic=symbolic)
+
+        alpha1 = f_radians(alpha)
 
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * math.sin(alpha1)
+            sin_alpha2 = (nr2 / nr1) * f_sin(alpha1)
         else:
-            sin_alpha2 = (nr1 / nr2) * math.sin(alpha1)
+            sin_alpha2 = (nr1 / nr2) * f_sin(alpha1)
 
-        if abs(sin_alpha2) > 1.0:
+        if not symbolic and abs(sin_alpha2) > 1.0:
             raise TotalReflectionError(
                 "Total reflection at beamsplitter: {}, when "
                 "tracing from {} to {}".format(self, from_node, to_node),
                 from_node,
                 to_node,
             )
-        alpha2 = math.asin(sin_alpha2)
+        alpha2 = f_asin(sin_alpha2)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
-            if (from_node.port is self.p3 or from_node.port is self.p4) and Rc > 0.0:
+            # FIXME (sjr) don't think I need check on Rc > 0.0 here
+            if from_node.port is self.p3 or from_node.port is self.p4:  # and Rc > 0.0:
                 Rc *= -1
                 alpha = -alpha2
             else:
                 alpha = alpha1
             if direction == "x":  # tangential plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * math.cos(alpha)), 1.0]])
+                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * f_cos(alpha)), 1.0]])
             else:  # sagittal plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr * math.cos(alpha) / Rc, 1.0]])
+                M = np.array([[1.0, 0.0], [-2.0 * nr * f_cos(alpha) / Rc, 1.0]])
             if not symbolic:
                 self._store_ABCD(M, from_node, to_node, direction)
 
             return M
 
         # transmission
-        cos_alpha1 = math.cos(alpha1)
-        cos_alpha2 = math.cos(alpha2)
+        cos_alpha1 = f_cos(alpha1)
+        cos_alpha2 = f_cos(alpha2)
         delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
         if direction == "x":  # tangential plane
             _A = cos_alpha2 / cos_alpha1

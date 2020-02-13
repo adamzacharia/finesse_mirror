@@ -12,6 +12,6 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    apply_ABCD
+    transform_q
 	zrotate
 	complex_equal

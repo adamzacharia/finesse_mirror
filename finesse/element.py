@@ -11,6 +11,7 @@ import numpy as np
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
+from finesse.utilities.misc import construct_grid
 from copy import deepcopy
 
 import operator
@@ -118,6 +119,9 @@ class Symbol(object):
     def conjugate(self):
         return Operation(np.conj, self)
 
+    def imag(self):
+        return Operation(np.imag, self)
+
     def conj(self):
         return Operation(np.conj, self)
 
@@ -126,6 +130,9 @@ class Symbol(object):
 
     def sin(self):
         return Operation(np.sin, self)
+
+    def arcsin(self):
+        return Operation(np.arcsin, self)
 
     def cos(self):
         return Operation(np.cos, self)
@@ -251,6 +258,12 @@ class Operation(Symbol):
         self.op = operation
 
     def eval(self, **kwargs):
+        n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
+
+        if n_arrays > 1:
+            formed = construct_grid(**kwargs)
+            kwargs.update(formed)
+
         return self.op(*(_.eval(**kwargs) for _ in self.args))
 
     def __eq__(self, obj):
@@ -322,6 +335,11 @@ class ParameterRef(Symbol):
         return result
 
     def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
+        kw_name = self.name.replace(".", "_")
+        kw_value = kwargs.get(kw_name)
+        if kw_value is not None:
+            return kw_value
+
         p = self.parameter
 
         if keep_changing_symbols and p.is_changing:

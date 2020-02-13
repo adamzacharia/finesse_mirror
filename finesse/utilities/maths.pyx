@@ -14,18 +14,14 @@
     See :ref:`cython_guide` for further details.
 """
 
-import cython
-from finesse.cmath.cmath cimport complex_t
-from finesse.cmath.cmath cimport ComplexMath
+from finesse.cmath cimport complex_t
+from finesse.cmath cimport ComplexMath
+from finesse.cmath cimport Gaussian
 
-@cython.boundscheck(False) # disable bounds checking
-@cython.wraparound(False) # disable negative indexing
-cdef complex_t apply_ABCD_c(double[:, ::1] Mabcd, complex_t q1, double nr1, double nr2):
-    return nr2 * (Mabcd[0][0] * q1 / nr1 + Mabcd[0][1]) / (Mabcd[1][0] * q1 / nr1 + Mabcd[1][1])
 
-def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1.0):
+def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1.0):
     r"""
-    apply_ABCD(Mabcd, q1, nr1, nr2)
+    transform_q(Mabcd, q1, nr1, nr2)
 
     Applies the ABCD matrix `Mabcd` to the beam parameter `q1`.
 
@@ -61,8 +57,8 @@ def apply_ABCD(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1.
         A new beam parameter equal to the transformation
         of `q1` with `Mabcd`.
     """
-    cdef complex_t q2 = apply_ABCD_c(Mabcd, q1, nr1, nr2)
-    return q2
+    return Gaussian.transform_q(Mabcd, q1, nr1, nr2)
+
 
 def zrotate(complex_t z, double ph):
     """
@@ -86,6 +82,7 @@ def zrotate(complex_t z, double ph):
     """
     cdef complex_t z2 = ComplexMath.rotate(z, ph)
     return z2
+
 
 def complex_equal(complex_t z1, complex_t z2):
     """

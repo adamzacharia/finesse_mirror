@@ -10,7 +10,7 @@ import networkx as nx
 import numpy as np
 
 from finesse.components import Laser
-from finesse.gaussian import BeamParam
+from finesse.element import Operation
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -41,9 +41,6 @@ class ABCDSolution(BaseSolution):
         symbolic : bool
             Flag indicating whether the calculations are symbolic.
         """
-        if symbolic:
-            raise NotImplementedError()
-
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -60,6 +57,7 @@ class ABCDSolution(BaseSolution):
             self._My = M
 
         self.__direction = direction
+        self.__symbolic = symbolic
 
     @property
     def Mx(self):
@@ -118,6 +116,57 @@ class ABCDSolution(BaseSolution):
             return self._My[1][1]
 
         return self._Mx[1][1], self._My[1][1]
+
+    def eval(self, **kwargs):
+        """Evaluate the symbolic ABCD matrix / matrices.
+
+        Computes the numeric form of the ABCD matrix / matrices using
+        the ``eval`` method of each parameter reference **OR** the
+        corresponding value in `kwargs`.
+
+        Note that the arguments specified in `kwargs` must be given as
+        ``<component_name>_<param_name>``. For example, if there exists
+        a mirror called ``ITM`` then to substitute a custom value for
+        the the radius of curvature of this mirror in the x-direction, you
+        must use ``ITM_Rcx`` in the argument list to this method.
+
+        The values specified for keyword-arguments can be `np.ndarray`
+        objects. If multiple parameter substitutes are array-like then
+        this method will construct a grid of the correct dimensions over
+        which to perform the evaluations.
+
+        Parameters
+        ----------
+        kwargs : keyword-arguments, optional
+            Optional substitute parameters.
+
+        Returns
+        -------
+        out : tuple, :class:`numpy.ndarray`
+            A tuple of matrices or a single matrix for the evaluated
+            ABCD(s), dependent upon the direction property of this object.
+        """
+
+        def _eval_elementwise(elements):
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(elements[i][j], Operation):
+                        elements[i][j] = elements[i][j].eval(**kwargs)
+
+            return np.array(elements)
+
+        if not self.__symbolic:
+            return self.M
+
+        if self.__direction == "x" or self.__direction == "y":
+            elements = [[self.A, self.B], [self.C, self.D]]
+
+            return _eval_elementwise(elements)
+        else:
+            elements_x = [[self.A[0], self.B[0]], [self.C[0], self.D[0]]]
+            elements_y = [[self.A[1], self.B[1]], [self.C[1], self.D[1]]]
+
+            return _eval_elementwise(elements_x), _eval_elementwise(elements_y)
 
 
 class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):

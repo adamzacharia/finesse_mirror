@@ -2,6 +2,8 @@
 Dielectric interface type components representing physical mirrors.
 """
 
+from __future__ import division
+
 from dataclasses import dataclass
 import enum
 import logging
@@ -19,7 +21,7 @@ from finesse.knm import (
 )
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 
 from finesse.components.matrixfill import mirror_fill
 from finesse.components.general import Surface, InteractionType, SurfaceType
@@ -87,8 +89,17 @@ class Mirror(Surface):
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0.0, Rc=np.inf, xbeta=0.0,
-        ybeta=0.0, mass=np.inf, signal_gain=1e-9
+        self,
+        name,
+        R=None,
+        T=None,
+        L=None,
+        phi=0.0,
+        Rc=np.inf,
+        xbeta=0.0,
+        ybeta=0.0,
+        mass=np.inf,
+        signal_gain=1e-9,
     ):
         """
         Constructs a new `Mirror` instance with the specified properties.
@@ -123,7 +134,9 @@ class Mirror(Surface):
             The gain applied to actuation signal input (in metres / volt),
             default is 1e-9 (1 nm per volt).
         """
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.MIRROR)
+        super().__init__(
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.MIRROR
+        )
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -220,8 +233,8 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if symbolic:
-            raise NotImplementedError()
+        self._ABCD_prechecks(from_node, to_node)
+
         if not symbolic:
             recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
             if not recompute:
@@ -231,43 +244,57 @@ class Mirror(Surface):
                 if stored_M is not None:
                     return stored_M
 
-        self._ABCD_prechecks(from_node, to_node)
-        values, _ = self._eval_parameters()
+            values, _ = self._eval_parameters()
 
-        if direction == "x":
-            Rc = values["Rcx"]
+            if direction == "x":
+                Rc = values["Rcx"]
+            else:
+                Rc = values["Rcy"]
         else:
-            Rc = values["Rcy"]
+            if direction == "x":
+                Rc = self.Rcx.ref
+            else:
+                Rc = self.Rcy.ref
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             fn_space = from_node.space
             if fn_space is None:
                 nr = 1.0
             else:
-                nr = fn_space.nr.value
+                if not symbolic:
+                    nr = fn_space.nr.eval()
+                else:
+                    nr = fn_space.nr.ref
 
-            underlying = [
-                [1.0, 0.0],
-                [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0],
-            ]
+            M = np.array(
+                [
+                    [1.0, 0.0],
+                    [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0],
+                ]
+            )
 
             if not symbolic:
-                M = np.array(underlying)
                 self._store_ABCD(M, from_node, to_node, direction)
 
             return M
 
         # transmission
 
-        nr1, nr2 = refractive_indices(from_node, to_node, symbols=symbolic)
+        nr1, nr2 = refractive_indices(from_node, to_node, symbolic)
 
-        underlying = [
-            [1.0, 0.0],
-            [(nr2 - nr1) / Rc if from_node.port is self.p1 else -(nr2 - nr1) / Rc, 1.0],
-        ]
+        M = np.array(
+            [
+                [1.0, 0.0],
+                [
+                    (nr2 - nr1) / Rc
+                    if from_node.port is self.p1
+                    else -(nr2 - nr1) / Rc,
+                    1.0,
+                ],
+            ]
+        )
 
         if not symbolic:
-            M = np.array(underlying)
             self._store_ABCD(M, from_node, to_node, direction)
 
         return M

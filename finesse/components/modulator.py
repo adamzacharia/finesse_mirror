@@ -12,7 +12,7 @@ from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
 from finesse.knm import compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q as apply
 from finesse.utilities import refractive_indices
 
 LOGGER = logging.getLogger(__name__)
