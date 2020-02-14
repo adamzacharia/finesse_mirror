@@ -8,21 +8,70 @@ import numpy as np
 from finesse import _CONFIG
 
 from finesse.enums import BeamParamSetState
-from finesse.element import model_parameter, Rebuild, ModelElement
+from finesse.element import model_parameter, Rebuild, ModelElement, Operation
 from finesse.utilities.maths import complex_equal, transform_q
 
 
 # TODO (sjr) need to change examples to use this rather than transform_q directly
-def transform_beam_param(ABCD, q1, nr1=1, nr2=1, symbolic=False):
-    if symbolic:
+def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
+    """Transforms a beam parameter `q1` by the matrix `ABCD`.
+
+    The value of the new beam parameter returned is given by the
+    Kogelnik transformation,
+
+    .. math::
+        q = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q1}{n_{r_1}} + D},
+
+    where :math:`A`, :math:`B`, :math:`C`, :math:`D` are the
+    corresponding elements of the `ABCD` matrix, and :math:`n_{r,1}`,
+    :math:`n_{r,2}` are the refractive indices of the source and target
+    media respectively.
+
+    Parameters
+    ----------
+    ABCD : :class:`numpy.ndarray`
+        A 2D numpy array of shape ``(2, 2)`` containing the ABCD matrix elements. Note
+        that this can be a matrix of symbolic elements or a matrix of numbers.
+
+    q1 : complex, :class:`BeamParam`, symbolic
+        A complex number, :class:`BeamParam` instance or complex symbolic expression,
+        representing the beam parameter to be transformed by `ABCD`.
+
+    nr1 : float, symbolic
+        The index of refraction of the source medium.
+
+    nr2 : float, symbolic
+        The index of refraction of the target medium.
+
+    Returns
+    -------
+    out : complex, :class:`BeamParam`, symbolic
+        The transformed beam parameter. If `ABCD` is symbolic then a symbolic
+        expression is returned. If `q1` is a :class:`BeamParam` instance then
+        a new :class:`BeamParam` instance is returned. Note that these two
+        conditions couple such that a :class:`BeamParam` with a symbolic q
+        attribute may be returned.
+    """
+    make_bp = isinstance(q1, BeamParam)
+    if make_bp:
+        wl = q1.wavelength
+        q1 = q1.q
+
+    if ABCD.dtype == object:  # symbolic ABCD
         q1_factor = q1 / nr1
         A = ABCD[0][0]
         B = ABCD[0][1]
         C = ABCD[1][0]
         D = ABCD[1][1]
-        return nr2 * (A * q1_factor + B) / (C * q1_factor + D)
 
-    return transform_q(ABCD, q1, nr1, nr2)
+        q2 = nr2 * (A * q1_factor + B) / (C * q1_factor + D)
+    else:  # purely numeric ABCD
+        q2 = transform_q(ABCD, q1, nr1, nr2)
+
+    if make_bp:
+        return BeamParam(q=q2, wavelength=wl, nr=nr2)
+
+    return q2
 
 
 @model_parameter("w0", None, Rebuild.HOM, validate="_validate_w0")
@@ -173,6 +222,9 @@ class Gauss(ModelElement):
         return value
 
 
+# TODO (sjr) work through this class and make sure each method works with
+#            symbolic q expressions - need to watch out for complex(...)
+#            calls in particular as these will explicity evaluate the expression
 class BeamParam(object):
     """
     Gaussian beam complex parameter.
@@ -215,13 +267,22 @@ class BeamParam(object):
         self.__q = None
         self.__lambda = wavelength
         self.__nr = nr
+        self.__symbolic = False
 
         if len(args) == 1:
-            self.__q = complex(args[0])
+            if isinstance(args[0], Operation):
+                self.__q = args[0]
+                self.__symbolic = True
+            else:
+                self.__q = complex(args[0])
 
         elif len(kwargs) == 1:
             if "q" in kwargs:
-                self.__q = complex(kwargs["q"])
+                if isinstance(kwargs["q"], Operation):
+                    self.__q = kwargs["q"]
+                    self.__symbolic = True
+                else:
+                    self.__q = complex(kwargs["q"])
             else:
                 raise Exception(
                     "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
@@ -297,6 +358,9 @@ class BeamParam(object):
         :getter: Returns the relative distance to the waist.
         :setter: Sets the relative distance to the waist.
         """
+        if self.__symbolic:
+            return self.__q.real()
+
         return self.__q.real
 
     @z.setter
@@ -311,6 +375,9 @@ class BeamParam(object):
         :getter: Returns the Rayleigh range.
         :setter: Sets the Rayleigh range.
         """
+        if self.__symbolic:
+            return self.__q.imag()
+
         return self.__q.imag
 
     @zr.setter
@@ -321,7 +388,7 @@ class BeamParam(object):
     def w(self):
         """The radius of the beam."""
         return np.abs(self.__q) * np.sqrt(
-            self.__lambda / (self.__nr * math.pi * self.__q.imag)
+            self.__lambda / (self.__nr * math.pi * self.zr)
         )
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
@@ -444,7 +511,7 @@ class BeamParam(object):
         :getter: Returns the beam waist-size.
         :setter: Sets the beam waist-size.
         """
-        return np.sqrt(self.__q.imag * self.__lambda / (self.__nr * math.pi))
+        return np.sqrt(self.zr * self.__lambda / (self.__nr * math.pi))
 
     @w0.setter
     def w0(self, value):
@@ -682,7 +749,7 @@ class BeamParam(object):
         :getter: Returns the real part of the beam parameter.
         :setter: Sets the real part of the beam parameter.
         """
-        return self.__q.real
+        return self.z
 
     @real.setter
     def real(self, value):
@@ -696,7 +763,7 @@ class BeamParam(object):
         :getter: Returns the imaginary part of the beam parameter.
         :setter: Sets the imaginary part of the beam parameter.
         """
-        return self.__q.imag
+        return self.zr
 
     @imag.setter
     def imag(self, value):

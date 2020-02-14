@@ -119,6 +119,9 @@ class Symbol(object):
     def conjugate(self):
         return Operation(np.conj, self)
 
+    def real(self):
+        return Operation(np.real, self)
+
     def imag(self):
         return Operation(np.imag, self)
 
@@ -258,11 +261,13 @@ class Operation(Symbol):
         self.op = operation
 
     def eval(self, **kwargs):
-        n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
+        if "__grids_constructed" not in kwargs:
+            n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
 
-        if n_arrays > 1:
-            formed = construct_grid(**kwargs)
-            kwargs.update(formed)
+            if n_arrays > 1:
+                formed = construct_grid(**kwargs)
+                kwargs.update(formed)
+                kwargs["__grids_constructed"] = True
 
         return self.op(*(_.eval(**kwargs) for _ in self.args))
 
