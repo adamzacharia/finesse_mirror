@@ -72,7 +72,8 @@ def init(mode="display", dpi=None, fmts=["svg"]):
     if mode == "display":
         use(["default"])
     elif mode == "paper":
-        mpl.use("pgf")
+        if not _in_ipython():
+            mpl.use("pgf")
         use(["default", "paper"])
     else:
         raise (BaseException("Plotting mode must be either 'display' or 'paper'."))
