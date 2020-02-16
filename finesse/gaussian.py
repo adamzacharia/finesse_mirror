@@ -8,11 +8,10 @@ import numpy as np
 from finesse import _CONFIG
 
 from finesse.enums import BeamParamSetState
-from finesse.element import model_parameter, Rebuild, ModelElement, Operation
+from finesse.element import model_parameter, Rebuild, ModelElement, Symbol
 from finesse.utilities.maths import complex_equal, transform_q
 
 
-# TODO (sjr) need to change examples to use this rather than transform_q directly
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     """Transforms a beam parameter `q1` by the matrix `ABCD`.
 
@@ -54,10 +53,15 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     """
     make_bp = isinstance(q1, BeamParam)
     if make_bp:
+        q1_symbolic = q1.symbolic
+
         wl = q1.wavelength
         q1 = q1.q
+    else:
+        q1_symbolic = isinstance(q1, Symbol)
 
-    if ABCD.dtype == object:  # symbolic ABCD
+    # dtype of object for ABCD indicates symbolic ABCD matrix
+    if ABCD.dtype == object or q1_symbolic:
         q1_factor = q1 / nr1
         A = ABCD[0][0]
         B = ABCD[0][1]
@@ -65,7 +69,8 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         D = ABCD[1][1]
 
         q2 = nr2 * (A * q1_factor + B) / (C * q1_factor + D)
-    else:  # purely numeric ABCD
+    # purely numeric so use Cython function for speed
+    else:
         q2 = transform_q(ABCD, q1, nr1, nr2)
 
     if make_bp:
@@ -270,7 +275,7 @@ class BeamParam(object):
         self.__symbolic = False
 
         if len(args) == 1:
-            if isinstance(args[0], Operation):
+            if isinstance(args[0], Symbol):
                 self.__q = args[0]
                 self.__symbolic = True
             else:
@@ -278,7 +283,7 @@ class BeamParam(object):
 
         elif len(kwargs) == 1:
             if "q" in kwargs:
-                if isinstance(kwargs["q"], Operation):
+                if isinstance(kwargs["q"], Symbol):
                     self.__q = kwargs["q"]
                     self.__symbolic = True
                 else:
@@ -306,6 +311,8 @@ class BeamParam(object):
                     "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
                 )
 
+            self.__symbolic = any(isinstance(v, Symbol) for v in kwargs.values())
+
             self.__q = q
         else:
             raise Exception("Incorrect usage for gauss_param constructor")
@@ -318,6 +325,14 @@ class BeamParam(object):
             self.z,
             hex(id(self)),
         )
+
+    @property
+    def symbolic(self):
+        """Flag indicating whether the beam parameter is a symbolic object.
+
+        :getter: True if symbolic, false otherwise (read-only).
+        """
+        return self.__symbolic
 
     @property
     def wavelength(self):

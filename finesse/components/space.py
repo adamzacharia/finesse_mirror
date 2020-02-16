@@ -11,7 +11,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
-from finesse.utilities.maths import transform_q as apply
+from finesse.utilities.maths import transform_q
 from finesse.utilities.maths import complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
@@ -248,8 +248,12 @@ class Space(Connector):
 
         # make sure there are no mismatches across the space
         nr = self.nr.eval()
-        qx_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1o, nr, nr)
-        qy_p1o_propagated = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1o, nr, nr)
+        qx_p1o_propagated = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1o, nr, nr
+        )
+        qy_p1o_propagated = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1o, nr, nr
+        )
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
             raise RuntimeError(

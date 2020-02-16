@@ -2208,6 +2208,11 @@ class Model(object):
         out : :class:`.SimulationTraceSolution`
             An object representing the results of the tracing routine.
         """
+        # TODO (sjr) do we event want an option to do a symbolic beam trace here? The
+        #            point of this method is to set the beam parameters at each node
+        #            required for HOM calculations in the simulation
+        #            -> only use case I can see for symbolics here is a potential speed-up
+        #               but beam tracing is definitely not a bottleneck right now anyway
         if symbolic:
             raise NotImplementedError()
 
@@ -2272,8 +2277,6 @@ class Model(object):
 
         trace_results = OrderedDict()
 
-        self._tracer.symbolic = symbolic
-
         for node, gauss in gausses.items():
             qx = gauss.qx
             qy = gauss.qy
@@ -2286,7 +2289,6 @@ class Model(object):
         for cav in cavities:  # compute eigenmodes first
             # stability checks
             if not cav.is_stable or cav.is_critical:
-                self._tracer.symbolic = False
                 LOGGER.warn(
                     f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
                     f"(g= {cav.stability}), skipping its trace."
@@ -2320,6 +2322,7 @@ class Model(object):
                 from_user=True,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
+                symbolic=symbolic,
             )
 
         traced_cavities = set()
@@ -2353,6 +2356,7 @@ class Model(object):
                     traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric,
                     cavities=stable_cavities,
+                    symbolic=symbolic,
                 )
 
             cavities = list(set(cavities).difference(order))
@@ -2376,6 +2380,7 @@ class Model(object):
                 traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
+                symbolic=symbolic,
             )
 
         # ... finally trace from user defined node q values
@@ -2392,16 +2397,18 @@ class Model(object):
                 from_user=True,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
+                symbolic=symbolic,
             )
 
-        self.__check_qs_set(stable_cavities, gausses, trace_results, set_symmetric)
+        self.__check_qs_set(
+            stable_cavities, gausses, trace_results, set_symmetric, symbolic
+        )
 
         trace = SimulationTraceSolution(trace_results, symbolic, self)
 
         if self.beam_trace_logging.results:
             LOGGER.info(f"\n{trace}")
 
-        self._tracer.symbolic = False
         if symbolic:
             # all cavities will have symbolic properties at this point if symbolic is True
             # so recalculate the properties with the numeric values
@@ -2419,7 +2426,13 @@ class Model(object):
         return trace
 
     def __check_qs_set(
-        self, cavities, gausses, trace_results, set_symmetric, predecessors_traced=False
+        self,
+        cavities,
+        gausses,
+        trace_results,
+        set_symmetric,
+        symbolic,
+        predecessors_traced=False,
     ):
         if len(trace_results) == len(self.optical_nodes):
             return
@@ -2449,6 +2462,7 @@ class Model(object):
                         from_user=True,
                         set_symmetric=set_symmetric,
                         cavities=cavities,
+                        symbolic=symbolic,
                     )
 
                 self.__check_qs_set(
@@ -2456,10 +2470,10 @@ class Model(object):
                     gausses,
                     trace_results,
                     set_symmetric,
+                    symbolic,
                     predecessors_traced=True,
                 )
             else:
-                self._tracer.symbolic = False
                 names = [n.full_name for n in diff]
                 raise BeamTraceException(
                     "Fatal error in beam tracing, not all "

@@ -21,7 +21,7 @@ from finesse.knm import (
 )
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import transform_q as apply
+from finesse.utilities.maths import transform_q
 
 from finesse.components.matrixfill import mirror_fill
 from finesse.components.general import Surface, InteractionType, SurfaceType
@@ -522,14 +522,30 @@ class Mirror(Surface):
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, "x"), qx_p1i.q, nr1, nr1)
-        qy_p1i_prefl = apply(self.ABCD(self.p1.i, self.p1.o, "y"), qy_p1i.q, nr1, nr1)
-        qx_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, "x"), qx_p2i.q, nr2, nr2)
-        qy_p2i_prefl = apply(self.ABCD(self.p2.i, self.p2.o, "y"), qy_p2i.q, nr2, nr2)
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1)
+        qx_p1i_prefl = transform_q(
+            self.ABCD(self.p1.i, self.p1.o, "x"), qx_p1i.q, nr1, nr1
+        )
+        qy_p1i_prefl = transform_q(
+            self.ABCD(self.p1.i, self.p1.o, "y"), qy_p1i.q, nr1, nr1
+        )
+        qx_p2i_prefl = transform_q(
+            self.ABCD(self.p2.i, self.p2.o, "x"), qx_p2i.q, nr2, nr2
+        )
+        qy_p2i_prefl = transform_q(
+            self.ABCD(self.p2.i, self.p2.o, "y"), qy_p2i.q, nr2, nr2
+        )
+        qx_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2
+        )
+        qy_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2
+        )
+        qx_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1
+        )
+        qy_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1
+        )
 
         # K11 calculations
         self._apply_knm_sequence(

@@ -13,12 +13,11 @@ from finesse.components.general import InteractionType, Surface
 
 from finesse.enums import BeamParamSetState, TraceType
 from finesse.exceptions import TotalReflectionError
-from finesse.gaussian import BeamParam
+from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.paths import OpticalPath
 from finesse.solutions import TraceDataEntry, UtilityTraceSolution
 
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import transform_q as apply
 
 
 LOGGER = logging.getLogger(__name__)
@@ -44,8 +43,6 @@ class Tracer(object):
         """
         self.__model = model
         self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
-        # TODO (sjr) REMOVE THIS - symbolic should be a kwarg to run now, not an attribute
-        self.symbolic = False
 
     def run(self, trace_type, **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
@@ -145,6 +142,7 @@ class Tracer(object):
             traced_cavs = kwargs.get("traced_cavs", set())
             set_symmetric = kwargs.get("set_symmetric", True)
             cavities = kwargs.get("cavities", [])
+            symbolic = kwargs.get("symbolic", False)
 
             self.__run_simtrace(
                 current,
@@ -156,6 +154,7 @@ class Tracer(object):
                 from_cav,
                 traced_cavs,
                 set_symmetric,
+                symbolic,
             )
 
         if trace_type == TraceType.UTILITY or trace_type == TraceType.ABCD:
@@ -181,7 +180,7 @@ class Tracer(object):
 
             if trace_type == TraceType.UTILITY:
                 q_in = kwargs["q_in"]
-                if isinstance(q_in, complex):
+                if not isinstance(q_in, BeamParam):
                     q_in = BeamParam(q=q_in, wavelength=self.__model.lambda0)
 
                 datax = kwargs.get("datax")
@@ -296,6 +295,7 @@ class Tracer(object):
         from_cav,
         traced_cavs,
         set_symmetric,
+        symbolic,
     ):
         opt_network = self.__model.optical_network
         # successors stored as [(Node, is_branch_node)] where a branch
@@ -392,6 +392,7 @@ class Tracer(object):
                             from_cav=None,
                             traced_cavs=traced_cavs,
                             set_symmetric=set_symmetric,
+                            symbolic=symbolic,
                         )
                         return
                     # also need to check if the any of the successors of nxt correspond to
@@ -471,6 +472,7 @@ class Tracer(object):
                 data=trace_results,
                 from_user=from_user,
                 set_symmetric=set_symmetric,
+                symbolic=symbolic,
             )
 
             traced.add(current)
@@ -484,9 +486,10 @@ class Tracer(object):
                 from_cav,
                 traced_cavs,
                 set_symmetric,
+                symbolic,
             )
 
-    def __simtrace_step(self, path, data, from_user, set_symmetric):
+    def __simtrace_step(self, path, data, from_user, set_symmetric, symbolic):
         """Runs a beam trace required for HOM simulations, this method
         fills / reinitialises the `tracer.out` dictionary.
         """
@@ -495,10 +498,10 @@ class Tracer(object):
                 next_node = path[i + 1][0]
                 try:
                     Mabcd_x = to_comp.ABCD(
-                        curr_node, next_node, direction="x", symbolic=self.symbolic
+                        curr_node, next_node, direction="x", symbolic=symbolic
                     )
                     Mabcd_y = to_comp.ABCD(
-                        curr_node, next_node, direction="y", symbolic=self.symbolic
+                        curr_node, next_node, direction="y", symbolic=symbolic
                     )
                 except TotalReflectionError:
                     raise
@@ -520,52 +523,33 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            if isinstance(to_comp, Space):
-                curr_node_nr = to_comp.nr.eval()
-                next_node_nr = to_comp.nr.eval()
-            else:
-                curr_node_nr, next_node_nr = refractive_indices(
-                    curr_node, next_node, symbolic=self.symbolic
-                )
+            nr1, nr2 = refractive_indices(curr_node, next_node, symbolic=symbolic)
 
-            if self.symbolic:
-                raise NotImplementedError()
-            else:
-                qx = BeamParam(
-                    q=apply(Mabcd_x, data[curr_node].qx.q, curr_node_nr, next_node_nr),
-                    wavelength=self.__model.lambda0,
-                )
-                qy = BeamParam(
-                    q=apply(Mabcd_y, data[curr_node].qy.q, curr_node_nr, next_node_nr),
-                    wavelength=self.__model.lambda0,
-                )
+            qx = transform_beam_param(Mabcd_x, data[curr_node].qx, nr1, nr2)
+            qy = transform_beam_param(Mabcd_y, data[curr_node].qy, nr1, nr2)
 
-                if self.__model.beam_trace_logging.ABCDs:
-                    LOGGER.info(
-                        f"\t\tSetting tangential beam parameter of {next_node.full_name} ..."
-                    )
-                    LOGGER.info(
-                        f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}"
-                    )
-                    LOGGER.info(
-                        f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
-                        f"-> {next_node.full_name} = {Mabcd_x.tolist()}"
-                    )
-                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
+            if self.__model.beam_trace_logging.ABCDs:
+                LOGGER.info(
+                    f"\t\tSetting tangential beam parameter of {next_node.full_name} ..."
+                )
+                LOGGER.info(f"\t\t\t{curr_node.full_name}.qx =  {data[curr_node].qx}")
+                LOGGER.info(
+                    f"\t\t\tABCD_x at {to_comp.name} for coupling {curr_node.full_name} "
+                    f"-> {next_node.full_name} = {Mabcd_x.tolist()}"
+                )
+                LOGGER.info(f"\t\t\tnr1 = {nr1}, nr2 = {nr2}")
+                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qx = {qx}")
 
-                    LOGGER.info(
-                        f"\t\tSetting sagittal beam parameter of {next_node.full_name} ..."
-                    )
-                    LOGGER.info(
-                        f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}"
-                    )
-                    LOGGER.info(
-                        f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
-                        f"-> {next_node.full_name} = {Mabcd_y.tolist()}"
-                    )
-                    LOGGER.info(f"\t\t\tnr1 = {curr_node_nr}, nr2 = {next_node_nr}")
-                    LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
+                LOGGER.info(
+                    f"\t\tSetting sagittal beam parameter of {next_node.full_name} ..."
+                )
+                LOGGER.info(f"\t\t\t{curr_node.full_name}.qy =  {data[curr_node].qy}")
+                LOGGER.info(
+                    f"\t\t\tABCD_y at {to_comp.name} for coupling {curr_node.full_name} "
+                    f"-> {next_node.full_name} = {Mabcd_y.tolist()}"
+                )
+                LOGGER.info(f"\t\t\tnr1 = {nr1}, nr2 = {nr2}")
+                LOGGER.info(f"\t\t\tComputed {next_node.full_name}.qy = {qy}")
 
             q_set_mode = (
                 BeamParamSetState.USER_TRACED if from_user else BeamParamSetState.AUTO
@@ -621,20 +605,10 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            if isinstance(to_comp, Space):
-                curr_node_nr = to_comp.nr
-                next_node_nr = to_comp.nr
-            else:
-                curr_node_nr, next_node_nr = refractive_indices(curr_node, next_node)
+            nr1, nr2 = refractive_indices(curr_node, next_node)
 
-            qx_new = BeamParam(
-                q=apply(Mabcd_x, qs_x[-1], curr_node_nr, next_node_nr),
-                wavelength=self.__model.lambda0,
-            )
-            qy_new = BeamParam(
-                q=apply(Mabcd_y, qs_y[-1], curr_node_nr, next_node_nr),
-                wavelength=self.__model.lambda0,
-            )
+            qx_new = transform_beam_param(Mabcd_x, qs_x[-1], nr1, nr2)
+            qy_new = transform_beam_param(Mabcd_y, qs_y[-1], nr1, nr2)
 
             if not Mabcd_x[1, 0]:
                 gouy_x = _gouys_x[-1]

@@ -329,9 +329,6 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
-        if self._model._tracer.symbolic:
-            return self.__eigenmode_x
-
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
@@ -353,9 +350,6 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
-        if self._model._tracer.symbolic:
-            return self.__eigenmode_y
-
         if self.has_model:
             lambda0 = self._model.lambda0
         else:

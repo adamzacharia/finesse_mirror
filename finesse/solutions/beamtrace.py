@@ -10,7 +10,7 @@ import networkx as nx
 import numpy as np
 
 from finesse.components import Laser
-from finesse.element import Operation
+from finesse.element import Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -150,7 +150,7 @@ class ABCDSolution(BaseSolution):
         def _eval_elementwise(elements):
             for i in range(2):
                 for j in range(2):
-                    if isinstance(elements[i][j], Operation):
+                    if isinstance(elements[i][j], Symbol):
                         elements[i][j] = elements[i][j].eval(**kwargs)
 
             return np.array(elements)

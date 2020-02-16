@@ -23,7 +23,7 @@ from finesse.knm import (
 )
 from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_indices
-from finesse.utilities.maths import transform_q as apply
+from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
 from finesse.components.matrixfill import beamsplitter_fill
@@ -364,10 +364,10 @@ class Beamsplitter(Surface):
             alpha = values["alpha"]
 
             # choose math functions for speed (don't need array operations)
-            f_radians = math.radians
-            f_sin = math.sin
-            f_cos = math.cos
-            f_asin = math.asin
+            radians = math.radians
+            sin = math.sin
+            cos = math.cos
+            asin = math.asin
         else:
             if direction == "x":
                 Rc = self.Rcx.ref
@@ -377,20 +377,20 @@ class Beamsplitter(Surface):
             alpha = self.alpha.ref
 
             # choose np ufuncs for compatibility with Symbol objects
-            f_radians = np.radians
-            f_sin = np.sin
-            f_cos = np.cos
-            f_asin = np.arcsin
+            radians = np.radians
+            sin = np.sin
+            cos = np.cos
+            asin = np.arcsin
 
         nr1, nr2 = refractive_indices(from_node, to_node, symbolic=symbolic)
 
-        alpha1 = f_radians(alpha)
+        alpha1 = radians(alpha)
 
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * f_sin(alpha1)
+            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
         else:
-            sin_alpha2 = (nr1 / nr2) * f_sin(alpha1)
+            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
 
         if not symbolic and abs(sin_alpha2) > 1.0:
             raise TotalReflectionError(
@@ -399,28 +399,27 @@ class Beamsplitter(Surface):
                 from_node,
                 to_node,
             )
-        alpha2 = f_asin(sin_alpha2)
+        alpha2 = asin(sin_alpha2)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             nr = nr1
-            # FIXME (sjr) don't think I need check on Rc > 0.0 here
-            if from_node.port is self.p3 or from_node.port is self.p4:  # and Rc > 0.0:
+            if from_node.port is self.p3 or from_node.port is self.p4:
                 Rc *= -1
                 alpha = -alpha2
             else:
                 alpha = alpha1
             if direction == "x":  # tangential plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * f_cos(alpha)), 1.0]])
+                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * cos(alpha)), 1.0]])
             else:  # sagittal plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr * f_cos(alpha) / Rc, 1.0]])
+                M = np.array([[1.0, 0.0], [-2.0 * nr * cos(alpha) / Rc, 1.0]])
             if not symbolic:
                 self._store_ABCD(M, from_node, to_node, direction)
 
             return M
 
         # transmission
-        cos_alpha1 = f_cos(alpha1)
-        cos_alpha2 = f_cos(alpha2)
+        cos_alpha1 = cos(alpha1)
+        cos_alpha2 = cos(alpha2)
         delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
         if direction == "x":  # tangential plane
             _A = cos_alpha2 / cos_alpha1
@@ -725,10 +724,10 @@ class Beamsplitter(Surface):
         # to be used as the input bases for computing knm
         # -> reflections
         try:
-            qx_p1i_prefl = apply(
+            qx_p1i_prefl = transform_q(
                 self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr1
             )
-            qy_p1i_prefl = apply(
+            qy_p1i_prefl = transform_q(
                 self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr1
             )
         except TotalReflectionError:
@@ -737,10 +736,10 @@ class Beamsplitter(Surface):
             qy_p1i_prefl = None
 
         try:
-            qx_p2i_prefl = apply(
+            qx_p2i_prefl = transform_q(
                 self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr1, nr1
             )
-            qy_p2i_prefl = apply(
+            qy_p2i_prefl = transform_q(
                 self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr1, nr1
             )
         except TotalReflectionError:
@@ -749,10 +748,10 @@ class Beamsplitter(Surface):
             qy_p2i_prefl = None
 
         try:
-            qx_p3i_prefl = apply(
+            qx_p3i_prefl = transform_q(
                 self.ABCD(self.p3.i, self.p4.o, "x"), qx_p3i.q, nr2, nr2
             )
-            qy_p3i_prefl = apply(
+            qy_p3i_prefl = transform_q(
                 self.ABCD(self.p3.i, self.p4.o, "y"), qy_p3i.q, nr2, nr2
             )
         except TotalReflectionError:
@@ -761,10 +760,10 @@ class Beamsplitter(Surface):
             qy_p3i_prefl = None
 
         try:
-            qx_p4i_prefl = apply(
+            qx_p4i_prefl = transform_q(
                 self.ABCD(self.p4.i, self.p3.o, "x"), qx_p4i.q, nr2, nr2
             )
-            qy_p4i_prefl = apply(
+            qy_p4i_prefl = transform_q(
                 self.ABCD(self.p4.i, self.p3.o, "y"), qy_p4i.q, nr2, nr2
             )
         except TotalReflectionError:
@@ -773,14 +772,30 @@ class Beamsplitter(Surface):
             qy_p4i_prefl = None
 
         # -> transmissions
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, "x"), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p3.o, "y"), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, "x"), qx_p2i.q, nr1, nr2)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p4.o, "y"), qy_p2i.q, nr1, nr2)
-        qx_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, "x"), qx_p3i.q, nr2, nr1)
-        qy_p3i_ptrns = apply(self.ABCD(self.p3.i, self.p1.o, "y"), qy_p3i.q, nr2, nr1)
-        qx_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, "x"), qx_p4i.q, nr2, nr1)
-        qy_p4i_ptrns = apply(self.ABCD(self.p4.i, self.p2.o, "y"), qy_p4i.q, nr2, nr1)
+        qx_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p3.o, "x"), qx_p1i.q, nr1, nr2
+        )
+        qy_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p3.o, "y"), qy_p1i.q, nr1, nr2
+        )
+        qx_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p4.o, "x"), qx_p2i.q, nr1, nr2
+        )
+        qy_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p4.o, "y"), qy_p2i.q, nr1, nr2
+        )
+        qx_p3i_ptrns = transform_q(
+            self.ABCD(self.p3.i, self.p1.o, "x"), qx_p3i.q, nr2, nr1
+        )
+        qy_p3i_ptrns = transform_q(
+            self.ABCD(self.p3.i, self.p1.o, "y"), qy_p3i.q, nr2, nr1
+        )
+        qx_p4i_ptrns = transform_q(
+            self.ABCD(self.p4.i, self.p2.o, "x"), qx_p4i.q, nr2, nr1
+        )
+        qy_p4i_ptrns = transform_q(
+            self.ABCD(self.p4.i, self.p2.o, "y"), qy_p4i.q, nr2, nr1
+        )
 
         # angle coefficient that scales depending on beam rotation
         co2 = math.cos(
