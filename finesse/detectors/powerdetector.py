@@ -5,7 +5,12 @@ Computes the laser power in an interferometer output or the power from an electr
 import numpy as np
 import logging
 
-from finesse.detectors.compute import dc_pd_output, mixer_pd_output
+from finesse.detectors.compute import (
+    dc_pd_output,
+    dc_custom_pd_output,
+    mixer_pd_output,
+    mixer_custom_pd_output,
+)
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -38,7 +43,7 @@ class PowerDetector(Detector):
     and phase at an output.
     """
 
-    def __init__(self, name, node, freqs=[], phases=[]):
+    def __init__(self, name, node, freqs=None, phases=None):
         """
         Constructs a new `PowerDetector` instance with the specified
         properties.
@@ -57,7 +62,12 @@ class PowerDetector(Detector):
         phases : list[float], optional
             List of mixer demodulation phases (in Hz).
         """
-        if len(freqs) == 0:
+        if freqs is None:
+            freqs = []
+        if phases is None:
+            phases = []
+
+        if not freqs:
             self.__mode = "dc"
             dtype = np.float64
         elif len(phases) == len(freqs):
@@ -80,12 +90,17 @@ class PowerDetector(Detector):
         for i, p in enumerate(phases):
             setattr(self, f"phase{i}", p)
 
-    def get_output(self, DC, AC):
-        # TODO: User-defined photodetectors
+        self.__is_custom = False
 
+    def get_output(self, DC, AC):
         dc_node_id = DC.node_id(self._node)
         if self.__mode == "dc":
-            power = dc_pd_output(DC, dc_node_id, DC.homs, self.mask)
+            if self.__is_custom:
+                power = dc_custom_pd_output(
+                    DC, dc_node_id, DC.homs, self.mask, self._beats
+                )
+            else:
+                power = dc_pd_output(DC, dc_node_id, DC.homs, self.mask)
         else:
             values, is_changing = self._eval_parameters()
 
@@ -110,16 +125,29 @@ class PowerDetector(Detector):
             max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
 
             # TODO (sjr) remove python code below once this is tested
-            power = mixer_pd_output(
-                DC,
-                dc_node_id,
-                DC.homs,
-                self.mask,
-                freqs,
-                phases,
-                max_phase_indices,
-                self.__mode == "network",
-            )
+            if self.__is_custom:
+                power = mixer_custom_pd_output(
+                    DC,
+                    dc_node_id,
+                    DC.homs,
+                    self.mask,
+                    self._beats,
+                    freqs,
+                    phases,
+                    max_phase_indices,
+                    self.__mode == "network",
+                )
+            else:
+                power = mixer_pd_output(
+                    DC,
+                    dc_node_id,
+                    DC.homs,
+                    self.mask,
+                    freqs,
+                    phases,
+                    max_phase_indices,
+                    self.__mode == "network",
+                )
 
             # num_demod = len(freqs)
             # num_mixes, fmix = self._create_mix_table(num_demod)
@@ -133,7 +161,7 @@ class PowerDetector(Detector):
 
         return self.dtype(power)
 
-    def _create_mix_table(self, num_demod):
+    """def _create_mix_table(self, num_demod):
         # TODO: Is the zeroth row/column important?
         num_mixes = 1
         total_num_mixes = int(num_demod * (num_demod - 1) / 2 + 1)
@@ -210,4 +238,49 @@ class PowerDetector(Detector):
             ) * np.sin(phases[num_demod - 1])
         z *= 0.5 ** (num_demod - 1)
         # TODO: Transfer
-        return z * self._model._EPSILON0_C / 2  # Watts
+        return z * self._model._EPSILON0_C / 2  # Watts"""
+
+
+class CustomPD(PowerDetector):
+    def __init__(self, name, node, beats, **kwargs):
+        PowerDetector.__init__(name, node, **kwargs)
+
+        self._beats = make_beats_array(beats, self._model.maxtem)
+        self.__is_custom = True
+
+
+class SplitPD(CustomPD):
+    # class variables for XBEATS, YBEATS should be
+    # initialised dynamically (upon creating a model
+    # and changing its maxtem values)
+    def __init__(self, name, node, direction, **kwargs):
+        if direction == "x":
+            pass
+            # TODO define x-split type beats (see kat.ini)
+        else:
+            pass
+            # TODO define y-split type beats
+        beats = None
+        CustomPD.__init__(name, node, beats, **kwargs)
+
+        self.__direction = direction
+
+
+def make_beats_array(beats, maxtem):
+    if isinstance(beats, np.ndarray):
+        if len(beats.shape) != 4:
+            raise ValueError(
+                "Expected len(beats.shape) == 4 but" f"got {len(beats.shape)}"
+            )
+
+    elif isinstance(beats, str):
+        pass
+        # TODO parse the Finesse 2 style string (see function ri_pdtype in kat_init.c)
+
+    else:
+        raise TypeError(
+            f"Cannot convert beats of type {type(beats)} "
+            " to a NumPy array of beat coefficients."
+        )
+
+    return beats
