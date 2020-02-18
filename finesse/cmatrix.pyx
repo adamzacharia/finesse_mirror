@@ -396,11 +396,11 @@ cdef class CCSMatrix(object):
         cidx = {}
         C = 0
 
-        for _ in self.sub_columns:
-            for __ in self.sub_columns[_].submatrices:
-                if __.name[0] == 'I':
-                    for i in range(__.rows):
-                        cidx[C] = f"{__.name} mode={i}"
+        for col in self.sub_columns:
+            for mat in self.sub_columns[col].submatrices:
+                if mat.name[0] == 'I':
+                    for i in range(mat.rows):
+                        cidx[C] = f"{mat.name} mode={i}"
                         C+=1
 
 
@@ -422,7 +422,7 @@ cdef class CCSMatrix(object):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
 
-            print(f"    ({ccol}, {self.row_idx[i]}) = {self.values[i]} : {cidx[ccol]}->{cidx[self.row_idx[i]]}")
+            print(f"    ({ccol}, {self.row_idx[i]}) = {self.values[i]} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
 
     def print_rhs(self):
         print("")

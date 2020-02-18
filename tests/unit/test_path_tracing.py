@@ -56,8 +56,8 @@ class PathTracingTestCase(TestCase):
         # impossible path
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.path,
-            args=(self.model.L0.p1.o, self.model.M.p2.i)
+            self.model.path,
+            self.model.L0.p1.o, self.model.M.p2.i
         )
 
     def test_fullpath_fabry_perot(self):
@@ -128,8 +128,8 @@ class PathTracingTestCase(TestCase):
         # impossible path because of via node
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.path,
-            args=(self.model.L0.p1.o, self.model.ITM.p1.o, self.model.ETM.p2.i)
+            self.model.path,
+            self.model.L0.p1.o, self.model.ITM.p1.o, self.model.ETM.p2.i
         )
 
     def test_fullpath_simple_michelson(self):
@@ -161,8 +161,8 @@ class PathTracingTestCase(TestCase):
         # impossible path through beam splitter
         self.assertRaises(
             NetworkXNoPath,
-            callable=self.model.path,
-            args=(self.model.MX.p1.o, self.model.MY.p1.i)
+            self.model.path,
+            self.model.MX.p1.o, self.model.MY.p1.i
         )
 
     def test_fullpath_simple_michelson_with_via_nodes(self):

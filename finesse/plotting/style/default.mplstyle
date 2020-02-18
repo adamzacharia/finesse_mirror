@@ -32,7 +32,7 @@ grid.linewidth : 0.25
 # FIGURES
 figure.titlesize : 10
 figure.figsize : 6, 3.708
-figure.dpi : 80
+figure.dpi : 96
 
 # LINES
 lines.linewidth : 1.5
