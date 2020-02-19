@@ -6,7 +6,7 @@ from itertools import combinations, tee
 import numpy as np
 
 
-def construct_grid(**kwargs):
+def construct_grids(**kwargs):
     """Constructs N-dimensional meshgrids from the arguments
     provided.
 
@@ -23,31 +23,42 @@ def construct_grid(**kwargs):
     Parameters
     ----------
     kwargs : keyword-arguments
-        Parameters with its value(s).
+        Parameters with their value(s).
 
     Returns
     -------
-    out : dict
-        A new dictionary with updated values from `kwargs`.
+    formed : dict
+        A new dictionary with updated values from `kwargs`, or just
+        `kwargs` itself if the number of array-like values in `kwargs`
+        is less than two.
+
+    changed : bool
+        Flag indicating whether any meshgrids were constructed.
     """
-    # TODO (sjr) expand this to allow construction of N-dimensional
-    #            meshgrids - need ndim arg and change in for loop
-    #            logic below
-    combs = list(combinations(kwargs.items(), 2))
+    changed = False  # were any meshgrids constructed?
+    n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
+    if n_arrays < 2:  # cannot form any meshgrids with fewer than 2 arrays
+        return kwargs, changed
+
+    combos = list(combinations(kwargs.items(), n_arrays))
 
     values = {}
-    for (k1, v1), (k2, v2) in combs:
-        if all(isinstance(v, np.ndarray) for v in [v1, v2]):
-            v1, v2 = np.meshgrid(v1, v2, sparse=True)
-            values[k1] = v1
-            values[k2] = v2
-        else:
-            if k1 not in values:
-                values[k1] = v1
-            if k2 not in values:
-                values[k2] = v2
+    for kv_pairs in combos:
+        ks = [kvp[0] for kvp in kv_pairs]  # parameter names
+        vs = [kvp[1] for kvp in kv_pairs]  # parameter values
 
-    return values
+        if all(isinstance(v, np.ndarray) for v in vs):
+            vs = np.meshgrid(*vs)
+            for k, v in zip(ks, vs):
+                values[k] = v
+
+            changed = True
+        else:
+            for k, v in zip(ks, vs):
+                if k not in values:
+                    values[k] = v
+
+    return values, changed
 
 
 def valid_name(name):

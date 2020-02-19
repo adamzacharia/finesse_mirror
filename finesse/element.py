@@ -11,7 +11,7 @@ import numpy as np
 
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
-from finesse.utilities.misc import construct_grid
+from finesse.utilities.misc import construct_grids
 from copy import deepcopy
 
 import operator
@@ -262,10 +262,8 @@ class Operation(Symbol):
 
     def eval(self, **kwargs):
         if "__grids_constructed" not in kwargs:
-            n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
-
-            if n_arrays > 1:
-                formed = construct_grid(**kwargs)
+            formed, changed = construct_grids(**kwargs)
+            if changed:
                 kwargs.update(formed)
                 kwargs["__grids_constructed"] = True
 
