@@ -381,7 +381,10 @@ class BeamParam(object):
 
     @z.setter
     def z(self, value):
-        self.__q = complex(1j * self.__q.imag + float(value))
+        if self.__symbolic:
+            self.__q = value + 1j * self.zr
+        else:
+            self.__q = complex(1j * self.zr + float(value))
 
     @property
     def zr(self):
@@ -398,7 +401,10 @@ class BeamParam(object):
 
     @zr.setter
     def zr(self, value):
-        self.__q = complex(self.__q.real + 1j * float(value))
+        if self.__symbolic:
+            self.__q = self.z + 1j * value
+        else:
+            self.__q = complex(self.z + 1j * float(value))
 
     @property
     def w(self):
@@ -453,7 +459,12 @@ class BeamParam(object):
 
         q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
-        return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * q.imag))
+        if self.__symbolic:
+            zr_ = q.imag()
+        else:
+            zr_ = q.imag
+
+        return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
 
     def gouy(self, z=None, wavelength=None, nr=None, w0=None):
         """Computes the Gouy-phase at a specified distance from/to
@@ -482,6 +493,9 @@ class BeamParam(object):
         if z is None:
             z = self.z
         else:
+            # TODO (sjr) actually not sure I need this check, just doing
+            #            np.array(z) is probably fine anyway - should test
+            #            this though before removing
             if self.__symbolic:
                 z = z
             else:
@@ -546,9 +560,12 @@ class BeamParam(object):
 
     @w0.setter
     def w0(self, value):
-        self.__q = complex(
-            self.__q.real + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
-        )
+        if self.__symbolic:
+            self.__q = self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+        else:
+            self.__q = complex(
+                self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+            )
 
     @property
     def Rc(self):
@@ -611,7 +628,14 @@ class BeamParam(object):
 
         q = z + 1j * math.pi * w0 ** 2 / (wavelength * nr)
 
-        return q.real * (1 + (q.imag / q.real) ** 2)
+        if self.__symbolic:
+            z_ = q.real()
+            zr_ = q.imag()
+        else:
+            z_ = q.real
+            zr_ = q.imag
+
+        return z_ * (1 + (zr_ / z) ** 2)
 
     @staticmethod
     def overlap(q1, q2):
@@ -713,6 +737,11 @@ class BeamParam(object):
         """
         return BeamParam(self.__lambda, self.__nr, self.__q.conjugate())
 
+    # TODO (sjr) Lots of complex(...) calls here - these would explicitly evaluate
+    #            a symbolic expression, so should add checks to many of these
+    #            operator overloads which do the right thing based on whether self
+    #            and / or other is symbolic
+
     def __abs__(self):
         return abs(complex(self.__q))
 
@@ -784,7 +813,7 @@ class BeamParam(object):
 
     @real.setter
     def real(self, value):
-        self.__q.real = value
+        self.z = value
 
     @property
     def imag(self):
@@ -798,7 +827,7 @@ class BeamParam(object):
 
     @imag.setter
     def imag(self, value):
-        self.__q.imag = value
+        self.zr = value
 
     def reverse(self):
         """Reverses the direction of the beam parameter by setting
