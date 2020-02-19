@@ -2,13 +2,15 @@
 Gaussian beam related tools and utilities.
 """
 
+from __future__ import division
+
 import math
 import numpy as np
 
 from finesse import _CONFIG
 
 from finesse.enums import BeamParamSetState
-from finesse.element import model_parameter, Rebuild, ModelElement, Symbol
+from finesse.element import model_parameter, Rebuild, ModelElement, Symbol, Operation
 from finesse.utilities.maths import complex_equal, transform_q
 
 
@@ -269,7 +271,6 @@ class BeamParam(object):
         nr : float, optional
             Refractive index, defaults to unity.
         """
-        self.__q = None
         self.__lambda = wavelength
         self.__nr = nr
         self.__symbolic = False
@@ -481,7 +482,10 @@ class BeamParam(object):
         if z is None:
             z = self.z
         else:
-            z = np.array(z)
+            if self.__symbolic:
+                z = z
+            else:
+                z = np.array(z)
 
         if wavelength is None:
             wavelength = self.wavelength
@@ -496,11 +500,23 @@ class BeamParam(object):
         if w0 is None:
             w0 = self.w0
         else:
-            w0 = np.array(w0)
+            if self.__symbolic:
+                w0 = w0
+            else:
+                w0 = np.array(w0)
 
         q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
-        return np.arctan2(q.real, q.imag)
+        if self.__symbolic:
+            atan2 = lambda y, x: Operation(np.arctan2, y, x)
+            z_ = q.real()
+            zr_ = q.imag()
+        else:
+            atan2 = np.arctan2
+            z_ = q.real
+            zr_ = q.imag
+
+        return atan2(z_, zr_)
 
     @property
     def divergence(self):
