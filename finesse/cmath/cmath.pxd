@@ -20,6 +20,7 @@ cdef extern from "math.h" nogil:
     double fmax(double x, double y)
     double sin(double arg)
     double sqrt(double arg)
+    int isfinite(float arg)
 
 ### Types
 

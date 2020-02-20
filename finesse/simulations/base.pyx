@@ -492,7 +492,7 @@ cdef class BaseSimulation:
             self.compute_knm(force=True)
             self.set_lasertem_spaces_gouy_phase(force=True)
 
-        self.out = np.atleast_2d(np.zeros((self.num_equations, 1), dtype=np.complex128))
+        self.out = np.zeros(self.num_equations, dtype=np.complex128)
 
     cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list

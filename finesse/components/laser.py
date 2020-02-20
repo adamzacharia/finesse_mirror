@@ -141,52 +141,51 @@ class Laser(Connector, FrequencyGenerator):
         if not sim.is_audio:
             return
 
-        # TODO: HOMs can have different input powers, so we'll need to account
-        # for that.
+        # factor in power coefficient map corresponding to hom
+        # defaulting to 0+0j if not in power_coeffs
+        pc = np.zeros((sim.nhoms, 1), dtype=np.complex128)
+        for i, (n, m) in enumerate(sim.homs):
+            pc[i] = self.__power_coeffs.get((n, m), 0 + 0j)
+
         for freq in sim.frequencies:
             carrier = sim.DC.frequencies[freq.audio_carrier_index]
 
             if carrier.f != self.f.value:
                 continue
 
-            for i, (n, m) in enumerate(sim.homs):
-                car = sim.DC.out[sim.DC.field(self.p1.o, carrier.index, i)]
+            car = sim.DC.out[sim.DC.field(self.p1.o, carrier.index, i)]
 
-                # As we carry the conjugate of the lower sideband everywhere, we
-                # have to use the conjugate of the carrier
-                if freq.audio_order < 0:
-                    car = car.conj()
+            # As we carry the conjugate of the lower sideband everywhere, we
+            # have to use the conjugate of the carrier
+            if freq.audio_order < 0:
+                car = car.conj()
 
-                # factor in power coefficient map corresponding to hom
-                # defaulting to 0+0j if not in power_coeffs
-                pc = self.__power_coeffs.get((n, m), 0 + 0j)
+            # Common prefactor on modulations
+            # EPSILON0_C converts from volts to watts (TODO: check this)
+            # 0.5 comes from a common factor of m/2
+            factor = sim.model._EPSILON0_C * 0.5
 
-                # Common prefactor on modulations
-                # EPSILON0_C converts from volts to watts (TODO: check this)
-                # 0.5 comes from a common factor of m/2
-                factor = sim.model._EPSILON0_C * 0.5
+            # For explanations of the below equations, see in the manual
+            # "Input fields or the 'right hand side' vector".
+            amp_sig = 0.5
+            phase_sig = np.exp(1j * freq.audio_order * np.pi / 2)
+            freq_sig = np.exp(1j * (np.pi / 2 - freq.audio_order * np.pi / 2))
+            freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f
 
-                # For explanations of the below equations, see in the manual
-                # "Input fields or the 'right hand side' vector".
-                amp_sig = 0.5
-                phase_sig = np.exp(1j * freq.audio_order * np.pi / 2)
-                freq_sig = np.exp(1j * (np.pi / 2 - freq.audio_order * np.pi / 2))
-                freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f
+            with sim.component_edge_fill(
+                self, "amp_sig.i->p1.o", None, freq
+            ) as mat:
+                np.matmul(self.__I, car * pc * factor * amp_sig, out=mat[:])
 
-                with sim.component_edge_fill(
-                    self, "amp_sig.i->p1.o", None, freq
-                ) as mat:
-                    np.multiply(car * pc * factor * amp_sig, self.__I, out=mat[:])
+            with sim.component_edge_fill(
+                self, "phase_sig.i->p1.o", None, freq
+            ) as mat:
+                np.matmul(self.__I, car * pc * factor * phase_sig, out=mat[:])
 
-                with sim.component_edge_fill(
-                    self, "phase_sig.i->p1.o", None, freq
-                ) as mat:
-                    np.multiply(car * factor * phase_sig, self.__I, out=mat[:])
-
-                with sim.component_edge_fill(
-                    self, "freq_sig.i->p1.o", None, freq
-                ) as mat:
-                    np.multiply(car * factor * freq_sig, self.__I, out=mat[:])
+            with sim.component_edge_fill(
+                self, "freq_sig.i->p1.o", None, freq
+            ) as mat:
+                np.matmul(self.__I, car * pc * factor * freq_sig, out=mat[:])
 
     def _fill_rhs(self, sim):
         if sim.is_audio:

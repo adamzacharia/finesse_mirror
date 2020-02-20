@@ -4,7 +4,8 @@ cimport numpy as np
 import numpy as np
 
 from finesse.cmath.cmath cimport conj, cexp
-from finesse.cmath.cmath cimport exp, sqrt, cos
+from finesse.cmath.cmath cimport exp, sqrt, cos, sin
+from finesse.cmath.cmath cimport isfinite
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
@@ -57,7 +58,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     signal_gain /= x_scale
     # When a mirror has mass, default to applying a force rather than a
     # direct movement of the mirror.
-    if (mass < np.inf):
+    if isfinite(mass):
         signal_gain *= -1
 
     for freq in sim.frequencies:
@@ -71,6 +72,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         _tuning = cexp(2.0j * phi_scaled)
         _ctuning = conj(_tuning)
+
 
 
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
@@ -94,7 +96,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, "phase_sig.i->mech.z", None, None
             ) as mat:
-                np.multiply(mirror._Is, signal_gain, out=mat[:])
+                mat[:] = np.atleast_2d(signal_gain)
 
             # Carrier field amplitudes
             _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
@@ -120,33 +122,33 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
                 mirror, 'p1.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_i, out=mat[:])
+                    np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, conj(c_p1_i), out=mat[:])
+                    np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 mirror, 'p1.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_o, out=mat[:])
+                    np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, conj(c_p1_o), out=mat[:])
+                    np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 mirror, 'p2.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p2_i, out=mat[:])
+                    np.multiply(field_to_long, c_p2_i.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, conj(c_p2_i), out=mat[:])
+                    np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 mirror, 'p2.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p2_o, out=mat[:])
+                    np.multiply(field_to_long, c_p2_o.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, conj(c_p2_o), out=mat[:])
+                    np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
 
             # -------------------------------------------------
             # Mechanical to optical connections
