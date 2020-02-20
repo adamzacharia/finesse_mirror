@@ -418,19 +418,46 @@ cdef class CCSMatrix(object):
         print(f"Matrix {self.name}: nnz={self.__nnz} neqs={self.num_eqs}")
         print("    (col, row) = value")
         ccol = -1
+
+        longest = np.zeros(2, dtype=np.int)
+        for i in range(self.__nnz):
+            if self.col_ptr[ccol+1] == i:
+                ccol += 1
+            longest[0] = max(longest[0], len(f"({ccol}, {self.row_idx[i]})"))
+            longest[1] = max(longest[1], len(f"{self.values[i]}"))
+
+        ccol = -1
         for i in range(self.__nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
 
-            print(f"    ({ccol}, {self.row_idx[i]}) = {self.values[i]} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
+            idx = f"({ccol}, {self.row_idx[i]})"
+            value = f"{self.values[i]}"
+            print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
 
     def print_rhs(self):
+        cidx = {}
+        C = 0
+
+        for col in self.sub_columns:
+            for mat in self.sub_columns[col].submatrices:
+                if mat.name[0] == 'I':
+                    for i in range(mat.rows):
+                        cidx[C] = f"{mat.name} mode={i}"
+                        C+=1
         print("")
         print(f"Vector {self.name}: neqs={self.num_eqs}")
         print("    (row) = value")
 
+        longest = np.zeros(2, dtype=np.int)
         for i in range(self.num_eqs):
-            print(f"    ({i}) = {self.values[i]}")
+            longest[0] = max(longest[0], len(f"({i})"))
+            longest[1] = max(longest[1], len(f"{self.rhs_view[i]}"))
+
+        for i in range(self.num_eqs):
+            idx = f"({i})"
+            value = f"{self.rhs_view[i]}"
+            print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
 
 
     def clear_rhs(self):
