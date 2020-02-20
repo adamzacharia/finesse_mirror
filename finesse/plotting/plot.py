@@ -887,10 +887,6 @@ def __plot_complex_cameras_out(
                 continue
 
             amp_data = np.abs(out[det])
-            phase_data = np.angle(out[det])
-            if degrees:
-                for i in np.arange(phase_data.size):
-                    phase_data[i] = np.degrees(phase_data[i])
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
@@ -899,8 +895,11 @@ def __plot_complex_cameras_out(
             )
             add_colorbar(init_ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
 
+            first_phase_data = np.angle(out[det][0])
+            if degrees:
+                first_phase_data = np.degrees(first_phase_data)
             init_phase_im = pcam_ax.imshow(
-                phase_data[0].T, extent=extent, cmap=cmap, animated=True
+                first_phase_data.T, extent=extent, cmap=cmap, animated=True
             )
             add_colorbar(
                 init_phase_im,
@@ -912,8 +911,11 @@ def __plot_complex_cameras_out(
                 ccd_im = ccd_ax.imshow(
                     amp_data[i].T, extent=extent, cmap=cmap, animated=True
                 )
+                ith_phase_data = np.angle(out[det][i])
+                if degrees:
+                    ith_phase_data = np.degrees(ith_phase_data)
                 phase_im = pcam_ax.imshow(
-                    phase_data[i].T, extent=extent, cmap=cmap, animated=True
+                    ith_phase_data.T, extent=extent, cmap=cmap, animated=True
                 )
                 ims.append([ccd_im, phase_im])
 

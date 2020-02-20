@@ -534,6 +534,11 @@ class KatParser:
                 xaxis["offset"] = 0
 
             if x2axis is None:
+                # TODO (sjr) should do the same thing here as with x2axis but bit
+                #            more complicated - i.e. if there is an x2axis AND it
+                #            is NOT a sweep of the other axis of the beam analyser
+                #            then append the x2axis sweep parameters to analyses
+                #            as an XAXIS analysis
                 if is_camera and xax_param in ("x", "y"):
                     node = comp._node
                     lim = [xaxis["min"], xaxis["max"]]
@@ -574,7 +579,6 @@ class KatParser:
 
                 if (
                     is_camera
-                    and x3axis is None
                     and xax_param in ("x", "y")
                     and x2axis["parameter"] in ("x", "y")
                 ):
@@ -603,6 +607,39 @@ class KatParser:
                     model.add(
                         detectors.ComplexCamera(comp.name, node, xlim, ylim, npts, f)
                     )
+
+                    if x3axis is not None:
+                        # TODO (sjr) separate this kind of logic (up to analyses.append(...))
+                        #            into its own function to reduce duplication
+                        x3axis["steps"] = int(x3axis["steps"])
+
+                        if x3axis["component"] in model.alternate_name_map:
+                            comp = model.alternate_name_map[x3axis["component"]]
+                        else:
+                            comp = model.elements[f"{x3axis['component']}"]
+
+                        x3axis["parameter"] = getattr(comp, f"{x3axis['parameter']}")
+                        model.alternate_name_map["x3"] = x3axis["parameter"].ref
+                        model.alternate_name_map["mx3"] = -x3axis["parameter"].ref
+
+                        del x3axis["component"]
+
+                        if x3axis["starred"]:
+                            x3axis["offset"] = x3axis["parameter"].value
+                        else:
+                            x3axis["offset"] = 0
+
+                        analyses.append(
+                            analysis.xaxis(
+                                x3axis["parameter"],
+                                x3axis["min"],
+                                x3axis["max"],
+                                x3axis["steps"],
+                                x3axis["scale"],
+                                x3axis["offset"],
+                            )
+                        )
+
                     break
 
                 x2axis["parameter"] = getattr(comp, f"{x2axis['parameter']}")
