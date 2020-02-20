@@ -350,7 +350,7 @@ def ccd_output(
             for j in range(Npts):
                 yval = y[j]
 
-                out[j][i] = monochromatic_beam_pixel(
+                out[i][j] = monochromatic_beam_pixel(
                     DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
                     &upd, zero_tem00_gouy, mask
                 )
@@ -361,7 +361,7 @@ def ccd_output(
             for j in range(Npts):
                 yval = y[j]
 
-                out[j][i] = spectral_beam_pixel(
+                out[i][j] = spectral_beam_pixel(
                     DC, node_id, freqs, homs, qx, qy, xval, yval,
                     &upd, zero_tem00_gouy, mask
                 )

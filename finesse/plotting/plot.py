@@ -785,7 +785,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
-            init_im = plt.imshow(all_data[0], extent=extent, cmap=cmap, animated=True)
+            init_im = plt.imshow(all_data[0].T, extent=extent, cmap=cmap, animated=True)
             add_colorbar(init_im, label=cb_label)
 
             form_txt = (
@@ -806,7 +806,7 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             ims.append([init_im, txt_handle])
 
             for i in np.arange(1, out.x1.size):
-                im = plt.imshow(all_data[i], extent=extent, cmap=cmap, animated=True)
+                im = plt.imshow(all_data[i].T, extent=extent, cmap=cmap, animated=True)
                 txt_handle = plt.text(
                     0.8,
                     0.95,
@@ -834,7 +834,9 @@ def __plot_cameras_out(out, dets, log, index, degrees, cmap, figures, animations
             if log:
                 norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
 
-            im = plt.imshow(data, extent=extent, norm=norm, cmap=cmap, origin="lower")
+            im = plt.imshow(
+                data.T, extent=extent, norm=norm, cmap=cmap,
+            )  # origin="lower")
 
             plt.axis(aspect="image")
             plt.xlabel("$x$ " + "[$w_0$]" if det.is_waist_scaled else "[m]")
@@ -893,12 +895,12 @@ def __plot_complex_cameras_out(
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
             init_ccd_im = ccd_ax.imshow(
-                amp_data[0], extent=extent, cmap=cmap, animated=True
+                amp_data[0].T, extent=extent, cmap=cmap, animated=True
             )
             add_colorbar(init_ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
 
             init_phase_im = pcam_ax.imshow(
-                phase_data[0], extent=extent, cmap=cmap, animated=True
+                phase_data[0].T, extent=extent, cmap=cmap, animated=True
             )
             add_colorbar(
                 init_phase_im,
@@ -908,10 +910,10 @@ def __plot_complex_cameras_out(
 
             for i in np.arange(1, out.x1.size):
                 ccd_im = ccd_ax.imshow(
-                    amp_data[i], extent=extent, cmap=cmap, animated=True
+                    amp_data[i].T, extent=extent, cmap=cmap, animated=True
                 )
                 phase_im = pcam_ax.imshow(
-                    phase_data[i], extent=extent, cmap=cmap, animated=True
+                    phase_data[i].T, extent=extent, cmap=cmap, animated=True
                 )
                 ims.append([ccd_im, phase_im])
 
@@ -936,13 +938,11 @@ def __plot_complex_cameras_out(
             norm = None
             # if log:
             #    norm = colors.LogNorm(vmin=data.min(), vmax=data.max())
-            ccd_im = ccd_ax.imshow(
-                amp_data, extent=extent, norm=norm, cmap=cmap, origin="lower"
-            )
+            ccd_im = ccd_ax.imshow(amp_data.T, extent=extent, norm=norm, cmap=cmap,)
             add_colorbar(ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
 
             phase_im = pcam_ax.imshow(
-                phase_data, extent=extent, norm=norm, cmap=cmap, origin="lower"
+                phase_data.T, extent=extent, norm=norm, cmap=cmap,
             )
             add_colorbar(
                 phase_im, label=det.name + f" Phase [{'deg' if degrees else 'rad'}]"
