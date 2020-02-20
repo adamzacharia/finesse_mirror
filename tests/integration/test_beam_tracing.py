@@ -8,7 +8,7 @@ from unittest import TestCase
 
 from finesse import Model
 from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
-from finesse.exceptions import NodeException
+from finesse.exceptions import BeamTraceException
 from finesse.gaussian import BeamParam
 from finesse.parse import get_parser
 from finesse.utilities.maths import transform_q
@@ -33,7 +33,7 @@ class SimpleTracesTestCase(ModelTestCase):
         self.model.add([Laser("L0"), Mirror("M")])
         self.model.L0.p1.o.q = BeamParam(q=(-1 + 1j))
         # don't connect the components - try a beam trace
-        self.assertRaises(RuntimeError, callable=self.model.beam_trace)
+        self.assertRaises(Exception, self.model.beam_trace)
 
     def test_laser_to_mirror_trace(self):
         """Test beam tracing for a laser -> mirror configuration with
@@ -44,7 +44,7 @@ class SimpleTracesTestCase(ModelTestCase):
 
         # first check that we get an exception when no
         # beam parameters are set anywhere
-        self.assertRaises(NodeException, callable=self.model.beam_trace)
+        self.assertRaises(BeamTraceException, self.model.beam_trace)
 
         self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx

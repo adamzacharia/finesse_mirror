@@ -29,47 +29,23 @@ def dc_pd_output(
 ):
     cdef:
         complex_t power = COMPLEX_0
-        complex_t mode_power = COMPLEX_0
-        complex_t inner, outer
-
-        Py_ssize_t N = homs.shape[0]
-        Py_ssize_t field_idx
-        int n, m
-
-        list frequencies = sim._frequencies
-        double f1_f, f2_f
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t i, j
-
         double epsilon0_c = sim.model._EPSILON0_C
 
-    for field_idx in range(N):
-        n = homs[field_idx][0]
-        m = homs[field_idx][1]
+    power = compute_amplitude(sim, node_id, homs, mask)
 
-        if HOM.in_mask(n, m, mask):
-            continue
+    return creal(power) * epsilon0_c * 0.5
 
-        mode_power = COMPLEX_0
-        for i in range(Nfreqs):
-            f1 = frequencies[i]
-            f1_f = f1.f
-            f1_idx = f1.index
-            for j in range(Nfreqs):
-                f2 = frequencies[j]
 
-                f2_f = f2.f
-                if not Math.float_eq(f1_f, f2_f):
-                    continue
+def dc_custom_pd_output(
+    BaseSimulation sim, Py_ssize_t node_id,
+    const int[:, ::1] homs, const int[:, ::1] mask,
+    double[:, :, :, ::1] beat_factors
+):
+    cdef:
+        complex_t power = COMPLEX_0
+        double epsilon0_c = sim.model._EPSILON0_C
 
-                f2_idx = f2.index
-                outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx)
-                inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx)
-
-                mode_power += outer * conj(inner)
-
-        power += mode_power
+    power = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors)
 
     return creal(power) * epsilon0_c * 0.5
 
@@ -85,6 +61,9 @@ def mixer_pd_output(
         Py_ssize_t num_demod = freqs.shape[0]
         Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
 
+        # TODO (sjr) might be able to get away with malloc'ing a 2D C
+        #            array to use here instead, probably overkill though
+        #            as allocating via numpy here is likely fast enough
         np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
         double[:, ::1] fmix_view = fmix
 
@@ -104,11 +83,7 @@ def mixer_pd_output(
     for mix_index in range(num_mixes):
         f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
 
-        zview[mix_index] = _get_mixed_amplitude(
-            sim, node_id,
-            homs, mask,
-            f_ref
-        )
+        zview[mix_index] = compute_amplitude(sim, node_id, homs, mask, f_ref)
 
     dm_amp = _set_demodulation_phase(
         num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
@@ -120,12 +95,59 @@ def mixer_pd_output(
     return power
 
 
+def mixer_custom_pd_output(
+    BaseSimulation sim, Py_ssize_t node_id,
+    const int[:, ::1] homs, const int[:, ::1] mask,
+    double[:, :, :, ::1] beat_factors,
+    double[::1] freqs, double[::1] phases,
+    unsigned long long[::1] max_phase_indices,
+    bint mode_is_network
+):
+    # TODO (sjr) remove duplication between this and above function
+    cdef:
+        Py_ssize_t num_demod = freqs.shape[0]
+        Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
+
+        # TODO (sjr) might be able to get away with malloc'ing a 2D C
+        #            array to use here instead, probably overkill though
+        #            as allocating via numpy here is likely fast enough
+        np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
+        double[:, ::1] fmix_view = fmix
+
+        np.ndarray[complex_t, ndim=1] z = np.zeros(num_mixes, dtype=np.complex128)
+        complex_t[::1] zview = z
+
+        Py_ssize_t mix_index
+        double f_ref
+
+        complex_t dm_amp
+
+        complex_t power
+        double epsilon0_c = sim.model._EPSILON0_C
+
+    _create_mix_table(num_demod, fmix_view)
+
+    for mix_index in range(num_mixes):
+        f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
+
+        zview[mix_index] = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors, f_ref)
+
+    dm_amp = _set_demodulation_phase(
+        num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
+    )
+    power = _get_demodulation_signal(
+        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network
+    )
+
+    return power
+
 cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
     cdef:
         int num_mixes = 1
 
         Py_ssize_t demod_index_outer, mix_permutation_index
 
+        # TODO (sjr) could probably just malloc a C array here to save a numpy call
         np.ndarray[double, ndim=1] fmix_tmp = np.ones(num_demod)
         double[::1] fmix_tmp_view = fmix_tmp
 
@@ -150,60 +172,6 @@ cdef double _get_reference_freq(
         f_ref += fmix_view[mix_index][demod_index] * freqs[demod_index]
 
     return f_ref
-
-
-cdef complex_t _get_mixed_amplitude(
-    BaseSimulation sim,
-    Py_ssize_t node_id,
-    const int[:, ::1] homs,
-    const int[:, ::1] mask,
-    double f_ref
-):
-    cdef:
-        complex_t amplitude = COMPLEX_0
-        complex_t modes_amp = COMPLEX_0
-
-        Py_ssize_t field_idx
-        Py_ssize_t N = homs.shape[0]
-        int n, m
-
-        list frequencies = sim._frequencies
-        double f1_f, f2_f
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t i, j
-
-        complex_t inner, outer
-
-    for field_idx in range(N):
-        n = homs[field_idx][0]
-        m = homs[field_idx][1]
-
-        if HOM.in_mask(n, m, mask):
-            continue
-
-        modes_amp = COMPLEX_0
-        for i in range(Nfreqs):
-            f1 = frequencies[i]
-            f1_f = f1.f
-            f1_idx = f1.index
-            for j in range(Nfreqs):
-                f2 = frequencies[j]
-                f2_f = f2.f
-
-                if Math.float_eq(f1_f - f2_f, f_ref):
-                    continue
-
-                f2_idx = f2.index
-
-                outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx)
-                inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx)
-
-                modes_amp += outer * conj(inner)
-
-        amplitude += modes_amp
-
-    return amplitude
 
 
 cdef complex_t _set_demodulation_phase(
@@ -330,6 +298,141 @@ def ad_output(
         res = conj(res)
 
     return sqrt(0.5 * epsilon0_c) * res
+
+
+cdef complex_t compute_amplitude(
+    BaseSimulation sim,
+    Py_ssize_t node_id,
+    const int[:, ::1] homs,
+    const int[:, ::1] mask,
+    f_ref=None
+):
+    cdef:
+        complex_t amplitude = COMPLEX_0
+        complex_t modes_amp = COMPLEX_0
+
+        Py_ssize_t field_idx
+        Py_ssize_t N = homs.shape[0]
+        int n, m
+
+        list frequencies = sim._frequencies
+        double f1_f, f2_f, fref
+        Py_ssize_t f1_idx, f2_idx
+        Py_ssize_t Nfreqs = len(frequencies)
+        Py_ssize_t i, j
+
+        complex_t inner, outer
+
+        bint mixed = False
+
+    if f_ref is not None:
+        fref = <double>f_ref
+        mixed = True
+
+    for field_idx in range(N):
+        n = homs[field_idx][0]
+        m = homs[field_idx][1]
+
+        if HOM.in_mask(n, m, mask):
+            continue
+
+        modes_amp = COMPLEX_0
+        for i in range(Nfreqs):
+            f1 = frequencies[i]
+            f1_f = f1.f
+            f1_idx = f1.index
+            for j in range(Nfreqs):
+                f2 = frequencies[j]
+                f2_f = f2.f
+
+                if mixed:
+                    if not Math.float_eq(f1_f - f2_f, f_ref):
+                        continue
+                else:
+                    if not Math.float_eq(f1_f, f2_f):
+                        continue
+
+                f2_idx = f2.index
+
+                outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx)
+                inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx)
+
+                modes_amp += outer * conj(inner)
+
+        amplitude += modes_amp
+
+    return amplitude
+
+
+cdef complex_t compute_amplitude_beats(
+    BaseSimulation sim, Py_ssize_t node_id,
+    const int[:, ::1] homs, const int[:, ::1] mask,
+    double[:, :, :, ::1] beats,
+    f_ref=None
+):
+    cdef:
+        complex_t amplitude = COMPLEX_0
+        complex_t modes_amp = COMPLEX_0
+        complex_t inner, outer
+
+        Py_ssize_t N = homs.shape[0]
+        Py_ssize_t field_idx_outer, field_idx_inner
+        int n1, m1, n2, m2
+        double pd_factor
+
+        list frequencies = sim._frequencies
+        double f1_f, f2_f, fref
+        Py_ssize_t f1_idx, f2_idx
+        Py_ssize_t Nfreqs = len(frequencies)
+        Py_ssize_t i, j
+
+        bint mixed = False
+
+    if f_ref is not None:
+        fref = <double>f_ref
+        mixed = True
+
+    for field_idx_outer in range(N):
+        n1 = homs[field_idx_outer][0]
+        m1 = homs[field_idx_outer][1]
+
+        if HOM.in_mask(n1, m1, mask):
+            continue
+
+        for field_idx_inner in range(N):
+            n2 = homs[field_idx_inner][0]
+            m2 = homs[field_idx_inner][1]
+
+            pd_factor = beats[n1][m1][n2][m2]
+            if pd_factor == 0.0:
+                continue
+
+            modes_amp = COMPLEX_0
+            for i in range(Nfreqs):
+                f1 = frequencies[i]
+                f1_f = f1.f
+                f1_idx = f1.index
+                for j in range(Nfreqs):
+                    f2 = frequencies[j]
+                    f2_f = f2.f
+
+                    if mixed:
+                        if not Math.float_eq(f1_f - f2_f, fref):
+                            continue
+                    else:
+                        if not Math.float_eq(f1_f, f2_f):
+                            continue
+
+                    f2_idx = f2.index
+
+                    outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx_outer)
+                    inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx_inner)
+
+                    modes_amp += outer * conj(inner) * pd_factor
+
+            amplitude += modes_amp
+
+    return amplitude
 
 
 cdef bint in_index_array(unsigned long long[::] indices, Py_ssize_t idx) nogil:
