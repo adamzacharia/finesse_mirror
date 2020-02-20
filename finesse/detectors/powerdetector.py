@@ -2,9 +2,12 @@
 Computes the laser power in an interferometer output or the power from an electrical signal.
 """
 
-import numpy as np
 import logging
+import numbers
 
+import numpy as np
+
+import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     dc_pd_output,
     dc_custom_pd_output,
@@ -90,12 +93,10 @@ class PowerDetector(Detector):
         for i, p in enumerate(phases):
             setattr(self, f"phase{i}", p)
 
-        self.__is_custom = False
-
     def get_output(self, DC, AC):
         dc_node_id = DC.node_id(self._node)
         if self.__mode == "dc":
-            if self.__is_custom:
+            if isinstance(self, CustomPD):
                 power = dc_custom_pd_output(
                     DC, dc_node_id, DC.homs, self.mask, self._beats
                 )
@@ -125,7 +126,7 @@ class PowerDetector(Detector):
             max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
 
             # TODO (sjr) remove python code below once this is tested
-            if self.__is_custom:
+            if isinstance(self, CustomPD):
                 power = mixer_custom_pd_output(
                     DC,
                     dc_node_id,
@@ -242,45 +243,85 @@ class PowerDetector(Detector):
 
 
 class CustomPD(PowerDetector):
-    def __init__(self, name, node, beats, **kwargs):
-        PowerDetector.__init__(name, node, **kwargs)
+    """A custom power detector with beat coefficients describing
+    the coupling of modes."""
 
-        self._beats = make_beats_array(beats, self._model.maxtem)
-        self.__is_custom = True
+    def __init__(self, name, node, beats, **kwargs):
+        PowerDetector.__init__(self, name, node, **kwargs)
+
+        if isinstance(beats, np.ndarray):
+            self._beats = beats
+            self._beats_dict = None
+        elif isinstance(beats, dict):
+            # the field _beats will be replaced by a np array once
+            # construct beats is called (this happens automatically
+            # when adding a CustomPD object to a model and / or
+            # changing the maxtem value of the model)
+            self._beats = None
+            self._beats_dict = beats
+
+    def construct_beats(self, maxtem=None):
+        """Constructs, or re-constructs, the beat coefficients matrix
+        based on the value of `maxtem`.
+
+        The underlying generic beats dictionary passed during construction
+        is used to generate the beat factor matrix. If a beats matrix was
+        passed directly during construction of the CustomPD, then this
+        method has no effect.
+
+        Parameters
+        ----------
+        maxtem : int, optional
+            The maximum TEM order to generate the beat coefficients up
+            to. Defaults to `None` such that this value is taken from
+            the model associated with this detector.
+        """
+        if self._beats_dict is None:
+            return
+
+        if maxtem is None:
+            maxtem = self._model.maxtem
+
+            if maxtem is None:
+                return
+
+        self._beats = np.zeros((1 + maxtem, 1 + maxtem, 1 + maxtem, 1 + maxtem))
+
+        for (n1, m1, n2, m2), factor in self._beats_dict.items():
+            if all(isinstance(k, numbers.Number) for k in (n1, m1, n2, m2)):
+                self._beats[int(n1)][int(m1)][int(n2)][int(m2)] = factor
+            else:
+                if all(k == "x" for k in (m1, m2)) and all(
+                    isinstance(k, numbers.Number) for k in (n1, n2)
+                ):
+                    n1 = int(n1)
+                    n2 = int(n2)
+                    if n1 > maxtem or n2 > maxtem:
+                        continue
+
+                    for i in range(maxtem):
+                        self._beats[n1][i][n2][i] = factor
+                        self._beats[n2][i][n1][i] = factor
+                elif all(k == "x" for k in (n1, n2)) and all(
+                    isinstance(k, numbers.Number) for k in (m1, m2)
+                ):
+                    m1 = int(m1)
+                    m2 = int(m2)
+                    if m1 > maxtem or m2 > maxtem:
+                        continue
+
+                    for i in range(maxtem):
+                        self._beats[i][m1][i][m2] = factor
+                        self._beats[i][m2][i][m1] = factor
 
 
 class SplitPD(CustomPD):
-    # class variables for XBEATS, YBEATS should be
-    # initialised dynamically (upon creating a model
-    # and changing its maxtem values)
     def __init__(self, name, node, direction, **kwargs):
         if direction == "x":
-            pass
-            # TODO define x-split type beats (see kat.ini)
+            beats = pdtypes.XSPLIT
         else:
-            pass
-            # TODO define y-split type beats
-        beats = None
-        CustomPD.__init__(name, node, beats, **kwargs)
+            beats = pdtypes.YSPLIT
+
+        CustomPD.__init__(self, name, node, beats, **kwargs)
 
         self.__direction = direction
-
-
-def make_beats_array(beats, maxtem):
-    if isinstance(beats, np.ndarray):
-        if len(beats.shape) != 4:
-            raise ValueError(
-                "Expected len(beats.shape) == 4 but" f"got {len(beats.shape)}"
-            )
-
-    elif isinstance(beats, str):
-        pass
-        # TODO parse the Finesse 2 style string (see function ri_pdtype in kat_init.c)
-
-    else:
-        raise TypeError(
-            f"Cannot convert beats of type {type(beats)} "
-            " to a NumPy array of beat coefficients."
-        )
-
-    return beats

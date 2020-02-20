@@ -31,12 +31,7 @@ from finesse.components import (
 from finesse.components.node import NodeType
 from finesse.components.general import CouplingType
 
-from finesse.detectors import (
-    Detector,
-    AmplitudeDetector,
-    ComplexCamera,
-    CCD,
-)
+import finesse.detectors as detectors
 
 from finesse.element import ModelElement
 from finesse.enums import (
@@ -379,6 +374,11 @@ class Model(object):
         for i, (n, m) in enumerate(self.__homs):
             self.__homs_map[(n, m)] = i
 
+    def __update_custom_diode_beats(self):
+        for det in self.__detectors:
+            if isinstance(det, detectors.CustomPD):
+                det.construct_beats()
+
     @property
     def mode_index_map(self):
         """An ordered dictionary where the key type is the modes in the model
@@ -437,6 +437,7 @@ class Model(object):
             self.__maxtem = value
 
         self.__update_homs_map()
+        self.__update_custom_diode_beats()
 
     def select_modes(self, select, maxtem=None):
         """Select the HOMs to include in the model.
@@ -491,6 +492,7 @@ class Model(object):
 
             self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
             self.__update_homs_map()
+            self.__update_custom_diode_beats()
 
     def __select_modes_check(self, maxtem=None):
         if maxtem is None:
@@ -531,6 +533,7 @@ class Model(object):
             self.__homs[n] = (n, 0)
 
         self.__update_homs_map()
+        self.__update_custom_diode_beats()
 
     def select_sagittal_modes(self, maxtem=None):
         r"""Select only sagittal modes up to a given maximum order.
@@ -556,6 +559,7 @@ class Model(object):
             self.__homs[n] = (0, n)
 
         self.__update_homs_map()
+        self.__update_custom_diode_beats()
 
     def select_even_modes(self, maxtem=None):
         r"""Select only even modes up to a given maximum order.
@@ -580,6 +584,7 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
         self.__update_homs_map()
+        self.__update_custom_diode_beats()
 
     def select_odd_modes(self, maxtem=None):
         r"""Select only odd modes up to a given maximum order.
@@ -604,6 +609,7 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
         self.__update_homs_map()
+        self.__update_custom_diode_beats()
 
     def add_all_ad(self, node, f):
         """Adds amplitude detectors at the specified `node` and frequency `f`
@@ -622,7 +628,9 @@ class Model(object):
             node_name = node.full_name.replace(".", "_")
 
         for n, m in self.__homs:
-            self.add(AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m))
+            self.add(
+                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            )
 
     @property
     def phase_level(self):
@@ -973,7 +981,7 @@ class Model(object):
             # setattr(self.__spaces, obj.name, obj)
             # self.__spaces._freeze()
 
-        elif isinstance(obj, Detector):
+        elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
                 raise Exception(
@@ -983,7 +991,7 @@ class Model(object):
             # Add a ComplexCamera at the node of the CCD - this will then
             # be used to compute the complex beam image data once at this node
             # per data point
-            if isinstance(obj, CCD):
+            if isinstance(obj, detectors.CCD):
                 f_repr = None
                 if obj.f.value is not None:
                     f_repr = round(obj.f.value)
@@ -994,7 +1002,8 @@ class Model(object):
 
                 complex_cameras = list(
                     filter(
-                        lambda x: isinstance(x, ComplexCamera), self.__detectors.keys()
+                        lambda x: isinstance(x, detectors.ComplexCamera),
+                        self.__detectors.keys(),
                     )
                 )
                 # check if a ComplexCamera at this node and frequency already exists
@@ -1007,7 +1016,7 @@ class Model(object):
                     xlims = obj.x[0], obj.x[-1]
                     ylims = obj.y[0], obj.y[-1]
                     npts = obj.x.size
-                    comp_camera = ComplexCamera(
+                    comp_camera = detectors.ComplexCamera(
                         cc_name,
                         obj._node,
                         xlims,
@@ -1018,6 +1027,9 @@ class Model(object):
                         auto_generated=True,
                     )
                     self.add(comp_camera)
+
+            elif isinstance(obj, detectors.CustomPD):
+                obj.construct_beats()
 
             self.__detectors[obj] = len(self.__detectors)
 

@@ -80,6 +80,7 @@ class KatParser:
             "px": detectors.Pixel,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
+            "splitpd": detectors.SplitPD,
             "quantum_noise_detector": detectors.QuantumNoiseDetector,
             "qd": detectors.QuantumNoiseDetector,
             "quantum_shot_noise_detector": None,
@@ -376,6 +377,7 @@ class _KatLEX(Lexer):
         "function",
         "isolator",
         "variable",
+        "splitpd",
         "cavity",
         "mirror",
         "const",
@@ -727,9 +729,8 @@ class _KatYACC(Parser):
 
     @_("EXTERN LPAREN STRING STRING RPAREN")
     def instruction(self, p):
-        if '.' in p.STRING1:
-            self.errors.append(("Illegal '.' in exported name", p.lineno,
-                p.index))
+        if "." in p.STRING1:
+            self.errors.append(("Illegal '.' in exported name", p.lineno, p.index))
             return
         name = self.prefix + "." + p.STRING1
         param = self.prefix + "_" + p.STRING0

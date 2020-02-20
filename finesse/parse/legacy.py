@@ -455,6 +455,44 @@ class KatParser:
                 component = model.elements[args.pop("component")]
                 component.tem(**args)
 
+        # Photo-detector types
+        for block, d in blocks.items():
+            for pdtype in d["pdtypes"]:
+                args = dict(pdtype)
+                detector = model.elements[args.pop("detector")]
+
+                if not isinstance(detector, detectors.PowerDetector):
+                    raise ValueError("Cannot apply pdtype to a non pd detector.")
+
+                name = detector.name
+                node = detector._node
+                # just getting the first letter of type now (either 'x' or 'y')
+                # to create a SplitPD with x-split or y-split beats
+                direction = args["type"][0]
+
+                # get the demodulation frequencies and phases
+                max_demodulations = 10
+                freqs = []
+                phases = []
+                for i in range(max_demodulations):
+                    f = getattr(detector, f"f{i}", None)
+                    p = getattr(detector, f"p{i}", None)
+
+                    if f is not None:
+                        freqs.append(f)
+                    if p is not None:
+                        phases.append(p)
+
+                if not freqs or all(f.eval() is None for f in freqs):
+                    freqs = None
+                if not phases:
+                    phases = None
+
+                model.remove(detector)
+                model.add(
+                    detectors.SplitPD(name, node, direction, freqs=freqs, phases=phases)
+                )
+
         # Detector masks
         for block, d in blocks.items():
             for mask in d["masks"]:
@@ -692,6 +730,7 @@ class _KatLEX(Lexer):
         "MODULATOR",
         "NOPLOT",
         "NOXAXIS",
+        "PDTYPE",
         "PHASE",
         "POWER_DETECTOR",
         "PUT",
@@ -765,6 +804,7 @@ class _KatLEX(Lexer):
     MIRROR = r"(mirror)|(m)[1-2]?"
     NOPLOT = r"noplot"
     NOXAXIS = r"noxaxis"
+    PDTYPE = r"pdtype"
     PHASE = r"phase"
     POWER_DETECTOR = r"pd[0-9]*"
     PUT = r"put\*?"
@@ -918,6 +958,10 @@ class _KatLEX(Lexer):
         return t
 
     def NOXAXIS(self, t):
+        self.push_state(_KatComponentLEX)
+        return t
+
+    def PDTYPE(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -1113,6 +1157,7 @@ class _KatYACC(Parser):
             "gauss": [],
             "locks": [],
             "puts": [],
+            "pdtypes": [],
             "maxtem": None,
             "phase": 3,
             "retrace": None,
@@ -1499,6 +1544,14 @@ class _KatYACC(Parser):
             values.append(False)
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("PDTYPE STRING STRING")
+    def instruction(self, p):
+        params = ["detector", "type"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["pdtypes"].append(dict(zip(params, values)))
 
     @_("MAXTEM NUMBER", "MAXTEM STRING")
     def instruction(self, p):
