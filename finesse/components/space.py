@@ -231,7 +231,7 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        self.__Is = np.ones((sim.nhoms,))
+        self._Is = np.ones((sim.nhoms,1))
         self._n = self._model.homs[:, 0]
         self._m = self._model.homs[:, 1]
 
@@ -279,30 +279,4 @@ class Space(Connector):
             or freqs_changing
             or any_changing(is_changing)
         ):
-            space_fill(self, sim, values, sim.model.phase_config.ZERO_TEM00_GOUY)
-
-    def _fill_space_phase_signal(self, sim):
-        f0 = constants.C_LIGHT / sim.model.lambda0
-        kc = 2 * np.pi / sim.model.lambda0  # Carrier wavenumber
-
-        # c_p1_i = carrier.out[carrier.field(self.p1.i)]
-        # c_p2_i = carrier.out[carrier.field(self.p2.i)]
-        c_p1_i = sim.DC.get_DC_out(self.p1.i)
-        c_p2_i = sim.DC.get_DC_out(self.p2.i)
-
-        for freq in sim.frequencies:
-            ks = kc * (1 + freq.f / f0)
-
-            if freq.audio_order < 0:
-                # Need to conjugate the carrier as we carry the conjugate of
-                # the lower sideband everywhere.
-                c_p1_i = c_p1_i.conjugate()
-                c_p2_i = c_p2_i.conjugate()
-
-            factor = 0.25 * (kc / ks) * np.sin(ks * self.nr * self.L.eval())
-            factor *= np.exp(1j * (-np.pi / 2 + (kc + ks) * self.nr * self.L.eval()))
-
-            with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
-                np.multiply(c_p2_i * factor, self.__Is, out=mat[:])
-            with sim.component_edge_fill(self, "phase_sig.i->p2.o", None, freq) as mat:
-                np.multiply(c_p1_i * factor, self.__Is, out=mat[:])
+            space_fill(self, sim, values, sim.model.lambda0, sim.model.phase_config.ZERO_TEM00_GOUY)

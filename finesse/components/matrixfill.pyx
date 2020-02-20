@@ -245,24 +245,36 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
         ) as mat:
             np.multiply(_it, beamsplitter.K42, out=mat[:])
 
-def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_gouy):
+def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
     cdef:
-        double pre_factor = 2 * PI * values['nr'] * values['L'] / C_LIGHT
+        double f0 = C_LIGHT / lambda0
+        double nr = values['nr']
+        double L = values['L']
+        double pre_factor = 2 * PI * nr * L / C_LIGHT
+        double epsilon0_c = sim.model._EPSILON0_C
         double fval
+        double f_car
+        double fs
         double phi
+        complex_t factor
 
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
+
+        np.ndarray[double, ndim=2] _Is = space._Is
+
+        bint is_lower_sb
 
         #object[::1] freqs_view = sim._frequencies
         #Py_ssize_t Nfreqs = freqs_view.shape[0]
         #Py_ssize_t freq_idx
 
     for freq in sim.frequencies:
-    #for freq_idx in range(Nfreqs):
-        #freq = freqs_view[freq_idx]
         fval = <double>freq.f
         phi = pre_factor * fval
+
+        # Need to conjugate lower sideband in audio calculations
+        is_lower_sb = sim._audio_freq and freq.audio_order == -1
 
         if zero_tem00_gouy:
             a = np.exp(
@@ -281,28 +293,42 @@ def space_fill(object space, BaseSimulation sim, dict values, bint zero_tem00_go
                     )
                 )
 
-        with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq) as mat:
-            mat[:] = a
-        with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq) as mat:
-            mat[:] = a
+        with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
+            mat[:] = a * _Is
+        with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
+            mat[:] = a * _Is
 
-    if sim._audio_freq:
-        di = np.diag_indices(sim.nhoms)
-        if di == (np.zeros(1), np.zeros(1)): di = 0
+        if sim._audio_freq:
+            carrier = sim.DC
 
-        for freq in sim.frequencies:
-        #for freq_idx in range(Nfreqs):
-            #freq  = freqs_view[freq_idx]
+            # Carrier field amplitudes
+            _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
+            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
 
-            # conjugate lower sideband of signal matrix
-            if freq.audio_order == -1:
-                with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq) as mat:
-                    mat[:][di] = mat[:][di].conjugate()
-                with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq) as mat:
-                    mat[:][di] = mat[:][di].conjugate()
+            _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
+            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
 
-        if space.phase_sig.enabled:
-            space._fill_space_phase_signal(sim)
+            if freq.audio_order < 0:
+                # Need to conjugate the carrier as we carry the conjugate of
+                # the lower sideband everywhere.
+                c_p1_i = c_p1_i.conj()
+                c_p2_i = c_p2_i.conj()
+
+            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
+            fs = abs(fval)
+
+            factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
+            factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * fval)))
+
+            # TODO (pjj): these seem to be the correct equations from the manual, but don't match
+            # finesse 2 - where do the above equations come from?
+            #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
+            #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
+
+            with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
+                np.multiply(c_p2_i, factor, out=mat[:])
+            with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
+                np.multiply(c_p1_i, factor, out=mat[:])
 
 
 def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index, int[:, ::1] homs):
