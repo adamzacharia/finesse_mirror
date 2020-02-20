@@ -777,49 +777,49 @@ class _KatLEX(Lexer):
     # (e.g. 'l' and 'lens'), these should be sorted alphabetically and then in
     # length order, such that no string is a substring of one that comes later
     # in the list.
-    AMPLITUDE_DETECTOR = r"ad"
-    ATTRIBUTE = r"attr"
-    BEAM_SPLITTER = r"(beamsplitter)|(bs)[1-2]?"
-    BEAM_DETECTOR = r"beam"
-    BEAM_PROPERTY_DETECTOR = r"bp"
-    CAVITY = r"cav"
+    AMPLITUDE_DETECTOR = r"ad "
+    ATTRIBUTE = r"attr "
+    BEAM_SPLITTER = r"((beamsplitter)|(bs)[1-2]?) "
+    BEAM_DETECTOR = r"beam "
+    BEAM_PROPERTY_DETECTOR = r"bp "
+    CAVITY = r"cav "
     COMMENT_START = r"/\*"
-    CONSTANT = r"const"
-    DIRECTIONAL_BEAM_SPLITTER = r"dbs"
-    FSIG = r"fsig"
+    CONSTANT = r"const "
+    DIRECTIONAL_BEAM_SPLITTER = r"dbs "
+    FSIG = r"fsig "
     FTBLOCK_END = r"FTend"
     FTBLOCK_START = r"FTblock"
-    FUNCTION = r"func"
-    GAUSS = r"gauss\*?"
-    GNUPLOT_START = r"(?i)GNUPLOT"
-    GOUY = r"gouy"
-    ISOLATOR = r"isol|diode"
-    LAMBDA = r"lambda"
-    LENS = r"lens"
-    LOCK = r"lock\*?"
-    LASER = r"(laser)|(light)|(l)"
-    MASK = r"mask"
-    MAXTEM = r"maxtem"
-    MODULATOR = r"mod"
-    MIRROR = r"(mirror)|(m)[1-2]?"
-    NOPLOT = r"noplot"
-    NOXAXIS = r"noxaxis"
-    PDTYPE = r"pdtype"
-    PHASE = r"phase"
-    POWER_DETECTOR = r"pd[0-9]*"
-    PUT = r"put\*?"
-    QUANTUM_NOISE_DETECTOR = r"qnoised"
-    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot"
-    RETRACE = r"retrace"
-    SOURCE_FREQUENCY = r"freq"
-    STARTNODE = r"startnode"
-    SPACE = r"s"
-    TEM = r"tem"
-    VARIABLE = r"variable"
-    X3AXIS = r"x3axis\*?"
-    X2AXIS = r"x2axis\*?"
-    XAXIS = r"xaxis\*?"
-    YAXIS = r"yaxis"
+    FUNCTION = r"func "
+    GAUSS = r"gauss\*? "
+    GNUPLOT_START = r"(?i)GNUPLOT "
+    GOUY = r"gouy "
+    ISOLATOR = r"(isol|diode) "
+    LAMBDA = r"lambda "
+    LENS = r"lens "
+    LOCK = r"lock\*? "
+    LASER = r"(laser|light|l) "
+    MASK = r"mask "
+    MAXTEM = r"maxtem "
+    MODULATOR = r"mod "
+    MIRROR = r"(mirror|m[1-2]?) "
+    NOPLOT = r"noplot "
+    NOXAXIS = r"noxaxis "
+    PDTYPE = r"pdtype "
+    PHASE = r"phase "
+    POWER_DETECTOR = r"pd[0-9]* "
+    PUT = r"put\*? "
+    QUANTUM_NOISE_DETECTOR = r"qnoised "
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot "
+    RETRACE = r"retrace "
+    SOURCE_FREQUENCY = r"freq "
+    STARTNODE = r"startnode "
+    SPACE = r"s "
+    TEM = r"tem "
+    VARIABLE = r"variable "
+    X3AXIS = r"x3axis\*? "
+    X2AXIS = r"x2axis\*? "
+    XAXIS = r"xaxis\*? "
+    YAXIS = r"yaxis "
 
     # Ignored patterns.
     ignore = "[ \t]"
@@ -853,26 +853,32 @@ class _KatLEX(Lexer):
     # Command type tokens.
     def AMPLITUDE_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def ATTRIBUTE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def BEAM_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def BEAM_PROPERTY_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def BEAM_SPLITTER(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def CAVITY(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def COMMENT_START(self, t):
@@ -880,34 +886,42 @@ class _KatLEX(Lexer):
 
     def CONSTANT(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def DIRECTIONAL_BEAM_SPLITTER(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def SOURCE_FREQUENCY(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def FTBLOCK_START(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def FTBLOCK_END(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def FUNCTION(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def FSIG(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def GAUSS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def GNUPLOT_START(self, t):
@@ -915,110 +929,137 @@ class _KatLEX(Lexer):
 
     def GOUY(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def ISOLATOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def LAMBDA(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def LASER(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def LENS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def LOCK(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def MASK(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def MAXTEM(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def MIRROR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def MODULATOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def NOPLOT(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def NOXAXIS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def PDTYPE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def PHASE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def POWER_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def PUT(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def QUANTUM_NOISE_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def QUANTUM_SHOT_NOISE_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def RETRACE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def SPACE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def TEM(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def VARIABLE(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def XAXIS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def X2AXIS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def X3AXIS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
     def YAXIS(self, t):
         self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
         return t
 
 
