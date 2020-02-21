@@ -66,6 +66,22 @@ class Detector(ABC, ModelElement):
         for i, mode in enumerate(value):
             self._mask[i] = (int(mode[0]), int(mode[1]))
 
+        self._mask = np.unique(self._mask, axis=0)
+
+    def add_to_mask(self, n, m):
+        """Add a specific higher order mode to the detectors' mask.
+
+        Parameters
+        ----------
+        n : int
+            Mode index in tangential plane.
+
+        m : int
+            Mode index in sagittal plane.
+        """
+        new = np.array([int(n), int(m)], dtype=np.intc)
+        self._mask = np.unique(np.vstack((self._mask, new)), axis=0)
+
     @abstractmethod
     def get_output(self, DC, AC):
         """

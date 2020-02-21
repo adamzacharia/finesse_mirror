@@ -454,12 +454,11 @@ class KatParser:
                 )
 
         # Detector masks
-        # FIXME
         for block, d in blocks.items():
             for mask in d["masks"]:
                 args = dict(mask)
                 detector = model.elements[args.pop("detector")]
-                detector.mask(**args)
+                detector.add_to_mask(**args)
 
         analyses = []
 
@@ -1636,7 +1635,8 @@ class _KatYACC(Parser):
         values = [p[i] for i in range(1, len(p))]
 
         block = self.block
-        self.blocks[block]["masks"].append(dict(zip(params, values)))
+        # ignoring factor as masks in Finesse 3 just zero the given field
+        self.blocks[block]["masks"].append(dict(zip(params[:-1], values[:-1])))
 
     @_("NOPLOT STRING")
     def instruction(self, p):
