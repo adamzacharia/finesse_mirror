@@ -159,7 +159,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             # as the generated sidebands only propagate 1 "tuning distance", so
             # _tuning is not correct anymore.
 
-            _tuning = cexp(1j * phi * (1 + fval / f0 + f_car / f0))
+            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0))
             _ctuning = conj(_tuning)
 
             with sim.component_edge_fill(
