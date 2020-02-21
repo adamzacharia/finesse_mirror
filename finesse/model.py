@@ -184,6 +184,7 @@ class Model(object):
         # optical fields in units of sqrt{W}
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
+        self._x_scale = config_consts.getfloat("x_scale")
 
         self.__elements = OrderedDict()  # list of all model elements
 

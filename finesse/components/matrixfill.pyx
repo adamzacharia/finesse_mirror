@@ -36,7 +36,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         double fval # current value of the frequency object
         double f_car # current value of the frequency object's carrier
-        double x_scale = 1e-9 # scaling for optical signals to motion
+        double x_scale = sim.model._x_scale # scaling for optical signals to motion
 
         # scaling factors for longitudinal motion
         # TODO (phil): should this k be carrier-specific?

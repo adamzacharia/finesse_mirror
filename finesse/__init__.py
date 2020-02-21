@@ -101,7 +101,7 @@ def __generate_default_config_file():
 
     # TODO (sjr) add more config options here as and when they are needed
     config["plotting"] = {"mpl_backend": "", "style": ""}
-    config["constants"] = {"lambda0": 1064e-9}
+    config["constants"] = {"lambda0": 1064e-9, "x_scale": 1e-9}
 
     path = os.path.join(os.path.dirname(__file__), "finesse.ini")
     with open(path, "w") as configfile:
