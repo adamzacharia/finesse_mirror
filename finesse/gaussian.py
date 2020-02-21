@@ -229,9 +229,6 @@ class Gauss(ModelElement):
         return value
 
 
-# TODO (sjr) work through this class and make sure each method works with
-#            symbolic q expressions - need to watch out for complex(...)
-#            calls in particular as these will explicity evaluate the expression
 class BeamParam(object):
     """
     Gaussian beam complex parameter.
@@ -334,6 +331,17 @@ class BeamParam(object):
         :getter: True if symbolic, false otherwise (read-only).
         """
         return self.__symbolic
+
+    def eval(self, **kwargs):
+        """Evaluate the symbolic beam parameter. Parameter substitutions
+        can be performed via `kwargs`.
+
+        Note that this simply returns :attr:`BeamParam.q` if this is not symbolic.
+        """
+        if not self.symbolic:
+            return self.q
+
+        return self.q.eval(**kwargs)
 
     @property
     def wavelength(self):
@@ -493,13 +501,7 @@ class BeamParam(object):
         if z is None:
             z = self.z
         else:
-            # TODO (sjr) actually not sure I need this check, just doing
-            #            np.array(z) is probably fine anyway - should test
-            #            this though before removing
-            if self.__symbolic:
-                z = z
-            else:
-                z = np.array(z)
+            z = np.array(z)
 
         if wavelength is None:
             wavelength = self.wavelength
@@ -514,10 +516,7 @@ class BeamParam(object):
         if w0 is None:
             w0 = self.w0
         else:
-            if self.__symbolic:
-                w0 = w0
-            else:
-                w0 = np.array(w0)
+            w0 = np.array(w0)
 
         q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
@@ -737,13 +736,8 @@ class BeamParam(object):
         """
         return BeamParam(self.__lambda, self.__nr, self.__q.conjugate())
 
-    # TODO (sjr) Lots of complex(...) calls here - these would explicitly evaluate
-    #            a symbolic expression, so should add checks to many of these
-    #            operator overloads which do the right thing based on whether self
-    #            and / or other is symbolic
-
     def __abs__(self):
-        return abs(complex(self.__q))
+        return abs(self.__q)
 
     def __complex__(self):
         return self.__q
@@ -752,7 +746,7 @@ class BeamParam(object):
         return str(self.__q)
 
     def __mul__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q * complex(a))
+        return BeamParam(self.__lambda, self.__nr, q=self.__q * complex(a))
 
     def __imul__(self, a):
         self.__q *= complex(a)
@@ -798,6 +792,12 @@ class BeamParam(object):
     def __eq__(self, q):
         if q is None:
             return False
+
+        if self.symbolic:
+            if isinstance(q, Symbol) or (isinstance(q, BeamParam) and q.symbolic):
+                return np.allclose(self.eval(), q.eval())
+
+            return complex_equal(complex(q), self.eval())
 
         return complex_equal(complex(q), self.__q)
 

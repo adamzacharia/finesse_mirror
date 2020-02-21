@@ -159,7 +159,6 @@ class Model(object):
             "order": None,
             "disable": None,
             "set_symmetric": True,
-            "symbolic": False,
             "store": True,
         }
         self.__prev_beam_trace_args = None
@@ -1888,14 +1887,14 @@ class Model(object):
             If a surface has no mismatches then it will not appear in the
             resultant dictionary.
         """
-        from finesse.utilities.maths import transform_q as apply
+        from finesse.utilities.maths import transform_q
         from finesse.utilities.maths import complex_equal as ceq
         from finesse.utilities.components import refractive_indices
 
         def _iter_couplings(surface, couplings, mismatches):
             for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
-                qx = apply(surface.ABCD(n1, n2, "x"), qxi, nr1, nr2)
-                qy = apply(surface.ABCD(n1, n2, "y"), qyi, nr1, nr2)
+                qx = transform_q(surface.ABCD(n1, n2, "x"), qxi, nr1, nr2)
+                qy = transform_q(surface.ABCD(n1, n2, "y"), qyi, nr1, nr2)
 
                 mismatches[surface][(n1, n2)] = {}
 
@@ -2161,13 +2160,7 @@ class Model(object):
         return ABCDSolution(M, direction, symbolic)
 
     def beam_trace(
-        self,
-        startnode=None,
-        order=None,
-        disable=None,
-        set_symmetric=True,
-        symbolic=False,
-        store=True,
+        self, startnode=None, order=None, disable=None, set_symmetric=True, store=True,
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2194,13 +2187,6 @@ class Model(object):
             tracing (i.e. flipping the sign of the distance
             to the waist). Defaults to `True`.
 
-        symbolic : bool, optional
-            Flag determining whether to perform the beam trace symbolically,
-            returning a :class:`.BaseTraceSolution` object with analytic
-            solutions for the trace at each node. Note that if `symbolic` is
-            true, then then the :attr:`Model.last_trace` attribute is NOT
-            updated. Defaults to `False.`
-
         store : bool, optional
             Flag to determine whether to store the results of a beam trace in
             in the :attr:`Model.last_trace` property. Defaults to `True`.
@@ -2220,15 +2206,7 @@ class Model(object):
         out : :class:`.SimulationTraceSolution`
             An object representing the results of the tracing routine.
         """
-        # TODO (sjr) do we event want an option to do a symbolic beam trace here? The
-        #            point of this method is to set the beam parameters at each node
-        #            required for HOM calculations in the simulation
-        #            -> only use case I can see for symbolics here is a potential speed-up
-        #               but beam tracing is definitely not a bottleneck right now anyway
-        if symbolic:
-            raise NotImplementedError()
-
-        state = (startnode, order, disable, set_symmetric, symbolic, store)
+        state = (startnode, order, disable, set_symmetric, store)
         if state != self.__prev_beam_trace_args:
             self._retrace_required = True
 
@@ -2285,7 +2263,7 @@ class Model(object):
                 "and positive for end mirror, in the case of a Fabry-Perot cavity."
             )
 
-        LOGGER.info(f"{'Symbolic b' if symbolic else 'B'}eam trace triggered on {self}")
+        LOGGER.info(f"Beam trace triggered on {self}")
 
         trace_results = OrderedDict()
 
@@ -2334,7 +2312,6 @@ class Model(object):
                 from_user=True,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
-                symbolic=symbolic,
             )
 
         traced_cavities = set()
@@ -2368,7 +2345,6 @@ class Model(object):
                     traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric,
                     cavities=stable_cavities,
-                    symbolic=symbolic,
                 )
 
             cavities = list(set(cavities).difference(order))
@@ -2392,7 +2368,6 @@ class Model(object):
                 traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
-                symbolic=symbolic,
             )
 
         # ... finally trace from user defined node q values
@@ -2409,29 +2384,20 @@ class Model(object):
                 from_user=True,
                 set_symmetric=set_symmetric,
                 cavities=stable_cavities,
-                symbolic=symbolic,
             )
 
-        self.__check_qs_set(
-            stable_cavities, gausses, trace_results, set_symmetric, symbolic
-        )
+        self.__check_qs_set(stable_cavities, gausses, trace_results, set_symmetric)
 
-        trace = SimulationTraceSolution(trace_results, symbolic, self)
+        trace = SimulationTraceSolution(trace_results, self)
 
         if self.beam_trace_logging.results:
             LOGGER.info(f"\n{trace}")
 
-        if symbolic:
-            # all cavities will have symbolic properties at this point if symbolic is True
-            # so recalculate the properties with the numeric values
-            for cav in self.__cavities:
-                cav.update()
-        else:
-            if store:
-                self.__last_trace = trace
-                self._trace_changed = True
-                if not self.__force_retrace_all:
-                    self._retrace_required = False
+        if store:
+            self.__last_trace = trace
+            self._trace_changed = True
+            if not self.__force_retrace_all:
+                self._retrace_required = False
 
         self.__prev_beam_trace_args = state
 
@@ -2443,7 +2409,6 @@ class Model(object):
         gausses,
         trace_results,
         set_symmetric,
-        symbolic,
         predecessors_traced=False,
     ):
         if len(trace_results) == len(self.optical_nodes):
@@ -2474,7 +2439,6 @@ class Model(object):
                         from_user=True,
                         set_symmetric=set_symmetric,
                         cavities=cavities,
-                        symbolic=symbolic,
                     )
 
                 self.__check_qs_set(
@@ -2482,7 +2446,6 @@ class Model(object):
                     gausses,
                     trace_results,
                     set_symmetric,
-                    symbolic,
                     predecessors_traced=True,
                 )
             else:
