@@ -83,6 +83,14 @@ cdef class Gaussian:
     @staticmethod
     cdef double z_R(complex_t q) nogil
 
+    @staticmethod
+    cdef complex_t transform_q(
+        const double[:, ::1] M,
+        complex_t q1,
+        double nr1,
+        double nr2
+    ) nogil
+
 
 cdef class HOM:
     @staticmethod

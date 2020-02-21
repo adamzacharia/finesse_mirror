@@ -11,10 +11,12 @@ from finesse.components import Beamsplitter, Cavity, Laser, Lens, Mirror
 from finesse.exceptions import BeamTraceException
 from finesse.gaussian import BeamParam
 from finesse.parse import get_parser
-from finesse.utilities.maths import apply_ABCD
+from finesse.utilities.maths import transform_q
+
 
 class ModelTestCase(TestCase):
     """Resettable test case for model linked tests."""
+
     def setUp(self):
         self.reset()
 
@@ -22,17 +24,16 @@ class ModelTestCase(TestCase):
         """Reset model."""
         self.model = Model()
 
+
 class SimpleTracesTestCase(ModelTestCase):
     """Simple beam tracing tests - i.e. single cavities, no beam splitters."""
+
     def test_broken_connection_trace(self):
         """Test beam tracing for a configuration with a broken connection."""
         self.model.add([Laser("L0"), Mirror("M")])
         self.model.L0.p1.o.q = BeamParam(q=(-1 + 1j))
         # don't connect the components - try a beam trace
-        self.assertRaises(
-            Exception,
-            self.model.beam_trace
-        )
+        self.assertRaises(Exception, self.model.beam_trace)
 
     def test_laser_to_mirror_trace(self):
         """Test beam tracing for a laser -> mirror configuration with
@@ -43,10 +44,7 @@ class SimpleTracesTestCase(ModelTestCase):
 
         # first check that we get an exception when no
         # beam parameters are set anywhere
-        self.assertRaises(
-            BeamTraceException,
-            self.model.beam_trace
-        )
+        self.assertRaises(BeamTraceException, self.model.beam_trace)
 
         self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
@@ -56,14 +54,18 @@ class SimpleTracesTestCase(ModelTestCase):
         target = OrderedDict()
         target[self.model.L0.p1.o] = BeamParam(q=L0_q)
         target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
-        target[self.model.M.p1.i] = apply_ABCD(
+        target[self.model.M.p1.i] = transform_q(
             self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.M.p1.i),
-            target[self.model.L0.p1.o], 1, 1
+            target[self.model.L0.p1.o],
+            1,
+            1,
         )
         target[self.model.M.p1.o] = -target[self.model.M.p1.i].conjugate()
-        target[self.model.M.p2.o] = apply_ABCD(
+        target[self.model.M.p2.o] = transform_q(
             self.model.M.ABCD(self.model.M.p1.i, self.model.M.p2.o),
-            target[self.model.M.p1.i], 1, 1
+            target[self.model.M.p1.i],
+            1,
+            1,
         )
         target[self.model.M.p2.i] = -target[self.model.M.p2.o].conjugate()
 
@@ -75,7 +77,9 @@ class SimpleTracesTestCase(ModelTestCase):
         a beam parameter set at the laser and no cavity object added."""
         m_roc = 2.5
         L0_q = -0.9 + 1.3j
-        self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
+        self.model.chain(
+            Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc)
+        )
         self.model.L0.p1.o.q = L0_q
         result = self.model.beam_trace().data_qx
 
@@ -86,27 +90,35 @@ class SimpleTracesTestCase(ModelTestCase):
         target[self.model.L0.p1.o] = BeamParam(q=L0_q)
         target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
         # ITM p1
-        target[self.model.ITM.p1.i] = apply_ABCD(
+        target[self.model.ITM.p1.i] = transform_q(
             self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.ITM.p1.i),
-            target[self.model.L0.p1.o], 1, 1
+            target[self.model.L0.p1.o],
+            1,
+            1,
         )
         target[self.model.ITM.p1.o] = -target[self.model.ITM.p1.i].conjugate()
         # ITM p2
-        target[self.model.ITM.p2.o] = apply_ABCD(
+        target[self.model.ITM.p2.o] = transform_q(
             self.model.ITM.ABCD(self.model.ITM.p1.i, self.model.ITM.p2.o),
-            target[self.model.ITM.p1.i], 1, 1
+            target[self.model.ITM.p1.i],
+            1,
+            1,
         )
         target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
         # ETM p1
-        target[self.model.ETM.p1.i] = apply_ABCD(
+        target[self.model.ETM.p1.i] = transform_q(
             self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
-            target[self.model.ITM.p2.o], 1, 1
+            target[self.model.ITM.p2.o],
+            1,
+            1,
         )
         target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
         # ETM p2
-        target[self.model.ETM.p2.o] = apply_ABCD(
+        target[self.model.ETM.p2.o] = transform_q(
             self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
-            target[self.model.ETM.p1.i], 1, 1
+            target[self.model.ETM.p1.i],
+            1,
+            1,
         )
         target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
 
@@ -117,7 +129,9 @@ class SimpleTracesTestCase(ModelTestCase):
         """Test beam tracing for a laser -> mirror -> space -> mirror configuration with
         a cavity object added."""
         m_roc = 2.5
-        self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
+        self.model.chain(
+            Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc)
+        )
         self.model.add(Cavity("FPC", self.model.ITM.p2.o, self.model.ITM.p2.i))
         result = self.model.beam_trace().data_qx
 
@@ -128,27 +142,35 @@ class SimpleTracesTestCase(ModelTestCase):
         target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
         target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
         # ETM p1
-        target[self.model.ETM.p1.i] = apply_ABCD(
+        target[self.model.ETM.p1.i] = transform_q(
             self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
-            target[self.model.ITM.p2.o], 1, 1
+            target[self.model.ITM.p2.o],
+            1,
+            1,
         )
         target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
         # ETM p2
-        target[self.model.ETM.p2.o] = apply_ABCD(
+        target[self.model.ETM.p2.o] = transform_q(
             self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
-            target[self.model.ETM.p1.i], 1, 1
+            target[self.model.ETM.p1.i],
+            1,
+            1,
         )
         target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
         # ITM p1
-        target[self.model.ITM.p1.o] = apply_ABCD(
+        target[self.model.ITM.p1.o] = transform_q(
             self.model.ITM.ABCD(self.model.ITM.p2.i, self.model.ITM.p1.o),
-            target[self.model.ITM.p2.i], 1, 1
+            target[self.model.ITM.p2.i],
+            1,
+            1,
         )
         target[self.model.ITM.p1.i] = -target[self.model.ITM.p1.o].conjugate()
         # L0 p1
-        target[self.model.L0.p1.i] = apply_ABCD(
+        target[self.model.L0.p1.i] = transform_q(
             self.model.ITM.p1.o.space.ABCD(self.model.ITM.p1.o, self.model.L0.p1.i),
-            target[self.model.ITM.p1.o], 1, 1
+            target[self.model.ITM.p1.o],
+            1,
+            1,
         )
         target[self.model.L0.p1.o] = -target[self.model.L0.p1.i].conjugate()
 
@@ -160,7 +182,9 @@ class SimpleTracesTestCase(ModelTestCase):
         a cavity object added and a beam parameter set at the laser."""
         m_roc = 2.5
         L0_q = -1.1 + 1.6j
-        self.model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
+        self.model.chain(
+            Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc)
+        )
         self.model.L0.p1.o.q = L0_q
         self.model.add(Cavity("FPC", self.model.ITM.p2.o, self.model.ITM.p2.i))
         result = self.model.beam_trace().data_qx
@@ -175,21 +199,27 @@ class SimpleTracesTestCase(ModelTestCase):
         target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
         target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
         # ETM p1
-        target[self.model.ETM.p1.i] = apply_ABCD(
+        target[self.model.ETM.p1.i] = transform_q(
             self.model.ITM.p2.o.space.ABCD(self.model.ITM.p2.o, self.model.ETM.p1.i),
-            target[self.model.ITM.p2.o], 1, 1
+            target[self.model.ITM.p2.o],
+            1,
+            1,
         )
         target[self.model.ETM.p1.o] = -target[self.model.ETM.p1.i].conjugate()
         # ETM p2
-        target[self.model.ETM.p2.o] = apply_ABCD(
+        target[self.model.ETM.p2.o] = transform_q(
             self.model.ETM.ABCD(self.model.ETM.p1.i, self.model.ETM.p2.o),
-            target[self.model.ETM.p1.i], 1, 1
+            target[self.model.ETM.p1.i],
+            1,
+            1,
         )
         target[self.model.ETM.p2.i] = -target[self.model.ETM.p2.o].conjugate()
         # ITM p1
-        target[self.model.ITM.p1.i] = apply_ABCD(
+        target[self.model.ITM.p1.i] = transform_q(
             self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.ITM.p1.i),
-            target[self.model.L0.p1.o], 1, 1
+            target[self.model.L0.p1.o],
+            1,
+            1,
         )
         target[self.model.ITM.p1.o] = -target[self.model.ITM.p1.i].conjugate()
 
@@ -200,6 +230,7 @@ class SimpleTracesTestCase(ModelTestCase):
 class AdvancedTracesTestCase(ModelTestCase):
     """Advanced beam tracing tests - i.e. interferometers with multiple cavities and
     configurations with several user set nodes and cavity objects."""
+
     def test_michelson_trace(self):
         """Test beam tracing for a Michelson interferometer (no Fabry-Perot cavities)
         with a single user-defined beam parameter at the starting laser node."""
@@ -230,57 +261,75 @@ class AdvancedTracesTestCase(ModelTestCase):
         target[self.model.L0.p1.o] = BeamParam(q=L0_q)
         target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
         # BS p1
-        target[self.model.BS.p1.i] = apply_ABCD(
+        target[self.model.BS.p1.i] = transform_q(
             self.model.L0.p1.o.space.ABCD(self.model.L0.p1.o, self.model.BS.p1.i),
-            target[self.model.L0.p1.o], 1, 1
+            target[self.model.L0.p1.o],
+            1,
+            1,
         )
         target[self.model.BS.p1.o] = -target[self.model.BS.p1.i].conjugate()
         # BS p3
-        target[self.model.BS.p3.o] = apply_ABCD(
+        target[self.model.BS.p3.o] = transform_q(
             self.model.BS.ABCD(self.model.BS.p1.i, self.model.BS.p3.o),
-            target[self.model.BS.p1.i], 1, 1
+            target[self.model.BS.p1.i],
+            1,
+            1,
         )
         target[self.model.BS.p3.i] = -target[self.model.BS.p3.o].conjugate()
         # MX p1
-        target[self.model.MX.p1.i] = apply_ABCD(
+        target[self.model.MX.p1.i] = transform_q(
             self.model.BS.p3.o.space.ABCD(self.model.BS.p3.o, self.model.MX.p1.i),
-            target[self.model.BS.p3.o], 1, 1
+            target[self.model.BS.p3.o],
+            1,
+            1,
         )
         target[self.model.MX.p1.o] = -target[self.model.MX.p1.i].conjugate()
         # MX p2
-        target[self.model.MX.p2.o] = apply_ABCD(
+        target[self.model.MX.p2.o] = transform_q(
             self.model.MX.ABCD(self.model.MX.p1.i, self.model.MX.p2.o),
-            target[self.model.MX.p1.i], 1, 1
+            target[self.model.MX.p1.i],
+            1,
+            1,
         )
         target[self.model.MX.p2.i] = -target[self.model.MX.p2.o].conjugate()
         # BS p2
-        target[self.model.BS.p2.o] = apply_ABCD(
+        target[self.model.BS.p2.o] = transform_q(
             self.model.BS.ABCD(self.model.BS.p1.i, self.model.BS.p2.o),
-            target[self.model.BS.p1.i], 1, 1
+            target[self.model.BS.p1.i],
+            1,
+            1,
         )
         target[self.model.BS.p2.i] = -target[self.model.BS.p2.o].conjugate()
         # MY p1
-        target[self.model.MY.p1.i] = apply_ABCD(
+        target[self.model.MY.p1.i] = transform_q(
             self.model.BS.p2.o.space.ABCD(self.model.BS.p2.o, self.model.MY.p1.i),
-            target[self.model.BS.p2.o], 1, 1
+            target[self.model.BS.p2.o],
+            1,
+            1,
         )
         target[self.model.MY.p1.o] = -target[self.model.MY.p1.i].conjugate()
         # MY p2
-        target[self.model.MY.p2.o] = apply_ABCD(
+        target[self.model.MY.p2.o] = transform_q(
             self.model.MY.ABCD(self.model.MY.p1.i, self.model.MY.p2.o),
-            target[self.model.MY.p1.i], 1, 1
+            target[self.model.MY.p1.i],
+            1,
+            1,
         )
         target[self.model.MY.p2.i] = -target[self.model.MY.p2.o].conjugate()
         # BS p4
-        target[self.model.BS.p4.o] = apply_ABCD(
+        target[self.model.BS.p4.o] = transform_q(
             self.model.BS.ABCD(self.model.BS.p2.i, self.model.BS.p4.o),
-            target[self.model.BS.p2.i], 1, 1
+            target[self.model.BS.p2.i],
+            1,
+            1,
         )
         target[self.model.BS.p4.i] = -target[self.model.BS.p4.o].conjugate()
 
         for node, q in target.items():
             self.assertEqual(q, result[node])
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     import unittest
+
     unittest.main()

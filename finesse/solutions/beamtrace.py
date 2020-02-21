@@ -10,7 +10,7 @@ import networkx as nx
 import numpy as np
 
 from finesse.components import Laser
-from finesse.gaussian import BeamParam
+from finesse.element import Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -41,9 +41,6 @@ class ABCDSolution(BaseSolution):
         symbolic : bool
             Flag indicating whether the calculations are symbolic.
         """
-        if symbolic:
-            raise NotImplementedError()
-
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -60,6 +57,7 @@ class ABCDSolution(BaseSolution):
             self._My = M
 
         self.__direction = direction
+        self.__symbolic = symbolic
 
     @property
     def Mx(self):
@@ -119,6 +117,57 @@ class ABCDSolution(BaseSolution):
 
         return self._Mx[1][1], self._My[1][1]
 
+    def eval(self, **kwargs):
+        """Evaluate the symbolic ABCD matrix / matrices.
+
+        Computes the numeric form of the ABCD matrix / matrices using
+        the ``eval`` method of each parameter reference **OR** the
+        corresponding value in `kwargs`.
+
+        Note that the arguments specified in `kwargs` must be given as
+        ``<component_name>_<param_name>``. For example, if there exists
+        a mirror called ``ITM`` then to substitute a custom value for
+        the the radius of curvature of this mirror in the x-direction, you
+        must use ``ITM_Rcx`` in the argument list to this method.
+
+        The values specified for keyword-arguments can be `np.ndarray`
+        objects. If multiple parameter substitutes are array-like then
+        this method will construct a grid of the correct dimensions over
+        which to perform the evaluations.
+
+        Parameters
+        ----------
+        kwargs : keyword-arguments, optional
+            Optional substitute parameters.
+
+        Returns
+        -------
+        out : tuple, :class:`numpy.ndarray`
+            A tuple of matrices or a single matrix for the evaluated
+            ABCD(s), dependent upon the direction property of this object.
+        """
+
+        def _eval_elementwise(elements):
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(elements[i][j], Symbol):
+                        elements[i][j] = elements[i][j].eval(**kwargs)
+
+            return np.array(elements)
+
+        if not self.__symbolic:
+            return self.M
+
+        if self.__direction == "x" or self.__direction == "y":
+            elements = [[self.A, self.B], [self.C, self.D]]
+
+            return _eval_elementwise(elements)
+        else:
+            elements_x = [[self.A[0], self.B[0]], [self.C[0], self.D[0]]]
+            elements_y = [[self.A[1], self.B[1]], [self.C[1], self.D[1]]]
+
+            return _eval_elementwise(elements_x), _eval_elementwise(elements_y)
+
 
 class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     """Base class to store the results of a beam trace.
@@ -127,7 +176,7 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.utility_trace`).
     """
 
-    def __init__(self, trace_results, symbolic, model):
+    def __init__(self, trace_results, model):
         """Constructs a new instance of `BaseTraceSolution`.
 
         Parameters
@@ -135,16 +184,10 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         trace_results : OrderedDict
             The results of the beam trace.
 
-        symbolic : bool
-            Flag notifying whether the trace was symbolic or not.
-
         model : :class:`.Model`
             The model instance associated with the trace.
         """
-        if symbolic:
-            raise NotImplementedError()
         self._data = trace_results
-        self._symbolic = symbolic
         self._model = model
 
     @abc.abstractmethod
@@ -175,68 +218,27 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     def data(self):
         return deepcopy(self._data)
 
-    def evaluate(self, params=None):
-        raise RuntimeError(
-            "evalulate can only be called on symbolic TraceSolution objects."
-        )
-
-        # TODO (sjr) might be able to re-use some of this for non-sympy symbolic evaluations
-        # as_symbols = params is None
-        # if params is None:
-        #    params = {}
-        #    for comp in self._model.components:
-        #        for p in comp._params:
-        #            if p.symbol is not None:
-        #                params[p.symbol] = p.value
-        #    for space in self._model.spaces:
-        #        for p in space._params:
-        #            if p.symbol is not None:
-        #                params[p.symbol] = p.value
-
-        # numeric = OrderedDict()
-
-        # for node, (qx, qy, q_set_mode) in self._data.items():
-        #    sub_params_x = {}
-        #    sub_params_y = {}
-        #    for sx in qx.free_symbols:
-        #        if as_symbols:
-        #            sub_params_x[sx] = params[sx]
-        #        else:
-        #            sub_params_x[sx] = params[str(sx)]
-        #    for sy in qy.free_symbols:
-        #        if as_symbols:
-        #            sub_params_y[sy] = params[sy]
-        #        else:
-        #            sub_params_y[sy] = params[str(sy)]
-        #    numeric[node] = TraceDataEntry(
-        #        BeamParam(q=qx.subs(sub_params_x)),
-        #        BeamParam(q=qy.subs(sub_params_y)),
-        #        q_set_mode
-        #    )
-
-        # return TraceSolution(numeric, False, self._model)
-
 
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not self._symbolic:
-            self.__informative = OrderedDict()
-            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
-            for node, (qx, qy, _) in self._data.items():
-                if self.__astigmatism:
-                    self.__informative[node] = (
-                        qx,
-                        qx.w,
-                        qx.gouy(),
-                        qy,
-                        qy.w,
-                        qy.gouy(),
-                    )
-                else:
-                    self.__informative[node] = (qx, qx.w, qx.gouy())
+
+        self.__informative = OrderedDict()
+        self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
+        for node, (qx, qy, _) in self._data.items():
+            if self.__astigmatism:
+                self.__informative[node] = (
+                    qx,
+                    qx.w,
+                    qx.gouy(),
+                    qy,
+                    qy.w,
+                    qy.gouy(),
+                )
+            else:
+                self.__informative[node] = (qx, qx.w, qx.gouy())
 
     @property
     def data_qx(self):
@@ -341,14 +343,14 @@ class SimulationTraceSolution(BaseTraceSolution):
         return self.__make_table(ordered)
 
     def _obj_copy(self):
-        return type(self)(deepcopy(self._data), self._symbolic, self._model)
+        return type(self)(deepcopy(self._data), self._model)
 
 
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
 
-    def __init__(self, trace_results, symbolic, model, q_in, q_out, **kwargs):
-        super().__init__(trace_results, symbolic, model, **kwargs)
+    def __init__(self, trace_results, model, q_in, q_out, **kwargs):
+        super().__init__(trace_results, model, **kwargs)
         self.q_in = q_in
         self.q_out = q_out
 
@@ -388,11 +390,7 @@ class UtilityTraceSolution(BaseTraceSolution):
 
     def _obj_copy(self):
         return type(self)(
-            deepcopy(self._data),
-            self._symbolic,
-            self._model,
-            q_in=self.q_in,
-            q_out=self.q_out,
+            deepcopy(self._data), self._model, q_in=self.q_in, q_out=self.q_out,
         )
 
     @property

@@ -100,4 +100,4 @@ expects ``PyObject*`` for the return type of any Python function.
 The main purpose of :mod:`.finesse.utilities.maths` is *not* to simply wrap definitions in :mod:`.finesse.cmath`,
 as implied above. The functions in this module should be ones which are called often enough from the Python
 code itself to warrant having a performance boosted version of the routine. A good example of this is the
-:func:`.finesse.utilities.maths.apply_ABCD` function which is called by the beam tracing sub-module frequently.
+:func:`.finesse.utilities.maths.transform_q` function which is called by the beam tracing sub-module frequently.

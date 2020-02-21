@@ -12,7 +12,7 @@ from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
 from finesse.knm import compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
-from finesse.utilities.maths import apply_ABCD as apply
+from finesse.utilities.maths import transform_q
 from finesse.utilities import refractive_indices
 
 LOGGER = logging.getLogger(__name__)
@@ -296,10 +296,18 @@ class Modulator(Connector, FrequencyGenerator):
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm
-        qx_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2)
-        qy_p1i_ptrns = apply(self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2)
-        qx_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1)
-        qy_p2i_ptrns = apply(self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1)
+        qx_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2
+        )
+        qy_p1i_ptrns = transform_q(
+            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2
+        )
+        qx_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1
+        )
+        qy_p2i_ptrns = transform_q(
+            self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1
+        )
 
         # K12 calculations
         self._apply_knm_sequence(
