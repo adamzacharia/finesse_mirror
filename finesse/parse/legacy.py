@@ -831,7 +831,7 @@ class _KatLEX(Lexer):
     FTBLOCK_START = r"FTblock"
     FUNCTION = r"func "
     GAUSS = r"gauss\*? "
-    GNUPLOT_START = r"(?i)GNUPLOT "
+    GNUPLOT_START = r"(?i)GNUPLOT"
     GOUY = r"gouy "
     ISOLATOR = r"(isol|diode) "
     LAMBDA = r"lambda "
