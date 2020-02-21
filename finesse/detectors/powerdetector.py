@@ -315,6 +315,26 @@ class CustomPD(PowerDetector):
                         self._beats[i][m2][i][m1] = factor
 
 
+@model_parameter("f0", None, Rebuild.Frequencies)
+@model_parameter("f1", None, Rebuild.Frequencies)
+@model_parameter("f2", None, Rebuild.Frequencies)
+@model_parameter("f3", None, Rebuild.Frequencies)
+@model_parameter("f4", None, Rebuild.Frequencies)
+@model_parameter("f5", None, Rebuild.Frequencies)
+@model_parameter("f6", None, Rebuild.Frequencies)
+@model_parameter("f7", None, Rebuild.Frequencies)
+@model_parameter("f8", None, Rebuild.Frequencies)
+@model_parameter("f9", None, Rebuild.Frequencies)
+@model_parameter("phase0", None, Rebuild.Frequencies)
+@model_parameter("phase1", None, Rebuild.Frequencies)
+@model_parameter("phase2", None, Rebuild.Frequencies)
+@model_parameter("phase3", None, Rebuild.Frequencies)
+@model_parameter("phase4", None, Rebuild.Frequencies)
+@model_parameter("phase5", None, Rebuild.Frequencies)
+@model_parameter("phase6", None, Rebuild.Frequencies)
+@model_parameter("phase7", None, Rebuild.Frequencies)
+@model_parameter("phase8", None, Rebuild.Frequencies)
+@model_parameter("phase9", None, Rebuild.Frequencies)
 class SplitPD(CustomPD):
     def __init__(self, name, node, direction, **kwargs):
         if direction == "x":

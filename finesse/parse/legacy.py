@@ -21,6 +21,16 @@ from finesse.kat import Kat
 LOGGER = logging.getLogger(__name__)
 
 
+def get_const(consts, value):
+    if type(value) is str and value.strip("+-") in consts:
+        ret = consts[value.strip("+-")]
+        if value.startswith("-"):
+            ret *= -1
+    else:
+        ret = value
+    return ret
+
+
 class KatParser:
     """Kat file lexer, parser and builder."""
 
@@ -140,8 +150,8 @@ class KatParser:
             "amplitude_detectors": detectors.AmplitudeDetector,
             "beam_detectors": detectors.Pixel,
             "beam_property_detectors": detectors.BeamPropertyDetector,
-            "quantum_noise_detectors": detectors.QuantumNoiseDetector,
             "power_detectors": detectors.PowerDetector,
+            "quantum_noise_detectors": detectors.QuantumNoiseDetector,
         }
         model = Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -174,20 +184,7 @@ class KatParser:
             for name, constructor in component_constructors.items():
                 for comp in d[name]:
                     for k, v in comp.items():
-                        if v in consts:
-                            comp[k] = consts[v]
-                        elif type(v) is str and "$" in v:
-                            comp[k] = 0
-                            d["puts"].append(
-                                {
-                                    "component": comp["name"],
-                                    "parameter": k,
-                                    "variable": v,
-                                    "add": False,
-                                }
-                            )
-                        else:
-                            comp[k] = v
+                        comp[k] = get_const(consts, v)
                     args = []
                     ns = []
                     for k in comp:
@@ -219,22 +216,7 @@ class KatParser:
         for block, d in blocks.items():
             for space in d["spaces"]:
                 for k, v in space.items():
-                    if type(v) is str and v.strip("+-") in consts:
-                        space[k] = consts[v.strip("+-")]
-                        if v.startswith("-"):
-                            space[k] *= -1
-                    elif type(v) is str and "$" in v:
-                        space[k] = 0
-                        d["puts"].append(
-                            {
-                                "component": space["name"],
-                                "parameter": k,
-                                "variable": v,
-                                "add": False,
-                            }
-                        )
-                    else:
-                        space[k] = v
+                    space[k] = get_const(consts, v)
                 try:
                     comp1 = nodes[space["node1"]]
                     node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
@@ -265,22 +247,7 @@ class KatParser:
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
                     for k, v in det.items():
-                        if type(v) is str and v.strip("+-") in consts:
-                            det[k] = consts[v.strip("+-")]
-                            if v.startswith("-"):
-                                det[k] *= -1
-                        elif type(v) is str and "$" in v:
-                            det[k] = 0
-                            d["puts"].append(
-                                {
-                                    "component": det["name"],
-                                    "parameter": k,
-                                    "variable": v,
-                                    "add": False,
-                                }
-                            )
-                        else:
-                            det[k] = v
+                        det[k] = get_const(consts, v)
                     args = {}
                     freqs = []
                     phases = []
@@ -320,14 +287,10 @@ class KatParser:
         for block, d in blocks.items():
             for det in d["gouy"]:
                 for k, v in det.items():
-                    if type(v) is str and v in consts:
-                        det[k] = consts[v]
-                    else:
-                        det[k] = v
+                    det[k] = get_const(consts, v)
                 args = [det["name"]]
                 for space in det["space_list"]:
                     args.append(model.elements[space])
-                print(args)
                 model.add(detectors.Gouy(*args, direction=det["direction"]))
 
         # Apply attributes
@@ -335,8 +298,7 @@ class KatParser:
             for k, v in d["attributes"].items():
                 component = model.elements[k]
                 for attr, val in v:
-                    if val in consts:
-                        val = consts[val]
+                    val = get_const(consts, val)
                     setattr(component, attr, val)
 
         # Create cavities
@@ -479,17 +441,12 @@ class KatParser:
                 phases = []
                 for i in range(max_demodulations):
                     f = getattr(detector, f"f{i}", None)
-                    p = getattr(detector, f"p{i}", None)
+                    p = getattr(detector, f"phase{i}", None)
 
-                    if f is not None:
+                    if f is not None and f.value is not None:
                         freqs.append(f)
-                    if p is not None:
+                    if p is not None and p.value is not None:
                         phases.append(p)
-
-                if not freqs or all(f.eval() is None for f in freqs):
-                    freqs = None
-                if not phases:
-                    phases = None
 
                 model.remove(detector)
                 model.add(
@@ -497,6 +454,7 @@ class KatParser:
                 )
 
         # Detector masks
+        # FIXME
         for block, d in blocks.items():
             for mask in d["masks"]:
                 args = dict(mask)
@@ -817,49 +775,49 @@ class _KatLEX(Lexer):
     # (e.g. 'l' and 'lens'), these should be sorted alphabetically and then in
     # length order, such that no string is a substring of one that comes later
     # in the list.
-    AMPLITUDE_DETECTOR = r"ad "
-    ATTRIBUTE = r"attr "
-    BEAM_SPLITTER = r"((beamsplitter)|(bs)[1-2]?) "
-    BEAM_DETECTOR = r"beam "
-    BEAM_PROPERTY_DETECTOR = r"bp "
-    CAVITY = r"cav "
+    AMPLITUDE_DETECTOR = r"ad\s"
+    ATTRIBUTE = r"attr\s"
+    BEAM_SPLITTER = r"(beamsplitter|bs)[1-2]?\s"
+    BEAM_DETECTOR = r"beam\s"
+    BEAM_PROPERTY_DETECTOR = r"bp\s"
+    CAVITY = r"cav(ity)?\s"
     COMMENT_START = r"/\*"
-    CONSTANT = r"const "
-    DIRECTIONAL_BEAM_SPLITTER = r"dbs "
-    FSIG = r"fsig "
+    CONSTANT = r"const\s"
+    DIRECTIONAL_BEAM_SPLITTER = r"dbs\s"
+    FSIG = r"fsig\s"
     FTBLOCK_END = r"FTend"
     FTBLOCK_START = r"FTblock"
-    FUNCTION = r"func "
-    GAUSS = r"gauss\*? "
+    FUNCTION = r"func\s"
+    GAUSS = r"gauss\*?\s"
     GNUPLOT_START = r"(?i)GNUPLOT"
-    GOUY = r"gouy "
-    ISOLATOR = r"(isol|diode) "
-    LAMBDA = r"lambda "
-    LENS = r"lens "
-    LOCK = r"lock\*? "
-    LASER = r"(laser|light|l) "
-    MASK = r"mask "
-    MAXTEM = r"maxtem "
-    MODULATOR = r"mod "
-    MIRROR = r"(mirror|m[1-2]?) "
-    NOPLOT = r"noplot "
-    NOXAXIS = r"noxaxis "
-    PDTYPE = r"pdtype "
-    PHASE = r"phase "
-    POWER_DETECTOR = r"pd[0-9]* "
-    PUT = r"put\*? "
-    QUANTUM_NOISE_DETECTOR = r"qnoised "
-    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot "
-    RETRACE = r"retrace "
-    SOURCE_FREQUENCY = r"freq "
-    STARTNODE = r"startnode "
-    SPACE = r"s "
-    TEM = r"tem "
-    VARIABLE = r"variable "
-    X3AXIS = r"x3axis\*? "
-    X2AXIS = r"x2axis\*? "
-    XAXIS = r"xaxis\*? "
-    YAXIS = r"yaxis "
+    GOUY = r"gouy\s"
+    ISOLATOR = r"(isol|diode)\s"
+    LAMBDA = r"lambda\s"
+    LENS = r"lens\s"
+    LOCK = r"lock\*?\s"
+    LASER = r"(laser|light|l)\s"
+    MASK = r"mask\s"
+    MAXTEM = r"maxtem\s"
+    MODULATOR = r"mod\s"
+    MIRROR = r"(mirror|m[1-2]?)\s"
+    NOPLOT = r"noplot\s"
+    NOXAXIS = r"noxaxis"
+    PDTYPE = r"pdtype\s"
+    PHASE = r"phase\s"
+    POWER_DETECTOR = r"pd[0-9]*\s"
+    PUT = r"put\*?\s"
+    QUANTUM_NOISE_DETECTOR = r"qnoised\s"
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
+    RETRACE = r"retrace"
+    SOURCE_FREQUENCY = r"freq\s"
+    STARTNODE = r"startnode\s"
+    SPACE = r"s\s"
+    TEM = r"tem\s"
+    VARIABLE = r"variable\s"
+    X3AXIS = r"x3axis\*?\s"
+    X2AXIS = r"x2axis\*?\s"
+    XAXIS = r"xaxis\*?\s"
+    YAXIS = r"yaxis\s"
 
     # Ignored patterns.
     ignore = "[ \t]"
@@ -965,7 +923,7 @@ class _KatLEX(Lexer):
         return t
 
     def GNUPLOT_START(self, t):
-        self.push_state(_KatCommentLEX)
+        self.push_state(_KatGnuplotLEX)
 
     def GOUY(self, t):
         self.push_state(_KatComponentLEX)
@@ -1116,7 +1074,17 @@ class _KatCommentLEX(Lexer):
         self.index += 1
         return
 
-    @_(r"\*/", "END")
+    @_(r"\*/")
+    def END(self, t):
+        self.pop_state()
+
+
+class _KatGnuplotLEX(_KatCommentLEX):
+    """Kat file lexer, gnuplot state."""
+
+    tokens = {"END"}
+
+    @_("END")
     def END(self, t):
         self.pop_state()
 
