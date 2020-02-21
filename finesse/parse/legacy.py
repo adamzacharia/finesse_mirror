@@ -293,6 +293,15 @@ class KatParser:
                     args.append(model.elements[space])
                 model.add(detectors.Gouy(*args, direction=det["direction"]))
 
+        # Motion detector
+        for block, d in blocks.items():
+            for det in d["motion_detectors"]:
+                for k, v in det.items():
+                    det[k] = get_const(consts, v)
+                name = det["name"]
+                node = getattr(model.elements[det["component"]].mech, det["motion"])
+                model.add(detectors.MotionDetector(name, node))
+
         # Apply attributes
         for block, d in blocks.items():
             for k, v in d["attributes"].items():
@@ -725,6 +734,7 @@ class _KatLEX(Lexer):
         "MAXTEM",
         "MIRROR",
         "MODULATOR",
+        "MOTION_DETECTOR",
         "NOPLOT",
         "NOXAXIS",
         "PDTYPE",
@@ -816,6 +826,7 @@ class _KatLEX(Lexer):
     X3AXIS = r"x3axis\*?\s"
     X2AXIS = r"x2axis\*?\s"
     XAXIS = r"xaxis\*?\s"
+    MOTION_DETECTOR = r"xd\s"
     YAXIS = r"yaxis\s"
 
     # Ignored patterns.
@@ -970,6 +981,11 @@ class _KatLEX(Lexer):
         return t
 
     def MODULATOR(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
+    def MOTION_DETECTOR(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
@@ -1192,6 +1208,7 @@ class _KatYACC(Parser):
             "beam_detectors": [],
             "beam_property_detectors": [],
             "gouy": [],
+            "motion_detectors": [],
             "power_detectors": [],
             "quantum_noise_detectors": [],
             "cavities": [],
@@ -1433,6 +1450,14 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["gouy"].append(dict(zip(params, values)))
+
+    @_("MOTION_DETECTOR STRING STRING STRING")
+    def instruction(self, p):
+        params = ["name", "component", "motion"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
 
     @_("POWER_DETECTOR STRING STRING", "POWER_DETECTOR STRING number_list STRING")
     def instruction(self, p):

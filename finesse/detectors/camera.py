@@ -341,7 +341,7 @@ class ScanLine(Camera):
         Parameters
         ----------
         name : str
-            Name of the Pixel detector.
+            Name of the ScanLine detector.
 
         node : :class:`.OpticalNode`
             Node to detect at.
