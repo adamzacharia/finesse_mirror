@@ -300,6 +300,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
 
         if sim._audio_freq:
             carrier = sim.DC
+            fs = sim.model.fsig.f
 
             # Carrier field amplitudes
             _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
@@ -315,7 +316,6 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
                 c_p2_i = c_p2_i.conj()
 
             f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
-            fs = abs(fval)
 
             factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
             factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * fval)))
