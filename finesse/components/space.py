@@ -231,7 +231,7 @@ class Space(Connector):
         return M
 
     def _on_build(self, sim):
-        self._Is = np.ones((sim.nhoms,1))
+        self._Is = np.eye(sim.nhoms)
         self._n = self._model.homs[:, 0]
         self._m = self._model.homs[:, 1]
 
@@ -279,4 +279,10 @@ class Space(Connector):
             or freqs_changing
             or any_changing(is_changing)
         ):
-            space_fill(self, sim, values, sim.model.lambda0, sim.model.phase_config.ZERO_TEM00_GOUY)
+            space_fill(
+                self,
+                sim,
+                values,
+                sim.model.lambda0,
+                sim.model.phase_config.ZERO_TEM00_GOUY,
+            )
