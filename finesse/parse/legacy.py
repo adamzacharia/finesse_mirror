@@ -1391,7 +1391,10 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["isolators"].append(dict(zip(params, values)))
 
-    @_("MODULATOR STRING freq_num NUMBER NUMBER STRING optnum STRING STRING")
+    @_(
+        "MODULATOR STRING freq_num NUMBER NUMBER STRING optnum STRING STRING",
+        "MODULATOR STRING freq_num NUMBER STRING STRING optnum STRING STRING",
+    )
     def instruction(self, p):
         params = ["name", "f", "midx", "order", "type", "phase", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
@@ -1399,6 +1402,11 @@ class _KatYACC(Parser):
         # TODO:phil: is no phase actually the same as 0 phase?
         if values[5] is None:
             values[5] = 0
+
+        if values[3] == "s":
+            values[3] = 1
+            params.append("positive_only")
+            values.append(True)
 
         block = self.block
         self.blocks[block]["modulators"].append(dict(zip(params, values)))

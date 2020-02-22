@@ -38,7 +38,9 @@ class Modulator(Connector, FrequencyGenerator):
     properties such as modulation frequency, index and order.
     """
 
-    def __init__(self, name, f, midx, order=1, mod_type="pm", phase=0):
+    def __init__(
+        self, name, f, midx, order=1, mod_type="pm", phase=0, positive_only=False
+    ):
         """Constructs a new `Modulator` with the specified properties.
 
         Parameters
@@ -63,6 +65,9 @@ class Modulator(Connector, FrequencyGenerator):
 
         phase : float, optional
             Relative phase of modulation (in degrees). Defaults to 0.
+
+        positive_only : bool, optional
+            If True, only produce positive-frequency sidebands. Defaults to False.
         """
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
@@ -76,6 +81,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         self.order = order
         self.mod_type = mod_type
+        self.positive_only = positive_only
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -147,21 +153,6 @@ class Modulator(Connector, FrequencyGenerator):
     def order(self, value):
         self.__order = int(value)
 
-    @property
-    def phase(self):
-        """The relative phase of modulation (in degrees).
-
-        Returns
-        -------
-        float
-            Relative modulation phase of the modulator.
-        """
-        np.rad2deg(self.__phase)
-
-    @phase.setter
-    def phase(self, value):
-        self.__phase = np.radians(value)
-
     def _on_build(self, sim):
         self.__coupling_orders[sim] = {}
 
@@ -212,9 +203,7 @@ class Modulator(Connector, FrequencyGenerator):
     def _fill_matrix(self, sim):
         from scipy.special import jn
 
-        # TODO: Test phases
-        p1p2 = "p1.i->p2.o"
-        p2p1 = "p2.i->p1.o"
+        phi = np.deg2rad(self.phase.value)
         orders = np.zeros(2 * self.order + 1)
         cporders = self.__coupling_orders[sim]
 
@@ -222,18 +211,23 @@ class Modulator(Connector, FrequencyGenerator):
             orders[i] = i
 
         if self.mod_type == "am":
-            factors = (self.midx.eval() / 4) * np.exp(1j * self.phase.value * orders)
-            factors[0] = 1 - self.midx.eval() / 2
+            amps = self.midx.eval() / 4 * np.ones(len(orders))
+            amps[0] = 1 - self.midx.eval() / 2
+            phases = np.exp(1j * phi * orders)
         elif self.mod_type == "pm":
-            factors = np.array(jn(orders, self.midx.eval()), dtype=np.complex128)
-            factors *= np.exp(-1j * (self.phase.value - np.pi / 2) * orders)
+            amps = np.array(jn(orders, self.midx.eval()))
+            phases = np.exp(1j * (phi + np.pi / 2) * orders)
 
-        factors = np.multiply.outer(factors, self.__I)
+        if self.positive_only:
+            amps[0] = 1 - (1 - amps[0]) / 2
+            amps[range(-self.order, 0)] = 0
+
+        factors = np.multiply.outer(amps * phases, self.__I)
 
         for (f1, f2), order in cporders.items():
-            with sim.component_edge_fill(self, p1p2, f1, f2) as mat:
+            with sim.component_edge_fill(self, "p1.i->p2.o", f1, f2) as mat:
                 mat[:] = factors[order][:]
-            with sim.component_edge_fill(self, p2p1, f1, f2) as mat:
+            with sim.component_edge_fill(self, "p2.i->p1.o", f1, f2) as mat:
                 mat[:] = factors[order][:]
 
     def _allocate_knm_matrices(self, sim):
