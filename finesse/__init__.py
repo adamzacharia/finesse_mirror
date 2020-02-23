@@ -11,7 +11,6 @@ import locale
 import os
 import shutil
 from datetime import datetime
-from click import get_app_dir
 
 
 def add_log_handler(
@@ -43,76 +42,105 @@ locale.setlocale(locale.LC_ALL, "")
 APP_NAME = "finesse"
 
 
-def _get_config_path():
-    return get_app_dir(APP_NAME, force_posix=True)
+def get_config_path():
+    r"""Retrieves the path to the config folder for Finesse.
+
+    .. rubric:: Windows
+
+        ``C:\Users\user\AppData\Roaming\finesse``
+
+    .. rubric:: Unix (including Mac OS X)
+
+        ``~/.config/finesse``
+
+    Returns
+    -------
+    path : str
+        The path to the Finesse config folder.
+    """
+    return os.path.join(
+        os.environ.get("APPDATA")
+        or os.environ.get("XDG_CONFIG_HOME")
+        or os.path.join(os.environ["HOME"], ".config"),
+        "finesse",
+    )
 
 
 def __write_config_file():
-    configpath = _get_config_path()
+    configpath = get_config_path()
 
     os.makedirs(configpath, exist_ok=True)
 
+    # make the package config file - any changes made to __generate_default_config_file
+    # will correspondingly change the contents of the package finesse.ini file
     default_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
-    # TODO (sjr) need to add a step to generate the default file again (even
-    #            if it already exists) if any changes have been made to the
-    #            contents -- could just package finesse 3 with the default
-    #            config file pre-made, but that feels less programmatic
-    if not os.path.exists(default_ini_file):
-        __generate_default_config_file()
+    LOGGER.info("Generating default config file.")
+    __generate_default_config_file(default_ini_file)
 
-    usr_ini_file = os.path.join(configpath, "finesse.ini")
-    # TODO (sjr) add an update_config_file function which should update the
-    #            users' finesse.ini file with any new options / arguments whilst
-    #            preserving the changes they have made to existing options
-    if not os.path.exists(usr_ini_file):
-        shutil.copyfile(default_ini_file, usr_ini_file)
+    # update the default config file stored in users config path
+    confpath_default_ini_file = os.path.join(configpath, "default.ini")
+    LOGGER.info(
+        "Copying default ini file from package to %s", confpath_default_ini_file
+    )
+    shutil.copyfile(default_ini_file, confpath_default_ini_file)
 
-
-def __read_config_file():
-    config = configparser.ConfigParser()
-
-    # try to read in a config file from current working directory first
-    if os.path.isfile("finesse.ini"):
-        config.read("finesse.ini")
-
-    # then try to read from user's default config directory
-    else:
-        configpath = _get_config_path()
-
-        usr_ini_file = os.path.join(configpath, "finesse.ini")
-        if os.path.exists(usr_ini_file):
-            config.read(usr_ini_file)
-
-        # finally get the config file within the package itself
-        else:
-            default_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
-
-            if os.path.exists(default_ini_file):
-                config.read(default_ini_file)
-            else:
-                LOGGER.error("Unable to find a finesse.ini config file!")
-
-    return config
+    confpath_usr_ini_file = os.path.join(configpath, "usr.ini")
+    # make a copy of the default config file to use as users config file
+    # if it doesn't already exist -- this ensures that any changes a user
+    # makes to their config file (in configpath) are preserved
+    if not os.path.exists(confpath_usr_ini_file):
+        shutil.copyfile(default_ini_file, confpath_usr_ini_file)
 
 
-def __generate_default_config_file():
-    LOGGER.info("Generating default configuration file as it does not exist yet.")
+def __generate_default_config_file(path):
     config = configparser.ConfigParser()
 
     # TODO (sjr) add more config options here as and when they are needed
     config["plotting"] = {"mpl_backend": "", "style": ""}
     config["constants"] = {"lambda0": 1064e-9, "x_scale": 1e-9}
 
-    path = os.path.join(os.path.dirname(__file__), "finesse.ini")
     with open(path, "w") as configfile:
         config.write(configfile)
+
+
+def __read_config_file():
+    config = configparser.ConfigParser()
+
+    # Initialise the configuration options using the package config file as this
+    # should always exist and will contain all up to date options. This ensures
+    # that all options loaded from _CONFIG will be initialised, even if the user
+    # has deleted an option (or multiple options) from their local config file.
+    package_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
+    with open(package_ini_file) as pif:
+        config.read_file(pif)
+
+    configpath = get_config_path()
+    default_ini_file = os.path.join(configpath, "default.ini")
+    usr_ini_file = os.path.join(configpath, "usr.ini")
+    local_ini_file = "finesse.ini"
+
+    # Attempt to read in a config file starting with configpath/default.ini,
+    # then configpath/usr.ini and finally finesse.ini in local directory. Any
+    # file successfully loaded takes precedence over the files previously parsed.
+    parsed = config.read([default_ini_file, usr_ini_file, local_ini_file])
+    if not parsed:
+        LOGGER.warn(
+            "Could not find a finesse config file in:\n"
+            "    1) the local directory (i.e. finesse.ini), OR\n"
+            "    2) the config path (i.e. %s)\n\n"
+            "Falling back to the package config file.",
+            configpath,
+        )
+    else:
+        LOGGER.info("Parsed config options from the following files: %s", parsed)
+
+    return config
 
 
 __write_config_file()
 _CONFIG = __read_config_file()
 
 # TODO: decide what is to be exposed by "import finesse"
-# - below seem fine so far but will want to add more
 from finesse.constants import values as constants
 from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
 from finesse.gaussian import BeamParam
