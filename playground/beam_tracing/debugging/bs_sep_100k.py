@@ -1,8 +1,7 @@
 import finesse
 
-finesse.LOGGER.setLevel("INFO")
-
-model = finesse.parse(r"""
+model = finesse.parse(
+    r"""
 l i1 1.7 0 nlaser
 s sin 0 nlaser nMU3in
 gauss beam_in i1 nlaser 268u -550m
@@ -105,10 +104,9 @@ const fPR  37.16M
 
 xaxis  b1 x lin -2.5 2.5 100
 x2axis b1 y lin -2.5 2.5 100
-""", True)
+""",
+    True,
+)
 ifo = model.model
-
-ifo.beam_trace_logging.trace_info = True
-#ifo.beam_trace_logging.ABCDs = True
 
 print(ifo.beam_trace())

@@ -63,13 +63,6 @@ class PhaseConfig:
     ZERO_TEM00_GOUY: bool
 
 
-@dataclass
-class BeamTraceLogging:
-    ABCDs: bool
-    results: bool
-    trace_info: bool
-
-
 @canFreeze
 class Model(object):
     """
@@ -162,9 +155,6 @@ class Model(object):
             "store": True,
         }
         self.__prev_beam_trace_args = None
-        self.beam_trace_logging = BeamTraceLogging(
-            ABCDs=False, results=False, trace_info=False
-        )
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -2277,8 +2267,7 @@ class Model(object):
                     qx.reverse(), qy.reverse(), gauss.state
                 )
 
-        for cav in cavities:  # compute eigenmodes first
-            # stability checks
+        for cav in cavities:
             if not cav.is_stable or cav.is_critical:
                 LOGGER.warn(
                     f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
@@ -2291,20 +2280,29 @@ class Model(object):
             if cav.source in gausses:
                 continue
 
-            trace_results[cav.source] = TraceDataEntry(
-                cav.eigenmode_x, cav.eigenmode_y, BeamParamSetState.AUTO
-            )
-            if set_symmetric:
-                trace_results[cav.source.opposite] = TraceDataEntry(
-                    cav.eigenmode_x.reverse(),
-                    cav.eigenmode_y.reverse(),
-                    BeamParamSetState.AUTO,
+            if cav.source not in trace_results:
+                trace_results[cav.source] = TraceDataEntry(
+                    cav.eigenmode_x, cav.eigenmode_y, BeamParamSetState.AUTO
                 )
+                if set_symmetric:
+                    trace_results[cav.source.opposite] = TraceDataEntry(
+                        cav.eigenmode_x.reverse(),
+                        cav.eigenmode_y.reverse(),
+                        BeamParamSetState.AUTO,
+                    )
+
+            LOGGER.info("Tracing the beam inside cavity: %s", cav.name)
+            # now set beam parameters of the internal nodes of the cavity
+            self._tracer.run(
+                TraceType.CAVITY_INTERNAL,
+                path=cav.path,
+                trace_results=trace_results,
+                set_symmetric=set_symmetric,
+            )
 
         # start trace from explicitly user-defined node...
         if startnode is not None:
-            if self.beam_trace_logging.trace_info:
-                LOGGER.info(f"Starting beam trace from user-defined node: {startnode}")
+            LOGGER.info("Starting beam trace from user-defined node: %s", startnode)
 
             self._tracer.run(
                 TraceType.SIMULATION,
@@ -2312,10 +2310,8 @@ class Model(object):
                 trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric,
-                cavities=stable_cavities,
             )
 
-        traced_cavities = set()
         # ... then start tracing from the cavities given
         # in the order parameter...
         if order is not None:
@@ -2335,17 +2331,13 @@ class Model(object):
                     )
                     continue
 
-                if self.beam_trace_logging.trace_info:
-                    LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+                LOGGER.info("Tracing the beam from cavity: %s", cav.name)
 
                 self._tracer.run(
                     TraceType.SIMULATION,
                     current=cav.source,
                     trace_results=trace_results,
-                    from_cav=cav,
-                    traced_cavs=traced_cavities,
                     set_symmetric=set_symmetric,
-                    cavities=stable_cavities,
                 )
 
             cavities = list(set(cavities).difference(order))
@@ -2358,25 +2350,18 @@ class Model(object):
                 )
                 continue
 
-            if self.beam_trace_logging.trace_info:
-                LOGGER.info(f"Tracing the beam from cavity: {cav.name}")
+            LOGGER.info("Tracing the beam from cavity: %s", cav.name)
 
             self._tracer.run(
                 TraceType.SIMULATION,
                 current=cav.source,
                 trace_results=trace_results,
-                from_cav=cav,
-                traced_cavs=traced_cavities,
                 set_symmetric=set_symmetric,
-                cavities=stable_cavities,
             )
 
         # ... finally trace from user defined node q values
         for node in gausses:
-            if self.beam_trace_logging.trace_info:
-                LOGGER.info(
-                    f"Tracing the beam from user-set beam parameter node: {node}"
-                )
+            LOGGER.info("Tracing the beam from user-set beam parameter node: %s", node)
 
             self._tracer.run(
                 TraceType.SIMULATION,
@@ -2384,15 +2369,13 @@ class Model(object):
                 trace_results=trace_results,
                 from_user=True,
                 set_symmetric=set_symmetric,
-                cavities=stable_cavities,
             )
 
-        self.__check_qs_set(stable_cavities, gausses, trace_results, set_symmetric)
+        self.__check_qs_set(gausses, trace_results, set_symmetric)
 
         trace = SimulationTraceSolution(trace_results, self)
 
-        if self.beam_trace_logging.results:
-            LOGGER.info(f"\n{trace}")
+        LOGGER.debug("\n%s", trace)
 
         if store:
             self.__last_trace = trace
@@ -2405,12 +2388,7 @@ class Model(object):
         return trace
 
     def __check_qs_set(
-        self,
-        cavities,
-        gausses,
-        trace_results,
-        set_symmetric,
-        predecessors_traced=False,
+        self, gausses, trace_results, set_symmetric, predecessors_traced=False,
     ):
         if len(trace_results) == len(self.optical_nodes):
             return
@@ -2439,15 +2417,10 @@ class Model(object):
                         trace_results=trace_results,
                         from_user=True,
                         set_symmetric=set_symmetric,
-                        cavities=cavities,
                     )
 
                 self.__check_qs_set(
-                    cavities,
-                    gausses,
-                    trace_results,
-                    set_symmetric,
-                    predecessors_traced=True,
+                    gausses, trace_results, set_symmetric, predecessors_traced=True,
                 )
             else:
                 names = [n.full_name for n in diff]

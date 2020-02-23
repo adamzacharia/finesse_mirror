@@ -32,7 +32,8 @@ class TraceType(enum.Enum):
     """
 
     SIMULATION = 0
-    UTILITY = 1
-    RT_ABCD = 2
-    ABCD = 3
-    CAVPOWER = 4
+    CAVITY_INTERNAL = 1
+    UTILITY = 2
+    RT_ABCD = 3
+    ABCD = 4
+    CAVPOWER = 5
