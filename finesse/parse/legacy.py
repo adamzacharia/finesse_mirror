@@ -164,10 +164,33 @@ class KatParser:
             else:
                 LOGGER.debug(f"Ignoring block '{k}'")
 
-        # First pass, just grab constants and variables
+        # First pass, just grab constants
         for block, d in blocks.items():
             for k, v in d["constants"].items():
                 consts[k] = v
+
+        # And apply any constant renaming
+        for block, d in blocks.items():
+            for name, comp_type in d.items():
+                if name == "constants":
+                    continue
+                if isinstance(comp_type, list):
+                    for comp in comp_type:
+                        try:
+                            for k, v in comp.items():
+                                comp[k] = get_const(consts, v)
+                        except AttributeError:
+                            pass
+                elif isinstance(comp_type, dict):
+                    for comp in comp_type.values():
+                        try:
+                            for k, v in comp.items():
+                                comp[k] = get_const(consts, v)
+                        except AttributeError:
+                            pass
+
+        # Variables
+        for block, d in blocks.items():
             for k, v in d["variables"].items():
                 model.add(components.Variable(k, v))
 
@@ -183,8 +206,6 @@ class KatParser:
         for block, d in blocks.items():
             for name, constructor in component_constructors.items():
                 for comp in d[name]:
-                    for k, v in comp.items():
-                        comp[k] = get_const(consts, v)
                     args = []
                     ns = []
                     for k in comp:
@@ -215,8 +236,6 @@ class KatParser:
         # Connect all of the components up with spaces
         for block, d in blocks.items():
             for space in d["spaces"]:
-                for k, v in space.items():
-                    space[k] = get_const(consts, v)
                 try:
                     comp1 = nodes[space["node1"]]
                     node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
@@ -246,12 +265,10 @@ class KatParser:
         for block, d in blocks.items():
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
-                    for k, v in det.items():
-                        det[k] = get_const(consts, v)
                     args = {}
                     freqs = []
                     phases = []
-                    for k in det:
+                    for k, v in det.items():
                         if k not in node_names:
                             if re.fullmatch("f[0-9]+", k) is not None:
                                 freqs.append(det[k])
@@ -286,8 +303,6 @@ class KatParser:
         # Gouy detector
         for block, d in blocks.items():
             for det in d["gouy"]:
-                for k, v in det.items():
-                    det[k] = get_const(consts, v)
                 args = [det["name"]]
                 for space in det["space_list"]:
                     args.append(model.elements[space])
@@ -296,8 +311,6 @@ class KatParser:
         # Motion detector
         for block, d in blocks.items():
             for det in d["motion_detectors"]:
-                for k, v in det.items():
-                    det[k] = get_const(consts, v)
                 name = det["name"]
                 node = getattr(model.elements[det["component"]].mech, det["motion"])
                 model.add(detectors.MotionDetector(name, node))
@@ -307,7 +320,6 @@ class KatParser:
             for k, v in d["attributes"].items():
                 component = model.elements[k]
                 for attr, val in v:
-                    val = get_const(consts, val)
                     setattr(component, attr, val)
 
         # Create cavities
@@ -357,8 +369,6 @@ class KatParser:
         # Create fsigs
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
-                for k, v in fsig.items():
-                    fsig[k] = get_const(consts, v)
                 if model.fsig.f.value is None:
                     model.fsig.f = parse_parameter(fsig["f"])
                 elif model.fsig.f.value != parse_parameter(fsig["f"]):
