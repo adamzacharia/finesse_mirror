@@ -126,8 +126,39 @@ class ArraySolution(BaseSolution):
 
             return self._outputs[key]
 
-    # TODO (sjr) add a convenience method to return stacked data from _outputs for detectors
-    #            which have dtype=np.ndarray
+    def get_stacked_data(self, key):
+        """Retrieves the data for the specified detector output `key` as a
+        contiguous array (with a dtype equivalent to the detector dtype) of
+        all of the sub-arrays for each data point.
+
+        This can be useful for performing numpy array operations (via ufuncs)
+        on all of the data, or for comparing / saving the data from this detetor
+        as a single block.
+
+        Note that for an ArraySolution object ``out``, this method will simply
+        return ``out[key]`` if the dtype of the detector pointed to by `key` is
+        not a :class:`numpy.ndarray`.
+
+        Parameters
+        ----------
+        key : str, :class:`finesse.detectors.Detector`
+            The name of the detector or the detector instance itself.
+
+        Returns
+        -------
+        out : :class:`numpy.ndarray`
+            An array of all the data from the detector for every data point.
+        """
+        data = self[key]
+
+        if data.dtype == object:
+            # TODO (sjr) this works for simple cases where we have, e.g., a ScanLine
+            #            detector with an xaxis or a CCD with an xaxis, but I'll need
+            #            to do something extra for multiple xaxis sweeps with these
+            #            detector types
+            return np.vstack(data)
+
+        return data
 
     def update(self, index):
         """
