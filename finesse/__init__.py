@@ -126,9 +126,10 @@ def __read_config_file():
     if not parsed:
         LOGGER.warn(
             "Could not find a finesse config file in:\n"
-            "    1) the local directory (i.e. finesse.ini), OR\n"
+            "    1) the current working directory (i.e. %s), OR\n"
             "    2) the config path (i.e. %s)\n\n"
             "Falling back to the package config file.",
+            os.path.join(os.getcwd(), "finesse.ini"),
             configpath,
         )
     else:

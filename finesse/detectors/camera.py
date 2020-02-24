@@ -541,6 +541,9 @@ def _check_limits(value):
     if isinstance(value, numbers.Number):
         value = [-abs(value), abs(value)]
 
+    elif isinstance(value, np.ndarray):
+        value = [value.min(), value.max()]
+
     elif hasattr(value, "__getitem__"):
         if len(value) != 2:
             raise TypeError(

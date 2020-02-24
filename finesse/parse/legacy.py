@@ -472,6 +472,7 @@ class KatParser:
         analyses = []
 
         # Xaxis
+        camera_replacement = None
         for block, d in blocks.items():
             xaxis = d["xaxis"]
             x2axis = d["x2axis"]
@@ -486,9 +487,8 @@ class KatParser:
             else:
                 comp = model.elements[f"{xaxis['component']}"]
 
-            # want to effectively replace xaxis, x2axis sweeps over
-            # axes of a beam analyser with just a CCD with noxaxis
-            is_camera = isinstance(comp, detectors.Pixel)
+            # store this before converting with attribute getter below
+            # as we want to use this for camera axis sweep checking
             xax_param = xaxis["parameter"]
 
             xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
@@ -502,32 +502,38 @@ class KatParser:
             else:
                 xaxis["offset"] = 0
 
-            if x2axis is None:
-                # TODO (sjr) should do the same thing here as with x2axis but bit
-                #            more complicated - i.e. if there is an x2axis AND it
-                #            is NOT a sweep of the other axis of the beam analyser
-                #            then append the x2axis sweep parameters to analyses
-                #            as an XAXIS analysis
-                if is_camera and xax_param in ("x", "y"):
-                    node = comp._node
-                    lim = [xaxis["min"], xaxis["max"]]
-                    npts = xaxis["steps"] + 1
-                    f = comp.f.value
-                    direction = xax_param
+            if isinstance(comp, detectors.Pixel) and xax_param in ("x", "y"):
+                LOGGER.info(
+                    "Found an xaxis scan over the %s parameter of the "
+                    "Pixel detector %s --> Replacing this detector and axis "
+                    "sweep with a ScanLine detector.",
+                    xax_param,
+                    comp.name,
+                )
 
-                    model.remove(comp)
-                    model.add(
-                        detectors.ScanLine(
-                            comp.name,
-                            node,
-                            npts,
-                            direction,
-                            x=lim if direction == "x" else 0,
-                            y=lim if direction == "y" else 0,
-                            f=f,
-                        )
-                    )
-                else:
+                node = comp._node
+                lim = [xaxis["min"], xaxis["max"]]
+                npts = xaxis["steps"] + 1
+                f = comp.f.value
+                direction = xax_param
+
+                # remove the Pixel detectors and add a ScanLine detector
+                # in replacement of the axis sweep
+                model.remove(comp)
+
+                camera_replacement = detectors.ScanLine(
+                    comp.name,
+                    node,
+                    npts,
+                    direction,
+                    x=lim if direction == "x" else 0,
+                    y=lim if direction == "y" else 0,
+                    f=f,
+                )
+                model.add(camera_replacement)
+
+            if x2axis is None:
+                if camera_replacement is None:
                     analyses.append(
                         analysis.xaxis(
                             xaxis["parameter"],
@@ -546,74 +552,48 @@ class KatParser:
                 else:
                     comp = model.elements[f"{x2axis['component']}"]
 
-                if (
-                    is_camera
-                    and xax_param in ("x", "y")
-                    and x2axis["parameter"] in ("x", "y")
-                ):
-                    node = comp._node
-                    x1ax_dir = xax_param
-                    x2ax_dir = x2axis["parameter"]
-
-                    if x1ax_dir == x2ax_dir:
-                        raise ValueError(
-                            "Cannot scan the same axis of the " "beam analyser twice."
+                if isinstance(comp, detectors.ScanLine):
+                    if xax_param in ("x", "y") and x2axis["parameter"] in ("x", "y"):
+                        LOGGER.info(
+                            "Found an x2axis scan over the %s parameter of the previous "
+                            "Pixel detector %s --> Replacing the ScanLine detector "
+                            "added previously with a ComplexCamera.",
+                            xax_param,
+                            comp.name,
                         )
 
-                    if x1ax_dir == "x":
-                        xlim = [xaxis["min"], xaxis["max"]]
-                        ylim = [x2axis["min"], x2axis["max"]]
-                    else:
-                        xlim = [x2axis["min"], x2axis["max"]]
-                        ylim = [xaxis["min"], xaxis["max"]]
+                        node = comp._node
+                        x1ax_dir = xax_param
+                        x2ax_dir = x2axis["parameter"]
 
-                    npts = xaxis["steps"] + 1
-                    f = comp.f.value
-
-                    # remove the Pixel detector and add a ComplexCamera
-                    # in replacement of axes sweeps
-                    model.remove(comp)
-                    model.add(
-                        detectors.ComplexCamera(comp.name, node, xlim, ylim, npts, f)
-                    )
-
-                    if x3axis is not None:
-                        # TODO (sjr) separate this kind of logic (up to analyses.append(...))
-                        #            into its own function to reduce duplication
-                        x3axis["steps"] = int(x3axis["steps"])
-
-                        if x3axis["component"] in model.alternate_name_map:
-                            comp = model.alternate_name_map[x3axis["component"]]
-                        else:
-                            comp = model.elements[f"{x3axis['component']}"]
-
-                        x3axis["parameter"] = getattr(comp, f"{x3axis['parameter']}")
-                        model.alternate_name_map["x3"] = x3axis["parameter"].ref
-                        model.alternate_name_map["mx3"] = -x3axis["parameter"].ref
-
-                        del x3axis["component"]
-
-                        if x3axis["starred"]:
-                            x3axis["offset"] = x3axis["parameter"].value
-                        else:
-                            x3axis["offset"] = 0
-
-                        analyses.append(
-                            analysis.xaxis(
-                                x3axis["parameter"],
-                                x3axis["min"],
-                                x3axis["max"],
-                                x3axis["steps"],
-                                x3axis["scale"],
-                                x3axis["offset"],
+                        if x1ax_dir == x2ax_dir:
+                            raise ValueError(
+                                "Cannot scan the same axis of the beam analyser twice."
                             )
+
+                        if x1ax_dir == "x":
+                            xlim = [xaxis["min"], xaxis["max"]]
+                            ylim = [x2axis["min"], x2axis["max"]]
+                        else:
+                            xlim = [x2axis["min"], x2axis["max"]]
+                            ylim = [xaxis["min"], xaxis["max"]]
+
+                        npts = xaxis["steps"] + 1
+                        f = comp.f.value
+
+                        # remove the ScanLine detector and add a ComplexCamera
+                        # in replacement of axes sweeps
+                        model.remove(comp)
+
+                        camera_replacement = detectors.ComplexCamera(
+                            comp.name, node, xlim, ylim, npts, f,
                         )
+                        model.add(camera_replacement)
 
-                    break
-
-                x2axis["parameter"] = getattr(comp, f"{x2axis['parameter']}")
-                model.alternate_name_map["x2"] = x2axis["parameter"].ref
-                model.alternate_name_map["mx2"] = -x2axis["parameter"].ref
+                else:
+                    x2axis["parameter"] = getattr(comp, f"{x2axis['parameter']}")
+                    model.alternate_name_map["x2"] = x2axis["parameter"].ref
+                    model.alternate_name_map["mx2"] = -x2axis["parameter"].ref
 
                 del x2axis["component"]
 
@@ -622,22 +602,34 @@ class KatParser:
                 else:
                     x2axis["offset"] = 0
                 if x3axis is None:
-                    analyses.append(
-                        analysis.x2axis(
-                            xaxis["parameter"],
-                            xaxis["min"],
-                            xaxis["max"],
-                            xaxis["steps"],
-                            x2axis["parameter"],
-                            x2axis["min"],
-                            x2axis["max"],
-                            x2axis["steps"],
-                            xaxis["scale"],
-                            x2axis["scale"],
-                            xaxis["offset"],
-                            x2axis["offset"],
+                    if camera_replacement is None:
+                        analyses.append(
+                            analysis.x2axis(
+                                xaxis["parameter"],
+                                xaxis["min"],
+                                xaxis["max"],
+                                xaxis["steps"],
+                                x2axis["parameter"],
+                                x2axis["min"],
+                                x2axis["max"],
+                                x2axis["steps"],
+                                xaxis["scale"],
+                                x2axis["scale"],
+                                xaxis["offset"],
+                                x2axis["offset"],
+                            )
                         )
-                    )
+                    elif isinstance(camera_replacement, detectors.ScanLine):
+                        analyses.append(
+                            analysis.xaxis(
+                                x2axis["parameter"],
+                                x2axis["min"],
+                                x2axis["max"],
+                                x2axis["steps"],
+                                x2axis["scale"],
+                                x2axis["offset"],
+                            )
+                        )
                 else:
                     x3axis["steps"] = int(x3axis["steps"])
 
@@ -656,28 +648,58 @@ class KatParser:
                         x3axis["offset"] = x3axis["parameter"].value
                     else:
                         x3axis["offset"] = 0
-                    analyses.append(
-                        analysis.x3axis(
-                            xaxis["parameter"],
-                            xaxis["min"],
-                            xaxis["max"],
-                            xaxis["steps"],
-                            x2axis["parameter"],
-                            x2axis["min"],
-                            x2axis["max"],
-                            x2axis["steps"],
-                            x3axis["parameter"],
-                            x3axis["min"],
-                            x3axis["max"],
-                            x3axis["steps"],
-                            xaxis["scale"],
-                            x2axis["scale"],
-                            x3axis["scale"],
-                            xaxis["offset"],
-                            x2axis["offset"],
-                            x3axis["offset"],
+
+                    if camera_replacement is None:
+                        analyses.append(
+                            analysis.x3axis(
+                                xaxis["parameter"],
+                                xaxis["min"],
+                                xaxis["max"],
+                                xaxis["steps"],
+                                x2axis["parameter"],
+                                x2axis["min"],
+                                x2axis["max"],
+                                x2axis["steps"],
+                                x3axis["parameter"],
+                                x3axis["min"],
+                                x3axis["max"],
+                                x3axis["steps"],
+                                xaxis["scale"],
+                                x2axis["scale"],
+                                x3axis["scale"],
+                                xaxis["offset"],
+                                x2axis["offset"],
+                                x3axis["offset"],
+                            )
                         )
-                    )
+                    elif isinstance(camera_replacement, detectors.ScanLine):
+                        analyses.append(
+                            analysis.x2axis(
+                                x2axis["parameter"],
+                                x2axis["min"],
+                                x2axis["max"],
+                                x2axis["steps"],
+                                x3axis["parameter"],
+                                x3axis["min"],
+                                x3axis["max"],
+                                x3axis["steps"],
+                                x2axis["scale"],
+                                x3axis["scale"],
+                                x2axis["offset"],
+                                x3axis["offset"],
+                            )
+                        )
+                    elif isinstance(camera_replacement, detectors.ComplexCamera):
+                        analyses.append(
+                            analysis.xaxis(
+                                x3axis["parameter"],
+                                x3axis["min"],
+                                x3axis["max"],
+                                x3axis["steps"],
+                                x3axis["scale"],
+                                x3axis["offset"],
+                            )
+                        )
 
         # Yaxis
         for block, d in blocks.items():
@@ -687,6 +709,7 @@ class KatParser:
                 model.yaxis = yaxis
 
         # Puts
+        scanning_im_ax = None
         for block, d in blocks.items():
             for put in d["puts"]:
                 value = parse_parameter(put["variable"])
@@ -696,7 +719,55 @@ class KatParser:
                     setattr(component, put["parameter"], param + value)
                 else:
                     component = model.elements[put["component"]]
-                    setattr(component, put["parameter"], value)
+
+                    if isinstance(component, detectors.Pixel):
+                        if isinstance(camera_replacement, detectors.ScanLine) and put[
+                            "parameter"
+                        ] in ("x", "y"):
+                            model.remove(component)
+
+                            if camera_replacement.direction == "x":
+                                npts = camera_replacement.x.shape[0]
+                            else:
+                                npts = camera_replacement.y.shape[0]
+
+                            model.add(
+                                detectors.ScanLine(
+                                    component.name,
+                                    component._node,
+                                    npts,
+                                    camera_replacement.direction,
+                                    camera_replacement.x,
+                                    camera_replacement.y,
+                                    component.f.value,
+                                )
+                            )
+
+                        elif isinstance(camera_replacement, detectors.ComplexCamera):
+                            if scanning_im_ax is None:
+                                scanning_im_ax = put["parameter"]
+                                continue
+                            elif (
+                                scanning_im_ax == "x"
+                                and put["parameter"] == "y"
+                                or scanning_im_ax == "y"
+                                and put["parameter"] == "x"
+                            ):
+                                model.remove(component)
+                                model.add(
+                                    detectors.ComplexCamera(
+                                        component.name,
+                                        component._node,
+                                        camera_replacement.x,
+                                        camera_replacement.y,
+                                        camera_replacement.x.shape[0],
+                                        component.f.value,
+                                    )
+                                )
+                            else:
+                                setattr(component, put["parameter"], value)
+                    else:
+                        setattr(component, put["parameter"], value)
 
         if len(analyses) == 0:
             analyses.append(analysis.noxaxis(model))
