@@ -357,6 +357,8 @@ class KatParser:
         # Create fsigs
         for block, d in blocks.items():
             for fsig in d["fsigs"]:
+                for k, v in fsig.items():
+                    fsig[k] = get_const(consts, v)
                 if model.fsig.f.value is None:
                     model.fsig.f = parse_parameter(fsig["f"])
                 elif model.fsig.f.value != parse_parameter(fsig["f"]):
