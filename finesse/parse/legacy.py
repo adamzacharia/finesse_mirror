@@ -169,25 +169,26 @@ class KatParser:
             for k, v in d["constants"].items():
                 consts[k] = v
 
+        def apply_constants(comp):
+            if isinstance(comp, list):
+                for k, v in enumerate(comp):
+                    if isinstance(v, dict) or isinstance(v, list):
+                        apply_constants(v)
+                    else:
+                        comp[k] = get_const(consts, v)
+            if isinstance(comp, dict):
+                for k, v in comp.items():
+                    if isinstance(v, dict) or isinstance(v, list):
+                        apply_constants(v)
+                    else:
+                        comp[k] = get_const(consts, v)
+
         # And apply any constant renaming
         for block, d in blocks.items():
             for name, comp_type in d.items():
                 if name == "constants":
                     continue
-                if isinstance(comp_type, list):
-                    for comp in comp_type:
-                        try:
-                            for k, v in comp.items():
-                                comp[k] = get_const(consts, v)
-                        except AttributeError:
-                            pass
-                elif isinstance(comp_type, dict):
-                    for comp in comp_type.values():
-                        try:
-                            for k, v in comp.items():
-                                comp[k] = get_const(consts, v)
-                        except AttributeError:
-                            pass
+                apply_constants(comp_type)
 
         # Variables
         for block, d in blocks.items():
@@ -1346,9 +1347,9 @@ class _KatYACC(Parser):
     @_("STRING NUMBER", "attribute_list STRING NUMBER")
     def attribute_list(self, p):
         if len(p) == 2:
-            return [(p.STRING, p.NUMBER)]
+            return [[p.STRING, p.NUMBER]]
         else:
-            p.attribute_list.append((p.STRING, p.NUMBER))
+            p.attribute_list.append([p.STRING, p.NUMBER])
             return p.attribute_list
 
     # Frequencies can either be a number or a combination of source frequencies

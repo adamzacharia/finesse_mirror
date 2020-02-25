@@ -439,7 +439,7 @@ class AttributeTestCase(KatParserTestCase):
         """
         )
         self.assertDictEqual(
-            self.parser.blocks[None]["attributes"], {"m1": [("Rcx", 10), ("Rcy", 9)]}
+            self.parser.blocks[None]["attributes"], {"m1": [["Rcx", 10], ["Rcy", 9]]}
         )
 
 
