@@ -122,7 +122,7 @@ class PowerDetector(Detector):
                     max_phase_indices.append(phase_index)
 
             freqs = np.array(freqs, dtype=np.double)
-            phases = np.array(phases, dtype=np.double)
+            phases = np.deg2rad(np.array(phases, dtype=np.double))
             max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
 
             # TODO (sjr) remove python code below once this is tested
