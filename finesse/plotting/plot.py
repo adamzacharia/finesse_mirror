@@ -4,6 +4,7 @@ import numpy as np
 
 from finesse.detectors import Detector, ComplexCamera, CCD, ScanLine
 from finesse.detectors import BeamProperty, BeamPropertyDetector
+from finesse.locks import Lock
 from finesse.plotting.tools import add_colorbar
 
 LOGGER = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ LOGGER = logging.getLogger(__name__)
 def plot(
     out,
     detectors=None,
+    locks=None,
     index=None,
     log=False,
     logx=False,
@@ -170,6 +172,18 @@ def plot(
             else:
                 detector_type_map[type(detector)] = [detector]
 
+    if locks is None:
+        locks = out._model.locks
+
+    for lock in locks:
+        if isinstance(lock, str):
+            lock = out._model.elements[lock]
+
+        if type(lock) in detector_type_map:
+            detector_type_map[type(lock)].append(lock)
+        else:
+            detector_type_map[type(lock)] = [lock]
+
     if cmap is None:
         cmap = plt.get_cmap()
 
@@ -262,7 +276,9 @@ def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
 
     fig = plt.figure()
 
-    mag_and_phase = any([det.dtype == np.complex128 for det in dets])
+    mag_and_phase = issubclass(det_type, Detector) and any(
+        [det.dtype == np.complex128 for det in dets]
+    )
     if mag_and_phase:
         mag_ax = fig.add_subplot(211)
         phase_ax = fig.add_subplot(212, sharex=mag_ax)
@@ -294,8 +310,11 @@ def __plot_dets_out_1D(out, det_type, dets, logx, logy, degrees, figures):
             plot_fn(out.x1, out[det], label=det.name)
 
     if not mag_and_phase:
-        if det.label is not None:
-            plt.ylabel(f"{det.label} [{det.unit}]")
+        if issubclass(det_type, Detector):  # plotting a detector output
+            if det.label is not None:
+                plt.ylabel(f"{det.label} [{det.unit}]")
+        else:  # plotting a lock feedback signal
+            plt.ylabel(f"Feedback signal [a.u.]")
         plt.legend()
 
     if out.p1.units:

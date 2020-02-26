@@ -65,6 +65,9 @@ class ArraySolution(BaseSolution):
         for det in model.detectors:
             dtypes.append((det.name, det.dtype))
 
+        for lock in model.locks:
+            dtypes.append((lock.name, np.float64))
+
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
         self._dtype = np.dtype(dtypes)
@@ -181,11 +184,15 @@ class ArraySolution(BaseSolution):
             # for simulations with no x-axis (see comment in __getitem__ for more info)
             self._outputs[det.name][index] = o
 
+        for lock in self._model.locks:
+            self._outputs[lock.name][index] = lock.feedback_signal
+
         self._num += 1
 
     def plot(
         self,
         detectors=None,
+        locks=None,
         index=None,
         log=False,
         logx=False,
@@ -199,5 +206,15 @@ class ArraySolution(BaseSolution):
         See :func:`finesse.plotting.plot`.
         """
         return plot(
-            self, detectors, index, log, logx, logy, degrees, cmap, figsize_scale, show
+            self,
+            detectors,
+            locks,
+            index,
+            log,
+            logx,
+            logy,
+            degrees,
+            cmap,
+            figsize_scale,
+            show,
         )

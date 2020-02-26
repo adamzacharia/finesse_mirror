@@ -97,7 +97,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
         for lock in self.model.locks:
             lock.set_sim_handles(carrier, signal)
-            lock.feedback_param.parameter.is_tunable = True
+            lock.feedback_param.is_tunable = True
 
         locksteps = _CONFIG["locks"].getint("locksteps")
 
@@ -131,9 +131,8 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                         signal.run(carrier)
 
                     for lock in self.model.locks:
-                        lock.run(idx)
+                        lock.run()
 
-                    self._solution.update(idx)
                     lock_iter += 1
 
                 if lock_iter == locksteps + 1:
@@ -142,6 +141,13 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                         "The following locks failed: %s",
                         [lock.name for lock in self.model.locks if not lock.locked],
                     )
+
+                # performs the following:
+                #   1) calls get_output on each detector and sets idx of relevant
+                #      array in output to this value
+                #   2) gets the feedback_signal property of each lock and sets idx
+                #      of corresponding array in output to this value
+                self._solution.update(idx)
 
         finally:
             # If the passed model was already built then we need

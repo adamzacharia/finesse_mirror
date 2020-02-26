@@ -29,7 +29,7 @@ xaxis m2 phi lin 0 100 200
 )
 
 ifo = model.model
-ifo.add(finesse.locks.Lock("z", ifo.pdh, ifo.m1.phi.ref, -10, 1e-8, False))
+ifo.add(finesse.locks.Lock("z", ifo.pdh, ifo.m1.phi, -10, 1e-8, False))
 
 out = model.run()
 out.plot()
