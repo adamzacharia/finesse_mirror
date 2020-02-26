@@ -733,15 +733,17 @@ class ModelElement(object):
         self.__model = weakref.ref(new_model)
 
     def _eval_parameters(self):
+        # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
+        # the order defined, we must reverse self.parameters
         return (
             {
                 p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
-                for p in self.parameters
+                for p in reversed(self.parameters)
             },
             {
                 p.name: (
                     p.value.is_changing if hasattr(p.value, "eval") else p.is_tunable
                 )
-                for p in self.parameters
+                for p in reversed(self.parameters)
             },
         )

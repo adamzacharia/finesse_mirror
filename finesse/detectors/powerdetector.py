@@ -20,7 +20,6 @@ from finesse.element import model_parameter, Rebuild
 LOGGER = logging.getLogger(__name__)
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
-@model_parameter("f0", None, Rebuild.Frequencies)
 @model_parameter("f1", None, Rebuild.Frequencies)
 @model_parameter("f2", None, Rebuild.Frequencies)
 @model_parameter("f3", None, Rebuild.Frequencies)
@@ -30,7 +29,6 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("f7", None, Rebuild.Frequencies)
 @model_parameter("f8", None, Rebuild.Frequencies)
 @model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase0", None, Rebuild.Frequencies)
 @model_parameter("phase1", None, Rebuild.Frequencies)
 @model_parameter("phase2", None, Rebuild.Frequencies)
 @model_parameter("phase3", None, Rebuild.Frequencies)
@@ -89,9 +87,9 @@ class PowerDetector(Detector):
             freqs = freqs[:10]
             phases = phases[:10]
         for i, f in enumerate(freqs):
-            setattr(self, f"f{i}", f)
+            setattr(self, f"f{i+1}", f)
         for i, p in enumerate(phases):
-            setattr(self, f"phase{i}", p)
+            setattr(self, f"phase{i+1}", p)
 
     def get_output(self, DC, AC):
         dc_node_id = DC.node_id(self._node)
@@ -244,7 +242,6 @@ class PowerDetector(Detector):
         return z * self._model._EPSILON0_C / 2  # Watts"""
 
 
-@model_parameter("f0", None, Rebuild.Frequencies)
 @model_parameter("f1", None, Rebuild.Frequencies)
 @model_parameter("f2", None, Rebuild.Frequencies)
 @model_parameter("f3", None, Rebuild.Frequencies)
@@ -254,7 +251,6 @@ class PowerDetector(Detector):
 @model_parameter("f7", None, Rebuild.Frequencies)
 @model_parameter("f8", None, Rebuild.Frequencies)
 @model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase0", None, Rebuild.Frequencies)
 @model_parameter("phase1", None, Rebuild.Frequencies)
 @model_parameter("phase2", None, Rebuild.Frequencies)
 @model_parameter("phase3", None, Rebuild.Frequencies)
@@ -337,7 +333,6 @@ class CustomPD(PowerDetector):
                         self._beats[i][m2][i][m1] = factor
 
 
-@model_parameter("f0", None, Rebuild.Frequencies)
 @model_parameter("f1", None, Rebuild.Frequencies)
 @model_parameter("f2", None, Rebuild.Frequencies)
 @model_parameter("f3", None, Rebuild.Frequencies)
@@ -347,7 +342,6 @@ class CustomPD(PowerDetector):
 @model_parameter("f7", None, Rebuild.Frequencies)
 @model_parameter("f8", None, Rebuild.Frequencies)
 @model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase0", None, Rebuild.Frequencies)
 @model_parameter("phase1", None, Rebuild.Frequencies)
 @model_parameter("phase2", None, Rebuild.Frequencies)
 @model_parameter("phase3", None, Rebuild.Frequencies)
