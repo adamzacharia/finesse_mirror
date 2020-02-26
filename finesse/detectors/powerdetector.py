@@ -122,7 +122,7 @@ class PowerDetector(Detector):
                     max_phase_indices.append(phase_index)
 
             freqs = np.array(freqs, dtype=np.double)
-            phases = np.deg2rad(np.array(phases, dtype=np.double))
+            phases = np.radians(np.array(phases, dtype=np.double))
             max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
 
             # TODO (sjr) remove python code below once this is tested
@@ -150,19 +150,21 @@ class PowerDetector(Detector):
                     self.__mode == "network",
                 )
 
-            # num_demod = len(freqs)
-            # num_mixes, fmix = self._create_mix_table(num_demod)
-            # z = np.zeros(num_mixes, dtype=np.complex128)
-            # for mix_index in range(num_mixes):
-            #    # TODO: Is self.freqs correct here?
-            #    f_ref = sum(fmix[mix_index] * freqs)
-            #    z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
-            # z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes, phases)
-            # power = self._get_demodulation_signal(num_demod, z_tmp, phases)
+                """
+                num_demod = len(freqs)
+                num_mixes, fmix = self._create_mix_table(num_demod)
+                z = np.zeros(num_mixes, dtype=np.complex128)
+                for mix_index in range(num_mixes):
+                    # TODO: Is self.freqs correct here?
+                    f_ref = sum(fmix[mix_index] * freqs)
+                    z[mix_index] = self._get_mixed_amplitude(mix_index, f_ref, DC)
+                z_tmp = self._set_demodulation_phase(num_demod, z, fmix, num_mixes, phases)
+                power = self._get_demodulation_signal(num_demod, z_tmp, phases)"""
 
         return self.dtype(power)
 
-    """def _create_mix_table(self, num_demod):
+    """
+    def _create_mix_table(self, num_demod):
         # TODO: Is the zeroth row/column important?
         num_mixes = 1
         total_num_mixes = int(num_demod * (num_demod - 1) / 2 + 1)
@@ -242,6 +244,26 @@ class PowerDetector(Detector):
         return z * self._model._EPSILON0_C / 2  # Watts"""
 
 
+@model_parameter("f0", None, Rebuild.Frequencies)
+@model_parameter("f1", None, Rebuild.Frequencies)
+@model_parameter("f2", None, Rebuild.Frequencies)
+@model_parameter("f3", None, Rebuild.Frequencies)
+@model_parameter("f4", None, Rebuild.Frequencies)
+@model_parameter("f5", None, Rebuild.Frequencies)
+@model_parameter("f6", None, Rebuild.Frequencies)
+@model_parameter("f7", None, Rebuild.Frequencies)
+@model_parameter("f8", None, Rebuild.Frequencies)
+@model_parameter("f9", None, Rebuild.Frequencies)
+@model_parameter("phase0", None, Rebuild.Frequencies)
+@model_parameter("phase1", None, Rebuild.Frequencies)
+@model_parameter("phase2", None, Rebuild.Frequencies)
+@model_parameter("phase3", None, Rebuild.Frequencies)
+@model_parameter("phase4", None, Rebuild.Frequencies)
+@model_parameter("phase5", None, Rebuild.Frequencies)
+@model_parameter("phase6", None, Rebuild.Frequencies)
+@model_parameter("phase7", None, Rebuild.Frequencies)
+@model_parameter("phase8", None, Rebuild.Frequencies)
+@model_parameter("phase9", None, Rebuild.Frequencies)
 class CustomPD(PowerDetector):
     """A custom power detector with beat coefficients describing
     the coupling of modes."""

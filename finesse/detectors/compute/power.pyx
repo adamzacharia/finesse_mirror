@@ -17,6 +17,7 @@ from finesse.simulations cimport BaseSimulation
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
     void* malloc(size_t size)
+    void* calloc(size_t num, size_t size)
 
 
 cdef extern from "../../constants.h":
@@ -88,6 +89,7 @@ def mixer_pd_output(
     dm_amp = _set_demodulation_phase(
         num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
     )
+
     power = _get_demodulation_signal(
         num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network
     )
@@ -145,7 +147,7 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
     cdef:
         int num_mixes = 1
 
-        Py_ssize_t demod_index_outer, mix_permutation_index
+        Py_ssize_t demod_index_outer, demod_index_inner, mix_permutation_index
 
         # TODO (sjr) could probably just malloc a C array here to save a numpy call
         np.ndarray[double, ndim=1] fmix_tmp = np.ones(num_demod)
@@ -155,8 +157,9 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
         for mix_permutation_index in range(demod_index_outer, 0, -1):
             num_mixes += 1
             fmix_tmp_view[mix_permutation_index - 1] *= -1
-            fmix_view[num_mixes - 1][:] = fmix_tmp_view[:]
 
+            for demod_index_inner in range(num_demod):
+                fmix_view[num_mixes - 1][demod_index_inner] = fmix_tmp_view[demod_index_inner]
 
 cdef double _get_reference_freq(
     Py_ssize_t num_demod,
@@ -189,7 +192,7 @@ cdef complex_t _set_demodulation_phase(
         complex_t z1, z2
         double phi_max
 
-        double* phi = <double*> malloc(num_mixes * sizeof(double))
+        double* phi = <double*> calloc(num_mixes, sizeof(double))
 
     for demod_index in range(num_demod - 1):
         z1 = COMPLEX_0
@@ -215,7 +218,7 @@ cdef complex_t _set_demodulation_phase(
                 )
 
     for mix_index in range(num_mixes):
-        demod_amp += zview[mix_index] * cexp(1j * phi[mix_index])
+        demod_amp += ComplexMath.rotate(zview[mix_index], phi[mix_index])
 
     free(phi)
 
@@ -234,7 +237,6 @@ cdef complex_t _get_demodulation_signal(
         complex_t z = demod_amp
 
     if not mode_is_network:
-        # TODO max phase (see note in _set_demodulation_phase above)
         if in_index_array(max_phase_indices, num_demod - 1):
             z = cabs(demod_amp) + 0j
         else:
