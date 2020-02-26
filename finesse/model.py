@@ -4,6 +4,8 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
+from __future__ import division
+
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
@@ -46,6 +48,7 @@ from finesse.exceptions import (
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
+from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
@@ -106,6 +109,8 @@ class Model(object):
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
+
+        self.__locks = OrderedDict()
 
         # frequency storage
         self.__frequencies = set()
@@ -705,6 +710,10 @@ class Model(object):
         return tuple(self.__cavities.keys())
 
     @property
+    def locks(self):
+        return tuple(self.__locks.keys())
+
+    @property
     def is_built(self):
         """Flag indicating whether the model has been built.
 
@@ -895,6 +904,8 @@ class Model(object):
                         self.__beam_trace_args["order"].remove(obj.name)
 
                 del self.__cavities[obj]
+            elif obj in self.__locks:
+                del self.__locks[obj]
             else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
@@ -1059,6 +1070,9 @@ class Model(object):
 
             if isinstance(obj, FrequencyGenerator):
                 self._frequency_generators.append(obj)
+
+        elif isinstance(obj, Lock):
+            self.__locks[obj] = len(self.__locks)
 
         elif isinstance(obj, Gauss):
             self.__gauss_commands[obj.node] = obj

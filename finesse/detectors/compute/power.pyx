@@ -110,9 +110,6 @@ def mixer_custom_pd_output(
         Py_ssize_t num_demod = freqs.shape[0]
         Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
 
-        # TODO (sjr) might be able to get away with malloc'ing a 2D C
-        #            array to use here instead, probably overkill though
-        #            as allocating via numpy here is likely fast enough
         np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
         double[:, ::1] fmix_view = fmix
 
@@ -143,13 +140,13 @@ def mixer_custom_pd_output(
 
     return power
 
+
 cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
     cdef:
         int num_mixes = 1
 
         Py_ssize_t demod_index_outer, demod_index_inner, mix_permutation_index
 
-        # TODO (sjr) could probably just malloc a C array here to save a numpy call
         np.ndarray[double, ndim=1] fmix_tmp = np.ones(num_demod)
         double[::1] fmix_tmp_view = fmix_tmp
 
@@ -160,6 +157,7 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
 
             for demod_index_inner in range(num_demod):
                 fmix_view[num_mixes - 1][demod_index_inner] = fmix_tmp_view[demod_index_inner]
+
 
 cdef double _get_reference_freq(
     Py_ssize_t num_demod,

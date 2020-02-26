@@ -5,6 +5,8 @@ import logging
 
 import numpy as np
 
+from finesse import _CONFIG
+
 from ..solutions import ArraySolution
 from ..exceptions import ParameterLocked
 from .base import BaseAnalysis
@@ -93,6 +95,12 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
         self._solution = ArraySolution(ifo, out_shape)
 
+        for lock in self.model.locks:
+            lock.set_sim_handles(carrier, signal)
+            lock.feedback_param.parameter.is_tunable = True
+
+        locksteps = _CONFIG["locks"].getint("locksteps")
+
         for i, (value, param) in enumerate(zip(axes, params)):
             setattr(self._solution, f"x{i+1}", value)
             setattr(self._solution, f"p{i+1}", param)
@@ -110,12 +118,31 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 for p, ax, i, offset in zip(params, axes, idx, offsets):
                     p.value = ax[i] + offset
 
-                carrier.run()
+                for lock in self.model.locks:
+                    lock.reset()
 
-                if signal is not None:
-                    signal.run(carrier)
+                lock_iter = 0
+                while (
+                    any(not l.locked for l in self.model.locks) or not lock_iter
+                ) and lock_iter <= locksteps:
+                    carrier.run()
 
-                self._solution.update(idx)
+                    if signal is not None:
+                        signal.run(carrier)
+
+                    for lock in self.model.locks:
+                        lock.run(idx)
+
+                    self._solution.update(idx)
+                    lock_iter += 1
+
+                if lock_iter == locksteps + 1:
+                    # TODO (sjr) add more debugging info to this log statement
+                    LOGGER.warn(
+                        "The following locks failed: %s",
+                        [lock.name for lock in self.model.locks if not lock.locked],
+                    )
+
         finally:
             # If the passed model was already built then we need
             # to clean up after ourselves
