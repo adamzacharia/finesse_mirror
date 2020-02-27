@@ -392,11 +392,8 @@ class KatParser:
                     elif mod_type == "freq":
                         node = comp.freq_sig.i
                     elif mod_type is None:
-                        # TODO: determine this based on component type
-                        if isinstance(comp, components.Laser):
-                            node = comp.freq_sig.i
-                        else:
-                            node = comp.phase_sig.i
+                        # TODO: determine this based on component type?
+                        node = comp.phase_sig.i
                     else:
                         raise ValueError(f"Unknown signal type '{mod_type}'.")
                     signal = components.SignalGenerator(
