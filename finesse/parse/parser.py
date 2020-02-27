@@ -474,7 +474,6 @@ class _KatComponentLEX(Lexer):
         "DIVIDE",
         "FUNCTION_NAME",
         "PARAMETER",
-        "COMPONENT_REF",
         "NUMBER",
         "STRING",
         "LPAREN",
@@ -486,8 +485,7 @@ class _KatComponentLEX(Lexer):
     literals = {"="}
 
     FUNCTION_NAME = "cos|sin"
-    PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*\.[a-zA-Z0-9_.]+"
-    COMPONENT_REF = "&[a-zA-Z_][a-zA-Z0-9_.]*"
+    PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
     PLUS = r"\+"
     MINUS = r"-"
     TIMES = r"\*"
@@ -654,31 +652,19 @@ class _KatYACC(Parser):
 
         def fn(model, mapping, string):
             param = string.lstrip("&")
-            if param in mapping:
-                param = mapping[param]
+            words = param.split(".")
+            for i in range(1, len(words) + 1):
+                p = ".".join(words[:i])
+                if p in mapping:
+                    param = ".".join([mapping[p], *words[i:]])
+                    break
             comp = model.elements[param.split(".")[0]]
             for attr in param.split(".")[1:]:
                 comp = getattr(comp, attr)
-            return comp.ref
-
-        return lambda model, mapping: fn(model, mapping, string)
-
-    @_("COMPONENT_REF")
-    def expr(self, p):
-        string = p[0]
-        if self.prefix is not None:
-            c = string[0]
-            string = string.lstrip("&")
-            string = c + self.prefix + "_" + string
-
-        def fn(model, mapping, string):
-            param = string.lstrip("&")
-            if param in mapping:
-                param = mapping[param]
-            comp = model.elements[param.split(".")[0]]
-            for attr in param.split(".")[1:]:
-                comp = getattr(comp, attr)
-            return comp
+            try:
+                return comp.ref
+            except AttributeError:
+                return comp
 
         return lambda model, mapping: fn(model, mapping, string)
 
@@ -765,6 +751,9 @@ class _KatYACC(Parser):
 
     @_("EXTERN LPAREN PARAMETER STRING RPAREN")
     def instruction(self, p):
+        if "." in p.STRING:
+            self.errors.append(("Illegal '.' in exported name", p.lineno, p.index))
+            return
         name = self.prefix + "." + p.STRING
         param = self.prefix + "_" + p.PARAMETER.lstrip("&")
         self.exports[name] = param
