@@ -474,6 +474,7 @@ class _KatComponentLEX(Lexer):
         "DIVIDE",
         "FUNCTION_NAME",
         "PARAMETER",
+        "COMPONENT_REF",
         "NUMBER",
         "STRING",
         "LPAREN",
@@ -485,7 +486,8 @@ class _KatComponentLEX(Lexer):
     literals = {"="}
 
     FUNCTION_NAME = "cos|sin"
-    PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
+    PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*\.[a-zA-Z0-9_.]+"
+    COMPONENT_REF = "&[a-zA-Z_][a-zA-Z0-9_.]*"
     PLUS = r"\+"
     MINUS = r"-"
     TIMES = r"\*"
@@ -658,6 +660,25 @@ class _KatYACC(Parser):
             for attr in param.split(".")[1:]:
                 comp = getattr(comp, attr)
             return comp.ref
+
+        return lambda model, mapping: fn(model, mapping, string)
+
+    @_("COMPONENT_REF")
+    def expr(self, p):
+        string = p[0]
+        if self.prefix is not None:
+            c = string[0]
+            string = string.lstrip("&")
+            string = c + self.prefix + "_" + string
+
+        def fn(model, mapping, string):
+            param = string.lstrip("&")
+            if param in mapping:
+                param = mapping[param]
+            comp = model.elements[param.split(".")[0]]
+            for attr in param.split(".")[1:]:
+                comp = getattr(comp, attr)
+            return comp
 
         return lambda model, mapping: fn(model, mapping, string)
 
