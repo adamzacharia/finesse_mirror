@@ -11,6 +11,7 @@ import finesse.analysis as analysis
 import finesse.components as components
 import finesse.detectors as detectors
 import finesse.gaussian as gaussian
+import finesse.locks as locks
 from finesse.model import Model
 from finesse.kat import Kat
 
@@ -87,6 +88,7 @@ class KatParser:
             "qd": detectors.QuantumNoiseDetector,
             "quantum_shot_noise_detector": None,
             "qshot": None,
+            "lock": locks.Lock,
             "gauss": gaussian.Gauss,
         },
     ]

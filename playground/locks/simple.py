@@ -1,6 +1,8 @@
+import numpy as np
 import finesse
 
 finesse.LOGGER.setLevel("DEBUG")
+
 model = finesse.parse(
     """
 # laser and EOM
@@ -15,23 +17,20 @@ m m2 .9 0.01 0 n3 n4
 pd1 pdh 40k 0 n1
 pd circ n2
 xaxis m2 phi lin 0 100 200
-
-# set the error signal to be photodiode output (`re' stands
-# for the real part of the diode output. `re' has to be used
-# with diodes that provide a real output.
-#set err pdh re
-# Perform the lock! Gain is -10 and the accuracy 10n ( = 1e-8)
-#lock z $err -10 10n
-# ... and connect the feedback to the interferometer
-#put* m1 phi $z
 """,
     True,
 )
 
 ifo = model.model
-ifo.add(finesse.locks.Lock("z", ifo.pdh, ifo.m1.phi, -10, 1e-8, False))
+ifo.add(
+    finesse.locks.Lock(
+        "z", ifo.pdh, ifo.m1.phi, -10, 1e-8, initial_only=False, additive_fb=True
+    )
+)
 
 out = model.run()
+
+print(np.allclose(out["z"], out.x1))
 out.plot()
 
 

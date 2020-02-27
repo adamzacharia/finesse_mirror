@@ -123,15 +123,23 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
                 lock_iter = 0
                 while (
-                    any(not l.locked for l in self.model.locks) or not lock_iter
-                ) and lock_iter <= locksteps:
+                    not lock_iter
+                    or (
+                        any(not l.locked for l in self.model.locks)
+                        and (
+                            all(not l.initial_only for l in self.model.locks)
+                            or not all(idx)
+                        )
+                    )
+                    and lock_iter <= locksteps
+                ):
                     carrier.run()
 
                     if signal is not None:
                         signal.run(carrier)
 
                     for lock in self.model.locks:
-                        lock.run()
+                        lock.run(idx, lock_iter)
 
                     lock_iter += 1
 
