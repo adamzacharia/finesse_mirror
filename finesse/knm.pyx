@@ -242,7 +242,10 @@ cdef complex_t k_nmnm(
             else:
                 return COMPLEX_0
 
-    z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
+    # FIXME (sjr) The minus signs here need to be addressed / rationalised when
+    #             we come to doing tests on the handedness of the co-ordinate system
+    #             -> note that Finesse 2 does +xgamma, -ygamma here rather than both negative
+    z1 = k_mm(n1, n2, qx1, qx2, -xgamma, nr, lambda0)
     z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
 
     return z1 * z2
