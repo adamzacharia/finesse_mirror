@@ -328,7 +328,7 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXTERN", "OBJECT"}
+    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXPORT", "OBJECT"}
 
     # Ignored patterns.
     ignore = " \t"
@@ -422,8 +422,8 @@ class _KatLEX(Lexer):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("extern")
-    def EXTERN(self, t):
+    @_("export")
+    def EXPORT(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -740,7 +740,7 @@ class _KatYACC(Parser):
     def instruction(self, p):
         self.analyses.append(Instruction(p.ANALYSIS, None, p.params, p.lineno))
 
-    @_("EXTERN LPAREN STRING STRING RPAREN")
+    @_("EXPORT LPAREN STRING STRING RPAREN")
     def instruction(self, p):
         if "." in p.STRING1:
             self.errors.append(("Illegal '.' in exported name", p.lineno, p.index))
@@ -749,7 +749,7 @@ class _KatYACC(Parser):
         param = self.prefix + "_" + p.STRING0
         self.exports[name] = param
 
-    @_("EXTERN LPAREN PARAMETER STRING RPAREN")
+    @_("EXPORT LPAREN PARAMETER STRING RPAREN")
     def instruction(self, p):
         if "." in p.STRING:
             self.errors.append(("Illegal '.' in exported name", p.lineno, p.index))
