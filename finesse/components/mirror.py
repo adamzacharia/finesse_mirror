@@ -334,6 +334,7 @@ class Mirror(Surface):
 
         if (
             not sim.initial_filled[self]
+            or sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
             or freqs_changing
