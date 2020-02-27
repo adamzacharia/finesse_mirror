@@ -26,27 +26,17 @@ cdef extern from "../../constants.h":
 
 def dc_pd_output(
     BaseSimulation sim, Py_ssize_t node_id,
-    const int[:, ::1] homs, const int[:, ::1] mask
-):
-    cdef:
-        complex_t power = COMPLEX_0
-        double epsilon0_c = sim.model._EPSILON0_C
-
-    power = compute_amplitude(sim, node_id, homs, mask)
-
-    return creal(power) * epsilon0_c * 0.5
-
-
-def dc_custom_pd_output(
-    BaseSimulation sim, Py_ssize_t node_id,
     const int[:, ::1] homs, const int[:, ::1] mask,
-    double[:, :, :, ::1] beat_factors
+    double[:, :, :, ::1] beat_factors=None
 ):
     cdef:
         complex_t power = COMPLEX_0
         double epsilon0_c = sim.model._EPSILON0_C
 
-    power = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors)
+    if beat_factors is not None:
+        power = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors)
+    else:
+        power = compute_amplitude(sim, node_id, homs, mask)
 
     return creal(power) * epsilon0_c * 0.5
 
@@ -56,56 +46,9 @@ def mixer_pd_output(
     const int[:, ::1] homs, const int[:, ::1] mask,
     double[::1] freqs, double[::1] phases,
     unsigned long long[::1] max_phase_indices,
-    bint mode_is_network
+    bint mode_is_network,
+    double[:, :, :, ::1] beat_factors = None
 ):
-    cdef:
-        Py_ssize_t num_demod = freqs.shape[0]
-        Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
-
-        # TODO (sjr) might be able to get away with malloc'ing a 2D C
-        #            array to use here instead, probably overkill though
-        #            as allocating via numpy here is likely fast enough
-        np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
-        double[:, ::1] fmix_view = fmix
-
-        np.ndarray[complex_t, ndim=1] z = np.zeros(num_mixes, dtype=np.complex128)
-        complex_t[::1] zview = z
-
-        Py_ssize_t mix_index
-        double f_ref
-
-        complex_t dm_amp
-
-        complex_t power
-        double epsilon0_c = sim.model._EPSILON0_C
-
-    _create_mix_table(num_demod, fmix_view)
-
-    for mix_index in range(num_mixes):
-        f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
-
-        zview[mix_index] = compute_amplitude(sim, node_id, homs, mask, f_ref)
-
-    dm_amp = _set_demodulation_phase(
-        num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
-    )
-
-    power = _get_demodulation_signal(
-        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network
-    )
-
-    return power
-
-
-def mixer_custom_pd_output(
-    BaseSimulation sim, Py_ssize_t node_id,
-    const int[:, ::1] homs, const int[:, ::1] mask,
-    double[:, :, :, ::1] beat_factors,
-    double[::1] freqs, double[::1] phases,
-    unsigned long long[::1] max_phase_indices,
-    bint mode_is_network
-):
-    # TODO (sjr) remove duplication between this and above function
     cdef:
         Py_ssize_t num_demod = freqs.shape[0]
         Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
@@ -128,8 +71,10 @@ def mixer_custom_pd_output(
 
     for mix_index in range(num_mixes):
         f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
-
-        zview[mix_index] = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors, f_ref)
+        if beat_factors is not None:
+            zview[mix_index] = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors, f_ref)
+        else:
+            zview[mix_index] = compute_amplitude(sim, node_id, homs, mask, f_ref)
 
     dm_amp = _set_demodulation_phase(
         num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
