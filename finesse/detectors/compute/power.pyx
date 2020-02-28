@@ -25,26 +25,34 @@ cdef extern from "../../constants.h":
 
 
 def dc_pd_output(
-    BaseSimulation sim, Py_ssize_t node_id,
-    const int[:, ::1] homs, const int[:, ::1] mask,
+    BaseSimulation DC,
+    Py_ssize_t dc_node_id,
+    const int[:, ::1] homs,
+    const int[:, ::1] mask,
     double[:, :, :, ::1] beat_factors=None
 ):
     cdef:
         complex_t power = COMPLEX_0
-        double epsilon0_c = sim.model._EPSILON0_C
+        double epsilon0_c = DC.model._EPSILON0_C
+        int transfer = 0
 
     if beat_factors is not None:
-        power = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors)
+        power = compute_amplitude_beats(DC, None, dc_node_id, 0, homs, mask, beat_factors, &transfer)
     else:
-        power = compute_amplitude(sim, node_id, homs, mask)
+        power = compute_amplitude(DC, None, dc_node_id, 0, homs, mask, &transfer)
 
     return creal(power) * epsilon0_c * 0.5
 
 
 def mixer_pd_output(
-    BaseSimulation sim, Py_ssize_t node_id,
-    const int[:, ::1] homs, const int[:, ::1] mask,
-    double[::1] freqs, double[::1] phases,
+    BaseSimulation DC,
+    BaseSimulation AC,
+    Py_ssize_t dc_node_id,
+    Py_ssize_t ac_node_id,
+    const int[:, ::1] homs,
+    const int[:, ::1] mask,
+    double[::1] freqs,
+    double[::1] phases,
     unsigned long long[::1] max_phase_indices,
     bint mode_is_network,
     double[:, :, :, ::1] beat_factors = None
@@ -65,22 +73,26 @@ def mixer_pd_output(
         complex_t dm_amp
 
         complex_t power
-        double epsilon0_c = sim.model._EPSILON0_C
+        double epsilon0_c = DC.model._EPSILON0_C
+
+        # Flag for whether this pd is computing purely a transfer function
+        # TODO: Is this really needed, or just an artifact from the past?
+        int transfer = 0
 
     _create_mix_table(num_demod, fmix_view)
 
     for mix_index in range(num_mixes):
         f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
         if beat_factors is not None:
-            zview[mix_index] = compute_amplitude_beats(sim, node_id, homs, mask, beat_factors, f_ref)
+            zview[mix_index] = compute_amplitude_beats(DC, AC, dc_node_id, ac_node_id, homs, mask, beat_factors, &transfer, f_ref)
         else:
-            zview[mix_index] = compute_amplitude(sim, node_id, homs, mask, f_ref)
+            zview[mix_index] = compute_amplitude(DC, AC, dc_node_id, ac_node_id, homs, mask, &transfer, f_ref)
 
     dm_amp = _set_demodulation_phase(
         num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
     )
     power = _get_demodulation_signal(
-        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network
+        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network, transfer
     )
 
     return power
@@ -174,7 +186,8 @@ cdef complex_t _get_demodulation_signal(
     double[::1] phases,
     unsigned long long[::1] max_phase_indices,
     double epsilon0_c,
-    bint mode_is_network
+    bint mode_is_network,
+    int transfer
 ) nogil:
     cdef:
         complex_t z = demod_amp
@@ -191,13 +204,14 @@ cdef complex_t _get_demodulation_signal(
 
     z *= 0.5**(num_demod - 1)
 
-    # TODO transfer
+    if transfer == 2:
+        z *= 2
 
     return z * epsilon0_c * 0.5
 
 
 def ad_output(
-    BaseSimulation sim, Py_ssize_t node_id,
+    BaseSimulation DC, Py_ssize_t dc_node_id,
     const int[:, ::1] homs, object freq, int n, int m,
     const int[:, ::1] mask
 ):
@@ -207,9 +221,9 @@ def ad_output(
         Py_ssize_t field_idx
         Py_ssize_t freq_idx = freq.index
         Py_ssize_t N = homs.shape[0]
-        double epsilon0_c = sim.model._EPSILON0_C
+        double epsilon0_c = DC.model._EPSILON0_C
 
-    if sim.is_modal:
+    if DC.is_modal:
         if n == -1 and m == -1:
             for field_idx in range(N):
                 ni = homs[field_idx][0]
@@ -218,55 +232,51 @@ def ad_output(
                 if HOM.in_mask(ni, mi, mask):
                     continue
 
-                res += sim.get_DC_out_fast(node_id, freq_idx, field_idx)
+                res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
         elif n == -1 and m != -1:
             for field_idx in range(N):
                 if m == homs[field_idx][1]:
-                    res += sim.get_DC_out_fast(node_id, freq_idx, field_idx)
+                    res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
         elif n != -1 and m == -1:
             for field_idx in range(N):
                 if n == homs[field_idx][0]:
-                    res += sim.get_DC_out_fast(node_id, freq_idx, field_idx)
+                    res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
         else:
             if HOM.in_mask(n, m, mask):
                 return res
 
-            res = sim.get_DC_out_fast(node_id, freq_idx, sim.model.mode_index_map[(n, m)])
+            res = DC.get_DC_out_fast(dc_node_id, freq_idx, DC.model.mode_index_map[(n, m)])
 
     else:
-        res = sim.get_DC_out_fast(node_id, freq_idx, 0)
+        res = DC.get_DC_out_fast(dc_node_id, freq_idx, 0)
 
-    if sim._audio_freq and freq.audio_order < 0:
+    if DC._audio_freq and freq.audio_order < 0:
         res = conj(res)
 
     return sqrt(0.5 * epsilon0_c) * res
 
 
 cdef complex_t compute_amplitude(
-    BaseSimulation sim,
-    Py_ssize_t node_id,
+    BaseSimulation DC,
+    BaseSimulation AC,
+    Py_ssize_t dc_node_id,
+    Py_ssize_t ac_node_id,
     const int[:, ::1] homs,
     const int[:, ::1] mask,
+    int *transfer,
     f_ref=None
 ):
     cdef:
         complex_t amplitude = COMPLEX_0
-        complex_t modes_amp = COMPLEX_0
 
         Py_ssize_t field_idx
         Py_ssize_t N = homs.shape[0]
         int n, m
 
-        list frequencies = sim._frequencies
-        double f1_f, f2_f, fref
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t i, j
-
-        complex_t inner, outer
+        double fref = 0
 
         bint mixed = False
 
@@ -281,55 +291,41 @@ cdef complex_t compute_amplitude(
         if HOM.in_mask(n, m, mask):
             continue
 
-        modes_amp = COMPLEX_0
-        for i in range(Nfreqs):
-            f1 = frequencies[i]
-            f1_f = f1.f
-            f1_idx = f1.index
-            for j in range(Nfreqs):
-                f2 = frequencies[j]
-                f2_f = f2.f
-
-                if mixed:
-                    if not Math.float_eq(f1_f - f2_f, f_ref):
-                        continue
-                else:
-                    if not Math.float_eq(f1_f, f2_f):
-                        continue
-
-                f2_idx = f2.index
-
-                outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx)
-                inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx)
-
-                modes_amp += outer * conj(inner)
-
-        amplitude += modes_amp
+        amplitude += compute_mode_amplitude(
+                DC,
+                AC,
+                dc_node_id,
+                ac_node_id,
+                field_idx,
+                field_idx,
+                transfer,
+                fref,
+                mixed
+        )
 
     return amplitude
 
 
 cdef complex_t compute_amplitude_beats(
-    BaseSimulation sim, Py_ssize_t node_id,
-    const int[:, ::1] homs, const int[:, ::1] mask,
+    BaseSimulation DC,
+    BaseSimulation AC,
+    Py_ssize_t dc_node_id,
+    Py_ssize_t ac_node_id,
+    const int[:, ::1] homs,
+    const int[:, ::1] mask,
     double[:, :, :, ::1] beats,
+    int *transfer,
     f_ref=None
 ):
     cdef:
         complex_t amplitude = COMPLEX_0
-        complex_t modes_amp = COMPLEX_0
-        complex_t inner, outer
 
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t field_idx_outer, field_idx_inner
         int n1, m1, n2, m2
         double pd_factor
 
-        list frequencies = sim._frequencies
-        double f1_f, f2_f, fref
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t i, j
+        double fref = 0
 
         bint mixed = False
 
@@ -352,31 +348,118 @@ cdef complex_t compute_amplitude_beats(
             if pd_factor == 0.0:
                 continue
 
-            modes_amp = COMPLEX_0
-            for i in range(Nfreqs):
-                f1 = frequencies[i]
-                f1_f = f1.f
-                f1_idx = f1.index
-                for j in range(Nfreqs):
-                    f2 = frequencies[j]
-                    f2_f = f2.f
+            amplitude += compute_mode_amplitude(
+                    DC,
+                    AC,
+                    dc_node_id,
+                    ac_node_id,
+                    field_idx_outer,
+                    field_idx_inner,
+                    transfer,
+                    fref,
+                    mixed
+            ) * pd_factor
 
-                    if mixed:
-                        if not Math.float_eq(f1_f - f2_f, fref):
-                            continue
-                    else:
-                        if not Math.float_eq(f1_f, f2_f):
-                            continue
+    return amplitude
 
-                    f2_idx = f2.index
 
-                    outer = sim.get_DC_out_fast(node_id, f1_idx, field_idx_outer)
-                    inner = sim.get_DC_out_fast(node_id, f2_idx, field_idx_inner)
+cdef complex_t compute_mode_amplitude(
+    BaseSimulation DC,
+    BaseSimulation AC,
+    Py_ssize_t dc_node_id,
+    Py_ssize_t ac_node_id,
+    Py_ssize_t field_idx_outer,
+    Py_ssize_t field_idx_inner,
+    int *transfer,
+    double f_ref,
+    bint mixed
+):
+    cdef:
+        complex_t amplitude = COMPLEX_0
 
-                    modes_amp += outer * conj(inner) * pd_factor
+        list frequencies = DC._frequencies
+        list sig_frequencies
+        double f1_f, f2_f
+        Py_ssize_t f1_idx, f2_idx
+        Py_ssize_t Nfreqs = len(frequencies)
+        Py_ssize_t Nsigfreqs
+        Py_ssize_t i, j
 
-            amplitude += modes_amp
+        complex_t inner, outer
 
+    if AC is not None:
+        sig_frequencies = AC._frequencies
+        Nsigfreqs = len(sig_frequencies)
+    else:
+        sig_frequencies = []
+        Nsigfreqs = 0
+
+    for i in range(Nfreqs):
+        f1 = frequencies[i]
+        f1_f = f1.f
+        f1_idx = f1.index
+        outer = DC.get_DC_out_fast(dc_node_id, f1_idx, field_idx_outer)
+        for j in range(Nfreqs):
+            f2 = frequencies[j]
+            f2_f = f2.f
+
+            if mixed:
+                if not Math.float_eq(f1_f - f2_f, f_ref):
+                    continue
+            else:
+                if not Math.float_eq(f1_f, f2_f):
+                    continue
+
+            transfer[0] |= 1
+
+            f2_idx = f2.index
+
+            inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
+
+            amplitude += outer * conj(inner)
+
+        if not mixed or AC is None:
+            continue
+
+        for j in range(Nsigfreqs):
+            f2 = sig_frequencies[j]
+            f2_f = f2.f
+
+            if not Math.float_eq(f1_f - f2_f, f_ref):
+                continue
+
+            transfer[0] |= 2
+
+            f2_idx = f2.index
+
+            inner = AC.get_DC_out_fast(ac_node_id, f2_idx, field_idx_inner)
+            if f2.audio_order < 0:
+                inner = conj(inner)
+
+            amplitude += outer * conj(inner)
+
+    if mixed:
+        for i in range(Nsigfreqs):
+            f1 = sig_frequencies[i]
+            f1_f = f1.f
+            f1_idx = f1.index
+            outer = AC.get_DC_out_fast(ac_node_id, f1_idx, field_idx_outer)
+            if f1.audio_order < 0:
+                outer = conj(outer)
+            for j in range(Nfreqs):
+                f2 = frequencies[j]
+                f2_f = f2.f
+
+                if not Math.float_eq(f1_f - f2_f, f_ref):
+                    continue
+
+                transfer[0] |= 2
+
+                f2_idx = f2.index
+
+                inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
+
+                amplitude += outer * conj(inner)
     return amplitude
 
 

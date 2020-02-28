@@ -93,6 +93,10 @@ class PowerDetector(Detector):
 
     def get_output(self, DC, AC):
         dc_node_id = DC.node_id(self._node)
+        if AC is not None:
+            ac_node_id = AC.node_id(self._node)
+        else:
+            ac_node_id = 0
         if self.__mode == "dc":
             power = dc_pd_output(DC, dc_node_id, DC.homs, self.mask, self._beats)
         else:
@@ -120,7 +124,9 @@ class PowerDetector(Detector):
 
             power = mixer_pd_output(
                 DC,
+                AC,
                 dc_node_id,
+                ac_node_id,
                 DC.homs,
                 self.mask,
                 freqs,
