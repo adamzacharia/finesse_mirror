@@ -18,4 +18,3 @@ Methods
 	Modulator.__init__
     Modulator.f
 	Modulator.order
-	Modulator.phase

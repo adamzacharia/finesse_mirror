@@ -24,11 +24,13 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Symbol.__init__
     Symbol.conjugate
+	Symbol.real
+	Symbol.imag
 	Symbol.conj
 	Symbol.exp
 	Symbol.sin
+	Symbol.arcsin
 	Symbol.cos
 	Symbol.tan
 	Symbol.sqrt

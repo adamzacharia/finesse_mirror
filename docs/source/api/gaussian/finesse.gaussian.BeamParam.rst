@@ -15,7 +15,8 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    BeamParam.nr
+    BeamParam.symbolic
+	BeamParam.nr
 	BeamParam.q
 	BeamParam.w
 	BeamParam.divergence
@@ -28,7 +29,8 @@ Methods
     :toctree: generated/
 
 	BeamParam.__init__
-    BeamParam.wavelength
+    BeamParam.eval
+	BeamParam.wavelength
 	BeamParam.z
 	BeamParam.zr
 	BeamParam.beamsize

@@ -26,4 +26,3 @@ Methods
 	BaseTraceSolution.__init__
     BaseTraceSolution.print
 	BaseTraceSolution.get
-	BaseTraceSolution.evaluate

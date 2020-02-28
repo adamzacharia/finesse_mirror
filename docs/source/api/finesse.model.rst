@@ -21,4 +21,3 @@ Dataclasses
     :toctree: model/
 
     PhaseConfig
-	BeamTraceLogging

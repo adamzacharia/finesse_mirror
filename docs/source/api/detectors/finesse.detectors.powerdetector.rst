@@ -13,3 +13,5 @@ Classes
     :toctree: powerdetector/
 
     PowerDetector
+	CustomPD
+	SplitPD

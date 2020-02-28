@@ -12,6 +12,7 @@ Functions
 .. autosummary::
     :toctree: generated/
 
+	construct_grids
     valid_name
 	check_name
 	pairwise

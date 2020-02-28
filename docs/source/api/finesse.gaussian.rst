@@ -14,3 +14,11 @@ Classes
 
     Gauss
 	BeamParam
+
+Functions
+=========
+
+.. autosummary::
+    :toctree: generated/
+
+    transform_beam_param

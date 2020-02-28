@@ -13,6 +13,7 @@ import logging
 import sys
 
 from finesse.exceptions import FinesseException
+from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
 
@@ -25,13 +26,16 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    model : :class:`.Model`
+    model : :class:`.Model` or :class:`.Kat`
         The Finesse model to run.
     """
 
     def __init__(self, model):
         self._solution = None
         self._constraints = []
+
+        if isinstance(model, Kat):
+            model = model.model
         self.model = model
 
     @property

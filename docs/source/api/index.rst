@@ -39,6 +39,7 @@ details of the underlying methods used.
     :toctree: .
 
     finesse.analysis
+    finesse.locks
     finesse.simulations
     finesse.solutions
 

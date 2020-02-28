@@ -21,6 +21,7 @@
 	finesse.gaussian
 	finesse.kat
 	finesse.knm
+	finesse.locks
 	finesse.model
 	finesse.parse
 	finesse.paths

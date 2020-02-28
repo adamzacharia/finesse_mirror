@@ -22,3 +22,12 @@ Properties
 	ABCDSolution.B
 	ABCDSolution.C
 	ABCDSolution.D
+
+Methods
+=======
+
+.. autosummary::
+    :toctree: generated/
+
+	ABCDSolution.__init__
+    ABCDSolution.eval

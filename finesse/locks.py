@@ -1,4 +1,4 @@
-"""Controlling the interferometer via error signals."""
+"""Controlling an interferometer via error signals."""
 
 import logging
 

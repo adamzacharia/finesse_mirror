@@ -16,5 +16,4 @@ Methods
     :toctree: generated/
 
 	PowerDetector.__init__
-    PowerDetector.mask
-	PowerDetector.get_output
+    PowerDetector.get_output

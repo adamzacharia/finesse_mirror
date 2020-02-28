@@ -26,4 +26,6 @@ Methods
     :toctree: generated/
 
 	Detector.__init__
-    Detector.get_output
+    Detector.mask
+	Detector.add_to_mask
+	Detector.get_output

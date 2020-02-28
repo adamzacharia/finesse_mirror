@@ -32,6 +32,7 @@ Properties
 	Model.components
 	Model.detectors
 	Model.cavities
+	Model.locks
 	Model.is_built
 	Model.beam_trace_args
 	Model.last_trace

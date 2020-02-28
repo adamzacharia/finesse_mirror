@@ -20,4 +20,5 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    find_column
+    get_const
+	find_column

@@ -27,6 +27,7 @@ Methods
     :toctree: generated/
 
 	ArraySolution.__init__
+	ArraySolution.get_stacked_data
     ArraySolution.expand
 	ArraySolution.update
 	ArraySolution.plot

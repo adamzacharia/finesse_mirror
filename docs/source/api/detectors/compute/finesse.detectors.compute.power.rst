@@ -13,4 +13,5 @@ Functions
     :toctree: generated/
 
     dc_pd_output
+	mixer_pd_output
 	ad_output
