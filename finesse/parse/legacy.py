@@ -1347,12 +1347,17 @@ class _KatYACC(Parser):
             return p.string_list
 
     # List of frequency-phase pairs
-    @_("NUMBER STRING", "frequency_list NUMBER STRING")
+    @_(
+        "NUMBER STRING",
+        "NUMBER NUMBER",
+        "frequency_list NUMBER STRING",
+        "frequency_list NUMBER NUMBER",
+    )
     def frequency_list(self, p):
         if len(p) == 2:
-            return [[p.NUMBER, p.STRING]]
+            return [[p[0], p[1]]]
         else:
-            p.frequency_list.append([p.NUMBER, p.STRING])
+            p.frequency_list.append([p[1], p[2]])
             return p.frequency_list
 
     # List of attribute-value pairs
