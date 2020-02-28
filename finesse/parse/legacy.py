@@ -1260,6 +1260,12 @@ class _KatYACC(Parser):
     tokens.remove("COMMENT_START")
     tokens.remove("GNUPLOT_START")
 
+    # Setting STRING and NUMBER to have the same precedence and be right-associative solves the
+    # shift/reduce conflict caused by the frequency_list rule in favour of shifting. We must then
+    # be careful to extract the final string, as for e.g. the powerdetector, this is actually a
+    # node name, not a phase.
+    precedence = (("right", "STRING", "NUMBER"),)
+
     def __init__(self):
         self.reset()
 
@@ -1339,6 +1345,15 @@ class _KatYACC(Parser):
         else:
             p.string_list.append(p.STRING)
             return p.string_list
+
+    # List of frequency-phase pairs
+    @_("NUMBER STRING", "frequency_list NUMBER STRING")
+    def frequency_list(self, p):
+        if len(p) == 2:
+            return [[p.NUMBER, p.STRING]]
+        else:
+            p.frequency_list.append([p.NUMBER, p.STRING])
+            return p.frequency_list
 
     # List of attribute-value pairs
     @_("STRING NUMBER", "attribute_list STRING NUMBER")
@@ -1548,7 +1563,11 @@ class _KatYACC(Parser):
         block = self.block
         self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
 
-    @_("POWER_DETECTOR STRING STRING", "POWER_DETECTOR STRING number_list STRING")
+    @_(
+        "POWER_DETECTOR STRING STRING",
+        "POWER_DETECTOR STRING frequency_list optstr",
+        "POWER_DETECTOR STRING number_list STRING",
+    )
     def instruction(self, p):
         # Parameters shared by all photodetectors.
         params = ["name", "node"]
@@ -1556,9 +1575,24 @@ class _KatYACC(Parser):
 
         ps = ["f{}", "phase{}"]
         if len(values) == 3:
-            for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2))
-            values = [values[0], *values[1], values[2]]
+            try:
+                p.number_list
+                for n in range(len(values[1])):
+                    params.insert(n + 1, ps[n % 2].format(n // 2))
+                values = [values[0], *values[1], values[2]]
+            except KeyError:
+                if p.optstr is None:
+                    # We've grabbed the node as part of the frequency list, so put it back in the
+                    # right place
+                    values[2] = values[1][-1].pop()
+                for n in range(len(values[1])):
+                    for m in range(len(values[1][n])):
+                        params.insert(2 * n + m + 1, ps[m].format(n))
+                values = [
+                    values[0],
+                    *[param for pair in values[1] for param in pair],
+                    values[2],
+                ]
 
         block = self.block
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
