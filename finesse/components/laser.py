@@ -170,21 +170,15 @@ class Laser(Connector, FrequencyGenerator):
             amp_sig = 0.5
             phase_sig = np.exp(1j * freq.audio_order * np.pi / 2)
             freq_sig = np.exp(1j * (np.pi / 2 - freq.audio_order * np.pi / 2))
-            freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f
+            freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f.eval()
 
-            with sim.component_edge_fill(
-                self, "amp_sig.i->p1.o", None, freq
-            ) as mat:
+            with sim.component_edge_fill(self, "amp_sig.i->p1.o", None, freq) as mat:
                 np.matmul(self.__I, car * pc * factor * amp_sig, out=mat[:])
 
-            with sim.component_edge_fill(
-                self, "phase_sig.i->p1.o", None, freq
-            ) as mat:
+            with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
                 np.matmul(self.__I, car * pc * factor * phase_sig, out=mat[:])
 
-            with sim.component_edge_fill(
-                self, "freq_sig.i->p1.o", None, freq
-            ) as mat:
+            with sim.component_edge_fill(self, "freq_sig.i->p1.o", None, freq) as mat:
                 np.matmul(self.__I, car * pc * factor * freq_sig, out=mat[:])
 
     def _fill_rhs(self, sim):

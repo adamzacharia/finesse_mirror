@@ -730,7 +730,9 @@ class KatParser:
                 else:
                     component = model.elements[put["component"]]
 
-                    if isinstance(component, detectors.Pixel):
+                    if isinstance(component, components.SignalGenerator):
+                        setattr(model.fsig, put["parameter"], value)
+                    elif isinstance(component, detectors.Pixel):
                         if isinstance(camera_replacement, detectors.ScanLine) and put[
                             "parameter"
                         ] in ("x", "y"):
