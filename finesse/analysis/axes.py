@@ -121,6 +121,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 for lock in self.model.locks:
                     lock.reset()
 
+                mask_this_point = False  # should this data point be masked as invalid
                 lock_iter = 0
                 while (
                     not lock_iter
@@ -133,10 +134,16 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                     )
                     and lock_iter <= locksteps
                 ):
-                    carrier.run()
+                    if carrier.run() is None:
+                        mask_this_point = True
 
-                    if signal is not None:
-                        signal.run(carrier)
+                    if not mask_this_point and signal is not None:
+                        if signal.run(carrier) is None:
+                            mask_this_point = True
+
+                    if mask_this_point:
+                        LOGGER.error("Masking simulation outputs at index %s", idx)
+                        break
 
                     for lock in self.model.locks:
                         lock.run(idx, lock_iter)
@@ -155,7 +162,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 #      array in output to this value
                 #   2) gets the feedback_signal property of each lock and sets idx
                 #      of corresponding array in output to this value
-                self._solution.update(idx)
+                self._solution.update(idx, mask_this_point)
 
         finally:
             # If the passed model was already built then we need

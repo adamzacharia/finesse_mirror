@@ -12,7 +12,7 @@ from finesse.components import Beamsplitter, Space
 from finesse.components.general import InteractionType, Surface
 
 from finesse.enums import BeamParamSetState, TraceType
-from finesse.exceptions import TotalReflectionError
+from finesse.exceptions import TotalReflectionError, BeamTraceException
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.paths import OpticalPath
 from finesse.solutions import TraceDataEntry, UtilityTraceSolution
@@ -442,8 +442,13 @@ class Tracer(object):
                 try:
                     Mabcd_x = to_comp.ABCD(curr_node, next_node, direction="x")
                     Mabcd_y = to_comp.ABCD(curr_node, next_node, direction="y")
-                except TotalReflectionError:
-                    raise
+                except TotalReflectionError as ex:
+                    msg = f"""Bug detected in beam tracing!
+
+                    {str(ex)}
+                    """.strip()
+
+                    raise BeamTraceException(msg)
             else:
                 next_node = curr_node
                 Mabcd_x = self.__identity

@@ -394,8 +394,8 @@ class Beamsplitter(Surface):
 
         if not symbolic and abs(sin_alpha2) > 1.0:
             raise TotalReflectionError(
-                "Total reflection at beamsplitter: {}, when "
-                "tracing from {} to {}".format(self, from_node, to_node),
+                f"Total reflection at beamsplitter {self.name}, when "
+                f"tracing from {from_node.full_name} to {to_node.full_name}",
                 from_node,
                 to_node,
             )

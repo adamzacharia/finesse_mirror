@@ -650,7 +650,9 @@ cdef class BaseSimulation:
         bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
     ):
         if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
+            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+                return 1
+
             # explicitly set force to False here as we want to make sure (if some default
             # values are changed in the future) that re-computing of knm matrices and
             # gouy phases are only performed if necessary
@@ -666,6 +668,8 @@ cdef class BaseSimulation:
             self._clear_rhs()
         if fill_rhs:
             self.fill_rhs()
+
+        return 0
 
     def run(
         self, carriers=None,
@@ -702,7 +706,8 @@ cdef class BaseSimulation:
         if not self.model.is_built:
             raise Exception("Model has not been built")
 
-        self._fill(carriers, zero_rhs, fill_rhs, fill_matrix)
+        if self._fill(carriers, zero_rhs, fill_rhs, fill_matrix):
+            return None
 
         self.solve()
 

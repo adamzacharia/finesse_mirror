@@ -4,6 +4,7 @@ import numpy as np
 import logging
 from .base import BaseSolution
 
+from finesse.detectors import Detector
 from finesse.plotting import plot
 
 LOGGER = logging.getLogger(__name__)
@@ -50,7 +51,6 @@ class ArraySolution(BaseSolution):
             outputs, N-dimensional outputs can be specified by using tuples, i.e.
             (10,5,100) for a 3D array with the requested sizes.
         """
-        self._outputs = {}
         self._num = -1
         self._model = model
         self._units = []
@@ -116,18 +116,25 @@ class ArraySolution(BaseSolution):
 
     def __getitem__(self, key):
         if hasattr(key, "name"):
-            # need to do this otherwise retrieval of detector ouputs with dtype=np.ndarray
-            # will give an array(array([[]])) creature rather than just array([[]]) - the
-            # former of which is not nice to try to manipulate for users unaware of this
-            if self.shape == ():
-                return self._outputs[key.name][()]
+            key = key.name
 
-            return self._outputs[key.name]
-        else:
-            if self.shape == ():
-                return self._outputs[key][()]
+        # NOTE: indexing with empty tuple here to avoid handling an array(array(...))
+        #       type creature -> this is just a consequence of using structured numpy
+        #       arrays where the inner dtype can be a np.ndarray itself
+        out = self._outputs[key][()]
 
-            return self._outputs[key]
+        obj = self._model.elements[key]
+        if isinstance(obj, Detector) and obj.dtype == np.ndarray:
+            # TODO (sjr) Yet again, numpy arrays within the structured array prove
+            #            to be a right pain. No simple way (and possibly no way at all)
+            #            to mask these kind of outputs for now.
+            LOGGER.info(
+                "Masking not yet implemented for outputs where "
+                "the detector.dtype == np.ndarray"
+            )
+            return out
+
+        return np.ma.masked_invalid(out)[()]
 
     def get_stacked_data(self, key):
         """Retrieves the data for the specified detector output `key` as a
@@ -163,7 +170,7 @@ class ArraySolution(BaseSolution):
 
         return data
 
-    def update(self, index):
+    def update(self, index, mask=False):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
@@ -175,17 +182,32 @@ class ArraySolution(BaseSolution):
         index : (int, ...)
            Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
+
+        mask : boolean
+            Sets the `index` of all outputs to `np.nan` if true. This should
+            be used when a recoverable invalidity has occurred at some point
+            in the scan of a parameter of a simulation - e.g. invalid beam
+            tracing due to instabilities.
         """
         for det in self._model.detectors:
-            o = det.get_output(
-                self._model.carrier_simulation, self._model.signal_simulation
-            )
-            # don't use __getitem__ here as it would try to item assign via a scalar
-            # for simulations with no x-axis (see comment in __getitem__ for more info)
+            if not mask:
+                o = det.get_output(
+                    self._model.carrier_simulation, self._model.signal_simulation
+                )
+            else:
+                o = np.nan
+
+            # NOTE: Purposily not using self[det.name][index] here as this
+            #       would call __getitem__ which does masking
             self._outputs[det.name][index] = o
 
         for lock in self._model.locks:
-            self._outputs[lock.name][index] = lock.feedback_signal
+            if not mask:
+                fb_sig = lock.feedback_signal
+            else:
+                fb_sig = np.nan
+
+            self._outputs[lock.name][index] = fb_sig
 
         self._num += 1
 

@@ -158,6 +158,7 @@ class Model(object):
             "disable": None,
             "set_symmetric": True,
             "store": True,
+            "invalid_action": "raise",
         }
         self.__prev_beam_trace_args = None
 
@@ -2165,7 +2166,13 @@ class Model(object):
         return ABCDSolution(M, direction, symbolic)
 
     def beam_trace(
-        self, startnode=None, order=None, disable=None, set_symmetric=True, store=True,
+        self,
+        startnode=None,
+        order=None,
+        disable=None,
+        set_symmetric=True,
+        store=True,
+        invalid_action="raise",
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2196,15 +2203,26 @@ class Model(object):
             Flag to determine whether to store the results of a beam trace in
             in the :attr:`Model.last_trace` property. Defaults to `True`.
 
+        invalid_action : str, optional
+            Specifies the action to take when an invalid beam trace is encountered
+            (i.e. when a beam trace cannot be performed due to no stable cavities nor
+            manually set beam parameters present). This can be ('raise', 'mask' or
+            'return_last').
+
+            A value of 'raise' indicates that an exception should be raised, 'mask'
+            sets the `last_trace` property to None and returns None, whilst
+            'return_last' just returns the last valid trace solution.
+
         Raises
         ------
         e1 : :class:`.NodeException`
             If there are no nodes in the configuration with
             a beam parameter defined.
 
-        e2 : RuntimeError
-            If a cavity within the model is unstable or if not
-            all nodes have been traced upon completion.
+        e2 : :class:`finesse.exceptions.BeamTraceException`
+            If there are no stable cavities nor manually set beam parameters present
+            in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
+            during the beam tracing routine.
 
         Returns
         -------
@@ -2225,10 +2243,7 @@ class Model(object):
             return self.__last_trace
 
         if not self.__cavities and not self.__gauss_commands:
-            raise BeamTraceException(
-                "No cavity given nor manual beam parameter set, unable "
-                "to perform a beam trace"
-            )
+            return self.__handle_invalid_trace(invalid_action, self.__cavities, store)
 
         # perform an update on all cavities in case something changed
         for cav in self.__cavities.keys():
@@ -2261,12 +2276,7 @@ class Model(object):
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            raise BeamTraceException(
-                "No stable cavity given nor manual beam parameter set, unable "
-                "to perform a beam trace. Make sure you have set the correct signs "
-                "on the surface curvatures - i.e. typically negative for input mirror "
-                "and positive for end mirror, in the case of a Fabry-Perot cavity."
-            )
+            return self.__handle_invalid_trace(invalid_action, cavities, store)
 
         LOGGER.info(f"Beam trace triggered on {self}")
 
@@ -2392,14 +2402,63 @@ class Model(object):
         LOGGER.debug("\n%s", trace)
 
         if store:
-            self.__last_trace = trace
-            self._trace_changed = True
-            if not self.__force_retrace_all:
-                self._retrace_required = False
+            self.__store_trace_results(trace)
 
         self.__prev_beam_trace_args = state
 
         return trace
+
+    def __store_trace_results(self, trace_solution):
+        self.__last_trace = trace_solution
+        self._trace_changed = True
+
+        if not self.__force_retrace_all:
+            self._retrace_required = False
+
+    def __handle_invalid_trace(self, invalid_action, cavities, store):
+        msg = f"""Unable to perform a beam trace!
+
+    - No manually set beam parameters have been specified.
+            """
+
+        crit = ", ".join(
+            [f"{cav.name}: g = {cav.stability}" for cav in cavities if cav.is_critical]
+        )
+        unst = ", ".join(
+            [
+                f"{cav.name}: g = {cav.stability}"
+                for cav in cavities
+                if not cav.is_stable
+            ]
+        )
+
+        if cavities:
+            msg += f"""
+    - All cavities included in the model are unstable / critical.
+        - Critical cavities -- {crit}
+        - Unstable cavities -- {unst}
+            """
+        else:
+            msg += """
+    - No cavities are present in the model. Note that cavity objects must be
+      explicitly added, they are NOT auto-generated from your configuration.
+            """
+
+        if invalid_action.casefold() == "raise":
+            raise BeamTraceException(msg)
+        elif invalid_action.casefold() == "mask":
+            msg += "\n\nSetting last_trace to None.\n"
+            LOGGER.error(msg)
+
+            if store:
+                self.__store_trace_results(None)
+
+            return None
+        elif invalid_action.casefold() == "return_last":
+            msg += "\n\nReturning the last valid beam trace solution.\n"
+            LOGGER.error(msg)
+
+            return self.last_trace
 
     def __check_qs_set(
         self, gausses, trace_results, set_symmetric, predecessors_traced=False,
@@ -2437,9 +2496,9 @@ class Model(object):
                     gausses, trace_results, set_symmetric, predecessors_traced=True,
                 )
             else:
-                names = [n.full_name for n in diff]
+                names = ", ".join([node.full_name for node in diff])
                 raise BeamTraceException(
-                    "Fatal error in beam tracing, not all "
+                    "Bug detected in beam tracing, not all "
                     "node q values have been set! The following "
                     f"nodes have not been set: {names}"
                 )

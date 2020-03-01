@@ -83,7 +83,8 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
     def _pre_run(self, **kwargs):
         """Runs before the main simulation."""
-        pass
+        invalid_action = kwargs.get("invalid_action", "mask")
+        self.model.beam_trace_args["invalid_action"] = invalid_action
 
     @abc.abstractmethod
     def _run(self):
@@ -95,7 +96,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
     def _post_run(self, **kwargs):
         """Runs after the main simulation."""
-        pass
+        self.model.beam_trace_args["invalid_action"] = "raise"
 
     def _eval_constraints(self):
         """Evaluates the simulation results against the constraints defined in this analysis."""
