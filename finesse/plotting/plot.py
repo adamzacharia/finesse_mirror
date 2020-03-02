@@ -595,10 +595,13 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
             phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
             phase_ax.legend()
         elif out.axes == 1:
-            data = np.vstack(out[det][:])
             extent = [x.min(), x.max(), out.x1.min(), out.x1.max()]
 
+            data = out[det]
             amp_data = np.abs(data)
+            phase_data = np.angle(data)
+            if degrees:
+                phase_data = np.degrees(phase_data)
 
             norm = None
             if log:
@@ -614,13 +617,8 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
             )
             add_colorbar(mag_im, label=r"Amplitude [$\sqrt{W}$ px]")
 
-            phase = np.angle(data)
             phase_im = phase_ax.imshow(
-                np.degrees(phase) if degrees else phase,
-                extent=extent,
-                origin="lower",
-                aspect="auto",
-                cmap=cmap,
+                phase_data, extent=extent, origin="lower", aspect="auto", cmap=cmap,
             )
             add_colorbar(phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]")
 
@@ -640,13 +638,16 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
             else:
                 figures[ScanLine] = [fig]
         else:
-            data = out[det]
             extent = [x.min(), x.max(), out.x1.min(), out.x1.max()]
 
-            ims = []
+            data = out[det]
+            amp_data = np.abs(data)
+            phase_data = np.angle(data)
+            if degrees:
+                phase_data = np.degrees(phase_data)
 
             init_mag_im = mag_ax.imshow(
-                np.abs(np.vstack(data[0][:])),
+                amp_data[0],
                 extent=extent,
                 origin="lower",
                 cmap=cmap,
@@ -670,12 +671,8 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                 color="white",
             )
 
-            init_phase_data = np.angle(np.vstack(data[0][:]))
-            if degrees:
-                init_phase_data = np.degrees(init_phase_data)
-
             init_phase_im = phase_ax.imshow(
-                init_phase_data,
+                phase_data[0],
                 extent=extent,
                 origin="lower",
                 cmap=cmap,
@@ -694,15 +691,11 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                 color="white",
             )
 
-            ims.append([init_mag_im, init_phase_im, m_txt_handle, p_txt_handle])
+            ims = [[init_mag_im, init_phase_im, m_txt_handle, p_txt_handle]]
 
             for i in np.arange(1, out.x2.size):
                 mag_im = mag_ax.imshow(
-                    np.abs(np.vstack(data[i][:])),
-                    extent=extent,
-                    cmap=cmap,
-                    aspect="auto",
-                    animated=True,
+                    amp_data[i], extent=extent, cmap=cmap, aspect="auto", animated=True,
                 )
 
                 m_txt_handle = mag_ax.text(
@@ -715,12 +708,12 @@ def __plot_scan_lines_out(out, dets, log, index, degrees, cmap, figures, animati
                     color="white",
                 )
 
-                phase_data = np.angle(np.vstack(data[i][:]))
-                if degrees:
-                    phase_data = np.degrees(phase_data)
-
                 phase_im = phase_ax.imshow(
-                    phase_data, extent=extent, cmap=cmap, aspect="auto", animated=True,
+                    phase_data[i],
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="auto",
+                    animated=True,
                 )
 
                 p_txt_handle = phase_ax.text(
@@ -905,20 +898,20 @@ def __plot_complex_cameras_out(
                 )
                 continue
 
-            amp_data = np.abs(out[det])
+            amp_data = np.abs(out[det]).T
+            phase_data = np.angle(out[det]).T
+            if degrees:
+                phase_data = np.degrees(phase_data)
 
             # need to do an initial plot on first data point to create
             # the colorbar - this then gets updated when the image changes
             init_ccd_im = ccd_ax.imshow(
-                amp_data[0].T, extent=extent, cmap=cmap, animated=True
+                amp_data[0], extent=extent, cmap=cmap, animated=True
             )
             add_colorbar(init_ccd_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
 
-            first_phase_data = np.angle(out[det][0])
-            if degrees:
-                first_phase_data = np.degrees(first_phase_data)
             init_phase_im = pcam_ax.imshow(
-                first_phase_data.T, extent=extent, cmap=cmap, animated=True
+                phase_data[0], extent=extent, cmap=cmap, animated=True
             )
             add_colorbar(
                 init_phase_im,
@@ -928,13 +921,10 @@ def __plot_complex_cameras_out(
 
             for i in np.arange(1, out.x1.size):
                 ccd_im = ccd_ax.imshow(
-                    amp_data[i].T, extent=extent, cmap=cmap, animated=True
+                    amp_data[i], extent=extent, cmap=cmap, animated=True
                 )
-                ith_phase_data = np.angle(out[det][i])
-                if degrees:
-                    ith_phase_data = np.degrees(ith_phase_data)
                 phase_im = pcam_ax.imshow(
-                    ith_phase_data.T, extent=extent, cmap=cmap, animated=True
+                    phase_data[i], extent=extent, cmap=cmap, animated=True
                 )
                 ims.append([ccd_im, phase_im])
 

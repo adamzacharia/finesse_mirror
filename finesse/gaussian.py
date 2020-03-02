@@ -15,7 +15,7 @@ from finesse.utilities.maths import complex_equal, transform_q
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
-    """Transforms a beam parameter `q1` by the matrix `ABCD`.
+    r"""Transforms a beam parameter `q1` by the matrix `ABCD`.
 
     The value of the new beam parameter returned is given by the
     Kogelnik transformation,

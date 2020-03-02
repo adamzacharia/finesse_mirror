@@ -112,9 +112,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                     signal.__enter__()
 
             # Now we loop over the actual simulation and run each point
-            shapes = tuple(np.size(_) for _ in axes)
-
-            for idx in np.ndindex(shapes):
+            for idx in np.ndindex(out_shape):
                 for p, ax, i, offset in zip(params, axes, idx, offsets):
                     p.value = ax[i] + offset
 
@@ -132,7 +130,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                             or not all(idx)
                         )
                     )
-                    and lock_iter <= locksteps
+                    and lock_iter < locksteps
                 ):
                     if carrier.run() is None:
                         mask_this_point = True
@@ -150,7 +148,7 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
 
                     lock_iter += 1
 
-                if lock_iter == locksteps + 1:
+                if lock_iter == locksteps:
                     # TODO (sjr) add more debugging info to this log statement
                     LOGGER.warn(
                         "The following locks failed: %s",

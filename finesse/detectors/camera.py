@@ -50,6 +50,11 @@ class Camera(Detector, ABC):
         """
         return self.__single_freq
 
+    @property
+    @abstractmethod
+    def shape(self):
+        pass
+
     def _recompute(self, changing, freqs_changing):
         return (
             changing
@@ -146,6 +151,10 @@ class _ImageCamera(Camera, ABC):
     @property
     def y(self):
         return self.__y
+
+    @property
+    def shape(self):
+        return self.x.shape[0], self.y.shape[0]
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -410,6 +419,13 @@ class ScanLine(Camera):
     def direction(self):
         return self.__direction
 
+    @property
+    def shape(self):
+        if self.direction == "x":
+            return self.x.shape
+
+        return self.y.shape
+
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
         sim, freq, cache = self._caching(is_changing, values["f"], DC, AC)
@@ -497,6 +513,10 @@ class Pixel(Camera):
         self.x = x
         self.y = y
         self._out = complex(0, 0)
+
+    @property
+    def shape(self):
+        return ()
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()

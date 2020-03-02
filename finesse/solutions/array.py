@@ -4,7 +4,7 @@ import numpy as np
 import logging
 from .base import BaseSolution
 
-from finesse.detectors import Detector
+import finesse.detectors as detectors
 from finesse.plotting import plot
 
 LOGGER = logging.getLogger(__name__)
@@ -63,7 +63,12 @@ class ArraySolution(BaseSolution):
         dtypes = []
 
         for det in model.detectors:
-            dtypes.append((det.name, det.dtype))
+            if isinstance(det, (detectors.ComplexCamera, detectors.ScanLine)):
+                dtypes.append((det.name, np.complex128, det.shape))
+            elif isinstance(det, detectors.CCD):
+                dtypes.append((det.name, np.float64, det.shape))
+            else:
+                dtypes.append((det.name, det.dtype))
 
         for lock in model.locks:
             dtypes.append((lock.name, np.float64))
@@ -118,57 +123,10 @@ class ArraySolution(BaseSolution):
         if hasattr(key, "name"):
             key = key.name
 
-        # NOTE: indexing with empty tuple here to avoid handling an array(array(...))
-        #       type creature -> this is just a consequence of using structured numpy
-        #       arrays where the inner dtype can be a np.ndarray itself
+        # NOTE: indexing with empty tuple here to handle noxaxis type outputs
         out = self._outputs[key][()]
 
-        obj = self._model.elements[key]
-        if isinstance(obj, Detector) and obj.dtype == np.ndarray:
-            # TODO (sjr) Yet again, numpy arrays within the structured array prove
-            #            to be a right pain. No simple way (and possibly no way at all)
-            #            to mask these kind of outputs for now.
-            LOGGER.info(
-                "Masking not yet implemented for outputs where "
-                "the detector.dtype == np.ndarray"
-            )
-            return out
-
         return np.ma.masked_invalid(out)[()]
-
-    def get_stacked_data(self, key):
-        """Retrieves the data for the specified detector output `key` as a
-        contiguous array (with a dtype equivalent to the detector dtype) of
-        all of the sub-arrays for each data point.
-
-        This can be useful for performing numpy array operations (via ufuncs)
-        on all of the data, or for comparing / saving the data from this detetor
-        as a single block.
-
-        Note that for an ArraySolution object ``out``, this method will simply
-        return ``out[key]`` if the dtype of the detector pointed to by `key` is
-        not a :class:`numpy.ndarray`.
-
-        Parameters
-        ----------
-        key : str, :class:`finesse.detectors.Detector`
-            The name of the detector or the detector instance itself.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            An array of all the data from the detector for every data point.
-        """
-        data = self[key]
-
-        if data.dtype == object:
-            # TODO (sjr) this works for simple cases where we have, e.g., a ScanLine
-            #            detector with an xaxis or a CCD with an xaxis, but I'll need
-            #            to do something extra for multiple xaxis sweeps with these
-            #            detector types
-            return np.vstack(data)
-
-        return data
 
     def update(self, index, mask=False):
         """

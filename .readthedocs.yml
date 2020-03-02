@@ -1,6 +1,8 @@
 version: 2
 
-formats: all
+formats:
+    - htmlzip
+    - pdf
 
 conda:
     environment: environment.yml
