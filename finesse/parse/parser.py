@@ -103,7 +103,7 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "xaxis": analysis.xaxis,
+        "xaxis": analysis.axes.X1Axis,
     }
 
     def __init__(self, prefix=None):
@@ -312,8 +312,8 @@ class KatParser:
                 clean_exception(e, _analysis)
                 raise
 
-        if len(analyses) == 0:
-            analyses.append(analysis.noxaxis(model))
+        if not analyses:
+            analyses.append(analysis.axes.X0Axis(model))
 
         for comp in model.elements.values():
             for param in comp._params:

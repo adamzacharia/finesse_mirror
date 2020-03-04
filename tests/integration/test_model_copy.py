@@ -39,8 +39,8 @@ class CavityModelCopyTestCase(TestCase):
         cls.model = M.model
         cls.model_copy = copy.deepcopy(cls.model)
 
-        cls.out = analysis.xaxis(cls.model.ITM.phi, -180, 180, 400).run()
-        cls.out_copy = analysis.xaxis(cls.model_copy.ITM.phi, -180, 180, 400).run()
+        cls.out = analysis.xaxis(cls.model.ITM.phi, -180, 180, 400)
+        cls.out_copy = analysis.xaxis(cls.model_copy.ITM.phi, -180, 180, 400)
 
     def test_laser_copied(self):
         laser = self.model.L0

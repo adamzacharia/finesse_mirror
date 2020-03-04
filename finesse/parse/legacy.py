@@ -545,7 +545,7 @@ class KatParser:
             if x2axis is None:
                 if camera_replacement is None:
                     analyses.append(
-                        analysis.xaxis(
+                        analysis.axes.X1Axis(
                             xaxis["parameter"],
                             xaxis["min"],
                             xaxis["max"],
@@ -614,7 +614,7 @@ class KatParser:
                 if x3axis is None:
                     if camera_replacement is None:
                         analyses.append(
-                            analysis.x2axis(
+                            analysis.axes.X2Axis(
                                 xaxis["parameter"],
                                 xaxis["min"],
                                 xaxis["max"],
@@ -631,7 +631,7 @@ class KatParser:
                         )
                     elif isinstance(camera_replacement, detectors.ScanLine):
                         analyses.append(
-                            analysis.xaxis(
+                            analysis.axes.X1Axis(
                                 x2axis["parameter"],
                                 x2axis["min"],
                                 x2axis["max"],
@@ -661,7 +661,7 @@ class KatParser:
 
                     if camera_replacement is None:
                         analyses.append(
-                            analysis.x3axis(
+                            analysis.axes.X3Axis(
                                 xaxis["parameter"],
                                 xaxis["min"],
                                 xaxis["max"],
@@ -684,7 +684,7 @@ class KatParser:
                         )
                     elif isinstance(camera_replacement, detectors.ScanLine):
                         analyses.append(
-                            analysis.x2axis(
+                            analysis.axes.X2Axis(
                                 x2axis["parameter"],
                                 x2axis["min"],
                                 x2axis["max"],
@@ -701,7 +701,7 @@ class KatParser:
                         )
                     elif isinstance(camera_replacement, detectors.ComplexCamera):
                         analyses.append(
-                            analysis.xaxis(
+                            analysis.axes.X1Axis(
                                 x3axis["parameter"],
                                 x3axis["min"],
                                 x3axis["max"],
@@ -781,8 +781,8 @@ class KatParser:
                     else:
                         setattr(component, put["parameter"], value)
 
-        if len(analyses) == 0:
-            analyses.append(analysis.noxaxis(model))
+        if not analyses:
+            analyses.append(analysis.axes.X0Axis(model))
 
         return Kat(model, analyses)
 

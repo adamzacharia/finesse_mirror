@@ -18,4 +18,4 @@ ifo.maxtem = 6
 ifo.add(PowerDetector("pd_out", ifo.BS.p4.o))
 
 
-xaxis(ifo.ITMX.xbeta, 0, 100e-6, 100).run().plot()
+xaxis(ifo.ITMX.xbeta, 0, 100e-6, 100).plot()
