@@ -14,7 +14,7 @@ from finesse.utilities.maths import transform_q
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities import refractive_indices
+from finesse.utilities import refractive_index
 
 
 LOGGER = logging.getLogger(__name__)
@@ -140,7 +140,8 @@ class Isolator(Connector):
         qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
         qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
-        nr1, nr2 = refractive_indices(self.p1, self.p2)
+        nr1 = refractive_index(self.p1) or None
+        nr2 = refractive_index(self.p2) or None
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm

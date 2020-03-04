@@ -13,7 +13,7 @@ from finesse.element import ModelElement, model_parameter, Rebuild
 from finesse.knm import compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.knm import log_knm_matrix
 from finesse.utilities.maths import transform_q
-from finesse.utilities import refractive_indices
+from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
@@ -286,7 +286,8 @@ class Modulator(Connector, FrequencyGenerator):
         qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
         qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
-        nr1, nr2 = refractive_indices(self.p1, self.p2)
+        nr1 = refractive_index(self.p1) or 1
+        nr2 = refractive_index(self.p2) or 1
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm

@@ -153,6 +153,8 @@ class Space(Connector):
         return value
 
     def _check_nr(self, value):
+        if value <= 0:
+            raise ValueError("Index of refraction must be > 0")
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         if self.has_model:

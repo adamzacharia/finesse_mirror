@@ -173,7 +173,8 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
                 np.dot(mirror.K22, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 
-def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, double lambda0):
+def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, double cos_alpha,
+        double cos_alpha_2, double lambda0):
     cdef:
         double f0 = C_LIGHT / lambda0
         double k0 = 2 * PI / lambda0
@@ -189,7 +190,6 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
 
         complex_t _tuning
         complex_t _ctuning
-        double _cos_alpha = cos(Math.radians(values['alpha']))
 
         double fval # current value of the frequency object
         double f_car # current value of the frequency object's carrier
@@ -197,7 +197,7 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
 
         # scaling factors for longitudinal motion
         # TODO (phil): should this k be carrier-specific?
-        complex_t long_to_field = 1j * k0 * _r * _cos_alpha * x_scale
+        complex_t long_to_field = 1j * k0 * _r * x_scale
         complex_t field_to_long
 
         BaseSimulation carrier
@@ -220,8 +220,8 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
         fval = <double>freq.f
         phi_scaled = phi * (1 + fval / f0)
 
-        _tuning = cexp(2.0j * phi_scaled * _cos_alpha)
-        _ctuning = conj(_tuning)
+        _tuning = cexp(2.0j * phi_scaled * cos_alpha)
+        _ctuning = cexp(-2.0j * phi_scaled * cos_alpha_2)
 
         # Need to conjugate lower sideband in audio calculations
         is_lower_sb = sim._audio_freq and freq.audio_order == -1
@@ -306,71 +306,71 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
             # -------------------------------------------------
             # - Longitudinal
             # -------------------------------------------------
-            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale) * _cos_alpha
+            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
 
             with sim.component_edge_fill(
                 beamsplitter, 'p1.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p1.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p2.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p2_i.T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, c_p2_i.conj().T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p2.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p2_o.T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.T, out=mat[:])
                 else:
-                    np.multiply(-1 * field_to_long, c_p2_o.conj().T, out=mat[:])
+                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p3.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p3_i.T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p3_i.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, c_p3_i.conj().T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p3_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p3.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p3_o.T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p3_o.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, c_p3_o.conj().T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p3_o.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p4.i->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p4_i.T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p4_i.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, c_p4_i.conj().T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p4_i.conj().T, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'p4.o->mech.z', freq, None
             ) as mat:
                 if is_lower_sb:
-                    np.multiply(field_to_long, c_p4_o.T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p4_o.T, out=mat[:])
                 else:
-                    np.multiply(field_to_long, c_p4_o.conj().T, out=mat[:])
+                    np.multiply(field_to_long * cos_alpha_2, c_p4_o.conj().T, out=mat[:])
 
 
             # -------------------------------------------------
@@ -382,30 +382,30 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
             # as the generated sidebands only propagate 1 "tuning distance", so
             # _tuning is not correct anymore.
 
-            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0) * _cos_alpha)
-            _ctuning = conj(_tuning)
+            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha)
+            _ctuning = cexp(-1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha_2)
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K21, long_to_field * c_p2_i * _tuning, out=mat[:])
+                np.dot(beamsplitter.K21, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K12, long_to_field * c_p1_i * _tuning, out=mat[:])
+                np.dot(beamsplitter.K12, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
 
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the beamsplitter
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p3.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K43, -1 * long_to_field * c_p4_i * _ctuning, out=mat[:])
+                np.dot(beamsplitter.K43, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p4.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K34, -1 * long_to_field * c_p3_i * _ctuning, out=mat[:])
+                np.dot(beamsplitter.K34, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
 def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
     cdef:

@@ -20,7 +20,7 @@ from finesse.knm import (
     knm_loss,
 )
 from finesse.knm import log_knm_matrix
-from finesse.utilities import refractive_indices
+from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.matrixfill import mirror_fill
@@ -280,7 +280,8 @@ class Mirror(Surface):
 
         # transmission
 
-        nr1, nr2 = refractive_indices(from_node, to_node, symbolic)
+        nr1 = refractive_index(from_node, symbolic) or 1
+        nr2 = refractive_index(to_node, symbolic) or 1
 
         M = np.array(
             [
@@ -510,16 +511,8 @@ class Mirror(Surface):
         qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
 
         # ... and refractive indices of spaces attached to mirror
-        nr1, nr2 = refractive_indices(self.p1, self.p2)
-
-        if nr1 == 0:
-            raise ValueError(
-                f"refractive index nr1 zero in _compute_knm_matrices of {self}"
-            )
-        if nr2 == 0:
-            raise ValueError(
-                f"refractive index nr2 zero in _compute_knm_matrices of {self}"
-            )
+        nr1 = refractive_index(self.p1) or 1
+        nr2 = refractive_index(self.p2) or 1
 
         # compute propagations of q -> q' for each coupling
         # to be used as the input bases for computing knm

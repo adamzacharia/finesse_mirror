@@ -22,7 +22,7 @@ from finesse.knm import (
     knm_loss,
 )
 from finesse.knm import log_knm_matrix
-from finesse.utilities import refractive_indices
+from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType, SurfaceType
@@ -155,6 +155,7 @@ class Beamsplitter(Surface):
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1
+        self._cos_alpha_2 = 1
 
         super().__init__(
             name,
@@ -169,12 +170,6 @@ class Beamsplitter(Surface):
             signal_gain,
             SurfaceType.BEAMSPLITTER,
         )
-        self.alpha = alpha
-        # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
-        #            a Beamsplitter with non-zero alpha
-        #            -> need to fix this in general for all model parameters by only calling
-        #               the validator when performing an analysis / scan
-        self._angle_changed = False
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -250,8 +245,20 @@ class Beamsplitter(Surface):
             "couplings": None,
         }
 
+        # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
+        #            being present. Same fix as below.
+        self.alpha = alpha
+        # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
+        #            a Beamsplitter with non-zero alpha
+        #            -> need to fix this in general for all model parameters by only calling
+        #               the validator when performing an analysis / scan
+        self._angle_changed = False
+
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
+        nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
+        nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
+        self._cos_alpha_2 = np.cos(np.arcsin(nr1 / nr2 * np.sin(np.radians(value))))
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         self._angle_changed = True
 
@@ -382,7 +389,8 @@ class Beamsplitter(Surface):
             cos = np.cos
             asin = np.arcsin
 
-        nr1, nr2 = refractive_indices(from_node, to_node, symbolic=symbolic)
+        nr1 = refractive_index(from_node, symbolic=symbolic) or 1
+        nr2 = refractive_index(to_node, symbolic=symbolic) or 1
 
         alpha1 = radians(alpha)
 
@@ -476,7 +484,9 @@ class Beamsplitter(Surface):
             or freqs_changing
             or any_changing(is_changing, params=["R", "T", "phi", "alpha"])
         ):
-            beamsplitter_fill(self, sim, values, sim.model.lambda0)
+            beamsplitter_fill(
+                self, sim, values, self._cos_alpha, self._cos_alpha_2, sim.model.lambda0
+            )
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
@@ -537,7 +547,7 @@ class Beamsplitter(Surface):
         )
 
     def _compute_knm_matrix_bayer_helms(
-        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, Knm
+        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm
     ):
         # port p1 -> p2 (reflection)
         if direction == KnmBSNodeDirection.BS12:
@@ -552,12 +562,12 @@ class Beamsplitter(Surface):
         # port p3 -> p4 (reflection)
         elif direction == KnmBSNodeDirection.BS34:
             xgamma = 2.0 * self.xbeta
-            ygamma = -2.0 * co2 * self.ybeta
+            ygamma = -2.0 * self._cos_alpha_2 * self.ybeta
             nr = nr2
         # port p4 -> p3 (reflection)
         elif direction == KnmBSNodeDirection.BS43:
             xgamma = 2.0 * self.xbeta
-            ygamma = -2.0 * co2 * self.ybeta
+            ygamma = -2.0 * self._cos_alpha_2 * self.ybeta
             nr = nr2
         # port p1 -> p3 (transmission)
         elif direction == KnmBSNodeDirection.BS13:
@@ -599,7 +609,7 @@ class Beamsplitter(Surface):
         )
 
     def _apply_knm_sequence(
-        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, total_refl=False
+        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, total_refl=False
     ):
         if direction == KnmBSNodeDirection.BS12:
             Knm = self.knm_matrices.K12
@@ -661,7 +671,7 @@ class Beamsplitter(Surface):
 
             # compute coupling coefficients via Bayer-Helms
             self._compute_knm_matrix_bayer_helms(
-                sim, qx1, qy1, qx2, qy2, nr1, nr2, co2, direction, Knm_bh
+                sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
             )
 
             # compute combined Knm matrix
@@ -703,16 +713,8 @@ class Beamsplitter(Surface):
         qx_p4o, qy_p4o, _ = node_q_map[self.p4.o]
 
         # ... and refractive indices of spaces
-        nr1, nr2 = refractive_indices(self.p1, self.p3)
-
-        if nr1 == 0:
-            raise ValueError(
-                f"refractive index nr1 zero in _compute_knm_matrices of {self}"
-            )
-        if nr2 == 0:
-            raise ValueError(
-                f"refractive index nr2 zero in _compute_knm_matrices of {self}"
-            )
+        nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
+        nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
         total_reflections = {
             KnmBSNodeDirection.BS12: False,
@@ -798,11 +800,6 @@ class Beamsplitter(Surface):
             self.ABCD(self.p4.i, self.p2.o, "y"), qy_p4i.q, nr2, nr1
         )
 
-        # angle coefficient that scales depending on beam rotation
-        co2 = math.cos(
-            math.asin(math.sin(math.radians(self.alpha.value)) * (nr1 / nr2))
-        )
-
         # K12 calculations
         self._apply_knm_sequence(
             sim,
@@ -812,7 +809,6 @@ class Beamsplitter(Surface):
             qy_p2o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS12,
             total_reflections[KnmBSNodeDirection.BS12],
         )
@@ -826,7 +822,6 @@ class Beamsplitter(Surface):
             qy_p1o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS21,
             total_reflections[KnmBSNodeDirection.BS21],
         )
@@ -840,7 +835,6 @@ class Beamsplitter(Surface):
             qy_p4o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS34,
             total_reflections[KnmBSNodeDirection.BS34],
         )
@@ -854,7 +848,6 @@ class Beamsplitter(Surface):
             qy_p3o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS43,
             total_reflections[KnmBSNodeDirection.BS43],
         )
@@ -868,7 +861,6 @@ class Beamsplitter(Surface):
             qy_p3o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS13,
         )
 
@@ -881,7 +873,6 @@ class Beamsplitter(Surface):
             qy_p1o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS31,
         )
 
@@ -894,7 +885,6 @@ class Beamsplitter(Surface):
             qy_p4o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS24,
         )
 
@@ -907,7 +897,6 @@ class Beamsplitter(Surface):
             qy_p2o.q,
             nr1,
             nr2,
-            co2,
             KnmBSNodeDirection.BS42,
         )
 

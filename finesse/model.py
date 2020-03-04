@@ -1895,7 +1895,7 @@ class Model(object):
         """
         from finesse.utilities.maths import transform_q
         from finesse.utilities.maths import complex_equal as ceq
-        from finesse.utilities.components import refractive_indices
+        from finesse.utilities.components import refractive_index
 
         def _iter_couplings(surface, couplings, mismatches):
             for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
@@ -1933,7 +1933,8 @@ class Model(object):
             qx_p2o, qy_p2o, _ = trace[mirror.p2.o]
             qx_p2i, qy_p2i, _ = trace[mirror.p2.i]
 
-            nr1, nr2 = refractive_indices(mirror.p1, mirror.p2)
+            nr1 = refractive_index(mirror.p1) or 1
+            nr2 = refractive_index(mirror.p2) or 1
 
             couplings = {
                 (mirror.p1.i, mirror.p1.o): (
@@ -1986,7 +1987,8 @@ class Model(object):
             qx_p4i, qy_p4i, _ = trace[bs.p4.i]
             qx_p4o, qy_p4o, _ = trace[bs.p4.o]
 
-            nr1, nr2 = refractive_indices(bs.p1, bs.p3)
+            nr1 = refractive_index(bs.p1) or refractive_index(bs.p2) or 1
+            nr2 = refractive_index(bs.p3) or refractive_index(bs.p4) or 1
 
             couplings = {
                 (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),

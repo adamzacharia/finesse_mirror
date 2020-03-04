@@ -17,7 +17,7 @@ from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.paths import OpticalPath
 from finesse.solutions import TraceDataEntry, UtilityTraceSolution
 
-from finesse.utilities import refractive_indices
+from finesse.utilities import refractive_index
 
 
 LOGGER = logging.getLogger(__name__)
@@ -466,7 +466,8 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            nr1, nr2 = refractive_indices(curr_node, next_node)
+            nr1 = refractive_index(curr_node) or 1
+            nr2 = refractive_index(next_node) or 1
 
             qx = transform_beam_param(Mabcd_x, data[curr_node].qx, nr1, nr2)
             qy = transform_beam_param(Mabcd_y, data[curr_node].qy, nr1, nr2)
@@ -553,7 +554,8 @@ class Tracer(object):
 
             # get the refractive indices of the spaces attached
             # to the current and next node
-            nr1, nr2 = refractive_indices(curr_node, next_node)
+            nr1 = refractive_index(curr_node) or 1
+            nr2 = refractive_index(next_node) or 1
 
             qx_new = transform_beam_param(Mabcd_x, qs_x[-1], nr1, nr2)
             qy_new = transform_beam_param(Mabcd_y, qs_y[-1], nr1, nr2)
