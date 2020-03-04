@@ -16,7 +16,9 @@ class Detector(ABC, ModelElement):
     simulation will then generate a dictionary of output values.
     """
 
-    def __init__(self, name, node=None, dtype=np.complex128, unit="arb.", label=None):
+    def __init__(
+        self, name, node=None, dtype=np.complex128, shape=None, unit="arb.", label=None
+    ):
         """
         Constructs a new `Detector` instance (only called by sub-class
         constructors).
@@ -38,6 +40,9 @@ class Detector(ABC, ModelElement):
         ModelElement.__init__(self, name)
         self._node = node
         self.__dtype = dtype
+        if shape is None:
+            shape = ()
+        self.__dtype_shape = shape
         self.__unit = unit
         self.__label = label
         self._mask = np.zeros(0, dtype=(np.intc, 2))
@@ -45,6 +50,10 @@ class Detector(ABC, ModelElement):
     @property
     def dtype(self):
         return self.__dtype
+
+    @property
+    def dtype_shape(self):
+        return self.__dtype_shape
 
     @property
     def unit(self):

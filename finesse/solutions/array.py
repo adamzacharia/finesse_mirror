@@ -4,8 +4,7 @@ import numpy as np
 import logging
 from .base import BaseSolution
 
-import finesse.detectors as detectors
-from finesse.plotting import plot
+from finesse.plotting import Plotter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,12 +62,7 @@ class ArraySolution(BaseSolution):
         dtypes = []
 
         for det in model.detectors:
-            if isinstance(det, (detectors.ComplexCamera, detectors.ScanLine)):
-                dtypes.append((det.name, np.complex128, det.shape))
-            elif isinstance(det, detectors.CCD):
-                dtypes.append((det.name, np.float64, det.shape))
-            else:
-                dtypes.append((det.name, det.dtype))
+            dtypes.append((det.name, det.dtype, det.dtype_shape))
 
         for lock in model.locks:
             dtypes.append((lock.name, np.float64))
@@ -173,7 +167,6 @@ class ArraySolution(BaseSolution):
         self,
         detectors=None,
         locks=None,
-        index=None,
         log=False,
         logx=False,
         logy=False,
@@ -183,18 +176,9 @@ class ArraySolution(BaseSolution):
         show=True,
     ):
         """
-        See :func:`finesse.plotting.plot`.
+        See :mod:`finesse.plotting.plot`.
         """
-        return plot(
-            self,
-            detectors,
-            locks,
-            index,
-            log,
-            logx,
-            logy,
-            degrees,
-            cmap,
-            figsize_scale,
-            show,
-        )
+        plotter = Plotter(self)
+        plotter.scale = figsize_scale
+
+        return plotter.plot(detectors, locks, log, logx, logy, degrees, cmap, show,)

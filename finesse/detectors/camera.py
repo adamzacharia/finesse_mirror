@@ -21,8 +21,8 @@ from finesse.utilities.misc import find_nearest
 class Camera(Detector, ABC):
     """Base camera class."""
 
-    def __init__(self, name, node, scale_to_waist, dtype, f=None):
-        Detector.__init__(self, name, node, dtype)
+    def __init__(self, name, node, scale_to_waist, dtype, shape, f=None):
+        Detector.__init__(self, name, node, dtype=dtype, shape=shape)
         self.__waist_scaled = scale_to_waist
         self.f = f
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
@@ -49,11 +49,6 @@ class Camera(Detector, ABC):
         :getter: Returns `True` if only detecting a single frequency of the light field.
         """
         return self.__single_freq
-
-    @property
-    @abstractmethod
-    def shape(self):
-        pass
 
     def _recompute(self, changing, freqs_changing):
         return (
@@ -100,23 +95,17 @@ class Camera(Detector, ABC):
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class _ImageCamera(Camera, ABC):
     def __init__(
-        self,
-        name,
-        node,
-        xlim,
-        ylim,
-        npts,
-        f=None,
-        scale_to_waist=True,
-        dtype=np.float64,
+        self, name, node, xlim, ylim, npts, dtype, f=None, scale_to_waist=True,
     ):
-        Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
-
         xl, xu = _check_limits(xlim)
         yl, yu = _check_limits(ylim)
 
         self.__x = np.linspace(xl, xu, npts)
         self.__y = np.linspace(yl, yu, npts)
+
+        shape = self.x.shape[0], self.y.shape[0]
+        Camera.__init__(self, name, node, scale_to_waist, dtype, shape, f=f)
+
         self._out = np.zeros((npts, npts), dtype=dtype)
 
     def _matching_ccam(self, sim=None):
@@ -151,10 +140,6 @@ class _ImageCamera(Camera, ABC):
     @property
     def y(self):
         return self.__y
-
-    @property
-    def shape(self):
-        return self.x.shape[0], self.y.shape[0]
 
     @abstractmethod
     def get_output(self, DC, AC):
@@ -228,9 +213,9 @@ class ComplexCamera(_ImageCamera):
             xlim,
             ylim,
             npts,
+            dtype=np.complex128,
             f=f,
             scale_to_waist=scale_to_waist,
-            dtype=np.complex128,
         )
         self.__auto = auto_generated
 
@@ -314,7 +299,15 @@ class CCD(_ImageCamera):
             waist-size of the beam. Defaults to `True`.
         """
         _ImageCamera.__init__(
-            self, name, node, xlim, ylim, npts, f=f, scale_to_waist=scale_to_waist
+            self,
+            name,
+            node,
+            xlim,
+            ylim,
+            npts,
+            dtype=np.float64,
+            f=f,
+            scale_to_waist=scale_to_waist,
         )
 
     @Detector.mask.setter
@@ -384,8 +377,6 @@ class ScanLine(Camera):
         if x is None and y is None:
             raise TypeError()
 
-        Camera.__init__(self, name, node, scale_to_waist, dtype=np.ndarray, f=f)
-
         self.__direction = direction
 
         if self.__direction == "x":
@@ -396,6 +387,8 @@ class ScanLine(Camera):
                 self.__y = 0
             else:
                 self.__y = y
+
+            shape = self.x.shape
         else:
             yl, yu = _check_limits(y)
             self.__y = np.linspace(yl, yu, npts)
@@ -404,6 +397,12 @@ class ScanLine(Camera):
                 self.__x = 0
             else:
                 self.__x = x
+
+            shape = self.y.shape
+
+        Camera.__init__(
+            self, name, node, scale_to_waist, dtype=np.complex128, shape=shape, f=f
+        )
 
         self._out = np.zeros(npts, dtype=np.complex128)
 
@@ -418,13 +417,6 @@ class ScanLine(Camera):
     @property
     def direction(self):
         return self.__direction
-
-    @property
-    def shape(self):
-        if self.direction == "x":
-            return self.x.shape
-
-        return self.y.shape
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()
@@ -508,15 +500,13 @@ class Pixel(Camera):
                 "a single pixel CCD."
             )
 
-        Camera.__init__(self, name, node, scale_to_waist, dtype=np.complex128, f=f)
+        Camera.__init__(
+            self, name, node, scale_to_waist, dtype=np.complex128, shape=None, f=f
+        )
 
         self.x = x
         self.y = y
         self._out = complex(0, 0)
-
-    @property
-    def shape(self):
-        return ()
 
     def get_output(self, DC, AC):
         values, is_changing = self._eval_parameters()

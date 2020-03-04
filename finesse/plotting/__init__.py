@@ -9,7 +9,7 @@ import logging
 from finesse import _CONFIG
 
 from finesse.plotting.style import list_styles, use, context
-from finesse.plotting.plot import plot
+from finesse.plotting.plot import Plotter
 
 LOGGER = logging.getLogger(__name__)
 
