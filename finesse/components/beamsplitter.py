@@ -231,14 +231,14 @@ class Beamsplitter(Surface):
         self._register_node_coupling(self.phase_sig.i, self.mech.z)
 
         # optic to motion couplings
-        # self._register_node_coupling(self.p1.i, self.mech.z)
-        # self._register_node_coupling(self.p2.i, self.mech.z)
-        # self._register_node_coupling(self.p3.i, self.mech.z)
-        # self._register_node_coupling(self.p4.i, self.mech.z)
-        # self._register_node_coupling(self.p1.o, self.mech.z)
-        # self._register_node_coupling(self.p2.o, self.mech.z)
-        # self._register_node_coupling(self.p3.o, self.mech.z)
-        # self._register_node_coupling(self.p4.o, self.mech.z)
+        self._register_node_coupling(self.p1.i, self.mech.z)
+        self._register_node_coupling(self.p2.i, self.mech.z)
+        self._register_node_coupling(self.p3.i, self.mech.z)
+        self._register_node_coupling(self.p4.i, self.mech.z)
+        self._register_node_coupling(self.p1.o, self.mech.z)
+        self._register_node_coupling(self.p2.o, self.mech.z)
+        self._register_node_coupling(self.p3.o, self.mech.z)
+        self._register_node_coupling(self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
