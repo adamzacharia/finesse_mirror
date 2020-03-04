@@ -140,7 +140,7 @@ class KatParser:
             "lasers": components.Laser,
             "mirrors": components.Mirror,
             "beam_splitters": components.Beamsplitter,
-            # "directional_beam_splitters": None,
+            "directional_beam_splitters": components.DirectionalBeamsplitter,
             "isolators": components.Isolator,
             "modulators": components.Modulator,
             "lenses": components.Lens,

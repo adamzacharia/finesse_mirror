@@ -11,6 +11,7 @@ from finesse.components.general import Connector, FrequencyGenerator, Surface, V
 from finesse.components.node import Node, NodeType, NodeDirection, Port
 from finesse.components.beamsplitter import Beamsplitter
 from finesse.components.cavity import Cavity
+from finesse.components.directional_beamsplitter import DirectionalBeamsplitter
 from finesse.components.isolator import Isolator
 from finesse.components.laser import Laser
 from finesse.components.lens import Lens

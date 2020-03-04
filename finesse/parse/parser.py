@@ -59,6 +59,8 @@ class KatParser:
             "m": components.Mirror,
             "beam_splitter": components.Beamsplitter,
             "bs": components.Beamsplitter,
+            "directional_beam_splitter": components.DirectionalBeamsplitter,
+            "dbs": components.DirectionalBeamsplitter,
             "isolator": components.Isolator,
             "isol": components.Isolator,
             "modulator": components.Modulator,
