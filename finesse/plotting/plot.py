@@ -963,7 +963,9 @@ def plot_knm_matrix(knm, homs, mode="amplitude", cmap=None, show=True, filename=
         A handle to the figure.
     """
     import matplotlib.pyplot as plt
-    import matplotlib.colors as colors
+
+    # need to transpose here otherwise looking at knm matrix with reversed couplings
+    knm = knm.T
 
     fig = plt.figure()
 

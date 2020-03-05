@@ -36,16 +36,20 @@ yaxis abs:deg
 
 model = finesse.parse(code, finesse2=True)
 ifo = model.model
-ifo.add_all_ad(ifo.m2.p2.o, 0)
+ifo.add_all_ad(ifo.m1.p1.o, 0)
 out = model.run()
-print(ifo.last_trace)
+# print(ifo.last_trace)
 # plt.plot(out.x1, out["pdo"], label="Finesse 3")
+
+# print(finesse.knm.log_knm_matrix(ifo.m1.K12, ifo.homs))
+# print(ifo.m1.k("12", 0, 0, 0, 2))
+# print(ifo.m1.k("21", 0, 0, 0, 2))
 
 
 kat = pykat.finesse.kat()
 kat.verbose = False
 kat.parse(code)
-kat.parse(generate_amp_detectors("n3", ifo.maxtem))
+kat.parse(generate_amp_detectors("n0", ifo.maxtem))
 kat.parse("trace 40")
 out2 = kat.run()
 
@@ -53,10 +57,10 @@ temsize = ifo.maxtem + 1
 for n in range(temsize):
     for m in range(temsize - n):
         print(
-            f"ad{n}{m} = {out2[f'ad{n}{m}']} [FINESSE2]        {out[f'ad{n}{m}_n3']} [FINESSE3]"
+            f"ad{n}{m} = {out2[f'ad{n}{m}']} [FINESSE2]        {out[f'ad{n}{m}_n0']} [FINESSE3]"
         )
 
-print(out2.stdout)
+# print(out2.stdout)
 
 fig_m1_K12 = finesse.plotting.plot_knm_matrix(ifo.m1.K12, ifo.homs, show=False)
 fig_m1_K12.axes[0].set_title("m1 K12")
