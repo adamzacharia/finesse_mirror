@@ -120,7 +120,7 @@ class PowerDetector(Detector):
 
             freqs = np.array(freqs, dtype=np.double)
             phases = np.radians(np.array(phases, dtype=np.double))
-            max_phase_indices = np.array(max_phase_indices, dtype=np.uintp)
+            max_phase_indices = np.array(max_phase_indices, dtype=np.int64)
 
             power = mixer_pd_output(
                 DC,

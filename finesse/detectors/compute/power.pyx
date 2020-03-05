@@ -53,7 +53,7 @@ def mixer_pd_output(
     const int[:, ::1] mask,
     double[::1] freqs,
     double[::1] phases,
-    unsigned long long[::1] max_phase_indices,
+    long long[::1] max_phase_indices,
     bint mode_is_network,
     double[:, :, :, ::1] beat_factors = None
 ):
@@ -138,7 +138,7 @@ cdef complex_t _set_demodulation_phase(
     double[:, ::1] fmix_view,
     Py_ssize_t num_mixes,
     double[::1] phases,
-    unsigned long long[::1] max_phase_indices
+    long long[::1] max_phase_indices
 ) nogil:
     cdef:
         Py_ssize_t demod_index, mix_index
@@ -184,7 +184,7 @@ cdef complex_t _get_demodulation_signal(
     Py_ssize_t num_demod,
     complex_t demod_amp,
     double[::1] phases,
-    unsigned long long[::1] max_phase_indices,
+    long long[::1] max_phase_indices,
     double epsilon0_c,
     bint mode_is_network,
     int transfer
@@ -194,12 +194,11 @@ cdef complex_t _get_demodulation_signal(
 
     if not mode_is_network:
         if in_index_array(max_phase_indices, num_demod - 1):
-            z = cabs(demod_amp) + 0j
+            z = cabs(demod_amp)
         else:
             z = (
-                creal(demod_amp) * cos(phases[num_demod - 1]) +
-                cimag(demod_amp) * sin(phases[num_demod - 1]) +
-                0j
+                creal(demod_amp) * cos(phases[num_demod - 1])
+                + cimag(demod_amp) * sin(phases[num_demod - 1])
             )
 
     z *= 0.5**(num_demod - 1)
@@ -463,13 +462,13 @@ cdef complex_t compute_mode_amplitude(
     return amplitude
 
 
-cdef bint in_index_array(unsigned long long[::] indices, Py_ssize_t idx) nogil:
+cdef bint in_index_array(long long[::] indices, Py_ssize_t idx) nogil:
     cdef:
         Py_ssize_t i
         Py_ssize_t N = indices.shape[0]
 
     for i in range(N):
-        if i == idx:
+        if indices[i] == idx:
             return True
 
     return False
