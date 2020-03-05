@@ -9,7 +9,7 @@ import logging
 from finesse import _CONFIG
 
 from finesse.plotting.style import list_styles, use, context
-from finesse.plotting.plot import Plotter
+from finesse.plotting.plot import Plotter, plot_knm_matrix
 
 LOGGER = logging.getLogger(__name__)
 

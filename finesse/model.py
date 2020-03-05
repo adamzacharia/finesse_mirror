@@ -2367,12 +2367,16 @@ class Model(object):
                 )
 
             cavities = list(set(cavities).difference(order))
+
         # ... and then trace from the remaining cavities...
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
+                cav_g_state = "critically stable" if cav.is_critical else "unstable"
                 LOGGER.warn(
-                    f"Cavity {cav.name}  is unstable, skipping "
-                    "the beam trace branch started from this cavity."
+                    "Cavity %s is %s, skipping the beam trace "
+                    "branch started from this cavity.",
+                    cav.name,
+                    cav_g_state,
                 )
                 continue
 

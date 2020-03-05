@@ -310,7 +310,6 @@ class Mirror(Surface):
             DC_sim.changing_edge((), ())
 
     def _on_build(self, sim):
-        nhom = sim.nhoms
         values, is_changing = self._eval_parameters()
 
         self._Is = np.ones((sim.nhoms, 1))
