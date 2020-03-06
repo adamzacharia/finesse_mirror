@@ -236,8 +236,6 @@ class Space(Connector):
 
     def _on_build(self, sim):
         self._Is = np.eye(sim.nhoms)
-        self._n = self._model.homs[:, 0]
-        self._m = self._model.homs[:, 1]
 
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:

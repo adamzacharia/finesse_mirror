@@ -132,12 +132,10 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                     )
                     and lock_iter < locksteps
                 ):
-                    if carrier.run() is None:
-                        mask_this_point = True
+                    mask_this_point = carrier.run() is None
 
                     if not mask_this_point and signal is not None:
-                        if signal.run(carrier) is None:
-                            mask_this_point = True
+                        mask_this_point = signal.run() is None
 
                     if mask_this_point:
                         LOGGER.error("Masking simulation outputs at index %s", idx)

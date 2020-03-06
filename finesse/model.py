@@ -607,7 +607,7 @@ class Model(object):
         self.__update_homs_map()
         self.__update_custom_diode_beats()
 
-    def add_all_ad(self, node, f):
+    def add_all_ad(self, node, f=0):
         """Adds amplitude detectors at the specified `node` and frequency `f`
         for all Higher Order Modes in the model.
 

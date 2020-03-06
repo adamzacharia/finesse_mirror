@@ -67,10 +67,11 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         phi_scaled = phi * (1 + fval / f0)
 
+        # TODO (sjr) CHECK MINUS SIGNS --- Looks like Finesse 2 does
+        #            -1*tuning here, also see minus sign check todo
+        #            in space_fill function further on
         _tuning = cexp(2.0j * phi_scaled)
         _ctuning = conj(_tuning)
-
-
 
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
@@ -423,6 +424,8 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
 
+        np.ndarray[int, ndim=2] homs = np.asarray(sim.homs)
+
         np.ndarray[double, ndim=2] _Is = space._Is
 
         bint is_lower_sb
@@ -430,6 +433,11 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         #object[::1] freqs_view = sim._frequencies
         #Py_ssize_t Nfreqs = freqs_view.shape[0]
         #Py_ssize_t freq_idx
+
+    # no point in typing these as they are just
+    # used for numpy array multiplying anyway
+    ns = homs[:,0]
+    ms = homs[:,1]
 
     for freq in sim.frequencies:
         fval = <double>freq.f
@@ -439,21 +447,13 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         is_lower_sb = sim._audio_freq and freq.audio_order == -1
 
         if zero_tem00_gouy:
-            a = np.exp(
-                    1j * (
-                        -phi
-                        + space._n * gouy_x
-                        + space._m * gouy_y
-                    )
-                )
+            gouys = ns * gouy_x + ms * gouy_y
         else:
-            a = np.exp(
-                    1j * (
-                        -phi
-                        + (space._n + 0.5) * gouy_x
-                        + (space._m + 0.5) * gouy_y
-                    )
-                )
+            gouys = (ns + 0.5) * gouy_x + (ms + 0.5) * gouy_y
+
+        # TODO (sjr) CHECK MINUS SIGNS -- Finesse 2 does e^{-ix}
+        #            whereas we do e^{+ix} here
+        a = np.exp(1j * (-phi + gouys))
 
         with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
             mat[:] = a * _Is
