@@ -718,6 +718,11 @@ class KatParser:
                     raise ValueError("Cannot have more than one yaxis command.")
                 model.yaxis = yaxis
 
+        # Funcs
+        for block, d in blocks.items():
+            for name, func in d["functions"].items():
+                model.alternate_name_map[name] = parse_parameter(func)
+
         # Puts
         scanning_im_ax = None
         for block, d in blocks.items():
