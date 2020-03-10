@@ -34,13 +34,6 @@ class CouplingType(enum.Enum):
     MECHANICAL_TO_ELECTRICAL = 8
 
 
-class SurfaceType(enum.Enum):
-    """The type of a :class:`.Surface` - either MIRROR or BEAMSPLITTER."""
-
-    MIRROR = 1
-    BEAMSPLITTER = 2
-
-
 def determine_coupling_type(from_node, to_node):
     """Retrieves the type of coupling (see :class:`.CouplingType`)
     between two nodes.
@@ -638,7 +631,7 @@ class Surface(ABC, Connector):
         Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, stype):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
         """
         Parameters
         ----------
@@ -697,8 +690,6 @@ class Surface(ABC, Connector):
                 "specify one of: R and T, R and L or T and L."
             )
 
-        self._type = stype
-
         self.phi = phi
         self.Rc = Rc
         self.mass = mass
@@ -737,13 +728,6 @@ class Surface(ABC, Connector):
         return value
 
     def _check_phi(self, value):
-        rad_phi = np.radians(value)
-        if self.type == SurfaceType.MIRROR:
-            self._tuning = np.exp(-2j * rad_phi)
-        else:
-            self._tuning = np.exp(2j * rad_phi * self._cos_alpha)
-        self._ctuning = self._tuning.conj()
-
         return value
 
     def _check_Rc(self, value):
@@ -753,10 +737,6 @@ class Surface(ABC, Connector):
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         return value
-
-    @property
-    def type(self):
-        return self._type
 
     @property
     def Rc(self):

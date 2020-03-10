@@ -25,7 +25,7 @@ from finesse.knm import log_knm_matrix
 from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
-from finesse.components.general import Surface, InteractionType, SurfaceType
+from finesse.components.general import Surface, InteractionType
 from finesse.components.matrixfill import beamsplitter_fill
 from finesse.components.node import NodeDirection, NodeType
 
@@ -158,17 +158,7 @@ class Beamsplitter(Surface):
         self._cos_alpha_2 = 1
 
         super().__init__(
-            name,
-            R,
-            T,
-            L,
-            phi,
-            Rc,
-            xbeta,
-            ybeta,
-            mass,
-            signal_gain,
-            SurfaceType.BEAMSPLITTER,
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
         )
 
         self._add_port("p1", NodeType.OPTICAL)

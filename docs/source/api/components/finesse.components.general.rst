@@ -24,7 +24,6 @@ Enums
     :toctree: general/
 
     CouplingType
-	SurfaceType
 	InteractionType
 
 Functions

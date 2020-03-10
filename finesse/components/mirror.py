@@ -24,7 +24,7 @@ from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.matrixfill import mirror_fill
-from finesse.components.general import Surface, InteractionType, SurfaceType
+from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -135,7 +135,7 @@ class Mirror(Surface):
             default is 1e-9 (1 nm per volt).
         """
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, SurfaceType.MIRROR
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
         )
 
         self._add_port("p1", NodeType.OPTICAL)
