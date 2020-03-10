@@ -718,6 +718,20 @@ class KatParser:
                     raise ValueError("Cannot have more than one yaxis command.")
                 model.yaxis = yaxis
 
+        # Sets
+        for block, d in blocks.items():
+            for name, cmd in d["sets"].items():
+                comp = model.elements[cmd["component"]]
+                if isinstance(comp, detectors.Detector):
+                    raise ValueError(
+                        "Finesse 3 does not support using 'set' with the output of a detector. If "
+                        "you are using this in combination with a 'lock' command, please switch "
+                        "to the new syntax and use the 'lock' command as defined there."
+                    )
+                model.alternate_name_map[name] = getattr(
+                    model.elements[cmd["component"]], cmd["parameter"]
+                )
+
         # Funcs
         for block, d in blocks.items():
             for name, func in d["functions"].items():
@@ -832,6 +846,7 @@ class _KatLEX(Lexer):
         "QUANTUM_NOISE_DETECTOR",
         "QUANTUM_SHOT_NOISE_DETECTOR",
         "RETRACE",
+        "SET",
         "SPACE",
         "STARTNODE",
         "TEM",
@@ -849,6 +864,7 @@ class _KatLEX(Lexer):
         "pause",
         "printmatrix",
         "pyterm",
+        "showiterate",
         "time",
         "trace",
         "width",
@@ -881,6 +897,7 @@ class _KatLEX(Lexer):
     COMMENT_START = r"/\*"
     CONSTANT = r"const\s"
     DIRECTIONAL_BEAM_SPLITTER = r"dbs\s"
+    SOURCE_FREQUENCY = r"freq\s"
     FSIG = r"fsig\s"
     FTBLOCK_END = r"FTend"
     FTBLOCK_START = r"FTblock"
@@ -906,8 +923,8 @@ class _KatLEX(Lexer):
     QUANTUM_NOISE_DETECTOR = r"qnoised\s"
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
     RETRACE = r"retrace"
-    SOURCE_FREQUENCY = r"freq\s"
     STARTNODE = r"startnode\s"
+    SET = r"set\s"
     SPACE = r"s\s"
     TEM = r"tem\s"
     VARIABLE = r"variable\s"
@@ -1123,6 +1140,11 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
+    def SET(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
     def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
@@ -1312,6 +1334,7 @@ class _KatYACC(Parser):
             "attributes": {},
             "variables": {},
             "functions": {},
+            "sets": {},
             "fsigs": [],
             "gauss": [],
             "locks": [],
@@ -1752,6 +1775,15 @@ class _KatYACC(Parser):
             values.append(False)
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("SET STRING STRING STRING")
+    def instruction(self, p):
+        name = p[1]
+        params = ["component", "parameter"]
+        values = [p[i] for i in range(2, len(p))]
+
+        block = self.block
+        self.blocks[block]["sets"][name] = dict(zip(params, values))
 
     @_("PDTYPE STRING STRING")
     def instruction(self, p):

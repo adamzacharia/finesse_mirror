@@ -527,6 +527,22 @@ class PutTestCase(KatParserTestCase):
         )
 
 
+class SetTestCase(KatParserTestCase):
+    """Set command parse tests."""
+
+    def test_parse_set(self):
+        """Test set command parsing."""
+        self.parser.parse(
+            """
+            set power l1 P
+        """
+        )
+        self.assertDictEqual(
+            self.parser.blocks[None]["sets"]["power"],
+            {"component": "l1", "parameter": "P"},
+        )
+
+
 class NumberTestCase(KatParserTestCase):
     """Number format parse tests."""
 
