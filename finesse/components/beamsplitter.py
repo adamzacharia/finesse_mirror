@@ -408,14 +408,14 @@ class Beamsplitter(Surface):
         self.K24 = self.knm_matrices["K24"]
         self.K42 = self.knm_matrices["K42"]
 
-        self.K12_loss = self.knm_matrices["K12_loss"]
-        self.K21_loss = self.knm_matrices["K21_loss"]
-        self.K34_loss = self.knm_matrices["K34_loss"]
-        self.K43_loss = self.knm_matrices["K43_loss"]
-        self.K13_loss = self.knm_matrices["K13_loss"]
-        self.K31_loss = self.knm_matrices["K31_loss"]
-        self.K24_loss = self.knm_matrices["K24_loss"]
-        self.K42_loss = self.knm_matrices["K42_loss"]
+        self.K12_loss = self.knm_losses["K12_loss"]
+        self.K21_loss = self.knm_losses["K21_loss"]
+        self.K34_loss = self.knm_losses["K34_loss"]
+        self.K43_loss = self.knm_losses["K43_loss"]
+        self.K13_loss = self.knm_losses["K13_loss"]
+        self.K31_loss = self.knm_losses["K31_loss"]
+        self.K24_loss = self.knm_losses["K24_loss"]
+        self.K42_loss = self.knm_losses["K42_loss"]
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
