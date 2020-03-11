@@ -184,6 +184,10 @@ class Connector(ModelElement):
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = {}
 
+        self.knm_matrices = {}
+        self.knm_losses = {}
+        self.knm_logging = set()  # set of "Knm" strings representing matrices to log
+
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(
             self.name, hex(id(self)), self.__class__.__name__
@@ -468,67 +472,6 @@ class Connector(ModelElement):
     def _store_ABCD(self, M, from_node, to_node, direction):
         self._abcd_matrices[(from_node, to_node, direction)] = M
         self._recompute_abcd[(from_node, to_node, direction)] = False
-
-    def log_knm(self, loggable, couplings=None):
-        """Select the knm matrices to log and, optionally, which mode
-        couplings to log in these matrices.
-
-        Parameters
-        ----------
-        loggable : sequence
-            An iterable of strings corresponding to coupling coefficient
-            matrices - e.g. `["K11", "K22"]` for a :class:`.Mirror` would
-            then log the K11, K22 matrices for that mirror.
-
-        couplings : array like, optional
-            A list or array of mode couplings to log. This must be formatted
-            as `[(n1, m1, n2, m2), ...]`. Defaults to `None` such that
-            all mode couplings are logged.
-        """
-        if not hasattr(self, "_knm_logging_info"):
-            raise Exception(f"Component: {self.name} has no computable knm matrices.")
-
-        if isinstance(loggable, str):
-            loggable = [loggable]
-
-        self._knm_logging_info["matrices"] = set(loggable)
-
-        if couplings is not None:
-            if not hasattr(couplings[0], "__getitem__"):
-                couplings = [couplings]
-
-            self._knm_logging_info["couplings"] = np.array(couplings, dtype=np.intc)
-
-    def k(self, K, n1, m1, n2, m2):
-        """Obtain the value of the coupling coefficient for the given
-        node coupling and mode indices.
-
-        Parameters
-        ----------
-        K : str or :class:`numpy.ndarray`
-            The coupling coefficient matrix or a string representation
-            (e.g. "K11" or just "11" for reflection matrix at a mirror).
-        """
-        if not self.has_model:
-            raise Exception("This component is not yet part of any model.")
-
-        i = self._model.mode_index_map[(n1, m1)]
-        j = self._model.mode_index_map[(n2, m2)]
-
-        if isinstance(K, str):
-            if not K.startswith("K"):
-                K = "K" + K
-
-            if not hasattr(self, K):
-                raise Exception(
-                    f"No analysis performed so {K} does not exist "
-                    f"for the component: {self.name} yet."
-                )
-
-            return getattr(self, K)[i][j]
-
-        if isinstance(K, np.ndarray):
-            return K[i][j]
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         """ABCD matrix computation for a generic component, simply returns

@@ -14,14 +14,6 @@ Classes
 
     Beamsplitter
 
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: beamsplitter/
-
-    BeamsplitterKnmMatrices
-
 Enums
 =====
 

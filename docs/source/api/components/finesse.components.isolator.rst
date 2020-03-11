@@ -14,14 +14,6 @@ Classes
 
     Isolator
 
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: isolator/
-
-    IsolatorKnmMatrices
-
 Enums
 =====
 

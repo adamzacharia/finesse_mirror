@@ -4,7 +4,6 @@ Space-type objects representing physical distances between components.
 
 from __future__ import division
 
-from dataclasses import dataclass
 import enum
 import logging
 import numpy as np

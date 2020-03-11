@@ -76,16 +76,16 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _tuning, mirror.K11, out=mat[:])
+            np.multiply(_r * _tuning, mirror.K11.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _ctuning, mirror.K22, out=mat[:])
+            np.multiply(_r * _ctuning, mirror.K22.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K12, out=mat[:])
+            np.multiply(_it, mirror.K12.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K21, out=mat[:])
+            np.multiply(_it, mirror.K21.data, out=mat[:])
 
         if sim._audio_freq:
             carrier = sim.DC
@@ -163,7 +163,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K11, long_to_field * c_p1_i * _tuning, out=mat[:])
+                np.dot(mirror.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
 
 
             # extra 180 phase here as we're doing the opposite
@@ -171,7 +171,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K22, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
+                np.dot(mirror.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 
 def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, double cos_alpha,
@@ -230,43 +230,43 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _tuning, beamsplitter.K12, out=mat[:])
+            np.multiply(_r * _tuning, beamsplitter.K12.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p2.i->p1.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _tuning, beamsplitter.K21, out=mat[:])
+            np.multiply(_r * _tuning, beamsplitter.K21.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p3.i->p4.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _ctuning, beamsplitter.K34, out=mat[:])
+            np.multiply(_r * _ctuning, beamsplitter.K34.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p4.i->p3.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _ctuning, beamsplitter.K43, out=mat[:])
+            np.multiply(_r * _ctuning, beamsplitter.K43.data, out=mat[:])
 
 
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p3.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K13, out=mat[:])
+            np.multiply(_it, beamsplitter.K13.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p2.i->p4.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K24, out=mat[:])
+            np.multiply(_it, beamsplitter.K24.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p3.i->p1.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K31, out=mat[:])
+            np.multiply(_it, beamsplitter.K31.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p4.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K42, out=mat[:])
+            np.multiply(_it, beamsplitter.K42.data, out=mat[:])
 
         if sim._audio_freq:
             carrier = sim.DC
@@ -389,24 +389,24 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K21, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
+                np.dot(beamsplitter.K21.data, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K12, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
+                np.dot(beamsplitter.K12.data, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
 
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the beamsplitter
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p3.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K43, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
+                np.dot(beamsplitter.K43.data, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p4.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K34, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
+                np.dot(beamsplitter.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
 def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
     cdef:

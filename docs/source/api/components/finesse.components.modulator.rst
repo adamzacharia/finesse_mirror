@@ -14,14 +14,6 @@ Classes
 
     Modulator
 
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: modulator/
-
-    ModulatorKnmMatrices
-
 Enums
 =====
 

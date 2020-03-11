@@ -27,6 +27,175 @@ cdef extern from "constants.h":
     double complex COMPLEX_I # 0 + 1i
 
 
+cdef class KnmMatrix:
+    """
+    Higher-Order-Mode (HOM) scattering matrix container. Essentially a wrapper
+    around a 2D NumPy array with methods for conveniently accessing specific
+    couplings and plotting the matrix as a colormesh.
+
+    All component coupling coefficient matrices are stored as objects of this
+    type - e.g. the scattering matrix on reflection from the first surface of some
+    mirror ``M`` that is part of a model ``ifo`` can be accessed with ``ifo.M.K11``.
+    The `data` attribute of this object then allows direct access to the underlying
+    NumPy array, whilst the `modes` attribute gives access to a copy of the mode
+    indices used to produce this scattering matrix (i.e. the
+    :attr:`finesse.model.Model.homs` array of the associated model).
+    """
+    cdef:
+        public np.ndarray data
+        complex_t[:, ::1] data_view
+        public np.ndarray modes
+        int[:, ::1] modes_view
+
+        object model
+        object comp
+        unicode kdir
+
+    def __init__(
+        self,
+        np.ndarray[complex_t, ndim=2] matrix,
+        object model,
+        object component,
+        unicode kdir="",
+    ):
+        self.data = matrix
+        self.model = model
+        self.comp = component
+        self.modes = model.homs.copy()
+        self.kdir = kdir
+
+        self.data_view = self.data
+        self.modes_view = self.modes
+
+    def __str__(self):
+        cdef:
+            Py_ssize_t i, j
+            int n1, m1, n2, m2
+            Py_ssize_t N = self.modes_view.shape[0]
+
+        s = ""
+
+        for i in range(N):
+            n1 = self.modes_view[i][0]
+            m1 = self.modes_view[i][1]
+            for j in range(N):
+                n2 = self.modes_view[j][0]
+                m2 = self.modes_view[j][1]
+
+                s += (f"{self.comp.name}.K{self.kdir}[{i}][{j}]: coupling {n1} {m1} "
+                      f"-> {n2} {m2} = {self.data_view[i][j]}\n")
+
+        return s
+
+    def __getitem__(self, key):
+        cdef:
+            Py_ssize_t i, j
+
+        if len(key) == 2: # getting [i, j] element directly
+            i, j = key
+        elif len(key) == 4: # getting nm -> n'm' coupling
+            n1, m1, n2, m2 = key
+
+            i = self.model.mode_index_map[(n1, m1)]
+            j = self.model.mode_index_map[(n2, m2)]
+
+        return self.data_view[i][j]
+
+    @property
+    def component(self):
+        return self.comp
+
+    def plot(self, mode="amplitude", cmap=None, show=True, filename=None):
+        """Plots the coupling coefficient matrix.
+
+        Parameters
+        ----------
+        mode : str, optional
+            Specifier for which attribute of the coupling coefficient to
+            plot. This can be one of ('amplitude', 'phase', 'real', 'imag').
+            Defaults to 'amplitude'.
+
+        cmap : str, matplotlib colormap, optional
+            Colormap to use. Defaults to the default colormap loaded in
+            matplotlib.rcParams.
+
+        show : bool, optional
+            Whether to show plot or not. Defaults to true.
+
+        filename : str, path, optional
+            The name of a file to save the figure to. Defaults to None so
+            that no file is saved.
+
+        Returns
+        -------
+        fig : matplotlib figure
+            A handle to the figure.
+        """
+        import matplotlib.pyplot as plt
+        from finesse.plotting.tools import add_colorbar
+
+        knm = self.data.T
+
+        fig = plt.figure()
+
+        ax = fig.add_subplot(111)
+
+        if mode == "amplitude":
+            func = np.abs
+            label = "abs"
+        elif mode == "phase":
+            func = np.angle
+            label = "phase"
+        elif mode == "real":
+            func = np.real
+            label = "real"
+        elif mode == "imag":
+            func = np.imag
+            label = "imag"
+
+        cax = ax.pcolormesh(func(knm), cmap=cmap)
+        add_colorbar(cax, label=label)
+
+        numrows, numcols = knm.shape
+
+        hom_ticks = [f"[{n},{m}]" for n, m in self.modes]
+
+        A = np.arange(1, self.modes.shape[0] + 1) - 0.5
+        ax.set_xticks(A)
+        ax.set_yticks(A)
+        ax.set_xticklabels(hom_ticks)
+        ax.set_yticklabels(hom_ticks)
+
+        ax.set_xlim(None, np.max(A) + 0.5)
+        ax.set_ylim(None, np.max(A) + 0.5)
+
+        def format_coord(x, y):
+            col = int(np.floor(x))
+            row = int(np.floor(y))
+
+            if col >= 0 and col < numcols and row >= 0 and row < numrows:
+                z = knm[row, col]
+                return (
+                    f"x={hom_ticks[col]}, y={hom_ticks[row]}, z={z:.4g}"
+                    f" -> {label}(z) = {func(z):.4g}"
+                )
+
+            return None
+
+        ax.format_coord = format_coord
+
+        fig.tight_layout()
+
+        if filename is not None:
+            fig.savefig(filename)
+
+        if show:
+            plt.show()
+
+        return fig
+
+
+
 cdef complex_t rev_gouy(
     complex_t k,
     int n1, int m1, int n2, int m2,
@@ -581,65 +750,3 @@ def knm_loss(
             out[i] -= ComplexMath.norm(knm_mat[i][j])
 
     return out.base
-
-
-def log_knm_matrix(
-    const complex_t[:, ::1] knm not None,
-    const int[:, ::1] homs not None,
-    unicode pre_string="",
-    int[:, ::1] couplings=None
-):
-    """
-    Translates a coupling coefficient matrix into an easily-readable
-    string.
-
-    Parameters
-    ----------
-    knm : array-like
-        The matrix of coupling coefficients.
-
-    homs : array-like
-        Array of HG modes that the couplings were computed between, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    pre_string : str
-        String to precede the coupling coefficient matrix string.
-
-    couplings : array-like, optional
-        HG mode couplings to include. Defaults to `None` such that all couplings
-        are logged. Formatted indentically to the `homs` argument.
-
-    Returns
-    -------
-    out : str
-        A string showing the values of the couplings in `knm`.
-    """
-    cdef:
-        Py_ssize_t i, j, k
-        int n1, m1, n2, m2, nc1, mc1, nc2, mc2
-        Py_ssize_t N = homs.shape[0]
-
-    log_string = pre_string
-
-    for i in range(N):
-        n1 = homs[i][0]
-        m1 = homs[i][1]
-        for j in range(N):
-            n2 = homs[j][0]
-            m2 = homs[j][1]
-
-            if couplings is None:
-                log_string += (f"\telement [{i}][{j}]: coupling {n1} {m1} "
-                               f"-> {n2} {m2} = {knm[i][j]}\n")
-            else:
-                for k in range(couplings.shape[0]):
-                    nc1 = couplings[k][0]
-                    mc1 = couplings[k][1]
-                    nc2 = couplings[k][2]
-                    mc2 = couplings[k][3]
-                    if n1 == nc1 and m1 == mc1 and n2 == nc2 and m2 == mc2:
-                        log_string += (f"\telement [{i}][{j}]: coupling {n1} {m1} "
-                                       f"-> {n2} {m2} = {knm[i][j]}\n")
-                        break
-
-    return log_string

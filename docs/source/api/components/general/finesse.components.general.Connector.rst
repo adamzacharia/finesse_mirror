@@ -30,6 +30,4 @@ Methods
 	Connector.__init__
     Connector.coupling_type
 	Connector.interaction_type
-	Connector.log_knm
-	Connector.k
 	Connector.ABCD

@@ -1,7 +1,6 @@
 """
 Optical components performing modulation of beams.
 """
-from dataclasses import dataclass
 import enum
 import logging
 
@@ -10,8 +9,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import ModelElement, model_parameter, Rebuild
-from finesse.knm import compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
-from finesse.knm import log_knm_matrix
+from finesse.knm import KnmMatrix, compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 from finesse.utilities import refractive_index
 
@@ -21,12 +19,6 @@ LOGGER = logging.getLogger(__name__)
 class KnmModulatorNodeDirection(enum.IntEnum):
     MD12 = 1
     MD21 = 2
-
-
-@dataclass
-class ModulatorKnmMatrices:
-    K12: np.ndarray
-    K21: np.ndarray
 
 
 @model_parameter("f", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
@@ -101,11 +93,6 @@ class Modulator(Connector, FrequencyGenerator):
             self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
         )
 
-        self._knm_logging_info = {
-            "matrices": [],  # set(["K12", "K21"]),
-            "couplings": None,
-        }
-
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1 + self.order))
         orders.pop(self.order)  # remove 0
@@ -158,9 +145,11 @@ class Modulator(Connector, FrequencyGenerator):
 
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
-        # self._compute_knm_matrices(sim)
-        self.K12 = self.knm_matrices.K12
-        self.K21 = self.knm_matrices.K21
+
+        # set attributes for complete scattering matrices and corresponding
+        # losses for convenient access
+        self.K12 = self.knm_matrices["K12"]
+        self.K21 = self.knm_matrices["K21"]
 
         for f1 in sim.frequencies:
             self.__coupling_orders[sim][f1, f1] = 0
@@ -222,18 +211,21 @@ class Modulator(Connector, FrequencyGenerator):
             amps[0] = 1 - (1 - amps[0]) / 2
             amps[range(-self.order, 0)] = 0
 
-        factors = np.multiply.outer(amps * phases, self.__I)
+        factors_12 = np.multiply.outer(amps * phases, self.K12.data)
+        factors_21 = np.multiply.outer(amps * phases, self.K21.data)
 
         for (f1, f2), order in cporders.items():
             with sim.component_edge_fill(self, "p1.i->p2.o", f1, f2) as mat:
-                mat[:] = factors[order][:]
+                mat[:] = factors_12[order][:]
             with sim.component_edge_fill(self, "p2.i->p1.o", f1, f2) as mat:
-                mat[:] = factors[order][:]
+                mat[:] = factors_21[order][:]
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
 
-        self.knm_matrices = ModulatorKnmMatrices(K12=I.copy(), K21=I.copy())
+        couplings = ["12", "21"]
+        for c in couplings:
+            self.knm_matrices[f"K{c}"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
@@ -252,10 +244,10 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         if direction == KnmModulatorNodeDirection.MD12:
-            Knm = self.knm_matrices.K12
+            Knm = self.knm_matrices["K12"].data
             nr = nr2
         elif direction == KnmModulatorNodeDirection.MD21:
-            Knm = self.knm_matrices.K21
+            Knm = self.knm_matrices["K21"].data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
@@ -328,17 +320,7 @@ class Modulator(Connector, FrequencyGenerator):
             KnmModulatorNodeDirection.MD21,
         )
 
-        matrices_to_log = self._knm_logging_info["matrices"]
-        couplings_to_log = self._knm_logging_info["couplings"]
-        if "K12" in matrices_to_log:
-            LOGGER.info(
-                log_knm_matrix(
-                    self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log
-                )
-            )
-        if "K21" in matrices_to_log:
-            LOGGER.info(
-                log_knm_matrix(
-                    self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log
-                )
-            )
+        if "K12" in self.knm_logging:
+            LOGGER.info("\n%s", self.K12)
+        if "K21" in self.knm_logging:
+            LOGGER.info("\n%s", self.K21)

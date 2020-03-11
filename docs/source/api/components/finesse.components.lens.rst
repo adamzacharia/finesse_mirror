@@ -14,14 +14,6 @@ Classes
 
     Lens
 
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: lens/
-
-    LensKnmMatrices
-
 Enums
 =====
 

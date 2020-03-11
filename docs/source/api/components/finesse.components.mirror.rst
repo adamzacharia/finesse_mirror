@@ -14,14 +14,6 @@ Classes
 
     Mirror
 
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: mirror/
-
-    MirrorKnmMatrices
-
 Enums
 =====
 

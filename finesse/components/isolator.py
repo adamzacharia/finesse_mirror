@@ -2,13 +2,12 @@
 Optical components performing directional suppression of beams.
 """
 
-from dataclasses import dataclass
 import enum
 import logging
 
 import numpy as np
 
-from finesse.knm import compute_knm_matrix_bh, zero_tem00_phase, log_knm_matrix
+from finesse.knm import KnmMatrix, compute_knm_matrix_bh, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Connector, InteractionType
@@ -23,12 +22,6 @@ LOGGER = logging.getLogger(__name__)
 class KnmIsolatorNodeDirection(enum.IntEnum):
     I12 = 1
     I21 = 2
-
-
-@dataclass
-class IsolatorKnmMatrices:
-    K12: np.ndarray
-    K21: np.ndarray
 
 
 @model_parameter("S", 0.0, Rebuild.PlaneWave)
@@ -70,27 +63,30 @@ class Isolator(Connector):
             self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
         )
 
-        self._knm_logging_info = {"matrices": [], "couplings": None}  # ['K12', 'K21']
-
     def _on_build(self, sim):
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
-        self.K12 = self.knm_matrices.K12
-        self.K21 = self.knm_matrices.K21
+
+        # set attributes for complete scattering matrices and corresponding
+        # losses for convenient access
+        self.K12 = self.knm_matrices["K12"]
+        self.K21 = self.knm_matrices["K21"]
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
         suppression = 10 ** (-values["S"] / 20)
         for freq in sim.frequencies:
             with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
-                mat[:] = self.K12
+                mat[:] = self.K12.data
             with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
-                np.multiply(suppression, self.K21, out=mat[:])
+                np.multiply(suppression, self.K21.data, out=mat[:])
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)
 
-        self.knm_matrices = IsolatorKnmMatrices(K12=I.copy(), K21=I.copy())
+        couplings = ["12", "21"]
+        for c in couplings:
+            self.knm_matrices[f"K{c}"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
@@ -109,10 +105,10 @@ class Isolator(Connector):
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         if direction == KnmIsolatorNodeDirection.I12:
-            Knm = self.knm_matrices.K12
+            Knm = self.knm_matrices["K12"].data
             nr = nr2
         elif direction == KnmIsolatorNodeDirection.I21:
-            Knm = self.knm_matrices.K21
+            Knm = self.knm_matrices["K21"].data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
@@ -182,17 +178,7 @@ class Isolator(Connector):
             KnmIsolatorNodeDirection.I21,
         )
 
-        matrices_to_log = self._knm_logging_info["matrices"]
-        couplings_to_log = self._knm_logging_info["couplings"]
-        if "K12" in matrices_to_log:
-            LOGGER.info(
-                log_knm_matrix(
-                    self.knm_matrices.K12, sim.homs, "K12 = \n", couplings_to_log
-                )
-            )
-        if "K21" in matrices_to_log:
-            LOGGER.info(
-                log_knm_matrix(
-                    self.knm_matrices.K21, sim.homs, "K21 = \n", couplings_to_log
-                )
-            )
+        if "K12" in self.knm_logging:
+            LOGGER.info("\n%s", self.K12)
+        if "K21" in self.knm_logging:
+            LOGGER.info("\n%s", self.K21)
