@@ -160,7 +160,7 @@ cdef class KnmMatrix:
 
         hom_ticks = [f"[{n},{m}]" for n, m in self.modes]
 
-        A = np.arange(1, self.modes.shape[0] + 1) - 0.5
+        A = np.arange(1, self.modes_view.shape[0] + 1) - 0.5
         ax.set_xticks(A)
         ax.set_yticks(A)
         ax.set_xticklabels(hom_ticks)
