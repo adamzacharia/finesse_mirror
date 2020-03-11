@@ -98,6 +98,9 @@ cdef class KnmMatrix:
 
             i = self.model.mode_index_map[(n1, m1)]
             j = self.model.mode_index_map[(n2, m2)]
+        else:
+            raise ValueError("Key must be a integer sequence of length 2 (i.e. an i, j pair) "
+                             "or length 4 (i.e. a n1, m1, n2, m2 coupling).")
 
         return self.data_view[i][j]
 
