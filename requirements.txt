@@ -3,7 +3,7 @@ scipy
 matplotlib
 cython>=0.29
 networkx
-sly
+sly==0.3
 h5py
 click
 tabulate

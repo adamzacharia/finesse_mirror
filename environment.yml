@@ -14,7 +14,7 @@ dependencies:
   - pylint
   - pip
   - pip:
-    - sly
+    - sly==0.3
     - sphinx==2.3.1
     - sphinx_rtd_theme
     - sphinxcontrib-bibtex
