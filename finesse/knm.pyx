@@ -5,7 +5,8 @@
 ## no checks for memoryview initialisation on every access operation
 
 """
-Functions for the computation of coupling coefficients.
+Functions for the computation of coupling coefficients. See :ref:`hom_couplings` for details
+on how the coupling coefficients are computed in this sub-module.
 """
 
 import cython
@@ -58,6 +59,24 @@ cdef class KnmMatrix:
         object component,
         unicode kdir="",
     ):
+        """Constructs a KnmMatrix from a pre-existing array.
+
+        Parameters
+        ----------
+        matrix : :class:`numpy.ndarray`
+            A 2D array of complex values corresponding to the underlying
+            buffer of scattering matrix data.
+
+        model : :class:`finesse.model.Model`
+            The model associated with the matrix.
+
+        component : :class:`finesse.components.general.Connector`
+            The component that the scattering matrix belongs to.
+
+        kdir : str
+            A string representing the coupling direction of the matrix, e.g.
+            "11" for a reflection at the first surface of an optic.
+        """
         self.data = matrix
         self.model = model
         self.comp = component
@@ -74,6 +93,7 @@ cdef class KnmMatrix:
             Py_ssize_t N = self.modes_view.shape[0]
 
         s = ""
+        comp_name = self.comp.name
 
         for i in range(N):
             n1 = self.modes_view[i][0]
@@ -82,7 +102,7 @@ cdef class KnmMatrix:
                 n2 = self.modes_view[j][0]
                 m2 = self.modes_view[j][1]
 
-                s += (f"{self.comp.name}.K{self.kdir}[{i}][{j}]: coupling {n1} {m1} "
+                s += (f"{comp_name}.K{self.kdir}[{i}][{j}]: coupling {n1} {m1} "
                       f"-> {n2} {m2} = {self.data_view[i][j]}\n")
 
         return s
@@ -106,6 +126,7 @@ cdef class KnmMatrix:
 
     @property
     def component(self):
+        """The component that the scattering matrix belongs to."""
         return self.comp
 
     def plot(self, mode="amplitude", cmap=None, show=True, filename=None):
@@ -473,20 +494,23 @@ def compute_knm_matrix_bh(
     complex_t[:, ::1] out=None
 ):
     r"""
-    Compute the :math:`k_{nmn'm'}` matrix using the Bayer-Helms analytic method.
+    Compute the :math:`k_{nmn'm'}` matrix using the Bayer-Helms :cite:`BayerHelms` analytic method.
+
+    For mathematical details on the exact equations used to compute the coupling coefficients
+    see :ref:`hom_couplings`.
 
     Parameters
     ----------
-    qx1 : np.complex128
+    qx1 : complex
         Input beam parameter in tangential plane.
 
-    qy1 : np.complex128
+    qy1 : complex
         Input beam parameter in sagittal plane.
 
-    qx2 : np.complex128
+    qx2 : complex
         Output beam parameter in tangential plane.
 
-    qy2 : np.complex128
+    qy2 : complex
         Output beam parameter in sagittal plane.
 
     xgamma : float
@@ -498,7 +522,7 @@ def compute_knm_matrix_bh(
     nr_out : float
         Index of refraction of output section.
 
-    all_tem_HG : array-like
+    all_tem_HG : contiguous array
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -509,7 +533,7 @@ def compute_knm_matrix_bh(
         If true sets the coupling coefficients, for each mode coupling,
         using the reverse gouy phase.
 
-    out : array-like, optional
+    out : contiguous array, optional
         Matrix in which the coupling coefficients are stored. If not specified
         then a new :class:`numpy.ndarray` object is returned.
 

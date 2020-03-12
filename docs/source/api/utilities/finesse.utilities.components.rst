@@ -12,4 +12,4 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-    refractive_indices
+    refractive_index

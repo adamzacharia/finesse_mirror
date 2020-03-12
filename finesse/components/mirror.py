@@ -149,8 +149,19 @@ class Mirror(Surface):
         self._register_node_coupling(self.mech.z, self.p2.o)
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
-        r"""Computes and returns the ABCD matrix of the mirror. For transmission
-        this is given by,
+        r"""Computes and returns the ABCD matrix of the mirror for
+        the specified coupling.
+
+        In both cases below, the sign of the radius is defined such that :math:`R_c`
+        is negative if the centre of the sphere is located in the direction of propagation.
+
+        .. rubric:: Transmission
+
+        .. _fig_abcd_mirror_transmission:
+        .. figure:: ../images/abcd_mi.*
+            :align: center
+
+        For transmission this is given by,
 
         .. math::
             M_{t} = \begin{pmatrix}
@@ -161,7 +172,15 @@ class Mirror(Surface):
         where :math:`n_2` and :math:`n_1` are the indices of refraction of the spaces
         connected to the mirror and :math:`R_c` is the radius of curvature of the mirror.
 
-        For reflection this is given by,
+        The matrix for transmission in the opposite direction of propagation is identical.
+
+        .. rubric:: Reflection
+
+        .. _fig_abcd_mirror_reflection:
+        .. figure:: ../images/abcd_mr.*
+            :align: center
+
+        In the case of reflection the matrix is,
 
         .. math::
             M_{r} = \begin{pmatrix}
@@ -169,8 +188,8 @@ class Mirror(Surface):
                         -\frac{2n_1}{R_c} & 1
                     \end{pmatrix}.
 
-        The sign of the radius is defined such that :math:`R_c` is negative if the centre of
-        the sphere is located in the direction of propagation.
+        Reflection at the back surface can be described by the same type of matrix by setting
+        the :math:`C` element to :math:`C = 2n_2/R_c`.
 
         Parameters
         ----------

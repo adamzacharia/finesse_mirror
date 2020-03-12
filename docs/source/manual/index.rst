@@ -1,11 +1,14 @@
+.. include:: /defs.hrst
+
 .. _manual:
 
 Manual
 ======
 
-The manual contains a complete decription of the physics behind and the usage
-of Finesse from an end-user's point of view. It also serves as a reference
-point for various functions and components to link to.
+The manual contains a complete description of the physics behind |Finesse|, with equations
+provided that match the expressions used within the code itself. Where appropriate, links
+are given to classes, methods and functions in the API documentation for specific details
+on the exact formulae implemented.
 
 .. toctree::
     :maxdepth: 1

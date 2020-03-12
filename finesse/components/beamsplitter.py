@@ -210,65 +210,74 @@ class Beamsplitter(Surface):
         return value
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
-        r"""Computes and returns the ABCD matrix of the beam splitter in
-        the specified direction ('x' is the tangential plane and 'y' is
-        the sagittal plane).
+        r"""Computes and returns the ABCD matrix of the beam splitter for
+        the specified coupling.
 
         The matrices for transmission and reflection are different for
         the sagittal and tangential planes (:math:`M_s` and :math:`M_t`),
         as shown below.
 
-        Transmission through the beam splitter:
-            For the tangential plane (`direction = 'x'`),
+        .. rubric:: Transmission
 
-            .. math::
-                M_t = \begin{pmatrix}
-                          \frac{\cos{\alpha_2}}{\cos{\alpha_1}} & 0 \\
-                          \frac{\Delta n}{R_c} & \frac{\cos{\alpha_1}}{\cos{\alpha_2}}
-                      \end{pmatrix},
+        .. _fig_abcd_bs_transmission:
+        .. figure:: ../images/abcd_bst.*
+            :align: center
 
-            and for the sagittal plane (`direction = 'y'`),
+        For the tangential plane (`direction = 'x'`),
 
-            .. math::
-                M_s = \begin{pmatrix}
-                          1 & 0 \\
-                          \frac{\Delta n}{R_c} & 1
-                      \end{pmatrix},
+        .. math::
+            M_t = \begin{pmatrix}
+                        \frac{\cos{\alpha_2}}{\cos{\alpha_1}} & 0 \\
+                        \frac{\Delta n}{R_c} & \frac{\cos{\alpha_1}}{\cos{\alpha_2}}
+                    \end{pmatrix},
 
-            where :math:`\alpha_1` is the angle of incidence of the beam splitter and
-            :math:`\alpha_2` is given by Snell's law (:math:`n_1\sin{\alpha_1} =
-            n_2\sin{\alpha_2}`). The quantity :math:`\Delta n` is given by,
+        and for the sagittal plane (`direction = 'y'`),
 
-            .. math::
-                \Delta_n = \frac{n_2 \cos{\alpha_2} - n_1 \cos{\alpha_1}}{
-                    \cos{\alpha_1} \cos{\alpha_2}
-                 }.
+        .. math::
+            M_s = \begin{pmatrix}
+                        1 & 0 \\
+                        \frac{\Delta n}{R_c} & 1
+                    \end{pmatrix},
 
-            If the direction of propagation is reversed such that the radius of curvature
-            of the beam splitter is in this direction, then the elements :math:`A` and
-            :math:`D` of the tangential matrix (:math:`M_t`) are swapped.
+        where :math:`\alpha_1` is the angle of incidence of the beam splitter and
+        :math:`\alpha_2` is given by Snell's law (:math:`n_1\sin{\alpha_1} =
+        n_2\sin{\alpha_2}`). The quantity :math:`\Delta n` is given by,
 
-        Reflection at a beam splitter:
-            The reflection at the front surface of the beam splitter is given by,
+        .. math::
+            \Delta_n = \frac{n_2 \cos{\alpha_2} - n_1 \cos{\alpha_1}}{
+                \cos{\alpha_1} \cos{\alpha_2}
+                }.
 
-            .. math::
-                M_t = \begin{pmatrix}
-                          1 & 0 \\
-                          -\frac{2n_1}{R_c \cos{\alpha_1}} & 1
-                      \end{pmatrix},
+        If the direction of propagation is reversed such that the radius of curvature
+        of the beam splitter is in this direction, then the elements :math:`A` and
+        :math:`D` of the tangential matrix (:math:`M_t`) are swapped.
 
-            for the tangential plane, and,
+        .. rubric:: Reflection
 
-            .. math::
-                M_s = \begin{pmatrix}
-                          1 & 0 \\
-                          -\frac{2n_1 \cos{\alpha_2}}{R_c} & 1
-                      \end{pmatrix},
+        .. _fig_abcd_bs_reflection:
+        .. figure:: ../images/abcd_bsr.*
+            :align: center
 
-            for the sagittal plane.
+        The reflection at the front surface of the beam splitter is given by,
 
-            At the back surface :math:`R_c \rightarrow - R_c` and
-            :math:`\alpha_1 \rightarrow - \alpha_2`.
+        .. math::
+            M_t = \begin{pmatrix}
+                        1 & 0 \\
+                        -\frac{2n_1}{R_c \cos{\alpha_1}} & 1
+                    \end{pmatrix},
+
+        for the tangential plane, and,
+
+        .. math::
+            M_s = \begin{pmatrix}
+                        1 & 0 \\
+                        -\frac{2n_1 \cos{\alpha_2}}{R_c} & 1
+                    \end{pmatrix},
+
+        for the sagittal plane.
+
+        At the back surface :math:`R_c \rightarrow - R_c` and
+        :math:`\alpha_1 \rightarrow - \alpha_2`.
 
         Parameters
         ----------

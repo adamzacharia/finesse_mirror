@@ -6,6 +6,14 @@
 
 .. currentmodule:: finesse.knm
 
+Classes
+=======
+
+.. autosummary::
+    :toctree: knm/
+
+    KnmMatrix
+
 Functions
 =========
 

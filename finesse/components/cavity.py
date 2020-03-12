@@ -299,17 +299,20 @@ class Cavity(ModelElement):
 
     @property
     def eigenmode(self):
-        """The eigenmode(s) of the cavity.
+        r"""The eigenmode(s) of the cavity.
 
         If the eigenmodes for both the tangential and sagittal planes
         are equal then this will return the singular eigenmode value,
         otherwise it will return a tuple of the (tangential, sagittal)
         eigenmodes.
 
-        .. note::
-            The return value of this property is a complex number
-            which can be directly passed to a :class:`.BeamParam`
-            constructor to instantiate an object of this type.
+        The cavity eigenmode(s) :math:`q_{\mathrm{rt}}` is / are computed by solving,
+
+        .. math::
+	        C q_{\mathrm{cav}}^2+(D-A)q_{\mathrm{cav}} - B = 0,
+
+        where :math:`A`, :math:`B`, :math:`C` and :math:`D` are the elements of the
+        round-trip ABCD matrix / matrices of the cavity.
 
         :getter: Returns the cavity eigenmode(s) (read-only).
         """

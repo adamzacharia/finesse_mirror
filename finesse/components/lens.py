@@ -76,8 +76,14 @@ class Lens(Connector):
         return value
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
-        r"""Computes and returns the ABCD matrix of the lens. This is
-        given by,
+        r"""Computes and returns the ABCD matrix of the lens for
+        the specified coupling.
+
+        .. _fig_abcd_lens_transmission:
+        .. figure:: ../images/abcd_lenst.*
+            :align: center
+
+        This is given by,
 
         .. math::
             M = \begin{pmatrix}

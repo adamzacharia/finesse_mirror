@@ -170,8 +170,14 @@ class Space(Connector):
         return value
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
-        r"""Computes and returns the ABCD matrix of this space
-        component. This is given by,
+        r"""Computes and returns the ABCD matrix of the space for
+        the specified coupling.
+
+        .. _fig_abcd_space_transmission:
+        .. figure:: ../images/abcd_spacet.*
+            :align: center
+
+        This is given by,
 
         .. math::
             M = \begin{pmatrix}
