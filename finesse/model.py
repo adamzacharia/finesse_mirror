@@ -508,7 +508,7 @@ class Model(object):
     def select_tangential_modes(self, maxtem=None):
         r"""Select only tangential modes up to a given maximum order.
 
-        The following modes will be selected up to :math:`N=\mathrf{maxtem}`::
+        The following modes will be selected up to :math:`N=\mathrm{maxtem}`::
 
             [(0, 0), (1, 0), (2, 0), ..., (N, 0)]
 
@@ -534,7 +534,7 @@ class Model(object):
     def select_sagittal_modes(self, maxtem=None):
         r"""Select only sagittal modes up to a given maximum order.
 
-        The following modes will be selected up to :math:`N=\mathrf{maxtem}`::
+        The following modes will be selected up to :math:`N=\mathrm{maxtem}`::
 
             [(0, 1), (0, 1), (0, 2), ..., (0, N)]
 
@@ -560,7 +560,7 @@ class Model(object):
     def select_even_modes(self, maxtem=None):
         r"""Select only even modes up to a given maximum order.
 
-        The following modes will be selected up to :math:`N=\text{even}(\mathrf{maxtem})`::
+        The following modes will be selected up to :math:`N=\text{even}(\mathrm{maxtem})`::
 
             [(0, 0), (0, 2), (0, 4), ..., (2, 0), (2, 2), (2, 4), ...]
 
@@ -585,7 +585,7 @@ class Model(object):
     def select_odd_modes(self, maxtem=None):
         r"""Select only odd modes up to a given maximum order.
 
-        The following modes will be selected up to :math:`N=\text{odd}(\mathrf{maxtem})`::
+        The following modes will be selected up to :math:`N=\text{odd}(\mathrm{maxtem})`::
 
             [(0, 0), (0, 1), (0, 3), ..., (1, 0), (1, 1), (1, 3), ...]
 
