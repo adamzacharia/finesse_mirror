@@ -105,5 +105,5 @@ beam parameter is also specified manually at the laser `L0`. This then shows, vi
 nodes at a beam splitter are handled and also what occurs when a node is encountered which has an associated
 attached space with a user set node beam parameter at the other end.
 
-.. image:: images/fp_trace.gif
+.. image:: images/fp_trace.*
     :align: center

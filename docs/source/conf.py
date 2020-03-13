@@ -169,6 +169,16 @@ html_static_path = ["_static"]
 
 html_logo = "images/finesse_logo.png"
 
+# for animated gifs use image.* in the code and provide both gif and png
+# images. With the code below the gif will be preferred for HTML
+from sphinx.builders.html import StandaloneHTMLBuilder
+StandaloneHTMLBuilder.supported_image_types = [
+    'image/svg+xml',
+    'image/gif',
+    'image/png',
+    'image/jpeg'
+]
+
 # -- Options for HTMLHelp output ---------------------------------------------
 
 # Output file base name for HTML help builder.
