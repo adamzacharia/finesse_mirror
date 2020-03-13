@@ -5,7 +5,7 @@ Tracing the beam
 ================
 
 In general the Gaussian beam parameter of a :math:`\M{00}` mode is changed at every optical
-surface (see :ref:`abcd_manual`).  In other words, for each location inside the interferometer
+surface (see :ref:`transforming_beam_param`).  In other words, for each location inside the interferometer
 where field amplitudes are to be computed a certain beam parameter has to be set for the
 simulation.
 

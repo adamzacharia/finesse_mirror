@@ -1,5 +1,9 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""
+Functions to fill the local matrices of components.
+"""
+
 cimport numpy as np
 import numpy as np
 
@@ -8,8 +12,6 @@ from finesse.cmath.cmath cimport exp, sqrt, cos, sin
 from finesse.cmath.cmath cimport isfinite
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
-from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
-from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
 
 from finesse.simulations cimport BaseSimulation
 
@@ -19,6 +21,38 @@ cdef extern from "../constants.h":
 
 
 def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
+    r"""
+    Fills the sub-matrix of the `sim` interferometer matrix corresponding
+    to the `mirror` component.
+
+    For each frequency light field, :math:`f`, in the interferometer, the following
+    quantities are computed for the field couplings,
+
+    .. math::
+        \begin{array}{l}
+            a_{11} = r K_{11} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            a_{22} = r K_{22} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            a_{12} = it K_{12},\\
+            a_{21} = it K_{21},
+        \end{array}
+
+    where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
+    :ref:`scatter_matrices`).
+
+    Parameters
+    ----------
+    mirror : :class:`finesse.components.mirror.Mirror`
+        The mirror object to fill.
+
+    sim : :class:`finesse.simulations.base.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    lambda0 : float
+        Wavelength of the laser beam light for the model.
+    """
     cdef:
         double f0 = C_LIGHT / lambda0
         double k0 = 2 * PI / lambda0
@@ -408,6 +442,7 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
             ) as mat:
                 np.dot(beamsplitter.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
+
 def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
     cdef:
         double f0 = C_LIGHT / lambda0
@@ -519,6 +554,7 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
             vector = Ein*pc,
         )
 
+
 cdef complex_t free_mass_tf(double f) nogil:
     cdef:
         double PI2 = 2 * PI
@@ -526,6 +562,7 @@ cdef complex_t free_mass_tf(double f) nogil:
         double denom = -1 * (PI2 * f) * (PI2 * f)
 
     return num / denom
+
 
 cdef complex_t transfer_func(double gain, double phase, const complex_t[::1] poles,
         const complex_t[::1] zeros, double f) nogil:

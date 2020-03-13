@@ -450,7 +450,7 @@ cdef void _bayer_helms_outer_loop(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    const int[:, ::1] all_tem_HG,
+    const int[:, ::1] homs,
     double lambda0,
     bint reverse_gouy,
     Py_ssize_t outer_index,
@@ -462,11 +462,11 @@ cdef void _bayer_helms_outer_loop(
         Py_ssize_t j
         complex_t knm_single
 
-    n1 = all_tem_HG[i][0]
-    m1 = all_tem_HG[i][1]
+    n1 = homs[i][0]
+    m1 = homs[i][1]
     for j in range(N):
-        n2 = all_tem_HG[j][0]
-        m2 = all_tem_HG[j][1]
+        n2 = homs[j][0]
+        m2 = homs[j][1]
         knm_single = k_nmnm(
             n1, m1, n2, m2,
             qx1, qy1, qx2, qy2,
@@ -488,7 +488,7 @@ def compute_knm_matrix_bh(
     complex_t qx2, complex_t qy2,
     double xgamma, double ygamma,
     double nr_out,
-    const int[:, ::1] all_tem_HG not None,
+    const int[:, ::1] homs not None,
     double lambda0,
     bint reverse_gouy,
     complex_t[:, ::1] out=None
@@ -522,7 +522,7 @@ def compute_knm_matrix_bh(
     nr_out : float
         Index of refraction of output section.
 
-    all_tem_HG : contiguous array
+    homs : contiguous array
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -544,7 +544,7 @@ def compute_knm_matrix_bh(
         is specified then this array object is returned.
     """
     cdef:
-        Py_ssize_t N = all_tem_HG.shape[0]
+        Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
         np.ndarray[complex_t, ndim=2] matrix
 
@@ -556,17 +556,16 @@ def compute_knm_matrix_bh(
     #       --> in terms of maxtem this means maxtem 9 (N=55)
     #           is the minimum required for multi-threading here
     if N > 50:
-        # TODO do some in-depth profiling of different schedules
-        for i in prange(N, nogil=True):#, schedule="static"):
+        for i in prange(N, nogil=True):
             _bayer_helms_outer_loop(out, qx1, qy1, qx2, qy2,
                              xgamma, ygamma, nr_out,
-                             all_tem_HG, lambda0, reverse_gouy,
+                             homs, lambda0, reverse_gouy,
                              i, N)
     else:
         for i in range(N):
             _bayer_helms_outer_loop(out, qx1, qy1, qx2, qy2,
                              xgamma, ygamma, nr_out,
-                             all_tem_HG, lambda0, reverse_gouy,
+                             homs, lambda0, reverse_gouy,
                              i, N)
 
     return out.base
@@ -582,10 +581,10 @@ def zero_tem00_phase(
 
     Parameters
     ----------
-    knm_mat : array-like
+    knm_mat : contiguous array
         The matrix of coupling coefficients.
 
-    out : array-like, optional
+    out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
 
@@ -615,7 +614,7 @@ def zero_tem00_phase(
 
 def flip_odd_horizontal(
     const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] all_tem_HG not None,
+    const int[:, ::1] homs not None,
     complex_t[:, ::1] out=None
 ):
     """
@@ -623,14 +622,14 @@ def flip_odd_horizontal(
 
     Parameters
     ----------
-    knm_mat : array-like
+    knm_mat : contiguous array
         The matrix of coupling coefficients.
 
-    all_tem_HG : array-like
+    homs : contiguous array
         Array of HG modes to compute couplings between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
-    out : array-like, optional
+    out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
 
@@ -653,7 +652,7 @@ def flip_odd_horizontal(
 
     for i in range(N):
         for j in range(N):
-            n2 = all_tem_HG[j][0]
+            n2 = homs[j][0]
 
             if Math.msign(n2) == -1:
                 out[i][j] = -knm_mat[i][j]
@@ -663,7 +662,7 @@ def flip_odd_horizontal(
 
 def rev_all_gouy(
     const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] all_tem_HG not None,
+    const int[:, ::1] homs not None,
     complex_t qx1, complex_t qy1,
     complex_t qx2, complex_t qy2,
     complex_t[:, ::1] out=None
@@ -679,10 +678,10 @@ def rev_all_gouy(
 
     Parameters
     ----------
-    knm_mat : array-like
+    knm_mat : contiguous array
         The matrix of coupling coefficients.
 
-    all_tem_HG : array-like
+    homs : contiguous array
         Array of HG modes that the couplings were computed between, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -698,7 +697,7 @@ def rev_all_gouy(
     qy2 : np.complex128
         Output beam parameter in sagittal plane.
 
-    out : array-like, optional
+    out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
 
@@ -720,11 +719,11 @@ def rev_all_gouy(
         out = matrix
 
     for i in range(N):
-        n1 = all_tem_HG[i][0]
-        m1 = all_tem_HG[i][1]
+        n1 = homs[i][0]
+        m1 = homs[i][1]
         for j in range(N):
-            n2 = all_tem_HG[j][0]
-            m2 = all_tem_HG[j][1]
+            n2 = homs[j][0]
+            m2 = homs[j][1]
 
             out[i][j] = rev_gouy(
                 knm_mat[i][j],
@@ -749,10 +748,10 @@ def knm_loss(
 
     Parameters
     ----------
-    knm_mat : array-like
+    knm_mat : contiguous array
         The matrix of coupling coefficients.
 
-    out : array-like, optional
+    out : contiguous array, optional
         Optional array in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
 

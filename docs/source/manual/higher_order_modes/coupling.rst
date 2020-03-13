@@ -7,6 +7,9 @@ Coupling of higher-order-modes
 
 *Note that much of this content is based on this review* :cite:`LivingReview`
 
+Solving the overlap integral
+----------------------------
+
 The coupling of a mode refers to how a spatial mode in one basis is represented in another; e.g.
 which sum of modes in the cavity basis :math:`q_2` produces the :math:`\mathrm{HG}_{00}` mode in the :math:`q_1` basis. Hermite–Gauss
 modes are coupled whenever a beam is not matched or aligned to a cavity or beam segment. This
@@ -120,3 +123,46 @@ The other abbreviations used in the above definition are
     \bar{F}={K^*}/{2},\\
     E^{(x)}=\exp{\left(-\frac{X\bar{X}}{2}\right)}.
     \end{array}
+
+.. _scatter_matrices:
+
+Scattering matrices
+-------------------
+
+|Finesse| computes and stores *scattering matrices* to describe how spatial
+modes couple with respect to each other between beam parameter bases. A
+scattering matrix is simply a square matrix of coupling coefficients where
+each coefficient represents how one mode couples into another - i.e. the
+scaling between the modes in terms of both the amplitude and phase of the field.
+
+:numref:`fig_m_couplings` shows the four scattering matrices present at a mirror
+M. For a mode-matched and aligned system, each of these matrices are just identity
+matrices.
+
+.. _fig_m_couplings:
+.. figure:: images/mirror_couplings.*
+    :align: center
+
+    Scattering matrices for a mirror. K11, K22 are the reflection coupling matrices
+    whilst K12 and K21 are the transmission coupling matrices.
+
+To compute the overall field couplings at the mirror M, |Finesse| multiplies the
+corresponding element of the mirrors' local coupling matrix by the associated
+scattering matrix. For example, to compute the reflected field from the first surface,
+:math:`a_{11}`, the equation,
+
+.. math::
+    a_{11} = r K_{11} \exp{\left(i\phi\right)},
+
+is applied, where :math:`r = \sqrt{R}` with :math:`R` as the refectivity of the mirror
+and :math:`\phi` is the scaled detuning of the mirror (see
+:func:`finesse.components.matrixfill.mirror_fill` for more details).
+
+API for coupling coefficient calculations
+-----------------------------------------
+
+Functions for computing and modifying scattering matrices can be found in this submodule:
+
+.. autosummary::
+
+    finesse.knm
