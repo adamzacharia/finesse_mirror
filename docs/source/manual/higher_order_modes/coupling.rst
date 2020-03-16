@@ -148,15 +148,15 @@ matrices.
 
 To compute the overall field couplings at the mirror M, |Finesse| multiplies the
 corresponding element of the mirrors' local coupling matrix by the associated
-scattering matrix. For example, to compute the reflected field from the first surface,
-:math:`a_{11}`, the equation,
+scattering matrix. For example, to compute the coupling of the reflected field from
+the first surface, :math:`m_{11}`, the equation,
 
 .. math::
-    a_{11} = r K_{11} \exp{\left(i\phi\right)},
+    m_{11} = r K_{11} \exp{\left(i\varphi\right)},
 
 is applied, where :math:`r = \sqrt{R}` with :math:`R` as the refectivity of the mirror
-and :math:`\phi` is the scaled detuning of the mirror (see
-:func:`finesse.components.matrixfill.mirror_fill` for more details).
+and :math:`\varphi` is the phase (see :func:`finesse.components.matrixfill.mirror_fill`
+for more details).
 
 API for coupling coefficient calculations
 -----------------------------------------

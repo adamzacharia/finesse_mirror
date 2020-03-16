@@ -1,8 +1,6 @@
 """
-The ``finesse`` module collects the most commonly used classes and functions of
-Finesse into a single namespace for convenience. Access to the full packages'
-components can be obtained through directly importing the relevant sub-modules which
-are listed in the table below.
+Finesse is a Python package for simulating interferometers
+in the frequency-domain.
 """
 
 import configparser

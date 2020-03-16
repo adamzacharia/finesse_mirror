@@ -22,22 +22,65 @@ cdef extern from "../constants.h":
 
 def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     r"""
-    Fills the sub-matrix of the `sim` interferometer matrix corresponding
+    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `mirror` component.
 
-    For each frequency light field, :math:`f`, in the interferometer, the following
-    quantities are computed for the field couplings,
+    A light field :math:`E_{\mathrm{in}}` reflected by a mirror is in general changed in phase
+    and amplitude (in the plane-wave picture):
+
+    .. math::
+        E_{\mathrm{refl}} = r\exp{\left(i\varphi\right)} E_{\mathrm{in}},
+
+    where :math:`r` is the amplitude reflectance of the mirror and :math:`\varphi = 2kx` the
+    phase shift acquired by the propagation towards and back from the mirror (:math:`x` is the
+    displacement from the reference plane - see :numref:`fig_mirror_couplings`).
+
+    .. _fig_mirror_couplings:
+    .. figure:: ../images/mirror.*
+        :align: center
+
+        Field couplings at mirror with a representation of the reference plane.
+
+    The tuning :math:`\phi` gives the displacement of the mirror expressed in radians, with respect
+    to the reference plane. A tuning of :math:`\phi = 2\pi` represents a displacement of the mirror,
+    :math:`x_m - x_0` on :numref:`fig_mirror_couplings`, by one carrier wavelength :math:`x = \lambda_0`.
+
+    A certain displacement results in different phase shifts for light fields with different frequencies. The
+    phase shift a general field acquires at the reflection on the front surface of the mirror can be written
+    as:
+
+    .. math::
+        \varphi = 2\phi\frac{\omega}{\omega_0},
+
+    where :math:`omega` is the angular frequency of the reflected light. If a second light beam hits the mirror
+    from the other direction, the phase change :math:`\varphi_2` with respect to the same tuning would be:
+
+    .. math::
+        \varphi_2 = -\varphi.
+
+    The tuning of a mirror (or beam splitter) does not represent a change in the path length but a change in the
+    position of the component. The transmitted light is thus not affected by the tuning of the mirror. Only the
+    phase shift of :math:`\pi/2` for every transmission has to be taken into account:
+
+    .. math::
+        E_{\mathrm{trans}} = i t E_{\mathrm{in}},
+
+    with :math:`t` as the amplitude transmittance of the mirror.
+
+    Putting all this together, for each frequency light field :math:`f` in the interferometer, the following
+    quantities are computed in general (including higher-order spatial modes) for the field couplings,
 
     .. math::
         \begin{array}{l}
-            a_{11} = r K_{11} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
-            a_{22} = r K_{22} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
-            a_{12} = it K_{12},\\
-            a_{21} = it K_{21},
+            m_{11} = r K_{11} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            m_{22} = r K_{22} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            m_{12} = it K_{12},\\
+            m_{21} = it K_{21},
         \end{array}
 
     where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
-    :ref:`scatter_matrices`).
+    :ref:`scatter_matrices`). Here, each :math:`m_{\mathrm{ij}}` term now represents a
+    vector of the amplitudes of all higher-order spatial mode fields present.
 
     Parameters
     ----------
@@ -444,6 +487,56 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
 
 
 def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
+    r"""
+    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
+    to the `space` component.
+
+    The space component propagates a light field over a length :math:`L` with index of refraction
+    :math:`n_r`. The product :math:`n_rL` is, by definition in Finesse, always a multiple of the default
+    laser wavelength :math:`\lambda_0`. This defines a *macroscopic length*.
+
+    .. _fig_space_couplings:
+    .. figure:: ../images/space.*
+        :align: center
+
+        Field couplings for a space.
+
+    The propagation only affects the phase of the field (in the plane-wave picture):
+
+    .. math::
+        s_1 = s_2 = \exp{\left(-i\omega n_rL / c\right)} = \exp{\left(-i(\omega_0 + \Delta\omega) n_rL / c\right)}
+        = \exp{\left(-i\Delta\omega n_rL / c\right)},
+
+    where :math:`\exp{\left(-i\omega_0 n_rL / c\right)} = 1` following from the definition of macroscopic lengths
+    above. The quantity :math:`\Delta\omega` is the offset to the default (angular) frequency :math:`\omega`.
+
+    In the modal picture, Gouy phases are accumulated over space components. This results in the coupling equation
+    including these phase terms such that each field of a different mode order has a different phase accumulation:
+
+    .. math::
+        s_{1, \mathrm{nm}} = s_{2, \mathrm{nm}} = \exp{\left(-i(\Delta\omega n_rL / c + n\psi_x + m\psi_y)\right)},
+
+    where :math:`n, m` are the mode indices and :math:`\psi_x, \psi_y` are the Gouy phases of the space in tangential
+    and sagittal planes, respectively. Note that if the flag `zero_tem00_gouy` is false, then :math:`n \rightarrow n + 1/2`
+    and :math:`m \rightarrow m + 1/2`.
+
+    Parameters
+    ----------
+    space : :class:`finesse.components.space.Space`
+        The mirror object to fill.
+
+    sim : :class:`finesse.simulations.base.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    lambda0 : float
+        Wavelength of the laser beam light for the model.
+
+    zero_tem00_gouy : bool
+        Flag for whether the gouy phase of the :math:`\mathrm{HG}_{00}` mode should be zeroed or not.
+    """
     cdef:
         double f0 = C_LIGHT / lambda0
         double nr = values['nr']
