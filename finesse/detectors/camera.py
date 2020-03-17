@@ -1,5 +1,8 @@
 """Detectors for capturing images, slices and single pixels of
 a beam.
+
+See :ref:`camera_equations` for details on the formulae used to
+compute these quantities.
 """
 
 from abc import ABC, abstractmethod

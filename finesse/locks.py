@@ -141,8 +141,8 @@ class Lock(ModelElement):
         Parameters
         ----------
         index : tuple
-            The index of the simulation axis / axes scan(s). If all
-            indices in this are zero and :attr:`Lock.initial_only` is
+            The index of the simulation axis / axes scan(s). If any values
+            in `indices` are non-zero and :attr:`Lock.initial_only` is
             true, then this method returns immediately and does nothing.
 
         lock_index : int

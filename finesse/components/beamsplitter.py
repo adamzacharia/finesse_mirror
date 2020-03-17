@@ -541,49 +541,49 @@ class Beamsplitter(Surface):
     ):
         if direction == KnmBSNodeDirection.BS12:
             Knm = self.knm_matrices["K12"].data
-            Knm_loss = self.knm_matrices["K12_loss"]
+            Knm_loss = self.knm_losses["K12_loss"]
             Knm_bh = self.knm_matrices["K12_bh"].data
             Knm_map = self.knm_matrices["K12_map"].data
             turn = True
         elif direction == KnmBSNodeDirection.BS21:
             Knm = self.knm_matrices["K21"].data
-            Knm_loss = self.knm_matrices["K21_loss"]
+            Knm_loss = self.knm_losses["K21_loss"]
             Knm_bh = self.knm_matrices["K21_bh"].data
             Knm_map = self.knm_matrices["K21_map"].data
             turn = True
         elif direction == KnmBSNodeDirection.BS34:
             Knm = self.knm_matrices["K34"].data
-            Knm_loss = self.knm_matrices["K34_loss"]
+            Knm_loss = self.knm_losses["K34_loss"]
             Knm_bh = self.knm_matrices["K34_bh"].data
             Knm_map = self.knm_matrices["K34_map"].data
             turn = True
         elif direction == KnmBSNodeDirection.BS43:
             Knm = self.knm_matrices["K43"].data
-            Knm_loss = self.knm_matrices["K43_loss"]
+            Knm_loss = self.knm_losses["K43_loss"]
             Knm_bh = self.knm_matrices["K43_bh"].data
             Knm_map = self.knm_matrices["K43_map"].data
             turn = True
         elif direction == KnmBSNodeDirection.BS13:
             Knm = self.knm_matrices["K13"].data
-            Knm_loss = self.knm_matrices["K13_loss"]
+            Knm_loss = self.knm_losses["K13_loss"]
             Knm_bh = self.knm_matrices["K13_bh"].data
             Knm_map = self.knm_matrices["K13_map"].data
             turn = False
         elif direction == KnmBSNodeDirection.BS31:
             Knm = self.knm_matrices["K31"].data
-            Knm_loss = self.knm_matrices["K31_loss"]
+            Knm_loss = self.knm_losses["K31_loss"]
             Knm_bh = self.knm_matrices["K31_bh"].data
             Knm_map = self.knm_matrices["K31_map"].data
             turn = False
         elif direction == KnmBSNodeDirection.BS24:
             Knm = self.knm_matrices["K24"].data
-            Knm_loss = self.knm_matrices["K24_loss"]
+            Knm_loss = self.knm_losses["K24_loss"]
             Knm_bh = self.knm_matrices["K24_bh"].data
             Knm_map = self.knm_matrices["K24_map"].data
             turn = False
         elif direction == KnmBSNodeDirection.BS42:
             Knm = self.knm_matrices["K42"].data
-            Knm_loss = self.knm_matrices["K42_loss"]
+            Knm_loss = self.knm_losses["K42_loss"]
             Knm_bh = self.knm_matrices["K42_bh"].data
             Knm_map = self.knm_matrices["K42_map"].data
             turn = False

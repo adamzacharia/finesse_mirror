@@ -1,5 +1,43 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+r"""
+Functions for computing images of a beam at arbitrary points
+in the interferometer configuration.
+
+.. _camera_equations:
+
+Camera Equations
+----------------
+
+Each function in this sub-module has two modes - single frequency (mimicking
+amplitude detectors at each coordinate) and multi frequency (mimicking CCD
+cameras).
+
+.. rubric:: Single-frequency mode
+
+If the argument `f` (i.e. the field frequency to probe) is specified then this
+function computes the amplitude and phase of the light field at this given
+frequency, for the specified `x` and `y` coordinate. The light field at frequency
+:math:`\omega_{\mathrm{i}}` is given by a complex number (:math:`z`) and is calculated
+as follows:
+
+.. math::
+    z(x, y) = \displaystyle\sum_{\mathrm{j}} \sum_{nm} u_{nm}(x, y) a_{\mathrm{j}nm}
+    \quad\text{with}\quad
+    \left\{\mathrm{j} | \mathrm{j} \in [0, \dots, N] \wedge \omega_{\mathrm{j}} = \omega_{\mathrm{i}}\right\}.
+
+.. rubric:: Multi-frequency mode
+
+Otherwise, if `f` is not specified, then this function acts like a CCD camera for the
+given pixel. It plots the *beam intensity* as a function of the `x` and `y` coordinates
+given. The output is a real number computed as:
+
+.. math::
+    s(x, y) = \displaystyle\sum_{\mathrm{ij}} \sum_{nm} u_{nm}(x, y) u_{nm}^*(x,y) a_{\mathrm{i}nm} a_{\mathrm{j}nm}^*
+    \quad\text{with}\quad
+    \left\{\mathrm{i,j} | \mathrm{i,j} \in [0, \dots, N] \wedge \omega_{\mathrm{i}} = \omega_{\mathrm{j}}\right\}.
+"""
+
 from cython.parallel import prange
 
 cimport numpy as np
@@ -102,37 +140,52 @@ cdef complex_t spectral_beam_pixel(
 ) nogil:
     cdef:
         int n, m
-        Py_ssize_t freq_idx, field_idx
-        complex_t at = COMPLEX_0
+        Py_ssize_t freq_idx_outer, freq_idx_inner, field_idx
         complex_t z_ij = COMPLEX_0
+        complex_t unm, at1, at2
         double phase
         Py_ssize_t Nfreqs = freqs.shape[0]
         Py_ssize_t Nfields = homs.shape[0]
 
-    for freq_idx in range(Nfreqs):
-        for field_idx in range(Nfields):
-            n = homs[field_idx][0]
-            m = homs[field_idx][1]
-
-            if HOM.in_mask(n, m, mask):
+    for freq_idx_outer in range(Nfreqs):
+        for freq_idx_inner in range(Nfreqs):
+            if not Math.float_eq(freqs[freq_idx_outer], freqs[freq_idx_inner]):
                 continue
 
-            if zero_tem00_gouy:
-                phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
-            else:
-                phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+            at1 = at2 = COMPLEX_0
 
-            at += (
-                HOM.u_nm(n, m, x, y, upd)
-                * ComplexMath.rotate(
-                    DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
+            for field_idx in range(Nfields):
+                n = homs[field_idx][0]
+                m = homs[field_idx][1]
+
+                if HOM.in_mask(n, m, mask):
+                    continue
+
+                if zero_tem00_gouy:
+                    phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
+                else:
+                    phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+
+                unm = HOM.u_nm(n, m, x, y, upd)
+                at1 += (
+                    unm
+                    * ComplexMath.rotate(
+                        DC.get_DC_out_fast(node_id, freq_idx_outer, field_idx), -phase
+                    )
+                    * INV_ROOT2
                 )
-                * INV_ROOT2
-            )
+                at2 += (
+                    unm
+                    * ComplexMath.rotate(
+                        DC.get_DC_out_fast(node_id, freq_idx_inner, field_idx), -phase
+                    )
+                    * INV_ROOT2
+                )
 
-        z_ij += at * conj(at)
+            z_ij += at1 * conj(at2)
 
     return z_ij
+
 
 def pixel_output(
     BaseSimulation DC, Py_ssize_t node_id,
@@ -156,10 +209,10 @@ def pixel_output(
     node_id : int
         Index / ID of the node to compute the image at.
 
-    freqs : array-like
+    freqs : contiguous array
         Array of frequency values in the simulation.
 
-    homs : : np.ndarray
+    homs : contiguous array
         Array of HG modes included in the simulation, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -183,6 +236,9 @@ def pixel_output(
 
     zero_tem00_gouy : bool
         Flag indicating whether to to zero the phase of TEM00.
+
+    mask : contiguous array
+        Array of HG modes to "mask-out" (i.e zero their contributions).
 
     f : double, optional
         Probing frequency. Defaults to `None` such that the image pixel
@@ -220,6 +276,66 @@ def line_output(
     f=None,
     complex_t[::1] out=None
 ):
+    """
+    Computes a scan line of pixels, at the specified `x` and `y` positions, of the image
+    of a beam.
+
+    Parameters
+    ----------
+    DC : BaseSimulation
+        The simulation handle.
+
+    node_id : int
+        Index / ID of the node to compute the image at.
+
+    freqs : contiguous array
+        Array of frequency values in the simulation.
+
+    homs : contiguous array
+        Array of HG modes included in the simulation, formatted as
+        `[(n0, m0), (n1, m1), ...]`.
+
+    qx : complex
+        Beam parameter at the node, in the tangential plane.
+
+    qy : complex
+        Beam parameter at the node, in the sagittal plane.
+
+    nr : double
+        Refractive index of the associated space attached to the node.
+
+    lambda0 : double
+        Default wavelength of the model.
+
+    line : contiguous array
+        Position of pixels in changing dimension.
+
+    const_coord : double
+        Position of pixel in constant dimension.
+
+    direction : str
+        Axis direction to scan over.
+
+    zero_tem00_gouy : bool
+        Flag indicating whether to to zero the phase of TEM00.
+
+    mask : contiguous array
+        Array of HG modes to "mask-out" (i.e zero their contributions).
+
+    f : double, optional
+        Probing frequency. Defaults to `None` such that the image pixel
+        is computed over all frequencies.
+
+    out : contiguous array, optional
+        Array in which the scan line data are stored. If not specified
+        then a new :class:`numpy.ndarray` object is returned.
+
+    Returns
+    -------
+    scan_line : :class:`numpy.ndarray`
+        The array of scan line data as a numpy array. If `out`
+        is specified then this array object is returned.
+    """
     cdef:
         Py_ssize_t i
         double given_freq
@@ -280,8 +396,8 @@ def ccd_output(
     complex_t[:, ::1] out=None
 ):
     """
-    Computes the output image on a CCD at a specified node with the given `x` and `y`
-    co-ordinate arrays.
+    Computes the full image of a beam.
+
 
     Parameters
     ----------
@@ -291,10 +407,10 @@ def ccd_output(
     node_id : int
         Index / ID of the node to compute the image at.
 
-    freqs : array-like
+    freqs : contiguous array
         Array of frequency values in the simulation.
 
-    homs : : np.ndarray
+    homs : contiguous array
         Array of HG modes included in the simulation, formatted as
         `[(n0, m0), (n1, m1), ...]`.
 
@@ -310,21 +426,31 @@ def ccd_output(
     lambda0 : double
         Default wavelength of the model.
 
-    x : array-like
-        Array of x co-ordinates for image data.
+    x : contiguous array
+        Array of :math:`x` coordinates for image data.
 
-    y : array-like
-        Array of y co-ordinates for image data.
+    y : contiguous array
+        Array of :math:`y` coordinates for image data.
 
     zero_tem00_gouy : bool
         Flag indicating whether to to zero the phase of TEM00.
 
-    out : array-like
-        Array in which to store the output image data.
+    mask : contiguous array
+        Array of HG modes to "mask-out" (i.e zero their contributions).
 
     f : double, optional
-        Probing frequency. Defaults to `None` such that the image
+        Probing frequency. Defaults to `None` such that the image pixel
         is computed over all frequencies.
+
+    out : contiguous array, optional
+        Array in which the image data are stored. If not specified
+        then a new :class:`numpy.ndarray` object is returned.
+
+    Returns
+    -------
+    scan_line : :class:`numpy.ndarray`
+        The array of image data as a numpy array. If `out`
+        is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
