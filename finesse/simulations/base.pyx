@@ -51,7 +51,7 @@ cdef class BaseSimulation:
         object _model
 
         list _to_update
-        bint _audio_freq
+        readonly bint is_audio
 
         np.ndarray _input_frequencies
         list _frequencies
@@ -83,7 +83,7 @@ cdef class BaseSimulation:
         self._model       = model
         self._name = name
         self._to_update   = []
-        self._audio_freq  = is_audio
+        self.is_audio  = is_audio
         self._input_frequencies = frequencies
         self._frequency_map = None
         self._Nhom = 1
@@ -160,10 +160,6 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node):
         return tuple(self._nodes).index(node.full_name)
-
-    @property
-    def is_audio(self):
-        return self._audio_freq
 
     @property
     def is_modal(self):

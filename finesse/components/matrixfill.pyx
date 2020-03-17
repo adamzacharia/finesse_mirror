@@ -80,7 +80,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
     where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
     :ref:`scatter_matrices`). Here, each :math:`m_{\mathrm{ij}}` term now represents a
-    vector of the amplitudes of all higher-order spatial mode fields present.
+    vector of the couplings of all higher-order spatial mode fields present.
 
     Parameters
     ----------
@@ -104,7 +104,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         double _r = sqrt(values['R'])
 
         double phi = Math.radians(values['phi'])
-        double phi_scaled
+        double phase_shift
         complex_t _tuning
         complex_t _ctuning
 
@@ -140,14 +140,11 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         fval = <double>freq.f
 
         # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim._audio_freq and freq.audio_order == -1
+        is_lower_sb = sim.is_audio and freq.audio_order == -1
 
-        phi_scaled = phi * (1 + fval / f0)
+        phase_shift = 2.0 * phi * (1 + fval / f0)
 
-        # TODO (sjr) CHECK MINUS SIGNS --- Looks like Finesse 2 does
-        #            -1*tuning here, also see minus sign check todo
-        #            in space_fill function further on
-        _tuning = cexp(2.0j * phi_scaled)
+        _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
@@ -164,7 +161,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
             np.multiply(_it, mirror.K21.data, out=mat[:])
 
-        if sim._audio_freq:
+        if sim.is_audio:
             carrier = sim.DC
             f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
@@ -251,8 +248,79 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
                 np.dot(mirror.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 
-def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, double cos_alpha,
-        double cos_alpha_2, double lambda0):
+def beamsplitter_fill(
+    object beamsplitter,
+    BaseSimulation sim,
+    dict values,
+    double cos_alpha,
+    double cos_alpha_2,
+    double lambda0,
+):
+    r"""
+    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
+    to the `beamsplitter` component.
+
+    A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha`,
+    which indicates the angle of incidence of the incoming beams, and that it has four
+    ports with two couplings each. This is shown in :numref:`fig_bs_couplings`. See
+    :func:`mirror_fill` for details on the common surface arguments.
+
+    .. _fig_bs_couplings:
+    .. figure:: ../images/beamsplitter.*
+        :align: center
+
+        Field couplings at a beam splitter with a representation of the reference plane and
+        the angle of incidence.
+
+    Displacement of the beam splitter is assumed to be perpendicular to its optical surface,
+    therefore the angle of incidence affects the phase change of the reflected light. This phase
+    shift is given by,
+
+    .. math::
+        \varphi = 2\phi\frac{\omega}{\omega_0} \cos{\left(\alpha\right)},
+
+    where :math:`omega` is the angular frequency of the reflected light.
+
+    From this (and the details given in :func:`mirror_fill`), for each frequency light field :math:`f`
+    in the interferometer, the following quantities are computed in general (including higher-order
+    spatial modes) for the field couplings,
+
+    .. math::
+        \begin{array}{l}
+            \mathrm{bs}_{12} = r K_{12} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
+            \mathrm{bs}_{21} = r K_{21} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
+            \mathrm{bs}_{13} = it K_{13},\\
+            \mathrm{bs}_{31} = it K_{31},\\
+            \mathrm{bs}_{34} = r K_{34} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
+            \mathrm{bs}_{43} = r K_{43} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
+            \mathrm{bs}_{24} = it K_{24},\\
+            \mathrm{bs}_{42} = it K_{42},
+        \end{array}
+
+    where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
+    :ref:`scatter_matrices`). Here, each :math:`\mathrm{bs}_{\mathrm{ij}}` term now represents a
+    vector of the couplings of all higher-order spatial mode fields present.
+
+    Parameters
+    ----------
+    beamsplitter : :class:`finesse.components.beamsplitter.Beamsplitter`
+        The beamsplitter object to fill.
+
+    sim : :class:`finesse.simulations.base.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    cos_alpha : float
+        Cosine of the angle of incidence at the front surface.
+
+    cos_alpha_2 : float
+        Cosine of the angle of incidence at the back surface.
+
+    lambda0 : float
+        Wavelength of the laser beam light for the model.
+    """
     cdef:
         double f0 = C_LIGHT / lambda0
         double k0 = 2 * PI / lambda0
@@ -261,7 +329,7 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
         double _r = sqrt(values['R'])
 
         double phi = Math.radians(values['phi'])
-        double phi_scaled
+        double phase_shift
 
         double mass = values['mass']
         complex_t signal_gain = values['signal_gain']
@@ -296,13 +364,13 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
 
     for freq in sim.frequencies:
         fval = <double>freq.f
-        phi_scaled = phi * (1 + fval / f0)
+        phase_shift = 2.0 * phi * (1 + fval / f0)
 
-        _tuning = cexp(2.0j * phi_scaled * cos_alpha)
-        _ctuning = cexp(-2.0j * phi_scaled * cos_alpha_2)
+        _tuning = cexp(1.0j * phase_shift * cos_alpha)
+        _ctuning = cexp(-1.0j * phase_shift * cos_alpha_2)
 
         # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim._audio_freq and freq.audio_order == -1
+        is_lower_sb = sim.is_audio and freq.audio_order == -1
 
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
@@ -345,7 +413,7 @@ def beamsplitter_fill(object beamsplitter, BaseSimulation sim, dict values, doub
         ) as mat:
             np.multiply(_it, beamsplitter.K42.data, out=mat[:])
 
-        if sim._audio_freq:
+        if sim.is_audio:
             carrier = sim.DC
             f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
@@ -504,7 +572,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
     The propagation only affects the phase of the field (in the plane-wave picture):
 
     .. math::
-        s_1 = s_2 = \exp{\left(-i\omega n_rL / c\right)} = \exp{\left(-i(\omega_0 + \Delta\omega) n_rL / c\right)}
+        s_1 = s_2 = \exp{\left(-i(\omega_0 + \Delta\omega) n_rL / c\right)}
         = \exp{\left(-i\Delta\omega n_rL / c\right)},
 
     where :math:`\exp{\left(-i\omega_0 n_rL / c\right)} = 1` following from the definition of macroscopic lengths
@@ -572,7 +640,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         phi = pre_factor * fval
 
         # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim._audio_freq and freq.audio_order == -1
+        is_lower_sb = sim.is_audio and freq.audio_order == -1
 
         if zero_tem00_gouy:
             gouys = ns * gouy_x + ms * gouy_y
@@ -588,7 +656,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
             mat[:] = a * _Is
 
-        if sim._audio_freq:
+        if sim.is_audio:
             carrier = sim.DC
             fs = sim.model.fsig.f.eval()
 

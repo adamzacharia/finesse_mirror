@@ -252,7 +252,7 @@ def ad_output(
     else:
         res = DC.get_DC_out_fast(dc_node_id, freq_idx, 0)
 
-    if DC._audio_freq and freq.audio_order < 0:
+    if DC.is_audio and freq.audio_order < 0:
         res = conj(res)
 
     return sqrt(0.5 * epsilon0_c) * res

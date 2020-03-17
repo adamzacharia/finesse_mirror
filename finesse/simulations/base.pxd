@@ -31,7 +31,7 @@ cdef class BaseSimulation:
         object _model
 
         list _to_update
-        bint _audio_freq
+        readonly bint is_audio
 
         np.ndarray _input_frequencies
         list _frequencies
