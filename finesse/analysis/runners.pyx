@@ -1,0 +1,69 @@
+import logging
+
+cimport numpy as np
+import numpy as np
+
+from finesse.simulations cimport BaseSimulation
+
+LOGGER = logging.getLogger(__name__)
+
+# TODO (sjr) convert the Lock class to Cython to reduce Py calls here
+#            -> not trivial however as Lock inherits from ModelElement
+#               so ModelElement needs to be cdef class too (might be tricky
+#               as this class has some Python machinery which could be
+#               difficult to convert)
+def run_axes_scan(
+    BaseSimulation carrier,
+    BaseSimulation signal,
+    tuple axes,
+    tuple params,
+    tuple offsets,
+    tuple out_shape,
+    tuple locks,
+    object solution,
+    int locksteps,
+):
+    cdef:
+        bint mask_this_point
+        int lock_iter
+
+    for idx in np.ndindex(out_shape):
+        for p, ax, i, offset in zip(params, axes, idx, offsets):
+            p.value = ax[i] + offset
+
+        for lock in locks:
+            lock.reset()
+
+        mask_this_point = False
+
+        lock_iter = 0
+        while lock_iter < locksteps:
+            if lock_iter: # always complete first iteration
+                if all(lock.locked for lock in locks): # all locks locked
+                    break
+
+                # all locks initial only and we are past first step of axis sweep
+                if all(lock.initial_only for lock in locks) and any(idx):
+                    break
+
+            mask_this_point = carrier.run() is None
+
+            if not mask_this_point and signal is not None:
+                mask_this_point = signal.run() is None
+
+            if mask_this_point:
+                LOGGER.error("Masking simulation outputs at index %s", idx)
+                break
+
+            for lock in locks:
+                lock.run(idx, lock_iter)
+
+            lock_iter += 1
+
+        if lock_iter == locksteps:
+            LOGGER.warn(
+                "The following locks failed: %s",
+                [lock.name for lock in locks if not lock.locked]
+            )
+
+        solution.update(idx, mask_this_point)

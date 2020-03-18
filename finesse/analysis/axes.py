@@ -7,9 +7,10 @@ import numpy as np
 
 from finesse import _CONFIG
 
-from ..solutions import ArraySolution
-from ..exceptions import ParameterLocked
-from .base import BaseAnalysis
+from finesse.solutions import ArraySolution
+from finesse.exceptions import ParameterLocked
+from finesse.analysis.base import BaseAnalysis
+from finesse.analysis.runners import run_axes_scan
 
 LOGGER = logging.getLogger(__name__)
 
@@ -112,54 +113,17 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                     signal.__enter__()
 
             # Now we loop over the actual simulation and run each point
-            for idx in np.ndindex(out_shape):
-                for p, ax, i, offset in zip(params, axes, idx, offsets):
-                    p.value = ax[i] + offset
-
-                for lock in self.model.locks:
-                    lock.reset()
-
-                mask_this_point = False  # should this data point be masked as invalid
-                lock_iter = 0
-                while (
-                    not lock_iter
-                    or (
-                        any(not l.locked for l in self.model.locks)
-                        and (
-                            all(not l.initial_only for l in self.model.locks)
-                            or not all(idx)
-                        )
-                    )
-                    and lock_iter < locksteps
-                ):
-                    mask_this_point = carrier.run() is None
-
-                    if not mask_this_point and signal is not None:
-                        mask_this_point = signal.run() is None
-
-                    if mask_this_point:
-                        LOGGER.error("Masking simulation outputs at index %s", idx)
-                        break
-
-                    for lock in self.model.locks:
-                        lock.run(idx, lock_iter)
-
-                    lock_iter += 1
-
-                if lock_iter == locksteps:
-                    # TODO (sjr) add more debugging info to this log statement
-                    LOGGER.warn(
-                        "The following locks failed: %s",
-                        [lock.name for lock in self.model.locks if not lock.locked],
-                    )
-
-                # performs the following:
-                #   1) calls get_output on each detector and sets idx of relevant
-                #      array in output to this value
-                #   2) gets the feedback_signal property of each lock and sets idx
-                #      of corresponding array in output to this value
-                self._solution.update(idx, mask_this_point)
-
+            run_axes_scan(
+                carrier,
+                signal,
+                axes,
+                params,
+                offsets,
+                out_shape,
+                self.model.locks,
+                self._solution,
+                locksteps,
+            )
         finally:
             # If the passed model was already built then we need
             # to clean up after ourselves

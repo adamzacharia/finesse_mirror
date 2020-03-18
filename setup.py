@@ -19,9 +19,6 @@ def is_installed(requirement):
 
 
 def get_conda_paths():
-    import os
-    import sys
-
     try:
         library = sys.prefix
         # library = os.environ["CONDA_PREFIX"]
@@ -153,6 +150,7 @@ def ext_modules():
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("utilities/maths.pyx", {}),
+        ("analysis/runners.pyx", {}),
     ]
 
     exts = []

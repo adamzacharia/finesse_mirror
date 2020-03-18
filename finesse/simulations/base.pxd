@@ -61,6 +61,8 @@ cdef class BaseSimulation:
         list _compute_knm_matrices
         list _set_gouy_phases
 
+    ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
+    ###       order of the definitions in the corresponding base.pyx file
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
@@ -73,4 +75,4 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node)
 
-    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
+    cpdef run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)

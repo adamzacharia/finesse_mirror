@@ -94,6 +94,11 @@ cdef class BaseSimulation:
     def __dealloc__(self):
         if self._c_node_info: free(self._c_node_info)
 
+    ### NOTE: these methods are exposed with a C interface so they are defined
+    ###       here in this explicit order to be consistent with the order in
+    ###       the base.pxd file --- care MUST be taken to keep the ordering of
+    ###       any method exposed in C consistent, otherwise UB will occur
+
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
         Returns simulation unique index for a given frequency at this node.
@@ -160,6 +165,60 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node):
         return tuple(self._nodes).index(node.full_name)
+
+    cpdef run(
+        self,
+        bint zero_rhs=True,
+        bint fill_rhs=True,
+        bint fill_matrix=True
+    ):
+        """Executes the simulation for model in its current state.
+
+        Takes the following steps to compute an output:
+         * Clears the RHS vector (if zero_rhs = True)
+         * Fills the matrix (if keep_matrix = True)
+         * Fills the RHS vector (if fill_rhs = True)
+         * Solves
+         * Fills the detector output list
+
+        Results are saved in `Simulation.out` property.
+
+        Parameters
+        ----------
+        carriers : :class:`Simulation`
+            If running an audio sideband simulation then the carrier fields
+            simulation object must be supplied.
+        zero_rhs : boolean
+            If true the input vector is not zeroed before filling. This is to enable you
+            to inject custom intput vectors if desired.
+        fill_rhs: boolean
+            If True the input vector is filled, if not the current memory state will be used
+        fill_matrix: boolean
+            If True the matrix will be filled, if not the current memory state will be used
+        Returns
+        -------
+        out : :class:`numpy.ndarray`
+            The solved RHS vector.
+        """
+        if not self.model.is_built:
+            raise Exception("Model has not been built")
+
+        if self._fill(zero_rhs, fill_rhs, fill_matrix):
+            return None
+
+        self.solve()
+
+        # set a memory view on out to use in get_DC_out
+        self.out_view = self.out
+
+        # TODO ddb: if audio and quantum calcs needed
+        if self.is_audio and False:
+            self.fill_qnoise_rhs()
+
+        # TODO (sjr) does this method need to return self.out? doesn't seem
+        #            to get used, could be cleaner to just return 0 to indicate
+        #            success
+        return self.out
 
     @property
     def is_modal(self):
@@ -369,7 +428,7 @@ cdef class BaseSimulation:
         for Mn_fr, Mn_to in self.iter_edges():
             n_fr, f_fr = Mn_fr
             n_to, f_to = Mn_to
-            #print(n_fr, n_to)
+
             if (n_fr.full_name, n_to.full_name) in edges_phys:
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
@@ -576,7 +635,6 @@ cdef class BaseSimulation:
 
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
-            #print(n, self._node_info[n])
 
 
     cpdef _initialise_elements(self):
@@ -642,8 +700,10 @@ cdef class BaseSimulation:
         self._initial_filled = dict.fromkeys(self._initial_filled, True)
 
     cpdef _fill(
-        self, carriers=None,
-        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
+        self,
+        bint zero_rhs=True,
+        bint fill_rhs=True,
+        bint fill_matrix=True
     ):
         if self.is_modal:
             if self.model.beam_trace(**self.model.beam_trace_args) is None:
@@ -666,55 +726,6 @@ cdef class BaseSimulation:
             self.fill_rhs()
 
         return 0
-
-    def run(
-        self, carriers=None,
-        bint zero_rhs=True, bint fill_rhs=True, bint fill_matrix=True
-    ):
-        """Executes the simulation for model in its current state.
-
-        Takes the following steps to compute an output:
-         * Clears the RHS vector (if zero_rhs = True)
-         * Fills the matrix (if keep_matrix = True)
-         * Fills the RHS vector (if fill_rhs = True)
-         * Solves
-         * Fills the detector output list
-
-        Results are saved in `Simulation.out` property.
-
-        Parameters
-        ----------
-        carriers : :class:`Simulation`
-            If running an audio sideband simulation then the carrier fields
-            simulation object must be supplied.
-        zero_rhs : boolean
-            If true the input vector is not zeroed before filling. This is to enable you
-            to inject custom intput vectors if desired.
-        fill_rhs: boolean
-            If True the input vector is filled, if not the current memory state will be used
-        fill_matrix: boolean
-            If True the matrix will be filled, if not the current memory state will be used
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The solved RHS vector.
-        """
-        if not self.model.is_built:
-            raise Exception("Model has not been built")
-
-        if self._fill(carriers, zero_rhs, fill_rhs, fill_matrix):
-            return None
-
-        self.solve()
-
-        # set a memory view on out to use in get_DC_out
-        self.out_view = self.out
-
-        # TODO ddb: if audio and quantum calcs needed
-        if self.is_audio and False:
-            self.fill_qnoise_rhs()
-
-        return self.out
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")
