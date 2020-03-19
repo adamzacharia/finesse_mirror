@@ -221,6 +221,23 @@ cdef class HOM:
         return factor * ComplexMath.rotate(z3, creal(phase))
 
     @staticmethod
+    cdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
+        cdef:
+            Py_ssize_t i
+            Py_ssize_t N = homs.shape[0]
+            int ni, mi
+
+        for i in range(N):
+            ni = homs[i][0]
+            mi = homs[i][1]
+
+            if ni == n and mi == m:
+                return i
+
+        # if mode not found return size of homs array
+        return N
+
+    @staticmethod
     cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
         cdef:
             Py_ssize_t i

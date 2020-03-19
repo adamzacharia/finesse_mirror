@@ -125,7 +125,6 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
         bint is_lower_sb
-        # NOTE (sjr) see TODO in simulations/base.py line 427
 
     # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
     signal_gain = 1 / k0
@@ -647,8 +646,6 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         else:
             gouys = (ns + 0.5) * gouy_x + (ms + 0.5) * gouy_y
 
-        # TODO (sjr) CHECK MINUS SIGNS -- Finesse 2 does e^{-ix}
-        #            whereas we do e^{+ix} here
         a = np.exp(1j * (-phi + gouys))
 
         with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:

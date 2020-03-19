@@ -105,6 +105,9 @@ cdef class HOM:
     ) nogil
 
     @staticmethod
+    cdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil
+
+    @staticmethod
     cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil
 
 

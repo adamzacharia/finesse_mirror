@@ -247,7 +247,12 @@ def ad_output(
             if HOM.in_mask(n, m, mask):
                 return res
 
-            res = DC.get_DC_out_fast(dc_node_id, freq_idx, DC.model.mode_index_map[(n, m)])
+            field_idx = HOM.field_index(n, m, homs)
+            if field_idx == N:
+                raise ValueError(f"Mode {n}{m} is not being modelled! Unable to "
+                                 "detect the amplitude of this mode.")
+
+            res = DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
     else:
         res = DC.get_DC_out_fast(dc_node_id, freq_idx, 0)
