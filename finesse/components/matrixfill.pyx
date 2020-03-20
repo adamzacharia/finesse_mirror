@@ -619,7 +619,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
 
-        np.ndarray[int, ndim=2] homs = np.asarray(sim.homs)
+        np.ndarray[int, ndim=2] homs = np.asarray(sim.homs_view)
 
         np.ndarray[double, ndim=2] _Is = space._Is
 
@@ -686,7 +686,33 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
                 np.multiply(c_p1_i, factor, out=mat[:])
 
 
-def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index, int[:, ::1] homs):
+def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index):
+    r"""
+    Fills the right hand side (RHS) vector corresponding to the light source `laser`.
+
+    The field amplitude is set as
+
+    .. math::
+        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
+
+    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
+    the laser.
+
+    Parameters
+    ----------
+
+    laser : :class:`finesse.components.laser.Laser`
+        The laser object to fill.
+
+    sim : :class:`finesse.simulations.base.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    fsrc_index : int
+        Index of source frequency bin.
+    """
     cdef:
         double P = values['P']
         double phase = values["phase"]
@@ -698,12 +724,11 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
         complex_t Ein = sqrt(2 * P / epsilon0_c) * cexp(1.0j * Math.radians(phase))
 
         Py_ssize_t i
-        Py_ssize_t N = homs.shape[0]
         int n, m
 
-    for i in range(N):
-        n = homs[i][0]
-        m = homs[i][1]
+    for i in range(sim.nhoms):
+        n = sim.homs_view[i][0]
+        m = sim.homs_view[i][1]
 
         pc = power_coeffs.get((n, m), 0 + 0j)
 

@@ -98,7 +98,7 @@ class PowerDetector(Detector):
         else:
             ac_node_id = 0
         if self.__mode == "dc":
-            power = dc_pd_output(DC, dc_node_id, DC.homs, self.mask, self._beats)
+            power = dc_pd_output(DC, dc_node_id, DC.homs_view, self.mask, self._beats)
         else:
             values, is_changing = self._eval_parameters()
 
@@ -127,7 +127,7 @@ class PowerDetector(Detector):
                 AC,
                 dc_node_id,
                 ac_node_id,
-                DC.homs,
+                DC.homs_view,
                 self.mask,
                 freqs,
                 phases,

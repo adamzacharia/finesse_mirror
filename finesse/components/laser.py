@@ -67,6 +67,9 @@ class Laser(Connector, FrequencyGenerator):
 
         self.P = P
         self.phase = phase
+
+        # TODO (sjr) make this a (protected, not private) np array instead - then
+        #            power_coeffs property should convert to a dict and return that
         self.__power_coeffs = {(0, 0): 1.0 + 0j}
         self.__workspace = {}
 
@@ -144,7 +147,7 @@ class Laser(Connector, FrequencyGenerator):
         # factor in power coefficient map corresponding to hom
         # defaulting to 0+0j if not in power_coeffs
         pc = np.zeros((sim.nhoms, 1), dtype=np.complex128)
-        for i, (n, m) in enumerate(sim.homs):
+        for i, (n, m) in enumerate(sim.homs_view):
             pc[i] = self.__power_coeffs.get((n, m), 0 + 0j)
 
         for freq in sim.frequencies:
@@ -188,7 +191,7 @@ class Laser(Connector, FrequencyGenerator):
         values, is_changing = self._eval_parameters()
 
         fsrc = self.__workspace[sim]["fsrc"]
-        laser_fill_rhs(self, sim, values, fsrc.index, sim.homs)
+        laser_fill_rhs(self, sim, values, fsrc.index)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:

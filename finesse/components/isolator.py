@@ -97,7 +97,7 @@ class Isolator(Connector):
             0.0,
             0.0,
             nr,
-            sim.homs,
+            sim.homs_view,
             sim.model.lambda0,
             reverse_gouy=True,
             out=Knm,

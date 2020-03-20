@@ -381,7 +381,7 @@ cdef complex_t compute_mode_amplitude(
     cdef:
         complex_t amplitude = COMPLEX_0
 
-        list frequencies = DC._frequencies
+        list frequencies = DC.frequencies
         list sig_frequencies
         double f1_f, f2_f
         Py_ssize_t f1_idx, f2_idx
@@ -392,7 +392,7 @@ cdef complex_t compute_mode_amplitude(
         complex_t inner, outer
 
     if AC is not None:
-        sig_frequencies = AC._frequencies
+        sig_frequencies = AC.frequencies
         Nsigfreqs = len(sig_frequencies)
     else:
         sig_frequencies = []

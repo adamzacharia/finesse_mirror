@@ -396,7 +396,7 @@ class Mirror(Surface):
             xgamma,
             ygamma,
             nr,
-            sim.homs,
+            sim.homs_view,
             sim.model.lambda0,
             reverse_gouy=False,
             out=Knm,
@@ -446,13 +446,13 @@ class Mirror(Surface):
         Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
 
         # apply the reverse gouy phase
-        rev_all_gouy(Knm_no_rgouy, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
+        rev_all_gouy(Knm_no_rgouy, sim.homs_view, qx1, qy1, qx2, qy2, out=Knm)
         # zero the phase of TEM00 -> TEM00 coefficient
         if sim.model.phase_config.ZERO_K00:
             zero_tem00_phase(Knm, out=Knm)
 
         if turn:
-            flip_odd_horizontal(Knm, sim.homs, out=Knm)
+            flip_odd_horizontal(Knm, sim.homs_view, out=Knm)
 
         # compute total losses from each (n,m) to all
         # couplings (for quantum noise calcs)

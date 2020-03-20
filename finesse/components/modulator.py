@@ -236,7 +236,7 @@ class Modulator(Connector, FrequencyGenerator):
             0.0,
             0.0,
             nr,
-            sim.homs,
+            sim.homs_view,
             sim.model.lambda0,
             reverse_gouy=False,
             out=Knm,
@@ -254,7 +254,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         # TODO (sjr) do pitch/yaw or w0/z mod type calculations - see lines 3007 - 3216 in kat_aa.c
 
-        rev_all_gouy(Knm, sim.homs, qx1, qy1, qx2, qy2, out=Knm)
+        rev_all_gouy(Knm, sim.homs_view, qx1, qy1, qx2, qy2, out=Knm)
         # zero the phase of TEM00 -> TEM00 coefficient
         if sim.model.phase_config.ZERO_K00:
             zero_tem00_phase(Knm, out=Knm)

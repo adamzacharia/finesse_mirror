@@ -47,27 +47,30 @@ cdef class BaseSimulation:
     """
 
     cdef:
-        unicode _name
-        object _model
+        readonly unicode name
+        readonly object model
 
         list _to_update
         readonly bint is_audio
+        readonly bint is_modal
 
         np.ndarray _input_frequencies
-        list _frequencies
-        dict _frequency_map
+        readonly list frequencies
+        readonly dict frequency_map
         int _Nf
 
-        int[:, ::1] _HOMs
-        int _Nhom
+        # mode indices only ever need to be indexed or iterated over
+        # so make it a readonly memoryview on the models' homs array
+        readonly int[:, ::1] homs_view
+        readonly int nhoms
 
         tuple _components
         tuple _detectors
-        dict _initial_filled
+        readonly dict initial_filled
 
         public dict _submatrices
 
-        dict _nodes
+        readonly dict nodes
         public dict _node_info
         NodeInfoEntry* _c_node_info
 
@@ -80,13 +83,14 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
-        self._model       = model
-        self._name = name
+        self.model       = model
+        self.name = name
         self._to_update   = []
         self.is_audio  = is_audio
+        self.is_modal = model.is_modal
         self._input_frequencies = frequencies
-        self._frequency_map = None
-        self._Nhom = 1
+        self.frequency_map = None
+        self.nhoms = 1
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -164,7 +168,7 @@ cdef class BaseSimulation:
         return self.out_view[field_idx]
 
     cpdef Py_ssize_t node_id(self, object node):
-        return tuple(self._nodes).index(node.full_name)
+        return tuple(self.nodes).index(node.full_name)
 
     cpdef run(
         self,
@@ -221,62 +225,6 @@ cdef class BaseSimulation:
         return self.out
 
     @property
-    def is_modal(self):
-        return self.model.is_modal
-
-    @property
-    def initial_filled(self):
-        """A dictionary of `comp : flag` mappings where `flag` is true
-        if an initial matrix fill has been performed on `comp`.
-        """
-        return self._initial_filled
-
-    @property
-    def frequency_map(self):
-        return self._frequency_map
-
-    @property
-    def model(self):
-        """A reference to the underlying :class:`.Model` instance.
-
-        :getter: Returns a reference to the :class:`.Model` instance
-                 used by this simulation (read-only).
-        """
-        return self._model
-
-    @property
-    def nodes(self):
-        """The nodes of the underlying model.
-
-        :getter: Returns a list of the simulation's nodes (read-only).
-        """
-        return self._nodes
-
-    @property
-    def homs(self):
-        return self._HOMs
-
-    @property
-    def nhoms(self):
-        return self._HOMs.shape[0]
-
-    @property
-    def frequencies(self):
-        """The :class:`.Frequency` objects present in this simulation.
-
-        :getter: Returns a list of the simulation's frequencies (read-only).
-        """
-        return self._frequencies
-
-    @property
-    def name(self):
-        """Name of the simulation.
-
-        :getter: Returns the name of the simulation (read-only).
-        """
-        return self._name
-
-    @property
     def num_equations(self):
         r"""
         The number of equations the configuration consists of, given by,
@@ -290,7 +238,7 @@ cdef class BaseSimulation:
 
         :getter: Returns the numbers of equations describing the system (read-only).
         """
-        return len(self.model.network.nodes) * len(self._frequencies) * self._HOMs.shape[0]
+        return len(self.model.network.nodes) * len(self.frequencies) * self.homs_view.shape[0]
 
     #def __getitem__(self, key):
     #    return self._submatrices[key]
@@ -409,7 +357,7 @@ cdef class BaseSimulation:
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
-                                iodx_semantic.append((node, self._frequencies[0]))
+                                iodx_semantic.append((node, self.frequencies[0]))
 
                         n_fr, n_to = iodx_semantic
                         yield (n_fr, n_to)
@@ -454,7 +402,7 @@ cdef class BaseSimulation:
         from finesse.components.node import NodeType
 
         if self.is_modal:
-            Nhom = self._HOMs.shape[0]
+            Nhom = self.homs_view.shape[0]
         else:
             Nhom = 1
 
@@ -499,7 +447,7 @@ cdef class BaseSimulation:
         return None
 
     def _initialise(self):
-        self._HOMs         = self.model.homs.copy()
+        self.homs_view     = self.model.homs.copy()
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = {} #OrderedDict()
@@ -512,28 +460,28 @@ cdef class BaseSimulation:
             LOGGER.info("Building DC simulation")
             # For now we just get all the optical nodes to simulate in the DC matrix
             # convert from weakrefs
-            self._nodes = {n: network.nodes[n]['weakref']()
+            self.nodes = {n: network.nodes[n]['weakref']()
                            for n in network.nodes
                            if 'optical' in network.nodes[n]}
         else:
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
-            self._nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
+            self.nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
 
         self._setup_frequencies()
 
         if self.is_modal:
-            self._Nhom = self._HOMs.shape[0]
+            self.nhoms = self.homs_view.shape[0]
         else:
-            self._Nhom = 1
+            self.nhoms = 1
 
         self._initialise_nodes()
         self._initialise_elements()
         self._initialise_submatrices()
 
-        self._initial_filled = {comp : False for comp in self._components}
+        self.initial_filled = {comp : False for comp in self._components}
         # TODO (sjr) better way of getting spaces from the model -- why was Model.spaces property removed?
-        self._initial_filled.update({el : False for el in self.model.elements.values()
+        self.initial_filled.update({el : False for el in self.model.elements.values()
                                      if hasattr(el, '_set_gouy_phase')})
 
         if self.is_modal:
@@ -586,9 +534,9 @@ cdef class BaseSimulation:
         #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
         #            simulations, so leaving as a list for now.
 
-        self._frequencies = frequencies
-        #self._frequencies = np.array(frequencies, dtype=object)
-        self._Nf = len(self._frequencies)
+        self.frequencies = frequencies
+        #self.frequencies = np.array(frequencies, dtype=object)
+        self._Nf = len(self.frequencies)
 
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
@@ -596,7 +544,7 @@ cdef class BaseSimulation:
         cdef:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq
 
-            Nhom = self._Nhom
+            Nhom = self.nhoms
             Nf   = self._Nf
 
             int Nnodes = len(self.nodes)
@@ -697,7 +645,7 @@ cdef class BaseSimulation:
 
     cpdef _initial_fill(self):
         self._fill()
-        self._initial_filled = dict.fromkeys(self._initial_filled, True)
+        self.initial_filled = dict.fromkeys(self.initial_filled, True)
 
     cpdef _fill(
         self,
@@ -715,7 +663,7 @@ cdef class BaseSimulation:
             self.compute_knm(force=False)
             self.set_lasertem_spaces_gouy_phase(force=False)
 
-        self._frequency_map = {f.f : f for f in self.frequencies}
+        self.frequency_map = {f.f : f for f in self.frequencies}
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix:

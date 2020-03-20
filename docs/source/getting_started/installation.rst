@@ -46,7 +46,12 @@ corresponding to the system you are installing to.
 
    where you should substitute ``<name_of_environment>`` for a suitable name of your choice, e.g: ``finesse3``.
 
-5. Installation of Finesse 3 in development mode is now simple, just run::
+5. The above step should automatically activate your new environment, but to make sure that your
+   shell is using this Conda environment from above run::
+
+    conda activate <name_of_environment>
+
+6. Installation of Finesse 3 in development mode is now simple, just run::
 
     pip install -e .
 
@@ -101,11 +106,16 @@ corresponding to the system you are installing to.
 
    where you should substitute ``<name_of_environment>`` for a suitable name of your choice, e.g: ``finesse3``.
 
-8. To build the Cython extensions of Finesse 3 you must now run::
+8. The above step should automatically activate your new environment, but to make sure that your
+   shell is using this Conda environment from above run::
 
-    python setup.py build_ext --compiler=mingw32 --build-lib .
+    conda activate <name_of_environment>
 
-9. Installation of Finesse 3 in development mode is now simple, just run::
+9. To build the Cython extensions of Finesse 3 you must now run::
+
+    make.bat
+
+10. Installation of Finesse 3 in development mode is now simple, just run::
 
     pip install -e .
 

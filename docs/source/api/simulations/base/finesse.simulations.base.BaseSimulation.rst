@@ -15,16 +15,6 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    BaseSimulation.is_audio
-	BaseSimulation.is_modal
-	BaseSimulation.initial_filled
-	BaseSimulation.frequency_map
-	BaseSimulation.model
-	BaseSimulation.nodes
-	BaseSimulation.homs
-	BaseSimulation.nhoms
-	BaseSimulation.frequencies
-	BaseSimulation.name
 	BaseSimulation.num_equations
 
 Methods

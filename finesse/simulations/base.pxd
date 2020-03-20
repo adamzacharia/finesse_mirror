@@ -27,29 +27,30 @@ cdef class BaseSimulation:
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
     cdef:
-        unicode _name
-        object _model
+        readonly unicode name
+        readonly object model
 
         list _to_update
         readonly bint is_audio
+        readonly bint is_modal
 
         np.ndarray _input_frequencies
-        list _frequencies
-        dict _frequency_map
+        readonly list frequencies
+        readonly dict frequency_map
         int _Nf
 
-        int[:, ::1] _HOMs
-        int _Nhom
+        # mode indices only ever need to be indexed or iterated over
+        # so make it a readonly memoryview on the models' homs array
+        readonly int[:, ::1] homs_view
+        readonly int nhoms
 
         tuple _components
         tuple _detectors
-        dict _initial_filled
+        readonly dict initial_filled
 
         public dict _submatrices
 
-        # NOTE assuming Python version >= 3.7 so that dicts are ordered as a language feature,
-        #      replace with OrderedDicts if we are targetting v3.6 as minimum
-        dict _nodes
+        readonly dict nodes
         public dict _node_info
         NodeInfoEntry* _c_node_info
 

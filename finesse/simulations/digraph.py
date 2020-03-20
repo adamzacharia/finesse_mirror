@@ -65,7 +65,7 @@ class DigraphSimulationBase(BaseSimulation):
             node, freq_idx = field_idx
             subidx = None
 
-        freq = self._frequencies[freq_idx]
+        freq = self.frequencies[freq_idx]
         Mnode = (node, freq)
 
         if subidx is None:
@@ -220,7 +220,7 @@ class DigraphSimulationBase(BaseSimulation):
                 Nsm = node_inf["nfreqs"]
                 # Neq = node_inf.nhoms
                 for fidx in range(Nsm):
-                    freq = self._frequencies[fidx]
+                    freq = self.frequencies[fidx]
                     Mnode_key = (n, freq)
                     self._M_seq[Mnode_key].add(Mnode_key)
                     self._M_req[Mnode_key].add(Mnode_key)
@@ -230,7 +230,7 @@ class DigraphSimulationBase(BaseSimulation):
                     )
 
             elif n.type is NodeType.MECHANICAL or n.type is NodeType.ELECTRICAL:
-                freq = self._frequencies[0]
+                freq = self.frequencies[0]
                 Mnode_key = (n, freq)
                 self._M_seq[Mnode_key].add(Mnode_key)
                 self._M_req[Mnode_key].add(Mnode_key)
@@ -298,8 +298,8 @@ class DigraphSimulationBase(BaseSimulation):
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
-                                iodx_semantic.append((node, self._frequencies[0]))
-                                iodx.append(self.findex(node, self._frequencies[0]))
+                                iodx_semantic.append((node, self.frequencies[0]))
+                                iodx.append(self.findex(node, self.frequencies[0]))
                                 tags.append("audio")
                                 key.append(None)
 
@@ -371,7 +371,7 @@ class DigraphSimulationBase(BaseSimulation):
         return
 
     def get_DC_out(self, node, freq=0, hom=0):
-        Mnode = (node, self._frequencies[freq])
+        Mnode = (node, self.frequencies[freq])
         outvec = self.out_semantic[Mnode].matrix
         return outvec[hom]
 
@@ -568,7 +568,7 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
                         Nsm = node_inf["nfreqs"]
                         Neq = node_inf["nhoms"]
                         for fidx in range(Nsm):
-                            freq = self._frequencies[fidx]
+                            freq = self.frequencies[fidx]
                             Mnode = (n, freq)
                             idx = node_inf["rhs_index"] + fidx * Neq
                             offsets[Mnode] = idx
@@ -623,10 +623,10 @@ class DigraphSimulationReducingCSC(DigraphSimulationBase):
 
     def get_DC_out(self, node, freq=0, hom=0):
         if self._presolve is None:
-            Mnode = (node, self._frequencies[freq])
+            Mnode = (node, self.frequencies[freq])
             outvec = self.out_semantic[Mnode].matrix
             return outvec[hom]
         else:
-            Mnode = (node, self._frequencies[freq])
+            Mnode = (node, self.frequencies[freq])
             Midx = self._presolve.offsets_out[Mnode]
             return self._presolve.out[Midx + hom]
