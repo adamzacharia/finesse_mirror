@@ -171,16 +171,16 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
             # Carrier field amplitudes
             _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(mirror.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(mirror.p1.o, freq.audio_carrier_index, 0)
-            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(mirror.p2.o, freq.audio_carrier_index, 0)
-            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             # -------------------------------------------------
             # Optical to mechanical connections
@@ -423,28 +423,28 @@ def beamsplitter_fill(
 
             # Carrier field amplitudes
             _i = carrier.field(beamsplitter.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p3.i, freq.audio_carrier_index, 0)
-            c_p3_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p3_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p4.i, freq.audio_carrier_index, 0)
-            c_p4_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p4_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p1.o, freq.audio_carrier_index, 0)
-            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p2.o, freq.audio_carrier_index, 0)
-            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p3.o, freq.audio_carrier_index, 0)
-            c_p3_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p3_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(beamsplitter.p4.o, freq.audio_carrier_index, 0)
-            c_p4_o = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p4_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             # -------------------------------------------------
             # Optical to mechanical connections
@@ -659,10 +659,10 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
 
             # Carrier field amplitudes
             _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim._Nhom)]).T
+            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
             if freq.audio_order < 0:
                 # Need to conjugate the carrier as we carry the conjugate of
