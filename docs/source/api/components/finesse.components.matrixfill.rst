@@ -15,4 +15,5 @@ Functions
     mirror_fill
 	beamsplitter_fill
 	space_fill
+	modulator_fill
 	laser_fill_rhs

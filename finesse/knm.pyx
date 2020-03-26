@@ -21,6 +21,7 @@ from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double comple
 from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
 from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
+from finesse.cmath cimport HOM
 
 cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
@@ -43,9 +44,9 @@ cdef class KnmMatrix:
     :attr:`finesse.model.Model.homs` array of the associated model).
     """
     cdef:
-        public np.ndarray data
+        readonly np.ndarray data
         complex_t[:, ::1] data_view
-        public np.ndarray modes
+        readonly np.ndarray modes
         int[:, ::1] modes_view
 
         object model
@@ -107,20 +108,73 @@ cdef class KnmMatrix:
 
         return s
 
+    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
+        cdef:
+            Py_ssize_t i, j
+            int n1, m1, n2, m2
+            Py_ssize_t N = self.modes_view.shape[0]
+
+            Py_ssize_t key_size = len(key)
+
+        if key_size == 2: # getting [i, j] element directly
+            i, j = key
+        elif key_size == 4: # getting nm -> n'm' coupling
+            n1, m1, n2, m2 = key
+
+            i = HOM.field_index(n1, m1, self.modes_view)
+            j = HOM.field_index(n2, m2, self.modes_view)
+        else:
+            i = j = N
+
+        return i, j
+
     def __getitem__(self, key):
         cdef:
             Py_ssize_t i, j
+            Py_ssize_t N = self.modes_view.shape[0]
 
-        if len(key) == 2: # getting [i, j] element directly
-            i, j = key
-        elif len(key) == 4: # getting nm -> n'm' coupling
-            n1, m1, n2, m2 = key
+        i, j = self.field_indices_from(key)
 
-            i = self.model.mode_index_map[(n1, m1)]
-            j = self.model.mode_index_map[(n2, m2)]
-        else:
-            raise ValueError("Key must be a integer sequence of length 2 (i.e. an i, j pair) "
-                             "or length 4 (i.e. a n1, m1, n2, m2 coupling).")
+        if i >= N or j >= N:
+            msg = """Key must be an integer sequence of:
+
+    - length 2 -- i.e. an i, j pair corresponding to the field indices; where both i and j
+      must be less than the number of modes present.
+    - or length 4 -- i.e. a n1, m1, n2, m2 coupling; where each mode index must be present
+      in the mode indices of the model.
+            """
+            raise ValueError(msg)
+
+        return self.data_view[i][j]
+
+    def get(self, key, default=None):
+        """Retrieves the coupling coefficient corresponding to the `key`, returning
+        `default` if this `key` is invalid.
+
+        Parameters
+        ----------
+        key : integer sequence
+            An integer sequence of:
+
+                - length 2 -- i.e. an i, j pair corresponding to the field indices.
+                - or length 4 -- i.e. a n1, m1, n2, m2 coupling.
+
+        default : Any, optional
+            The default value returned if the `key` is invalid.
+
+        Returns
+        -------
+        out : complex
+            The value of the coupling coefficient associated with `key`.
+        """
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = self.modes_view.shape[0]
+
+        i, j = self.field_indices_from(key)
+
+        if i >= N or j >= N:
+            return default
 
         return self.data_view[i][j]
 
@@ -176,6 +230,9 @@ cdef class KnmMatrix:
         elif mode == "imag":
             func = np.imag
             label = "imag"
+        else:
+            raise ValueError(f"Invalid mode={mode} argument. Must be one of "
+                             "'amplitude', 'phase', 'real' or 'imag'.")
 
         cax = ax.pcolormesh(func(knm), cmap=cmap)
         add_colorbar(cax, label=label)
@@ -435,6 +492,8 @@ cdef complex_t k_nmnm(
             else:
                 return COMPLEX_0
 
+    # FIXME (sjr) The minus signs here need to be addressed / rationalised when
+    #             we come to doing tests on the handedness of the co-ordinate system
     z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
     z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
 

@@ -8,7 +8,8 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.element import ModelElement, model_parameter, Rebuild
+from finesse.components.matrixfill import modulator_fill
+from finesse.element import ModelElement, model_parameter, Rebuild, any_changing
 from finesse.knm import KnmMatrix, compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 from finesse.utilities import refractive_index
@@ -190,35 +191,17 @@ class Modulator(Connector, FrequencyGenerator):
                 cporder[f2, freq] = -order
 
     def _fill_matrix(self, sim):
-        from scipy.special import jn
+        values, is_changing = self._eval_parameters()
+        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
-        phi = np.deg2rad(self.phase.value)
-        orders = np.zeros(2 * self.order + 1)
-        cporders = self.__coupling_orders[sim]
-
-        for i in range(-self.order, self.order + 1):
-            orders[i] = i
-
-        if self.mod_type == "am":
-            amps = self.midx.eval() / 4 * np.ones(len(orders))
-            amps[0] = 1 - self.midx.eval() / 2
-            phases = np.exp(1j * phi * orders)
-        elif self.mod_type == "pm":
-            amps = np.array(jn(orders, self.midx.eval()))
-            phases = np.exp(1j * (phi + np.pi / 2) * orders)
-
-        if self.positive_only:
-            amps[0] = 1 - (1 - amps[0]) / 2
-            amps[range(-self.order, 0)] = 0
-
-        factors_12 = np.multiply.outer(amps * phases, self.K12.data)
-        factors_21 = np.multiply.outer(amps * phases, self.K21.data)
-
-        for (f1, f2), order in cporders.items():
-            with sim.component_edge_fill(self, "p1.i->p2.o", f1, f2) as mat:
-                mat[:] = factors_12[order][:]
-            with sim.component_edge_fill(self, "p2.i->p1.o", f1, f2) as mat:
-                mat[:] = factors_21[order][:]
+        if (
+            not sim.initial_filled[self]
+            or freqs_changing
+            or any_changing(is_changing, params=["midx", "phase"])
+        ):
+            modulator_fill(
+                self, sim, values, self.__coupling_orders[sim], self.mod_type
+            )
 
     def _allocate_knm_matrices(self, sim):
         I = np.eye(sim.nhoms, dtype=np.complex128)

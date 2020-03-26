@@ -7,6 +7,8 @@ Functions to fill the local matrices of components.
 cimport numpy as np
 import numpy as np
 
+from scipy.special import jn
+
 from finesse.cmath.cmath cimport conj, cexp
 from finesse.cmath.cmath cimport exp, sqrt, cos, sin
 from finesse.cmath.cmath cimport isfinite
@@ -14,6 +16,12 @@ from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double comple
 from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
+
+
+cdef extern from "stdlib.h" nogil:
+    void  free(void* ptr)
+    void* calloc(size_t num, size_t size)
+
 
 cdef extern from "../constants.h":
     long double PI
@@ -148,6 +156,8 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
+        # TODO (sjr) Figure out if we need to transpose scattering matrices here
+        #            ---> see comments on Issue #31
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
             np.multiply(_r * _tuning, mirror.K11.data.T, out=mat[:])
 
@@ -371,6 +381,8 @@ def beamsplitter_fill(
         # Need to conjugate lower sideband in audio calculations
         is_lower_sb = sim.is_audio and freq.audio_order == -1
 
+        # TODO (sjr) Figure out if we need to transpose scattering matrices here
+        #            ---> see comments on Issue #31
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
@@ -619,20 +631,16 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         double gouy_x = space._gouy_x
         double gouy_y = space._gouy_y
 
-        np.ndarray[int, ndim=2] homs = np.asarray(sim.homs_view)
+        Py_ssize_t field_idx
+        int n, m
+        double ni, mi, gouy
+
+        complex_t* couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        np.ndarray[complex_t, ndim=1] a = np.asarray(<complex_t[:sim.nhoms]>couplings)
 
         np.ndarray[double, ndim=2] _Is = space._Is
 
         bint is_lower_sb
-
-        #object[::1] freqs_view = sim._frequencies
-        #Py_ssize_t Nfreqs = freqs_view.shape[0]
-        #Py_ssize_t freq_idx
-
-    # no point in typing these as they are just
-    # used for numpy array multiplying anyway
-    ns = homs[:,0]
-    ms = homs[:,1]
 
     for freq in sim.frequencies:
         fval = <double>freq.f
@@ -641,12 +649,19 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         # Need to conjugate lower sideband in audio calculations
         is_lower_sb = sim.is_audio and freq.audio_order == -1
 
-        if zero_tem00_gouy:
-            gouys = ns * gouy_x + ms * gouy_y
-        else:
-            gouys = (ns + 0.5) * gouy_x + (ms + 0.5) * gouy_y
+        for field_idx in range(sim.nhoms):
+            n = sim.homs_view[field_idx][0]
+            m = sim.homs_view[field_idx][1]
 
-        a = np.exp(1j * (-phi + gouys))
+            if zero_tem00_gouy:
+                ni = n
+                mi = m
+            else:
+                ni = n + 0.5
+                mi = m + 0.5
+
+            gouy = ni * gouy_x + mi * gouy_y
+            couplings[field_idx] = cexp(1j * (-phi + gouy))
 
         with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
             mat[:] = a * _Is
@@ -684,6 +699,61 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
                 np.multiply(c_p2_i, factor, out=mat[:])
             with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
                 np.multiply(c_p1_i, factor, out=mat[:])
+
+    free(couplings)
+
+# TODO (sjr) document in similar style to other functions in this extension
+def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cporders, unicode mod_type):
+    cdef:
+        double phi = Math.radians(values["phase"])
+        double phi_factor = phi
+        double midx = values["midx"]
+
+        int order = modulator.order
+        int N_order = 2 * order + 1
+        np.ndarray[double, ndim=1] orders = np.zeros(N_order)
+
+        Py_ssize_t i
+
+        bint am = mod_type == "am"
+        bint positive_only = modulator.positive_only
+
+        np.ndarray[double, ndim=1] amps
+        double[::1] amps_view
+
+    for i in range(-order, order + 1):
+        if i < 0:
+            orders[N_order + i] = i
+        else:
+            orders[i] = i
+
+    if am: # amplitude modulation
+        amps = 0.25 * midx * np.ones(N_order)
+        amps_view = amps
+        amps_view[0] = 1.0 - 0.5 * midx
+    else: # phase modulation
+        amps = np.array(jn(orders, midx))
+        amps_view = amps
+        phi_factor += 0.5 * PI
+
+    phases = np.exp(1j * phi_factor * orders)
+
+    if positive_only:
+        amps_view[0] = 1.0 - 0.5 * (1.0 - amps_view[0])
+
+        for i in range(-order, 0):
+            amps_view[N_order + i] = 0.0
+
+    # TODO (sjr) Figure out if we need to transpose scattering matrices here
+        #            ---> see comments on Issue #31
+    factors_12 = np.multiply.outer(amps * phases, modulator.K12.data)
+    factors_21 = np.multiply.outer(amps * phases, modulator.K21.data)
+
+    for (f1, f2), _order in cporders.items():
+        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2) as mat:
+            mat[:] = factors_12[_order][:]
+        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2) as mat:
+            mat[:] = factors_21[_order][:]
 
 
 def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index):

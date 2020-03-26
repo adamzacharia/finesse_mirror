@@ -9,14 +9,6 @@ Overview
 
 .. autoclass:: Surface
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Surface.type
-
 Methods
 =======
 

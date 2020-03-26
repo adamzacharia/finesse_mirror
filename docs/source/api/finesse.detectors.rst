@@ -13,6 +13,7 @@
 	finesse.detectors.compute
 	finesse.detectors.general
 	finesse.detectors.gouy
+	finesse.detectors.knmdetector
 	finesse.detectors.motion_detector
 	finesse.detectors.powerdetector
 	finesse.detectors.quantum_noise_detector
