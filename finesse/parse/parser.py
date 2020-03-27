@@ -608,7 +608,7 @@ class _KatYACC(Parser):
     def statement(self, p):
         pass
 
-    @_("expr", "STRING", "tags", "numbers")
+    @_("expr", "STRING", "tags", "exprs")
     def value(self, p):
         return p[0]
 
@@ -708,16 +708,16 @@ class _KatYACC(Parser):
             kvlist = None
         return (vlist, kvlist)
 
-    @_("NUMBER", "number_list NUMBER")
-    def number_list(self, p):
+    @_("expr", "expr_list expr")
+    def expr_list(self, p):
         if len(p) == 1:
             return [p[0]]
         p[0].append(p[1])
         return p[0]
 
-    @_("LBRACKET number_list RBRACKET")
-    def numbers(self, p):
-        return p.number_list
+    @_("LBRACKET expr_list RBRACKET")
+    def exprs(self, p):
+        return p.expr_list
 
     @_("STRING", "tag_list STRING")
     def tag_list(self, p):
