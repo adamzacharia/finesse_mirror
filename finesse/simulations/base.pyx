@@ -488,7 +488,9 @@ cdef class BaseSimulation:
             # Do an initial beam trace - important for retrace off models to prevent
             # the constant trace results corresponding to first axis point rather than
             # initial state of the model file
-            self.model.beam_trace(**self.model.beam_trace_args)
+            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+                # if initial state of model is invalid, return non-zero here
+                return 1
 
             # force initial computation of knm matrices and gouy phases
             # as trace_changed flag would prevent it otherwise
@@ -496,6 +498,8 @@ cdef class BaseSimulation:
             self.set_lasertem_spaces_gouy_phase(force=True)
 
         self.out = np.zeros(self.num_equations, dtype=np.complex128)
+
+        return 0
 
     cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list

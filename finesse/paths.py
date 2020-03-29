@@ -91,4 +91,4 @@ class OpticalPath(object):
 
         :getter: Returns the total traversed length of the optical path [in metres].
         """
-        return sum([space.L for space in self.spaces])
+        return sum([space.L / space.nr for space in self.spaces])

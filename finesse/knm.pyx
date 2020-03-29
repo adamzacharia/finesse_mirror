@@ -212,7 +212,7 @@ cdef class KnmMatrix:
         import matplotlib.pyplot as plt
         from finesse.plotting.tools import add_colorbar
 
-        knm = self.data.T
+        knm = self.data[:]
 
         fig = plt.figure()
 

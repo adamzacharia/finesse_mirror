@@ -129,8 +129,6 @@ class Lens(Connector):
         self.K21 = self.knm_matrices["K21"]
 
     def _fill_matrix(self, sim):
-        # TODO (sjr) Figure out if we need to transpose scattering matrices here
-        #            ---> see comments on Issue #31
         for freq in sim.frequencies:
             with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
                 mat[:] = self.K12.data

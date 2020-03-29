@@ -156,8 +156,6 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
-        # TODO (sjr) Figure out if we need to transpose scattering matrices here
-        #            ---> see comments on Issue #31
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
             np.multiply(_r * _tuning, mirror.K11.data, out=mat[:])
 
@@ -381,8 +379,6 @@ def beamsplitter_fill(
         # Need to conjugate lower sideband in audio calculations
         is_lower_sb = sim.is_audio and freq.audio_order == -1
 
-        # TODO (sjr) Figure out if we need to transpose scattering matrices here
-        #            ---> see comments on Issue #31
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
@@ -744,8 +740,6 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
         for i in range(-order, 0):
             amps_view[N_order + i] = 0.0
 
-    # TODO (sjr) Figure out if we need to transpose scattering matrices here
-        #            ---> see comments on Issue #31
     factors_12 = np.multiply.outer(amps * phases, modulator.K12.data)
     factors_21 = np.multiply.outer(amps * phases, modulator.K21.data)
 

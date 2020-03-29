@@ -8,6 +8,7 @@ import numpy as np
 from scipy.special import jn
 
 from finesse import ModelElement
+from finesse.components import Node
 
 
 class Detector(ABC, ModelElement):
@@ -38,6 +39,14 @@ class Detector(ABC, ModelElement):
             A human readable unit for the output. E.g. W, m, m/rtHz
         """
         ModelElement.__init__(self, name)
+
+        if node is not None and not isinstance(node, Node):
+            msg = (
+                "Expected argument 'node' to be None or of type Node but "
+                f"got argument of type {type(node)}"
+            )
+            raise TypeError(msg)
+
         self._node = node
         self.__dtype = dtype
         if shape is None:

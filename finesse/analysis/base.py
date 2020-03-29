@@ -83,6 +83,8 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
     def _pre_run(self, **kwargs):
         """Runs before the main simulation."""
+        # By default, mask invalid beam trace data points (warnings will be
+        # given when passing through regions where this occurs)
         invalid_action = kwargs.get("invalid_action", "mask")
         self.model.beam_trace_args["invalid_action"] = invalid_action
 
@@ -96,6 +98,8 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
 
     def _post_run(self, **kwargs):
         """Runs after the main simulation."""
+        # reset the invalid action of a beam trace to raising an exception
+        # now that the simulation has been executed
         self.model.beam_trace_args["invalid_action"] = "raise"
 
     def _eval_constraints(self):

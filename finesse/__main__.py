@@ -218,7 +218,7 @@ def cli(
         click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
 
-    if trace:
+    if trace and kat.model.is_modal:
         kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
 
     try:
