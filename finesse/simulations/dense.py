@@ -44,8 +44,7 @@ class DenseSimulation(BaseMatrixSimulation):
 
         self._M.construct()
         self._initial_fill()
-        global M
-        M = self._M.M
+
         return self
 
     def __exit__(self, type_, value, traceback):

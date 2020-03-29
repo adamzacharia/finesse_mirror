@@ -145,7 +145,7 @@ cdef class KnmMatrix:
             """
             raise ValueError(msg)
 
-        return self.data_view[i][j]
+        return self.data_view[j][i]
 
     def get(self, key, default=None):
         """Retrieves the coupling coefficient corresponding to the `key`, returning
@@ -176,7 +176,7 @@ cdef class KnmMatrix:
         if i >= N or j >= N:
             return default
 
-        return self.data_view[i][j]
+        return self.data_view[j][i]
 
     @property
     def component(self):
@@ -536,7 +536,9 @@ cdef void _bayer_helms_outer_loop(
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2
             )
-        out[i][j] = knm_single
+
+        out[j][i] = knm_single
+        #out[j][i] = (1+i) + (1+j)*1j # debug: real is FROM HOM index, imag TO HOM index
 
 
 def compute_knm_matrix_bh(
@@ -781,8 +783,8 @@ def rev_all_gouy(
             n2 = homs[j][0]
             m2 = homs[j][1]
 
-            out[i][j] = rev_gouy(
-                knm_mat[i][j],
+            out[j][i] = rev_gouy(
+                knm_mat[j][i],
                 n1, m1, n2, m2,
                 qx1, qy1, qx2, qy2
             )

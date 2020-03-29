@@ -443,7 +443,8 @@ class Mirror(Surface):
         # TODO (sjr) aperture calculations
 
         # compute combined Knm matrix
-        Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
+        #Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
+        Knm_no_rgouy = Knm_bh
 
         # apply the reverse gouy phase
         rev_all_gouy(Knm_no_rgouy, sim.homs_view, qx1, qy1, qx2, qy2, out=Knm)

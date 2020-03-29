@@ -237,7 +237,7 @@ class DenseMatrix(object):
         return self.num_eqs
 
     def get_matrix_elements(self):
-        raise NotImplementedError()
+        raise self.M
 
     def print_matrix(self):
         raise NotImplementedError()
