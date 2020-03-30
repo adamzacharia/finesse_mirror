@@ -38,9 +38,9 @@ class KnmMirrorNodeDirection(enum.IntEnum):
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter("R", 0.99, Rebuild.PlaneWave)
-@model_parameter("T", 0.01, Rebuild.PlaneWave)
-@model_parameter("L", 0.0, Rebuild.PlaneWave)
+@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R")
+@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
 @model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
 @model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
@@ -443,7 +443,7 @@ class Mirror(Surface):
         # TODO (sjr) aperture calculations
 
         # compute combined Knm matrix
-        #Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
+        # Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
         Knm_no_rgouy = Knm_bh
 
         # apply the reverse gouy phase

@@ -2,10 +2,7 @@
 
 from unittest import TestCase
 
-import numpy as np
-
 import finesse
-import finesse.locks as locks
 
 
 class MirrorReflectTransmitTestCase(TestCase):

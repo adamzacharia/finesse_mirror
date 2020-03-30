@@ -532,14 +532,14 @@ class Variable(ModelElement):
         )
 
 
-@model_parameter("R", 0.99, Rebuild.PlaneWave, "_check_R")
-@model_parameter("T", 0.01, Rebuild.PlaneWave, "_check_T")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, "_check_L")
-@model_parameter("phi", 0, Rebuild.PlaneWave, "_check_phi")
-@model_parameter("Rcx", np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter("Rcy", np.inf, Rebuild.HOM, "_check_Rc")
-@model_parameter("xbeta", 0.0, Rebuild.HOM, "_check_xbeta")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, "_check_ybeta")
+@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R")
+@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L")
+@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
 @model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Surface(ABC, Connector):
