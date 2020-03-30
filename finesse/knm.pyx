@@ -81,7 +81,7 @@ cdef class KnmMatrix:
         self.data = matrix
         self.model = model
         self.comp = component
-        self.modes = model.homs.copy()
+        self.modes = model.homs
         self.kdir = kdir
 
         self.data_view = self.data

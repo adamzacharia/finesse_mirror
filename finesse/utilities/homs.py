@@ -13,10 +13,55 @@ import numpy as np
 LOGGER = logging.getLogger(__name__)
 
 
-# TODO (sjr) tedious job of documenting all of these functions
-
-
 def make_modes(select=None, maxtem=None, unique=True):
+    """Construct a 2D :class:`numpy.ndarray` of HOM indices.
+
+    Parameters
+    ----------
+    select : sequence, str, optional; default: None
+        Identifier for the mode indices to generate. This can be:
+
+        - An iterable of mode indices, where each element in the iterable
+          must unpack to two integer convertible values.
+        - A string identifying the type of modes to include, must be
+          one of "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+
+    maxtem : int, optional; default: None
+        Optional maximum mode order, applicable only for when `select` is
+        a string. This is ignored if `select` is not a string.
+
+    unique : bool, optional; default: True
+        Flag indicating whether to ensure the mode index array returned is
+        an array of unique mode indices.
+
+    Returns
+    -------
+    out : :class:`numpy.ndarray`
+        An array of mode indices.
+
+    Examples
+    --------
+
+    Modes up to a maximum order of 2:
+
+    >>> make_modes(maxtem=2)
+    >>> array([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]], dtype=int32)
+
+    Even modes up to order 4:
+
+    >>> make_modes("even", maxtem=4)
+    >>> array([[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]], dtype=int32)
+
+    Sagittal modes up to order 3:
+
+    >>> make_modes("y", maxtem=3)
+    >>> array([[0, 0], [0, 1], [0, 2], [0, 3]], dtype=int32)
+
+    Modes from a list of strings:
+
+    >>> make_modes(["00", "11", "22"])
+    >>> array([[0, 0], [1, 1], [2, 2]], dtype=int32)
+    """
     # TODO (sjr) write error messages for each exception raised here
     if select is None and maxtem is None:
         raise ValueError()
@@ -113,6 +158,24 @@ def make_sagittal_modes(maxtem):
 
 
 def insert_modes(modes, new_modes):
+    """Inserts the mode indices in `new_modes` into the `modes` array
+    at the correct (sorted) position(s).
+
+    Parameters
+    ----------
+    modes : :class:`numpy.ndarray`
+        An array of HOM indices.
+
+    new_modes : sequence, str
+        A single mode index pair or an iterable of mode indices. Each
+        element must unpack to two integer convertible values.
+
+    Returns
+    -------
+    out : :class:`numpy.ndarray`
+        A sorted array of HOM indices consisting of the original contents
+        of `modes` with the mode indices from `new_modes` included.
+    """
     if not hasattr(new_modes, "__getitem__"):
         raise ValueError()
     if not hasattr(new_modes[0], "__getitem__") or isinstance(new_modes, str):

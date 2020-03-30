@@ -142,3 +142,24 @@ class ModeSelectionTestCase(TestCase):
         homs = [[0, 0], [0, 2], [0, 4], [1, 1], [2, 0], [2, 2], [3, 2], [4, 0], [5, 0]]
         self.assertListEqual(self.model.homs.tolist(), homs)
         self.assertEqual(self.model.maxtem, 5)
+
+    def test_negative_maxtem(self):
+        with self.assertRaises(ValueError):
+            self.model.maxtem = -1
+
+        self.assertListEqual(self.model.homs.tolist(), [[0, 0]])
+        self.assertIsNone(self.model.maxtem)
+
+    def test_non_integer_maxtem(self):
+        with self.assertRaises(ValueError):
+            self.model.maxtem = 3.4
+
+        self.assertListEqual(self.model.homs.tolist(), [[0, 0]])
+        self.assertIsNone(self.model.maxtem)
+
+    def test_unique_mode_indices(self):
+        self.model.select_modes(["00", "11", "22", "11", "00"])
+
+        homs = [[0, 0], [1, 1], [2, 2]]
+        self.assertListEqual(self.model.homs.tolist(), homs)
+        self.assertEqual(self.model.maxtem, 4)

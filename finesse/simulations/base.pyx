@@ -447,7 +447,7 @@ cdef class BaseSimulation:
         return None
 
     def _initialise(self):
-        self.homs_view     = self.model.homs.copy()
+        self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = {} #OrderedDict()

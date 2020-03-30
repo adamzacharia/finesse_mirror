@@ -74,6 +74,13 @@ class Detector(ABC, ModelElement):
 
     @property
     def mask(self):
+        """An array of HOMs to mask from the output. Any contributions from these
+        modes will be zeroed when computing :meth:`.Detector.get_output`.
+
+        :getter: Returns the array of masked indices.
+        :setter: Sets the masked indices. See :meth:`.Detector.select_mask` for
+                 the options available.
+        """
         return self._mask
 
     @mask.setter
@@ -81,6 +88,29 @@ class Detector(ABC, ModelElement):
         self.select_mask(value)
 
     def select_mask(self, select, maxtem=None):
+        """Select the HOM indices to include in the mask.
+
+        Parameters
+        ----------
+        select : sequence, str, optional; default: None
+            Identifier for the mode indices to generate. This can be:
+
+            - An iterable of mode indices, where each element in the iterable
+            must unpack to two integer convertible values.
+            - A string identifying the type of modes to include, must be
+            one of "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+
+        maxtem : int, optional; default: None
+            Optional maximum mode order, applicable only for when `select` is
+            a string. This is ignored if `select` is not a string. If `select`
+            is not a string and this is None then the models' :attr:`.Model.maxtem`
+            value will be used.
+
+        Examples
+        --------
+
+        See :func:`finesse.utilities.homs.make_modes`.
+        """
         if maxtem is None and not isinstance(select, str):
             if self.has_model:
                 maxtem = self._model.maxtem
@@ -88,15 +118,14 @@ class Detector(ABC, ModelElement):
         self._mask = make_modes(select, maxtem)
 
     def add_to_mask(self, modes):
-        """Add a specific higher order mode to the detectors' mask.
+        """Inserts the mode indices in `modes` into the :attr:`.Detector.mask` array
+        at the correct (sorted) position(s).
 
         Parameters
         ----------
-        n : int
-            Mode index in tangential plane.
-
-        m : int
-            Mode index in sagittal plane.
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
         """
         self._mask = insert_modes(self._mask, modes)
 

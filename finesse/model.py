@@ -355,11 +355,11 @@ class Model(object):
     def homs(self):
         """An array of higher-order modes (HOMs) included in the model.
 
-        :getter: Returns an array of the HOMs in the model.
+        :getter: Returns a copy of the array of the HOMs in the model.
         :setter: Sets the HOMs to be included in the model. See :meth:`Model.select_modes`
                  for the options available.
         """
-        return self.__homs
+        return self.__homs.copy()
 
     @homs.setter
     def homs(self, value):
@@ -419,6 +419,15 @@ class Model(object):
         self.__update_custom_diode_beats()
 
     def include_modes(self, modes):
+        """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array
+        at the correct (sorted) position(s).
+
+        Parameters
+        ----------
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
+        """
         self.__homs = insert_modes(self.__homs, modes)
 
         if self.__spatial_type == SpatialType.PLANE:
@@ -428,24 +437,28 @@ class Model(object):
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
     def select_modes(self, select, maxtem=None):
-        """Select the HOMs to include in the model.
-
-        Either an iterable of mode indices (`modes` arg) or a string (`stype` arg)
-        indicating which modes to include, can be specified.
+        """Select the HOM indices to include in the model.
 
         Parameters
         ----------
-        select : sequence or str
-            An iterable of mode indices formatted as `[(n1, m1), (n2, m2), ...]`. This
-            can also be given as a list of strings, e.g. `["00", "11", ...]`.
+        select : sequence, str, optional; default: None
+            Identifier for the mode indices to generate. This can be:
 
-            OR a string identifier for the type of modes to include. This can
-            be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
+            - An iterable of mode indices, where each element in the iterable
+            must unpack to two integer convertible values.
+            - A string identifying the type of modes to include, must be
+            one of "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
 
-        maxtem : int
-            Optional maximum mode order, applicable only for when `select` is a string.
-            If this is not given when `select` is a string, then the maximum mode order
-            will be `self.maxtem`.
+        maxtem : int, optional; default: None
+            Optional maximum mode order, applicable only for when `select` is
+            a string. This is ignored if `select` is not a string. If `select`
+            is not a string and this is None then the models' :attr:`.Model.maxtem`
+            value will be used.
+
+        Examples
+        --------
+
+        See :func:`finesse.utilities.homs.make_modes`.
         """
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
