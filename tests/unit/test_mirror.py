@@ -5,7 +5,7 @@ from finesse.components import Mirror
 from .mixins import SurfaceTestMixin
 
 
-class Mirror(SurfaceTestMixin, TestCase):
+class MirrorTestCase(SurfaceTestMixin, TestCase):
     """Mirror unit tests."""
 
     COMPONENT = Mirror
