@@ -1188,7 +1188,7 @@ class Model(object):
 
     def parse(self, commands):
         """
-        Parses a mutliline string of Finesse commands and adds them to the
+        Parses a mutliline string of Finesse v3 commands and adds them to the
         model.
 
         Parameters
@@ -1199,6 +1199,22 @@ class Model(object):
         from finesse.parse import get_parser
 
         k = get_parser()
+        k.parse(text=commands)
+        k.build(self)
+
+    def parse_legacy(self, commands):
+        """
+        Parses a mutliline string of Finesse v2 commands and adds them to the
+        model.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat commands to parse.
+        """
+        from finesse.parse import get_parser
+
+        k = get_parser(True)
         k.parse(text=commands)
         k.build(self)
 
