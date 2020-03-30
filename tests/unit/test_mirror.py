@@ -2,7 +2,11 @@
 
 from unittest import TestCase
 from finesse.components import Mirror
-from .mixins import SurfaceTestMixin
+
+if __name__ == "__main__":
+    from mixins import SurfaceTestMixin
+else:
+    from .mixins import SurfaceTestMixin
 
 
 class MirrorTestCase(SurfaceTestMixin, TestCase):
