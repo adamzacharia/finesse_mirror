@@ -62,11 +62,15 @@ def construct_grids(**kwargs):
 
 
 def valid_name(name):
-    return re.compile("^[a-zA-Z0-9_]*$").match(name)
+    """Validate the specified name."""
+    return re.compile("^[a-zA-Z0-9_]+$").match(name)
 
 
 def check_name(name):
     """Checks the validity of a component or node name.
+
+    A name is valid if it contains only alphanumeric characters and underscores, and is
+    not empty.
 
     Parameters
     ----------
