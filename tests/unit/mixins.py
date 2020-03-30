@@ -2,6 +2,7 @@
 
 import abc
 import numpy as np
+from unittest import skip  # temporary
 
 
 class BaseComponentMixin(metaclass=abc.ABCMeta):
@@ -56,6 +57,7 @@ class SurfaceTestMixin(BaseComponentMixin, metaclass=abc.ABCMeta):
         self.assertEqual(float(component.T), 0.09)
         self.assertEqual(float(component.L), 0.01)
 
+    @skip("May need to be moved to integration test on BaseAnaylsis - see #34")
     def test_rtl__two_from_three(self):
         """Test that the constructor correctly forces R+T+L = 1 from provided pairs of R, T, L."""
         params = dict(R=0.5, T=0.4, L=0.1)
@@ -80,6 +82,7 @@ class SurfaceTestMixin(BaseComponentMixin, metaclass=abc.ABCMeta):
         _do_two_from_three_test("T")
         _do_two_from_three_test("L")
 
+    @skip("May need to be moved to integration test on BaseAnaylsis - see #34")
     def test_rtl__negative_invalid(self):
         """Test that R, T and L cannot be negative."""
         # One parameter negative, all add up to 1.
@@ -89,10 +92,12 @@ class SurfaceTestMixin(BaseComponentMixin, metaclass=abc.ABCMeta):
         # All parameters negative.
         self.assertRaises(ValueError, self.instance, name="cmp", R=-1, T=-1, L=-1)
 
+    @skip("May need to be moved to integration test on BaseAnaylsis - see #34")
     def test_rc__zero_invalid(self):
         """Test that radius of curvature cannot be 0."""
         self.assertRaises(ValueError, self.instance, name="cmp", R=0.5, T=0.5, Rc=0)
 
+    @skip("May need to be moved to integration test on BaseAnaylsis - see #34")
     def test_mass__negative_invalid(self):
         """Test that mass cannot be negative."""
         self.assertRaises(ValueError, self.instance, name="cmp", R=0.5, T=0.5, mass=-1)
