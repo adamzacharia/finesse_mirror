@@ -713,7 +713,7 @@ def flip_odd_horizontal(
             n2 = homs[j][0]
 
             if Math.msign(n2) == -1:
-                out[i][j] = -knm_mat[i][j]
+                out[j][i] = -knm_mat[j][i]
 
     return out.base
 
@@ -831,6 +831,7 @@ def knm_loss(
 
     for i in range(N):
         for j in range(N):
+            # TODO (sjr) this might need to be knm_mat[j][i] -- check
             out[i] -= ComplexMath.norm(knm_mat[i][j])
 
     return out.base
