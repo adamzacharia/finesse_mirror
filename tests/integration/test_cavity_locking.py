@@ -15,7 +15,7 @@ class SimpleCavityLockTestCase(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        M = finesse.parse(
+        M = finesse.build(
             """
         l L0 P=1
 
