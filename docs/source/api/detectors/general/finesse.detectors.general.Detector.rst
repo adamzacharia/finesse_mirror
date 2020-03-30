@@ -18,6 +18,7 @@ Properties
     Detector.dtype
 	Detector.unit
 	Detector.label
+	Detector.mask
 
 Methods
 =======
@@ -26,6 +27,6 @@ Methods
     :toctree: generated/
 
 	Detector.__init__
-    Detector.mask
+    Detector.select_mask
 	Detector.add_to_mask
 	Detector.get_output

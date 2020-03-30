@@ -51,10 +51,7 @@ Methods
 	Model.homs
 	Model.maxtem
 	Model.select_modes
-	Model.select_tangential_modes
-	Model.select_sagittal_modes
-	Model.select_even_modes
-	Model.select_odd_modes
+	Model.include_modes
 	Model.add_all_ad
 	Model.phase_level
 	Model.force_retrace

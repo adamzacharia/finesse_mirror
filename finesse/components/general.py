@@ -606,12 +606,21 @@ class Surface(ABC, Connector):
         """
         super().__init__(name)
 
+        # TODO (sjr) This logic probably will need to be changed a bit
+        #            when validation is figured out properly
         self.__which_specified = set()
         if R is None and T is None and L is None:
             self.R = 0.5
             self.T = 0.5
             self.__which_specified.add("R")
             self.__which_specified.add("T")
+        elif R is not None and T is not None and L is not None:
+            self.R = R
+            self.T = T
+            self.L = L
+            self.__which_specified.add("R")
+            self.__which_specified.add("T")
+            self.__which_specified.add("L")
         elif R is not None and T is not None:
             self.R = R
             self.T = T

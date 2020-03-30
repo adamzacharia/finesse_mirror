@@ -5,10 +5,10 @@ Top-level objects which specific detectors should inherit from.
 from abc import ABC, abstractmethod
 
 import numpy as np
-from scipy.special import jn
 
 from finesse import ModelElement
 from finesse.components import Node
+from finesse.utilities import make_modes, insert_modes
 
 
 class Detector(ABC, ModelElement):
@@ -78,15 +78,16 @@ class Detector(ABC, ModelElement):
 
     @mask.setter
     def mask(self, value):
-        # TODO (sjr) some checks on value, and options for specifying
-        #            similarly to how I do it in Model.select_modes
-        self._mask = np.zeros(len(value), dtype=(np.intc, 2))
-        for i, mode in enumerate(value):
-            self._mask[i] = (int(mode[0]), int(mode[1]))
+        self.select_mask(value)
 
-        self._mask = np.unique(self._mask, axis=0)
+    def select_mask(self, select, maxtem=None):
+        if maxtem is None and not isinstance(select, str):
+            if self.has_model:
+                maxtem = self._model.maxtem
 
-    def add_to_mask(self, n, m):
+        self._mask = make_modes(select, maxtem)
+
+    def add_to_mask(self, modes):
         """Add a specific higher order mode to the detectors' mask.
 
         Parameters
@@ -97,8 +98,7 @@ class Detector(ABC, ModelElement):
         m : int
             Mode index in sagittal plane.
         """
-        new = np.array([int(n), int(m)], dtype=np.intc)
-        self._mask = np.unique(np.vstack((self._mask, new)), axis=0)
+        self._mask = insert_modes(self._mask, modes)
 
     @abstractmethod
     def get_output(self, DC, AC):

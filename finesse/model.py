@@ -53,7 +53,7 @@ from finesse.paths import OpticalPath
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
-from finesse.utilities import valid_name, pairwise
+from finesse.utilities import valid_name, pairwise, make_modes, insert_modes
 from finesse.frequency import Fsig
 
 
@@ -365,16 +365,6 @@ class Model(object):
     def homs(self, value):
         self.select_modes(value)
 
-    def __update_homs_map(self):
-        self.__homs_map.clear()
-        for i, (n, m) in enumerate(self.__homs):
-            self.__homs_map[(n, m)] = i
-
-    def __update_custom_diode_beats(self):
-        for det in self.__detectors:
-            if isinstance(det, detectors.CustomPD):
-                det.construct_beats()
-
     @property
     def mode_index_map(self):
         """An ordered dictionary where the key type is the modes in the model
@@ -396,44 +386,46 @@ class Model(object):
         """
         return self.__maxtem
 
+    def __update_homs_map(self):
+        self.__homs_map.clear()
+        for i, (n, m) in enumerate(self.__homs):
+            self.__homs_map[(n, m)] = i
+
+    def __update_custom_diode_beats(self):
+        for det in self.__detectors:
+            if isinstance(det, detectors.CustomPD):
+                det.construct_beats()
+
     @maxtem.setter
     def maxtem(self, value):
         if value is None or (isinstance(value, str) and value.casefold() == "off"):
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
                 LOGGER.info(
-                    f"Turning off HOMs and switching model: {self} to plane waves"
+                    f"Turning off HOMs --> switching model: {self} to plane waves"
                 )
             self.__homs = np.zeros(1, dtype=(np.intc, 2))
             self.__maxtem = None
 
         else:
-            if value < 0 or (
-                hasattr(value, "is_integer")
-                and not value.is_integer()
-                and not isinstance(value, numbers.Integral)
-            ):
-                raise ValueError("maxtem must be a non-negative integer")
-
-            if self.spatial_type == SpatialType.PLANE:
+            if self.__spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
-                LOGGER.info(f"Turning on HOMs and switching model: {self} to modal")
+                LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
 
-            value = int(value)
-            N = int((1 + value) * (2 + value) / 2)
-            self.__homs = np.zeros(N, dtype=(np.intc, 2))
-
-            count = 0
-            for n in range(1 + value):
-                for m in range(1 + value):
-                    if n + m <= value:
-                        self.__homs[count] = (n, m)
-                        count += 1
-
+            self.__homs = make_modes(maxtem=value)
             self.__maxtem = value
 
         self.__update_homs_map()
         self.__update_custom_diode_beats()
+
+    def include_modes(self, modes):
+        self.__homs = insert_modes(self.__homs, modes)
+
+        if self.__spatial_type == SpatialType.PLANE:
+            self.__spatial_type = SpatialType.MODAL
+            LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
+
+        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
     def select_modes(self, select, maxtem=None):
         """Select the HOMs to include in the model.
@@ -455,154 +447,22 @@ class Model(object):
             If this is not given when `select` is a string, then the maximum mode order
             will be `self.maxtem`.
         """
-        if select is None:
-            raise ValueError("Argument: select must not be None.")
-
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
-            LOGGER.info(f"Turning on HOMs and switching model: {self} to modal.")
+            LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
 
-        if isinstance(select, str):
-            switch = {
-                "even": self.select_even_modes,
-                "odd": self.select_odd_modes,
-                "tangential": self.select_tangential_modes,
-                "sagittal": self.select_sagittal_modes,
-                "x": self.select_tangential_modes,
-                "y": self.select_sagittal_modes,
-            }
-            if select.casefold() not in switch:
-                raise ValueError(
-                    "Unrecognised select string given - see the Model.select_modes "
-                    "documentation for all of the available options."
-                )
-
-            switch[select.casefold()](maxtem)
-        else:
-            if maxtem is not None:
-                LOGGER.warn("Ignoring maxtem argument given to select_modes.")
-
-            self.__homs = np.zeros(len(select), dtype=(np.intc, 2))
-            for i, mode in enumerate(select):
-                self.__homs[i] = (int(mode[0]), int(mode[1]))
-
-            self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
-            self.__update_homs_map()
-            self.__update_custom_diode_beats()
-
-    def __select_modes_check(self, maxtem=None):
         if maxtem is None:
-            if self.maxtem is None:
-                raise ValueError("No maxtem has been specified yet for this model.")
             maxtem = self.maxtem
 
-        if not isinstance(maxtem, numbers.Integral) or maxtem < 0:
-            raise ValueError("maxtem must be a positive integer")
+        if not isinstance(select, str):
+            self.__homs = make_modes(select)
+            self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
+        else:
+            if maxtem is None:
+                maxtem = self.maxtem
 
-        if self.__spatial_type == SpatialType.PLANE:
-            self.__spatial_type = SpatialType.MODAL
-            LOGGER.info(f"Turning on HOMs and switching model: {self} to modal.")
-
-        return maxtem
-
-    def select_tangential_modes(self, maxtem=None):
-        r"""Select only tangential modes up to a given maximum order.
-
-        The following modes will be selected up to :math:`N=\mathrm{maxtem}`::
-
-            [(0, 0), (1, 0), (2, 0), ..., (N, 0)]
-
-        If `maxtem` is specified then this will be used as the maximum order,
-        otherwise the current `maxtem` value held by the model will be used.
-
-        Parameters
-        ----------
-        maxtem : int
-            Optional maximum mode order.
-        """
-        self.__maxtem = self.__select_modes_check(maxtem)
-
-        N = 1 + self.maxtem
-        self.__homs = np.zeros(N, dtype=(np.intc, 2))
-
-        for n in range(N):
-            self.__homs[n] = (n, 0)
-
-        self.__update_homs_map()
-        self.__update_custom_diode_beats()
-
-    def select_sagittal_modes(self, maxtem=None):
-        r"""Select only sagittal modes up to a given maximum order.
-
-        The following modes will be selected up to :math:`N=\mathrm{maxtem}`::
-
-            [(0, 1), (0, 1), (0, 2), ..., (0, N)]
-
-        If `maxtem` is specified then this will be used as the maximum order,
-        otherwise the current `maxtem` value held by the model will be used.
-
-        Parameters
-        ----------
-        maxtem : int
-            Optional maximum mode order.
-        """
-        self.__maxtem = self.__select_modes_check(maxtem)
-
-        N = 1 + self.maxtem
-        self.__homs = np.zeros(N, dtype=(np.intc, 2))
-
-        for n in range(N):
-            self.__homs[n] = (0, n)
-
-        self.__update_homs_map()
-        self.__update_custom_diode_beats()
-
-    def select_even_modes(self, maxtem=None):
-        r"""Select only even modes up to a given maximum order.
-
-        The following modes will be selected up to :math:`N=\text{even}(\mathrm{maxtem})`::
-
-            [(0, 0), (0, 2), (0, 4), ..., (2, 0), (2, 2), (2, 4), ...]
-
-        If `maxtem` is specified then this will be used as the maximum order,
-        otherwise the current `maxtem` value held by the model will be used.
-
-        Parameters
-        ----------
-        maxtem : int
-            Optional maximum mode order.
-        """
-        self.maxtem = self.__select_modes_check(maxtem)
-
-        self.__homs = np.array(
-            [(n, m) for n, m in self.__homs if not n % 2 and not m % 2]
-        )
-        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
-
-        self.__update_homs_map()
-        self.__update_custom_diode_beats()
-
-    def select_odd_modes(self, maxtem=None):
-        r"""Select only odd modes up to a given maximum order.
-
-        The following modes will be selected up to :math:`N=\text{odd}(\mathrm{maxtem})`::
-
-            [(0, 0), (0, 1), (0, 3), ..., (1, 0), (1, 1), (1, 3), ...]
-
-        If `maxtem` is specified then this will be used as the maximum order,
-        otherwise the current `maxtem` value held by the model will be used.
-
-        Parameters
-        ----------
-        maxtem : int
-            Optional maximum mode order.
-        """
-        self.maxtem = self.__select_modes_check(maxtem)
-
-        self.__homs = np.array(
-            [(n, m) for n, m in self.__homs if (n % 2 or not n) and (m % 2 or not m)]
-        )
-        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
+            self.__homs = make_modes(select, maxtem)
+            self.__maxtem = maxtem
 
         self.__update_homs_map()
         self.__update_custom_diode_beats()
