@@ -76,7 +76,7 @@ class ArraySolution(BaseSolution):
         return self[key]
 
     def __str__(self):
-        return str(self._outputs)
+        return "\n".join([f"{output}: {self[output]}" for output in self.outputs])
 
     @property
     def axes(self):

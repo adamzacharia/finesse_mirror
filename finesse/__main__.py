@@ -7,7 +7,7 @@ import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
 import finesse.analysis as analysis
-from finesse.parse import parse
+from finesse.parse import build, build_legacy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -213,7 +213,10 @@ def cli(
         raise NotImplementedError("This feature is not yet available.")
 
     try:
-        kat = parse(file.name, legacy)
+        if legacy:
+            kat = build_legacy(file.name)
+        else:
+            kat = build(file.name)
     except Exception as error:
         click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
