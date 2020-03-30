@@ -7,6 +7,7 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class BeamParamSetState(enum.Enum):
     """
     Enum describing how the q (beam-parameter) value
@@ -19,6 +20,7 @@ class BeamParamSetState(enum.Enum):
     NOTSET = 3
 
 
+@enum.unique
 class SpatialType(enum.Enum):
     """The spatial type of the model - i.e. either plane wave or modal based."""
 
@@ -26,6 +28,7 @@ class SpatialType(enum.Enum):
     MODAL = 1
 
 
+@enum.unique
 class TraceType(enum.Enum):
     """Enum determining the type of tracing algorithm
     to be run by a :class:`.Tracer` object.

@@ -5,6 +5,7 @@ import numpy as np
 from finesse.detectors.general import Detector
 
 
+@enum.unique
 class BeamProperty(enum.Enum):
     """An enumeration of different properties of a beam.
 
@@ -12,6 +13,7 @@ class BeamProperty(enum.Enum):
     ``DISTANCE`` (for the distance to waist) and ``ROC`` (for the
     radius of curvature of the beam wavefront).
     """
+
     SIZE = 0
     WAISTSIZE = 1
     DISTANCE = 2

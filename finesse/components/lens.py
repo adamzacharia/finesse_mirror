@@ -20,6 +20,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class KnmLensNodeDirection(enum.IntEnum):
     LS12 = 1
     LS21 = 2

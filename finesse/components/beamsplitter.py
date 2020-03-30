@@ -31,6 +31,7 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class KnmBSNodeDirection(enum.IntEnum):
     BS12 = 1
     BS21 = 2
