@@ -80,11 +80,11 @@ def check_name(name):
 
     Raises
     ------
-    Exception
+    ValueError
         If `name` contains non-alphanumeric / underscore characters.
     """
     if not valid_name(name):
-        raise Exception(
+        raise ValueError(
             "Name `{}` is not valid. Alphanumeric and underscores only".format(name)
         )
     return name
