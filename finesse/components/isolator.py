@@ -19,6 +19,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class KnmIsolatorNodeDirection(enum.IntEnum):
     I12 = 1
     I21 = 2

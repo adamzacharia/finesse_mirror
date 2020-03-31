@@ -185,6 +185,7 @@ class DeferredMatrixStore(object):
         return self._matrix.real ** 2 + self._matrix.imag ** 2
 
 
+@enum.unique
 class MatrixStoreTypes(enum.Enum):
     """The spatial type of the model - i.e. either plane wave or modal based."""
 

@@ -18,6 +18,7 @@ from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
 
 
+@enum.unique
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
     between two nodes.
@@ -77,6 +78,7 @@ def determine_coupling_type(from_node, to_node):
     return convert[(from_node.type, to_node.type)]
 
 
+@enum.unique
 class InteractionType(enum.Enum):
     """An enum describing the type of interaction
     between two nodes.

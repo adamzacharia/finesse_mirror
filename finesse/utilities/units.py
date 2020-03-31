@@ -1,9 +1,10 @@
 """Convenience objects and functions for unit manipulation."""
 
-from enum import Enum
+import enum
 
 
-class SI(Enum):
+@enum.unique
+class SI(enum.Enum):
     """Enum defining common SI unit constant names. Look-up
     the corresponding values with the `finesse.utilities.SI_MAP`
     dictionary.

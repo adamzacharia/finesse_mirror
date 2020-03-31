@@ -14,6 +14,7 @@ from finesse.gaussian import Gauss
 from finesse.utilities import check_name
 
 
+@enum.unique
 class NodeType(enum.Enum):
     """
     Enum describing the physical connection type of a :class:`.Node`
@@ -24,6 +25,7 @@ class NodeType(enum.Enum):
     MECHANICAL = 2
 
 
+@enum.unique
 class NodeDirection(enum.Enum):
     """
     Enum describing the direction that information at a :class:`.Node`

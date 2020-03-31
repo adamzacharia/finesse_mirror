@@ -17,6 +17,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class KnmModulatorNodeDirection(enum.IntEnum):
     MD12 = 1
     MD21 = 2

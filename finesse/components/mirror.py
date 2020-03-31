@@ -29,6 +29,7 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
+@enum.unique
 class KnmMirrorNodeDirection(enum.IntEnum):
     MR11 = 1
     MR12 = 2
