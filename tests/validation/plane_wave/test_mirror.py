@@ -11,7 +11,8 @@ class MirrorTestCase(TestCase):
     """Basic plane wave mirror tests"""
 
     def setUp(self):
-        self.kat = finesse.build(
+        self.kat = finesse.Kat()
+        self.kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.
         space s1 l1.p1 m1.p1 L=1 # Space of 1m length.
@@ -21,7 +22,8 @@ class MirrorTestCase(TestCase):
         """
         )
 
-        self.reverse_kat = finesse.build(
+        self.reverse_kat = finesse.Kat()
+        self.reverse_kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.
         space s1 l1.p1 m1.p2 L=1 # Space of 1m length.
@@ -35,7 +37,7 @@ class MirrorTestCase(TestCase):
         """Test sweeping a mirror's transmissivity"""
         kat = self.kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.T 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
@@ -51,7 +53,7 @@ class MirrorTestCase(TestCase):
 
         kat = self.reverse_kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.T 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
@@ -64,7 +66,7 @@ class MirrorTestCase(TestCase):
         """Test sweeping a mirror's reflectivity"""
         kat = self.kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.R 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
@@ -80,7 +82,7 @@ class MirrorTestCase(TestCase):
 
         kat = self.reverse_kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.R 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
@@ -95,7 +97,7 @@ class MirrorTestCase(TestCase):
         return
         kat = self.kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.L 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
@@ -111,7 +113,7 @@ class MirrorTestCase(TestCase):
 
         kat = self.reverse_kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.L 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
@@ -124,7 +126,7 @@ class MirrorTestCase(TestCase):
         """Test sweeping a mirror's tuning"""
         kat = self.kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.phi 0 180 100  # Sweep mirror tuning
         """
@@ -139,7 +141,7 @@ class MirrorTestCase(TestCase):
 
         kat = self.reverse_kat.deepcopy()
 
-        kat.build(
+        kat.parse(
             """
         xaxis &m1.phi 0 180 100  # Sweep mirror tuning
         """
