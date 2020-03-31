@@ -2,7 +2,7 @@
 
 import pytest
 from finesse.parse import KatParserError
-from .fixtures.parser import legacy_parser, test_numbers
+from .fixtures.parser import legacy_parser
 
 
 def test_laser_with_phase(legacy_parser):
@@ -485,10 +485,30 @@ def test_set(legacy_parser):
     }
 
 
-def test_number(legacy_parser, test_numbers):
+@pytest.mark.parametrize(
+    "test_input,expected",
+    (
+        ("1", 1),
+        ("31.425", 31.425),
+        ("-1", -1),
+        ("-64.132", -64.132),
+        ("3e5", 3e5),
+        ("5.3e6", 5.3e6),
+        ("-5e7", -5e7),
+        ("3.1e2", 3.1e2),
+        ("4p", 4e-12),
+        ("5.3u", 5.3e-6),
+        ("6m", 6e-3),
+        ("+7k", 7e3),
+        ("8.5M", 8.5e6),
+        ("4.1G", 4.1e9),
+        ("9.999T", 9.999e12),
+        ("+inf", float("+inf")),
+    ),
+)
+def test_number(legacy_parser, test_input, expected):
     """Test number format parsing."""
-    case, expected = test_numbers
-    legacy_parser.parse("lens lens1 {} n1 n2".format(case))
+    legacy_parser.parse("lens lens1 {} n1 n2".format(test_input))
     assert legacy_parser.blocks[None]["lenses"][0] == {
         "name": "lens1",
         "f": expected,
