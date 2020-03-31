@@ -2,6 +2,7 @@ import finesse
 
 finesse.plotting.use("default")
 
-model = finesse.build_legacy("modulator.kat")
+model = finesse.Kat()
+model.parse_legacy_file("modulator.kat")
 out = model.run()
 out.plot()
