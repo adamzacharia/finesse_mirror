@@ -10,7 +10,8 @@ class MirrorReflectTransmitTestCase(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.ifo = finesse.build(
+        cls.ifo = finesse.Kat()
+        cls.ifo.parse(
             """
         l L0 P=1
         s s0 L0.p1 M.p1
@@ -64,7 +65,8 @@ class BeamsplitterReflectTransmitTestCase(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.ifo = finesse.build(
+        cls.ifo = finesse.Kat()
+        cls.ifo.parse(
             """
         l L0 P=1
         s s0 L0.p1 BS.p1
