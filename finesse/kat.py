@@ -17,25 +17,7 @@ class Kat(object):
 
         return self.analyses[0].run(**kwargs)
 
-    def parse(self, commands, replace_analyses=False, finesse2=False):
-        """
-        Parses a mutliline string of Finesse commands and adds them to this
-        `Kat` object.
-
-        Parameters
-        ----------
-        commands : :class:`str`
-            The kat commands to parse.
-
-        replace_analyses : :class:`bool`, optional
-            If True, replace any analysis objects this `Kat` object
-            contains with those newly parsed. Defaults to false (add any
-            new analyses to this object's list of analyses to run).
-
-        finesse2 : :class:`bool`, optional
-            If True, treat `commands` as Finesse 2 syntax. Defaults to
-            false (`commands` is in Finesse 3 syntax).
-        """
+    def __parse(self, commands, replace_analyses=False, finesse2=False):
         from finesse.parse import get_parser
         from finesse.analysis.axes import X0Axis
 
@@ -53,7 +35,24 @@ class Kat(object):
         if not self.analyses:
             self.analyses.append(X0Axis(self.model))
 
-    def parse_file(self, filename, replace_analyses=False, finesse2=False):
+    def parse(self, commands, replace_analyses=False):
+        """
+        Parses a mutliline string of Finesse commands and adds them to this
+        `Kat` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat commands to parse.
+
+        replace_analyses : :class:`bool`, optional
+            If True, replace any analysis objects this `Kat` object
+            contains with those newly parsed. Defaults to false (add any
+            new analyses to this object's list of analyses to run).
+        """
+        self.__parse(commands, replace_analyses)
+
+    def parse_file(self, filename, replace_analyses=False):
         """
         Parses a file containing Finesse commands and adds them to this
         `Kat` object.
@@ -67,13 +66,44 @@ class Kat(object):
             If True, replace any analysis objects this `Kat` object
             contains with those newly parsed. Defaults to false (add any
             new analyses to this object's list of analyses to run).
-
-        finesse2 : :class:`bool`, optional
-            If True, treat `commands` as Finesse 2 syntax. Defaults to
-            false (`commands` is in Finesse 3 syntax).
         """
         with open(filename) as file:
-            self.parse(file.read(), replace_analyses, finesse2)
+            self.__parse(file.read(), replace_analyses)
+
+    def parse_legacy(self, commands, replace_analyses=False):
+        """
+        Parses a mutliline string of legacy Finesse version 2 commands
+        and adds them to this `Kat` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat commands to parse.
+
+        replace_analyses : :class:`bool`, optional
+            If True, replace any analysis objects this `Kat` object
+            contains with those newly parsed. Defaults to false (add any
+            new analyses to this object's list of analyses to run).
+        """
+        self.__parse(commands, replace_analyses, finesse2=True)
+
+    def parse_legacy_file(self, filename, replace_analyses=False):
+        """
+        Parses a file containing legacy Finesse version 2 commands and
+        adds them to this `Kat` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat file to parse.
+
+        replace_analyses : :class:`bool`, optional
+            If True, replace any analysis objects this `Kat` object
+            contains with those newly parsed. Defaults to false (add any
+            new analyses to this object's list of analyses to run).
+        """
+        with open(filename) as file:
+            self.__parse(file.read(), replace_analyses, finesse2=True)
 
     def deepcopy(self):
         return copy.deepcopy(self)
