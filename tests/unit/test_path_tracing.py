@@ -2,206 +2,195 @@
 
 """Model path tracing tests."""
 
-from unittest import TestCase
+import pytest
 from networkx.exception import NetworkXNoPath
-
-from finesse import Model
 from finesse.components import Beamsplitter, Laser, Mirror
+from .fixtures import model
 
-class PathTracingTestCase(TestCase):
-    """Path finding tests."""
-    def setUp(self):
-        self.reset()
 
-    def reset(self):
-        """Reset model."""
-        self.model = Model()
+@pytest.fixture
+def fabry_perot(model):
+    """Fixture for constructing a Fabry-Perot cavity."""
+    model.add([Laser("L0"), Mirror("ITM"), Mirror("ETM")])
+    model.connect(model.L0.p1, model.ITM.p1)
+    model.connect(model.ITM.p2, model.ETM.p1, L=1)
+    return model
 
-    def _construct_fabryperot(self):
-        """Convenience method for constructing a Fabry-Perot cavity."""
-        self.model.add([Laser("L0"), Mirror("ITM"), Mirror("ETM")])
-        self.model.connect(self.model.L0.p1, self.model.ITM.p1)
-        self.model.connect(self.model.ITM.p2, self.model.ETM.p1, L=1)
 
-    def _construct_simple_michelson(self):
-        """Convenience method for constructing a simple Michelson interferometer."""
-        self.model.add([Laser("L0"), Beamsplitter("BS"), Mirror("MX"), Mirror("MY")])
-        self.model.connect(self.model.L0.p1, self.model.BS.p1)
-        self.model.connect(self.model.BS.p2, self.model.MY.p1, L=1)
-        self.model.connect(self.model.BS.p3, self.model.MX.p1, L=1)
+@pytest.fixture
+def simple_michelson(model):
+    """Fixture for constructing a simple Michelson interferometer."""
+    model.add([Laser("L0"), Beamsplitter("BS"), Mirror("MX"), Mirror("MY")])
+    model.connect(model.L0.p1, model.BS.p1)
+    model.connect(model.BS.p2, model.MY.p1, L=1)
+    model.connect(model.BS.p3, model.MX.p1, L=1)
+    return model
 
-    def test_fullpath_laser_to_mirror(self):
-        """Test path finding from a single laser to a single mirror."""
-        self.model.add([Laser("L0"), Mirror("M")])
-        self.model.connect(self.model.L0.p1, self.model.M.p1)
 
-        # transmitted through mirror
-        result_transmit = self.model.path(self.model.L0.p1.o, self.model.M.p2.o).data
-        target_transmit = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.M.p1.i, self.model.M),
-            (self.model.M.p2.o, None)
-        ]
-        self.assertListEqual(result_transmit, target_transmit)
+def test_fullpath_laser_to_mirror(model):
+    """Test path finding from a single laser to a single mirror."""
+    model.add([Laser("L0"), Mirror("M")])
+    model.connect(model.L0.p1, model.M.p1)
 
-        # reflected from mirror
-        result_reflect = self.model.path(self.model.L0.p1.o, self.model.M.p1.o).data
-        target_reflect = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.M.p1.i, self.model.M),
-            (self.model.M.p1.o, self.model.L0.p1.o.space)
-        ]
-        self.assertListEqual(result_reflect, target_reflect)
+    # Transmitted through mirror.
+    result_transmit = model.path(model.L0.p1.o, model.M.p2.o).data
+    target_transmit = [
+        (model.L0.p1.o, model.L0.p1.o.space),
+        (model.M.p1.i, model.M),
+        (model.M.p2.o, None),
+    ]
+    assert result_transmit == target_transmit
 
-        # impossible path
-        self.assertRaises(
-            NetworkXNoPath,
-            self.model.path,
-            self.model.L0.p1.o, self.model.M.p2.i
+    # Reflected from mirror.
+    result_reflect = model.path(model.L0.p1.o, model.M.p1.o).data
+    target_reflect = [
+        (model.L0.p1.o, model.L0.p1.o.space),
+        (model.M.p1.i, model.M),
+        (model.M.p1.o, model.L0.p1.o.space),
+    ]
+    assert result_reflect == target_reflect
+
+    # Impossible path.
+    with pytest.raises(NetworkXNoPath):
+        model.path(model.L0.p1.o, model.M.p2.i)
+
+
+def test_fullpath_fabry_perot(fabry_perot):
+    """Test path finding from a single laser to a Fabry-Perot cavity."""
+    # Transmitted through Fabry-Perot.
+    result_transmit_all = fabry_perot.path(
+        fabry_perot.L0.p1.o, fabry_perot.ETM.p2.o
+    ).data
+    target_transmit_all = [
+        (fabry_perot.L0.p1.o, fabry_perot.L0.p1.o.space),
+        (fabry_perot.ITM.p1.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p2.o, fabry_perot.ITM.p2.o.space),
+        (fabry_perot.ETM.p1.i, fabry_perot.ETM),
+        (fabry_perot.ETM.p2.o, None),
+    ]
+    assert result_transmit_all == target_transmit_all
+
+    # Reflected back to ITM from ETM.
+    result_half_roundtrip = fabry_perot.path(
+        fabry_perot.L0.p1.o, fabry_perot.ITM.p2.i
+    ).data
+    target_half_roundtrip = [
+        (fabry_perot.L0.p1.o, fabry_perot.L0.p1.o.space),
+        (fabry_perot.ITM.p1.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p2.o, fabry_perot.ITM.p2.o.space),
+        (fabry_perot.ETM.p1.i, fabry_perot.ETM),
+        (fabry_perot.ETM.p1.o, fabry_perot.ETM.p1.o.space),
+        (fabry_perot.ITM.p2.i, fabry_perot.ITM),
+    ]
+    assert result_half_roundtrip == target_half_roundtrip
+
+
+def test_fullpath_fabry_perot_with_via_nodes(fabry_perot):
+    """Test path finding from a single laser to a Fabry-Perot cavity via specified nodes."""
+    # Full roundtrip.
+    result_roundtrip = fabry_perot.path(
+        fabry_perot.L0.p1.o, fabry_perot.ETM.p2.o, via_node=fabry_perot.ITM.p2.i
+    ).data
+    target_roundtrip = [
+        (fabry_perot.L0.p1.o, fabry_perot.L0.p1.o.space),
+        (fabry_perot.ITM.p1.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p2.o, fabry_perot.ITM.p2.o.space),
+        (fabry_perot.ETM.p1.i, fabry_perot.ETM),
+        (fabry_perot.ETM.p1.o, fabry_perot.ETM.p1.o.space),
+        (fabry_perot.ITM.p2.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p2.o, fabry_perot.ITM.p2.o.space),
+        (fabry_perot.ETM.p1.i, fabry_perot.ETM),
+        (fabry_perot.ETM.p2.o, None),
+    ]
+    assert result_roundtrip == target_roundtrip
+
+    # Reflection from ITM but via ETM.
+    result_ITM_refl = fabry_perot.path(
+        fabry_perot.L0.p1.o, fabry_perot.ITM.p1.o, via_node=fabry_perot.ETM.p1.i
+    ).data
+    target_ITM_refl = [
+        (fabry_perot.L0.p1.o, fabry_perot.L0.p1.o.space),
+        (fabry_perot.ITM.p1.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p2.o, fabry_perot.ITM.p2.o.space),
+        (fabry_perot.ETM.p1.i, fabry_perot.ETM),
+        (fabry_perot.ETM.p1.o, fabry_perot.ETM.p1.o.space),
+        (fabry_perot.ITM.p2.i, fabry_perot.ITM),
+        (fabry_perot.ITM.p1.o, fabry_perot.ITM.p1.o.space),
+    ]
+    assert result_ITM_refl == target_ITM_refl
+
+    # Impossible path because of via node.
+    with pytest.raises(NetworkXNoPath):
+        fabry_perot.path(
+            fabry_perot.L0.p1.o, fabry_perot.ITM.p1.o, fabry_perot.ETM.p2.i
         )
 
-    def test_fullpath_fabry_perot(self):
-        """Test path finding from a single laser to a Fabry-Perot cavity."""
-        self._construct_fabryperot()
 
-        # transmitted through Fabry-Perot
-        result_transmit_all = self.model.path(self.model.L0.p1.o, self.model.ETM.p2.o).data
-        target_transmit_all = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.ITM.p1.i, self.model.ITM),
-            (self.model.ITM.p2.o, self.model.ITM.p2.o.space),
-            (self.model.ETM.p1.i, self.model.ETM),
-            (self.model.ETM.p2.o, None)
-        ]
-        self.assertListEqual(result_transmit_all, target_transmit_all)
+def test_fullpath_simple_michelson(simple_michelson):
+    """Test path finding for a simple Michelson interferometer (no arm cavities)."""
+    # Trace to end of XARM.
+    result_XARM = simple_michelson.path(
+        simple_michelson.L0.p1.o, simple_michelson.MX.p2.o
+    ).data
+    target_XARM = [
+        (simple_michelson.L0.p1.o, simple_michelson.L0.p1.o.space),
+        (simple_michelson.BS.p1.i, simple_michelson.BS),
+        (simple_michelson.BS.p3.o, simple_michelson.BS.p3.o.space),
+        (simple_michelson.MX.p1.i, simple_michelson.MX),
+        (simple_michelson.MX.p2.o, None),
+    ]
+    assert result_XARM == target_XARM
 
-        # reflected back to ITM from ETM
-        result_half_roundtrip = self.model.path(self.model.L0.p1.o, self.model.ITM.p2.i).data
-        target_half_roundtrip = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.ITM.p1.i, self.model.ITM),
-            (self.model.ITM.p2.o, self.model.ITM.p2.o.space),
-            (self.model.ETM.p1.i, self.model.ETM),
-            (self.model.ETM.p1.o, self.model.ETM.p1.o.space),
-            (self.model.ITM.p2.i, self.model.ITM)
-        ]
-        self.assertListEqual(result_half_roundtrip, target_half_roundtrip)
+    # Trace to end of YARM.
+    result_YARM = simple_michelson.path(
+        simple_michelson.L0.p1.o, simple_michelson.MY.p2.o
+    ).data
+    target_YARM = [
+        (simple_michelson.L0.p1.o, simple_michelson.L0.p1.o.space),
+        (simple_michelson.BS.p1.i, simple_michelson.BS),
+        (simple_michelson.BS.p2.o, simple_michelson.BS.p2.o.space),
+        (simple_michelson.MY.p1.i, simple_michelson.MY),
+        (simple_michelson.MY.p2.o, None),
+    ]
+    assert result_YARM == target_YARM
 
-    def test_fullpath_fabry_perot_with_via_nodes(self):
-        """Test path finding from a single laser to a Fabry-Perot cavity via specified nodes."""
-        self._construct_fabryperot()
+    # Impossible path through beam splitter.
+    with pytest.raises(NetworkXNoPath):
+        simple_michelson.path(simple_michelson.MX.p1.o, simple_michelson.MY.p1.i)
 
-        # full roundtrip
-        result_roundtrip = self.model.path(
-            self.model.L0.p1.o, self.model.ETM.p2.o,
-            via_node=self.model.ITM.p2.i
-        ).data
-        target_roundtrip = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.ITM.p1.i, self.model.ITM),
-            (self.model.ITM.p2.o, self.model.ITM.p2.o.space),
-            (self.model.ETM.p1.i, self.model.ETM),
-            (self.model.ETM.p1.o, self.model.ETM.p1.o.space),
-            (self.model.ITM.p2.i, self.model.ITM),
-            (self.model.ITM.p2.o, self.model.ITM.p2.o.space),
-            (self.model.ETM.p1.i, self.model.ETM),
-            (self.model.ETM.p2.o, None)
-        ]
-        self.assertListEqual(result_roundtrip, target_roundtrip)
 
-        # reflection from ITM but via ETM
-        result_ITM_refl = self.model.path(
-            self.model.L0.p1.o, self.model.ITM.p1.o,
-            via_node=self.model.ETM.p1.i
-        ).data
-        target_ITM_refl = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.ITM.p1.i, self.model.ITM),
-            (self.model.ITM.p2.o, self.model.ITM.p2.o.space),
-            (self.model.ETM.p1.i, self.model.ETM),
-            (self.model.ETM.p1.o, self.model.ETM.p1.o.space),
-            (self.model.ITM.p2.i, self.model.ITM),
-            (self.model.ITM.p1.o, self.model.ITM.p1.o.space)
-        ]
-        self.assertListEqual(result_ITM_refl, target_ITM_refl)
+def test_fullpath_simple_michelson_with_via_nodes(simple_michelson):
+    """Test path finding for a simple Michelson interferometer using specified nodes."""
+    # Trace to reflection port of IFO via YARM.
+    result_IFO_refl = simple_michelson.path(
+        simple_michelson.L0.p1.o,
+        simple_michelson.BS.p1.o,
+        via_node=simple_michelson.MY.p1.o,
+    ).data
+    target_IFO_refl = [
+        (simple_michelson.L0.p1.o, simple_michelson.L0.p1.o.space),
+        (simple_michelson.BS.p1.i, simple_michelson.BS),
+        (simple_michelson.BS.p2.o, simple_michelson.BS.p2.o.space),
+        (simple_michelson.MY.p1.i, simple_michelson.MY),
+        (simple_michelson.MY.p1.o, simple_michelson.MY.p1.o.space),
+        (simple_michelson.BS.p2.i, simple_michelson.BS),
+        (simple_michelson.BS.p1.o, simple_michelson.BS.p1.o.space),
+    ]
+    assert result_IFO_refl == target_IFO_refl
 
-        # impossible path because of via node
-        self.assertRaises(
-            NetworkXNoPath,
-            self.model.path,
-            self.model.L0.p1.o, self.model.ITM.p1.o, self.model.ETM.p2.i
-        )
-
-    def test_fullpath_simple_michelson(self):
-        """Test path finding for a simple Michelson interferometer (no arm cavities)."""
-        self._construct_simple_michelson()
-
-        # trace to end of XARM
-        result_XARM = self.model.path(self.model.L0.p1.o, self.model.MX.p2.o).data
-        target_XARM = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.BS.p1.i, self.model.BS),
-            (self.model.BS.p3.o, self.model.BS.p3.o.space),
-            (self.model.MX.p1.i, self.model.MX),
-            (self.model.MX.p2.o, None)
-        ]
-        self.assertListEqual(result_XARM, target_XARM)
-
-        # trace to end of YARM
-        result_YARM = self.model.path(self.model.L0.p1.o, self.model.MY.p2.o).data
-        target_YARM = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.BS.p1.i, self.model.BS),
-            (self.model.BS.p2.o, self.model.BS.p2.o.space),
-            (self.model.MY.p1.i, self.model.MY),
-            (self.model.MY.p2.o, None)
-        ]
-        self.assertListEqual(result_YARM, target_YARM)
-
-        # impossible path through beam splitter
-        self.assertRaises(
-            NetworkXNoPath,
-            self.model.path,
-            self.model.MX.p1.o, self.model.MY.p1.i
-        )
-
-    def test_fullpath_simple_michelson_with_via_nodes(self):
-        """Test path finding for a simple Michelson interferometer using specified nodes."""
-        self._construct_simple_michelson()
-
-        # trace to reflection port of IFO via YARM
-        result_IFO_refl = self.model.path(
-            self.model.L0.p1.o, self.model.BS.p1.o,
-            via_node=self.model.MY.p1.o
-        ).data
-        target_IFO_refl = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.BS.p1.i, self.model.BS),
-            (self.model.BS.p2.o, self.model.BS.p2.o.space),
-            (self.model.MY.p1.i, self.model.MY),
-            (self.model.MY.p1.o, self.model.MY.p1.o.space),
-            (self.model.BS.p2.i, self.model.BS),
-            (self.model.BS.p1.o, self.model.BS.p1.o.space)
-        ]
-        self.assertListEqual(result_IFO_refl, target_IFO_refl)
-
-        # trace to AS port of IFO via XARM
-        result_AS = self.model.path(
-            self.model.L0.p1.o, self.model.BS.p4.o,
-            via_node=self.model.MX.p1.i
-        ).data
-        target_AS = [
-            (self.model.L0.p1.o, self.model.L0.p1.o.space),
-            (self.model.BS.p1.i, self.model.BS),
-            (self.model.BS.p3.o, self.model.BS.p3.o.space),
-            (self.model.MX.p1.i, self.model.MX),
-            (self.model.MX.p1.o, self.model.MX.p1.o.space),
-            (self.model.BS.p3.i, self.model.BS),
-            (self.model.BS.p4.o, None)
-        ]
-        self.assertListEqual(result_AS, target_AS)
-
-if __name__ == '__main__':
-    import unittest
-    unittest.main()
-
+    # Trace to AS port of IFO via XARM.
+    result_AS = simple_michelson.path(
+        simple_michelson.L0.p1.o,
+        simple_michelson.BS.p4.o,
+        via_node=simple_michelson.MX.p1.i,
+    ).data
+    target_AS = [
+        (simple_michelson.L0.p1.o, simple_michelson.L0.p1.o.space),
+        (simple_michelson.BS.p1.i, simple_michelson.BS),
+        (simple_michelson.BS.p3.o, simple_michelson.BS.p3.o.space),
+        (simple_michelson.MX.p1.i, simple_michelson.MX),
+        (simple_michelson.MX.p1.o, simple_michelson.MX.p1.o.space),
+        (simple_michelson.BS.p3.i, simple_michelson.BS),
+        (simple_michelson.BS.p4.o, None),
+    ]
+    assert result_AS == target_AS

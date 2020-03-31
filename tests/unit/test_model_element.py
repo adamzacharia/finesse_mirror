@@ -1,22 +1,23 @@
 """Model element unit tests."""
 
-from unittest import TestCase
-
-if __name__ == "__main__":
-    from mocks import MockModelElement
-    from mixins import ModelElementTestMixin
-else:
-    from .mocks import MockModelElement
-    from .mixins import ModelElementTestMixin
+import pytest
+from finesse.components.general import ModelElement
+from .fixtures.model_element_names import non_ascii_names
 
 
-class ModelElementTestCase(ModelElementTestMixin, TestCase):
-    """Model element unit tests."""
+class MockModelElement(ModelElement):
+    """Mock component that supports the `name` constructor parameter."""
 
-    COMPONENT = MockModelElement
+    pass
 
 
-if __name__ == "__main__":
-    import unittest
+def test_name__empty_invalid():
+    """Test that empty strings as names are invalid."""
+    with pytest.raises(ValueError):
+        MockModelElement(name="")
 
-    unittest.main()
+
+def test_name__non_ascii_invalid(non_ascii_names):
+    """Test that non-ASCII characters are invalid."""
+    with pytest.raises(ValueError):
+        MockModelElement(name=non_ascii_names)

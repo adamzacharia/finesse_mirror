@@ -39,6 +39,7 @@
 		"python.linting.pylintEnabled": true,
 		"python.linting.pylintArgs": [
 			"--rcfile", ".pylintrc"
-		]
+		],
+		"python.testing.pytestEnabled": true
 	}
 }

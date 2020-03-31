@@ -179,6 +179,8 @@ EXTRAS = {
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
         "numpydoc",
+        "pytest",
+        "Faker == 4.0.2",
     ]
 }
 
