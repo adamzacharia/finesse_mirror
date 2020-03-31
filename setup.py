@@ -230,7 +230,7 @@ def make_parallel_build():
     build_ext.build_extensions = build_extensions
 
 
-if SYS_NAME != "Windows":
+if __name__ == "__main__":
     make_parallel_build()
 
 setup(
