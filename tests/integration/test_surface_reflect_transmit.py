@@ -3,6 +3,9 @@
 from unittest import TestCase
 
 import finesse
+import finesse.analysis as analysis
+import finesse.components as components
+import finesse.detectors as detectors
 
 
 class MirrorReflectTransmitTestCase(TestCase):
@@ -10,18 +13,16 @@ class MirrorReflectTransmitTestCase(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.ifo = finesse.Kat()
-        cls.ifo.parse(
-            """
-        l L0 P=1
-        s s0 L0.p1 M.p1
-        m M R=0.5 T=0.5
+        """Setting up the model in the OOP way."""
+        cls.model = finesse.Model()
 
-        pd refl M.p1.o
-        pd trns M.p2.o
-        """
+        cls.model.chain(
+            components.Laser("L0"),
+            components.Space("s0"),
+            components.Mirror("M", R=0.5, T=0.5),
         )
-        cls.model = cls.ifo.model
+        cls.model.add(detectors.PowerDetector("refl", cls.model.M.p1.o))
+        cls.model.add(detectors.PowerDetector("trns", cls.model.M.p2.o))
 
     def test_fully_reflective(self):
         self.model.M.R = 1
@@ -30,7 +31,7 @@ class MirrorReflectTransmitTestCase(TestCase):
 
         self.assertEqual(self.model.M.T.value, 0)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["refl"], self.model.L0.P.value)
         self.assertEqual(out["trns"], 0)
@@ -42,7 +43,7 @@ class MirrorReflectTransmitTestCase(TestCase):
 
         self.assertEqual(self.model.M.R.value, 0)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["trns"], self.model.L0.P.value)
         self.assertEqual(out["refl"], 0)
@@ -54,7 +55,7 @@ class MirrorReflectTransmitTestCase(TestCase):
 
         self.assertAlmostEqual(self.model.M.T.value, 0.5)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["refl"], 0.5 * self.model.L0.P.value)
         self.assertAlmostEqual(out["trns"], 0.5 * self.model.L0.P.value)
@@ -65,18 +66,15 @@ class BeamsplitterReflectTransmitTestCase(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.ifo = finesse.Kat()
-        cls.ifo.parse(
-            """
-        l L0 P=1
-        s s0 L0.p1 BS.p1
-        bs BS R=0.5 T=0.5
+        cls.model = finesse.Model()
 
-        pd refl BS.p2.o
-        pd trns BS.p3.o
-        """
+        cls.model.chain(
+            components.Laser("L0"),
+            components.Space("s0"),
+            components.Beamsplitter("BS", R=0.5, T=0.5),
         )
-        cls.model = cls.ifo.model
+        cls.model.add(detectors.PowerDetector("refl", cls.model.BS.p2.o))
+        cls.model.add(detectors.PowerDetector("trns", cls.model.BS.p3.o))
 
     def test_fully_reflective(self):
         self.model.BS.R = 1
@@ -85,7 +83,7 @@ class BeamsplitterReflectTransmitTestCase(TestCase):
 
         self.assertEqual(self.model.BS.T.value, 0)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["refl"], self.model.L0.P.value)
         self.assertEqual(out["trns"], 0)
@@ -97,7 +95,7 @@ class BeamsplitterReflectTransmitTestCase(TestCase):
 
         self.assertEqual(self.model.BS.R.value, 0)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["trns"], self.model.L0.P.value)
         self.assertEqual(out["refl"], 0)
@@ -109,7 +107,7 @@ class BeamsplitterReflectTransmitTestCase(TestCase):
 
         self.assertAlmostEqual(self.model.BS.T.value, 0.5)
 
-        out = self.ifo.run()
+        out = analysis.noxaxis(self.model)
 
         self.assertAlmostEqual(out["refl"], 0.5 * self.model.L0.P.value)
         self.assertAlmostEqual(out["trns"], 0.5 * self.model.L0.P.value)
