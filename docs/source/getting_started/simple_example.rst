@@ -30,7 +30,8 @@ To represent the above layout with a Finesse model we can write the following Py
 
     import finesse
 
-    ifo = finesse.parse("""
+    ifo = finesse.Kat()
+    ifo.parse("""
     # add a Laser named L0 with a power of 1 W
     l L0 P=1
 
