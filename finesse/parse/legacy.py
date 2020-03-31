@@ -106,12 +106,15 @@ class KatParser:
 
         LOGGER.info("Parsed %s", source)
 
-    def build(self, ignored_blocks=[]):
+    def build(self, model=None, ignored_blocks=[]):
         """
         Constructs a :class:`.Model` from parsed kat code.
 
         Parameters
         ----------
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, create
+            a new model.
         ignored_blocks : list, optional
             A list of names of ``FTBLOCK`` sections in the kat code to leave
             out of the model.
@@ -153,7 +156,7 @@ class KatParser:
             "power_detectors": detectors.PowerDetector,
             "quantum_noise_detectors": detectors.QuantumNoiseDetector,
         }
-        model = Model()
+        model = model or Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
         nodes = {}
         consts = {}
