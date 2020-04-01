@@ -476,6 +476,7 @@ class _KatComponentLEX(Lexer):
         "MINUS",
         "TIMES",
         "DIVIDE",
+        "COMMA",
         "FUNCTION_NAME",
         "PARAMETER",
         "NUMBER",
@@ -494,6 +495,7 @@ class _KatComponentLEX(Lexer):
     MINUS = r"-"
     TIMES = r"\*"
     DIVIDE = r"/"
+    COMMA = r","
 
     # Ignored patterns.
     ignore = " \t"
@@ -710,11 +712,11 @@ class _KatYACC(Parser):
             kvlist = None
         return (vlist, kvlist)
 
-    @_("expr", "expr_list expr")
+    @_("expr", "expr_list COMMA expr")
     def expr_list(self, p):
         if len(p) == 1:
             return [p[0]]
-        p[0].append(p[1])
+        p[0].append(p[2])
         return p[0]
 
     @_("LBRACKET expr_list RBRACKET")
