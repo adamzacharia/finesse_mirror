@@ -629,6 +629,17 @@ class Cavity(ModelElement):
         the node path and all parameters."""
         if self.__path is None:
             self.__path = self._model.path(self.source, self.target, self.__via)
+
+            # add callback of this method to any parameters of all components
+            # of the cavity which would modify the cavity properties
+            for comp in self.__path.components_only:
+                attrs = ("Rcx", "Rcy", "L", "nr", "f", "alpha")
+
+                for attr in attrs:
+                    comp_attr = getattr(comp, attr, None)
+                    if comp_attr is not None:
+                        comp_attr.add_callback(self.update)
+
         # update all the cavity parameters - order matters here as
         # some parameters depend on others having been computed first
         self._update_ABCD()
