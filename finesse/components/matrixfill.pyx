@@ -803,7 +803,7 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
 
 def laser_fill_signal(object laser, BaseSimulation sim, dict values):
     cdef:
-        Py_ssize_t field_idx, freq_idx, _i
+        Py_ssize_t freq_idx, _i
         Py_ssize_t Nfreqs = len(sim.frequencies)
         double f = values["f"]
         double carrier_freq
@@ -839,7 +839,8 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
 
         audio_order = freq.audio_order
         phase_sig = cexp(1.0j * audio_order * PI * 0.5)
-        freq_sig = cexp(1.0j * 0.5 * PI * (1 - audio_order)) / (4 * PI * PI * fs)
+        freq_sig = cexp(1.0j * 0.5 * PI * (1 - audio_order)) / fs
+
 
         with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
             np.matmul(laser._I, car * factor * amp_sig, out=mat[:])
