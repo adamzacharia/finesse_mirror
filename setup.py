@@ -157,7 +157,7 @@ def ext_modules():
     for ext_rel_path, args in ext_args:
         exts.append(make_extension(os.path.normpath(ext_rel_path), **args))
 
-    if SYS_NAME == "Windows":
+    if (SYS_NAME == "Windows") or (SYS_NAME == "Darwin"):
         num_jobs = 0
     else:
         num_jobs = os.cpu_count()
@@ -230,8 +230,8 @@ def make_parallel_build():
     build_ext.build_extensions = build_extensions
 
 
-if __name__ == "__main__":
-    make_parallel_build()
+#if __name__ == "__main__":
+#    make_parallel_build()
 
 setup(
     name="finesse",
