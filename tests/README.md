@@ -21,6 +21,7 @@ Here is a brief overview of the relevant testing directory structure:
     |   └── test_{*}.py    Unit test scripts.
     └── validation         Validation test directory.
         └── test_{*}.py    Validation test scripts.
+        └── {*}.ipynb      Validation notebooks
 ```
 
 ## Unit, integration and validation tests
@@ -38,6 +39,10 @@ package:
    its predicted interferometer behaviour. It may be useful to use validation tests to e.g. compare
    scripts using Finesse to analytical models, or to compare the results of two separate Finesse
    scripts, or to other simulation tools.
+ - Validation notebooks are for more complex validation tests. These check
+   behaviour against analytical models. Every notebook in this directrory is
+   executed on a per commit bases by BrumSoftTest. See `000_example_validation_notebook.ipynb`
+   for an example.
 
 For more advanced test cases, it may be necessary to build mock objects or helper functions/classes.
 Since the top level testing directory is itself a package (due to its `__init__.py`), these can be

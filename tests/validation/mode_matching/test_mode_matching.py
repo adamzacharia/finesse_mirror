@@ -55,7 +55,3 @@ class TelescopeTestCase(TestCase):
         assert_allclose(self.model.m2.p1.i.qx.w, final_beam_size)
 
 
-if __name__ == '__main__':
-    import unittest
-    unittest.main()
-
