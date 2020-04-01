@@ -5,11 +5,7 @@ before_script:
 
 unit:
   script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 44 -g $CI_COMMIT_SHA
-
-integration:
-  script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 45 -g $CI_COMMIT_SHA
+    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 52 -g $CI_COMMIT_SHA
 
 validation:
   script:
