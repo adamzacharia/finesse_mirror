@@ -826,6 +826,14 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
         carrier_freq = carrier.f
 
         if not Math.float_eq(f, carrier_freq):
+            with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
+
+            with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
+
+            with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
             continue
 
         # NOTE shouldn't need multiplication by corresponding power_coeff
