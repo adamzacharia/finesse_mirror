@@ -1828,8 +1828,8 @@ class _KatYACC(Parser):
 
     @_("MASK STRING NUMBER NUMBER NUMBER")
     def instruction(self, p):
-        params = ["detector", "n", "m", "factor"]
-        values = [p[i] for i in range(1, len(p))]
+        params = ["detector", "modes", "factor"]
+        values = [p[1], (p[2], p[3]), p[4]]
 
         block = self.block
         # ignoring factor as masks in Finesse 3 just zero the given field
