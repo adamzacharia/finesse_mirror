@@ -230,8 +230,8 @@ def make_parallel_build():
     build_ext.build_extensions = build_extensions
 
 
-#if __name__ == "__main__":
-#    make_parallel_build()
+if __name__ == "__main__":
+    make_parallel_build()
 
 setup(
     name="finesse",
