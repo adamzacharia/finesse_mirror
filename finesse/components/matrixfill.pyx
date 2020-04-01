@@ -744,9 +744,10 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
     factors_21 = np.multiply.outer(amps * phases, modulator.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2) as mat:
+        is_lower_sb = sim.is_audio and (f1.audio_order < 0)
+        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2, is_lower_sb) as mat:
             mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2) as mat:
+        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2, is_lower_sb) as mat:
             mat[:] = factors_21[_order][:]
 
 
