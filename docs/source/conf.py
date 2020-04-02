@@ -69,6 +69,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "sphinx.ext.todo",
     "numpydoc",
+    "matplotlib.sphinxext.plot_directive",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.
@@ -172,11 +173,12 @@ html_logo = "images/finesse_logo.png"
 # for animated gifs use image.* in the code and provide both gif and png
 # images. With the code below the gif will be preferred for HTML
 from sphinx.builders.html import StandaloneHTMLBuilder
+
 StandaloneHTMLBuilder.supported_image_types = [
-    'image/svg+xml',
-    'image/gif',
-    'image/png',
-    'image/jpeg'
+    "image/svg+xml",
+    "image/gif",
+    "image/png",
+    "image/jpeg",
 ]
 
 # -- Options for HTMLHelp output ---------------------------------------------
@@ -490,3 +492,11 @@ numpdoc_class_members_toctree = False
 # be removed in version 0.10 - NEED TO FIND ALTERNATIVE, SETTING THIS TO FALSE FORMATS PARAMETER
 # DEFINITIONS WITH TYPES IN AN UGLY WAY
 numpydoc_use_blockquotes = True
+
+# -- Options for Matplotlib plot directive --------------------------------
+
+# Code to run before plot scripts.
+plot_pre_code = None
+
+# Plot formats to show under each generated plot.
+plot_formats = [("png", 200), "pdf"]
