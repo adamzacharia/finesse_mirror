@@ -2,6 +2,7 @@
 
 import abc
 import pytest
+import numpy as np
 from ... import Faker
 
 FAKE = Faker()
@@ -51,7 +52,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         ),
     )
     def test_rtl(self, component, R, T, L):
-        """Test R, T and L are correctly set by the surface constructor."""
+        """Test that a surface's R, T and L are correctly set by the constructor."""
         obj = component("cmp1", R=R, T=T, L=L)
         assert float(obj.R) == R
         assert float(obj.T) == T
@@ -61,7 +62,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         reason="May need to be moved to integration test on BaseAnaylsis - see #34"
     )
     def test_rtl__two_from_three(self, component):
-        """Test that the constructor correctly forces R+T+L = 1 from provided pairs of R, T, L."""
+        """Test that a surface's constructor correctly forces R+T+L = 1 from provided pairs."""
 
         def _do_two_from_three_test(specified_params, other_param_name):
             obj = component("cmp1", **specified_params)
@@ -86,7 +87,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         reason="May need to be moved to integration test on BaseAnaylsis - see #34"
     )
     def test_rtl__negative_invalid(self, component):
-        """Test that R, T and L cannot be negative."""
+        """Test that a surface's R, T and L cannot be negative."""
         with pytest.raises(ValueError):
             component("cmp1", R=-1, T=0.5, L=0.5)
         with pytest.raises(ValueError):
@@ -100,7 +101,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         reason="May need to be moved to integration test on BaseAnaylsis - see #34"
     )
     def test_rc__zero_invalid(self, component):
-        """Test that radius of curvature cannot be 0."""
+        """Test that a surface's radius of curvature cannot be 0."""
         with pytest.raises(ValueError):
             component(name="cmp1", R=0.5, T=0.5, Rc=0)
 
@@ -108,7 +109,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         reason="May need to be moved to integration test on BaseAnaylsis - see #34"
     )
     def test_mass__negative_invalid(self, component):
-        """Test that mass cannot be negative."""
+        """Test that a surface's mass cannot be negative."""
         with pytest.raises(ValueError):
             component(name="cmp1", R=0.5, T=0.5, mass=-1)
         with pytest.raises(ValueError):
@@ -117,3 +118,42 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
             component(name="cmp1", R=0.5, T=0.5, mass=float("-inf"))
         with pytest.raises(ValueError):
             component(name="cmp1", R=0.5, T=0.5, mass=-np.inf)
+
+    def test_rc_sets_rcx_and_rcy__single(self, component):
+        """Test that setting a surface's Rc to a single value sets Rcx and Rcy to that value."""
+        obj = component(name="cmp1")
+        obj.Rc = 3.141
+        assert float(obj.Rc) == 3.141
+        assert float(obj.Rcx) == 3.141
+        assert float(obj.Rcy) == 3.141
+
+    def test_rc_sets_rcx_and_rcy__separate(self, component):
+        """Test that setting a surface's Rc to a two-valued sequence sets Rcx and Rcy to those \
+        respective values."""
+        obj = component(name="cmp1")
+        obj.Rc = (3.141, 6.282)
+        part_a, part_b = obj.Rc
+        assert (float(part_a), float(part_b)) == (3.141, 6.282)
+        assert float(obj.Rcx) == 3.141
+        assert float(obj.Rcy) == 6.282
+
+    def test_same_rcx_and_rcy_makes_rc_return_single_number(self, component):
+        """Test that setting a surface's Rcx and Rcy to the same number makes Rc return a single \
+        number."""
+        obj = component(name="cmp1")
+        obj.Rcx = 3.141
+        obj.Rcy = 3.141
+        assert float(obj.Rc) == 3.141
+        assert float(obj.Rcx) == 3.141
+        assert float(obj.Rcy) == 3.141
+
+    def test_different_rcx_and_rcy_makes_rc_return_sequence(self, component):
+        """Test that setting a surface's Rcx and Rcy to different numbers makes Rc return a \
+        two-valued sequence."""
+        obj = component(name="cmp1")
+        obj.Rcx = 3.141
+        obj.Rcy = 6.282
+        part_a, part_b = obj.Rc
+        assert (float(part_a), float(part_b)) == (3.141, 6.282)
+        assert float(obj.Rcx) == 3.141
+        assert float(obj.Rcy) == 6.282
