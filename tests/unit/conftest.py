@@ -1,4 +1,4 @@
-"""Model fixture."""
+"""Unit test fixtures."""
 
 import pytest
 from finesse import Model
@@ -6,4 +6,5 @@ from finesse import Model
 
 @pytest.fixture
 def model():
+    """Fixture for constructing an empty model."""
     return Model()

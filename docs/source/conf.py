@@ -67,6 +67,7 @@ extensions = [
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
+    "sphinxcontrib.programoutput",
     "sphinx.ext.todo",
     "numpydoc",
     "matplotlib.sphinxext.plot_directive",

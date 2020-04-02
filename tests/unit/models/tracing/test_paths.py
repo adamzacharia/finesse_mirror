@@ -1,8 +1,9 @@
+# pylint: disable=no-member
+
 """Model path tests."""
 
 from finesse import Model
 from finesse.components import Laser, Mirror
-from ...fixtures import model
 
 
 def test_path_lengths(model):

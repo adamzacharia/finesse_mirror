@@ -1,3 +1,5 @@
+# pylint: disable=no-member
+
 import pytest
 from finesse.parse import get_parser
 

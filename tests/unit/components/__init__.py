@@ -1,3 +1,5 @@
+# pylint: disable=no-member
+
 """Component unit tests."""
 
 import abc

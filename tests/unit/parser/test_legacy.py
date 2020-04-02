@@ -1,3 +1,5 @@
+# pylint: disable=no-member
+
 """Legacy (Finesse 2) kat file parser tests."""
 
 import pytest

@@ -1,4 +1,6 @@
-"""Kat file parser tests."""
+# pylint: disable=no-member
+
+"""Kat file parser parameter syntax tests."""
 
 import pytest
 from finesse.parse import KatParserError
@@ -11,23 +13,8 @@ def test_multi_line_on_single_line(parser):
     parser.parse("l l1 (1 0 k1=1 k2=2)")
 
 
-def test_whitespace_doesnt_matter(parser):
-    """Test whitespace doesn't matter."""
-    # Single-line.
-    parser.parse("   l      l1    1     0   ")
-    # Multi-line.
-    parser.parse("   l      l1    (    1   0  )  ")
-    parser.parse(
-        """
-        l l1 (
-        1
-        0
-    )   """
-    )
-
-
-def test_positional_args_only(parser):
-    """Test positional arguments only, i.e. Finesse 2 style."""
+def test_positional_parameters_only(parser):
+    """Test positional parameters only, i.e. Finesse 2 style."""
     # Single-line.
     parser.parse("l l1 1 0")
     parser.parse("l l1 1 0 1 n1")
@@ -36,8 +23,8 @@ def test_positional_args_only(parser):
     parser.parse("l l1 (1 0 1 n1)")
 
 
-def test_keyword_args_only(parser):
-    """Test keyword arguments only."""
+def test_keyword_parameters_only(parser):
+    """Test keyword parameters only."""
     # Single-line.
     parser.parse("l l1 k1=1")
     parser.parse("l l1 k1=1 k2=2")
@@ -50,32 +37,14 @@ def test_keyword_args_only(parser):
     parser.parse("l l1 (k1 = 1 k2 = 2)")
 
 
-def test_positional_and_keyword_args(parser):
-    """Test both positional and keyword arguments."""
+def test_positional_and_keyword_parameters(parser):
+    """Test both positional and keyword parameters."""
     # Single-line.
     parser.parse("l l1 1 k1=1")
     parser.parse("l l1 1 0 k1=1 k2=2")
     # Multi-line.
     parser.parse("l l1 (1 k1=1)")
     parser.parse("l l1 (1 0 k1=1 k2=2)")
-
-
-def test_no_name_invalid(parser):
-    """Test with no name."""
-    # Single-line.
-    with pytest.raises(KatParserError):
-        parser.parse("l 1")
-    with pytest.raises(KatParserError):
-        parser.parse("l 1 l1")
-    with pytest.raises(KatParserError):
-        parser.parse("l 1 k1=1")
-    # Multi-line.
-    with pytest.raises(KatParserError):
-        parser.parse("l (1)")
-    with pytest.raises(KatParserError):
-        parser.parse("l (1 l1)")
-    with pytest.raises(KatParserError):
-        parser.parse("l (1 k1=1)")
 
 
 def test_positional_after_keyword_args_invalid(parser):

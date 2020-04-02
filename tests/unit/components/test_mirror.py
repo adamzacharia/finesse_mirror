@@ -1,3 +1,5 @@
+# pylint: disable=no-member
+
 """Mirror unit tests."""
 
 import pytest

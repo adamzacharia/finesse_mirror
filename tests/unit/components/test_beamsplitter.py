@@ -1,3 +1,5 @@
+# pylint: disable=no-member
+
 """Beamsplitter unit tests."""
 
 import pytest
