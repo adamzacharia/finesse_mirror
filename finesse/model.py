@@ -455,6 +455,11 @@ class Model(object):
             is not a string and this is None then the models' :attr:`.Model.maxtem`
             value will be used.
 
+        See Also
+        --------
+        Model.include_modes : Insert mode indices into :attr:`Model.homs` at the
+                              correct (sorted) positions.
+
         Examples
         --------
 

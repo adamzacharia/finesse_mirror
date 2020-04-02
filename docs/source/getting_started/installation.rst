@@ -130,7 +130,8 @@ that any changes to Python source code files in Finesse 3 (i.e. after pulling th
 latest changes on master from the repository) will be reflected in a version installed
 in this way.
 
-.. rubric:: Keeping your development version up to date
+Keeping your development version up to date
+-------------------------------------------
 
 If you want to use all the new features of Finesse 3 as they are developed then you will
 need to pull changes from the repository as and when you need them. To do this, simply run::
@@ -139,8 +140,8 @@ need to pull changes from the repository as and when you need them. To do this, 
 
 when in any directory of your local copy of the Finesse 3 repository. If the changes include
 any modifications to (or additions / deletions of) ``.pyx`` / ``.pxd`` files then you will need
-to re-build the Cython extensions. On Linux / MacOS this means just repeating step 5 whilst on
-Windows you should repeat step 8, from the above guides.
+to re-build the Cython extensions. On Linux / MacOS this means just repeating step 6 whilst on
+Windows you should repeat step 9, from the above guides.
 
 Troubleshooting installation from source on Windows
 ---------------------------------------------------

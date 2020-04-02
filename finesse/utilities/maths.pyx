@@ -32,7 +32,7 @@ def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1
     The value of the new beam parameter returned is given by,
 
     .. math::
-        q = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q1}{n_{r_1}} + D},
+        q_2 = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q_1}{n_{r_1}} + D},
 
     where :math:`A`, :math:`B`, :math:`C`, :math:`D` are the
     corresponding elements of the ABCD matrix `Mabcd`.

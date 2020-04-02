@@ -744,9 +744,10 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
     factors_21 = np.multiply.outer(amps * phases, modulator.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2) as mat:
+        is_lower_sb = sim.is_audio and (f1.audio_order < 0)
+        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2, is_lower_sb) as mat:
             mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2) as mat:
+        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2, is_lower_sb) as mat:
             mat[:] = factors_21[_order][:]
 
 
@@ -800,6 +801,64 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
             field_idx = (laser.p1.o, fsrc_index, i),
             vector = Ein*pc,
         )
+
+def laser_fill_signal(object laser, BaseSimulation sim, dict values):
+    cdef:
+        Py_ssize_t freq_idx, _i
+        Py_ssize_t Nfreqs = len(sim.frequencies)
+        double f = values["f"]
+        double carrier_freq
+        Py_ssize_t car_index
+
+        BaseSimulation DC = sim.DC
+        Py_ssize_t node_id = DC.node_id(laser.p1.o)
+
+        double fs = sim.model.fsig.f.eval()
+        double factor = sim.model._EPSILON0_C * 0.5
+
+        int audio_order
+        double amp_sig = 0.5
+        complex_t phase_sig
+        complex_t freq_sig
+
+    for freq_idx in range(Nfreqs):
+        freq = sim.frequencies[freq_idx]
+        carrier = DC.frequencies[freq.audio_carrier_index]
+        carrier_freq = carrier.f
+
+        if not Math.float_eq(f, carrier_freq):
+            with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
+
+            with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
+
+            with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
+                mat[:] *= 0
+            continue
+
+        # NOTE shouldn't need multiplication by corresponding power_coeff
+        #      factor as this was taken into account in DC computations
+        car_index = carrier.index
+        _i = DC.field_fast(node_id, car_index, 0)
+        car = np.atleast_2d(DC.out[_i:(_i + sim.nhoms)]).T
+
+        if freq.audio_order < 0:
+            car = car.conj()
+
+        audio_order = freq.audio_order
+        phase_sig = cexp(1.0j * audio_order * PI * 0.5)
+        freq_sig = cexp(1.0j * 0.5 * PI * (1 - audio_order)) / fs
+
+
+        with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
+            np.matmul(laser._I, car * factor * amp_sig, out=mat[:])
+
+        with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
+            np.matmul(laser._I, car * factor * phase_sig, out=mat[:])
+
+        with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
+            np.matmul(laser._I, car * factor * freq_sig, out=mat[:])
 
 
 cdef complex_t free_mass_tf(double f) nogil:

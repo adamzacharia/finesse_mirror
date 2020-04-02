@@ -21,7 +21,7 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     Kogelnik transformation,
 
     .. math::
-        q = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q1}{n_{r_1}} + D},
+        q_2 = n_{r,2} \frac{A \frac{q_1}{n_{r,1}} + B}{ C \frac{q_1}{n_{r_1}} + D},
 
     where :math:`A`, :math:`B`, :math:`C`, :math:`D` are the
     corresponding elements of the `ABCD` matrix, and :math:`n_{r,1}`,

@@ -9,7 +9,7 @@ from finesse.utilities.maths import zrotate
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
-from finesse.components.matrixfill import laser_fill_rhs
+from finesse.components.matrixfill import laser_fill_rhs, laser_fill_signal
 from finesse.components.node import NodeType, NodeDirection
 
 
@@ -68,8 +68,6 @@ class Laser(Connector, FrequencyGenerator):
         self.P = P
         self.phase = phase
 
-        # TODO (sjr) make this a (protected, not private) np array instead - then
-        #            power_coeffs property should convert to a dict and return that
         self.__power_coeffs = {(0, 0): 1.0 + 0j}
         self.__workspace = {}
 
@@ -116,7 +114,7 @@ class Laser(Connector, FrequencyGenerator):
 
     def _on_build(self, sim):
         self.__workspace[sim] = {}
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self._I = np.eye(sim.nhoms, dtype=np.complex128)
         self.__workspace[sim]["fsrc"] = None
 
         # Let's get the correct frequency references from the simulation for filling later
@@ -144,45 +142,8 @@ class Laser(Connector, FrequencyGenerator):
         if not sim.is_audio:
             return
 
-        # factor in power coefficient map corresponding to hom
-        # defaulting to 0+0j if not in power_coeffs
-        pc = np.zeros((sim.nhoms, 1), dtype=np.complex128)
-        for i, (n, m) in enumerate(sim.homs_view):
-            pc[i] = self.__power_coeffs.get((n, m), 0 + 0j)
-
-        for freq in sim.frequencies:
-            carrier = sim.DC.frequencies[freq.audio_carrier_index]
-
-            if carrier.f != self.f.value:
-                continue
-
-            car = sim.DC.out[sim.DC.field(self.p1.o, carrier.index, i)]
-
-            # As we carry the conjugate of the lower sideband everywhere, we
-            # have to use the conjugate of the carrier
-            if freq.audio_order < 0:
-                car = car.conj()
-
-            # Common prefactor on modulations
-            # EPSILON0_C converts from volts to watts (TODO: check this)
-            # 0.5 comes from a common factor of m/2
-            factor = sim.model._EPSILON0_C * 0.5
-
-            # For explanations of the below equations, see in the manual
-            # "Input fields or the 'right hand side' vector".
-            amp_sig = 0.5
-            phase_sig = np.exp(1j * freq.audio_order * np.pi / 2)
-            freq_sig = np.exp(1j * (np.pi / 2 - freq.audio_order * np.pi / 2))
-            freq_sig /= 4 * np.pi ** 2 * sim.model.fsig.f.eval()
-
-            with sim.component_edge_fill(self, "amp_sig.i->p1.o", None, freq) as mat:
-                np.matmul(self.__I, car * pc * factor * amp_sig, out=mat[:])
-
-            with sim.component_edge_fill(self, "phase_sig.i->p1.o", None, freq) as mat:
-                np.matmul(self.__I, car * pc * factor * phase_sig, out=mat[:])
-
-            with sim.component_edge_fill(self, "freq_sig.i->p1.o", None, freq) as mat:
-                np.matmul(self.__I, car * pc * factor * freq_sig, out=mat[:])
+        values, is_changing = self._eval_parameters()
+        laser_fill_signal(self, sim, values)
 
     def _fill_rhs(self, sim):
         if sim.is_audio:

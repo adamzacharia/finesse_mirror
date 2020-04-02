@@ -39,32 +39,41 @@ def make_modes(select=None, maxtem=None, unique=True):
     out : :class:`numpy.ndarray`
         An array of mode indices.
 
+    Raises
+    ------
+    ValueError
+        If either of the arguments `select`, `maxtem` are invalid.
+
+    See Also
+    --------
+    insert_modes : Add modes to an existing mode indices array at the correct positions.
+
     Examples
     --------
 
     Modes up to a maximum order of 2:
 
     >>> make_modes(maxtem=2)
-    >>> array([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]], dtype=int32)
+    array([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]], dtype=int32)
 
     Even modes up to order 4:
 
     >>> make_modes("even", maxtem=4)
-    >>> array([[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]], dtype=int32)
+    array([[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]], dtype=int32)
 
     Sagittal modes up to order 3:
 
     >>> make_modes("y", maxtem=3)
-    >>> array([[0, 0], [0, 1], [0, 2], [0, 3]], dtype=int32)
+    array([[0, 0], [0, 1], [0, 2], [0, 3]], dtype=int32)
 
     Modes from a list of strings:
 
     >>> make_modes(["00", "11", "22"])
-    >>> array([[0, 0], [1, 1], [2, 2]], dtype=int32)
+    array([[0, 0], [1, 1], [2, 2]], dtype=int32)
+
     """
-    # TODO (sjr) write error messages for each exception raised here
     if select is None and maxtem is None:
-        raise ValueError()
+        raise ValueError("""Arguments 'select' and 'maxtem' cannot both be None.""")
 
     if select is None:
         _check_maxtem(maxtem)
@@ -82,16 +91,24 @@ def make_modes(select=None, maxtem=None, unique=True):
 
     elif isinstance(select, str):
         switch = {
-            "even": make_even_modes,
-            "odd": make_odd_modes,
-            "tangential": make_tangential_modes,
-            "sagittal": make_sagittal_modes,
-            "x": make_tangential_modes,
-            "y": make_sagittal_modes,
+            "even": _make_even_modes,
+            "odd": _make_odd_modes,
+            "tangential": _make_tangential_modes,
+            "sagittal": _make_sagittal_modes,
+            "x": _make_tangential_modes,
+            "y": _make_sagittal_modes,
         }
 
         if select.casefold() not in switch:
-            raise ValueError()
+            msg = f"""
+            Argument 'select' (= {select}) not recognised as a valid identifier. It must be:
+
+    - "even" for generating even modes up to the given maxtem,
+    - "odd" for generating odd modes up to the given maxtem,
+    - "tangential" or "x" for generating tangential modes up to maxtem,
+    - or "sagittal" or "y" for generating sagittal modes up to maxtem.
+            """
+            raise ValueError(msg.strip())
 
         modes = switch[select.casefold()](maxtem)
 
@@ -105,13 +122,27 @@ def make_modes(select=None, maxtem=None, unique=True):
         modes = np.zeros(len(select), dtype=(np.intc, 2))
         for i, mode in enumerate(select):
             if len(mode) != 2:
-                raise ValueError()
+                msg = (
+                    f"Expected element {mode} of 'select' to be an iterable of "
+                    f"length 2 but got an iterable of size {len(mode)}."
+                )
+                raise ValueError(msg)
 
             try:
                 n, m = mode
-                modes[i] = (int(n), int(m))
-            except TypeError:
-                raise TypeError()
+                n = int(n)
+                m = int(m)
+
+                if n < 0 or m < 0:
+                    raise ValueError()
+
+                modes[i] = (n, m)
+            except (TypeError, ValueError):
+                msg = (
+                    f"Expected n (= {n}) and m (= {m}) of element {mode} "
+                    f"of 'select' to be convertible to non-negative integers."
+                )
+                raise TypeError(msg)
 
     if unique:
         return np.unique(modes, axis=0)
@@ -119,13 +150,13 @@ def make_modes(select=None, maxtem=None, unique=True):
     return modes
 
 
-def make_even_modes(maxtem):
+def _make_even_modes(maxtem):
     all_modes = make_modes(maxtem=maxtem)
 
     return np.array([(n, m) for n, m in all_modes if not n % 2 and not m % 2])
 
 
-def make_odd_modes(maxtem):
+def _make_odd_modes(maxtem):
     all_modes = make_modes(maxtem=maxtem)
 
     return np.array(
@@ -133,7 +164,7 @@ def make_odd_modes(maxtem):
     )
 
 
-def make_tangential_modes(maxtem):
+def _make_tangential_modes(maxtem):
     _check_maxtem(maxtem)
 
     N = 1 + maxtem
@@ -145,7 +176,7 @@ def make_tangential_modes(maxtem):
     return modes
 
 
-def make_sagittal_modes(maxtem):
+def _make_sagittal_modes(maxtem):
     _check_maxtem(maxtem)
 
     N = 1 + maxtem
@@ -175,9 +206,32 @@ def insert_modes(modes, new_modes):
     out : :class:`numpy.ndarray`
         A sorted array of HOM indices consisting of the original contents
         of `modes` with the mode indices from `new_modes` included.
+
+    Raises
+    ------
+    ValueError
+        If `new_modes` is not a mode index pair or iterable of mode indices.
+
+    See Also
+    --------
+    make_modes
+
+    Examples
+    --------
+    Make an array of even modes and insert new modes into this:
+
+    >>> modes = make_modes("even", 2)
+    >>> modes
+    array([[0, 0], [0, 2], [2, 0]], dtype=int32)
+    >>> insert_modes(modes, ["11", "32"])
+    array([[0, 0], [0, 2], [1, 1], [2, 0], [3, 2]], dtype=int32)
+
     """
     if not hasattr(new_modes, "__getitem__"):
-        raise ValueError()
+        raise ValueError(
+            "Argument 'new_modes' must be a single mode index pair "
+            "or an iterable of mode indices."
+        )
     if not hasattr(new_modes[0], "__getitem__") or isinstance(new_modes, str):
         new_modes = [new_modes]
 
@@ -186,9 +240,13 @@ def insert_modes(modes, new_modes):
 
 
 def _check_maxtem(maxtem):
-    if maxtem < 0 or (
-        hasattr(maxtem, "is_integer")
-        and not maxtem.is_integer()
-        and not isinstance(maxtem, numbers.Integral)
+    if (
+        not isinstance(maxtem, numbers.Number)
+        or maxtem < 0
+        or (
+            hasattr(maxtem, "is_integer")
+            and not maxtem.is_integer()
+            and not isinstance(maxtem, numbers.Integral)
+        )
     ):
         raise ValueError("Argument maxtem must be a non-negative integer.")

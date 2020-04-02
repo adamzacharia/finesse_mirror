@@ -150,8 +150,3 @@ class MirrorTestCase(TestCase):
         assert_allclose(out["ad_trans"], transmitted)
         assert_allclose(out["ad_refl"], reflected.conjugate())
 
-
-if __name__ == "__main__":
-    import unittest
-
-    unittest.main()
