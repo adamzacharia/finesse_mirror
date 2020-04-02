@@ -3,7 +3,7 @@
 """Test cases for selecting modes to include in a model."""
 
 import pytest
-from .fixtures import model
+from ..fixtures import model
 
 
 def test_maxtem_off(model):

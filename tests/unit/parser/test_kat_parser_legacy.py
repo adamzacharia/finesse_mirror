@@ -2,7 +2,6 @@
 
 import pytest
 from finesse.parse import KatParserError
-from .fixtures.parser import legacy_parser
 
 
 def test_laser_with_phase(legacy_parser):

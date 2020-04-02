@@ -5,7 +5,7 @@
 import pytest
 from networkx.exception import NetworkXNoPath
 from finesse.components import Beamsplitter, Laser, Mirror
-from .fixtures import model
+from ...fixtures import model
 
 
 @pytest.fixture

@@ -7,7 +7,7 @@ import numpy as np
 from finesse import Model
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException, TotalReflectionError
-from .fixtures import model
+from ...fixtures import model
 
 
 def abcd_space(L, nr):

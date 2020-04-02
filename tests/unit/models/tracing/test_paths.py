@@ -2,7 +2,7 @@
 
 from finesse import Model
 from finesse.components import Laser, Mirror
-from .fixtures import model
+from ...fixtures import model
 
 
 def test_path_lengths(model):

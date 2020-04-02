@@ -2,7 +2,6 @@
 
 import pytest
 from finesse.parse import KatParserError
-from .fixtures.parser import parser
 
 
 def test_multi_line_on_single_line(parser):

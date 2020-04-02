@@ -1,5 +1,3 @@
-"""Parser fixture."""
-
 import pytest
 from finesse.parse import get_parser
 
