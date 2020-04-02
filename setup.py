@@ -235,6 +235,7 @@ if __name__ == "__main__":
 
 setup(
     name="finesse",
+    python_requires=">=3.7",
     use_scm_version={"write_to": "finesse/version.py"},
     description=("Finesse is a simulation program for laser interferometers"),
     license="GPL",
