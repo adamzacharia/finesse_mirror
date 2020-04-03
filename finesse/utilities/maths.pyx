@@ -103,4 +103,4 @@ def complex_equal(complex_t z1, complex_t z2):
     out : bool
         True if z1 == z2 (to within `1e-13`), otherwise False.
     """
-    return ComplexMath.ceq(z1, z2)
+    return ComplexMath.eq(z1, z2)

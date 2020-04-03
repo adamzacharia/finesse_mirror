@@ -78,4 +78,4 @@ cdef class BaseSimulation:
 
     cpdef run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
 
-    cpdef modal_update(self, bint force=?)
+    cpdef int modal_update(self, bint force=?)

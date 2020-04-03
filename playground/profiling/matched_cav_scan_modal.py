@@ -5,7 +5,9 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.parse("""
+model = finesse.Kat()
+model.parse_legacy(
+    """
 l L0 1 0 n0
 
 s s0 0 n0 nITM1
@@ -24,6 +26,7 @@ cav FP ITM nITM2 ETM nETM1
 xaxis L0 f lin -100M 100M 200
 
 pd C nETM1
-""", True)
+"""
+)
 
 profile("matched_cav_scan_profile.prof")

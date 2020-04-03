@@ -228,7 +228,7 @@ cdef class BaseSimulation:
         #            success
         return self.out
 
-    cpdef modal_update(self, bint force=False):
+    cpdef int modal_update(self, bint force=False):
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:

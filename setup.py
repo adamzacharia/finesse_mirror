@@ -87,12 +87,8 @@ def make_extension(relpath, **kwargs):
 
         libraries = libs
 
-    # defining the below causes compilation to break on Windows (may need testing again though)
-    if SYS_NAME == "Windows":
-        define_macros = None
-    else:
-        # Stops numpy version warning, cython uses an older API on purpose
-        define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
+    # Stops numpy version warning, cython uses an older API on purpose
+    define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
 
     extra_compile_args = ["-O3"]
     if "extra_compile_args" in kwargs:
