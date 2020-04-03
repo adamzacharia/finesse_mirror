@@ -1,6 +1,5 @@
 #!/bin/bash
 
 cd ..
-python -m tests run unit
+pytest tests/unit
 cd tests
-

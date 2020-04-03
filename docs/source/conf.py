@@ -67,8 +67,9 @@ extensions = [
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
-    "sphinx.ext.todo",
+    "sphinxcontrib.programoutput",
     "sphinx.ext.napoleon",
+    "matplotlib.sphinxext.plot_directive",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.
@@ -467,3 +468,11 @@ napoleon_use_param = False
 
 # Show return type on same line as description.
 napoleon_use_rtype = False
+
+# -- Options for Matplotlib plot directive --------------------------------
+
+# Code to run before plot scripts.
+plot_pre_code = None
+
+# Plot formats to show under each generated plot.
+plot_formats = [("png", 200), "pdf"]

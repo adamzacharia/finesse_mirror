@@ -1,6 +1,5 @@
 #!/bin/bash
 
 cd ..
-python -m tests run validation
+pytest tests/validation
 cd tests
-
