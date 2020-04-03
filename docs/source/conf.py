@@ -68,7 +68,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinx.ext.todo",
-    "numpydoc",
+    "sphinx.ext.napoleon",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.
@@ -172,11 +172,12 @@ html_logo = "images/finesse_logo.png"
 # for animated gifs use image.* in the code and provide both gif and png
 # images. With the code below the gif will be preferred for HTML
 from sphinx.builders.html import StandaloneHTMLBuilder
+
 StandaloneHTMLBuilder.supported_image_types = [
-    'image/svg+xml',
-    'image/gif',
-    'image/png',
-    'image/jpeg'
+    "image/svg+xml",
+    "image/gif",
+    "image/png",
+    "image/jpeg",
 ]
 
 # -- Options for HTMLHelp output ---------------------------------------------
@@ -455,38 +456,14 @@ todo_include_todos = True
 
 # autoclass_content='both'
 
-# -- Options for numpydoc extension ------------------------------------------
+# -- Options for napoleon extension ------------------------------------------
 
-try:
-    import numpydoc
+# Allow only numpydoc format.
+napoleon_numpy_docstring = True
+napoleon_google_docstring = False
 
-    try:
-        print(
-            "Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__)
-        )
-    except AttributeError:  # numpydoc.__version__ not defined in some old versions for some reason
-        print(
-            "Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
-        is outdated, please upgrade your numpydoc package."
-        )
-except ImportError:
-    print(
-        "Error: documentation build failed, numpydoc package not found. Install numpydoc\
-    to build successfully."
-    )
-    exit(-1)
+# Show parameter type on same line as description.
+napoleon_use_param = False
 
-# whether to show all members of a class in the Methods and Attributes sections
-# automatically
-numpydoc_show_class_members = False
-
-# whether to create a Sphinx table of contents for the lists of class methods and
-# attributes. If a table of contents is made, Sphinx expects each entry to have
-# a separate page
-numpdoc_class_members_toctree = False
-
-# until version 0.8, parameter definitions were shown as blockquotes, rather than in a definition
-# list. If your styling requires blockquotes, switch this config option to True. This option will
-# be removed in version 0.10 - NEED TO FIND ALTERNATIVE, SETTING THIS TO FALSE FORMATS PARAMETER
-# DEFINITIONS WITH TYPES IN AN UGLY WAY
-numpydoc_use_blockquotes = True
+# Show return type on same line as description.
+napoleon_use_rtype = False
