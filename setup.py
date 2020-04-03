@@ -178,6 +178,7 @@ EXTRAS = {
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
+        "numpydoc",
         "pytest",
         "Faker == 4.0.2",
     ]

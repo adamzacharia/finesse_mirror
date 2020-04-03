@@ -68,7 +68,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.programoutput",
-    "sphinx.ext.napoleon",
+    "numpydoc",
     "matplotlib.sphinxext.plot_directive",
 ]
 
@@ -457,17 +457,41 @@ todo_include_todos = True
 
 # autoclass_content='both'
 
-# -- Options for napoleon extension ------------------------------------------
+# -- Options for numpydoc extension ------------------------------------------
 
-# Allow only numpydoc format.
-napoleon_numpy_docstring = True
-napoleon_google_docstring = False
+try:
+    import numpydoc
 
-# Show parameter type on same line as description.
-napoleon_use_param = False
+    try:
+        print(
+            "Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__)
+        )
+    except AttributeError:  # numpydoc.__version__ not defined in some old versions for some reason
+        print(
+            "Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
+        is outdated, please upgrade your numpydoc package."
+        )
+except ImportError:
+    print(
+        "Error: documentation build failed, numpydoc package not found. Install numpydoc\
+    to build successfully."
+    )
+    exit(-1)
 
-# Show return type on same line as description.
-napoleon_use_rtype = False
+# whether to show all members of a class in the Methods and Attributes sections
+# automatically
+numpydoc_show_class_members = False
+
+# whether to create a Sphinx table of contents for the lists of class methods and
+# attributes. If a table of contents is made, Sphinx expects each entry to have
+# a separate page
+numpdoc_class_members_toctree = False
+
+# until version 0.8, parameter definitions were shown as blockquotes, rather than in a definition
+# list. If your styling requires blockquotes, switch this config option to True. This option will
+# be removed in version 0.10 - NEED TO FIND ALTERNATIVE, SETTING THIS TO FALSE FORMATS PARAMETER
+# DEFINITIONS WITH TYPES IN AN UGLY WAY
+numpydoc_use_blockquotes = True
 
 # -- Options for Matplotlib plot directive --------------------------------
 
