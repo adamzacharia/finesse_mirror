@@ -57,6 +57,13 @@ class Detector(ABC, ModelElement):
         self._mask = np.zeros(0, dtype=(np.intc, 2))
 
     @property
+    def needs_fields(self):
+        """Flag indicating whether the detector requires light fields (i.e. solving
+        of the interferometer matrix).
+        """
+        return True
+
+    @property
     def dtype(self):
         return self.__dtype
 

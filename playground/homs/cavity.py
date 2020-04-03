@@ -2,7 +2,8 @@ import finesse
 
 finesse.plotting.init()
 
-model = finesse.parse(
+model = finesse.Kat()
+model.parse(
     """
 l L0 P=1
 

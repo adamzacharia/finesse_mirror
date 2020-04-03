@@ -22,6 +22,7 @@ def run_axes_scan(
     tuple locks,
     object solution,
     int locksteps,
+    bint need_matrix_solve,
 ):
     cdef:
         bint mask_this_point
@@ -45,6 +46,10 @@ def run_axes_scan(
                 # all locks initial only and we are past first step of axis sweep
                 if all(lock.initial_only for lock in locks) and any(idx):
                     break
+
+            if not need_matrix_solve:
+                mask_this_point = carrier.modal_update()
+                break
 
             mask_this_point = carrier.run() is None
 
