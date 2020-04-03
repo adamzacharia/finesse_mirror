@@ -299,7 +299,7 @@ class ParameterRef(Symbol):
     @property
     def name(self):
         if self.__param is None:
-            return f"{self.__new_comp.name}.{self.__param_name}"
+            return f"{self.__new_comp().name}.{self.__param_name}"
         else:
             p = self.__param()
             return f"{p.component.name}.{p.name}"
