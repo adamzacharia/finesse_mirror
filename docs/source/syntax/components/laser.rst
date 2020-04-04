@@ -1,7 +1,7 @@
-Laser
+laser
 =====
 
-.. autokat:: laser
+.. autokatscript:: laser
 
     :Example:
 

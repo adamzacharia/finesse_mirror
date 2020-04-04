@@ -10,8 +10,8 @@ numpydoc from hijacking the signature to fill in the documented object's paramet
 docstring, which leads to the unwanted behaviour that the signature contains brackets in the wrong
 place.
 
-The autodoc class below defines a fake package called "kat" which can be used to create
-cross-references to components, etc., e.g. :ref:`~kat.beam_splitter`.
+The autodoc class below defines a fake package called "katscript" which can be used to create
+cross-references to components, etc., e.g. :ref:`~katscript.beam_splitter`.
 
 Author: Sean Leavey
 """
@@ -66,7 +66,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     optionally contained in brackets, and the name is always before the opening bracket.
     """
 
-    objtype = "kat"
+    objtype = "katscript"
     directivetype = "attribute"
 
     PARSER_CLASS = KatParser
@@ -281,7 +281,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
 
     def resolve_name(self, modname, parents, path, base):
         # Needs something here for Documenter to generate output; this is also used for the index.
-        return "kat", [base]
+        return "katscript", [base]
 
     def import_object(self):
         return True

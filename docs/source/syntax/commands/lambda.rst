@@ -1,4 +1,4 @@
-Lambda
+lambda
 ======
 
 :lambda:

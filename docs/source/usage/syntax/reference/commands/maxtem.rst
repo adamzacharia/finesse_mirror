@@ -1,4 +1,0 @@
-Max TEM
-=======
-
-:maxtem:

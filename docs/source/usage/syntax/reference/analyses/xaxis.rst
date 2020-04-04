@@ -1,4 +1,0 @@
-XAxis
-======
-
-.. autokat:: xaxis
