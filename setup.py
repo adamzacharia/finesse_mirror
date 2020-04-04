@@ -174,7 +174,7 @@ def ext_modules():
 
 EXTRAS = {
     "dev": [
-        "sphinx >= 2.1.1",
+        "sphinx >= 2.4",
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
