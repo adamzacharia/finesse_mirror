@@ -27,39 +27,34 @@ clean:
 sourcecode:
 	$(MAKE) -C ../
 
-parserdocs: $(BUILDDIR)/autogen-syntax.rst
-
-$(BUILDDIR)/autogen-syntax.rst: gen_parser_docs.py
-	python $< $@
-
-html: sourcecode parserdocs
+html: sourcecode
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
-latex: sourcecode parserdocs
+latex: sourcecode
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
-latexpdf: sourcecode parserdocs
+latexpdf: sourcecode
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
 
-man: sourcecode parserdocs
+man: sourcecode
 	$(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
-epub: sourcecode parserdocs
+epub: sourcecode
 	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
 	@echo
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
-text: sourcecode parserdocs
+text: sourcecode
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
