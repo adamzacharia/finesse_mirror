@@ -131,4 +131,7 @@ name::
     >>> print(list(ifo.model.elements.keys()))
     ['fsig', 'ic_R', 'ic_T', 'ic_m1', 'ic_m2', 'ic_s1', 'l1', 'm1', 's1', 's2']
 
-.. include:: ../../build/autogen-syntax.rst
+.. toctree::
+    :maxdepth: 1
+
+    reference/index
