@@ -6,31 +6,26 @@ from finesse.detectors.general import Detector
 
 
 class KnmDetector(Detector):
-    """
-    Direct probe of coupling coefficients at a node for a given
-    coupling direction and mode indices.
+    """Direct probe of coupling coefficients at a node for a given coupling direction and mode \
+    indices.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created KNM detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    coupling : str
+        Coupling direction string, e.g. "11" for coupling coefficients on reflection from the front
+        surface of a mirror.
+
+    n1, m1, n2, m2: int
+        Mode indices of the coupling coefficient to retrieve.
     """
 
     def __init__(self, name, node, coupling, n1, m1, n2, m2):
-        """
-        Constructs a new `KnmDetector` instance for the given `coupling`
-        direction and set of mode indices.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of the detector.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        coupling : str
-            Coupling direction string, e.g. "11" for coupling coefficients
-            on reflection from the front surface of a mirror.
-
-        n1, m1, n2, m2: int
-            Mode indices of the coupling coefficient to retrieve.
-        """
         Detector.__init__(self, name, node, label="Coupling coefficient")
 
         # TODO (sjr) some sanity checks on whether:

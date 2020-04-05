@@ -146,7 +146,7 @@ class Cavity(ModelElement):
 
     @property
     def round_trip_length(self):
-        """The round-trip length of the cavity [in metres].
+        """The round-trip length of the cavity (in metres).
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """

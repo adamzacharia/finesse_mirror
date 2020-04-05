@@ -77,13 +77,13 @@ class Beamsplitter(Surface):
         Loss of the beamsplitter.
 
     phi : float, optional
-        Microscopic tuning of the beamsplitter [in degrees].
+        Microscopic tuning of the beamsplitter (in degrees).
 
     alpha : float, optional
-        Angle of incidence [in degrees].
+        Angle of incidence (in degrees)
 
     Rc : float, optional
-        Radius of curvature [in metres], defaults to ``numpy.inf`` to indicate a planar surface.
+        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface.
 
     mass : :class:`.parameter`
         Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed

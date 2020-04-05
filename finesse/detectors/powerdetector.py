@@ -37,30 +37,24 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("phase8", None, Rebuild.Frequencies)
 @model_parameter("phase9", None, Rebuild.Frequencies)
 class PowerDetector(Detector):
-    """
-    A class representing a power detector which calculates the laser power
-    and phase at an output.
+    """Represents a power detector which calculates the laser power and phase at an output.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created power detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    freqs : [float], optional
+        List of mixer demodulation frequencies (in Hz).
+
+    phases : list[float], optional
+        List of mixer demodulation phases (in Hz).
     """
 
     def __init__(self, name, node, freqs=None, phases=None):
-        """
-        Constructs a new `PowerDetector` instance with the specified
-        properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created :class:`.PowerDetector` instance.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        freqs : [float], optional
-            List of mixer demodulation frequencies (in Hz).
-
-        phases : list[float], optional
-            List of mixer demodulation phases (in Hz).
-        """
         if freqs is None:
             freqs = []
         if phases is None:
@@ -158,8 +152,7 @@ class PowerDetector(Detector):
 @model_parameter("phase8", None, Rebuild.Frequencies)
 @model_parameter("phase9", None, Rebuild.Frequencies)
 class CustomPD(PowerDetector):
-    """A custom power detector with beat coefficients describing
-    the coupling of modes."""
+    """A custom power detector with beat coefficients describing the coupling of modes."""
 
     def __init__(self, name, node, beats, **kwargs):
         PowerDetector.__init__(self, name, node, **kwargs)

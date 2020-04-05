@@ -12,32 +12,29 @@ from finesse.utilities import make_modes, insert_modes
 
 
 class Detector(ABC, ModelElement):
-    """
-    Components that produce a numerical output should inherit this class. The
-    simulation will then generate a dictionary of output values.
+    """Abstract representation of a component that produces a numerical output.
+
+    User detector classes should subclass this class. The simulation will then generate a dictionary
+    of output values.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    dtype : type, optional
+        The numpy datatype for which this output result will be stored in.
+
+    unit : str, optional
+        A human readable unit for the output. E.g. W, m, m/rtHz.
     """
 
     def __init__(
         self, name, node=None, dtype=np.complex128, shape=None, unit="arb.", label=None
     ):
-        """
-        Constructs a new `Detector` instance (only called by sub-class
-        constructors).
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created :class:`Detector` instance.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        dtype : type, optional
-            The numpy datatype for which this output result will be stored in
-
-        unit : str, optional
-            A human readable unit for the output. E.g. W, m, m/rtHz
-        """
         ModelElement.__init__(self, name)
 
         if node is not None and not isinstance(node, Node):

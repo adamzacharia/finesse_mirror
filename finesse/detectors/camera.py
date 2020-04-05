@@ -269,38 +269,37 @@ class ComplexCamera(_ImageCamera):
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class CCD(_ImageCamera):
-    """Detector to capture an amplitude image of a beam at a specified node."""
+    """Detector to capture an amplitude image of a beam at a specified node.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created CCD.
+
+    node : :class:`.OpticalNode`
+        Node to detect at.
+
+    xlim : sequence or scalar
+        Limits of the x-dimension of the image. If a single
+        number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
+
+    ylim : sequence or scalar
+        Limits of the y-dimension of the image. If a single
+        number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
+
+    npts : int
+        Number of points for each dimension.
+
+    f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+        Frequency of the field to detect. Defaults to `None` such that all
+        fields are summed.
+
+    scale_to_waist : bool, optional
+        Flag determining whether to scale the x and y co-ordinates to the
+        waist-size of the beam. Defaults to `True`.
+    """
 
     def __init__(self, name, node, xlim, ylim, npts, f=None, scale_to_waist=True):
-        """Constructs a new instance of `CCD` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the CCD.
-
-        node : :class:`.OpticalNode`
-            Node to detect at.
-
-        xlim : sequence or scalar
-            Limits of the x-dimension of the image. If a single
-            number is given then this will be `xlim = [-|xlim|, +|xlim|]`.
-
-        ylim : sequence or scalar
-            Limits of the y-dimension of the image. If a single
-            number is given then this will be `ylim = [-|ylim|, +|ylim|]`.
-
-        npts : int
-            Number of points for each dimension.
-
-        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
-            Frequency of the field to detect. Defaults to `None` such that all
-            fields are summed.
-
-        scale_to_waist : bool, optional
-            Flag determining whether to scale the x and y co-ordinates to the
-            waist-size of the beam. Defaults to `True`.
-        """
         _ImageCamera.__init__(
             self,
             name,
@@ -336,47 +335,45 @@ class CCD(_ImageCamera):
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class ScanLine(Camera):
-    """Detector to capture a scan line of the image of a beam at a specified node."""
+    r"""Detector to capture a scan line of the image of a beam at a specified node.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created ScanLine detector.
+
+    node : :class:`.OpticalNode`
+        Node to detect at.
+
+    npts : int
+        Number of points in scanning axis.
+
+    direction : str
+        Scanning axis - 'x' for x-axis, 'y' for y-axis.
+
+    x : float or array-like
+        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+        :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
+
+    y : float or array-like
+        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+        :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
+
+    f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+        Frequency of the field to detect. Defaults to `None` such that all fields are summed.
+
+    scale_to_waist : bool, optional
+        Flag determining whether to scale the x and y co-ordinates to the waist-size of the beam.
+        Defaults to `True`.
+    """
 
     def __init__(
         self, name, node, npts, direction, x=None, y=None, f=None, scale_to_waist=True
     ):
-        r"""Constructs a new instance of `ScanLine` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the ScanLine detector.
-
-        node : :class:`.OpticalNode`
-            Node to detect at.
-
-        npts : int
-            Number of points in scanning axis.
-
-        direction : str
-            Scanning axis - 'x' for x-axis, 'y' for y-axis.
-
-        x : float or array-like
-            The x co-ordinate(s) of the scan-line to measure. If this is the
-            scanning axis then it should be specified as a limit of this axis,
-            i.e. a single number gives :math:`x_{\mathrm{axis}} \in [-x, +x]`, or
-            a tuple of size two gives :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
-
-        y : float or array-like
-            The y co-ordinate(s) of the scan-line to measure. If this is the
-            scanning axis then it should be specified as a limit of this axis,
-            i.e. a single number gives :math:`y_{\mathrm{axis}} \in [-y, +y]`, or
-            a tuple of size two gives :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
-
-        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
-            Frequency of the field to detect. Defaults to `None` such that all
-            fields are summed.
-
-        scale_to_waist : bool, optional
-            Flag determining whether to scale the x and y co-ordinates to the
-            waist-size of the beam. Defaults to `True`.
-        """
         if x is None and y is None:
             raise TypeError()
 
@@ -470,33 +467,32 @@ class ScanLine(Camera):
 @model_parameter("y", None, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class Pixel(Camera):
-    """Detector to capture a single pixel of the image of a beam at a specified node."""
+    """Detector to capture a single pixel of the image of a beam at a specified node.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created pixel detector.
+
+    node : :class:`.OpticalNode`
+        Node to detect at.
+
+    x : float
+        The x co-ordinate of the pixel to measure. Defaults to `x = 0`.
+
+    y : float
+        The y co-ordinate of the pixel to measure. Defaults to `y = 0`.
+
+    f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
+        Frequency of the field to detect. Defaults to `None` such that all
+        fields are summed.
+
+    scale_to_waist : bool, optional
+        Flag determining whether to scale the x and y co-ordinates to the
+        waist-size of the beam. Defaults to `True`.
+    """
 
     def __init__(self, name, node, x=0, y=0, f=None, scale_to_waist=True):
-        """Constructs a new instance of `Pixel` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the Pixel detector.
-
-        node : :class:`.OpticalNode`
-            Node to detect at.
-
-        x : float
-            The x co-ordinate of the pixel to measure. Defaults to `x = 0`.
-
-        y : float
-            The y co-ordinate of the pixel to measure. Defaults to `y = 0`.
-
-        f : scalar or :class`.Parameter` or :class:`.ParameterRef`, optional
-            Frequency of the field to detect. Defaults to `None` such that all
-            fields are summed.
-
-        scale_to_waist : bool, optional
-            Flag determining whether to scale the x and y co-ordinates to the
-            waist-size of the beam. Defaults to `True`.
-        """
         if not isinstance(x, numbers.Number) or not isinstance(y, numbers.Number):
             raise TypeError(
                 "Both xlim and ylim must be single numbers when creating "

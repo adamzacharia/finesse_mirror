@@ -555,10 +555,10 @@ class Surface(ABC, Connector):
         Loss of the surface.
 
     phi : float, optional
-        Microscopic tuning of the surface [in degrees].
+        Microscopic tuning of the surface (in degrees).
 
     Rc : float, optional
-        Radius of curvature [in metres], defaults to ``numpy.inf`` to indicate a planar surface. An
+        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
         astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
 
     mass : :class:`.parameter`

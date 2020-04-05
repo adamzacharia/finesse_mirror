@@ -59,23 +59,23 @@ class Mirror(Surface):
         Name of newly created mirror.
 
     R : float, optional
-        Reflectivity of the mirror, default is 0.5.
+        Reflectivity of the mirror; defaults to 0.5.
 
     T : float, optional
-        Transmittance of the mirror, default is 0.5.
+        Transmittance of the mirror; defaults to 0.5.
 
     L : float, optional
-        Loss of the mirror, default is 0.0.
+        Loss of the mirror; defaults to 0.0.
 
     phi : float, optional
-        Tuning of the mirror [in degrees], default is 0.0.
+        Tuning of the mirror (in degrees); defaults to 0.0.
 
     Rc : float or container of two floats, optional
-        The radius of curvature of the mirror (in metres), default is a flat mirror (`Rc=np.inf`).
+        The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
 
-    mass : :class:`.parameter`
-        Mass of the mirror (in kilograms), defaults to ``numpy.inf`` to indicate a fixed surface.
+    mass : :class:`.parameter`, optional
+        Mass of the mirror (in kilograms); defaults to ``numpy.inf`` to indicate a fixed surface.
 
     signal_gain : float, optional
         The gain applied to actuation signal input (in metres / volt), default is 1e-9 (1 nm per

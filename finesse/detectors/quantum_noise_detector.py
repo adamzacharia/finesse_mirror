@@ -8,35 +8,30 @@ from finesse.detectors.general import Detector
 
 
 class QuantumNoiseDetector(Detector):
-    """
-    A class representing a quantum noise detector, that calculates the
-    amplitude spectral density of the photocurrent noise of a DC or
+    """Represents a quantum noise detector.
+
+    This detector calculates the amplitude spectral density of the photocurrent noise of a DC or
     demodulated photodiode output.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created quantum noise detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    freqs : list of float or :class:`.Frequency`, optional
+        List of mixer demodulation frequencies (in Hz).
+
+    phases : list of float, optional
+        List of mixer demodulation phases (in Hz).
+
+    shot_only : bool, optional
+        If True, detect only vacuum noise contributions.
     """
 
     def __init__(self, name, node, freqs=[], phases=[], shot_only=False):
-        """
-        Constructs a new `QuantumNoiseDetector` instance with the
-        specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created :class:`.QuantumNoiseDetector`
-            instance.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        freqs : list of float or :class:`.Frequency`, optional
-            List of mixer demodulation frequencies (in Hz).
-
-        phases : list of float, optional
-            List of mixer demodulation phases (in Hz).
-
-        shot_only : bool, optional
-            If True, detect only vacuum noise contributions.
-        """
         Detector.__init__(self, name, node, dtype=np.float64, unit="W")
 
         if len(freqs) == 0:
