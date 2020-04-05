@@ -36,12 +36,16 @@ class ArraySolution(BaseSolution):
         output[['det1', 'det2']][a:b:c]
     """
 
-    def __init__(self, model, shape):
+    def __init__(self, name, parents, model, shape):
         """
         Constructs a new `Output` object from the specified `model`.
 
         Parameters
         ----------
+        parents : :class:`.BaseSolution`
+            Parent solutions that have preceeded this solution being calculated. Can be
+            `None`.
+
         model : :class:`.Model`
             Model object to get simulation data from
 
@@ -50,6 +54,8 @@ class ArraySolution(BaseSolution):
             outputs, N-dimensional outputs can be specified by using tuples, i.e.
             (10,5,100) for a 3D array with the requested sizes.
         """
+        super().__init__(name, parents)
+
         self._num = -1
         self._model = model
         self._units = []
@@ -74,9 +80,6 @@ class ArraySolution(BaseSolution):
 
     def __getattr__(self, key):
         return self[key]
-
-    def __str__(self):
-        return "\n".join([f"{output}: {self[output]}" for output in self.outputs])
 
     @property
     def axes(self):

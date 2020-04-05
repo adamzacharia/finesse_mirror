@@ -4,7 +4,7 @@ should inherit from.
 """
 
 from abc import ABC
-from copy import copy, deepcopy
+from copy import copy
 from collections import OrderedDict
 import enum
 import weakref

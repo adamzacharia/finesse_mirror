@@ -14,6 +14,7 @@ import weakref
 import numpy as np
 import networkx as nx
 import logging
+import functools
 
 from finesse import _CONFIG
 
@@ -794,6 +795,26 @@ class Model(object):
 
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
+
+    def reduce_get_attr(self, attr):
+        """
+
+        Example
+        -------
+        >>> import finesse
+        >>> kat = finesse.Kat()
+        >>> kat.parse_legacy(\"\"\"
+        >>> l l1 1 0 n0
+        >>> s s1 1 n0 n1
+        >>> m m1 0.5 0.5 0 n1 n2
+        >>> pd Pr n1
+        >>> pd Pt n2s
+        >>> \"\"\")
+        >>> kat.model.reduce_get_attr('l1.P')
+        <l1.P=1 @ 0x11aa56588>
+
+        """
+        return functools.reduce(getattr, attr.split("."), self)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
