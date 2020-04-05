@@ -99,16 +99,16 @@ class Detector(ABC, ModelElement):
         select : sequence, str, optional; default: None
             Identifier for the mode indices to generate. This can be:
 
-            - An iterable of mode indices, where each element in the iterable
-            must unpack to two integer convertible values.
-            - A string identifying the type of modes to include, must be
-            one of "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+            - An iterable of mode indices, where each element in the iterable must unpack to two
+            integer convertible values.
+
+            - A string identifying the type of modes to include, must be one of "even", "odd",
+            "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
-            Optional maximum mode order, applicable only for when `select` is
-            a string. This is ignored if `select` is not a string. If `select`
-            is not a string and this is None then the models' :attr:`.Model.maxtem`
-            value will be used.
+            Optional maximum mode order, applicable only for when `select` is a string. This is
+            ignored if `select` is not a string. If `select` is not a string and this is None then
+            the models' :attr:`.Model.maxtem` value will be used.
 
         Examples
         --------

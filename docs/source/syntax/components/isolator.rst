@@ -1,0 +1,4 @@
+isolator
+========
+
+.. autokatscript:: isolator

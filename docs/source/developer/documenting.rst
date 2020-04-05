@@ -75,9 +75,10 @@ retrieve it.
 .. note::
 
     There is currently no directly supported method for documenting properties in numpydoc, instead
-    you should use the Sphinx formatting syntax in the docstrings for a class property. This involves
-    using docstrings only for the "getter" and passing the tags `:getter:` and `:setter:` to document
-    both. An example is shown below for the tuning (:math:`\phi`) property of the class :class:`.Surface`::
+    you should use the Sphinx formatting syntax in the docstrings for a class property. This
+    involves using docstrings only for the "getter" and passing the tags `:getter:` and `:setter:`
+    to document both. An example is shown below for the tuning (:math:`\phi`) property of the class
+    :class:`.Surface`::
 
         @property
         def phi(self):

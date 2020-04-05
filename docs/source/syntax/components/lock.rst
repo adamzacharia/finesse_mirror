@@ -1,0 +1,4 @@
+lock
+======
+
+.. autokatscript:: lock
