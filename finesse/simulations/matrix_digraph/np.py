@@ -8,26 +8,24 @@ import numpy as np
 
 
 def matrix_stack(arr, dtype=None):
-    """
-    This routing allows one to construct 2D matrices out of heterogeneously
-    shaped inputs. it should be called with a list, of list of np.array objects
-    The outer two lists will form the 2D matrix in the last two axis, and the
-    internal arrays will be broadcasted to allow the array construction to
-    succeed
+    """Allows construction of 2D matrices out of heterogeneously shaped inputs.
 
-    example
+    This should be called with a list, of list of np.array objects The outer two lists will form the
+    2D matrix in the last two axis, and the internal arrays will be broadcasted to allow the array
+    construction to succeed.
 
-    matrix_stack([
+    This allows using the matrix-multiply "@" operator for many more constructions, as it multiplies
+    only in the last-two-axis. Similarly, np.linalg.inv() also inverts only in the last two axis.
+
+    Example
+    -------
+    >>> matrix_stack([
         [np.linspace(1, 10, 10), 0],
         [2, np.linspace(1, 10, 10)]
     ])
 
-    will create an array with shape (10, 2, 2), even though the 0, and 2
-    elements usually must be the same shape as the inputs to an array.
-
-    This allows using the matrix-multiply "@" operator for many more
-    constructions, as it multiplies only in the last-two-axis. Similarly,
-    np.linalg.inv() also inverts only in the last two axis.
+    will create an array with shape (10, 2, 2), even though the 0, and 2 elements usually must be
+    the same shape as the inputs to an array.
     """
     Nrows = len(arr)
     Ncols = len(arr[0])
@@ -57,11 +55,10 @@ def matrix_stack(arr, dtype=None):
 
 
 def broadcast_deep(mlist):
-    """
-    Performs the same operation as np.broadcast, but does not use *args
-    (takes a list of numpy arrays instead) it also can operate on arbitrarily
-    long lists (rather than be limited by 32). The partial ordering on
-    dtype broadcasting allows this algorithm to be recursive.
+    r"""
+    Performs the same operation as np.broadcast, but does not use \*args (takes a list of numpy
+    arrays instead) it also can operate on arbitrarily long lists (rather than be limited by 32).
+    The partial ordering on dtype broadcasting allows this algorithm to be recursive.
     """
     nlist = []
     for idx in range((len(mlist) + 31) // 32):
@@ -85,9 +82,8 @@ def broadcast_deep(mlist):
 
 
 def broadcast_shapes(shapes):
-    """
-    Finds the common shape of a list of arrays, such that broadcasting into
-    that shape will succeed.
+    """Finds the common shape of a list of arrays, such that broadcasting into that shape will \
+    succeed.
     """
     nd = np.array([1])
 

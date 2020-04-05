@@ -24,23 +24,19 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Tracer(object):
-    """
-    An object handling any type of tracing to be performed on a model
-    or components of a model. This includes the beam tracing required
-    for HOM simulations and utility beam traces with custom input beam
-    parameters; as well as computations such as round-trip ABCD matrices
-    for :class:`.Cavity` objects.
+    """Object handling any type of tracing to be performed on a model or components of a model.
+
+    This includes the beam tracing required for HOM simulations and utility beam traces with custom
+    input beam parameters; as well as computations such as round-trip ABCD matrices for
+    :class:`.Cavity` objects.
+
+    Parameters
+    ----------
+    model : :class:`.Model`
+        The model to be associated with the tracer.
     """
 
     def __init__(self, model):
-        """Constructs a new instance of `Tracer` with the specified properties.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-
-            The model to be associated with the tracer.
-        """
         self.__model = model
         self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
 

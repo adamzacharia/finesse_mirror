@@ -22,12 +22,10 @@ class BeamProperty(enum.Enum):
 class BeamPropertyDetector(Detector):
     """Probe for detecting the properties of a beam at a given node.
 
-    Constructs a new `BeamPropertyDetector` instance.
-
     Parameters
     ----------
     name : str
-        Unique name of the detector.
+        Name of newly created detector.
 
     prop : str or :class:`BeamProperty`
         The property of the beam to detect.

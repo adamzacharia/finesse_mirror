@@ -10,10 +10,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 class ArraySolution(BaseSolution):
-    """
-    This in an object that holds outputs from running a simulation. It is
-    essentially a wrapped up Numpy structured array whose named elements are
-    the names of outputs in a model.
+    """Holds outputs from running a simulation.
+
+    This is essentially a wrapped up Numpy structured array whose named elements are the names of
+    outputs in a model.
 
     Detectors are stored in the array by their name. So you can use::
 
@@ -34,22 +34,19 @@ class ArraySolution(BaseSolution):
     where `a:b:c` is your slice. Or you can select multiple outputs with::
 
         output[['det1', 'det2']][a:b:c]
+
+    Parameters
+    ----------
+    model : :class:`.Model`
+        Model object to get simulation data from.
+
+    shape : :class:`numpy.ndarray`
+        The shape of the underlying data array. use a single integer for 1D outputs, N-dimensional
+        outputs can be specified by using tuples, i.e. (10,5,100) for a 3D array with the requested
+        sizes.
     """
 
     def __init__(self, model, shape):
-        """
-        Constructs a new `Output` object from the specified `model`.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            Model object to get simulation data from
-
-        shape : :class:`numpy.ndarray`
-            The shape of the underlying data array. use a single integer for 1D
-            outputs, N-dimensional outputs can be specified by using tuples, i.e.
-            (10,5,100) for a 3D array with the requested sizes.
-        """
         self._num = -1
         self._model = model
         self._units = []

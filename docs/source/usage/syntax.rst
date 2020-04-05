@@ -82,7 +82,7 @@ ampersand (`&`), transforming the above into::
 
     m m1 0.99 0.01
     m m2 (
-        R=&m1.R 
+        R=&m1.R
         T=&m1.T
     )
 

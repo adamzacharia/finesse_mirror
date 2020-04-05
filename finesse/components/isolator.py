@@ -27,23 +27,18 @@ class KnmIsolatorNodeDirection(enum.IntEnum):
 
 @model_parameter("S", 0.0, Rebuild.PlaneWave)
 class Isolator(Connector):
-    """
-    A class representing an isolator optical component with a suppression
-    factor.
+    """Represents an isolator optical component with a suppression factor.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created isolator.
+
+    S : float
+        Power suppression in dB.
     """
 
     def __init__(self, name, S=0.0):
-        """
-        Constructs a new `Isolator` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created `Isolator` instance.
-
-        S : float
-            Power suppression in dB.
-        """
         super().__init__(name)
 
         self.S = S

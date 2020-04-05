@@ -68,9 +68,9 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.programoutput",
-    "sphinx.ext.todo",
     "numpydoc",
     "matplotlib.sphinxext.plot_directive",
+    "finesse_sphinx_autoparser",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.

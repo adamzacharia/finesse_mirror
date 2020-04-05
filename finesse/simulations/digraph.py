@@ -101,14 +101,16 @@ class DigraphSimulationBase(BaseSimulation):
 
             (element, connection_name, ifreq, ofreq)
 
+        Parameters
+        ----------
         element
-            is the object reference that created the requests
+            The object reference that created the requests.
         connection_name
-            the string name given to the connection
+            The string name given to the connection.
         ifreq
-            incoming frequency
+            Iincoming frequency.
         ofreq
-            outgoing frequency
+            Outgoing frequency.
 
         Returns
         -------
@@ -152,7 +154,7 @@ class DigraphSimulationBase(BaseSimulation):
     def component_edge_get(self, comp, edgestr, f1, f2):
         """
         Returns a matrix for the submatrix an element has requested
-        for different connections it needs. The key is:
+        for different connections it needs. The key is::
 
             (element, connection_name, ifreq, ofreq)
 

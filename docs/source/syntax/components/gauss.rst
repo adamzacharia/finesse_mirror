@@ -1,0 +1,4 @@
+gauss
+=====
+
+.. autokatscript:: gauss

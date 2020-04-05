@@ -12,24 +12,18 @@ LOGGER = logging.getLogger(__name__)
 
 
 class MotionDetector(Detector):
-    """
-    A class representing a motion detector which calculates the
-    amplitude and phase of surface motions.
+    """Represents a motion detector which calculates the amplitude and phase of surface motion.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created motion detector.
+
+    node : :class:`.Node`
+        Node to read output from.
     """
 
     def __init__(self, name, node):
-        """
-        Constructs a new `MotionDetector` instance with the
-        specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of newly created detector instance.
-
-        node : :class:`.Node`
-            Node to read output from.
-        """
         Detector.__init__(self, name, node, dtype=np.complex128, label="Motion")
 
     def get_output(self, DC, AC):

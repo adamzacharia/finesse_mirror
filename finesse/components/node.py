@@ -49,24 +49,21 @@ class NodeDirection(enum.Enum):
 
 
 class Port(Freezable):
-    """A collection of all the nodes at a specific point/surface of
-    a component.
+    """A collection of all the nodes at a specific point/surface of a component.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created node.
+
+    component : Sub-class of :class:`.Connector`
+        The component that this node belongs to.
+
+    node_type : :class:`.NodeType`
+        Physical node type.
     """
 
     def __init__(self, name, component, node_type):
-        """Constructs a new instance of `Port` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of this node
-
-        component : Sub-class of :class:`.Connector`
-            The component that this node belongs to
-
-        node_type : :class:`.NodeType`
-            Physical node type
-        """
         self._unfreeze()
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
@@ -205,29 +202,26 @@ class Port(Freezable):
 
 
 class Node(object):
-    """
-    An object representation of a specific connection at a component. Mathematically
-    a node represents a single equation in the interferometer matrix.
+    """Represents a specific connection at a component.
 
-    A `Node` represents a connection point of a component and can only
-    be owned by a single component instance - with weak references stored
-    by the connected components.
+    Mathematically a node represents a single equation in the interferometer matrix.
+
+    A node can only be owned by a single component instance - with weak references stored by the
+    connected components.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created node.
+
+    component : :class:`.Port`
+        The port that this node belongs to.
+
+    node_type : :class:`.NodeType`
+        Physical node type.
     """
 
     def __init__(self, name, port, node_type, direction):
-        """Constructs a new instance of `Node` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of this node
-
-        component : :class:`.Port`
-            The port that this node belongs to
-
-        node_type : :class:`.NodeType`
-            Physical node type
-        """
         self.__port = weakref.ref(port)
         self.__component = weakref.ref(port.component)
         self.__name = check_name(name)
@@ -366,65 +360,54 @@ class Node(object):
 
 
 class MechanicalNode(Node):
-    """
-    An object representation of a specific mechanical degree of freedom of a
-    component.
+    """Represents a specific mechanical degree of freedom of a component.
+
+    Parameters
+    ----------
+    name : str
+        Name of the mechanical motion.
+
+    port : :class:`.Port`
+        The port that this node belongs to.
     """
 
     def __init__(self, name, port):
-        """Constructs a new instance of `MechanicalNode` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the mechanical motion
-
-        port : :class:`.Port`
-            The port that this node belongs to
-        """
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
 
 
 class ElectricalNode(Node):
-    """
-    An object representation of a specific electrical degree of freedom of a
-    component.
+    """Represents a specific electrical degree of freedom of a component.
+
+    Parameters
+    ----------
+    name : str
+        Name of the mechanical motion.
+
+    port : :class:`.Port`
+        The port that this node belongs to.
     """
 
     def __init__(self, name, port):
-        """Constructs a new instance of `MechanicalNode` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the mechanical motion
-
-        port : :class:`.Port`
-            The port that this node belongs to
-        """
         super().__init__(name, port, NodeType.ELECTRICAL, NodeDirection.BIDIRECTIONAL)
 
 
 class OpticalNode(Node):
-    """
-    An object representation of a specific optical port connection at a component.
-    OpticalNodes also have additional physical
-    properties such as the beam parameter (of type :class:`.BeamParam`)
-    at the nodes' position within the interferometer.
+    """Represents a specific optical port connection at a component.
+
+    OpticalNodes also have additional physical properties such as the beam parameter (of type
+    :class:`.BeamParam`) at the nodes' position within the interferometer.
+
+    Parameters
+    ----------
+    name : str
+        Name of the optical node.
+    port : :class:`.Port`
+        The port that this node belongs to.
+    direction : :class:`.NodeDirection`
+        True if the field at this node is going into the component.
     """
 
     def __init__(self, name, port, direction):
-        """Constructs a new instance of `OpticalNode` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of this node
-        port : :class:`.Port`
-            The port that this node belongs to
-        direction : :class:`.NodeDirection`
-            True if the field at this node is going into the component
-        """
         super().__init__(name, port, NodeType.OPTICAL, direction)
 
     @property

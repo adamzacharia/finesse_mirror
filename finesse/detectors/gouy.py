@@ -7,26 +7,21 @@ from finesse.detectors.general import Detector
 
 
 class Gouy(Detector):
-    """Detector to measure the accumulated gouy phase across
-    a sequence of specified spaces."""
+    """Detector to measure the accumulated gouy phase across a sequence of specified spaces.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created gouy detector.
+
+    *args : sequence
+        A sequence of spaces.
+
+    direction : str
+        Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults to 'x'.
+    """
 
     def __init__(self, name, *args, direction="x"):
-        """
-        Constructs a new `Gouy` detector instance with the
-        specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of newly created detector instance.
-
-        *args : sequence
-            A sequence of spaces.
-
-        direction : str
-            Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults
-            to 'x'.
-        """
         Detector.__init__(
             self, name, dtype=np.float64, unit="degrees", label="Gouy phase"
         )
