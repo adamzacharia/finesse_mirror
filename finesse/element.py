@@ -292,17 +292,15 @@ class ParameterRef(Symbol):
     @property
     def parameter(self):
         if self.__param is None:
-            self.__param = weakref.ref(getattr(self.__new_comp(), self.__param_name))
+            self.__param = weakref.ref(getattr(self.__new_owner(), self.__param_name))
+            del self.__new_owner
+            self.__new_owner = None
 
         return self.__param()
 
     @property
     def name(self):
-        if self.__param is None:
-            return f"{self.__new_comp().name}.{self.__param_name}"
-        else:
-            p = self.__param()
-            return f"{p.component.name}.{p.name}"
+        return f"{self.parameter.component.name}.{self.parameter.name}"
 
     @property
     def owner(self):
@@ -324,16 +322,20 @@ class ParameterRef(Symbol):
         result = cls.__new__(cls)
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
+        owner_id = id(self.parameter.owner)
+        comp = memo.get(owner_id)
 
-        if id(self.parameter.owner) in memo:
-            comp = memo[id(self.parameter.owner)]
-            result.__new_comp = weakref.ref(comp)
-            result.__param_name = self.parameter.name
-            result.__param = None
+        if comp is None:
+            # If we haven't deepcopied the required object yet
+            # we just delay it until some future time with a closure.
+            # Shouldn't be an issue as we won't call any values until
+            # after the deepcopying is finished.
+            result.__new_owner = lambda: memo.get(owner_id)
         else:
-            raise Exception(
-                f"Symbol {self.name} could not find a new deepcopied parameter for {self.parameter.name}"
-            )
+            result.__new_owner = weakref.ref(comp)
+
+        result.__param_name = self.parameter.name
+        result.__param = None
 
         return result
 
