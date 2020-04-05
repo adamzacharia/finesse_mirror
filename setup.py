@@ -87,12 +87,8 @@ def make_extension(relpath, **kwargs):
 
         libraries = libs
 
-    # defining the below causes compilation to break on Windows (may need testing again though)
-    if SYS_NAME == "Windows":
-        define_macros = None
-    else:
-        # Stops numpy version warning, cython uses an older API on purpose
-        define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
+    # Stops numpy version warning, cython uses an older API on purpose
+    define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
 
     extra_compile_args = ["-O3"]
     if "extra_compile_args" in kwargs:
@@ -232,7 +228,9 @@ def make_parallel_build():
     build_ext.build_extensions = build_extensions
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and SYS_NAME != "Windows":
+    # parallel build behaves strangely on Windows (doesn't seem any faster anyway)
+    # so disable for Windows platforms for now
     make_parallel_build()
 
 setup(

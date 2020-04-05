@@ -30,13 +30,13 @@ Properties
 	Cavity.FWHM
 	Cavity.pole
 	Cavity.mode_separation
-	Cavity.eigenmode
-	Cavity.eigenmode_x
-	Cavity.eigenmode_y
-	Cavity.resolution
-	Cavity.stability
-	Cavity.stability_x
-	Cavity.stability_y
+	Cavity.q
+	Cavity.qx
+	Cavity.qy
+	Cavity.S
+	Cavity.g
+	Cavity.gx
+	Cavity.gy
 	Cavity.is_stable
 	Cavity.is_stable_x
 	Cavity.is_stable_y

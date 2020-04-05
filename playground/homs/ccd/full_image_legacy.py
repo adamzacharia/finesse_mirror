@@ -1,6 +1,7 @@
 import finesse
 
-model = finesse.parse(
+model = finesse.Kat()
+model.parse_legacy(
     """
 l L0 1 0 n0
 s s0 1 n0 nM1
@@ -13,8 +14,7 @@ x2axis ccd y lin -3 3 300
 
 gauss* gL0 L0 n0 -2 3
 maxtem 4
-""",
-    True,
+"""
 )
 
 out = model.run()

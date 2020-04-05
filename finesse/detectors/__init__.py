@@ -10,6 +10,7 @@ from finesse.detectors.general import Detector, SymbolDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
 from finesse.detectors.camera import CCD, Pixel, ComplexCamera, ScanLine
+from finesse.detectors.cavity_detector import CavityProperty, CavityPropertyDetector
 from finesse.detectors.gouy import Gouy
 from finesse.detectors.knmdetector import KnmDetector
 from finesse.detectors.motion_detector import MotionDetector

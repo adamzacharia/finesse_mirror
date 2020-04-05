@@ -76,14 +76,14 @@ class Cavity(ModelElement):
         self.__pole = None
         self.__mode_separation_x = None
         self.__mode_separation_y = None
-        self.__resolution_x = None
-        self.__resolution_y = None
+        self.__Sx = None
+        self.__Sy = None
         self.__rt_ABCD_x = None
         self.__rt_ABCD_y = None
-        self.__eigenmode_x = None
-        self.__eigenmode_y = None
-        self.__stability_x = None
-        self.__stability_y = None
+        self.__qx = None
+        self.__qy = None
+        self.__gx = None
+        self.__gy = None
 
     @property
     def path(self):
@@ -298,7 +298,15 @@ class Cavity(ModelElement):
         return self.__mode_separation_x, self.__mode_separation_y
 
     @property
-    def eigenmode(self):
+    def mode_separation_x(self):
+        return self.__mode_separation_x
+
+    @property
+    def mode_separation_y(self):
+        return self.__mode_separation_y
+
+    @property
+    def q(self):
         r"""The eigenmode(s) of the cavity.
 
         If the eigenmodes for both the tangential and sagittal planes
@@ -316,13 +324,13 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
-        if cmath.isclose(self.__eigenmode_x, self.__eigenmode_y):
-            return self.eigenmode_x
+        if cmath.isclose(self.__qx, self.__qy):
+            return self.qx
 
-        return self.eigenmode_x, self.eigenmode_y
+        return self.qx, self.qy
 
     @property
-    def eigenmode_x(self):
+    def qx(self):
         """The eigenmode of the cavity for the tangential plane.
 
         .. note::
@@ -337,13 +345,13 @@ class Cavity(ModelElement):
         else:
             lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__eigenmode_x is None:
+        if self.__qx is None:
             return None
 
-        return BeamParam(q=self.__eigenmode_x, wavelength=lambda0)
+        return BeamParam(q=self.__qx, wavelength=lambda0)
 
     @property
-    def eigenmode_y(self):
+    def qy(self):
         """The eigenmode of the cavity for the sagittal plane.
 
         .. note::
@@ -358,13 +366,13 @@ class Cavity(ModelElement):
         else:
             lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__eigenmode_y is None:
+        if self.__qy is None:
             return None
 
-        return BeamParam(q=self.__eigenmode_y, wavelength=lambda0)
+        return BeamParam(q=self.__qy, wavelength=lambda0)
 
     @property
-    def resolution(self):
+    def S(self):
         r"""The resolution of the cavity.
 
         Cavity resolution, :math:`S`, is defined by,
@@ -381,13 +389,21 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's resolution (read-only).
         """
-        if math.isclose(self.__resolution_x, self.__resolution_y):
-            return self.__resolution_x
+        if math.isclose(self.__Sx, self.__Sy):
+            return self.__Sx
 
-        return self.__resolution_x, self.__resolution_y
+        return self.__Sx, self.__Sy
 
     @property
-    def stability(self):
+    def Sx(self):
+        return self.__Sx
+
+    @property
+    def Sy(self):
+        return self.__Sy
+
+    @property
+    def g(self):
         r"""The stability of the cavity given by
         the :math:`g`-factor:
 
@@ -408,13 +424,13 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability/stabilities (read-only).
         """
-        if math.isclose(self.__stability_x, self.__stability_y):
-            return self.__stability_x
+        if math.isclose(self.__gx, self.__gy):
+            return self.__gx
 
-        return self.__stability_x, self.__stability_y
+        return self.__gx, self.__gy
 
     @property
-    def stability_x(self):
+    def gx(self):
         r"""The stability of the cavity in the tagential plane given by
         the :math:`g`-factor:
 
@@ -430,10 +446,10 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability in the tangential plane (read-only).
         """
-        return self.__stability_x
+        return self.__gx
 
     @property
-    def stability_y(self):
+    def gy(self):
         r"""The stability of the cavity in the sagittal plane given by
         the :math:`g`-factor:
 
@@ -449,7 +465,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability in the sagittal plane (read-only).
         """
-        return self.__stability_y
+        return self.__gy
 
     @property
     def is_stable(self):
@@ -465,11 +481,11 @@ class Cavity(ModelElement):
 
     @property
     def is_stable_x(self):
-        return not (self.__stability_x < 0.0 or self.__stability_x > 1.0)
+        return not (self.__gx < 0.0 or self.__gx > 1.0)
 
     @property
     def is_stable_y(self):
-        return not (self.__stability_y < 0.0 or self.__stability_y > 1.0)
+        return not (self.__gy < 0.0 or self.__gy > 1.0)
 
     @property
     def is_critical(self):
@@ -477,11 +493,11 @@ class Cavity(ModelElement):
 
     @property
     def is_critical_x(self):
-        return self.__stability_x == 0.0 or math.isclose(self.__stability_x, 1.0)
+        return self.__gx == 0.0 or math.isclose(self.__gx, 1.0)
 
     @property
     def is_critical_y(self):
-        return self.__stability_y == 0.0 or math.isclose(self.__stability_y, 1.0)
+        return self.__gy == 0.0 or math.isclose(self.__gy, 1.0)
 
     def _update_round_trip_length(self):
         self.__length = 0.0
@@ -496,16 +512,12 @@ class Cavity(ModelElement):
         if not self.is_stable_x:
             self.__rt_gouy_x = None
         else:
-            self.__rt_gouy_x = 2.0 * np.arccos(
-                np.sign(Bx) * np.sqrt(self.__stability_x)
-            )
+            self.__rt_gouy_x = 2.0 * np.arccos(np.sign(Bx) * np.sqrt(self.__gx))
 
         if not self.is_stable_y:
             self.__rt_gouy_y = None
         else:
-            self.__rt_gouy_y = 2.0 * np.arccos(
-                np.sign(By) * np.sqrt(self.__stability_y)
-            )
+            self.__rt_gouy_y = 2.0 * np.arccos(np.sign(By) * np.sqrt(self.__gy))
 
     def _update_FSR(self):
         self.__FSR = constants.C_LIGHT / self.__length
@@ -552,24 +564,20 @@ class Cavity(ModelElement):
 
     def _update_resolution(self):
         if not self.is_stable_x:
-            self.__resolution_x = None
+            self.__Sx = None
         else:
             if self.__rt_gouy_x > np.pi:
-                self.__resolution_x = (
-                    1.0 - 0.5 * self.__rt_gouy_x / np.pi
-                ) * self.__finesse
+                self.__Sx = (1.0 - 0.5 * self.__rt_gouy_x / np.pi) * self.__finesse
             else:
-                self.__resolution_x = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
+                self.__Sx = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
 
         if not self.is_stable_y:
-            self.__resolution_y = None
+            self.__Sy = None
         else:
             if self.__rt_gouy_y > np.pi:
-                self.__resolution_y = (
-                    1.0 - 0.5 * self.__rt_gouy_y / np.pi
-                ) * self.__finesse
+                self.__Sy = (1.0 - 0.5 * self.__rt_gouy_y / np.pi) * self.__finesse
             else:
-                self.__resolution_y = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
+                self.__Sy = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
 
     def _update_ABCD(self):
         from finesse.enums import TraceType
@@ -585,9 +593,9 @@ class Cavity(ModelElement):
             # confocal cavity - g = 0 (critical)
             if C == 0.0:
                 if direction == "x":
-                    self.__eigenmode_x = None
+                    self.__qx = None
                 else:
-                    self.__eigenmode_y = None
+                    self.__qy = None
                 break
 
             D_minus_A = ABCD[1, 1] - ABCD[0, 0]
@@ -599,19 +607,19 @@ class Cavity(ModelElement):
 
             if direction == "x":
                 if upper.imag > 0.0:
-                    self.__eigenmode_x = upper
+                    self.__qx = upper
                 elif lower.imag > 0.0:
-                    self.__eigenmode_x = lower
+                    self.__qx = lower
                 else:
-                    self.__eigenmode_x = None
+                    self.__qx = None
 
             else:
                 if upper.imag > 0.0:
-                    self.__eigenmode_y = upper
+                    self.__qy = upper
                 elif lower.imag > 0.0:
-                    self.__eigenmode_y = lower
+                    self.__qy = lower
                 else:
-                    self.__eigenmode_y = None
+                    self.__qy = None
 
     def _update_stability(self):
         for direction, ABCD in zip(["x", "y"], [self.__rt_ABCD_x, self.__rt_ABCD_y]):
@@ -620,9 +628,9 @@ class Cavity(ModelElement):
             m = 0.5 * (A + D)
 
             if direction == "x":
-                self.__stability_x = 0.5 * (1 + m)
+                self.__gx = 0.5 * (1 + m)
             else:
-                self.__stability_y = 0.5 * (1 + m)
+                self.__gy = 0.5 * (1 + m)
 
     def update(self):
         """Performs a full update of this cavity instance, recomputing

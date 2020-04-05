@@ -107,10 +107,14 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
             setattr(self._solution, f"p{i+1}", param)
 
         try:
+            need_matrix_solve = any(det.needs_fields for det in self.model.detectors)
             if not allocated:
-                carrier.__enter__()
-                if signal is not None:
-                    signal.__enter__()
+                if need_matrix_solve:
+                    carrier.__enter__()
+                    if signal is not None:
+                        signal.__enter__()
+                else:
+                    carrier._initialise(init_submatrices=False)
 
             # Now we loop over the actual simulation and run each point
             run_axes_scan(
@@ -123,11 +127,12 @@ class BaseXAxis(BaseAnalysis, metaclass=abc.ABCMeta):
                 self.model.locks,
                 self._solution,
                 locksteps,
+                need_matrix_solve,
             )
         finally:
             # If the passed model was already built then we need
             # to clean up after ourselves
-            if not allocated:
+            if not allocated and need_matrix_solve:
                 carrier.__exit__(None, None, None)
                 if signal is not None:
                     signal.__exit__(None, None, None)

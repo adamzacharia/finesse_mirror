@@ -372,7 +372,28 @@ class Plotter:
             if fd.BeamPropertyDetector in figures:
                 figures[fd.BeamPropertyDetector][det_prop] = fig
             else:
-                figures[fd.BeamPropertyDetector] = {}
+                figures[fd.BeamPropertyDetector] = {det_prop: fig}
+
+    def __handle_cavity_property_plotting(self, cp_detector_map, figures):
+        for det_prop, dets in cp_detector_map.items():
+            if det_prop == fd.CavityProperty.EIGENMODE:
+                continue
+
+            fig = Plotter.plt.figure()
+
+            for det in dets:
+                Plotter.plt.plot(self.out.x1, self.out[det], label=det.name)
+
+            Plotter.parameter_axis_label(self.out.p1)
+            if dets:
+                Plotter.output_axis_label(dets[0])
+
+            Plotter.plt.legend()
+
+            if fd.CavityPropertyDetector in figures:
+                figures[fd.CavityPropertyDetector][det_prop] = fig
+            else:
+                figures[fd.CavityPropertyDetector] = {det_prop: fig}
 
     def __handle_detector_plotting(
         self, detector_type_map, cmaps, figures, animations, logx, logy, log, degrees,
@@ -894,6 +915,7 @@ class Plotter:
 
         detector_type_map = {}
         bp_detector_map = {}
+        cp_detector_map = {}
 
         for detector in detectors:
             if isinstance(detector, fd.ComplexCamera) and detector.is_auto:
@@ -904,6 +926,11 @@ class Plotter:
                     bp_detector_map[detector.detecting].append(detector)
                 else:
                     bp_detector_map[detector.detecting] = [detector]
+            elif isinstance(detector, fd.CavityPropertyDetector):
+                if detector.detecting in cp_detector_map:
+                    cp_detector_map[detector.detecting].append(detector)
+                else:
+                    cp_detector_map[detector.detecting] = [detector]
             else:
                 if type(detector) in detector_type_map:
                     detector_type_map[type(detector)].append(detector)
@@ -923,6 +950,7 @@ class Plotter:
         animations = {}
 
         self.__handle_beam_property_plotting(bp_detector_map, figures)
+        self.__handle_cavity_property_plotting(cp_detector_map, figures)
         self.__handle_detector_plotting(
             detector_type_map, cmap, figures, animations, logx, logy, log, degrees,
         )

@@ -77,3 +77,5 @@ cdef class BaseSimulation:
     cpdef Py_ssize_t node_id(self, object node)
 
     cpdef run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
+
+    cpdef int modal_update(self, bint force=?)

@@ -911,6 +911,9 @@ class Model(object):
             elif isinstance(obj, detectors.CustomPD):
                 obj.construct_beats()
 
+            elif isinstance(obj, detectors.CavityPropertyDetector):
+                obj._set_cavity()
+
             self.__detectors[obj] = len(self.__detectors)
 
         elif isinstance(obj, Cavity):
@@ -2202,13 +2205,11 @@ class Model(object):
 
             if cav.source not in trace_results:
                 trace_results[cav.source] = TraceDataEntry(
-                    cav.eigenmode_x, cav.eigenmode_y, BeamParamSetState.AUTO
+                    cav.qx, cav.qy, BeamParamSetState.AUTO
                 )
                 if set_symmetric:
                     trace_results[cav.source.opposite] = TraceDataEntry(
-                        cav.eigenmode_x.reverse(),
-                        cav.eigenmode_y.reverse(),
-                        BeamParamSetState.AUTO,
+                        cav.qx.reverse(), cav.qy.reverse(), BeamParamSetState.AUTO,
                     )
 
             LOGGER.info("Tracing the beam inside cavity: %s", cav.name)
