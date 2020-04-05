@@ -23,34 +23,29 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("L", 0.0, Rebuild.HOM, validate="_check_L", units="m")
 @model_parameter("nr", 1.0, Rebuild.HOM, validate="_check_nr")
 class Space(Connector):
-    """
-    A class representing a space between two components in the
-    interferometer configuration, with a given length and index
-    of refraction.
+    """Represents a space between two components in the interferometer configuration, with a given \
+    length and index of refraction.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of newly created space.
+
+    portA : :class:`.Port`, optional
+        Port to connect
+
+    portB : :class:`.Port`, optional
+        Port to connect
+
+    L : float, optional
+        Length of newly created :class:`.Space` instance, default is 0.0.
+
+    nr : float, optional
+        Index of refraction of newly created :class:`.Space` instance,
+        default is unity.
     """
 
     def __init__(self, name=None, portA=None, portB=None, L=0, nr=1):
-        """
-        Constructs a new instance of `Space` with the specified properties.
-
-        Parameters
-        ----------
-        name : str, optional
-            Name of newly created :class:`.Space` instance.
-
-        portA : :class:`.Port`, optional
-            Port to connect
-
-        portB : :class:`.Port`, optional
-            Port to connect
-
-        L : float, optional
-            Length of newly created :class:`.Space` instance, default is 0.0.
-
-        nr : float, optional
-            Index of refraction of newly created :class:`.Space` instance,
-            default is unity.
-        """
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port "

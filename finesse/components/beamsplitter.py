@@ -59,10 +59,39 @@ class KnmBSNodeDirection(enum.IntEnum):
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
 @model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
-    """
-    A class representing a beamsplitter optical component with
-    associated properties such as reflectivity, tuning and
-    angle of incidence.
+    """Represents a beamsplitter optical component with associated properties such as reflectivity,
+    tuning and angle of incidence.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created beamsplitter.
+
+    R : float, optional
+        Reflectivity of the beamsplitter.
+
+    T : float, optional
+        Transmissivity of the beamsplitter.
+
+    L : float, optional
+        Loss of the beamsplitter.
+
+    phi : float, optional
+        Microscopic tuning of the beamsplitter [in degrees].
+
+    alpha : float, optional
+        Angle of incidence [in degrees].
+
+    Rc : float, optional
+        Radius of curvature [in metres], defaults to ``numpy.inf`` to indicate a planar surface.
+
+    mass : :class:`.parameter`
+        Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
+        surface.
+
+    signal_gain : float, optional
+        The gain applied to actuation signal input (in metres / volt). Default is 1e-9 (1 nm per
+        volt).
     """
 
     def __init__(
@@ -79,42 +108,6 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
-        """
-        Constructs a new `Beamsplitter` instance with
-        the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created `Beamsplitter` instance.
-
-        R : float, optional
-            Reflectivity of the beam splitter.
-
-        T : float, optional
-            Transmissivity of the beam splitter.
-
-        L : float, optional
-            Loss of the beam splitter.
-
-        phi : float, optional
-            Microscopic tuning of the beam splitter [in degrees].
-
-        alpha : float, optional
-            Angle of incidence [in degrees].
-
-        Rc : float, optional
-            Radius of curvature [in metres], defaults to ``numpy.inf`` to
-            indicate a planar surface.
-
-        mass : :class:`.parameter`
-            Mass of the beam splitter (in kilograms), defaults to
-            ``numpy.inf`` to indicate a fixed surface.
-
-        signal_gain : float, optional
-            The gain applied to actuation signal input (in metres / volt).
-            Default is 1e-9 (1 nm per volt).
-        """
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1

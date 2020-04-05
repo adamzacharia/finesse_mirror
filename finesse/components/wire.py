@@ -11,26 +11,21 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Wire(Connector):
-    """
-    A class representing a wire between two electrical components in the
-    interferometer configuration.
+    """Represents a wire between two electrical components in the interferometer configuration.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of newly created wire.
+
+    portA : :class:`.Port`, optional
+        Port to connect.
+
+    portB : :class:`.Port`, optional
+        Port to connect.
     """
 
     def __init__(self, name=None, portA=None, portB=None):
-        """
-        Constructs a new instance of `Wire` with the specified properties.
-
-        Parameters
-        ----------
-        name : str, optional
-            Name of newly created :class:`.Wire` instance.
-
-        portA : :class:`.Port`, optional
-            Port to connect
-
-        portB : :class:`.Port`, optional
-            Port to connect
-        """
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a wire with only one port "

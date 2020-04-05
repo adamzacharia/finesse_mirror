@@ -27,42 +27,39 @@ class KnmModulatorNodeDirection(enum.IntEnum):
 @model_parameter("midx", None, Rebuild.PlaneWave)
 @model_parameter("phase", None, Rebuild.PlaneWave, units="degrees")
 class Modulator(Connector, FrequencyGenerator):
-    """
-    A class representing a modulator optical component with associated
-    properties such as modulation frequency, index and order.
+    """Represents a modulator optical component with associated properties such as modulation \
+    frequency, index and order.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created modulator.
+
+    f : float or :class:`.Frequency`, optional
+        Frequency of the modulation (in Hz) or :class:`.Frequency` object.
+
+    midx : float
+        Modulation index, >= 0.
+
+    order : int, optional
+        Maximum order of modulations to produce. Must be 1 for
+        amplitude modulation. Defaults to 1.
+
+    mod_type : str, optional
+        Modulation type, either 'am' (:ref:`amplitude
+        modulation<amp_mod>`) or 'pm' (:ref:`phase
+        modulation<phase_mod>`). Defaults to 'am'.
+
+    phase : float, optional
+        Relative phase of modulation (in degrees). Defaults to 0.
+
+    positive_only : bool, optional
+        If True, only produce positive-frequency sidebands. Defaults to False.
     """
 
     def __init__(
         self, name, f, midx, order=1, mod_type="pm", phase=0, positive_only=False
     ):
-        """Constructs a new `Modulator` with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created `Modulator` instance.
-
-        f : float or :class:`.Frequency`, optional
-            Frequency of the modulation (in Hz) or :class:`.Frequency` object.
-
-        midx : float
-            Modulation index, >= 0.
-
-        order : int, optional
-            Maximum order of modulations to produce. Must be 1 for
-            amplitude modulation. Defaults to 1.
-
-        mod_type : str, optional
-            Modulation type, either 'am' (:ref:`amplitude
-            modulation<amp_mod>`) or 'pm' (:ref:`phase
-            modulation<phase_mod>`). Defaults to 'am'.
-
-        phase : float, optional
-            Relative phase of modulation (in degrees). Defaults to 0.
-
-        positive_only : bool, optional
-            If True, only produce positive-frequency sidebands. Defaults to False.
-        """
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
