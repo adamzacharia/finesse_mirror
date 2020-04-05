@@ -130,7 +130,8 @@ class ParserDocumenter(ModuleLevelDocumenter):
     @property
     def init_doc(self):
         if self._init_doc is None:
-            self._init_doc = FunctionDoc(self.instruction_class.__init__)
+            # Assume constructor is documented in the class docstring, as per numpydoc guidelines.
+            self._init_doc = FunctionDoc(self.instruction_class)
         return self._init_doc
 
     @property

@@ -70,11 +70,7 @@ retrieve it.
 
     In contrast to `PEP-257 <https://www.python.org/dev/peps/pep-0257/>`__, numpydoc asks for class
     ``__init__`` methods to be documented in the class docstring, not under the ``__init__`` method
-    itself. We adhere to the PEP-257 approach, which means that class constructor documentation is
-    shown only on the class's ``__init__`` method API documentation page. The ``__init__`` method's
-    documentation can be merged into the class's documentation using the Sphinx `setting
-    <https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html#confval-autoclass_content>`__
-    ``autoclass_content = "both"``.
+    itself.
 
 .. note::
 
