@@ -139,7 +139,7 @@ class SimpleTracesTestCase(ModelTestCase):
         # results for any given simple config
         target = OrderedDict()
         # ITM p2
-        target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
+        target[self.model.ITM.p2.o] = self.model.FPC.q
         target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
         # ETM p1
         target[self.model.ETM.p1.i] = transform_q(
@@ -196,7 +196,7 @@ class SimpleTracesTestCase(ModelTestCase):
         target[self.model.L0.p1.o] = BeamParam(q=L0_q)
         target[self.model.L0.p1.i] = -target[self.model.L0.p1.o].conjugate()
         # ITM p2
-        target[self.model.ITM.p2.o] = self.model.FPC.eigenmode
+        target[self.model.ITM.p2.o] = self.model.FPC.q
         target[self.model.ITM.p2.i] = -target[self.model.ITM.p2.o].conjugate()
         # ETM p1
         target[self.model.ETM.p1.i] = transform_q(

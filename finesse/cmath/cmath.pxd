@@ -52,10 +52,10 @@ cdef class ComplexMath:
     cdef double norm(double complex z) nogil
 
     @staticmethod
-    cdef bint ceq(complex_t z1, complex_t z2) nogil
+    cdef bint eq(complex_t z1, complex_t z2) nogil
 
     @staticmethod
-    cdef complex_t pow_complex(complex_t z, double n) nogil
+    cdef complex_t pow(complex_t z, double n) nogil
 
     @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1

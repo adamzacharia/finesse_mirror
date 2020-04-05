@@ -25,7 +25,7 @@ Msol = finesse.analysis.abcd(
     ifo, path=ifo.path(ifo.ITM.p2.o, ifo.ITM.p2.i), direction="x", symbolic=True
 )
 
-q = ifo.FP.eigenmode
+q = ifo.FP.q
 q2 = finesse.gaussian.transform_beam_param(Msol.M, q)
 
 ETM_Rcx = np.linspace(8, 20, 100)

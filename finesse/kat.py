@@ -1,5 +1,8 @@
 import copy
 from finesse.model import Model
+import logging
+
+LOGGER = logging.getLogger(__name__)
 
 
 class Kat(object):
@@ -21,9 +24,33 @@ class Kat(object):
         from finesse.parse import get_parser
         from finesse.analysis.axes import X0Axis
 
-        k = get_parser(finesse2)
-        k.parse(text=commands)
-        newkat = k.build(self.model)
+        try:
+            k = get_parser(finesse2)
+            k.parse(text=commands)
+            newkat = k.build(self.model)
+        except Exception as e:
+            exception = False
+            try:
+                k = get_parser(not finesse2)
+                k.parse(text=commands)
+                newkat = k.build()
+            except:
+                exception = True
+            else:
+                if finesse2:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 2 script "
+                        "(This appears to be a Finesse 3 file)."
+                    )
+                else:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 3 script "
+                        "(This appears to be a Finesse 2 file). Try again with "
+                        "'parse_legacy' or 'parse_legacy_file'."
+                    )
+                return
+            if exception:
+                raise e
         if self.model is None:
             self.__model = newkat.model
         if not replace_analyses:

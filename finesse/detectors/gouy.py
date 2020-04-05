@@ -37,6 +37,10 @@ class Gouy(Detector):
             raise TypeError("All args must be of type Space.")
         self.__spaces = args
 
+    @property
+    def needs_fields(self):
+        return False
+
     def get_output(self, DC, AC):
         if self.__direction == "x":
             return np.sum(np.array([space.gouy_x for space in self.__spaces]))
