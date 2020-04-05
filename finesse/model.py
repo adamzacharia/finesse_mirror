@@ -68,37 +68,34 @@ class PhaseConfig:
 
 @canFreeze
 class Model(object):
-    """
-    Optical configuration class for handling models of interferometers.
+    """Optical configuration class for handling models of interferometers.
 
-    This class stores the interferometer configuration as a directed
-    graph and contains methods to interface with this data structure.
+    This class stores the interferometer configuration as a directed graph and contains methods to
+    interface with this data structure.
+
+    Parameters
+    ----------
+    maxtem : int, optional
+        The maximum transverse electromagnetic mode order, defaults to `None` indicating a plane
+        wave model. If this value is specified, then the model will automatically be switched to a
+        modal basis.
+
+    selected_modes : sequence or str, optional
+        Specific HOMs to select for modelling. Can be given as a sequence of strings (e.g: ``["00",
+        "21"]`` to select the TEM00 and TEM21 modes), or a sequence of two-element tuples (e.g:
+        ``[(0,0), (1, 3)]`` to select the TEM00 and TEM13 modes).
+
+        OR a string identifier for the type of modes to include. This can
+        be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
+
+    Notes
+    -----
+    If both `maxtem` and `selected_modes` are `None` then the model will represent a plane-wave
+    model, otherwise it will be a modal model. Note that this can be altered after construction via
+    :attr:`Model.maxtem` or :meth:`Model.select_modes`.
     """
 
     def __init__(self, maxtem=None, selected_modes=None):
-        """Constructs a new, empty `Model` instance.
-
-        If both `maxtem` and `selected_modes` are `None` then the model will
-        represent a plane-wave model, otherwise it will be a modal model. Note
-        that this can be altered after construction via :attr:`Model.maxtem` or
-        :meth:`Model.select_modes`.
-
-        Parameters
-        ----------
-        maxtem : int, optional
-            The maximum transverse electromagnetic mode order, defaults to `None`
-            indicating a plane wave model. If this value is specified, then the model
-            will automatically be switched to a modal basis.
-
-        selected_modes : sequence or str, optional
-            Specific HOMs to select for modelling. Can be given as a sequence of
-            strings (e.g: ``["00", "21"]`` to select the TEM00 and TEM21 modes), or
-            a sequence of two-element tuples (e.g: ``[(0,0), (1, 3)]`` to select the
-            TEM00 and TEM13 modes).
-
-            OR a string identifier for the type of modes to include. This can
-            be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
-        """
         # graph storage
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct

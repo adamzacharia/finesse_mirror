@@ -230,8 +230,7 @@ class Gauss(ModelElement):
 
 
 class BeamParam(object):
-    """
-    Gaussian beam complex parameter.
+    """Gaussian beam complex parameter.
 
     `BeamParam` is effectively a complex number with extra
     functionality to determine beam parameters. The wavelength
@@ -254,20 +253,17 @@ class BeamParam(object):
     changed with (for example)::
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
+
+    Parameters
+    ----------
+    wavelength : float, optional
+        Wavelength of the beam light, defaults to 1064 nm.
+
+    nr : float, optional
+        Refractive index, defaults to unity.
     """
 
     def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
-        """
-        Constructs a new `BeamParam` instance with the specified properties.
-
-        Parameters
-        ----------
-        wavelength : float, optional
-            Wavelength of the beam light, defaults to 1064 nm.
-
-        nr : float, optional
-            Refractive index, defaults to unity.
-        """
         self.__lambda = wavelength
         self.__nr = nr
         self.__symbolic = False

@@ -10,8 +10,13 @@ from scipy.optimize import minimize
 
 
 class Assembly:
-    """A class for optimising arbitrary geometric properties
-    of a :class:`.Model` instance via beam tracing calls.
+    """Class for optimising arbitrary geometric properties of a :class:`.Model` instance via beam \
+    tracing calls.
+
+    Parameters
+    ----------
+    model : :class:`.Model`
+        The model to trace.
 
     Attributes
     ----------
@@ -22,13 +27,6 @@ class Assembly:
     """
 
     def __init__(self, model):
-        """Creates a new optical assembly using the speficied model.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to trace.
-        """
         self.model = model
         self.free_parameters = []  # order is important!
         self.target_parameters = []  # order is important!
@@ -137,49 +135,45 @@ class Assembly:
 
 
 class FreeParameter:
-    """A free parameter (or degree of freedom) of a :class:`.Assembly` instance."""
+    """A free parameter (or degree of freedom) of a :class:`.Assembly` instance.
+
+    Parameters
+    ----------
+    comp : :class:`.Connector`
+        An instance of a connector such as a :class:`.Mirror`.
+
+    attr : str
+        An attribute of the class `comp` as a string.
+
+    bounds : tuple or array like
+        Two element tuple or other iterable defining the boundaries of the free parameter space to
+        explore.
+    """
 
     def __init__(self, comp, attr, bounds):
-        """Creates a new free parameter from the given component-attribute
-        pair.
-
-        Parameters
-        ----------
-        comp : :class:`.Connector`
-            An instance of a connector such as a :class:`.Mirror`.
-
-        attr : str
-            An attribute of the class `comp` as a string.
-
-        bounds : tuple or array like
-            Two element tuple or other iterable defining the
-            boundaries of the free parameter space to explore.
-        """
         self.param = [comp, attr]
         self.bounds = bounds
 
 
 class TargetParameter:
-    """A target parameter of a :class:`.Assembly` instance."""
+    """A target parameter of a :class:`.Assembly` instance.
+
+    Parameters
+    ----------
+    node : :class:`.Node`
+        The node owning the item (and its attribute) to target.
+
+    item : any
+        The item that possesses the attribute to target.
+
+    param : any
+        A suitable target parameter - typically an attribute or method of :class:`.BeamParam`.
+
+    target : float
+        The target value for the parameter.
+    """
 
     def __init__(self, node, item, param, target):
-        """Creates a new target parameter with the specified target value.
-
-        Parameters
-        ----------
-        node : :class:`.Node`
-            The node owning the item (and its attribute) to target.
-
-        item : any
-            The item that possesses the attribute to target.
-
-        param : any
-            A suitable target parameter - typically an attribute or
-            method of :class:`.BeamParam`.
-
-        target : float
-            The target value for the parameter.
-        """
         self.node = node
         self.item = item
         self.variable = param

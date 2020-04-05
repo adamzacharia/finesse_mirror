@@ -158,31 +158,26 @@ class X0Axis(BaseXAxis):
 
 class X1Axis(BaseXAxis):
     """Runs a model to scan a parameter between two points for a number of steps.
+
     The model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the xaxis command in Finesse v2.
+
+    Parameters
+    ----------
+    param : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start, stop : float
+        Start and end values of the scan.
+    steps : int
+        Number of steps between start and end.
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes.
+    offset : float, optional
+        Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
     """
 
     def __init__(self, param, start, stop, steps, mode="lin", offset=0, **kwargs):
-        """
-        Initialises an single xaxis simulation to later run.
-
-        Parameters
-        ----------
-        param : :class:`.ModelParameter`
-            Parameter of component to scan
-        start, stop : float
-            Start and end values of the scan
-        steps : int
-            Number of steps between start and end
-        mode : str
-            'lin' or 'log' for linear or logarithmic step sizes
-        offset : float, optional
-            Offset to scanned values. For a given xaxis point,
-            `param` will be set to `x[i] + offset`.
-        **kwargs
-            Passed to `Model.Build` when runs
-        """
         super().__init__(param._model)
 
         self.param = param
@@ -214,6 +209,23 @@ class X2Axis(BaseXAxis):
     The model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the x2axis command in Finesse v2.
+
+    Parameters
+    ----------
+    param1, param2 : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start1, stop1, start2, stop2 : float
+        Start and end values of the scan.
+    steps1, steps2 : int
+        Number of steps between start and end.
+    mode1, mode2 : str
+        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2.
+    offset1, offset2 : float, optional
+        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+
+    Notes
+    -----
+    `param2` is in the inner loop and `param1` in the outer loop.
     """
 
     def __init__(
@@ -232,26 +244,6 @@ class X2Axis(BaseXAxis):
         offset2=0,
         **kwargs,
     ):
-        """
-        Initialises a 2D parameter sweep simulation to later run.
-        Param2 is in the inner loop and param1 in the outer loop.
-
-        Parameters
-        ----------
-        param1, param2 : :class:`.ModelParameter`
-            Parameter of component to scan
-        start1, stop1, start2, stop2 : float
-            Start and end values of the scan
-        steps1, steps2 : int
-            Number of steps between start and end
-        mode1, mode2 : str
-            'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2
-        offset1, offset2 : float, optional
-            Offsets to scanned values. For a given xaxis point,
-            `param` will be set to `x[i] + offset`.
-        **kwargs
-            Passed to `Model.Build` when  run
-        """
         assert param1._model is param2._model
         super().__init__(param1._model)
 
@@ -293,6 +285,23 @@ class X3Axis(BaseXAxis):
     The model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the x3axis command in Finesse v2.
+
+    Parameters
+    ----------
+    param1, param2, param3 : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start1, stop1, start2, stop2, start3, stop3 : float
+        Start and end values of the scan.
+    steps1, steps2, steps3 : int
+        Number of steps between start and end.
+    mode1, mode2, mode3 : str
+        'lin' or 'log' for linear or logarithmic step sizes for each axis.
+    offset1, offset2, offset3 : float, optional
+        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+
+    Notes
+    -----
+    `param3` is in the inner loop and `param1` in the outer loop.
     """
 
     def __init__(
@@ -317,26 +326,6 @@ class X3Axis(BaseXAxis):
         offset3=0,
         **kwargs,
     ):
-        """
-        Initialises a 3D parameter sweep simulation to later run.
-        Param3 is in the inner loop and param1 in the outer loop.
-
-        Parameters
-        ----------
-        param1, param2, param3 : :class:`.ModelParameter`
-            Parameter of component to scan
-        start1, stop1, start2, stop2, start3, stop3 : float
-            Start and end values of the scan
-        steps1, steps2, steps3 : int
-            Number of steps between start and end
-        mode1, mode2, mode3 : str
-            'lin' or 'log' for linear or logarithmic step sizes for each axis
-        offset1, offset2, offset3 : float, optional
-            Offsets to scanned values. For a given xaxis point,
-            `param` will be set to `x[i] + offset`.
-        **kwargs
-            Passed to `Model.Build` when  run
-        """
         assert param1._model is param2._model
         super().__init__(param1._model)
 
