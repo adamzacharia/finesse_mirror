@@ -71,6 +71,9 @@ class ParserDocumenter(ModuleLevelDocumenter):
 
     PARSER_CLASS = KatParser
 
+    # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
+    USE_BLOCKQUOTES = True
+
     # Token substitutions to make in the parser productions.
     TOKEN_REPLACEMENTS = {
         "LPAREN": "(",
@@ -220,13 +223,40 @@ class ParserDocumenter(ModuleLevelDocumenter):
         for docstringlines in docstrings:
             yield from docstringlines
 
+    def _str_param_list(self, name, params):
+        lines = []
+        lines.append([f":{name}:"])
+        lines.append([""])
+
+        for pname, pdoc in params:
+            lines.append([f"  **{pname}**"])
+            if pdoc:
+                if self.USE_BLOCKQUOTES:
+                    lines.append([""])
+                lines.append([f"    {pdoc}"])
+            elif not pdoc:
+                # Empty definition.
+                lines.append([".."])
+            lines.append([""])
+
+        return lines
+
     def get_doc(self, ignore=1):
-        docstring = ""
+        required_params = []
+        optional_params = []
 
         for pname, ptype, pdoc in self.init_doc["Parameters"]:
             # Join together lines of pdoc.
-            pdoc = " ".join(pdoc)
-            docstring += f":param {pname}: {pdoc}\n"
+            if pdoc:
+                pdoc = " ".join(pdoc)
+            else:
+                pdoc = None
+
+            param = (pname, pdoc)
+            if "optional" in ptype:
+                optional_params.append(param)
+            else:
+                required_params.append(param)
 
         aliases = sorted(self.instruction_aliases, key=lambda cmp: (len(cmp), cmp))
         aliases.remove(self.name)
@@ -240,32 +270,34 @@ class ParserDocumenter(ModuleLevelDocumenter):
         # Add available productions.
         lines.append([":Syntax:"])
         lines.append([""])
+        lines.append(["::"])
+        lines.append([""])
 
         for syntax in self.available_syntaxes:
-            lines.append([f"    ``{syntax}``"])
-            lines.append([""])
+            lines.append([f"  {syntax}"])
 
         lines.append([""])
 
         # Add parameters.
-        if docstring:
-            tab_width = self.directive.state.document.settings.tab_width
-            lines.extend([prepare_docstring(docstring, ignore, tab_width)])
+        if required_params:
+            lines.extend(self._str_param_list("Required Parameters", required_params))
+        if optional_params:
+            lines.extend(self._str_param_list("Optional Parameters", optional_params))
 
         # Add aliases.
         if aliases:
             lines.append([":Aliases:"])
             lines.append([""])
             alias_list = ", ".join([f"``{alias}``" for alias in aliases])
-            lines.append([f"    {alias_list}"])
+            lines.append([f"  {alias_list}"])
             lines.append([""])
 
         # Add Python class.
-        lines.append([":Corresponding Python class:"])
+        lines.append([":Corresponding Python Class:"])
         lines.append([""])
         lines.append(
             [
-                f"    :class:`{self.instruction_class.__module__}.{self.instruction_class.__name__}`"
+                f"  :class:`{self.instruction_class.__module__}.{self.instruction_class.__name__}`"
             ]
         )
         lines.append([""])
