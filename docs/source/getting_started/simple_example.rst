@@ -26,7 +26,12 @@ show multiple (repeated) resonances.
 The Finesse Model
 -----------------
 
-To represent the above layout with a Finesse model we can write the following Python code::
+To represent the above layout with a Finesse model we can write the following Python code:
+
+.. plot::
+    :include-source:
+    :context:
+    :nofigs:
 
     import finesse
 
@@ -62,7 +67,11 @@ the input mirror and end mirror. The input laser power is set to 1 W.
 Plotting the Outputs
 --------------------
 
-To run this model and plot the outputs from the power-detectors we can simply write::
+To run this model and plot the outputs from the power-detectors we can simply write:
+
+.. plot::
+    :include-source:
+    :context:
 
     out = ifo.run()
     out.plot(logy=True)
@@ -70,7 +79,4 @@ To run this model and plot the outputs from the power-detectors we can simply wr
 The ``logy`` flag passed to the plot method here tells the plotting routines to use a log-scale
 on the y-axis of any produced figures.
 
-The figure produced from this example is shown below.
-
-.. figure:: images/simple_example_output.png
-    :align: center
+The figure produced from this example is shown above.

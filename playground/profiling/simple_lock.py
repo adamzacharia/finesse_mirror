@@ -5,7 +5,8 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.parse(
+model = finesse.Kat()
+model.parse_legacy(
     """
 # laser and EOM
 l i1 1 0 n00
@@ -19,8 +20,7 @@ m m2 .9 0.01 0 n3 n4
 pd1 pdh 40k 0 n1
 pd circ n2
 xaxis m2 phi lin 0 100 200
-""",
-    True,
+"""
 )
 
 ifo = model.model

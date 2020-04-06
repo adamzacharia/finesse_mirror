@@ -6,7 +6,8 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.parse(
+model = finesse.Kat()
+model.parse(
     """
 l L0 P=1
 

@@ -208,8 +208,12 @@ cdef class BaseSimulation:
         if not self.model.is_built:
             raise Exception("Model has not been built")
 
-        if self._fill(zero_rhs, fill_rhs, fill_matrix):
+        # update HOM stuff
+        if self.modal_update():
+            # non-zero error code so return None
             return None
+        # (re)-fill matrices and RHS vector
+        self._fill(zero_rhs, fill_rhs, fill_matrix)
 
         self.solve()
 
@@ -224,6 +228,36 @@ cdef class BaseSimulation:
         #            to get used, could be cleaner to just return 0 to indicate
         #            success
         return self.out
+
+    cpdef int modal_update(self, bint force=False):
+        """Updates HOM related dependencies / properties of the model.
+
+        These updates are as follows:
+
+         * Execute a beam trace using the `beam_trace_args` of the model
+         * Computes the scattering matrices for all components
+         * Calculates the Gouy phase of spaces and Laser power coefficients
+
+        Parameters
+        ----------
+        force : bool
+            If true then scattering matrices and gouy phases are calculated
+            even if nothing has changed in the model which would require them.
+
+        Returns
+        -------
+        exit_code : int
+            A value of ``0`` if successful, a value of ``1`` if an error
+            was raised during the beam tracing.
+        """
+        if self.is_modal:
+            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+                return 1
+
+            self.compute_knm(force)
+            self.set_lasertem_spaces_gouy_phase(force)
+
+        return 0
 
     @property
     def num_equations(self):
@@ -447,7 +481,7 @@ cdef class BaseSimulation:
 
         return None
 
-    def _initialise(self):
+    def _initialise(self, bint init_submatrices=True):
         self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
@@ -478,25 +512,16 @@ cdef class BaseSimulation:
 
         self._initialise_nodes()
         self._initialise_elements()
-        self._initialise_submatrices()
+        if init_submatrices:
+            self._initialise_submatrices()
 
         self.initial_filled = {comp : False for comp in self._components}
         # TODO (sjr) better way of getting spaces from the model -- why was Model.spaces property removed?
         self.initial_filled.update({el : False for el in self.model.elements.values()
                                      if hasattr(el, '_set_gouy_phase')})
 
-        if self.is_modal:
-            # Do an initial beam trace - important for retrace off models to prevent
-            # the constant trace results corresponding to first axis point rather than
-            # initial state of the model file
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
-                # if initial state of model is invalid, return non-zero here
-                return 1
-
-            # force initial computation of knm matrices and gouy phases
-            # as trace_changed flag would prevent it otherwise
-            self.compute_knm(force=True)
-            self.set_lasertem_spaces_gouy_phase(force=True)
+        if self.modal_update(force=True):
+            return 1
 
         self.out = np.zeros(self.num_equations, dtype=np.complex128)
 
@@ -658,16 +683,6 @@ cdef class BaseSimulation:
         bint fill_rhs=True,
         bint fill_matrix=True
     ):
-        if self.is_modal:
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
-                return 1
-
-            # explicitly set force to False here as we want to make sure (if some default
-            # values are changed in the future) that re-computing of knm matrices and
-            # gouy phases are only performed if necessary
-            self.compute_knm(force=False)
-            self.set_lasertem_spaces_gouy_phase(force=False)
-
         self.frequency_map = {f.f : f for f in self.frequencies}
 
         # fill_all True until we get a better method for detecting what stuff is being updated
@@ -677,8 +692,6 @@ cdef class BaseSimulation:
             self._clear_rhs()
         if fill_rhs:
             self.fill_rhs()
-
-        return 0
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

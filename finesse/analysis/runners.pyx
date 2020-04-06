@@ -24,7 +24,8 @@ def run_axes_scan(
     object solution,
     int locksteps,
     object pre_step,
-    object post_step
+    object post_step,
+    bint need_matrix_solve=True,
 ):
     cdef:
         bint mask_this_point
@@ -44,6 +45,10 @@ def run_axes_scan(
         for p, ax, i, offset in zip(params, axes, idx, offsets):
             p.value = ax[i] + offset
 
+        if not need_matrix_solve:
+            mask_this_point = carrier.modal_update()
+            break
+            
         if has_locks:
             for lock in locks:
                 lock.reset()

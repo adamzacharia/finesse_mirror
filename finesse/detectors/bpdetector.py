@@ -7,12 +7,7 @@ from finesse.detectors.general import Detector
 
 @enum.unique
 class BeamProperty(enum.Enum):
-    """An enumeration of different properties of a beam.
-
-    This includes properties such as ``SIZE`` (for the beam-radius),
-    ``DISTANCE`` (for the distance to waist) and ``ROC`` (for the
-    radius of curvature of the beam wavefront).
-    """
+    """Properties of a beam."""
 
     SIZE = 0
     WAISTSIZE = 1
@@ -25,28 +20,28 @@ class BeamProperty(enum.Enum):
 
 
 class BeamPropertyDetector(Detector):
+    """Probe for detecting the properties of a beam at a given node.
+
+    Constructs a new `BeamPropertyDetector` instance.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the detector.
+
+    prop : str or :class:`BeamProperty`
+        The property of the beam to detect.
+
+    node : :class:`.OpticalNode`
+        Node to read output from.
+
+    direction : str, optional; default: 'x'
+        Plane to detect in - 'x' for tangential, 'y' for sagittal.
+    """
+
     def __init__(self, name, prop, node, direction="x"):
-        """
-        Constructs a new `BeamPropertyDetector` instance with the
-        specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of newly created detector instance.
-
-        prop : :class:`BeamProperty`
-            The property of the beam to detect.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        direction : str
-            Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults
-            to 'x'.
-        """
         if isinstance(prop, str):
-            CONVERT = {
+            conv = {
                 "w": BeamProperty.SIZE,
                 "w0": BeamProperty.WAISTSIZE,
                 "z": BeamProperty.DISTANCE,
@@ -56,12 +51,12 @@ class BeamPropertyDetector(Detector):
                 "Rc": BeamProperty.ROC,
                 "q": BeamProperty.Q,
             }
-            if prop not in CONVERT:
+            if prop.casefold() not in conv:
                 raise ValueError(
                     f"Unrecognised property: {prop}, expected "
-                    f"one of: {CONVERT.keys()}"
+                    f"one of: {list(conv.keys())}"
                 )
-            prop = CONVERT[prop]
+            prop = conv[prop.casefold()]
 
         if prop == BeamProperty.Q:
             dtype = np.complex128
@@ -83,17 +78,15 @@ class BeamPropertyDetector(Detector):
             BeamProperty.ROC: "Beam radius of curvature",
             BeamProperty.Q: "Beam parameter",
         }
-        if prop not in property_to_label:
-            raise ValueError(
-                f"Unrecognised property: {prop}, expected "
-                f"one of: {property_to_label.keys()}"
-            )
+        label = property_to_label[prop]
 
-        Detector.__init__(
-            self, name, node, dtype=dtype, unit=units, label=property_to_label[prop]
-        )
+        Detector.__init__(self, name, node, dtype=dtype, unit=units, label=label)
         self.__prop = prop
         self.direction = direction
+
+    @property
+    def needs_fields(self):
+        return False
 
     @property
     def detecting(self):
@@ -107,19 +100,24 @@ class BeamPropertyDetector(Detector):
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
-        if self.__prop == BeamProperty.SIZE:
-            return qx.w if self.direction == "x" else qy.w
-        elif self.__prop == BeamProperty.WAISTSIZE:
-            return qx.w0 if self.direction == "x" else qy.w0
-        elif self.__prop == BeamProperty.DISTANCE:
-            return qx.z if self.direction == "x" else qy.z
-        elif self.__prop == BeamProperty.RAYLEIGH:
-            return qx.zr if self.direction == "x" else qy.zr
-        elif self.__prop == BeamProperty.GOUY:
-            return qx.gouy() if self.direction == "x" else qy.gouy()
-        elif self.__prop == BeamProperty.DIVERGENCE:
-            return qx.divergence if self.direction == "x" else qy.divergence
-        elif self.__prop == BeamProperty.ROC:
-            return qx.Rc if self.direction == "x" else qy.Rc
-        elif self.__prop == BeamProperty.Q:
-            return qx if self.direction == "x" else qy
+        if self.direction == "x":
+            q = qx
+        else:
+            q = qy
+
+        if self.detecting == BeamProperty.SIZE:
+            return q.w
+        if self.detecting == BeamProperty.WAISTSIZE:
+            return q.w0
+        if self.detecting == BeamProperty.DISTANCE:
+            return q.z
+        if self.detecting == BeamProperty.RAYLEIGH:
+            return q.zr
+        if self.detecting == BeamProperty.GOUY:
+            return q.gouy()
+        if self.detecting == BeamProperty.DIVERGENCE:
+            return q.divergence
+        if self.detecting == BeamProperty.ROC:
+            return q.Rc
+        if self.detecting == BeamProperty.Q:
+            return q

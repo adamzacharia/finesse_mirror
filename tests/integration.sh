@@ -1,6 +1,5 @@
 #!/bin/bash
 
 cd ..
-python -m tests run integration
+pytest tests/integration
 cd tests
-

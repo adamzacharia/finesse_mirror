@@ -325,8 +325,8 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s1):
         for j in range(1 + s2):
             nom1 = (
-                ComplexMath.pow_complex(XS, m1 - 2 * i) *
-                ComplexMath.pow_complex(X, m2 - 2 * j)
+                ComplexMath.pow(XS, m1 - 2 * i) *
+                ComplexMath.pow(X, m2 - 2 * j)
             )
             denom1 = (
                 Math.factorial(m1 - 2 * i) *
@@ -336,8 +336,8 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i , j)):
                 nom2 = (
-                    ComplexMath.pow_complex(FS, i - k) *
-                    ComplexMath.pow_complex(F, j - k)
+                    ComplexMath.pow(FS, i - k) *
+                    ComplexMath.pow(F, j - k)
                 )
                 denom2 = (
                     Math.factorial(2 * k) *
@@ -381,16 +381,16 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s3):
         for j in range(1 + s4):
             nom1 = (
-                ComplexMath.pow_complex(XS, m1 - 2 * i - 1) *
-                ComplexMath.pow_complex(X, m2 - 2 * j - 1)
+                ComplexMath.pow(XS, m1 - 2 * i - 1) *
+                ComplexMath.pow(X, m2 - 2 * j - 1)
             )
             denom1 = Math.factorial(m1 - 2 * i - 1) * Math.factorial(m2 - 2 * j - 1)
             z1 = nom1 * Math.msign(i) / denom1
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i, j)):
                 nom2 = (
-                    ComplexMath.pow_complex(FS, i - k) *
-                    ComplexMath.pow_complex(F, j - k)
+                    ComplexMath.pow(FS, i - k) *
+                    ComplexMath.pow(F, j - k)
                 )
                 denom2 = (
                     Math.factorial(2 * k + 1) *
@@ -421,7 +421,7 @@ cdef complex_t k_mm(
         complex_t out2
         complex_t sg, su
 
-    if ComplexMath.ceq(q1, q2):
+    if ComplexMath.eq(q1, q2):
         K = COMPLEX_0
         K0 = 0.0
         k1 = COMPLEX_1
@@ -464,7 +464,7 @@ cdef complex_t k_mm(
 
     out1 = Math.msign(m2)
     out2 = (
-        ComplexMath.pow_complex(COMPLEX_1 + conj(K), 0.5 * (-m1 - m2 -1)) *
+        ComplexMath.pow(COMPLEX_1 + conj(K), 0.5 * (-m1 - m2 -1)) *
         sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + K0)**(m1 + 0.5))
     )
 
@@ -486,7 +486,7 @@ cdef complex_t k_nmnm(
         complex_t z1, z2
 
     if xgamma == 0 and ygamma == 0:
-        if ComplexMath.ceq(qx1, qx2) and ComplexMath.ceq(qy1, qy2):
+        if ComplexMath.eq(qx1, qx2) and ComplexMath.eq(qy1, qy2):
             if n1 == n2 and m1 == m2:
                 return COMPLEX_1
             else:

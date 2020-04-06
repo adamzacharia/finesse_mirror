@@ -32,6 +32,7 @@ def make_PRY_model():
     model.add(Cavity("cavPRY", model.PRM.p2.o, model.PRM.p2.i, model.ITMY.p1.i))
     return model
 
+
 def make_model(itmRc, etmRc, L):
     model = Model()
     L0 = Laser("L0")
@@ -42,14 +43,17 @@ def make_model(itmRc, etmRc, L):
     model.connect(ITM.p2, ETM.p1, L=L)
     return model
 
+
 def add_cavity(model):
     model.add(Cavity("cav", model.ITM.p2.o, model.ITM.p2.i))
 
+
 def analytic_rt_abcd(itmRc, etmRc, L):
     Ms = np.array([[1.0, L], [0.0, 1.0]])
-    Metm_refl = np.array([[1.0, 0.0], [-2.0/etmRc, 1.0]])
-    Mitm_refl = np.array([[1.0, 0.0], [2.0/itmRc, 1.0]])
+    Metm_refl = np.array([[1.0, 0.0], [-2.0 / etmRc, 1.0]])
+    Mitm_refl = np.array([[1.0, 0.0], [2.0 / itmRc, 1.0]])
     return Ms * Metm_refl * Ms * Mitm_refl
+
 
 def main():
     ITM_ROC = -1934.0
@@ -60,10 +64,11 @@ def main():
     print(model.cav.ABCD)
     print(analytic_rt_abcd(ITM_ROC, ETM_ROC, L))
     print(model.cav.stability)
-    print(model.cav.eigenmode)
+    print(model.cav.q)
 
     model2 = make_PRY_model()
     print(model2.cavPRY.stability)
+
 
 if __name__ == "__main__":
     main()
