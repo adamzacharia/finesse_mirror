@@ -52,6 +52,12 @@ def check_module(path):
         if not inspect.isclass(obj):
             continue
 
+        if obj.__module__ != module.__name__:
+            # Reject imported modules.
+            continue
+
+        clsobj = f"{module_path}::{obj.__name__}"
+
         # Parse docstring.
         with warnings.catch_warnings(record=True) as warnlist:
             # Import classdoc so that it triggers warnings caught by the context manager.
@@ -60,14 +66,14 @@ def check_module(path):
 
             if warnlist:
                 for wrng in warnlist:
-                    print(f"{module_path}: numpydoc warning: {wrng.message}")
+                    print(f"{clsobj}: numpydoc warning: {wrng.message}")
 
                 has_issue = True
 
         if "Parameters" in initdoc and initdoc["Parameters"]:
             print(
-                f"{module_path}: constructor parameters should be documented in the class "
-                "docstring, not __init__ (required by numpydoc)."
+                f"{clsobj}: constructor parameters should be documented in the class "
+                "docstring, not __init__ (see https://finesse.readthedocs.io/en/latest/developer/documenting.html#writing-sphinx-compatible-docstrings)."
             )
 
             has_issue = True
