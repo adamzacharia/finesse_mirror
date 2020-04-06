@@ -710,7 +710,17 @@ class ModelElement(object):
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
+
+        # For debugging what causes deepcopy errors
+        # try:
+        #     for key in self.__dict__:
+        #         new.__dict__[key] = deepcopy(self.__dict__[key], memo)
+        # except Exception:
+        #     print("ERROR on deepcopy", key)
+        #     raise
+
         new.__dict__.update(deepcopy(self.__dict__, memo))
+
         # Manually update the weakrefs to be correct
         new.__model = weakref.ref(memo[id(self.__model())])
         return new

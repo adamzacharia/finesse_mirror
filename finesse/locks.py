@@ -132,8 +132,11 @@ class Lock(ModelElement):
 
     def set_sim_handles(self, DC, AC):
         """Sets handles to the carrier and signal simulations."""
-        self.__carrier = DC
-        self.__signal = AC
+        raise NotImplemented(
+            "This should not be storing direct references to the simulation objects"
+        )
+        # self.__carrier = DC
+        # self.__signal = AC
 
     def run(self, index, lock_index):
         """Executes a single step of the locking loop for this Lock.

@@ -11,6 +11,13 @@ from finesse.element import model_parameter, Rebuild
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.matrixfill import laser_fill_rhs, laser_fill_signal
 from finesse.components.node import NodeType, NodeDirection
+from dataclasses import dataclass
+
+
+@dataclass
+class LaserWorkspace:
+    Is = None
+    fsrc = None
 
 
 @model_parameter("P", 1, Rebuild.PlaneWave, units="W")
@@ -113,9 +120,10 @@ class Laser(Connector, FrequencyGenerator):
             del self.__workspace[sim]
 
     def _on_build(self, sim):
-        self.__workspace[sim] = {}
-        self._I = np.eye(sim.nhoms, dtype=np.complex128)
-        self.__workspace[sim]["fsrc"] = None
+        ws = sim.ws[self] = LaserWorkspace()
+
+        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.fsrc = None
 
         # Let's get the correct frequency references from the simulation for filling later
         if self.f.is_tunable:
@@ -123,18 +131,18 @@ class Laser(Connector, FrequencyGenerator):
             # lasers frequency, as it will be changing
             for f in sim.frequencies:
                 if f.symbol == self.f.ref:
-                    self.__workspace[sim]["fsrc"] = f
+                    ws.fsrc = f
                     break
         else:
             # otherwise do some value comparisons
             for f in sim.frequencies:
                 if float(f.f) == float(self.f):
-                    self.__workspace[sim]["fsrc"] = f
+                    ws.fsrc = f
                     break
 
         # Didn't find a Frequency bin for this laser in carrier simulation
         if not sim.is_audio:
-            assert self.__workspace[sim]["fsrc"] is not None
+            assert ws.fsrc is not None
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
 
@@ -146,12 +154,13 @@ class Laser(Connector, FrequencyGenerator):
         laser_fill_signal(self, sim, values)
 
     def _fill_rhs(self, sim):
+        ws = sim.ws[self]
         if sim.is_audio:
             return  # no RHS signal injections heres
 
         values, is_changing = self._eval_parameters()
 
-        fsrc = self.__workspace[sim]["fsrc"]
+        fsrc = ws.fsrc
         laser_fill_rhs(self, sim, values, fsrc.index)
 
     def _fill_qnoise_rhs(self, sim):

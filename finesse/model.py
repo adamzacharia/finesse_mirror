@@ -198,6 +198,12 @@ class Model(object):
         # key errors on the memo as the new nodes haven't been created yet
         sdict = {k: v for k, v in self.__dict__.items() if k != "_Model__cavities"}
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
+
+        if self.is_built:
+            sdict["_Model__carrier"] = None
+            sdict["_Model__signal"] = None
+            sdict["_Model__simulations"] = []
+
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
 
@@ -222,6 +228,11 @@ class Model(object):
             )
 
         new._update_optical_network()
+
+        if self.is_built:
+            # If we deepcopy from a built state then make sure we clean up the model
+            # state to get rid of any old data stored
+            new.unbuild()
 
         return new
 

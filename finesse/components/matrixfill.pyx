@@ -17,6 +17,22 @@ from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
 
+from dataclasses import dataclass
+
+@dataclass
+class MirrorWorkspace:
+    Is  = None
+    K11 = None
+    K12 = None
+    K21 = None
+    K22 = None
+    K11_loss = None
+    K12_loss = None
+    K21_loss = None
+    K22_loss = None
+    knm_matrices = None
+    knm_losses = None
+    _prev_bh = None
 
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
@@ -134,6 +150,8 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         bint is_lower_sb
 
+    ws : MirrorWorkspace = sim.ws[mirror]
+
     # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
     signal_gain = 1 / k0
     signal_gain /= x_scale
@@ -157,16 +175,16 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _tuning, mirror.K11.data, out=mat[:])
+            np.multiply(_r * _tuning, ws.K11.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _ctuning, mirror.K22.data, out=mat[:])
+            np.multiply(_r * _ctuning, ws.K22.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K12.data, out=mat[:])
+            np.multiply(_it, ws.K12.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K21.data, out=mat[:])
+            np.multiply(_it, ws.K21.data, out=mat[:])
 
         if sim.is_audio:
             carrier = sim.DC
@@ -244,7 +262,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
+                np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
 
 
             # extra 180 phase here as we're doing the opposite
@@ -252,7 +270,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
+                np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 
 def beamsplitter_fill(

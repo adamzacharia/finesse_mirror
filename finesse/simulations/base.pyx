@@ -83,7 +83,7 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
-        self.model       = model
+        self.model = model
         self.name = name
         self._to_update   = []
         self.is_audio  = is_audio
@@ -91,6 +91,7 @@ cdef class BaseSimulation:
         self._input_frequencies = frequencies
         self.frequency_map = None
         self.nhoms = 1
+        self.ws = {}
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)

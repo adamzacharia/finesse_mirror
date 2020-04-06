@@ -16,6 +16,7 @@ class TreeNode(object):
         self.__name = name
         self.children = []
         self.parent = parent
+        self.parameters_changing = []
 
     @property
     def name(self):
@@ -39,7 +40,9 @@ class TreeNode(object):
 
     def get_all_parameters_changing(self):
         return reduce(
-            lambda a, b: (*a, *b.parameters_changing), self.get_all_children(), ()
+            lambda a, b: (*a, *b.parameters_changing),
+            self.get_all_children(),
+            (*self.parameters_changing,),
         )
 
     def get_path(self):
