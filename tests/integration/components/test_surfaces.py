@@ -31,7 +31,8 @@ from finesse.components import Beamsplitter, Mirror
 def test_mirror_matches_identical_beamsplitter(Rcx, Rcy):
     """Test that the ABCD matrix of a mirror matches that of an identical beamsplitter.
 
-    The sign of Rc matters when we test against port pairs on the opposite surface.
+    The sign of Rc matters when we test against port pairs on the opposite surface. See
+    https://finesse.readthedocs.io/en/latest/api/components/mirror/generated/finesse.components.mirror.Mirror.ABCD.html#finesse.components.mirror.Mirror.ABCD.
 
     For REFLECTION:
 
