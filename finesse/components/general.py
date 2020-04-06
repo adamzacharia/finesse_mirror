@@ -186,8 +186,6 @@ class Connector(ModelElement):
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = {}
 
-        self.knm_matrices = {}
-        self.knm_losses = {}
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
     def __repr__(self):

@@ -93,10 +93,11 @@ class Isolator(Connector):
                 np.multiply(suppression, ws.K21.data, out=mat[:])
 
     def _allocate_knm_matrices(self, sim, ws):
-        ws.K12 = self.knm_matrices["K12"] = KnmMatrix(
+        ws = sim.ws[sim]
+        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
             ws.Is.copy(), self._model, self, kdir="12"
         )
-        ws.K21 = self.knm_matrices["K21"] = KnmMatrix(
+        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
             ws.Is.copy(), self._model, self, kdir="21"
         )
 
@@ -116,11 +117,12 @@ class Isolator(Connector):
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+        ws = sim.ws[self]
         if direction == KnmIsolatorNodeDirection.I12:
-            Knm = self.knm_matrices["K12"].data
+            Knm = ws.knm_matrices["K12"].data
             nr = nr2
         elif direction == KnmIsolatorNodeDirection.I21:
-            Knm = self.knm_matrices["K21"].data
+            Knm = ws.knm_matrices["K21"].data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
