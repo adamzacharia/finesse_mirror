@@ -2,20 +2,11 @@
 from setuptools import setup, find_packages
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
-import pkg_resources
 import os
 import sys
 import platform
 
 SYS_NAME = platform.system()
-
-
-def is_installed(requirement):
-    try:
-        pkg_resources.require(requirement)
-    except pkg_resources.ResolutionError:
-        return False
-    return True
 
 
 def get_conda_paths():
@@ -27,15 +18,6 @@ def get_conda_paths():
         return (os.path.join(library, "include"), os.path.join(library, "lib"))
     except KeyError:
         return (None, None)
-
-
-if not is_installed("numpy>=1.11.0"):
-    print(
-        "Error: numpy needs to be installed first. "
-        "You can install it via:\n$ pip install numpy",
-        file=sys.stderr,
-    )
-    exit(1)
 
 
 def make_extension(relpath, **kwargs):
@@ -236,13 +218,14 @@ if __name__ == "__main__" and SYS_NAME != "Windows":
     make_parallel_build()
 
 setup(
+    # package descriptions
     name="finesse",
-    python_requires=">=3.7",
-    use_scm_version={"write_to": "finesse/version.py"},
     description=("Finesse is a simulation program for laser interferometers"),
-    license="GPL",
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
+    # versioning
+    use_scm_version={"write_to": "finesse/version.py"},
+    # extensions
     packages=find_packages(),
     ext_package="finesse",
     ext_modules=ext_modules(),
@@ -251,9 +234,14 @@ setup(
     package_data={
         "finesse": ["plotting/style/*.mplstyle", "cmath/*.pxd", "simulations/*.pxd"]
     },
+    # requirements
+    python_requires=">=3.7",
     install_requires=REQUIRES,
     setup_requires=["setuptools_scm", "numpy"],
     extras_require=EXTRAS,
+    # other
+    license="GPL",
     classifiers=CLASSIFIERS,
+    # CLI
     entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"],},
 )

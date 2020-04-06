@@ -8,7 +8,6 @@
 -r requirements-doc.txt
 
 # Extras
-# TODO (sjr) pin package versions
-black
+black == 19.10b0
 pre-commit
-pylint
+pylint == 2.4.4

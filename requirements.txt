@@ -1,12 +1,14 @@
-# TODO (sjr) pin package versions
+# TODO (sjr) pin package versions - the below minimum versions
+#            work but likely want to pin at specific versions
+#            (or max versions) for some packages
 
 numpy >= 1.11.0
-scipy
+scipy >= 1.4.0
 matplotlib >= 3.0.0
 cython >= 0.29
-networkx
+networkx >= 2.4
 sly == 0.3
-h5py
-click
-tabulate
-deprecated
+h5py >= 2.10.0
+click >= 7.1.0
+tabulate >= 0.8.7
+deprecated >= 1.2.0
