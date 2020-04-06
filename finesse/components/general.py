@@ -561,10 +561,10 @@ class Surface(ABC, Connector):
         Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
         astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
 
-    mass : :class:`.parameter`
+    mass : :class:`.parameter`, optional
         Mass of the surface (in kilograms).
 
-    signal_gain : :class:`.parameter`
+    signal_gain : :class:`.parameter`, optional
         Actuator gain for applied signals (in metres / volt).
     """
 
