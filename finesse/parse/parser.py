@@ -108,7 +108,7 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "xaxis": analysis.axes.X1Axis,
+        "xaxis": analysis.coroutines.xaxis,
     }
 
     def __init__(self, prefix=None):
@@ -318,7 +318,7 @@ class KatParser:
                 raise
 
         if not analyses:
-            analyses.append(analysis.axes.X0Axis(model))
+            analyses.append(analysis.coroutines.noxaxis())
 
         for comp in model.elements.values():
             for param in comp._params:
@@ -395,7 +395,6 @@ class _KatLEX(Lexer):
         "laser",
         "qshot",
         "space",
-        "xaxis",
         "attr",
         "fsig",
         "func",

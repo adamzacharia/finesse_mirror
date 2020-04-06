@@ -48,7 +48,7 @@ def run_axes_scan(
         if not need_matrix_solve:
             mask_this_point = carrier.modal_update()
             break
-            
+
         if has_locks:
             for lock in locks:
                 lock.reset()

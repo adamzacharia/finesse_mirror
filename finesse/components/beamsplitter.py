@@ -25,38 +25,10 @@ from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType
-from finesse.components.matrixfill import beamsplitter_fill
+from finesse.components.matrixfill import beamsplitter_fill, BeamsplitterWorkspace
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
-
-from dataclasses import dataclass
-
-
-@dataclass
-class BeamsplitterWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K13 = None
-    K31 = None
-    K24 = None
-    K42 = None
-    K34 = None
-    K43 = None
-
-    K12_loss = None
-    K21_loss = None
-    K13_loss = None
-    K31_loss = None
-    K24_loss = None
-    K42_loss = None
-    K34_loss = None
-    K43_loss = None
-
-    knm_matrices = None
-    knm_losses = None
-    _prev_bh = None
 
 
 @enum.unique
@@ -488,7 +460,7 @@ class Beamsplitter(Surface):
 
             ws.knm_losses[f"K{c}_loss"] = losses.copy()
 
-            setattr(ws, f"K{c}", ws.knm_losses[f"K{c}"])
+            setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
             setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
 
     def _compute_knm_matrix_bayer_helms(

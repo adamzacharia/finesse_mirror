@@ -13,7 +13,7 @@ import logging
 import sys
 
 from finesse.exceptions import FinesseException
-from finesse.kat import Kat
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ class BaseAnalysis(metaclass=abc.ABCMeta):
     def __init__(self, model):
         self._solution = None
         self._constraints = []
+        from finesse.kat import Kat
 
         if isinstance(model, Kat):
             model = model.model

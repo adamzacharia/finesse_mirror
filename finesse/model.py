@@ -165,8 +165,6 @@ class Model(object):
 
         self.__simulations = []  # list of simulations this model is associated with
 
-        self.xaxis = None
-        self.x2axis = None
         self.yaxis = None
 
         # constants

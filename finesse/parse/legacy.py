@@ -10,6 +10,7 @@ import re
 from sly import Lexer, Parser
 
 import finesse.analysis as analysis
+import finesse.analysis.coroutines as cr
 import finesse.components as components
 import finesse.detectors as detectors
 import finesse.element as element
@@ -806,7 +807,7 @@ class KatParser:
                         setattr(component, put["parameter"], value)
 
         if not analyses:
-            analyses.append(analysis.axes.X0Axis(model))
+            analyses.append(cr.noxaxis())
 
         return Kat(model, analyses)
 

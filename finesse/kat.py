@@ -1,6 +1,7 @@
 import copy
 from finesse.model import Model
 import logging
+import finesse.analysis.coroutines as cr
 
 LOGGER = logging.getLogger(__name__)
 
@@ -16,13 +17,15 @@ class Kat(object):
 
     def run(self, **kwargs):
         if len(self.analyses) > 1:
-            return {analysis: analysis.run(**kwargs) for analysis in self.analyses}
-
-        return self.analyses[0].run(**kwargs)
+            return {
+                analysis.name: cr.run(self.model, self.analyses[0])
+                for analysis in self.analyses
+            }
+        else:
+            return cr.run(self.model, self.analyses[0])
 
     def __parse(self, commands, replace_analyses=False, finesse2=False):
         from finesse.parse import get_parser
-        from finesse.analysis.axes import X0Axis
 
         try:
             k = get_parser(finesse2)
@@ -51,16 +54,18 @@ class Kat(object):
                 return
             if exception:
                 raise e
+
         if self.model is None:
             self.__model = newkat.model
         if not replace_analyses:
             newkat.analyses.extend(self.analyses)
         self.analyses = []
+
         for analysis in newkat.analyses:
-            if not isinstance(analysis, X0Axis):
-                self.analyses.append(analysis)
+            self.analyses.append(analysis)
+
         if not self.analyses:
-            self.analyses.append(X0Axis(self.model))
+            self.analyses.append(cr.noxaxis())
 
     def parse(self, commands, replace_analyses=False):
         """
