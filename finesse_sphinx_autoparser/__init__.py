@@ -16,14 +16,8 @@ cross-references to components, etc., e.g. :ref:`~katscript.beam_splitter`.
 Author: Sean Leavey
 """
 
-import inspect
 from collections import defaultdict
-from inspect import Signature, Parameter
-from sphinx.ext.autodoc import Documenter, ClassDocumenter, ModuleLevelDocumenter
-from sphinx.ext.napoleon.docstring import NumpyDocstring
-from sphinx.util.docstrings import prepare_docstring
-from sphinx.util import force_decode
-from sphinx.util.inspect import stringify_signature
+from sphinx.ext.autodoc import ModuleLevelDocumenter
 from numpydoc.docscrape import FunctionDoc, ClassDoc
 from finesse.parse import KatParser
 
