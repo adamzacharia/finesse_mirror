@@ -81,6 +81,9 @@ class OpticalPath(object):
     def length(self):
         """The length of the optical path.
 
-        :getter: Returns the total traversed length of the optical path [in metres].
+        This returns the optical path length, i.e. the geometric length of each space scaled by its
+        refractive index.
+
+        :getter: Returns the total traversed length of the optical path (in metres).
         """
         return sum([space.L / space.nr for space in self.spaces])

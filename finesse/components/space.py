@@ -38,14 +38,13 @@ class Space(Connector):
         Port to connect
 
     L : float, optional
-        Length of newly created :class:`.Space` instance, default is 0.0.
+        Geometric length of newly created :class:`.Space` instance; defaults to 0.
 
     nr : float, optional
-        Index of refraction of newly created :class:`.Space` instance,
-        default is unity.
+        Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1):
+    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port "
