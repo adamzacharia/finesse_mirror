@@ -168,15 +168,32 @@ def ext_modules():
     )
 
 
+REQUIRES = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "cython",
+    "networkx",
+    "sly",
+    "h5py",
+    "click",
+    "tabulate",
+    "deprecated",
+]
+
 EXTRAS = {
     "dev": [
-        "sphinx >= 2.4",
+        "sphinx",
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
+        "sphinxcontrib-programoutput",
         "numpydoc",
         "pytest",
-        "Faker == 4.0.2",
+        "Faker",
+        "black",
+        "pre-commit",
+        "pylint",
     ]
 }
 
@@ -190,21 +207,6 @@ CLASSIFIERS = [
 
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
-
-
-def read_requirements(fname):
-    reqfile = read(fname)
-    reqs = []
-    for requirement in reqfile.splitlines():
-        requirement = requirement.strip()
-        if (
-            "sphinx" in requirement
-            or requirement == "pylint"
-            or requirement == "numpydoc"
-        ):
-            continue
-        reqs.append(requirement)
-    return reqs
 
 
 def make_parallel_build():
@@ -249,8 +251,8 @@ setup(
     package_data={
         "finesse": ["plotting/style/*.mplstyle", "cmath/*.pxd", "simulations/*.pxd"]
     },
-    install_requires=read_requirements("requirements.txt"),
-    setup_requires=["setuptools_scm"],
+    install_requires=REQUIRES,
+    setup_requires=["setuptools_scm", "numpy"],
     extras_require=EXTRAS,
     classifiers=CLASSIFIERS,
     entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"],},

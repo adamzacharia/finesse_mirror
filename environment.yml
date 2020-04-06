@@ -3,23 +3,6 @@ channels:
 - conda
 dependencies:
   - suitesparse
-  - tabulate
-  - click
-  - numpy>=1.11.0
-  - scipy
-  - matplotlib
-  - cython>=0.29
-  - networkx
-  - h5py
-  - pylint
   - pip
   - pip:
-    - sly==0.3
-    - sphinx==2.3.1
-    - sphinx_rtd_theme
-    - sphinxcontrib-bibtex
-    - sphinxcontrib-katex
-    - numpydoc
-    - black
-    - pre-commit
-    - deprecated
+    - -r requirements-dev.txt

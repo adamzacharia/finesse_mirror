@@ -1,0 +1,14 @@
+# Core
+-r requirements.txt
+
+# Tests
+-r requirements-test.txt
+
+# Docs
+-r requirements-doc.txt
+
+# Extras
+# TODO (sjr) pin package versions
+black
+pre-commit
+pylint
