@@ -115,6 +115,8 @@ class Tree:
     def draw_tree(self, coupling_types=None):
         """Draw the tree in textual form.
 
+        Based on https://stackoverflow.com/a/49638425/2251982.
+
         Parameters
         ----------
         coupling_types : sequence of int, optional
