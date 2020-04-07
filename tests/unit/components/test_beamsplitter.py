@@ -13,7 +13,7 @@ def component():
     return Beamsplitter
 
 
-class TestBeamsplitter(TestSurface):
+class TestBeamsplitterSurface(TestSurface):
     pass
 
 

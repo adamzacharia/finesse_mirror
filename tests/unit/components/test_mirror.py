@@ -13,7 +13,7 @@ def component():
     return Mirror
 
 
-class TestMirror(TestSurface):
+class TestMirrorSurface(TestSurface):
     pass
 
 
