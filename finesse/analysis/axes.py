@@ -17,7 +17,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def noxaxis(model):
-    return ac.noxaxis().run(model)
+    return ac.Noxaxis().run(model).get("/noxaxis")
 
 
 def xaxis(
@@ -28,8 +28,10 @@ def xaxis(
     mode: str = "lin",
     offset: bool = False,
 ):
-    return ac.Xaxis(param, start, stop, steps, mode=mode, offset=offset).run(
-        param.owner._model
+    return (
+        ac.Xaxis(param, start, stop, steps, mode=mode, offset=offset)
+        .run(param.owner._model)
+        .get("/xaxis")
     )
 
 

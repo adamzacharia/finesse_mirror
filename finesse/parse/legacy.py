@@ -807,7 +807,7 @@ class KatParser:
                         setattr(component, put["parameter"], value)
 
         if not analyses:
-            analyses.append(finesse.analysis.actions.Noxaxis())
+            analyses.append(analysis.actions.Noxaxis())
 
         return Kat(model, analyses)
 
