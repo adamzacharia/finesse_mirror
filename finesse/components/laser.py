@@ -9,15 +9,12 @@ from finesse.utilities.maths import zrotate
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
-from finesse.components.matrixfill import laser_fill_rhs, laser_fill_signal
+from finesse.components.matrixfill import (
+    laser_fill_rhs,
+    laser_fill_signal,
+    LaserWorkspace,
+)
 from finesse.components.node import NodeType, NodeDirection
-from dataclasses import dataclass
-
-
-@dataclass
-class LaserWorkspace:
-    Is = None
-    fsrc = None
 
 
 @model_parameter("P", 1, Rebuild.PlaneWave, units="W")

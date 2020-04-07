@@ -20,6 +20,11 @@ from finesse.simulations cimport BaseSimulation
 from dataclasses import dataclass
 
 @dataclass
+class LaserWorkspace:
+    Is = None
+    fsrc = None
+
+@dataclass
 class MirrorWorkspace:
     Is  = None
     K11 = None
@@ -883,6 +888,8 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
         complex_t phase_sig
         complex_t freq_sig
 
+    ws : LaserWorkspace = sim.ws[laser]
+
     for freq_idx in range(Nfreqs):
         freq = sim.frequencies[freq_idx]
         carrier = DC.frequencies[freq.audio_carrier_index]
@@ -914,13 +921,13 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
 
 
         with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * amp_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * amp_sig, out=mat[:])
 
         with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * phase_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * phase_sig, out=mat[:])
 
         with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * freq_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * freq_sig, out=mat[:])
 
 
 cdef complex_t free_mass_tf(double f) nogil:
