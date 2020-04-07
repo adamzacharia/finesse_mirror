@@ -319,6 +319,10 @@ class KatParser:
 
         if not analyses:
             analyses.append(analysis.actions.Noxaxis())
+        elif len(analyses) > 1:
+            raise ValueError(
+                "Multiple analysis commands were found. Please combine multiple analyses using serial or parallel"
+            )
 
         for comp in model.elements.values():
             for param in comp._params:
@@ -327,7 +331,7 @@ class KatParser:
         for cav in model.cavities:
             cav.update()
 
-        return Kat(model, analyses)
+        return Kat(model, analyses[0])
 
 
 class _KatLEX(Lexer):

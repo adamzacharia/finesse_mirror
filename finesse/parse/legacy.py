@@ -806,6 +806,11 @@ class KatParser:
                     else:
                         setattr(component, put["parameter"], value)
 
+        if len(analyses) > 1:
+            raise NotImplemented(
+                "Handling multiple analyses for legacy parsing not implemented yet"
+            )
+
         if not analyses:
             analyses.append(analysis.actions.Noxaxis())
 
