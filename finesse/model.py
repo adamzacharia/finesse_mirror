@@ -49,7 +49,7 @@ from finesse.exceptions import (
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
-from finesse.paths import OpticalPath
+from finesse.paths import OpticalPath, Tree
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
@@ -1795,6 +1795,29 @@ class Model(object):
             for node in path
         }
         return self.__network.subgraph(nodes_between_set)
+
+    def tree(self, root):
+        """Retrieves a tree containing the network representing the components connected to the \
+        specified root.
+
+        Parameters
+        ----------
+        root : :class:`.ModelElement`
+            The component to use as the root of the tree.
+
+        Returns
+        -------
+        :class:`.Tree`
+            The tree.
+
+        Raises
+        ------
+        ValueError
+            If the specified root is not a model element.
+        """
+        if root not in self.__components:
+            raise ValueError("Specified root is not a component.")
+        return Tree(self.to_component_network(), root.name)
 
     def detect_mismatches(self, use_last_trace=True):
         """Detect mismatches at each surface of the model.
