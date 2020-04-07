@@ -11,13 +11,13 @@ from finesse.solutions import ArraySolution
 from finesse.exceptions import ParameterLocked
 from finesse.analysis.base import BaseAnalysis
 from finesse.element import Parameter
-import finesse.analysis.coroutines as cr
+import finesse.analysis.actions as ac
 
 LOGGER = logging.getLogger(__name__)
 
 
 def noxaxis(model):
-    return cr.run(model, cr.noxaxis())
+    return ac.noxaxis().run(model)
 
 
 def xaxis(
@@ -28,9 +28,8 @@ def xaxis(
     mode: str = "lin",
     offset: bool = False,
 ):
-    return cr.run(
-        param.owner._model,
-        cr.xaxis(param, start, stop, steps, mode=mode, offset=offset),
+    return ac.Xaxis(param, start, stop, steps, mode=mode, offset=offset).run(
+        param.owner._model
     )
 
 

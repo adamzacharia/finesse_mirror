@@ -22,6 +22,10 @@ class TreeNode(object):
     def name(self):
         return self.__name
 
+    def add(self, child):
+        self.children.append(child)
+        child.parent = self
+
     def get_all_children(self):
         rtn = [*self.children]
         for child in self.children:

@@ -39,7 +39,7 @@ def run_axes_scan(
     for idx in np.ndindex(out_shape):
 
         if pre_step is not None:
-            pre_step.send((solution, carrier.model))
+            pre_step.do(solution, carrier.model)
 
         # Update parameters being tuned by this xaxis
         for p, ax, i, offset in zip(params, axes, idx, offsets):
@@ -93,4 +93,4 @@ def run_axes_scan(
         solution.update(idx, mask_this_point)
 
         if post_step is not None:
-            post_step.send((solution, carrier.model))
+            post_step.do(solution, carrier.model)

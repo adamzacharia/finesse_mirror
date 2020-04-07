@@ -1,7 +1,9 @@
 import copy
 from finesse.model import Model
 import logging
-import finesse.analysis.coroutines as cr
+import finesse.analysis.actions as ac
+from finesse.solutions import BaseSolution
+from finesse.analysis.actions import Parallel
 
 LOGGER = logging.getLogger(__name__)
 
@@ -17,12 +19,21 @@ class Kat(object):
 
     def run(self, **kwargs):
         if len(self.analyses) > 1:
-            return {
-                analysis.name: cr.run(self.model, self.analyses[0])
-                for analysis in self.analyses
-            }
+            analysis = Parallel(*self.analyses)
         else:
-            return cr.run(self.model, self.analyses[0])
+            analysis = self.analyses[0]
+
+        s = analysis.run(self.model)
+
+        # Return first actual solution for something rather than base
+        # unless there's multiple children
+        while type(s) is BaseSolution and len(s.children) == 1:
+            _s = s.children[0]
+            _s.parent = None
+            s.children.clear()
+            s = _s
+
+        return s
 
     def __parse(self, commands, replace_analyses=False, finesse2=False):
         from finesse.parse import get_parser
@@ -65,7 +76,7 @@ class Kat(object):
             self.analyses.append(analysis)
 
         if not self.analyses:
-            self.analyses.append(cr.noxaxis())
+            self.analyses.append(ac.noxaxis())
 
     def parse(self, commands, replace_analyses=False):
         """

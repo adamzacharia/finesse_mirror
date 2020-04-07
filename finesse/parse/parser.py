@@ -108,7 +108,7 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "xaxis": analysis.coroutines.xaxis,
+        "xaxis": analysis.actions.Xaxis,
     }
 
     def __init__(self, prefix=None):
@@ -318,7 +318,7 @@ class KatParser:
                 raise
 
         if not analyses:
-            analyses.append(analysis.coroutines.noxaxis())
+            analyses.append(analysis.actions.Noxaxis())
 
         for comp in model.elements.values():
             for param in comp._params:
