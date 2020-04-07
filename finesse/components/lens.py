@@ -30,13 +30,19 @@ class KnmLensNodeDirection(enum.IntEnum):
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
 
+    Notes
+    -----
+    The specified focal length `f` is only accurate when the lens is attached to spaces with index
+    of refraction close to 1. This component exists so that one can use the intuitive focal length
+    parameter instead of having to set radii of curvature as with e.g. :class:`Mirror`.
+
     Parameters
     ----------
     name : str
         Name of newly created lens.
 
     f : float, optional
-        Focal length of the lens in metres, defaults to infinity.
+        Focal length of the lens in metres; defaults to infinity.
     """
 
     def __init__(self, name, f=np.inf):
