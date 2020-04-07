@@ -8,32 +8,27 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Joint(Connector):
-    """
-    A class representing a mechanical joint between two mechanical ports
-    in the interferometer configuration.
+    """Represents a mechanical joint between two mechanical ports in the model.
 
     TODO:
         - Need some way of specifying transfer functions for coupling
           between the two ports in question.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of newly created joint.
+
+    portA : :class:`.Port`, optional
+        Port to connect
+
+    portB : :class:`.Port`, optional
+        Port to connect
+
+    connections : ?
     """
 
     def __init__(self, name=None, portA=None, portB=None, connections=None):
-        """
-        Constructs a new instance of `Joint` with the specified properties.
-
-        Parameters
-        ----------
-        name : str, optional
-            Name of newly created :class:`.Joint` instance.
-
-        portA : :class:`.Port`, optional
-            Port to connect
-
-        portB : :class:`.Port`, optional
-            Port to connect
-
-        connections : ?
-        """
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a joint with only one port "

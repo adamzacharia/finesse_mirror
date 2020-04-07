@@ -11,8 +11,36 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Lock(ModelElement):
-    """A simple lock which computes and applies the feedback to a given
-    parameter using an error signal."""
+    """A simple lock which computes and applies the feedback to a given parameter using an error \
+    signal.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created lock.
+
+    errsig : Any
+        An error signal parameter or an object capable of producing a real-type error signal. This
+        is typically a demodulated :class:`finesse.detectors.PowerDetector` instance (or the name of
+        the instance).
+
+    feedback_to : :class:`finesse.element.Parameter`
+        A parameter of the model to apply the locks' feedback signal to.
+
+    gain : float
+        Control loop gain.
+
+    accuracy : float
+        Threshold to decide whether the loop is locked.
+
+    additive_fb : bool, optional
+        Adds the feedback signal to the initially set value of the `feedback_to` parameter. Defaults
+        to false.
+
+    initial_only : bool, optional
+        The lock stops after the first data point so that only the initial lock is found and the
+        rest is computed without locking. Defaults to false.
+    """
 
     def __init__(
         self,
@@ -24,36 +52,6 @@ class Lock(ModelElement):
         additive_fb=False,
         initial_only=False,
     ):
-        """Constructs a new Lock instance.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of the lock.
-
-        errsig : Any
-            An error signal parameter or an object capable of producing
-            a real-type error signal. This is typically a demodulated
-            :class:`finesse.detectors.PowerDetector` instance (or the name
-            of the instance).
-
-        feedback_to : :class:`finesse.element.Parameter`
-            A parameter of the model to apply the locks' feedback signal to.
-
-        gain : float
-            Control loop gain.
-
-        accuracy : float
-            Threshold to decide whether the loop is locked.
-
-        additive_fb : bool, optional
-            Adds the feedback signal to the initially set value of the `feedback_to`
-            parameter. Defaults to false.
-
-        initial_only : bool, optional
-            The lock stops after the first data point so that only the initial lock
-            is found and the rest is computed without locking. Defaults to false.
-        """
         super().__init__(name)
 
         if isinstance(errsig, str):

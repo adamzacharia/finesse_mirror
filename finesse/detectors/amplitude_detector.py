@@ -15,33 +15,28 @@ LOGGER = logging.getLogger(__name__)
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class AmplitudeDetector(Detector):
-    """
-    A class representing an amplitude detector which calculates the amplitude
-    and phase of light fields at one frequency.
+    """Represents an amplitude detector which calculates the amplitude and phase of light fields \
+    at one frequency.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    f : float
+        Frequency of light to detect (in Hz).
+
+    n : int, optional
+        TEM mode number in the x-direction. Defaults to 0.
+
+    m : int, optional
+        TEM mode number in the y-direction. Defaults to 0.
     """
 
     def __init__(self, name, node, f, n=None, m=None):
-        """
-        Constructs a new `AmplitudeDetector` instance with the
-        specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Unique name of newly created detector instance.
-
-        node : :class:`.Node`
-            Node to read output from.
-
-        f : float
-            Frequency of light to detect (in Hz).
-
-        n : int, optional
-            TEM mode number in the x-direction. Defaults to 0.
-
-        m : int, optional
-            TEM mode number in the y-direction. Defaults to 0.
-        """
         Detector.__init__(self, name, node, dtype=np.complex128, label="Amplitude")
 
         self.f = f

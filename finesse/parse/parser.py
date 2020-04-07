@@ -45,7 +45,13 @@ def startnode(model, node):  # __NODOC__
 
 
 class KatParser:
-    """Kat file lexer, parser and builder."""
+    """Kat file lexer, parser and builder.
+
+    Parameters
+    ----------
+    prefix : str, optional
+        String to prefix each constructed component's name with.
+    """
 
     # Mappings of component names to constructors. These are defined in
     # separate dictionaries, which are constructed in separate passes,
@@ -112,13 +118,6 @@ class KatParser:
     }
 
     def __init__(self, prefix=None):
-        """
-        Parameters
-        ----------
-        prefix : str, optional
-            String to prefix each constructed component's name with.
-        """
-
         self.lexer = _KatLEX()
         self.parser = _KatYACC(prefix)
         self.reset()

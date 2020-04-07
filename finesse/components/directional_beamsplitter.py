@@ -14,19 +14,15 @@ LOGGER = logging.getLogger(__name__)
 
 class DirectionalBeamsplitter(Connector):
     """
-    A class representing a directional beamsplitter optical component.
+    Represents a directional beamsplitter optical component.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created directional beamsplitter.
     """
 
     def __init__(self, name):
-        """
-        Constructs a new `DirectionalBeamsplitter` with the specified
-        properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created `DirectionalBeamsplitter` instance.
-        """
         super().__init__(name)
 
         self._add_port("p1", NodeType.OPTICAL)

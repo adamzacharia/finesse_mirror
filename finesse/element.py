@@ -666,11 +666,15 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
 
 
 class ModelElement(object):
-    """
-    The base class for any object which can be an element of a :class:`.Model`.
+    """Base for any object which can be an element of a :class:`.Model`.
 
-    When added to a model it will attempt to call the method `_on_add` so that
-    the element can do some initialisation if required.
+    When added to a model it will attempt to call the method `_on_add` so that the element can do
+    some initialisation if required.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created model element.
     """
 
     # A global dictionary to keep a record of all the declared
@@ -694,14 +698,6 @@ class ModelElement(object):
         return instance
 
     def __init__(self, name):
-        """
-        Constructs a new `ModelElement` instance.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created sub-instance of `ModelElement`.
-        """
         self.__model = None
         self.__name = check_name(name)
         self._add_to_model_namespace = True

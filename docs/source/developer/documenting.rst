@@ -61,16 +61,24 @@ Writing Sphinx Compatible Docstrings
 ====================================
 
 To produce well formatted API documentation for Finesse, all module, class and function docstrings
-will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow
-the link for the style guide). If you installed Python through Anaconda then you should already
-have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to retrieve it.
+will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style
+(follow the link for the style guide). If you installed Python through Anaconda then you should
+already have the ``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to
+retrieve it.
+
+.. note::
+
+    In contrast to `PEP-257 <https://www.python.org/dev/peps/pep-0257/>`__, numpydoc asks for class
+    ``__init__`` methods to be documented in the class docstring, not under the ``__init__`` method
+    itself.
 
 .. note::
 
     There is currently no directly supported method for documenting properties in numpydoc, instead
-    you should use the Sphinx formatting syntax in the docstrings for a class property. This involves
-    using docstrings only for the "getter" and passing the tags `:getter:` and `:setter:` to document
-    both. An example is shown below for the tuning (:math:`\phi`) property of the class :class:`.Surface`::
+    you should use the Sphinx formatting syntax in the docstrings for a class property. This
+    involves using docstrings only for the "getter" and passing the tags `:getter:` and `:setter:`
+    to document both. An example is shown below for the tuning (:math:`\phi`) property of the class
+    :class:`.Surface`::
 
         @property
         def phi(self):

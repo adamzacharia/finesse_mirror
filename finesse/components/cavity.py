@@ -21,37 +21,30 @@ from finesse.components.space import Space
 
 
 class Cavity(ModelElement):
-    """
-    A class representing a cavity-type object in an interferometer
-    configuration.
+    """Represents a cavity in an interferometer configuration.
 
-    This class stores the shortest path between the start node
-    and end node of the cavity and performs operations on it such
-    as setting all the node :class:`.BeamParam` instances along the
+    This class stores the shortest path between the start node and end node of the cavity and
+    performs operations on it such as setting all the node :class:`.BeamParam` instances along the
     path.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created cavity.
+
+    source_node : :class:`.OpticalNode`
+        Node that the cavity path starts from.
+
+    target_node : :class:`.OpticalNode`
+        Node that the cavity path ends at, must be associated with the same component as
+        `source_node`.
+
+    via_node : :class:`.OpticalNode`, optional
+        Node that the cavity path must traverse via, defaults to `None` so that no specified via
+        node must be traversed.
     """
 
     def __init__(self, name, source_node, target_node, via_node=None):
-        """
-        Constructs a new `Cavity` instance around the specified
-        nodes.
-
-        Parameters
-        ----------
-        name : str
-            Name of newly created `Cavity` instance.
-
-        source_node : :class:`.OpticalNode`
-            Node that the cavity path starts from.
-
-        target_node : :class:`.OpticalNode`
-            Node that the cavity path ends at, must be associated with
-            the same component as `source_node`.
-
-        via_node : :class:`.OpticalNode`, optional
-            Node that the cavity path must traverse via, defaults to
-            `None` so that no specified via node must be traversed.
-        """
         super().__init__(name)
         if source_node.component != target_node.component:
             raise Exception(
@@ -153,7 +146,7 @@ class Cavity(ModelElement):
 
     @property
     def round_trip_length(self):
-        """The round-trip length of the cavity [in metres].
+        """The round-trip length of the cavity (in metres).
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """

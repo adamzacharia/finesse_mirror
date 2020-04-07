@@ -115,9 +115,17 @@ class Fsig(ModelElement):
 
 
 class Frequency(object):
-    """An object representation of a frequency "bin" with a specific index.
+    """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.
+
+    Parameters
+    ----------
+    name : str
+        Name of the frequency.
+
+    order : int, optional
+        The order of the frequency, defaults to zero.
     """
 
     def __init__(
@@ -130,17 +138,6 @@ class Frequency(object):
         audio_carrier_index=None,
         audio_order=0,
     ):
-        """Constructs a new `Frequency` object with the specified
-        values.
-
-        Parameters
-        ----------
-        name : str
-            Name of the frequency.
-
-        order : int, optional
-            The order of the frequency, defaults to zero.
-        """
         self.__name = name
         self.__symbol = symbol
         self.__index = index

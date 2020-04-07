@@ -25,6 +25,7 @@
     getting_started/index
     manual/index
     usage/index
+    syntax/index
     api/index
     developer/index
 

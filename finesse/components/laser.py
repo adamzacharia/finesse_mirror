@@ -21,30 +21,25 @@ from finesse.components.node import NodeType, NodeDirection
 @model_parameter("phase", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter("f", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
 class Laser(Connector, FrequencyGenerator):
-    """
-    An object which produces a beam with associated
-    properties such as power and frequency.
+    """Represents a laser producing a beam with associated properties such as power and frequency.
+
+    Parameters
+    ----------
+    name : str
+        Name of the newly created laser.
+
+    P : float, optional
+        Power of the laser (in Watts), defaults to 1 W.
+
+    f : float or :class:`.Frequency`, optional
+        Frequency-offset of the laser from the default (in Hz) or
+        :class:`.Frequency` object. Defaults to 0 Hz offset.
+
+    phase : float, optional
+        Phase-offset of the laser from the default, defaults to zero.
     """
 
     def __init__(self, name, P=1, f=0, phase=0):
-        """
-        Constructs a new `Laser` instance with the specified properties.
-
-        Parameters
-        ----------
-        name : str
-            Name of the laser instance.
-
-        P : float, optional
-            Power of the laser (in Watts), defaults to 1 W.
-
-        f : float or :class:`.Frequency`, optional
-            Frequency-offset of the laser from the default (in Hz) or
-            :class:`.Frequency` object. Defaults to 0 Hz offset.
-
-        phase : float, optional
-            Phase-offset of the laser from the default, defaults to zero.
-        """
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 

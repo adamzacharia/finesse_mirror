@@ -30,12 +30,10 @@ class CavityProperty(enum.Enum):
 class CavityPropertyDetector(Detector):
     """Probe for detecting the properties of a cavity.
 
-    Constructs a new `CavityPropertyDetector` instance.
-
     Parameters
     ----------
     name : str
-        Unique name of the detector.
+        Name of newly created cavity property detector.
 
     cavity : str
         Name of the cavity to probe.

@@ -18,29 +18,28 @@ TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 
 class ABCDSolution(BaseSolution):
-    """Solution for a composite ABCD calculation."""
+    """Solution for a composite ABCD calculation.
+
+    Parameters
+    ----------
+    M : array-like or two-element tuple of array-like
+        The ABCD matrix / matrices.
+
+    direction : str
+        Direction / plane of computation.
+
+        ``"both"`` indicates that `M` is a tuple of the ABCD matrices
+        computed over both the tangential and sagittal planes.
+
+        ``"x"`` implies M is the ABCD matrix computed over the tangential plane.
+
+        ``"y"`` implies M is the ABCD matrix computed over the sagittal plane.
+
+    symbolic : bool
+        Flag indicating whether the calculations are symbolic.
+    """
 
     def __init__(self, M, direction, symbolic):
-        """Constructs a new instance of `ABCDSolution`.
-
-        Parameters
-        ----------
-        M : array-like or two-element tuple of array-like
-            The ABCD matrix / matrices.
-
-        direction : str
-            Direction / plane of computation.
-
-            ``"both"`` indicates that `M` is a tuple of the ABCD matrices
-            computed over both the tangential and sagittal planes.
-
-            ``"x"`` implies M is the ABCD matrix computed over the tangential plane.
-
-            ``"y"`` implies M is the ABCD matrix computed over the sagittal plane.
-
-        symbolic : bool
-            Flag indicating whether the calculations are symbolic.
-        """
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -174,19 +173,17 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 
     Concrete subclasses store beam trace results for simulations (through calls to
     :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.utility_trace`).
+
+    Parameters
+    ----------
+    trace_results : OrderedDict
+        The results of the beam trace.
+
+    model : :class:`.Model`
+        The model instance associated with the trace.
     """
 
     def __init__(self, trace_results, model):
-        """Constructs a new instance of `BaseTraceSolution`.
-
-        Parameters
-        ----------
-        trace_results : OrderedDict
-            The results of the beam trace.
-
-        model : :class:`.Model`
-            The model instance associated with the trace.
-        """
         self._data = trace_results
         self._model = model
 

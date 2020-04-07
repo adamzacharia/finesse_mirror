@@ -9,3 +9,11 @@ repos:
       rev: 19.10b0
       hooks:
           - id: black
+    - repo: local
+      hooks:
+          - id: check-class-docstrings
+            name: Check class docstrings
+            description: Check class docstrings conform to numpydoc recommendations.
+            entry: ./scripts/check_docstrings.py
+            language: system
+            types: [python]

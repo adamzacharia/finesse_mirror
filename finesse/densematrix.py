@@ -16,8 +16,8 @@ LOGGER = logging.getLogger(__name__)
 
 class DenseMatrix(object):
     """
-    Example
-    -------
+    Examples
+    --------
     Create a matrix with memory views of different submatrices for giving to components:
 
         > DM = DenseMatrix("abc")

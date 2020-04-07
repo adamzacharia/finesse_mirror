@@ -97,10 +97,6 @@ class FrequencyGenerator(object):
     comes in the form of either a laser or something that modulates.
     """
 
-    def __init__(self):
-        """Constructs a new, empty instance of `FrequencyGenerator`."""
-        super().__init__()
-
     def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
@@ -156,26 +152,22 @@ class FrequencyGenerator(object):
 
 
 class Connector(ModelElement):
-    """
-    The base class for any component which connects nodes together.
+    """Base class for any component which connects nodes together.
 
-    Internally it stores the nodes and the connections associated with the
-    component. During the matrix build this class will then ensure that
-    the matrix elements for each coupling requested are allocated and
-    and the required matrix view for editing their values is retrieved.
+    Internally it stores the nodes and the connections associated with the component. During the
+    matrix build this class will then ensure that the matrix elements for each coupling requested
+    are allocated and and the required matrix view for editing their values is retrieved.
 
-    The inheriting class should call ``_register_node`` and ``_register_coupling``
-    to define the connections it wants to use.
+    The inheriting class should call ``_register_node`` and ``_register_coupling`` to define the
+    connections it wants to use.
+
+    Parameters
+    ----------
+    name : str
+        Name of the new `Connector` instance.
     """
 
     def __init__(self, name):
-        """Constructs a new `Connector` instance with the specified `name`.
-
-        Parameters
-        ----------
-        name : str
-            Name of the new `Connector` instance.
-        """
         super().__init__(name)
 
         self.__connections = OrderedDict()
@@ -543,67 +535,38 @@ class Variable(ModelElement):
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
 @model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Surface(ABC, Connector):
-    """
-    An abstract optical surface interface providing an object with common properties
-    for :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
+    """Abstract optical surface interface providing an object with common properties for \
+    :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
 
-    Attributes
+    Parameters
     ----------
-    R : :class:`.parameter`
+    name : str
+        Name of newly created surface.
+
+    R : float, optional
         Reflectivity of the surface.
 
-    T : :class:`.parameter`
-        Transmittance of the surface.
+    T : float, optional
+        Transmissivity of the surface.
 
-    L : :class:`.parameter`
-        Optical loss of the surface.
+    L : float, optional
+        Loss of the surface.
 
-    phi : :class:`.parameter`
-        Detunining (in degrees).
+    phi : float, optional
+        Microscopic tuning of the surface (in degrees).
 
-    Rcx : :class:`.parameter`
-        Radius of curvature in tangential plane (in metres).
+    Rc : float, optional
+        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
+        astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
 
-    Rcy : :class:`.parameter`
-        Radius of curvature in sagittal plane (in metres).
-
-    mass : :class:`.parameter`
+    mass : :class:`.parameter`, optional
         Mass of the surface (in kilograms).
 
-    signal_gain : :class:`.parameter`
+    signal_gain : :class:`.parameter`, optional
         Actuator gain for applied signals (in metres / volt).
     """
 
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
-        """
-        Parameters
-        ----------
-        name : str
-            Name of newly created `Surface` instance.
-
-        R : float, optional
-            Reflectivity of the surface.
-
-        T : float, optional
-            Transmissivity of the surface.
-
-        L : float, optional
-            Loss of the surface.
-
-        phi : float, optional
-            Microscopic tuning of the surface [in degrees].
-
-        Rc : float, optional
-            Radius of curvature [in metres], defaults to ``numpy.inf`` to
-            indicate a planar surface. An astigmatic surface can be set with
-            `Rc = (Rcx, Rcy)`.
-
-        mass : :class:`.parameter`
-            Mass of the surface (in kilograms).
-
-        signal_gain : :class:`.parameter`
-            Actuator gain for applied signals (in metres / volt).
-        """
         super().__init__(name)
 
         # TODO (sjr) This logic probably will need to be changed a bit

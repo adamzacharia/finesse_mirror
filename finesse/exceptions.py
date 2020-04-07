@@ -17,27 +17,22 @@ class ParameterLocked(Exception):
 
 
 class NodeException(Exception):
-    """
-    Custom exception type associated with :class:`.Node` related
-    run-time errors.
+    """Exception associated with :class:`.Node` related run-time errors.
 
-    Objects of type `NodeException` store the error message as well
-    as an optional reference to the node(s) which caused the exception
-    to be raised.
+    Objects of type `NodeException` store the error message as well as an optional reference to the
+    node(s) which caused the exception to be raised.
+
+    Parameters
+    ----------
+    message : str
+        The error message.
+
+    node : :class:`.Node`, optional
+        A reference to the offending node(s), defaults to `None`. This can be a single node or a
+        sequence of nodes.
     """
 
     def __init__(self, message, node=None):
-        """Constructs a new instance of `NodeException` with the specified properties.
-
-        Parameters
-        ----------
-        message : str
-            The error message.
-
-        node : :class:`.Node`, optional
-            A reference to the offending node(s), defaults to `None`. This can
-            be a single node or a sequence of nodes.
-        """
         super().__init__(message)
         self.__node = node
 
@@ -57,25 +52,18 @@ class BeamTraceException(Exception):
 
 
 class TotalReflectionError(Exception):
-    """
-    Exception type indicating total reflection of a beam at a component
-    when performing beam tracing.
+    """Exception indicating total reflection of a beam at a component when performing beam tracing.
+
+    Parameters
+    ----------
+    message : str
+        The error message.
+
+    from_node, to_node : :class:`.Node`
+        References to the offending source and target nodes, respectively.
     """
 
     def __init__(self, message, from_node, to_node):
-        """Constructs a new instance of `TotalReflectionError` with the specified properties.
-
-        Parameters
-        ----------
-        message : str
-            The error message.
-
-        from_node : :class:`.Node`
-            A reference to the offending source node.
-
-        to_node : :class:`.Node`
-            A reference to the offending target node.
-        """
         super().__init__(message)
         self.__from_node = from_node
         self.__to_node = to_node

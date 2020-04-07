@@ -28,6 +28,25 @@ def xaxis(
     mode: str = "lin",
     offset: bool = False,
 ):
+    """Runs a model to scan a parameter between two points for a number of steps.
+
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the xaxis command in Finesse v2.
+
+    Parameters
+    ----------
+    param : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start, stop : float
+        Start and end values of the scan.
+    steps : int
+        Number of steps between start and end.
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes.
+    offset : float, optional
+        Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+    """
     return (
         ac.Xaxis(param, start, stop, steps, mode=mode, offset=offset)
         .run(param.owner._model)
@@ -50,7 +69,28 @@ def x2axis(
     offset2=0,
     **kwargs,
 ):
-    """Executes a dual axis sweep analysis on two parameters of a model."""
+    """Runs a model to scan a parameter between two points for a number of steps.
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the x2axis command in Finesse v2.
+
+    Parameters
+    ----------
+    param1, param2 : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start1, stop1, start2, stop2 : float
+        Start and end values of the scan.
+    steps1, steps2 : int
+        Number of steps between start and end.
+    mode1, mode2 : str
+        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2.
+    offset1, offset2 : float, optional
+        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+
+    Notes
+    -----
+    `param2` is in the inner loop and `param1` in the outer loop.
+    """
     return X2Axis(
         param1,
         start1,
@@ -89,7 +129,28 @@ def x3axis(
     offset3=0,
     **kwargs,
 ):
-    """Executes a triple axis sweep analysis on three parameters of a model."""
+    """Runs a model to scan a parameter between two points for a number of steps.
+    The model that is run is retrieved from the parameter reference.
+
+    This should provide an equivalent to the x3axis command in Finesse v2.
+
+    Parameters
+    ----------
+    param1, param2, param3 : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start1, stop1, start2, stop2, start3, stop3 : float
+        Start and end values of the scan.
+    steps1, steps2, steps3 : int
+        Number of steps between start and end.
+    mode1, mode2, mode3 : str
+        'lin' or 'log' for linear or logarithmic step sizes for each axis.
+    offset1, offset2, offset3 : float, optional
+        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+
+    Notes
+    -----
+    `param3` is in the inner loop and `param1` in the outer loop.
+    """
     return X3Axis(
         param1,
         start1,
