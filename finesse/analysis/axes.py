@@ -17,7 +17,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def noxaxis(model):
-    return ac.Noxaxis().run(model).get("/noxaxis")
+    analysis = ac.StepParam()
+    return analysis.run(model).get(analysis.name)
 
 
 def xaxis(
@@ -47,11 +48,10 @@ def xaxis(
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
     """
-    return (
-        ac.Xaxis(param, start, stop, steps, mode=mode, offset=offset)
-        .run(param.owner._model)
-        .get("/xaxis")
+    analysis = ac.Xaxis(
+        f"{param.owner.name}.{param.name}", start, stop, steps, mode=mode, offset=offset
     )
+    return analysis.run(param.owner._model).get(analysis.name)
 
 
 def x2axis(
@@ -95,24 +95,23 @@ def x2axis(
         raise ValueError(
             f"Parameters {param1} and {param2}, are from different models."
         )
-    return (
-        ac.X2axis(
-            param1,
-            start1,
-            stop1,
-            steps1,
-            param2,
-            start2,
-            stop2,
-            steps2,
-            mode1=mode1,
-            offset1=offset1,
-            mode2=mode2,
-            offset2=offset2,
-        )
-        .run(param.owner._model)
-        .get("/x2axis")
+
+    analysis = ac.X2axis(
+        f"{param1.owner.name}.{param1.name}",
+        start1,
+        stop1,
+        steps1,
+        f"{param2.owner.name}.{param2.name}",
+        start2,
+        stop2,
+        steps2,
+        mode1=mode1,
+        offset1=offset1,
+        mode2=mode2,
+        offset2=offset2,
     )
+
+    return analysis.run(param1.owner._model).get(analysis.name)
 
 
 def x3axis(
@@ -158,31 +157,29 @@ def x3axis(
     -----
     `param3` is in the inner loop and `param1` in the outer loop.
     """
-    if param1.owner._model is not param2.owner._model:
+    if (param1.owner._model is not param2.owner._model) is not param3.owner._model:
         raise ValueError(
-            f"Parameters {param1} and {param2}, are from different models."
+            f"Parameters {param1}, {param2}, and {param3}, are not from the same models."
         )
-    return (
-        ac.X3axis(
-            param1,
-            start1,
-            stop1,
-            steps1,
-            param2,
-            start2,
-            stop2,
-            steps2,
-            param3,
-            start3,
-            stop3,
-            steps3,
-            mode1=mode1,
-            offset1=offset1,
-            mode2=mode2,
-            offset2=offset2,
-            mode3=mode3,
-            offset3=offset3,
-        )
-        .run(param.owner._model)
-        .get("/x3axis")
+    analysis = ac.X3axis(
+        f"{param1.owner.name}.{param1.name}",
+        start1,
+        stop1,
+        steps1,
+        f"{param2.owner.name}.{param2.name}",
+        start2,
+        stop2,
+        steps2,
+        f"{param3.owner.name}.{param3.name}",
+        start3,
+        stop3,
+        steps3,
+        mode1=mode1,
+        offset1=offset1,
+        mode2=mode2,
+        offset2=offset2,
+        mode3=mode3,
+        offset3=offset3,
     )
+
+    return analysis.run(param1.owner._model).get(analysis.name)

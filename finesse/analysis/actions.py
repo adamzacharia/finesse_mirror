@@ -1,7 +1,7 @@
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
-
+from finesse.element import Parameter
 import numpy as np
 
 from finesse import _CONFIG
@@ -48,57 +48,34 @@ class Action(finesse.solutions.TreeNode):
         if model.is_built:
             raise Exception("Model is currently built")
 
-        carrier = signal = None
+        # Create a top level information object and pass that
+        # along to all the actions so we can find out what's
+        # happening
+        info = AnalysisStepInfo()
+        self.fill_info(info)
 
-        try:
-            # Create a top level information object and pass that
-            # along to all the actions so we can find out what's
-            # happening
-            info = AnalysisStepInfo()
-            self.fill_info(info)
+        params = (
+            model.reduce_get_attr(pstr) for pstr in info.get_all_parameters_changing()
+        )
 
-            params = (
-                model.reduce_get_attr(pstr)
-                for pstr in info.get_all_parameters_changing()
-            )
+        for p in params:
+            p.is_tunable = True
 
-            for p in params:
-                p.is_tunable = True
+        with model.build_then_unbuild():
+            try:
+                s = BaseSolution(None, None)
+                self.do(s, model)
 
-            sims = model.build()
-
-            if len(sims) == 1:
-                carrier, signal = sims[0], None
-            elif len(sims) == 2:
-                carrier, signal = sims
-            else:
-                raise Exception("Unexpected number of Simulation objects")
-
-            carrier.__enter__()
-            if signal is not None:
-                signal.__enter__()
-
-            s = BaseSolution(None, None)
-            self.do(s, model)
-
-        except StopIteration:
-            raise Exception("Should we reach this point? Probably unexpected")
-
-        finally:
-            if carrier is not None:
-                carrier.__exit__(None, None, None)
-            if signal is not None:
-                signal.__exit__(None, None, None)
-
-            model.unbuild()
-
-            for p in params:
-                p.is_tunable = False
+            except StopIteration:
+                raise Exception("Should we reach this point? Probably unexpected")
+            finally:
+                for p in params:
+                    p.is_tunable = False
 
         return s
 
 
-class StepParams(Action):
+class StepParamND(Action):
     def __init__(self, name, *args, pre_step=None, post_step=None, on_complete=None):
         super().__init__(name)
 
@@ -201,24 +178,52 @@ class StepParams(Action):
             self.folder_on_complete.do(s, model)
 
 
-class Noxaxis(StepParams):
+class Deepcopy(Action):
+    def __init__(self, action):
+        super().__init__()
+        self.action = action
+
+    def fill_info(self, p_info):
+        self.action.fill_info(p_info)
+
+    def do(self, s_prev, model):
+        self.action.do(s_prev, deepcopy(model))
+
+
+class Noxaxis(StepParamND):
     def __init__(self, name="noxaxis"):
         super().__init__(name)
 
 
-class Xaxis(StepParams):
+class XNaxis(StepParamND):
+    def do(self, s_prev, model):
+        model = model.deepcopy()
+
+        params = (
+            model.reduce_get_attr(pstr)
+            for pstr in self.info.get_all_parameters_changing()
+        )
+
+        for p in params:
+            p.is_tunable = True
+
+        with model.build_then_unbuild():
+            super().do(s_prev, model)
+
+        for p in params:
+            p.is_tunable = False
+
+
+class Xaxis(XNaxis):
     def __init__(
         self, parameter, start, stop, steps, mode="lin", offset=False, name="xaxis"
     ):
         super().__init__(
-            name,
-            f"{parameter.owner.name}.{parameter.name}",
-            get_sweep_array(start, stop, steps, mode),
-            offset,
+            name, parameter, get_sweep_array(start, stop, steps, mode), offset,
         )
 
 
-class X2axis(StepParams):
+class X2axis(XNaxis):
     def __init__(
         self,
         parameter1,
@@ -237,16 +242,16 @@ class X2axis(StepParams):
     ):
         super().__init__(
             name,
-            f"{parameter1.owner.name}.{parameter1.name}",
+            parameter1,
             get_sweep_array(start1, stop1, steps1, mode1),
             offset1,
-            f"{parameter2.owner.name}.{parameter2.name}",
+            parameter2,
             get_sweep_array(start2, stop2, steps2, mode2),
             offset2,
         )
 
 
-class X3axis(StepParams):
+class X3axis(XNaxis):
     def __init__(
         self,
         parameter1,
@@ -271,13 +276,13 @@ class X3axis(StepParams):
     ):
         super().__init__(
             name,
-            f"{parameter1.owner.name}.{parameter1.name}",
+            parameter1,
             get_sweep_array(start1, stop1, steps1, mode1),
             offset1,
-            f"{parameter2.owner.name}.{parameter2.name}",
+            parameter2,
             get_sweep_array(start2, stop2, steps2, mode2),
             offset2,
-            f"{parameter3.owner.name}.{parameter3.name}",
+            parameter3,
             get_sweep_array(start3, stop3, steps3, mode3),
             offset3,
         )
@@ -353,6 +358,16 @@ class Printer(NamelessAction):
         print(s_prev, model)
 
 
+class PrintModel(NamelessAction):
+    def do(self, s_prev, model):
+        print(model)
+
+
+class PrintSolution(NamelessAction):
+    def do(self, s_prev, model):
+        print(s_prev)
+
+
 class PrintAttr(NamelessAction):
     def do(self, s_prev, model):
         print(*(f"{_}={model.reduce_get_attr(_)}" for _ in self.args))
@@ -372,42 +387,17 @@ class Parallel(NamelessAction):
     def do(self, s_prev, MODEL):
         for arg, info in zip(self.args, self.p_info.children):
             model = deepcopy(MODEL)
-            carrier = signal = None
 
-            try:
-                params = (
-                    model.reduce_get_attr(pstr)
-                    for pstr in info.get_all_parameters_changing()
-                )
+            params = (
+                model.reduce_get_attr(pstr)
+                for pstr in info.get_all_parameters_changing()
+            )
 
-                for p in params:
-                    p.is_tunable = True
+            for p in params:
+                p.is_tunable = True
 
-                sims = model.build()
-
-                if len(sims) == 1:
-                    carrier, signal = sims[0], None
-                elif len(sims) == 2:
-                    carrier, signal = sims
-                else:
-                    raise Exception("Unexpected number of Simulation objects")
-
-                carrier.__enter__()
-                if signal is not None:
-                    signal.__enter__()
-
+            with model.build_then_unbuild():
                 arg.do(s_prev, model)
 
-            except StopIteration:
-                raise Exception("Should we reach this point? Probably unexpected")
-
-            finally:
-                if carrier is not None:
-                    carrier.__exit__(None, None, None)
-                if signal is not None:
-                    signal.__exit__(None, None, None)
-
-                model.unbuild()
-
-                for p in params:
-                    p.is_tunable = False
+            for p in params:
+                p.is_tunable = False

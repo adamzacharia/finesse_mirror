@@ -15,7 +15,7 @@ import numpy as np
 import networkx as nx
 import logging
 import functools
-
+from contextlib import contextmanager
 from finesse import _CONFIG
 
 from finesse import constants
@@ -184,6 +184,9 @@ class Model(object):
         self.add(Fsig("fsig", None))
 
         self._freeze()
+
+    def deepcopy(self):
+        return deepcopy(self)
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
@@ -1538,13 +1541,16 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-    def build(
+    def _build(
         self,
         frequencies=None,
         carrier_sim_type=KLUSimulation,
         signal_sim_type=KLUSimulation,
     ):
         """
+        NOTE: Consider using :function:`finesse.model.Model.build_then_unbuild()`
+        instead of this method.
+
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
         of the model must be finalised so that the underlying sparse matrix
@@ -1603,6 +1609,39 @@ class Model(object):
             return (self.__carrier, self.__signal)
         else:
             return (self.__carrier,)
+
+    @contextmanager
+    def build_then_unbuild(self):
+        if self.is_built:
+            raise Exception("Model has already been built")
+
+        carrier = signal = None
+
+        try:
+            sims = self._build()
+
+            if len(sims) == 1:
+                carrier, signal = sims[0], None
+            elif len(sims) == 2:
+                carrier, signal = sims
+            else:
+                raise Exception("Unexpected number of Simulation objects")
+
+            carrier.__enter__()
+
+            if signal is not None:
+                signal.__enter__()
+
+            # Yield and let the caller do something with the model
+            yield
+
+        finally:
+            if carrier is not None:
+                carrier.__exit__(None, None, None)
+            if signal is not None:
+                signal.__exit__(None, None, None)
+
+            self.unbuild()
 
     @property
     def carrier_simulation(self):
