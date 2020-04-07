@@ -256,6 +256,42 @@ class Model(object):
         """
         return self.__optical_network
 
+    def to_component_network(self):
+        """Generate a directed graph containing components as the nodes of the graph and \
+        connections between component nodes as the edges of the graph.
+
+        Returns
+        -------
+        :class:`nx.DiGraph`
+            The component network.
+        """
+
+        cnetwork = nx.DiGraph()
+
+        for node_name in self.network:
+            # Dereference the node.
+            node = self.network.nodes[node_name]["weakref"]()
+
+            if node.component not in cnetwork:
+                cnetwork.add_node(node.component.name)
+
+            # Add edges.
+            for connected_node_name in self.network.successors(node_name):
+                # Dereference the node.
+                connected_node = self.network.nodes[connected_node_name]["weakref"]()
+
+                # Get the space that connects these components.
+                edge = self.network.edges[(node.full_name, connected_node.full_name)]
+
+                if connected_node.component not in cnetwork:
+                    cnetwork.add_node(connected_node.component.name)
+
+                cnetwork.add_edge(
+                    node.component.name, connected_node.component.name, **edge
+                )
+
+        return cnetwork
+
     def __nodes_of(self, node_type):
         return [
             attr["weakref"]()

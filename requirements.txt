@@ -2,7 +2,7 @@ numpy
 scipy
 matplotlib
 cython>=0.29
-networkx
+networkx==2.4
 sly==0.3
 h5py
 click
