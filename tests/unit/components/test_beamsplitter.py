@@ -14,6 +14,8 @@ def component():
 
 
 class TestBeamsplitterSurface(TestSurface):
+    """Test surface properties (R, T, L, Rc, mass, etc.)."""
+
     pass
 
 

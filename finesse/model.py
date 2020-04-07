@@ -1403,7 +1403,7 @@ class Model(object):
             if isinstance(obj, Port):  # User gave us a port so just use that
                 ports[i] = obj
             elif isinstance(obj, ModelElement):
-                Np = len(A.ports)
+                Np = len(obj.ports)
                 if Np == 1:
                     ports[i] = obj.ports[0]
                 elif Np > 1:
