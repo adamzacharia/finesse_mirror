@@ -91,21 +91,28 @@ def x2axis(
     -----
     `param2` is in the inner loop and `param1` in the outer loop.
     """
-    return X2Axis(
-        param1,
-        start1,
-        stop1,
-        steps1,
-        param2,
-        start2,
-        stop2,
-        steps2,
-        mode1,
-        mode2,
-        offset1,
-        offset2,
-        **kwargs,
-    ).run()
+    if param1.owner._model is not param2.owner._model:
+        raise ValueError(
+            f"Parameters {param1} and {param2}, are from different models."
+        )
+    return (
+        ac.X2axis(
+            param1,
+            start1,
+            stop1,
+            steps1,
+            param2,
+            start2,
+            stop2,
+            steps2,
+            mode1=mode1,
+            offset1=offset1,
+            mode2=mode2,
+            offset2=offset2,
+        )
+        .run(param.owner._model)
+        .get("/x2axis")
+    )
 
 
 def x3axis(
@@ -151,24 +158,31 @@ def x3axis(
     -----
     `param3` is in the inner loop and `param1` in the outer loop.
     """
-    return X3Axis(
-        param1,
-        start1,
-        stop1,
-        steps1,
-        param2,
-        start2,
-        stop2,
-        steps2,
-        param3,
-        start3,
-        stop3,
-        steps3,
-        mode1,
-        mode2,
-        mode3,
-        offset1,
-        offset2,
-        offset3,
-        **kwargs,
-    ).run()
+    if param1.owner._model is not param2.owner._model:
+        raise ValueError(
+            f"Parameters {param1} and {param2}, are from different models."
+        )
+    return (
+        ac.X3axis(
+            param1,
+            start1,
+            stop1,
+            steps1,
+            param2,
+            start2,
+            stop2,
+            steps2,
+            param3,
+            start3,
+            stop3,
+            steps3,
+            mode1=mode1,
+            offset1=offset1,
+            mode2=mode2,
+            offset2=offset2,
+            mode3=mode3,
+            offset3=offset3,
+        )
+        .run(param.owner._model)
+        .get("/x3axis")
+    )

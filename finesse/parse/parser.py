@@ -114,6 +114,7 @@ class KatParser:
     }
 
     analysis_constructors = {
+        "parallel": analysis.actions.Parallel,
         "xaxis": analysis.actions.Xaxis,
     }
 
@@ -364,7 +365,7 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    @_("xaxis")
+    @_("xaxis", "parallel")
     def ANALYSIS(self, t):
         self.push_state(_KatComponentLEX)
         return t

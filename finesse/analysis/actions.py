@@ -27,6 +27,15 @@ class AnalysisStepInfo(finesse.solutions.TreeNode):
         self.parameters_changing = parameters_changing
 
 
+def get_sweep_array(start, stop, steps, mode="lin"):
+    if mode == "lin":
+        arr = np.linspace(start, stop, steps + 1)
+    else:
+        arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
+
+    return arr
+
+
 class Action(finesse.solutions.TreeNode):
     def __init__(self, name=None):
         super().__init__(name)
@@ -201,12 +210,77 @@ class Xaxis(StepParams):
     def __init__(
         self, parameter, start, stop, steps, mode="lin", offset=False, name="xaxis"
     ):
-        if mode == "lin":
-            arr = np.linspace(start, stop, steps + 1)
-        else:
-            arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
+        super().__init__(
+            name,
+            f"{parameter.owner.name}.{parameter.name}",
+            get_sweep_array(start, stop, steps, mode),
+            offset,
+        )
 
-        super().__init__(name, f"{parameter.owner.name}.{parameter.name}", arr, offset)
+
+class X2axis(StepParams):
+    def __init__(
+        self,
+        parameter1,
+        start1,
+        stop1,
+        steps1,
+        parameter2,
+        start2,
+        stop2,
+        steps2,
+        mode1="lin",
+        offset1=False,
+        mode2="lin",
+        offset2=False,
+        name="x2axis",
+    ):
+        super().__init__(
+            name,
+            f"{parameter1.owner.name}.{parameter1.name}",
+            get_sweep_array(start1, stop1, steps1, mode1),
+            offset1,
+            f"{parameter2.owner.name}.{parameter2.name}",
+            get_sweep_array(start2, stop2, steps2, mode2),
+            offset2,
+        )
+
+
+class X3axis(StepParams):
+    def __init__(
+        self,
+        parameter1,
+        start1,
+        stop1,
+        steps1,
+        parameter2,
+        start2,
+        stop2,
+        steps2,
+        parameter3,
+        start3,
+        stop3,
+        steps3,
+        mode1="lin",
+        offset1=False,
+        mode2="lin",
+        offset2=False,
+        mode3="lin",
+        offset3=False,
+        name="x3axis",
+    ):
+        super().__init__(
+            name,
+            f"{parameter1.owner.name}.{parameter1.name}",
+            get_sweep_array(start1, stop1, steps1, mode1),
+            offset1,
+            f"{parameter2.owner.name}.{parameter2.name}",
+            get_sweep_array(start2, stop2, steps2, mode2),
+            offset2,
+            f"{parameter3.owner.name}.{parameter3.name}",
+            get_sweep_array(start3, stop3, steps3, mode3),
+            offset3,
+        )
 
 
 class NamelessAction(Action):
