@@ -214,7 +214,10 @@ def cli(
 
     try:
         kat = Kat()
-        kat.parse_file(file.name, finesse2=legacy)
+        if legacy:
+            kat.parse_legacy_file(file.name)
+        else:
+            kat.parse_file(file.name)
     except Exception as error:
         click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
@@ -227,6 +230,9 @@ def cli(
     except Exception as error:
         click.echo(f"ANALYSIS ERROR:\n\t{error}", err=True)
         return
+
+    if not isinstance(solutions, dict):
+        solutions = {kat.analyses[0]: solutions}
 
     for a, solution in solutions.items():
         if isinstance(a, analysis.axes.BaseXAxis):

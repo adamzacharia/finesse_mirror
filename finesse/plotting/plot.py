@@ -51,7 +51,13 @@ class Plotter:
         elif isinstance(detectors, str) or isinstance(detectors, fd.Detector):
             detectors = [detectors]
 
+        elif hasattr(detectors, "__getitem__") and all(
+            isinstance(d, (str, fd.Detector)) for d in detectors
+        ):
+            pass
+
         else:
+            LOGGER.warning("Unrecognised detectors argument passed to plotting.")
             detectors = []
 
         for i, detector in enumerate(detectors):
