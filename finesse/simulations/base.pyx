@@ -595,7 +595,7 @@ cdef class BaseSimulation:
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                Nsm   = Nf  # Each frequency is a submatrix of HOMs
+                Nsm = Nf    # Each frequency is a submatrix of HOMs
                 Neq = Nhom  # Number of equations in each submatrix
             elif n.type is NodeType.MECHANICAL:
                 # Mechanics only has single-sided audio frequency term

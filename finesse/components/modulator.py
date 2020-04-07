@@ -97,11 +97,13 @@ class Modulator(Connector, FrequencyGenerator):
         return fm
 
     def _couples_frequency(self, sim, connection, f_in, f_out):
+        ws = sim.ws[self]
+
         if f_in == f_out:
             return True
-        elif (f_in, f_out) in sim.ws[self].coupling_orders[sim]:
+        elif (f_in, f_out) in ws.coupling_orders:
             return True
-        elif (f_out, f_in) in sim.ws[self].coupling_orders[sim]:
+        elif (f_out, f_in) in ws.coupling_orders:
             return True
         else:
             return False
