@@ -158,9 +158,9 @@ class Tree:
 
             if parent is not None:
                 edge = self.__graph.edges[(parent, node)]
-                out_port_name = edge["out_ref"]().port.full_name
                 in_port_name = edge["in_ref"]().port.full_name
-                connection_info = f"{out_port_name} -> {in_port_name}"
+                out_port_name = edge["out_ref"]().port.full_name
+                connection_info = f"{in_port_name} -> {out_port_name}"
             else:
                 connection_info = None
 
