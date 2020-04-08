@@ -623,14 +623,10 @@ class Tracer(object):
                     datay[to_comp]["L"] = to_comp.L
 
         if datax is not None:
-            trace_x = UtilityTraceSolution(
-                self.solution_name, datax, self.__model, q_in, qx_new
-            )
+            trace_x = UtilityTraceSolution(self.solution_name, datax, q_in, qx_new)
 
         if datay is not None:
-            trace_y = UtilityTraceSolution(
-                self.solution_name, datay, self.__model, q_in, qy_new
-            )
+            trace_y = UtilityTraceSolution(self.solution_name, datay, q_in, qy_new)
 
         if datax is not None and datay is not None:
             return trace_x, trace_y
