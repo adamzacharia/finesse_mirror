@@ -86,6 +86,60 @@ class TreeNode(object):
         else:
             print(list(c.get_path()[(len(me) + 1) :] for c in self.get(ipath).children))
 
+    def draw_tree(self, show_max_children=3):
+        """Draws the solution tree in text form.
+
+        Based on https://stackoverflow.com/a/49638425/2251982.
+
+        Parameters
+        ----------
+        show_max_children : int, optional
+            Maximum number of children to show in the tree
+
+        Returns
+        -------
+        str
+            The tree in textual form.
+        """
+        branch = "├─"
+        pipe = "│"
+        end = "└─"
+        dash = "─"
+        lines = [dash + dash + dash + " " + (self.name or "Root")]
+
+        def fill_tree(this, lpad):
+            maxed_out = False
+            for i, child in enumerate(this.children):
+                if i >= show_max_children and i < (
+                    len(this.children) - show_max_children
+                ):
+                    if not maxed_out:
+                        lines.append(lpad + "...")
+                        maxed_out = True
+                    continue
+
+                if i == len(this.children) - 1:
+                    s = end + dash
+                    pad = "    "
+                else:
+                    s = branch + dash
+                    pad = pipe + "   "
+
+                if type(child) is not BaseSolution:
+                    r = f" - {child.__class__.__name__}"
+                else:
+                    r = ""
+
+                lines.append(lpad + s + " " + child.name + r)
+                fill_tree(child, lpad + pad)
+
+        fill_tree(self, "    ")
+
+        return "\n".join(lines)
+
+    def __str__(self):
+        return self.draw_tree()
+
 
 class BaseSolution(TreeNode):
     def __init__(self, name, parent):
