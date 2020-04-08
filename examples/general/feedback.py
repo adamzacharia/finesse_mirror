@@ -20,25 +20,23 @@ import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal as signal
 
-finesse.plotting.style.use('default')
+finesse.plotting.style.use("default")
 
 ifo = Model()
 ifo.fsig.f = 10  # [Hz]
 
-l1 = Laser('l1', P=1)
-pd = Photodiode('pd')
+l1 = Laser("l1", P=1)
+pd = Photodiode("pd")
 
 # Some filter to scale the feedback
-F = FilterZPK('F', signal.butter(2, 2 * np.pi * 10, 'lp', output='zpk', analog=True))
+F = FilterZPK("F", signal.butter(2, 2 * np.pi * 10, "lp", output="zpk", analog=True))
 
 # Signal generator we'll use to drive the laser amplitude modulation
-ifo.add(SignalGenerator('sg', l1.amp_sig.i))
+ifo.add(SignalGenerator("sg", l1.amp_sig.i))
 
 ifo.connect(l1, pd)
 ifo.connect(pd.p2, F.p1)
 ifo.connect(F.p2, l1.amp_sig)
-
-carrier, signal = ifo.build()
 
 G = np.logspace(-1, 3, 1000)
 
@@ -48,7 +46,7 @@ ax2 = plt.subplot(212)
 
 _k = F.zpk[2]  # store initial gain
 
-with carrier, signal:
+with ifo.build_then_unbuild() as (carrier, signal):
     # Solve the carrier fields
     carrier.run()
 
@@ -62,16 +60,16 @@ with carrier, signal:
             E = signal.out[signal.field(ifo.pd.p2.o)]  # Get photodiode output
             res.append(E)
 
-        ax1.loglog(G, np.abs(res), label='%i deg' % p)
-        ax2.semilogx(G, np.angle(res, True), label='%i deg' % p)
+        ax1.loglog(G, np.abs(res), label="%i deg" % p)
+        ax2.semilogx(G, np.angle(res, True), label="%i deg" % p)
 
-ax1.set_title('Closed loop 10 Hz RIN vs gain')
+ax1.set_title("Closed loop 10 Hz RIN vs gain")
 ax1.legend()
 
 ax1.set_xlabel("Feedback gain")
-ax1.set_ylabel('Laser RIN [W/W]')
+ax1.set_ylabel("Laser RIN [W/W]")
 ax2.set_xlabel("Feedback gain")
-ax2.set_ylabel('Phase [deg]')
+ax2.set_ylabel("Phase [deg]")
 
 plt.tight_layout()
 plt.show()
