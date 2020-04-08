@@ -919,11 +919,9 @@ class Model(object):
 
             self.__cavities[obj] = len(self.__cavities)
 
-            # if model trace not yet performed, skip trying to do a trace on the
-            # cavity itself as previous q values required for the trace are not
-            # yet computed
-            # obj.update()
-
+            # compute all the cavity properties (including path determination)
+            obj.initialise()
+            # need to do a retrace on next beam_trace call now
             self._retrace_required = True
 
         elif isinstance(obj, Connector):
@@ -2137,10 +2135,6 @@ class Model(object):
         if not self.__cavities and not self.__gauss_commands:
             return self.__handle_invalid_trace(invalid_action, self.__cavities, store)
 
-        # perform an update on all cavities in case something changed
-        for cav in self.__cavities.keys():
-            cav.update()
-
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
 
@@ -2187,7 +2181,7 @@ class Model(object):
             if not cav.is_stable or cav.is_critical:
                 LOGGER.warn(
                     f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
-                    f"(g= {cav.stability}), skipping its trace."
+                    f"(g= {cav.g}), skipping its trace."
                 )
                 continue
 
@@ -2239,10 +2233,6 @@ class Model(object):
 
             for cav in order:
                 if not cav.is_stable or cav.is_critical:
-                    LOGGER.warn(
-                        f"Cavity {cav.name} in order sequence is unstable, skipping "
-                        "the beam trace branch started from this cavity."
-                    )
                     continue
 
                 LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2259,13 +2249,6 @@ class Model(object):
         # ... and then trace from the remaining cavities...
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
-                cav_g_state = "critically stable" if cav.is_critical else "unstable"
-                LOGGER.warn(
-                    "Cavity %s is %s, skipping the beam trace "
-                    "branch started from this cavity.",
-                    cav.name,
-                    cav_g_state,
-                )
                 continue
 
             LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2316,14 +2299,10 @@ class Model(object):
             """
 
         crit = ", ".join(
-            [f"{cav.name}: g = {cav.stability}" for cav in cavities if cav.is_critical]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
         )
         unst = ", ".join(
-            [
-                f"{cav.name}: g = {cav.stability}"
-                for cav in cavities
-                if not cav.is_stable
-            ]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
         )
 
         if cavities:

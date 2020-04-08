@@ -53,12 +53,6 @@ def equivalent_cavities():
     model_triple.add(cav_triple)
     model_quad.add(cav_quad)
 
-    # Compute parameters.
-    # FIXME: update shouldn't be necessary - it should just work. See #64.
-    cav_linear.update()
-    cav_triple.update()
-    cav_quad.update()
-
     return cav_linear, cav_triple, cav_quad
 
 

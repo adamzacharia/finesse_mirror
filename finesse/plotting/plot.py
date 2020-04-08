@@ -57,12 +57,24 @@ class Plotter:
             pass
 
         else:
-            LOGGER.warning("Unrecognised detectors argument passed to plotting.")
+            LOGGER.warning("Invalid 'detectors' argument passed to plotting.")
             detectors = []
 
         for i, detector in enumerate(detectors):
             if isinstance(detector, str):
-                detectors[i] = self._model.elements[detector]
+                element = self._model.elements.get(detector)
+
+                msg = ""
+                if element is None:
+                    msg = "No object named %s found in the model."
+                if not isinstance(element, fd.Detector):
+                    msg = "Object %s is not a detector!"
+
+                if msg:
+                    LOGGER.warning(msg, detector)
+                    continue
+
+                detectors[i] = element
 
         return detectors
 
@@ -73,12 +85,30 @@ class Plotter:
         elif isinstance(locks, str) or isinstance(locks, fl.Lock):
             locks = [locks]
 
+        elif hasattr(locks, "__getitem__") and all(
+            isinstance(l, (str, fl.Lock)) for l in locks
+        ):
+            pass
+
         else:
+            LOGGER.warning("Invalid 'locks' argument passed to plotting.")
             locks = []
 
         for i, lock in enumerate(locks):
             if isinstance(lock, str):
-                locks[i] = self._model.elements[lock]
+                element = self._model.elements.get(lock)
+
+                msg = ""
+                if element is None:
+                    msg = "No object named %s found in the model."
+                if not isinstance(element, fl.Lock):
+                    msg = "Object %s is not a lock!"
+
+                if msg:
+                    LOGGER.warning(msg, lock)
+                    continue
+
+                locks[i] = element
 
         return locks
 

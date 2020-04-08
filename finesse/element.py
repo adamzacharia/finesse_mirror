@@ -139,6 +139,9 @@ class Symbol(object):
     def cos(self):
         return Operation(np.cos, self)
 
+    def arccos(self):
+        return Operation(np.arccos, self)
+
     def tan(self):
         return Operation(np.tan, self)
 
@@ -375,21 +378,11 @@ class Parameter(object):
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
-        self.__callbacks = []
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
-        # FIXME (sjr) temporary fix stopping copy of callbacks as this
-        #             list will tend to contain bound methods of old
-        #             Model or elements of old Model (e.g. Cavity.update
-        #             method of cavities in old model)
-        #             --> need to manually set callbacks to new Model
-        #                 or element of Model methods
-        sdict = {k: v for k, v in self.__dict__.items() if k != "_Parameter__callbacks"}
-        new.__dict__.update(deepcopy(sdict, memo))
-        new.__callbacks = []
-        # new.__dict__.update(deepcopy(self.__dict__, memo))
+        new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
         new.__component = weakref.ref(memo[id(self.component)])
         return new
@@ -423,27 +416,6 @@ class Parameter(object):
             )
 
         self.__is_tunable = value
-
-    def add_callback(self, func):
-        """Adds the function `func` to the callbacks container of the parameter.
-
-        All functions in the parameters' callbacks will be executed when the value
-        of the parameter is changed.
-
-        Parameters
-        ----------
-        func : callable
-            A Python function or bound method.
-
-        Raises
-        ------
-        RuntimeError
-            If `func` was not callable.
-        """
-        if not callable(func):
-            raise RuntimeError(f"Expected func (= {func}) argument to be callable.")
-
-        self.__callbacks.append(func)
 
     def resolve(self, mapping={}):
         if callable(self.value):
@@ -492,12 +464,6 @@ class Parameter(object):
         else:
             self.__value = fn(self.owner, value)
 
-        for cb in self.__callbacks:
-            LOGGER.info(
-                "Calling %s as it depends on %s.%s", cb, self.component.name, self.name,
-            )
-            cb()
-
     @property
     def units(self):
         if self.__units is None:
@@ -539,10 +505,6 @@ class Parameter(object):
             raise ComponentNotConnected("Lost weak reference")
         else:
             return self.__component()._model
-
-    @property
-    def callbacks(self):
-        return self.__callbacks
 
     def _set(self, value):
         self.value = value

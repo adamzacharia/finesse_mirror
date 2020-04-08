@@ -7,7 +7,7 @@ import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
 import finesse.analysis as analysis
-from finesse import Kat
+from finesse import Kat, init_plotting
 
 LOGGER = logging.getLogger(__name__)
 
@@ -233,6 +233,9 @@ def cli(
 
     if not isinstance(solutions, dict):
         solutions = {kat.analyses[0]: solutions}
+
+    if plot:
+        init_plotting()
 
     for a, solution in solutions.items():
         if isinstance(a, analysis.axes.BaseXAxis):

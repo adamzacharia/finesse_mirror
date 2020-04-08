@@ -326,9 +326,6 @@ class KatParser:
             for param in comp._params:
                 param.resolve(imports)
 
-        for cav in model.cavities:
-            cav.update()
-
         return Kat(model, analyses)
 
 

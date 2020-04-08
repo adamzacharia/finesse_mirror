@@ -81,13 +81,6 @@ def test_choice_of_cavity_via_doesnt_matter():
     )
     mdl_via4.add(cav_via4)
 
-    # Compute cavity parameters (NOTE: shouldn't be needed - see #64).
-    cav_ref.update()
-    cav_via1.update()
-    cav_via2.update()
-    cav_via3.update()
-    cav_via4.update()
-
     assert cavities_equal(cav_ref, cav_via1)
     assert cavities_equal(cav_ref, cav_via2)
     assert cavities_equal(cav_ref, cav_via3)
@@ -107,19 +100,15 @@ def test_cavity_via_not_in_path_raises_exception():
         mdl = mdl_triangular()
         cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via_node=mdl.m1.p1.i)
         mdl.add(cav)
-        cav.update()
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
         cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via_node=mdl.m1.p3.i)
         mdl.add(cav)
-        cav.update()
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
         cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via_node=mdl.m2.p2.o)
         mdl.add(cav)
-        cav.update()
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
         cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via_node=mdl.m2.p4.o)
         mdl.add(cav)
-        cav.update()
