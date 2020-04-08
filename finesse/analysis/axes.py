@@ -9,7 +9,6 @@ from finesse import _CONFIG
 
 from finesse.solutions import ArraySolution
 from finesse.exceptions import ParameterLocked
-from finesse.analysis.base import BaseAnalysis
 from finesse.element import Parameter
 import finesse.analysis.actions as ac
 

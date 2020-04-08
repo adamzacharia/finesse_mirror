@@ -18,7 +18,7 @@ from finesse.solutions import BaseSolution
 from copy import deepcopy
 
 
-class AnalysisStepInfo(finesse.solutions.TreeNode):
+class AnalysisStepInfo(finesse.solutions.base.SolutionTreeNode):
     def __init__(self, name=None, makes_solution=False, parameters_changing=tuple()):
         if name is None and makes_solution == True:
             raise Exception("A name must be supplied if a solution is produced.")
@@ -36,7 +36,7 @@ def get_sweep_array(start, stop, steps, mode="lin"):
     return arr
 
 
-class Action(finesse.solutions.TreeNode):
+class Action(finesse.solutions.base.SolutionTreeNode):
     def __init__(self, name=None):
         super().__init__(name)
         self.info = AnalysisStepInfo()
@@ -73,6 +73,40 @@ class Action(finesse.solutions.TreeNode):
                     p.is_tunable = False
 
         return s
+
+
+class BeamTrace(Action):
+    """Action for tracing the beam throughout an entire model."""
+
+    def __init__(self, name, **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def do(self, s_prev, model):
+        s_prev.add(model.beam_trace(**self.kwargs))
+
+
+class UtilityTrace(Action):
+    """Action for performing a utility beam trace on a pre-defined path of a model."""
+
+    def __init__(self, name, q_in, **kwargs):
+        super().__init__(name)
+        self.q_in = q_in
+        self.kwargs = kwargs
+
+    def do(self, s_prev, model):
+        s_prev.add(model.utility_trace(self.q_in, **self.kwargs))
+
+
+class ABCD(Action):
+    """Action to compute a composite ABCD matrix over a given path of a model."""
+
+    def __init__(self, name, **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def do(self, s_prev, model):
+        s_prev.add(model.ABCD(**self.kwargs))
 
 
 class StepParamND(Action):

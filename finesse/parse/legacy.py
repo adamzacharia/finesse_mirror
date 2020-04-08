@@ -814,7 +814,7 @@ class KatParser:
         if not analyses:
             analyses.append(analysis.actions.Noxaxis())
 
-        return Kat(model, analyses)
+        return Kat(model, analyses[0])
 
 
 class _KatLEX(Lexer):

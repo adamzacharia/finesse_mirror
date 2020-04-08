@@ -194,13 +194,6 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     def print(self):
         print(str(self))
 
-    def __deepcopy__(self, memo):
-        result = self._obj_copy()
-        memo[id(self)] = result
-        for k, v in self.__dict__.items():
-            setattr(result, k, deepcopy(v, memo))
-        return result
-
     @abc.abstractmethod
     def _obj_copy(self):
         raise NotImplementedError
