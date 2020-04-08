@@ -3,6 +3,7 @@ Tasks involving tracing beams and computing ABCD matrices.
 """
 
 import logging
+import finesse
 
 LOGGER = logging.getLogger(__name__)
 
@@ -21,7 +22,8 @@ def beam_trace(model, **kwargs):
     out : :class:`SimulationTraceSolution`
         The solution object for the model beam trace.
     """
-    return finesse.analysis.actions.BeamTrace(**kwargs).run(model)
+    analysis = finesse.analysis.actions.BeamTrace("beam_trace" ** kwargs)
+    return analysis.run(model).get(analysis.name)
 
 
 def utility_trace(model, q_in, **kwargs):
@@ -38,7 +40,8 @@ def utility_trace(model, q_in, **kwargs):
     out : :class:`UtilityTraceSolution`
         The solution object for the utility beam trace on the model.
     """
-    return finesse.analysis.actions.UtilityTrace(q_in, **kwargs).run(model)
+    analysis = finesse.analysis.actions.UtilityTrace("utility_trace", q_in, **kwargs)
+    return analysis.run(model).get(analysis.name)
 
 
 def abcd(model, **kwargs):
@@ -58,4 +61,5 @@ def abcd(model, **kwargs):
         planes is returned, otherwise a single one of these is returned
         corresponding to the `direction` given.
     """
-    return finesse.analysis.actions.ABCD(**kwargs).run(model)
+    analysis = finesse.analysis.actions.ABCD("abcd_trace", **kwargs)
+    return analysis.run(model).get(analysis.name)

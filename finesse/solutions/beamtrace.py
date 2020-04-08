@@ -39,7 +39,9 @@ class ABCDSolution(BaseSolution):
         Flag indicating whether the calculations are symbolic.
     """
 
-    def __init__(self, M, direction, symbolic):
+    def __init__(self, name, M, direction, symbolic):
+        super().__init__(name)
+
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -183,7 +185,8 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         The model instance associated with the trace.
     """
 
-    def __init__(self, trace_results):
+    def __init__(self, name, trace_results):
+        super().__init__(name)
         self._data = trace_results
 
     @abc.abstractmethod
@@ -207,8 +210,8 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
-    def __init__(self, trace_results, model):
-        super().__init__(trace_results)
+    def __init__(self, name, trace_results, model):
+        super().__init__(name, trace_results)
 
         self.__informative = OrderedDict()
         self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
@@ -331,8 +334,8 @@ class SimulationTraceSolution(BaseTraceSolution):
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
 
-    def __init__(self, trace_results, model, q_in, q_out, **kwargs):
-        super().__init__(trace_results, model, **kwargs)
+    def __init__(self, name, trace_results, model, q_in, q_out, **kwargs):
+        super().__init__(name, trace_results, model, **kwargs)
         self.q_in = q_in
         self.q_out = q_out
 

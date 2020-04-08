@@ -2086,6 +2086,7 @@ class Model(object):
         path=None,
         direction=None,
         symbolic=False,
+        solution_name="ABCD",
     ):
         """Computes the combined ABCD matrix through a given path.
 
@@ -2134,7 +2135,7 @@ class Model(object):
             M = ABCD_x, ABCD_y
             direction = "both"
 
-        return ABCDSolution(M, direction, symbolic)
+        return ABCDSolution(solution_name, M, direction, symbolic)
 
     def beam_trace(
         self,
@@ -2144,6 +2145,7 @@ class Model(object):
         set_symmetric=True,
         store=True,
         invalid_action="raise",
+        solution_name="beam_trace",
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2370,7 +2372,7 @@ class Model(object):
 
         self.__check_qs_set(gausses, trace_results, set_symmetric)
 
-        trace = SimulationTraceSolution(trace_results, self)
+        trace = SimulationTraceSolution(solution_name, trace_results, self)
 
         LOGGER.debug("\n%s", trace)
 
@@ -2484,6 +2486,7 @@ class Model(object):
         via_node=None,
         path=None,
         direction=None,
+        solution_name="utility_trace",
     ):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
@@ -2554,4 +2557,5 @@ class Model(object):
             q_in=q_in,
             datax=datax,
             datay=datay,
+            solution_name=solution_name,
         )

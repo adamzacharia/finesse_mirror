@@ -36,10 +36,14 @@ def get_sweep_array(start, stop, steps, mode="lin"):
     return arr
 
 
-class Action(finesse.solutions.base.SolutionTreeNode):
+class Action:
     def __init__(self, name=None):
-        super().__init__(name)
+        self.__name = name
         self.info = AnalysisStepInfo()
+
+    @property
+    def name(self):
+        return self.__name
 
     def fill_info(self, p_info):
         p_info.add(self.info)
@@ -83,7 +87,7 @@ class BeamTrace(Action):
         self.kwargs = kwargs
 
     def do(self, s_prev, model):
-        s_prev.add(model.beam_trace(**self.kwargs))
+        s_prev.add(model.beam_trace(solution_name=self.name, **self.kwargs))
 
 
 class UtilityTrace(Action):
@@ -95,7 +99,9 @@ class UtilityTrace(Action):
         self.kwargs = kwargs
 
     def do(self, s_prev, model):
-        s_prev.add(model.utility_trace(self.q_in, **self.kwargs))
+        s_prev.add(
+            model.utility_trace(self.q_in, solution_name=self.name, **self.kwargs)
+        )
 
 
 class ABCD(Action):
@@ -106,7 +112,7 @@ class ABCD(Action):
         self.kwargs = kwargs
 
     def do(self, s_prev, model):
-        s_prev.add(model.ABCD(**self.kwargs))
+        s_prev.add(model.ABCD(solution_name=self.name, **self.kwargs))
 
 
 class StepParamND(Action):
@@ -127,7 +133,7 @@ class StepParamND(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
         self.info.makes_solution = True
 
-        LOGGER.info("Scanning parameters %s", list(self.parameters_changing))
+        LOGGER.info("Scanning parameters %s", list(self.info.parameters_changing))
 
         if pre_step is not None:
             self.folder_pre_step = IncrementingFolder("pre", pre_step)
