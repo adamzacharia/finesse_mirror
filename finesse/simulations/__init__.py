@@ -11,3 +11,13 @@ from finesse.simulations.KLU import KLUSimulation
 from finesse.simulations.digraph import DigraphSimulation, DigraphSimulationBase
 from finesse.simulations.debug import DebugSimulation
 from finesse.simulations.dense import DenseSimulation
+
+
+__all__ = (
+    "BaseSimulation",
+    "KLUSimulation",
+    "DigraphSimulation",
+    "DigraphSimulationBase",
+    "DebugSimulation",
+    "DenseSimulation",
+)

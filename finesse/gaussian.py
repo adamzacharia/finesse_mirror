@@ -228,7 +228,7 @@ class Gauss(ModelElement):
 
 
 class BeamParam(object):
-    """Gaussian beam complex parameter.
+    r"""Gaussian beam complex parameter.
 
     `BeamParam` is effectively a complex number with extra
     functionality to determine beam parameters. The wavelength
@@ -282,7 +282,8 @@ class BeamParam(object):
                     self.__q = complex(kwargs["q"])
             else:
                 raise Exception(
-                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
+                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam "
+                    "parameter"
                 )
 
         elif len(kwargs) == 2:
@@ -300,7 +301,8 @@ class BeamParam(object):
                 q = 1 / one_q
             else:
                 raise Exception(
-                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam parameter"
+                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam "
+                    "parameter"
                 )
 
             self.__symbolic = any(isinstance(v, Symbol) for v in kwargs.values())

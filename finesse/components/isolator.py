@@ -79,11 +79,11 @@ class Isolator(Connector):
                 np.multiply(suppression, self.K21.data, out=mat[:])
 
     def _allocate_knm_matrices(self, sim):
-        I = np.eye(sim.nhoms, dtype=np.complex128)
+        _I = np.eye(sim.nhoms, dtype=np.complex128)
 
         couplings = ["12", "21"]
         for c in couplings:
-            self.knm_matrices[f"K{c}"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
+            self.knm_matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(

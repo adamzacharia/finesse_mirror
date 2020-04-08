@@ -88,13 +88,13 @@ class Wire(Connector):
         if not sim.is_audio:
             return
 
-        I = np.eye(sim.nhoms, dtype=np.complex128)
+        _I = np.eye(sim.nhoms, dtype=np.complex128)
 
         with sim.component_edge_fill(self, "p1.i->p2.o", None, None) as mat:
-            mat[:] = I
+            mat[:] = _I
 
         with sim.component_edge_fill(self, "p2.i->p1.o", None, None) as mat:
-            mat[:] = I
+            mat[:] = _I
 
-        # sim[(self, "p1.i->p2.o", None, None)][:] = I
-        # sim[(self, "p2.i->p1.o", None, None)][:] = I
+        # sim[(self, "p1.i->p2.o", None, None)][:] = _I
+        # sim[(self, "p2.i->p1.o", None, None)][:] = _I

@@ -7,7 +7,7 @@ and manipulating interferometer systems.
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
-import numbers
+from numbers import Number
 import weakref
 import numpy as np
 import networkx as nx
@@ -139,7 +139,7 @@ class Model(object):
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
-        ## beam tracing attributes
+        # beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = None
@@ -1257,7 +1257,6 @@ class Model(object):
             A tuple containing the objects added. The `start` component
             is never returned.
         """
-        import numbers
 
         connectors = []
         connections = []
@@ -1295,7 +1294,7 @@ class Model(object):
                 connectors.append(item)
                 was_prev_connector = True
                 self.add(item)
-            elif isinstance(item, numbers.Number):
+            elif isinstance(item, Number):
                 connections.append({"L": item})
 
                 if i == 0 and start is not None:
@@ -1437,13 +1436,12 @@ class Model(object):
         self.add(connector)
 
     def plot_graph(self):
-        """Plots the configuration with nodes positioned using the
-        Fruchterman-Reingold force-directed algorithm."""
+        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
+        force-directed algorithm."""
         import matplotlib.pyplot as plt
 
         pos = nx.drawing.layout.planar_layout(self.network)
         nx.draw(self.network, pos)
-        labels = nx.draw_networkx_labels(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1458,7 +1456,7 @@ class Model(object):
             el = self.__elements[k]
             for p in el._params:
                 # if this is marked as tunable then don't lock it
-                if p.is_tunable and state == True:
+                if p.is_tunable and state is True:
                     p._locked = False
                     LOGGER.info(f"{repr(p)} is not being locked")
                 else:
@@ -1536,7 +1534,7 @@ class Model(object):
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns

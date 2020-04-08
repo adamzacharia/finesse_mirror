@@ -1,7 +1,6 @@
-"""
-Contains the :class:`.KatParser` class, which is used for
-constructing a :class:`.Model` from kat code.
-"""
+# flake8: noqa
+
+"""Finesse legacy (Finesse 2) kat-script parser."""
 
 from collections import OrderedDict
 import logging

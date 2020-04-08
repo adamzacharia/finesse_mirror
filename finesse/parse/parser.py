@@ -1,8 +1,11 @@
+# flake8: noqa
+
+"""Finesse kat-script parser."""
+
 import logging
 import re
 import operator
 import numpy as np
-import sys
 from collections import namedtuple
 
 from sly import Lexer, Parser

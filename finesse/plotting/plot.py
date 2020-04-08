@@ -835,14 +835,14 @@ class Plotter:
         detectors in the executed model if `detectors` is `None`.
 
         Detectors are sorted by their type and the outputs of each are plotted on their own figure
-        accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power detector
-        outputs on another figure etc.
+        accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power
+        detector outputs on another figure etc.
 
         .. note::
 
-            It is recommended to use this function with :func:`finesse.plotting.init`. This then means
-            that all figures produced by this function will use matplotlib rcParams corresponding to the
-            style selected.
+            It is recommended to use this function with :func:`finesse.plotting.init`. This then
+            means that all figures produced by this function will use matplotlib rcParams
+            corresponding to the style selected.
 
             For example::
 
@@ -887,14 +887,15 @@ class Plotter:
             on separate image plot figures. All CCD plots will be ignored.
         - If a single parameter has been scanned and `index` is not specified then all CCD detector
             outputs will be plotted on separate animated figures. Or if `index` is specified, then
-            all CCD detector outputs will be plotted on separate image plot figures *at the specified index
-            of the scanned axis*.
+            all CCD detector outputs will be plotted on separate image plot figures *at the
+            specified index of the scanned axis*.
 
         Parameters
         ----------
         detectors : sequence or str or type or :class:`.Detector`, optional
-            An iterable (or singular) of strings (corresponding to detector names), :class:`.Detector`
-            instances or detector types. Defaults to `None` so that all detector outputs are plotted.
+            An iterable (or singular) of strings (corresponding to detector names),
+            :class:`.Detector` instances or detector types. Defaults to `None` so that all detector
+            outputs are plotted.
 
         log : bool, optional
             Use log-log scale. Also applies to image plots so that colours are normalised

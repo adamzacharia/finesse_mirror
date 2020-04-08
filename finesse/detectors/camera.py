@@ -11,13 +11,14 @@ import numbers
 import numpy as np
 import logging
 
-LOGGER = logging.getLogger(__name__)
-
 from finesse.element import model_parameter, Rebuild, any_changing
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute import ccd_output, line_output, pixel_output
 from finesse.utilities.misc import find_nearest
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")

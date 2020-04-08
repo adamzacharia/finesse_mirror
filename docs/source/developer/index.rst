@@ -7,4 +7,5 @@ Developer Guide
     get_started/index
     codeguide/index
     documenting
+    code_style
     testing

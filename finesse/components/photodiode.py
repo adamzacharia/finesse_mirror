@@ -5,7 +5,7 @@ a physical point in a configuration.
 
 import numpy as np
 
-from finesse.components.general import Connector, Surface
+from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 
 

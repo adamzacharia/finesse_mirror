@@ -7,7 +7,6 @@ import logging
 
 import numpy as np
 
-from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import (
     KnmMatrix,
@@ -329,7 +328,7 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
     def _allocate_knm_matrices(self, sim):
-        I = np.eye(sim.nhoms, dtype=np.complex128)
+        _I = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
 
         self._prev_bh = {}
@@ -341,10 +340,10 @@ class Mirror(Surface):
         couplings = ["11", "12", "21", "22"]
         for c in couplings:
             matrices = self.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_aperture"] = KnmMatrix(I.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_bh"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_map"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_aperture"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
 
             self.knm_losses[f"K{c}_loss"] = losses.copy()
 

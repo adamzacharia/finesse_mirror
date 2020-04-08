@@ -1,5 +1,4 @@
 import numpy as np
-import signal
 
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType

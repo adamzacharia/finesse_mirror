@@ -15,13 +15,12 @@ from finesse.utilities.misc import construct_grids
 from copy import deepcopy
 
 import operator
-import finesse.element
 import logging
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, self, other)
-MAKE_ROP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, other, self)
+MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
+MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
 
 op_repr = {
     operator.add: "({}+{})",
@@ -257,7 +256,7 @@ class Operation(Symbol):
     """
 
     def __init__(self, operation, *args):
-        self.args = tuple(asSymbol(_) for _ in args)
+        self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
     def eval(self, **kwargs):
@@ -356,7 +355,8 @@ class ParameterRef(Symbol):
         return p.value
 
 
-asSymbol = lambda x: x if isinstance(x, Symbol) else Constant(x)
+def as_symbol(x):
+    return x if isinstance(x, Symbol) else Constant(x)
 
 
 class Rebuild(Flag):

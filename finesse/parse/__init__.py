@@ -27,3 +27,6 @@ def get_parser(finesse2=False):
     else:
         k = KatParser()
     return k
+
+
+__all__ = ("KatParser", "KatParserError", "get_parser")

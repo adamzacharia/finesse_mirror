@@ -282,8 +282,10 @@ class Cavity(ModelElement):
         .. math::
             \delta f =
                 \begin{cases}
-                    \frac{\psi_{\mathrm{rt}}}{2\pi} \Delta f, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
-                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \Delta f, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                    \frac{\psi_{\mathrm{rt}}}{2\pi}
+                    \Delta f, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \Delta f, & \text{if } \psi_{\mathrm{rt}}
+                    > \pi,
                 \end{cases}
 
         where :math:`\psi_{\mathrm{rt}}` is the accumulated round-trip Gouy phase
@@ -316,7 +318,7 @@ class Cavity(ModelElement):
         The cavity eigenmode(s) :math:`q_{\mathrm{rt}}` is / are computed by solving,
 
         .. math::
-	        C q_{\mathrm{cav}}^2+(D-A)q_{\mathrm{cav}} - B = 0,
+            C q_{\mathrm{cav}}^2+(D-A)q_{\mathrm{cav}} - B = 0,
 
         where :math:`A`, :math:`B`, :math:`C` and :math:`D` are the elements of the
         round-trip ABCD matrix / matrices of the cavity.
@@ -379,8 +381,10 @@ class Cavity(ModelElement):
         .. math::
             S =
                 \begin{cases}
-                    \frac{\psi_{\mathrm{rt}}}{2\pi} \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
-                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                    \frac{\psi_{\mathrm{rt}}}{2\pi}
+                    \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi})
+                        \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} > \pi,
                 \end{cases}
 
         where :math:`\psi_{\mathrm{rt}}` is the round-trip Gouy phase and :math:`\mathcal{F}` is the
