@@ -78,7 +78,7 @@ class TreeNode(object):
         else:
             print(list(c.get_path()[(len(me) + 1) :] for c in self.get(ipath).children))
 
-    def draw_tree(self, show_max_children=3):
+    def draw_tree(self, fn_name=None, show_max_children=3):
         """Draws the solution tree in text form.
 
         Based on https://stackoverflow.com/a/49638425/2251982.
@@ -99,6 +99,8 @@ class TreeNode(object):
         dash = "─"
         lines = [dash + dash + dash + " " + (self.name or "Root")]
 
+        fn_name = fn_name or (lambda x: x.name)
+
         def fill_tree(this, lpad):
             maxed_out = False
             for i, child in enumerate(this.children):
@@ -117,12 +119,7 @@ class TreeNode(object):
                     s = branch + dash
                     pad = pipe + "   "
 
-                if type(child) is not BaseSolution:
-                    r = f" - {child.__class__.__name__}"
-                else:
-                    r = ""
-
-                lines.append(lpad + s + " " + child.name + r)
+                lines.append(lpad + s + " " + fn_name(child))
                 fill_tree(child, lpad + pad)
 
         fill_tree(self, "    ")
@@ -145,9 +142,19 @@ class SolutionTreeNode(TreeNode):
             (*self.parameters_changing,),
         )
 
+    def __str__(self):
+        def fn_name(child):
+            if type(child) is not BaseSolution:
+                r = f" - {child.__class__.__name__}"
+            else:
+                r = ""
+            return child.name + r
+
+        return self.draw_tree(fn_name)
+
 
 class BaseSolution(SolutionTreeNode):
-    def __init__(self, name, parent):
+    def __init__(self, name, parent=None):
         super().__init__(name, parent)
         if parent is not None:
             parent.children.append(self)
