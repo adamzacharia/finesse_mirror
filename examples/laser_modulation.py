@@ -11,10 +11,10 @@ ifo = Model()
 ifo.fsig.f = 1  # [Hz]
 
 # Create componants
-l1 = Laser('l1')
-sgen = SignalGenerator('sgen', l1.amp_sig.i)
-m1 = Mirror('m1', R=0.9, T=0.1)
-pd = PowerDetector('refl', m1.p2.o)
+l1 = Laser("l1")
+sgen = SignalGenerator("sgen", l1.amp_sig.i)
+m1 = Mirror("m1", R=0.9, T=0.1)
+pd = PowerDetector("refl", m1.p2.o)
 
 # Model
 #           |Mirror
@@ -24,14 +24,12 @@ pd = PowerDetector('refl', m1.p2.o)
 ifo.add(sgen)
 ifo.connect(l1.p1, m1.p1)
 
-carrier, signal = ifo.build()
-
-with carrier, signal:
+with ifo.build_then_unbuild() as (carrier, signal):
     # Solve the carrier fields
     out = carrier.run()
 
     # Then solve the audio sidebands
-    sigout = signal.run(carrier) # use a manual RHS vector
+    sigout = signal.run(carrier)  # use a manual RHS vector
 
 print("Carrier:")
 print(out)

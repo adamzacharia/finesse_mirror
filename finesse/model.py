@@ -1633,7 +1633,7 @@ class Model(object):
                 signal.__enter__()
 
             # Yield and let the caller do something with the model
-            yield
+            yield carrier, signal
 
         finally:
             if carrier is not None:
