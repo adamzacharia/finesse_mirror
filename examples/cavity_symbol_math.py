@@ -11,7 +11,6 @@ kat.parse(
 m ITM R=0.99 T=0.01
 s sCAV ITM.p2 ETM.p1 L=1
 m ETM R=0.99 T=0.01
-pd
 """
 )
 
