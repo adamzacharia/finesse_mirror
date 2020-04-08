@@ -339,9 +339,6 @@ class ParameterRef(Symbol):
         return result
 
     def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
-        if subs is None:
-            subs = dict()
-
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -351,7 +348,7 @@ class ParameterRef(Symbol):
 
         if keep_changing_symbols and p.is_changing:
             return self
-        if self in subs:
+        if subs is not None and self in subs:
             return subs[self]
         if hasattr(p.value, "eval"):
             return p.value.eval()
