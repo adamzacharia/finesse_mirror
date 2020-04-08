@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# flake8: noqa
 # Code originally from phasor2, Lee McCuller (Apache license v2.0)
 # modified to include some additional documentation
 """
