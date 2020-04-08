@@ -214,7 +214,9 @@ class Plotter:
 
         add_colorbar(initial_im, label=cbar_label)
 
-        form_txt = lambda idx: f"{p.component.name} {p.name} = {x[idx]:.3g}"
+        def form_txt(idx):
+            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+
         units_txt = f"\n[{p.units}]" if p.units else ""
 
         txt_handle = Plotter.plt.text(
@@ -295,7 +297,9 @@ class Plotter:
             label=f"Phase [{'deg' if degrees else 'rad'}] ({det.name})",
         )
 
-        form_txt = lambda idx: f"{p.component.name} {p.name} = {x[idx]:.3g}"
+        def form_txt(idx):
+            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+
         units_txt = f"\n[{p.units}]" if p.units else ""
 
         amp_txt_handle = ax1.text(

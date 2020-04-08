@@ -5,10 +5,18 @@ Listed below are all the sub-modules of the ``solutions`` module with
 a brief description of the contents of each.
 """
 
-from finesse.solutions.array import ArraySolution
-from finesse.solutions.beamtrace import (
+from .array import ArraySolution
+from .beamtrace import (
     ABCDSolution,
     SimulationTraceSolution,
     UtilityTraceSolution,
     TraceDataEntry,
+)
+
+__all__ = (
+    "ArraySolution",
+    "ABCDSolution",
+    "SimulationTraceSolution",
+    "UtilityTraceSolution",
+    "TraceDataEntry",
 )

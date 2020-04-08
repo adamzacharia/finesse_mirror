@@ -2,7 +2,6 @@
 Optimiser for geometric properties of optical components in a model.
 """
 
-import abc
 from collections import OrderedDict
 
 import numpy as np

@@ -6,8 +6,6 @@ and/or probe outputs.
 
 import logging
 
-from finesse import _CONFIG
-
 from finesse.plotting.style import list_styles, use, context
 from finesse.plotting.plot import Plotter
 
@@ -55,10 +53,10 @@ def init(mode="display", dpi=None, fmts=["svg"]):
             ipy = get_ipython()
             try:
                 ipy.magic("matplotlib inline")
-            except:
+            except KeyError:
                 try:
                     ipy.magic("matplotlib qt")
-                except:
+                except KeyError:
                     LOGGER.warn(
                         "Could not set matplotlib backend. Tried inline and Qt."
                     )
@@ -82,3 +80,6 @@ def init(mode="display", dpi=None, fmts=["svg"]):
         dpi = int(dpi)
         mpl.rcParams.update({"figure.dpi": dpi})
         mpl.rcParams.update({"savefig.dpi": dpi})
+
+
+__all__ = ("Plotter", "init", "list_styles", "use", "context")

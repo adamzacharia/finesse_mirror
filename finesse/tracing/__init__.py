@@ -7,3 +7,5 @@ a brief description of the contents of each.
 """
 
 from finesse.tracing.tracer import Tracer
+
+__all__ = ("Tracer",)
