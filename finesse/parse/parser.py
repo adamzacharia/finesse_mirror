@@ -114,8 +114,9 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "parallel": analysis.actions.Parallel,
         "xaxis": analysis.actions.Xaxis,
+        "x2axis": analysis.actions.X2axis,
+        "x3axis": analysis.actions.X3axis,
     }
 
     def __init__(self, prefix=None):

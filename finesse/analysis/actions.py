@@ -196,6 +196,12 @@ class Noxaxis(StepParamND):
 
 
 class XNaxis(StepParamND):
+    def _process_param(self, p):
+        if isinstance(p, finesse.element.Parameter):
+            return f"{p.owner.name}.{p.name}"
+        else:
+            return p
+
     def do(self, s_prev, model):
         model = model.deepcopy()
 
@@ -219,7 +225,10 @@ class Xaxis(XNaxis):
         self, parameter, start, stop, steps, mode="lin", offset=False, name="xaxis"
     ):
         super().__init__(
-            name, parameter, get_sweep_array(start, stop, steps, mode), offset,
+            name,
+            self._process_param(parameter),
+            get_sweep_array(start, stop, steps, mode),
+            offset,
         )
 
 
@@ -242,10 +251,10 @@ class X2axis(XNaxis):
     ):
         super().__init__(
             name,
-            parameter1,
+            self._process_param(parameter1),
             get_sweep_array(start1, stop1, steps1, mode1),
             offset1,
-            parameter2,
+            self._process_param(parameter2),
             get_sweep_array(start2, stop2, steps2, mode2),
             offset2,
         )
@@ -276,13 +285,13 @@ class X3axis(XNaxis):
     ):
         super().__init__(
             name,
-            parameter1,
+            self._process_param(parameter1),
             get_sweep_array(start1, stop1, steps1, mode1),
             offset1,
-            parameter2,
+            self._process_param(parameter2),
             get_sweep_array(start2, stop2, steps2, mode2),
             offset2,
-            parameter3,
+            self._process_param(parameter3),
             get_sweep_array(start3, stop3, steps3, mode3),
             offset3,
         )
