@@ -12,15 +12,10 @@ from functools import reduce
 
 
 class TreeNode(object):
-    def __init__(self, name, parent=[]):
+    def __init__(self, name, parent=None):
         self.__name = name
         self.children = []
         self.parent = parent
-        self.parameters_changing = []
-
-    @property
-    def name(self):
-        return self.__name
 
     def add(self, child):
         self.children.append(child)
@@ -42,12 +37,9 @@ class TreeNode(object):
 
         return rtn
 
-    def get_all_parameters_changing(self):
-        return reduce(
-            lambda a, b: (*a, *b.parameters_changing),
-            self.get_all_children(),
-            (*self.parameters_changing,),
-        )
+    @property
+    def name(self):
+        return self.__name
 
     def get_path(self):
         children = self.get_all_children()
@@ -141,7 +133,20 @@ class TreeNode(object):
         return self.draw_tree()
 
 
-class BaseSolution(TreeNode):
+class SolutionTreeNode(TreeNode):
+    def __init__(self, name, parent=None):
+        super().__init__(name, parent)
+        self.parameters_changing = []
+
+    def get_all_parameters_changing(self):
+        return reduce(
+            lambda a, b: (*a, *b.parameters_changing),
+            self.get_all_children(),
+            (*self.parameters_changing,),
+        )
+
+
+class BaseSolution(SolutionTreeNode):
     def __init__(self, name, parent):
         super().__init__(name, parent)
         if parent is not None:
