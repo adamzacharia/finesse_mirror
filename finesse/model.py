@@ -4,8 +4,6 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
-from __future__ import division
-
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass

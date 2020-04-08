@@ -2,8 +2,6 @@
 Transmissive optical components which focus or disperse light beams.
 """
 
-from __future__ import division
-
 import enum
 import logging
 

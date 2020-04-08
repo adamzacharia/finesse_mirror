@@ -3,8 +3,6 @@ Objects defining optical-cavities existing as "node-wrappers"
 around components inside a cavity.
 """
 
-from __future__ import division
-
 from copy import deepcopy
 import cmath
 import math

@@ -3,8 +3,6 @@
 # modified to include some additional documentation
 """
 """
-from __future__ import division, print_function, unicode_literals
-
 import collections
 import numpy as np
 import scipy.linalg

@@ -2,8 +2,6 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from __future__ import division
-
 import enum
 import logging
 

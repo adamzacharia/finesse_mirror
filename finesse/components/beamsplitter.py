@@ -2,8 +2,6 @@
 Optical components representing physical beamsplitters.
 """
 
-from __future__ import division
-
 import enum
 import logging
 import math

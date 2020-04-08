@@ -2,8 +2,6 @@
 Gaussian beam related tools and utilities.
 """
 
-from __future__ import division
-
 import math
 import numpy as np
 
