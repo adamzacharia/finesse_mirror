@@ -1,5 +1,3 @@
-# pylint: disable=no-member
-
 """Cavity integration tests."""
 
 import pytest
@@ -10,6 +8,7 @@ from finesse.components import Cavity, Mirror, Beamsplitter
 
 @pytest.fixture(scope="module")
 def equivalent_cavities():
+    """Fixture to provide different types of cavity (2-, 3-, 4-mirror) that are equivalent."""
     T1 = 500e-6
     T2 = 30e-6
     # Equivalent of T2 through 2 mirrors.
