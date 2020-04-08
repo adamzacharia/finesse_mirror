@@ -175,6 +175,14 @@ class Cavity(ModelElement):
         return self.__rt_gouy_x, self.__rt_gouy_y
 
     @property
+    def round_trip_gouy_x(self):
+        return self.__rt_gouy_x
+
+    @property
+    def round_trip_gouy_y(self):
+        return self.__rt_gouy_y
+
+    @property
     def power(self):
         """The steady-state cavity power as a fraction
         of the incoming power.
