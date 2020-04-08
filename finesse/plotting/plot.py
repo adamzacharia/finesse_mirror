@@ -113,6 +113,7 @@ class Plotter:
         return locks
 
     def __do_scaling_and_layout(self, figures):
+        done = set()
         for figs_t in figures.values():
             if isinstance(figs_t, dict):
                 figs = list(figs_t.values())
@@ -122,10 +123,15 @@ class Plotter:
                 figs = [figs_t]
 
             for fig in figs:
+                if fig in done:
+                    continue
+
                 fig.set_size_inches(self.scale * fig.get_size_inches())
 
                 if self.tight_layout:
                     fig.tight_layout()
+
+                done.add(fig)
 
     @staticmethod
     def parameter_axis_label(param, axis="x", ax=None):
@@ -393,6 +399,13 @@ class Plotter:
 
         return images
 
+    @staticmethod
+    def _set_fig_at_detname(figures: dict, dets, fig):
+        if not hasattr(dets, "__getitem__"):
+            dets = [dets]
+
+        figures.update(dict.fromkeys([det.name for det in dets], fig))
+
     def __handle_beam_property_plotting(self, bp_detector_map, figures):
         for det_prop, dets in bp_detector_map.items():
             if det_prop == fd.BeamProperty.Q:
@@ -414,6 +427,8 @@ class Plotter:
             else:
                 figures[fd.BeamPropertyDetector] = {det_prop: fig}
 
+            Plotter._set_fig_at_detname(figures, dets, fig)
+
     def __handle_cavity_property_plotting(self, cp_detector_map, figures):
         for det_prop, dets in cp_detector_map.items():
             if det_prop == fd.CavityProperty.EIGENMODE:
@@ -434,6 +449,8 @@ class Plotter:
                 figures[fd.CavityPropertyDetector][det_prop] = fig
             else:
                 figures[fd.CavityPropertyDetector] = {det_prop: fig}
+
+            Plotter._set_fig_at_detname(figures, dets, fig)
 
     def __handle_detector_plotting(
         self, detector_type_map, cmaps, figures, animations, logx, logy, log, degrees,
@@ -507,6 +524,8 @@ class Plotter:
 
         figures[det_type] = fig
 
+        Plotter._set_fig_at_detname(figures, dets, fig)
+
     def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures):
         x1 = self.out.x1
         x2 = self.out.x2
@@ -565,6 +584,8 @@ class Plotter:
                 figures[det_type].append(fig)
             else:
                 figures[det_type] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_2D_animated(
         self, det_type, dets, log, degrees, cmaps, figures, animations
@@ -625,6 +646,8 @@ class Plotter:
             else:
                 figures[det_type] = [fig]
 
+            Plotter._set_fig_at_detname(figures, det, fig)
+
     def __plot_CCDs(self, dets, log, cmaps, figures, animations):
         if self.out.axes > 1:
             LOGGER.warning("Skipping CCD plots as multiple axes have been defined")
@@ -681,6 +704,8 @@ class Plotter:
                 figures[fd.CCD].append(fig)
             else:
                 figures[fd.CCD] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_complex_cameras(self, dets, log, degrees, cmaps, figures, animations):
         if self.out.axes > 1:
@@ -753,6 +778,8 @@ class Plotter:
                 figures[fd.ComplexCamera].append(fig)
             else:
                 figures[fd.ComplexCamera] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_scan_lines(
         self, dets, log, degrees, cmap, figures, animations,
@@ -844,11 +871,14 @@ class Plotter:
                 else:
                     figures[fd.ScanLine] = [fig]
 
+                Plotter._set_fig_at_detname(figures, det, fig)
+
             for ax in (mag_ax, phase_ax):
                 ax.set_xlabel(f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]")
 
-        if not self.out.axes == 0:
+        if not self.out.axes:
             figures[fd.ScanLine] = fig
+            Plotter._set_fig_at_detname(figures, dets, fig)
 
     def plot(
         self,

@@ -1,6 +1,7 @@
 import finesse
 
-ifo = finesse.parse(
+ifo = finesse.Kat()
+ifo.parse(
     """
 l L0 P=1
 
@@ -14,9 +15,6 @@ maxtem 2
 ccd refl_im_amp ITM.p1.o xlim=3 ylim=3 npts=300 f=0
 """
 )
-
-for d in ifo.model.detectors:
-    print(d.name)
 
 out = ifo.run()
 out.plot()
