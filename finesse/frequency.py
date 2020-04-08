@@ -38,9 +38,9 @@ def generate_frequency_list(model):
 
     fn_eval = np.vectorize(lambda x: x.eval())
     fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
-    fn_subs = np.vectorize(
-        lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
-    )
+    # fn_subs = np.vectorize(
+    #     lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
+    # )
     fn_is_changing = np.vectorize(lambda x: x.is_changing)
 
     source_frequencies = []

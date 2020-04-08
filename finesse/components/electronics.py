@@ -34,7 +34,7 @@ class FilterZPK(Connector):
         if sim.is_audio:
             Hf = self.__I * self.eval(float(sim.model.fsig.f))
 
-            for freq in sim.frequencies:
+            for _ in sim.frequencies:
                 with sim.component_edge_fill(self, "p1.i->p2.o", None, None) as mat:
                     mat[:] = Hf
                 with sim.component_edge_fill(self, "p2.i->p1.o", None, None) as mat:

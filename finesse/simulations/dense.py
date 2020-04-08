@@ -4,8 +4,6 @@ performing specific executions of a :class:`.Model`.
 """
 
 import logging
-import weakref
-import numpy as np
 
 from finesse.densematrix import DenseMatrix
 from finesse.simulations.basematrix import BaseMatrixSimulation

@@ -34,7 +34,7 @@ class Kat(object):
                 k = get_parser(not finesse2)
                 k.parse(text=commands)
                 newkat = k.build()
-            except:
+            except Exception:
                 exception = True
             else:
                 if finesse2:

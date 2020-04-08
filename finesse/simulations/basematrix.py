@@ -5,17 +5,10 @@ performing specific executions of a :class:`.Model`.
 
 import logging
 import weakref
-import numpy as np
 import re
 import networkx as nx
 
-from collections import OrderedDict, namedtuple
 from finesse.components.node import NodeType
-from finesse.freeze import canFreeze
-from finesse.frequency import Frequency, generate_frequency_list
-from finesse.enums import SpatialType
-from finesse.element import Symbol
-
 from finesse.simulations.base import BaseSimulation
 
 LOGGER = logging.getLogger(__name__)
@@ -110,8 +103,8 @@ class BaseMatrixSimulation(BaseSimulation):
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
-                for i, ifreq in enumerate(self.frequencies):
-                    for j, ofreq in enumerate(self.frequencies):
+                for ifreq in self.frequencies:
+                    for ofreq in self.frequencies:
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(
@@ -151,9 +144,10 @@ class BaseMatrixSimulation(BaseSimulation):
                             smname = "{}__{}__{}".format(name, *tags)
 
                             # print("Requesting:", *iodx, self.name, smname, i, j, nio)
-                            # Then we get a view of the underlying matrix which we set the values with.
-                            # Store one for each frequency. By requesting this view we are telling
-                            # the matrix that these elements should be non-zero in the model
+                            # Then we get a view of the underlying matrix which we set the values
+                            # with. Store one for each frequency. By requesting this view we are
+                            # telling the matrix that these elements should be non-zero in the
+                            # model.
 
                             # TODO, there should be a better registry for diagonals
                             # support
