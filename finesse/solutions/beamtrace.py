@@ -183,9 +183,8 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         The model instance associated with the trace.
     """
 
-    def __init__(self, trace_results, model):
+    def __init__(self, trace_results):
         self._data = trace_results
-        self._model = model
 
     @abc.abstractmethod
     def __str__(self):
@@ -208,9 +207,10 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, trace_results, model):
+        super().__init__(trace_results)
 
+        self.__ordered = self.__ordered_informative(model)
         self.__informative = OrderedDict()
         self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
         for node, (qx, qy, _) in self._data.items():
@@ -259,7 +259,7 @@ class SimulationTraceSolution(BaseTraceSolution):
             path_map = {node: self.__informative[node] for node in path.nodes_only}
             print(self.__make_table(path_map))
 
-    def __ordered_informative(self):
+    def __ordered_informative(self, model):
         lsr_nodes = [
             n for n in self.__informative.keys() if isinstance(n.component, Laser)
         ]
@@ -272,13 +272,11 @@ class SimulationTraceSolution(BaseTraceSolution):
         # traverse the network from the laser outputs
         for lsr_node in lsr_out_nodes:
             dfs = list(
-                nx.dfs_preorder_nodes(
-                    self._model.optical_network, source=lsr_node.full_name
-                )
+                nx.dfs_preorder_nodes(model.optical_network, source=lsr_node.full_name)
             )
 
             for node_name in dfs:
-                node = self._model.network.nodes[node_name]["weakref"]()
+                node = model.network.nodes[node_name]["weakref"]()
                 ordered[node] = self.__informative[node]
 
         # tack on nodes which weren't directly reachable from a laser source traversal
