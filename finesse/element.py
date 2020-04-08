@@ -338,7 +338,10 @@ class ParameterRef(Symbol):
 
         return result
 
-    def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
+    def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
+        if subs is None:
+            subs = dict()
+
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -445,7 +448,10 @@ class Parameter(object):
 
         self.__callbacks.append(func)
 
-    def resolve(self, mapping={}):
+    def resolve(self, mapping=None):
+        if mapping is None:
+            mapping = dict()
+
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
 

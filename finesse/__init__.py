@@ -3,12 +3,14 @@ Finesse is a Python package for simulating interferometers
 in the frequency-domain.
 """
 
+# Ignore flake8 issues with this file because it has to import things in an unusual order.
+# flake8: noqa
+
 import configparser
 import logging
 import locale
 import os
 import shutil
-from datetime import datetime
 
 
 def add_log_handler(

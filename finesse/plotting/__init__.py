@@ -11,6 +11,8 @@ from finesse.plotting.plot import Plotter
 
 LOGGER = logging.getLogger(__name__)
 
+DEFAULT_FORMATS = ("svg",)
+
 
 def _in_ipython():
     """Checks whether the current script is running under IPython.
@@ -28,7 +30,7 @@ def _in_ipython():
         return True
 
 
-def init(mode="display", dpi=None, fmts=["svg"]):
+def init(mode="display", dpi=None, fmts=None):
     """Sets up default plotting parameters for a desired display mode.
 
     Parameters
@@ -41,10 +43,13 @@ def init(mode="display", dpi=None, fmts=["svg"]):
         current setting.
 
     fmts : list of str, optional
-        List of image formats to allow for display when running under IPython.
-        Defaults to ['svg'].
+        List of image formats to allow for display when running under IPython; defaults to
+        :data:`.DEFAULT_FORMATS`.
     """
     import matplotlib as mpl
+
+    if fmts is None:
+        fmts = DEFAULT_FORMATS
 
     if _in_ipython():
         try:

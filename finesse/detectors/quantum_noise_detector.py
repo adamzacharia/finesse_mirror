@@ -31,7 +31,12 @@ class QuantumNoiseDetector(Detector):
         If True, detect only vacuum noise contributions.
     """
 
-    def __init__(self, name, node, freqs=[], phases=[], shot_only=False):
+    def __init__(self, name, node, freqs=None, phases=None, shot_only=False):
+        if freqs is None:
+            freqs = []
+        if phases is None:
+            phases = []
+
         Detector.__init__(self, name, node, dtype=np.float64, unit="W")
 
         if len(freqs) == 0:
@@ -41,15 +46,15 @@ class QuantumNoiseDetector(Detector):
         else:
             raise ValueError("'phases' must be as long as 'freqs'.")
         # TODO: Make these private / have getter & setter?
-        for i, f in enumerate(freqs):
-            if isinstance(f, Frequency):
-                pass
-            elif isinstance(f, SourceFrequency):
-                f = Frequency.from_source(f)
-            else:
-                f = SourceFrequency(self.name + "_carrier", f)
-                f = Frequency.from_source(f)
-            freqs[i] = f
+        # for i, f in enumerate(freqs):
+        #     if isinstance(f, Frequency):
+        #         pass
+        #     elif isinstance(f, SourceFrequency):
+        #         f = Frequency.from_source(f)
+        #     else:
+        #         f = SourceFrequency(self.name + "_carrier", f)
+        #         f = Frequency.from_source(f)
+        #     freqs[i] = f
         self.freqs = np.array(freqs)
         self.phases = np.array(phases)
         self.shot_only = shot_only
