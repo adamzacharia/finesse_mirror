@@ -331,7 +331,7 @@ class ParameterRef(Symbol):
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
         owner_id = id(self.parameter.owner)
-        comp = memo.get(owner_id)  # new component
+        new_model = memo.get(id(self.parameter.owner._model))
 
         if owner_id not in memo:
             # We need to update this reference later on
@@ -342,13 +342,15 @@ class ParameterRef(Symbol):
             # for this function should goto zero and be garbage
             # collected
             def update_later():
-                result.__param = weakref.ref(getattr(comp, self.parameter.name))
+                result.__param = weakref.ref(
+                    getattr(memo[owner_id], self.parameter.name)
+                )
 
             result.__param = update_later  # just in case something calls
             # this weakref in the meantime
-            comp._model.after_deepcopy.append(update_later)
+            new_model.after_deepcopy.append(update_later)
         else:
-            result.__param = weakref.ref(getattr(comp, self.parameter.name))
+            result.__param = weakref.ref(getattr(memo[owner_id], self.parameter.name))
 
         return result
 
