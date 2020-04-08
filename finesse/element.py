@@ -304,11 +304,6 @@ class ParameterRef(Symbol):
 
     @property
     def parameter(self):
-        if self.__param is None:
-            self.__param = weakref.ref(getattr(self.__new_owner(), self.__param_name))
-            del self.__new_owner
-            self.__new_owner = None
-
         return self.__param()
 
     @property
@@ -336,19 +331,24 @@ class ParameterRef(Symbol):
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
         owner_id = id(self.parameter.owner)
-        comp = memo.get(owner_id)
+        comp = memo.get(owner_id)  # new component
 
-        if comp is None:
-            # If we haven't deepcopied the required object yet
-            # we just delay it until some future time with a closure.
-            # Shouldn't be an issue as we won't call any values until
-            # after the deepcopying is finished.
-            result.__new_owner = lambda: memo.get(owner_id)
+        if owner_id not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                result.__param = weakref.ref(getattr(comp, self.parameter.name))
+
+            result.__param = update_later  # just in case something calls
+            # this weakref in the meantime
+            comp._model.after_deepcopy.append(update_later)
         else:
-            result.__new_owner = weakref.ref(comp)
-
-        result.__param_name = self.parameter.name
-        result.__param = None
+            result.__param = weakref.ref(getattr(comp, self.parameter.name))
 
         return result
 
@@ -404,7 +404,24 @@ class Parameter(object):
         new.__callbacks = []
         # new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
-        new.__component = weakref.ref(memo[id(self.component)])
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
         return new
 
     @property

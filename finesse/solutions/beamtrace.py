@@ -210,7 +210,6 @@ class SimulationTraceSolution(BaseTraceSolution):
     def __init__(self, trace_results, model):
         super().__init__(trace_results)
 
-        self.__ordered = self.__ordered_informative(model)
         self.__informative = OrderedDict()
         self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
         for node, (qx, qy, _) in self._data.items():
@@ -225,6 +224,8 @@ class SimulationTraceSolution(BaseTraceSolution):
                 )
             else:
                 self.__informative[node] = (qx, qx.w, qx.gouy())
+
+        self.__ordered = self.__ordered_informative(model)
 
     @property
     def data_qx(self):

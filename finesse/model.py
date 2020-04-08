@@ -191,6 +191,7 @@ class Model(object):
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
+        new.after_deepcopy = []
         # need to ensure cavities are copied after everything else otherwise
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
@@ -231,6 +232,11 @@ class Model(object):
             # If we deepcopy from a built state then make sure we clean up the model
             # state to get rid of any old data stored
             new.unbuild()
+
+        # Final run of any later updates
+        for _ in new.after_deepcopy:
+            _()
+        del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
 

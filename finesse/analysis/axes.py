@@ -16,7 +16,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def noxaxis(model):
-    analysis = ac.StepParam()
+    analysis = ac.StepParamND("noxaxis")
     return analysis.run(model).get(analysis.name)
 
 
