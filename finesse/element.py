@@ -210,11 +210,24 @@ class Symbol(object):
 
 
 class Constant(Symbol):
-    def __init__(self, value):
+    """
+    Defines a constant symbol that can be used in symbolic math.
+
+    Parameters
+    ----------
+    value : float, int
+        Value of constant
+
+    name : str, optional
+        Name of the constant to use when printing
+    """
+
+    def __init__(self, value, name=None):
         self.__value = value
+        self.__name = name
 
     def __str__(self):
-        return str(self.__value)
+        return self.__name or str(self.__value)
 
     def __eq__(self, obj):
         if isinstance(obj, Constant):
