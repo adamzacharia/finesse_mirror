@@ -194,10 +194,6 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     def print(self):
         print(str(self))
 
-    @abc.abstractmethod
-    def _obj_copy(self):
-        raise NotImplementedError
-
     def __getitem__(self, node):
         return self._data[node]
 
@@ -332,9 +328,6 @@ class SimulationTraceSolution(BaseTraceSolution):
 
         return self.__make_table(ordered)
 
-    def _obj_copy(self):
-        return type(self)(deepcopy(self._data), self._model)
-
 
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
@@ -377,11 +370,6 @@ class UtilityTraceSolution(BaseTraceSolution):
         ]
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
-
-    def _obj_copy(self):
-        return type(self)(
-            deepcopy(self._data), self._model, q_in=self.q_in, q_out=self.q_out,
-        )
 
     @property
     def beamsizes(self):
