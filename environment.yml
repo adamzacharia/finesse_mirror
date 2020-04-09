@@ -3,6 +3,9 @@ channels:
 - conda
 dependencies:
   - suitesparse
+  - numpy >= 1.11.0
+  - scipy >= 1.4.0
+  - matplotlib >= 3.0.0
   - pip
   - pip:
     - -r requirements-dev.txt
