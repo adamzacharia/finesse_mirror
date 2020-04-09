@@ -3,6 +3,7 @@
 import numpy as np
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
+from finesse.gaussian import Gauss
 
 
 def model_elements_equivalent(comp_a, comp_b):
@@ -48,6 +49,23 @@ def cavities_equivalent(cav_a, cav_b):
         and np.all(cav_a.ABCDy == cav_b.ABCDy)
         and cav_a.q == cav_b.q
         and cav_a.g == cav_b.g
+    )
+
+
+def gauss_commands_equivalent(gauss_a, gauss_b):
+    """Check gauss command equality.
+
+    This is implemented here and not as `Gauss.__eq__` because `Gauss` must be hashable.
+    """
+    if not isinstance(gauss_b, gauss_a.__class__):
+        # Don't attempt to compare against unrelated types.
+        return NotImplemented
+
+    return (
+        model_elements_equivalent(gauss_a, gauss_b)
+        and isinstance(gauss_a, Gauss)
+        and isinstance(gauss_b, Gauss)
+        # TODO: add more gauss command comparisons.
     )
 
 
