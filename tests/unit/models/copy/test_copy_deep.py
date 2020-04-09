@@ -2,7 +2,7 @@
 
 import copy
 import pytest
-from .... import cavities_equal
+from ....util import cavities_equal
 
 
 @pytest.fixture(scope="module")

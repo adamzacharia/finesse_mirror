@@ -4,7 +4,7 @@ import pytest
 from networkx.exception import NetworkXNoPath
 from finesse import Model
 from finesse.components import Cavity, Beamsplitter
-from ... import cavities_equal
+from ...util import cavities_equal
 
 
 def mdl_triangular():
