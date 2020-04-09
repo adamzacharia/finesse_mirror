@@ -4,7 +4,7 @@ import pytest
 from networkx.exception import NetworkXNoPath
 from finesse import Model
 from finesse.components import Cavity, Beamsplitter
-from ...util import cavities_equal
+from ...util import cavities_equivalent
 
 
 def mdl_triangular():
@@ -52,10 +52,10 @@ def test_choice_of_cavity_via_doesnt_matter():
     )
     mdl_via4.add(cav_via4)
 
-    assert cavities_equal(cav_ref, cav_via1)
-    assert cavities_equal(cav_ref, cav_via2)
-    assert cavities_equal(cav_ref, cav_via3)
-    assert cavities_equal(cav_ref, cav_via4)
+    assert cavities_equivalent(cav_ref, cav_via1)
+    assert cavities_equivalent(cav_ref, cav_via2)
+    assert cavities_equivalent(cav_ref, cav_via3)
+    assert cavities_equivalent(cav_ref, cav_via4)
 
 
 def test_cavity_via_not_in_path_raises_exception():
