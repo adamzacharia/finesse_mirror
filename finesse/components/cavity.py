@@ -21,8 +21,8 @@ class Cavity(ModelElement):
     """Represents a cavity in an interferometer configuration.
 
     This class stores the shortest path between the start node and end node of the cavity and
-    performs operations on it such as setting all the node :class:`.BeamParam` instances along the
-    path.
+    holds symbolic expressions for each physical attribute of the cavity. Numeric values
+    corresponding to these attributes are obtained through the relevant properties.
 
     Parameters
     ----------
@@ -36,7 +36,7 @@ class Cavity(ModelElement):
         Node that the cavity path ends at, must be associated with the same component as
         `source_node`.
 
-    via_node : :class:`.OpticalNode`, optional
+    via_node : :class:`.OpticalNode`, optional; default: None
         Node that the cavity path must traverse via, defaults to `None` so that no specified via
         node must be traversed.
     """
@@ -54,40 +54,16 @@ class Cavity(ModelElement):
         self.__via = via_node
         self.__path = None
 
-        # physical properties
-        self.__length = 0.0
-        self.__rt_gouy_x = None
-        self.__rt_gouy_y = None
-        self.__FSR = None
-        self.__power = None
-        self.__loss = None
-        self.__finesse = None
-        self.__FWHM = None
-        self.__pole = None
-        self.__mode_separation_x = None
-        self.__mode_separation_y = None
-        self.__Sx = None
-        self.__Sy = None
-        self.__rt_ABCD_x = None
-        self.__rt_ABCD_y = None
-        self.__qx = None
-        self.__qy = None
-        self.__gx = None
-        self.__gy = None
-
     @property
     def path(self):
-        """Retrieves an ordered container of the cavity path.
-
-        The return type is an :class:`.OpticalPath` instance which
-        stores an underlying list of the path data.
+        """The :class:`.OpticalPath` instance of the cavity.
 
         :getter: Returns the path of the cavity (read-only).
 
         See Also
         --------
         finesse.model.Model.path : Retrieves an ordered container of the path trace between two
-                     specified nodes.
+                                   specified nodes.
         """
         return self.__path
 
@@ -116,7 +92,7 @@ class Cavity(ModelElement):
         singular round-trip ABCD matrix, otherwise it returns
         a tuple of the (tangential, sagittal) round-trip matrices.
 
-        :getter: Returns a copy of the cavity round-trip matrix/matrices (read-only).
+        :getter: Returns the cavity round-trip matrix/matrices (read-only).
         """
         Mx, My = self.ABCDx, self.ABCDy
         if np.allclose(Mx, My):
@@ -128,7 +104,7 @@ class Cavity(ModelElement):
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
 
-        :getter: Returns a copy of the cavity round-trip matrix in the
+        :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
         return self._ABCDx.eval()
@@ -137,7 +113,7 @@ class Cavity(ModelElement):
     def ABCDy(self):
         """The sagittal round-trip ABCD matrix of the cavity.
 
-        :getter: Returns a copy of the cavity round-trip matrix in the
+        :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
         return self._ABCDy.eval()
@@ -191,14 +167,13 @@ class Cavity(ModelElement):
     def power(self):
         """The round-trip power as a fraction of the incoming power.
 
-        :getter: Returns the fractional steady-state cavity power (read-only).
+        :getter: Returns the fractional round-trip cavity power (read-only).
         """
         return self._power.eval()
 
     @property
     def loss(self):
-        """The round-trip loss of the cavity as a
-        fraction of the incoming power.
+        """The round-trip loss of the cavity as a fraction of the incoming power.
 
         :getter: Returns the fractional round-trip cavity loss (read-only).
         """
@@ -354,12 +329,8 @@ class Cavity(ModelElement):
 
     @property
     def qx(self):
-        """The eigenmode of the cavity for the tangential plane.
-
-        .. note::
-            The return value of this property is a complex number
-            which can be directly passed to a :class:`.BeamParam`
-            constructor to instantiate an object of this type.
+        """The eigenmode of the cavity for the tangential plane, as
+        a :class:`.BeamParam` object.
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
@@ -389,12 +360,8 @@ class Cavity(ModelElement):
 
     @property
     def qy(self):
-        """The eigenmode of the cavity for the sagittal plane.
-
-        .. note::
-            The return value of this property is a complex number
-            which can be directly passed to a :class:`.BeamParam`
-            constructor to instantiate an object of this type.
+        """The eigenmode of the cavity for the sagittal plane, as
+        a :class:`.BeamParam` object.
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
@@ -472,8 +439,7 @@ class Cavity(ModelElement):
 
     @property
     def g(self):
-        r"""The stability of the cavity given by
-        the :math:`g`-factor:
+        r"""The stability of the cavity given by the :math:`g`-factor:
 
         .. math::
             g = \frac{A + D + 2}{4},
@@ -500,7 +466,7 @@ class Cavity(ModelElement):
 
     @property
     def gx(self):
-        r"""The stability of the cavity in the tagential plane given by
+        r"""The stability of the cavity in the tangential plane given by
         the :math:`g`-factor:
 
         .. math::
