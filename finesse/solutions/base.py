@@ -95,9 +95,9 @@ class TreeNode(object):
         """
         branch = "├─"
         pipe = "│"
-        end = "└─"
+        end = "╰─"
         dash = "─"
-        lines = [dash + dash + dash + " " + (self.name or "Root")]
+        lines = ["╾⚬" + " " + (self.name or "Root")]
 
         fn_name = fn_name or (lambda x: x.name)
 
@@ -108,21 +108,22 @@ class TreeNode(object):
                     len(this.children) - show_max_children
                 ):
                     if not maxed_out:
-                        lines.append(lpad + "...")
+                        lines.append(lpad + "·")
+                        lines.append(lpad + "·")
                         maxed_out = True
                     continue
 
                 if i == len(this.children) - 1:
                     s = end + dash
-                    pad = "    "
+                    pad = "   "
                 else:
                     s = branch + dash
-                    pad = pipe + "   "
+                    pad = pipe + "  "
 
-                lines.append(lpad + s + " " + fn_name(child))
+                lines.append(lpad + s + "⚬ " + fn_name(child))
                 fill_tree(child, lpad + pad)
 
-        fill_tree(self, "    ")
+        fill_tree(self, " ")
 
         return "\n".join(lines)
 

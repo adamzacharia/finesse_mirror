@@ -387,7 +387,7 @@ class IncrementingFolder(Folder):
             self.folder = BaseSolution(self.name, s_prev)
 
         folderi = BaseSolution(str(self.i), self.folder)
-        self.action.do(self.folder, model)
+        self.action.do(folderi, model)
         self.i += 1
 
 
