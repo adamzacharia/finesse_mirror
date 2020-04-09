@@ -1,12 +1,10 @@
-# pylint: disable=no-member
-
 """Cavity unit tests."""
 
 import pytest
 import numpy as np
 from networkx.exception import NetworkXNoPath
 from finesse import Model
-from finesse.components import Cavity, Mirror, Beamsplitter
+from finesse.components import Cavity, Beamsplitter
 
 
 def mdl_triangular():

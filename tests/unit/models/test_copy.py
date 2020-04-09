@@ -1,10 +1,7 @@
-# pylint: disable=no-member
-
 """Test cases for copying models."""
 
 import copy
 import pytest
-import numpy as np
 
 
 # FIXME: these copy tests should use a very complicated model, ideally one with every type of

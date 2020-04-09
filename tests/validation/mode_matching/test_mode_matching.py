@@ -9,19 +9,20 @@ from finesse.tracing.assembly import Assembly
 
 class TelescopeTestCase(TestCase):
     """Two lens tests."""
+
     def setUp(self):
         self.model = Model()
 
         self.model.chain(
-            Laser('lsr'),
+            Laser("lsr"),
             1.0,
-            Lens('l1'),
+            Lens("l1"),
             1.0,
-            Lens('l2'),
+            Lens("l2"),
             1.0,
-            Mirror('m1'),
+            Mirror("m1"),
             1.0,
-            Mirror('m2')
+            Mirror("m2"),
         )
 
         # Create system for optimiser.
@@ -40,18 +41,16 @@ class TelescopeTestCase(TestCase):
         self.model.l2.f = 1
 
         # Set parameters that can be varied.
-        self.system.allow(self.model.lsr.p1.o.space, 'L', bounds=(0.1, 1.5))
-        self.system.allow(self.model.l1.p2.o.space, 'L', bounds=(0.1, 1.5))
+        self.system.allow(self.model.lsr.p1.o.space, "L", bounds=(0.1, 1.5))
+        self.system.allow(self.model.l1.p2.o.space, "L", bounds=(0.1, 1.5))
 
         # Set target beam size at mirrors beyond lenses.
-        self.system.target(self.model.m1.p1.i, 'qx', 'w', value=final_beam_size)
-        self.system.target(self.model.m2.p1.i, 'qx', 'w', value=final_beam_size)
+        self.system.target(self.model.m1.p1.i, "qx", "w", value=final_beam_size)
+        self.system.target(self.model.m2.p1.i, "qx", "w", value=final_beam_size)
 
         # Solve.
-        result = self.system.solve(tol=1e-10)
+        self.system.solve(tol=1e-10)
 
         # Check final beam is collimated.
         assert_allclose(self.model.m1.p1.i.qx.w, final_beam_size)
         assert_allclose(self.model.m2.p1.i.qx.w, final_beam_size)
-
-
