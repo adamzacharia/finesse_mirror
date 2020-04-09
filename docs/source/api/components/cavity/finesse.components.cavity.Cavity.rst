@@ -51,4 +51,3 @@ Methods
     :toctree: generated/
 
 	Cavity.__init__
-    Cavity.update
