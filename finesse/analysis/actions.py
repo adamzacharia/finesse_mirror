@@ -3,13 +3,13 @@ from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.element import Parameter
 import numpy as np
-
+from copy import copy
 from finesse import _CONFIG
 
 import logging
 
 LOGGER = logging.getLogger(__name__)
-
+import weakref
 import finesse
 import time
 import asyncio
@@ -18,13 +18,32 @@ from finesse.solutions import BaseSolution
 from copy import deepcopy
 
 
-class AnalysisStepInfo(finesse.solutions.base.SolutionTreeNode):
-    def __init__(self, name=None, makes_solution=False, parameters_changing=tuple()):
-        if name is None and makes_solution == True:
-            raise Exception("A name must be supplied if a solution is produced.")
-        super().__init__(name)
+class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
+    def __init__(self, action, makes_solution=False, parameters_changing=tuple()):
+        if action.name is None and makes_solution == True:
+            raise Exception("A name must be supplied if an action produces a solution")
+        super().__init__(action.name)
+        self.action = weakref.ref(action)
         self.makes_a_solution = makes_solution
+        self.empty = makes_solution
         self.parameters_changing = parameters_changing
+
+    def __str__(self):
+        def fn_name(child):
+            act = child.action()
+            if (
+                act is not None
+                and act.__class__.__name__ != child.name
+                and (act.__class__.__name__ is not Action.__name__)
+            ):
+                return f"{child.name} - {act.__class__.__name__}"
+            else:
+                return child.name
+
+        return self.draw_tree(fn_name, title="Analysis Info Tree")
+
+    def __repr__(self):
+        return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
 
 
 def get_sweep_array(start, stop, steps, mode="lin"):
@@ -39,14 +58,17 @@ def get_sweep_array(start, stop, steps, mode="lin"):
 class Action:
     def __init__(self, name=None):
         self.__name = name
-        self.info = AnalysisStepInfo()
+        self._info = AnalysisStepInfo(self)
+
+    def copy_info(self):
+        return deepcopy(self._info)
 
     @property
     def name(self):
         return self.__name
 
     def fill_info(self, p_info):
-        p_info.add(self.info)
+        p_info.add(self.copy_info())
 
     def run(self, model):
         if model.is_built:
@@ -55,7 +77,7 @@ class Action:
         # Create a top level information object and pass that
         # along to all the actions so we can find out what's
         # happening
-        info = AnalysisStepInfo()
+        info = AnalysisStepInfo(Action("Start"))
         self.fill_info(info)
 
         params = (
@@ -77,6 +99,11 @@ class Action:
                     p.is_tunable = False
 
         return s
+
+    def __str__(self):
+        info = AnalysisStepInfo(Action("Start"))
+        self.fill_info(info)
+        return str(info)
 
 
 class BeamTrace(Action):
@@ -127,44 +154,45 @@ class StepParamND(Action):
 
         self.args = args
 
-        self.info.parameters_changing = args[::3]
+        self._info.parameters_changing = args[::3]
         self.axes = tuple(np.atleast_1d(_) for _ in args[1::3])
         self.offsets = args[2::3]
         self.out_shape = tuple(np.size(_) for _ in self.axes)
-        self.info.makes_solution = True
+        self._info.makes_solution = True
 
-        LOGGER.info("Scanning parameters %s", list(self.info.parameters_changing))
+        LOGGER.info("Scanning parameters %s", list(self._info.parameters_changing))
 
         if pre_step is not None:
             self.folder_pre_step = IncrementingFolder("pre", pre_step)
-            self.folder_pre_step.fill_info(self.info)
+            # self.folder_pre_step.fill_info(self._info)
         else:
             self.folder_pre_step = None
 
         if post_step is not None:
             self.folder_post_step = IncrementingFolder("post", post_step)
-            self.folder_post_step.fill_info(self.info)
+            # self.folder_post_step.fill_info(self._info)
         else:
             self.folder_post_step = None
 
         if on_complete:
             self.folder_on_complete = Folder("on_complete", on_complete)
-            self.folder_on_complete.fill_info(self.info)
+            # self.folder_on_complete.fill_info(self._info)
         else:
             self.folder_on_complete = None
 
     def fill_info(self, p_info):
-        p_info.add(self.info)
+        info = self.copy_info()
+        p_info.add(info)
 
         if self.folder_pre_step:
-            self.folder_pre_step.fill_info(self.info)
+            self.folder_pre_step.fill_info(info)
         if self.folder_post_step:
-            self.folder_post_step.fill_info(self.info)
+            self.folder_post_step.fill_info(info)
         if self.folder_on_complete:
-            self.folder_on_complete.fill_info(self.info)
+            self.folder_on_complete.fill_info(info)
 
     def do(self, s_prev, model: finesse.model.Model):
-        params = tuple(model.reduce_get_attr(p) for p in self.info.parameters_changing)
+        params = tuple(model.reduce_get_attr(p) for p in self._info.parameters_changing)
         assert model.is_built
 
         if len(params) > 0:
@@ -218,16 +246,16 @@ class StepParamND(Action):
             self.folder_on_complete.do(s, model)
 
 
-class Deepcopy(Action):
-    def __init__(self, action):
-        super().__init__()
-        self.action = action
+# class Deepcopy(Action):
+#     def __init__(self, action):
+#         super().__init__()
+#         self.action = action
 
-    def fill_info(self, p_info):
-        self.action.fill_info(p_info)
+#     def fill_info(self, p_info):
+#         self.action.fill_info(p_info)
 
-    def do(self, s_prev, model):
-        self.action.do(s_prev, deepcopy(model))
+#     def do(self, s_prev, model):
+#         self.action.do(s_prev, deepcopy(model))
 
 
 class Noxaxis(StepParamND):
@@ -247,7 +275,7 @@ class XNaxis(StepParamND):
 
         params = (
             model.reduce_get_attr(pstr)
-            for pstr in self.info.get_all_parameters_changing()
+            for pstr in self._info.get_all_parameters_changing()
         )
 
         for p in params:
@@ -337,15 +365,15 @@ class X3axis(XNaxis):
         )
 
 
-class NamelessAction(Action):
-    def __init__(self, *args, **kwargs):
-        super().__init__()
+class Serial(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
         self.args = args
-        self.kwargs = kwargs
 
-
-class Serial(NamelessAction):
     def fill_info(self, p_info):
+        info = self.copy_info()
+        p_info.add(info)
+        p_info = info
         for arg in self.args:
             arg.fill_info(p_info)
             if len(p_info.children) > 0:
@@ -370,7 +398,9 @@ class Folder(Action):
         self.folder = None
 
     def fill_info(self, p_info):
-        self.action.fill_info(p_info)
+        info = self.copy_info()
+        p_info.add(info)
+        self.action.fill_info(info)
         self.folder = None
 
     def do(self, s_prev, model):
@@ -391,7 +421,12 @@ class IncrementingFolder(Folder):
         self.i += 1
 
 
-class Plot(NamelessAction):
+class Plot(Action):
+    def __init__(self, *args, **kwargs):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+        self.kwargs = kwargs
+
     def do(self, s_prev, model):
         while type(s_prev) is BaseSolution:
             s_prev = s_prev.parent
@@ -402,45 +437,71 @@ class Plot(NamelessAction):
             print(f"No plot method found in {s_prev}")
 
 
-class Printer(NamelessAction):
+class Printer(Action):
+    def __init__(self):
+        super().__init__(self.__class__.__name__,)
+
     def do(self, s_prev, model):
         print(s_prev, model)
 
 
-class PrintModel(NamelessAction):
+class PrintModel(Action):
+    def __init__(self):
+        super().__init__(self.__class__.__name__)
+
     def do(self, s_prev, model):
         print(model)
 
 
-class PrintSolution(NamelessAction):
+class PrintSolution(Action):
+    def __init__(self):
+        super().__init__(self.__class__.__name__)
+
     def do(self, s_prev, model):
         print(s_prev)
 
 
-class PrintAttr(NamelessAction):
+class PrintAttr(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+
     def do(self, s_prev, model):
         print(*(f"{_}={model.reduce_get_attr(_)}" for _ in self.args))
 
 
-class ReprAttr(NamelessAction):
+class ReprAttr(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+
     def do(self, s_prev, model):
         print(*(f"{_}={repr(model.reduce_get_attr(_))}" for _ in self.args))
 
 
-class Parallel(NamelessAction):
+class Parallel(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+
     def fill_info(self, p_info):
-        self.p_info = p_info
+        info = self.copy_info()
+        p_info.add(info)
+
         for arg in self.args:
-            arg.fill_info(p_info)
+            arg.fill_info(info)
+
+        # probe each parallel path and get what parameters will
+        # be changing
+        self.params_changing = (
+            child.get_all_parameters_changing() for child in info.children
+        )
 
     def do(self, s_prev, MODEL):
-        for arg, info in zip(self.args, self.p_info.children):
+        for arg, pc in zip(self.args, self.params_changing):
             model = deepcopy(MODEL)
 
-            params = (
-                model.reduce_get_attr(pstr)
-                for pstr in info.get_all_parameters_changing()
-            )
+            params = (model.reduce_get_attr(pstr) for pstr in pc)
 
             for p in params:
                 p.is_tunable = True

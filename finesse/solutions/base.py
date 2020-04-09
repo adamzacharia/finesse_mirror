@@ -15,10 +15,16 @@ class TreeNode(object):
     def __init__(self, name, parent=None, empty=True):
         self.__name = name
         self.children = []
-        self.parent = parent
         self.empty = empty
+        if parent:
+            parent.add(self)
+        self.parent = parent
 
     def add(self, child):
+        if child in self.children:
+            raise Exception(
+                f"Child {repr(child)} has already been added to {repr(self)}"
+            )
         self.children.append(child)
         child.parent = self
 
@@ -79,7 +85,7 @@ class TreeNode(object):
         else:
             print(list(c.get_path()[(len(me) + 1) :] for c in self.get(ipath).children))
 
-    def draw_tree(self, fn_name=None, show_max_children=3):
+    def draw_tree(self, fn_name=None, title=None, show_max_children=3):
         """Draws the solution tree in text form.
 
         Based on https://stackoverflow.com/a/49638425/2251982.
@@ -129,13 +135,13 @@ class TreeNode(object):
 
         fill_tree(self, "")
 
-        return "\n".join(lines)
+        return f"- {title}\n" + "\n".join(lines)
 
     def __str__(self):
         return self.draw_tree()
 
 
-class SolutionTreeNode(TreeNode):
+class ParameterChangingTreeNode(TreeNode):
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
         self.parameters_changing = []
@@ -147,6 +153,11 @@ class SolutionTreeNode(TreeNode):
             (*self.parameters_changing,),
         )
 
+
+class BaseSolution(ParameterChangingTreeNode):
+    def __init__(self, name, parent=None):
+        super().__init__(name, parent)
+
     def __str__(self):
         def fn_name(child):
             if type(child) is not BaseSolution:
@@ -155,14 +166,7 @@ class SolutionTreeNode(TreeNode):
                 r = ""
             return child.name + r
 
-        return self.draw_tree(fn_name)
-
-
-class BaseSolution(SolutionTreeNode):
-    def __init__(self, name, parent=None):
-        super().__init__(name, parent)
-        if parent is not None:
-            parent.children.append(self)
+        return self.draw_tree(fn_name, title="Solution Tree")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
