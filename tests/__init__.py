@@ -8,7 +8,7 @@ Faker.seed(FAKER_SEED)
 
 
 # FIXME: ideally this shouldn't need to be a separate function, but rather part of :class:`.Cavity`
-# as an __eq__ method.
+# as an __eq__ method. (See #67.)
 def cavities_equal(cav_a, cav_b):
     """Check cavity equality.
 
