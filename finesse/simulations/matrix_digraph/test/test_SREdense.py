@@ -17,7 +17,7 @@ import scipy.sparse as scisparse
 from help_SREtest import sparse_gen
 
 
-@pytest.mark.skip("Disabled due to code changes since this test was written.")
+@pytest.mark.xfail(reason="code changes since this test was written.")
 def test_SREdense_inversion(ic, tpath):
 
     N = 100

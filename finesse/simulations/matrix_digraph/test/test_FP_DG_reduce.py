@@ -50,7 +50,7 @@ def finesse_setup():
 # *Note: When we have different solvers (e.g. network reduction based solver) there may be an optional argument `solver="name_of_solver"` in xaxis, x2axis etc. which allows the user to choose which routine they want to use - defaulting to the current KLUMatrix solver acting on the whole coupling matrix.*
 
 
-@pytest.mark.skip("Disabled due to code changes since this test was written.")
+@pytest.mark.xfail(reason="code changes since this test was written.")
 def test_FP_DGred(finesse_setup, tpath):
     ifo = finesse.parse(kat_noHOMs).model
 
@@ -74,7 +74,7 @@ def test_FP_DGred(finesse_setup, tpath):
     fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
-@pytest.mark.skip("Disabled due to code changes since this test was written.")
+@pytest.mark.xfail(reason="code changes since this test was written.")
 def test_FP_DGred_HOMs(finesse_setup, tpath):
     ifo = finesse.parse(kat_HOMs).model
 
@@ -98,7 +98,7 @@ def test_FP_DGred_HOMs(finesse_setup, tpath):
     fig.savefig(path.join(tpath, "Fabry_scan.pdf"))
 
 
-@pytest.mark.skip("Disabled due to code changes since this test was written.")
+@pytest.mark.xfail(reason="code changes since this test was written.")
 def test_FP_DGred_matcheck(finesse_setup, tpath, plot):
     ifoKLU = finesse.parse(kat_HOMs).model
     ifoDG = finesse.parse(kat_HOMs).model
