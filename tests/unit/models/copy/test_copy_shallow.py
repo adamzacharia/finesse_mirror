@@ -1,0 +1,65 @@
+"""Test cases for shallow copying models."""
+
+import copy
+import pytest
+
+
+@pytest.fixture(scope="module")
+def shallow_copied_model(complicated_ifo_for_copying):
+    """Shallow copied complicated model.
+
+    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY. That means
+    the model here should have components, cavities and detectors.
+    """
+    if (
+        not complicated_ifo_for_copying.components
+        or not complicated_ifo_for_copying.cavities
+        or not complicated_ifo_for_copying.detectors
+    ):
+        raise ValueError(
+            "shallow_copied_model requires a model with components, cavities and detectors"
+        )
+
+    return complicated_ifo_for_copying, copy.copy(complicated_ifo_for_copying)
+
+
+def test_shallow_copy_ids_dont_match(shallow_copied_model):
+    """Check that shallow copied model IDs are different."""
+    original, copied = shallow_copied_model
+    assert id(original) != id(copied)
+
+
+def test_shallow_copy_networks_match(shallow_copied_model):
+    """Check that shallow copied model networks are the same."""
+    original, copied = shallow_copied_model
+    assert original.network == copied.network
+
+
+def test_shallow_copy_optical_networks_match(shallow_copied_model):
+    """Check that shallow copied model optical networks are the same."""
+    original, copied = shallow_copied_model
+    assert original.optical_network == copied.optical_network
+
+
+def test_shallow_copy_cavities_match(shallow_copied_model):
+    """Check that shallow copied model cavities are the same."""
+    original, copied = shallow_copied_model
+    assert original.cavities == copied.cavities
+
+
+def test_shallow_copy_components_match(shallow_copied_model):
+    """Check that shallow copied model components are the same."""
+    original, copied = shallow_copied_model
+    assert original.components == copied.components
+
+
+def test_shallow_copy_detectors_match(shallow_copied_model):
+    """Check that shallow copied model detectors are the same."""
+    original, copied = shallow_copied_model
+    assert original.detectors == copied.detectors
+
+
+def test_shallow_copy_elements_match(shallow_copied_model):
+    """Check that shallow copied model elements are the same."""
+    original, copied = shallow_copied_model
+    assert original.elements == copied.elements
