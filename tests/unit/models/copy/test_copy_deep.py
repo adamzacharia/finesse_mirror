@@ -53,7 +53,6 @@ def test_deep_copy_optical_networks_match(deep_copied_model):
     assert list(original.optical_network.edges) == list(copied.optical_network.edges)
 
 
-@pytest.mark.xfail(message="Division by zero")
 def test_deep_copy_cavities_match(deep_copied_model):
     """Check that deep copied model cavities are not the same but have the same properties."""
     original, copied = deep_copied_model
