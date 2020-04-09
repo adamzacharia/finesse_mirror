@@ -1,6 +1,7 @@
 """Test cases for shallow copying models."""
 
 import copy
+import numpy as np
 import pytest
 
 
@@ -27,6 +28,16 @@ def test_shallow_copied_model_ids_dont_match(shallow_copied_model):
     """Check that shallow copied model IDs are different."""
     original, copied = shallow_copied_model
     assert id(original) != id(copied)
+
+
+def test_deep_copied_model_have_same_properties(shallow_copied_model):
+    """Check that shallow copied models have the same properties."""
+    original, copied = shallow_copied_model
+    assert original.maxtem == copied.maxtem
+    assert np.all(original.homs == copied.homs)
+    assert original.phase_config == copied.phase_config
+    assert original.lambda0 == copied.lambda0
+    assert original.epsilon == copied.epsilon
 
 
 def test_shallow_copied_model_networks_match(shallow_copied_model):

@@ -41,6 +41,9 @@ def test_deep_copied_model_have_same_properties(deep_copied_model):
     original, copied = deep_copied_model
     assert original.maxtem == copied.maxtem
     assert np.all(original.homs == copied.homs)
+    assert original.phase_config == copied.phase_config
+    assert original.lambda0 == copied.lambda0
+    assert original.epsilon == copied.epsilon
 
 
 def test_deep_copied_model_network_objects_dont_match(deep_copied_model):
