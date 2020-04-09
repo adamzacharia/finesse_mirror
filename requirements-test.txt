@@ -1,0 +1,4 @@
+# Requirements for running tests
+
+pytest >= 5.4.1
+Faker == 4.0.2
