@@ -43,8 +43,8 @@ def cavities_equal(cav_a, cav_b):
         and cav_a.mode_separation == cav_b.mode_separation
         and cav_a.S == cav_b.S
         and np.all(cav_a.ABCDx == cav_b.ABCDx)
-        and np.all(cav_a.ABCDy == cav_b.ABCDy)  # Separate ABCDx and ABCDy comparisons
-        and cav_a.q == cav_b.q  # because they're matrices.
+        and np.all(cav_a.ABCDy == cav_b.ABCDy)
+        and cav_a.q == cav_b.q
         and cav_a.g == cav_b.g
     )
 
