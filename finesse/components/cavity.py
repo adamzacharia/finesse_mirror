@@ -462,7 +462,7 @@ class Cavity(ModelElement):
         if math.isclose(gx, gy):
             return gx
 
-        return gx, self.__gy
+        return gx, gy
 
     @property
     def gx(self):
