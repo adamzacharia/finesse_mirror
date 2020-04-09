@@ -58,6 +58,7 @@ class ArraySolution(BaseSolution):
         self._num = -1
         self._model = model
         self._units = []
+        self.empty = False  # tree drawing fill circle
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)

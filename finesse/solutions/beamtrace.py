@@ -41,6 +41,7 @@ class ABCDSolution(BaseSolution):
 
     def __init__(self, name, M, direction, symbolic):
         super().__init__(name)
+        self.empty = False  # tree drawing fill circle
 
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
@@ -188,6 +189,7 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
     def __init__(self, name, trace_results):
         super().__init__(name)
         self._data = trace_results
+        self.empty = False  # tree drawing fill circle
 
     @abc.abstractmethod
     def __str__(self):

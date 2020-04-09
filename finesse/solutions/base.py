@@ -12,10 +12,11 @@ from functools import reduce
 
 
 class TreeNode(object):
-    def __init__(self, name, parent=None):
+    def __init__(self, name, parent=None, empty=True):
         self.__name = name
         self.children = []
         self.parent = parent
+        self.empty = empty
 
     def add(self, child):
         self.children.append(child)
@@ -97,7 +98,10 @@ class TreeNode(object):
         pipe = "│"
         end = "╰─"
         dash = "─"
-        lines = ["╾⚬" + " " + (self.name or "Root")]
+        first = fn_name(self) if self.name is not None else None
+        char_empty = lambda x: "○" if x.empty else "●"
+
+        lines = [char_empty(self) + " " + (first or "/")]
 
         fn_name = fn_name or (lambda x: x.name)
 
@@ -120,10 +124,10 @@ class TreeNode(object):
                     s = branch + dash
                     pad = pipe + "  "
 
-                lines.append(lpad + s + "⚬ " + fn_name(child))
+                lines.append(lpad + s + char_empty(child) + " " + fn_name(child))
                 fill_tree(child, lpad + pad)
 
-        fill_tree(self, " ")
+        fill_tree(self, "")
 
         return "\n".join(lines)
 
