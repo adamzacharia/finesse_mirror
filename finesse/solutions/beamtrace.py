@@ -336,8 +336,8 @@ class SimulationTraceSolution(BaseTraceSolution):
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
 
-    def __init__(self, name, trace_results, model, q_in, q_out, **kwargs):
-        super().__init__(name, trace_results, model, **kwargs)
+    def __init__(self, name, trace_results, q_in, q_out, **kwargs):
+        super().__init__(name, trace_results, **kwargs)
         self.q_in = q_in
         self.q_out = q_out
 
