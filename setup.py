@@ -169,7 +169,7 @@ EXTRAS = {
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
-        "sphinxcontrib-programoutput",
+        "jupyter-sphinx",
         "numpydoc",
         "pytest",
         "Faker",

@@ -67,9 +67,8 @@ extensions = [
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
-    "sphinxcontrib.programoutput",
     "numpydoc",
-    "matplotlib.sphinxext.plot_directive",
+    "jupyter_sphinx.execute",
     "finesse_sphinx_autoparser",
 ]
 
@@ -107,12 +106,6 @@ pygments_style = "friendly"
 # if they have a caption. The numref role is enabled. Obeyed so far
 # only by HTML and LaTeX builders.
 numfig = True
-
-
-# If this is True, todo and todolist produce output **in the manual**,
-todo_include_todos = True
-#  show all todo items as warning on compile?
-todo_emit_warnings = False
 
 # -- Options for HTML output -------------------------------------------------
 
@@ -451,8 +444,10 @@ intersphinx_mapping = {
 
 # -- Options for todo extension ----------------------------------------------
 
-# If true, `todo` and `todoList` produce output, else they produce nothing.
+# If this is True, todo and todolist produce output **in the manual**,
 todo_include_todos = True
+#  show all todo items as warning on compile?
+todo_emit_warnings = False
 
 # -- Options for autodoc extension -------------------------------------------
 
@@ -494,10 +489,9 @@ numpdoc_class_members_toctree = False
 # DEFINITIONS WITH TYPES IN AN UGLY WAY
 numpydoc_use_blockquotes = True
 
-# -- Options for Matplotlib plot directive --------------------------------
+# -- Options for Jupyter Sphinx extension ---------------------------------
+# https://jupyter-sphinx.readthedocs.io/
 
-# Code to run before plot scripts.
-plot_pre_code = None
-
-# Plot formats to show under each generated plot.
-plot_formats = [("png", 200), "pdf"]
+# Don't show line numbers by default.
+jupyter_sphinx_linenos = False
+jupyter_sphinx_continue_linenos = False
