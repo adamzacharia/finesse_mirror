@@ -3,7 +3,6 @@
 # modified to include some additional documentation
 """
 """
-from __future__ import division, print_function, unicode_literals, absolute_import
 import numpy as np
 import collections
 import scipy.sparse as scisparse

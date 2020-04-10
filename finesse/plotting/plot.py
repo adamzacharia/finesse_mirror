@@ -51,12 +51,30 @@ class Plotter:
         elif isinstance(detectors, str) or isinstance(detectors, fd.Detector):
             detectors = [detectors]
 
+        elif hasattr(detectors, "__getitem__") and all(
+            isinstance(d, (str, fd.Detector)) for d in detectors
+        ):
+            pass
+
         else:
+            LOGGER.warning("Invalid 'detectors' argument passed to plotting.")
             detectors = []
 
         for i, detector in enumerate(detectors):
             if isinstance(detector, str):
-                detectors[i] = self._model.elements[detector]
+                element = self._model.elements.get(detector)
+
+                msg = ""
+                if element is None:
+                    msg = "No object named %s found in the model."
+                if not isinstance(element, fd.Detector):
+                    msg = "Object %s is not a detector!"
+
+                if msg:
+                    LOGGER.warning(msg, detector)
+                    continue
+
+                detectors[i] = element
 
         return detectors
 
@@ -67,16 +85,35 @@ class Plotter:
         elif isinstance(locks, str) or isinstance(locks, fl.Lock):
             locks = [locks]
 
+        elif hasattr(locks, "__getitem__") and all(
+            isinstance(l, (str, fl.Lock)) for l in locks
+        ):
+            pass
+
         else:
+            LOGGER.warning("Invalid 'locks' argument passed to plotting.")
             locks = []
 
         for i, lock in enumerate(locks):
             if isinstance(lock, str):
-                locks[i] = self._model.elements[lock]
+                element = self._model.elements.get(lock)
+
+                msg = ""
+                if element is None:
+                    msg = "No object named %s found in the model."
+                if not isinstance(element, fl.Lock):
+                    msg = "Object %s is not a lock!"
+
+                if msg:
+                    LOGGER.warning(msg, lock)
+                    continue
+
+                locks[i] = element
 
         return locks
 
     def __do_scaling_and_layout(self, figures):
+        done = set()
         for figs_t in figures.values():
             if isinstance(figs_t, dict):
                 figs = list(figs_t.values())
@@ -86,10 +123,15 @@ class Plotter:
                 figs = [figs_t]
 
             for fig in figs:
+                if fig in done:
+                    continue
+
                 fig.set_size_inches(self.scale * fig.get_size_inches())
 
                 if self.tight_layout:
                     fig.tight_layout()
+
+                done.add(fig)
 
     @staticmethod
     def parameter_axis_label(param, axis="x", ax=None):
@@ -208,7 +250,9 @@ class Plotter:
 
         add_colorbar(initial_im, label=cbar_label)
 
-        form_txt = lambda idx: f"{p.component.name} {p.name} = {x[idx]:.3g}"
+        def form_txt(idx):
+            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+
         units_txt = f"\n[{p.units}]" if p.units else ""
 
         txt_handle = Plotter.plt.text(
@@ -289,7 +333,9 @@ class Plotter:
             label=f"Phase [{'deg' if degrees else 'rad'}] ({det.name})",
         )
 
-        form_txt = lambda idx: f"{p.component.name} {p.name} = {x[idx]:.3g}"
+        def form_txt(idx):
+            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+
         units_txt = f"\n[{p.units}]" if p.units else ""
 
         amp_txt_handle = ax1.text(
@@ -353,6 +399,13 @@ class Plotter:
 
         return images
 
+    @staticmethod
+    def _set_fig_at_detname(figures: dict, dets, fig):
+        if not hasattr(dets, "__getitem__"):
+            dets = [dets]
+
+        figures.update(dict.fromkeys([det.name for det in dets], fig))
+
     def __handle_beam_property_plotting(self, bp_detector_map, figures):
         for det_prop, dets in bp_detector_map.items():
             if det_prop == fd.BeamProperty.Q:
@@ -374,6 +427,8 @@ class Plotter:
             else:
                 figures[fd.BeamPropertyDetector] = {det_prop: fig}
 
+            Plotter._set_fig_at_detname(figures, dets, fig)
+
     def __handle_cavity_property_plotting(self, cp_detector_map, figures):
         for det_prop, dets in cp_detector_map.items():
             if det_prop == fd.CavityProperty.EIGENMODE:
@@ -394,6 +449,8 @@ class Plotter:
                 figures[fd.CavityPropertyDetector][det_prop] = fig
             else:
                 figures[fd.CavityPropertyDetector] = {det_prop: fig}
+
+            Plotter._set_fig_at_detname(figures, dets, fig)
 
     def __handle_detector_plotting(
         self, detector_type_map, cmaps, figures, animations, logx, logy, log, degrees,
@@ -467,6 +524,8 @@ class Plotter:
 
         figures[det_type] = fig
 
+        Plotter._set_fig_at_detname(figures, dets, fig)
+
     def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures):
         x1 = self.out.x1
         x2 = self.out.x2
@@ -525,6 +584,8 @@ class Plotter:
                 figures[det_type].append(fig)
             else:
                 figures[det_type] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_2D_animated(
         self, det_type, dets, log, degrees, cmaps, figures, animations
@@ -585,6 +646,8 @@ class Plotter:
             else:
                 figures[det_type] = [fig]
 
+            Plotter._set_fig_at_detname(figures, det, fig)
+
     def __plot_CCDs(self, dets, log, cmaps, figures, animations):
         if self.out.axes > 1:
             LOGGER.warning("Skipping CCD plots as multiple axes have been defined")
@@ -641,6 +704,8 @@ class Plotter:
                 figures[fd.CCD].append(fig)
             else:
                 figures[fd.CCD] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_complex_cameras(self, dets, log, degrees, cmaps, figures, animations):
         if self.out.axes > 1:
@@ -713,6 +778,8 @@ class Plotter:
                 figures[fd.ComplexCamera].append(fig)
             else:
                 figures[fd.ComplexCamera] = [fig]
+
+            Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_scan_lines(
         self, dets, log, degrees, cmap, figures, animations,
@@ -804,11 +871,14 @@ class Plotter:
                 else:
                     figures[fd.ScanLine] = [fig]
 
+                Plotter._set_fig_at_detname(figures, det, fig)
+
             for ax in (mag_ax, phase_ax):
                 ax.set_xlabel(f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]")
 
-        if not self.out.axes == 0:
+        if not self.out.axes:
             figures[fd.ScanLine] = fig
+            Plotter._set_fig_at_detname(figures, dets, fig)
 
     def plot(
         self,
@@ -825,14 +895,14 @@ class Plotter:
         detectors in the executed model if `detectors` is `None`.
 
         Detectors are sorted by their type and the outputs of each are plotted on their own figure
-        accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power detector
-        outputs on another figure etc.
+        accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power
+        detector outputs on another figure etc.
 
         .. note::
 
-            It is recommended to use this function with :func:`finesse.plotting.init`. This then means
-            that all figures produced by this function will use matplotlib rcParams corresponding to the
-            style selected.
+            It is recommended to use this function with :func:`finesse.plotting.init`. This then
+            means that all figures produced by this function will use matplotlib rcParams
+            corresponding to the style selected.
 
             For example::
 
@@ -877,14 +947,15 @@ class Plotter:
             on separate image plot figures. All CCD plots will be ignored.
         - If a single parameter has been scanned and `index` is not specified then all CCD detector
             outputs will be plotted on separate animated figures. Or if `index` is specified, then
-            all CCD detector outputs will be plotted on separate image plot figures *at the specified index
-            of the scanned axis*.
+            all CCD detector outputs will be plotted on separate image plot figures *at the
+            specified index of the scanned axis*.
 
         Parameters
         ----------
         detectors : sequence or str or type or :class:`.Detector`, optional
-            An iterable (or singular) of strings (corresponding to detector names), :class:`.Detector`
-            instances or detector types. Defaults to `None` so that all detector outputs are plotted.
+            An iterable (or singular) of strings (corresponding to detector names),
+            :class:`.Detector` instances or detector types. Defaults to `None` so that all detector
+            outputs are plotted.
 
         log : bool, optional
             Use log-log scale. Also applies to image plots so that colours are normalised

@@ -1,5 +1,3 @@
-# pylint: disable=no-member
-
 """Beamsplitter unit tests."""
 
 import pytest
@@ -10,13 +8,12 @@ from . import TestSurface
 
 @pytest.fixture
 def component():
+    """Set the fixture used by TestMirrorSurface to a beamsplitter."""
     return Beamsplitter
 
 
 class TestBeamsplitterSurface(TestSurface):
     """Test surface properties (R, T, L, Rc, mass, etc.)."""
-
-    pass
 
 
 @pytest.mark.parametrize(

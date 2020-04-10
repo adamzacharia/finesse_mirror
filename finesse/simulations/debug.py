@@ -4,30 +4,13 @@ performing specific executions of a :class:`.Model`.
 """
 
 import logging
-import weakref
 import numpy as np
 import re
-import networkx as nx
-import sys
-import gc
 
-from finesse.cmatrix import _Column, _SubMatrix
-from numpy.lib.stride_tricks import as_strided
-
-from collections import OrderedDict, namedtuple
-from finesse.cmatrix import KLUMatrix
 from finesse.components.node import NodeType
-from finesse.freeze import canFreeze
-from finesse.frequency import Frequency, generate_frequency_list
-from finesse.enums import SpatialType
-from finesse.utilities import check_name
-from finesse.element import Symbol
-from copy import deepcopy
+from finesse.simulations.base import BaseSimulation
 
 LOGGER = logging.getLogger(__name__)
-
-# from . import base
-from finesse.simulations.base import BaseSimulation
 
 
 class DebugSimulation(BaseSimulation):
@@ -61,13 +44,14 @@ class DebugSimulation(BaseSimulation):
         from finesse.components import FrequencyGenerator
 
         # Add in the diagonal elements of the matrix
-        for n, node_inf in self._node_info.items():
-            Nsm = node_inf["nfreqs"]
-            Neq = node_inf["nhoms"]
-            for freq in range(Nsm):
-                fidx = self.findex(n, freq)  # Get index for this submatrix
-                # self.M().add_diagonal_elements(Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}")
-                # Not building the diagonal currently
+        # for n, node_inf in self._node_info.items():
+        #     Nsm = node_inf["nfreqs"]
+        #     Neq = node_inf["nhoms"]
+        #     for freq in range(Nsm):
+        #         fidx = self.findex(n, freq)  # Get index for this submatrix
+        #         comment = f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
+        #         self.M().add_diagonal_elements(Neq, fidx, comment)
+        #         Not building the diagonal currently
 
         _done = {}
         # Loop over every edge in the network which represents a bunch of
@@ -95,8 +79,8 @@ class DebugSimulation(BaseSimulation):
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
-                for i, ifreq in enumerate(self.frequencies):
-                    for j, ofreq in enumerate(self.frequencies):
+                for ifreq in self.frequencies:
+                    for ofreq in self.frequencies:
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(
@@ -133,12 +117,13 @@ class DebugSimulation(BaseSimulation):
                         assert len(key) == 4
 
                         if tuple(key) not in self._submatrices:
-                            smname = "{}__{}__{}".format(name, *tags)
+                            # smname = "{}__{}__{}".format(name, *tags)
 
                             # print("Requesting:", *iodx, self.name, smname, i, j, nio)
-                            # Then we get a view of the underlying matrix which we set the values with.
-                            # Store one for each frequency. By requesting this view we are telling
-                            # the matrix that these elements should be non-zero in the model
+                            # Then we get a view of the underlying matrix which we set the values
+                            # with. Store one for each frequency. By requesting this view we are
+                            # telling the matrix that these elements should be non-zero in the
+                            # model.
                             n1size = self._node_info[node]["nhoms"]
                             n2size = self._node_info[node]["nhoms"]
                             self._submatrices[tuple(key)] = np.zeros(

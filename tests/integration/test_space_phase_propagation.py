@@ -1,72 +1,57 @@
-# pylint: disable=no-member
+"""Tests for the phase of the light field as propagated over a space."""
 
-from __future__ import division
-
-from unittest import TestCase
-
+import pytest
 import numpy as np
-from numpy.testing import assert_allclose
 
-
-import finesse
-import finesse.analysis as analysis
+from finesse.analysis import noxaxis, xaxis
 import finesse.constants as constants
-import finesse.components as components
-import finesse.detectors as detectors
+from finesse.components import Laser, Space, Mirror
+from finesse.detectors import AmplitudeDetector
 
 
-class SpacePhasePropagationTestCase(TestCase):
-    """Tests for the phase of the light field as propagated over a space."""
+@pytest.fixture
+def laser_and_mirror_with_ad(model):
+    """Model with a laser and mirror separated by a space, with amplitude detector."""
+    model.chain(Laser("L0"), Space("s0"), Mirror("M", R=1, T=0))
+    model.add(AmplitudeDetector("ad_lsr", model.L0.p1.o, model.L0.f.ref))
+    model.add(AmplitudeDetector("ad_in", model.M.p1.i, model.L0.f.ref))
+    model.add(AmplitudeDetector("ad_refl", model.M.p1.o, model.L0.f.ref))
+    model.add(AmplitudeDetector("ad_back", model.L0.p1.i, model.L0.f.ref))
+    return model
 
-    @classmethod
-    def setUpClass(cls):
-        """Setting up the model in the OOP way."""
-        cls.model = finesse.Model()
 
-        cls.model.chain(
-            components.Laser("L0"),
-            components.Space("s0"),
-            components.Mirror("M", R=1, T=0),
-        )
-        cls.model.add(
-            detectors.AmplitudeDetector("ad_lsr", cls.model.L0.p1.o, cls.model.L0.f.ref)
-        )
-        cls.model.add(
-            detectors.AmplitudeDetector("ad_in", cls.model.M.p1.i, cls.model.L0.f.ref)
-        )
-        cls.model.add(
-            detectors.AmplitudeDetector("ad_refl", cls.model.M.p1.o, cls.model.L0.f.ref)
-        )
-        cls.model.add(
-            detectors.AmplitudeDetector(
-                "ad_back", cls.model.L0.p1.i, cls.model.L0.f.ref
-            )
-        )
+@pytest.mark.parametrize("L", (0, 1, 3.141, 1000, 3141))
+def test_propagation__carrier(laser_and_mirror_with_ad, L):
+    """Test carrier amplitude doesn't change with 0-length propagation."""
+    laser_and_mirror_with_ad.spaces.s0.L = L
+    out = noxaxis(laser_and_mirror_with_ad)
+    assert out["ad_lsr"] == out["ad_in"]
+    assert out["ad_lsr"] == out["ad_refl"]
+    assert out["ad_lsr"] == out["ad_back"]
 
-    def test_carrier_propagation(self):
-        out = analysis.noxaxis(self.model)
 
-        self.assertEqual(out["ad_lsr"], out["ad_in"])
-        self.assertEqual(out["ad_lsr"], out["ad_refl"])
-        self.assertEqual(out["ad_lsr"], out["ad_back"])
+@pytest.mark.parametrize("L", (0, 1, 3.141, 1000, 3141))
+def test_propagation__frequency_offset(laser_and_mirror_with_ad, L):
+    """Test frequency offset amplitudes don't change with 0-length propagation."""
+    laser_and_mirror_with_ad.spaces.s0.L = L
 
-    def test_freq_offset_propagation(self):
-        freqs = np.linspace(-1e3, 1e3, 100)
+    freqs = np.linspace(-1e3, 1e3, 100)
 
-        out = analysis.xaxis(self.model.L0.f, freqs[0], freqs[-1], freqs.size - 1)
+    out = xaxis(laser_and_mirror_with_ad.L0.f, freqs[0], freqs[-1], freqs.size - 1)
 
-        # assert that field at L0.p1.o doesn't change
-        zeros = np.zeros(freqs.size - 1, dtype=np.complex128)
-        assert_allclose(np.diff(out["ad_lsr"]), zeros)
+    # Assert that field at L0.p1.o doesn't change.
+    assert np.allclose(
+        np.diff(out["ad_lsr"]), np.zeros(freqs.size - 1, dtype=np.complex128)
+    )
 
-        s0_L = self.model.elements["s0"].L.value
-        s0_n = self.model.elements["s0"].nr.value
-        # test that the field propagation across the space (towards mirror M) is
-        # equal to expected analytic result
-        prop = np.exp(-1j * 2 * np.pi * freqs * s0_L * s0_n / constants.C_LIGHT)
-        assert_allclose(out["ad_in"], prop)
+    s0_L = laser_and_mirror_with_ad.elements["s0"].L.value
+    s0_n = laser_and_mirror_with_ad.elements["s0"].nr.value
 
-        # and test that the field propagation across the space in the
-        # other direction (back towards laser L0) is equal to just another
-        # factor of the propagation term from above
-        assert_allclose(out["ad_back"], prop ** 2)
+    # Test that the field propagation across the space (towards mirror M) is equal to expected
+    # analytic result.
+    prop = np.exp(-1j * 2 * np.pi * freqs * s0_L * s0_n / constants.C_LIGHT)
+    assert np.allclose(out["ad_in"], prop)
+
+    # And test that the field propagation across the space in the other direction (back towards
+    # laser L0) is equal to just another factor of the propagation term from above.
+    assert np.allclose(out["ad_back"], prop ** 2)

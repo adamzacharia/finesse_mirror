@@ -2,13 +2,9 @@
 Space-type objects representing physical distances between components.
 """
 
-from __future__ import division
-
-import enum
 import logging
 import numpy as np
 
-from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.utilities.maths import transform_q
 from finesse.utilities.maths import complex_equal
@@ -256,7 +252,8 @@ class Space(Connector):
 
         if not complex_equal(qx_p2i.q, qx_p1o_propagated):
             raise RuntimeError(
-                f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> {self.p2.o.full_name}: "
+                f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> "
+                f"{self.p2.o.full_name}: "
                 f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
                 f"\n\tEXPECTED qx = {qx_p1o_propagated}"
                 f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"

@@ -6,12 +6,12 @@ and/or probe outputs.
 
 import logging
 
-from finesse import _CONFIG
-
 from finesse.plotting.style import list_styles, use, context
 from finesse.plotting.plot import Plotter
 
 LOGGER = logging.getLogger(__name__)
+
+DEFAULT_FORMATS = ("svg",)
 
 
 def _in_ipython():
@@ -30,7 +30,7 @@ def _in_ipython():
         return True
 
 
-def init(mode="display", dpi=None, fmts=["svg"]):
+def init(mode="display", dpi=None, fmts=None):
     """Sets up default plotting parameters for a desired display mode.
 
     Parameters
@@ -43,10 +43,13 @@ def init(mode="display", dpi=None, fmts=["svg"]):
         current setting.
 
     fmts : list of str, optional
-        List of image formats to allow for display when running under IPython.
-        Defaults to ['svg'].
+        List of image formats to allow for display when running under IPython; defaults to
+        :data:`.DEFAULT_FORMATS`.
     """
     import matplotlib as mpl
+
+    if fmts is None:
+        fmts = DEFAULT_FORMATS
 
     if _in_ipython():
         try:
@@ -55,10 +58,10 @@ def init(mode="display", dpi=None, fmts=["svg"]):
             ipy = get_ipython()
             try:
                 ipy.magic("matplotlib inline")
-            except:
+            except KeyError:
                 try:
                     ipy.magic("matplotlib qt")
-                except:
+                except KeyError:
                     LOGGER.warn(
                         "Could not set matplotlib backend. Tried inline and Qt."
                     )
@@ -82,3 +85,6 @@ def init(mode="display", dpi=None, fmts=["svg"]):
         dpi = int(dpi)
         mpl.rcParams.update({"figure.dpi": dpi})
         mpl.rcParams.update({"savefig.dpi": dpi})
+
+
+__all__ = ("Plotter", "init", "list_styles", "use", "context")

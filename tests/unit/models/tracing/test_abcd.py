@@ -1,31 +1,33 @@
-# pylint: disable=no-member
-
 """ABCD matrix result tests."""
 
 import pytest
 import numpy as np
-from finesse import Model
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
 from finesse.exceptions import NodeException, TotalReflectionError
 
 
 def abcd_space(L, nr):
+    """ABCD matrix for a space."""
     return np.array([[1.0, L / nr], [0.0, 1.0]])
 
 
 def abcd_lens(f):
+    """ABCD matrix for a lens."""
     return np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
 
 
 def abcd_mirror_t(nr1, nr2, rc):
+    """ABCD matrix for mirror transmission."""
     return np.array([[1.0, 0.0], [(nr2 - nr1) / rc, 1.0]])
 
 
 def abcd_mirror_r(nr1, rc):
+    """ABCD matrix for mirror reflection."""
     return np.array([[1.0, 0.0], [-2 * nr1 / rc, 1.0]])
 
 
 def abcd_beamsplitter_tt(nr1, nr2, alpha1, alpha2, rc):
+    """ABCD matrix for beam splitter tangential transmission."""
     dn = (nr2 * np.cos(alpha2) - nr1 * np.cos(alpha1)) / (
         np.cos(alpha1) * np.cos(alpha2)
     )
@@ -38,6 +40,7 @@ def abcd_beamsplitter_tt(nr1, nr2, alpha1, alpha2, rc):
 
 
 def abcd_beamsplitter_ts(nr1, nr2, alpha1, alpha2, rc):
+    """ABCD matrix for beam splitter transmission."""
     dn = (nr2 * np.cos(alpha2) - nr1 * np.cos(alpha1)) / (
         np.cos(alpha1) * np.cos(alpha2)
     )
@@ -45,10 +48,12 @@ def abcd_beamsplitter_ts(nr1, nr2, alpha1, alpha2, rc):
 
 
 def abcd_beamsplitter_rt(nr1, alpha1, rc):
+    """ABCD matrix for beam splitter tangential reflection."""
     return np.array([[1.0, 0.0], [-2 * nr1 / (rc * np.cos(alpha1)), 1.0]])
 
 
 def abcd_beamsplitter_rs(nr1, alpha1, rc):
+    """ABCD matrix for beam splitter reflection."""
     return np.array([[1.0, 0.0], [-2 * nr1 * np.cos(alpha1) / rc, 1.0]])
 
 
@@ -280,7 +285,8 @@ def test_mirror_abcd_reflection_spaces_nr_nonunity(model):
 
 
 def test_bs_abcd_no_coupling():
-    """Test that beam splitter ABCD method raises an exception when calling with nodes that have no coupling."""
+    """Test that beam splitter ABCD method raises an exception when calling with nodes that have \
+    no coupling."""
     bs = Beamsplitter("BS")
 
     with pytest.raises(NodeException):
@@ -320,8 +326,8 @@ def test_flat_bs_abcd_reflection():
 
 
 def test_bs_abcd_transmission_tangential_no_spaces():
-    """Test beam splitter ABCD matrix on transmission for the tangential plane
-    with no attached spaces."""
+    """Test beam splitter ABCD matrix on transmission for the tangential plane with no attached \
+    spaces."""
     # radius of curvature = 2.5m, nr1 = nr2 = 1.0
     RoC = 2.5
     bs = Beamsplitter("BS", Rc=RoC)
@@ -336,8 +342,8 @@ def test_bs_abcd_transmission_tangential_no_spaces():
 
 
 def test_bs_abcd_transmission_sagittal_no_spaces():
-    """Test beam splitter ABCD matrix on transmission for the sagittal plane
-    with no attached spaces."""
+    """Test beam splitter ABCD matrix on transmission for the sagittal plane with no attached \
+    spaces."""
     # radius of curvature = 13.8m, nr1 = nr2 = 1.0
     RoC = 13.8
     bs = Beamsplitter("BS", Rc=RoC)
@@ -352,8 +358,8 @@ def test_bs_abcd_transmission_sagittal_no_spaces():
 
 
 def test_bs_abcd_reflection_tangential_no_spaces():
-    """Test beam splitter ABCD matrix on reflection for the tangential plane
-    with no attached spaces."""
+    """Test beam splitter ABCD matrix on reflection for the tangential plane with no attached \
+    spaces."""
     # radius of curvature = -18.9m, nr1 = nr2 = 1.0
     RoC = -18.9
     bs = Beamsplitter("BS", Rc=RoC)
@@ -368,8 +374,8 @@ def test_bs_abcd_reflection_tangential_no_spaces():
 
 
 def test_bs_abcd_reflection_sagittal_no_spaces():
-    """Test beam splitter ABCD matrix on reflection for the sagittal plane
-    with no attached spaces."""
+    """Test beam splitter ABCD matrix on reflection for the sagittal plane with no attached \
+    spaces."""
     # radius of curvature = 1.6m, nr1 = nr2 = 1.0
     RoC = 1.6
     bs = Beamsplitter("BS", Rc=RoC)
@@ -384,8 +390,8 @@ def test_bs_abcd_reflection_sagittal_no_spaces():
 
 
 def test_bs_abcd_transmission_tangential_spaces(model):
-    """Test beam splitter ABCD matrix on transmission for the tangential plane
-    with attached spaces."""
+    """Test beam splitter ABCD matrix on transmission for the tangential plane with attached \
+    spaces."""
     # radius of curvature = 19.94m, nr1 = 1.04, nr2 = 1.45
     RoC = 19.94
     nr1 = 1.04
@@ -404,8 +410,8 @@ def test_bs_abcd_transmission_tangential_spaces(model):
 
 
 def test_bs_abcd_transmission_sagittal_spaces(model):
-    """Test beam splitter ABCD matrix on transmission for the sagittal plane
-    with attached spaces."""
+    """Test beam splitter ABCD matrix on transmission for the sagittal plane with attached \
+    spaces."""
     # radius of curvature = -9m, nr1 = 1.33, nr2 = 1.044
     RoC = -9.0
     nr1 = 1.33
@@ -424,8 +430,8 @@ def test_bs_abcd_transmission_sagittal_spaces(model):
 
 
 def test_bs_abcd_reflection_tangential_spaces(model):
-    """Test beam splitter ABCD matrix on reflection for the tangential plane
-    with attached spaces."""
+    """Test beam splitter ABCD matrix on reflection for the tangential plane with attached \
+    spaces."""
     # radius of curvature = 10.66m, nr1 = 1.07, nr2 = 1.70
     RoC = 10.66
     nr1 = 1.07
@@ -464,7 +470,8 @@ def test_bs_abcd_reflection_sagittal_spaces(model):
 
 
 def test_bs_abcd_total_reflection(model):
-    """Test beam splitter ABCD matrix with angles and refractive indices configured for total reflection."""
+    """Test beam splitter ABCD matrix with angles and refractive indices configured for total \
+    reflection."""
     nr1 = 1.45
     nr2 = 1.0
     alpha1 = 45.0

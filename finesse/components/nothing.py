@@ -5,7 +5,7 @@ point in a configuration.
 
 import numpy as np
 
-from finesse.components.general import Connector, CouplingType, InteractionType
+from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
 
 

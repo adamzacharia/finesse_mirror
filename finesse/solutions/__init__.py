@@ -12,3 +12,11 @@ from finesse.solutions.beamtrace import (
     UtilityTraceSolution,
     TraceDataEntry,
 )
+
+__all__ = (
+    "ArraySolution",
+    "ABCDSolution",
+    "SimulationTraceSolution",
+    "UtilityTraceSolution",
+    "TraceDataEntry",
+)

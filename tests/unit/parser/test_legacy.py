@@ -1,9 +1,6 @@
-# pylint: disable=no-member
-
 """Legacy (Finesse 2) kat file parser tests."""
 
 import pytest
-from finesse.parse import KatParserError
 
 
 def test_laser_with_phase(legacy_parser):

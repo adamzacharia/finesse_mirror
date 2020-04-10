@@ -1,5 +1,6 @@
+"""Frequency analysis tools."""
+
 import copy
-import numbers
 import weakref
 import numpy as np
 
@@ -37,9 +38,9 @@ def generate_frequency_list(model):
 
     fn_eval = np.vectorize(lambda x: x.eval())
     fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
-    fn_subs = np.vectorize(
-        lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
-    )
+    # fn_subs = np.vectorize(
+    #     lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
+    # )
     fn_is_changing = np.vectorize(lambda x: x.is_changing)
 
     source_frequencies = []
@@ -92,8 +93,8 @@ def generate_frequency_list(model):
         changing = changing[idx]
 
     # Finally sort the indicies so that upper and lower sidebands are grouped together. This
-    # help with numerical errors when iterating outputs later so that similarly sized elements are grouped
-    # this isn't always true though, just generally in regards to upper and lower sidebands.
+    # help with numerical errors when iterating outputs later so that similarly sized elements are
+    # grouped this isn't always true though, just generally in regards to upper and lower sidebands.
     final = np.hstack((changing, not_changing))
     srt_idx = np.argsort(abs(fn_eval(final)))
     return final[srt_idx]
@@ -160,7 +161,10 @@ class Frequency(object):
             self.__carrier = None
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at { hex(id(self)) }>"
+        return (
+            f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
+            f"{ hex(id(self)) }>"
+        )
 
     def __str__(self):
         return f"<{self.name} is {self.f}Hz (Frequency)>"

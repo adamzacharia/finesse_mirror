@@ -2,14 +2,11 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-from __future__ import division
-
 import enum
 import logging
 
 import numpy as np
 
-from finesse import constants
 from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import (
     KnmMatrix,

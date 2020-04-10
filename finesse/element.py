@@ -15,13 +15,12 @@ from finesse.utilities.misc import construct_grids
 from copy import deepcopy
 
 import operator
-import finesse.element
 import logging
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, self, other)
-MAKE_ROP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, other, self)
+MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
+MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
 
 op_repr = {
     operator.add: "({}+{})",
@@ -139,6 +138,9 @@ class Symbol(object):
 
     def cos(self):
         return Operation(np.cos, self)
+
+    def arccos(self):
+        return Operation(np.arccos, self)
 
     def tan(self):
         return Operation(np.tan, self)
@@ -270,7 +272,7 @@ class Operation(Symbol):
     """
 
     def __init__(self, operation, *args):
-        self.args = tuple(asSymbol(_) for _ in args)
+        self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
     def eval(self, **kwargs):
@@ -354,7 +356,7 @@ class ParameterRef(Symbol):
 
         return result
 
-    def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
+    def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -364,14 +366,15 @@ class ParameterRef(Symbol):
 
         if keep_changing_symbols and p.is_changing:
             return self
-        if self in subs:
+        if subs is not None and self in subs:
             return subs[self]
         if hasattr(p.value, "eval"):
             return p.value.eval()
         return p.value
 
 
-asSymbol = lambda x: x if isinstance(x, Symbol) else Constant(x)
+def as_symbol(x):
+    return x if isinstance(x, Symbol) else Constant(x)
 
 
 class Rebuild(Flag):
@@ -390,21 +393,11 @@ class Parameter(object):
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
-        self.__callbacks = []
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
-        # FIXME (sjr) temporary fix stopping copy of callbacks as this
-        #             list will tend to contain bound methods of old
-        #             Model or elements of old Model (e.g. Cavity.update
-        #             method of cavities in old model)
-        #             --> need to manually set callbacks to new Model
-        #                 or element of Model methods
-        sdict = {k: v for k, v in self.__dict__.items() if k != "_Parameter__callbacks"}
-        new.__dict__.update(deepcopy(sdict, memo))
-        new.__callbacks = []
-        # new.__dict__.update(deepcopy(self.__dict__, memo))
+        new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
         id_component = id(self.component)
 
@@ -456,28 +449,10 @@ class Parameter(object):
 
         self.__is_tunable = value
 
-    def add_callback(self, func):
-        """Adds the function `func` to the callbacks container of the parameter.
+    def resolve(self, mapping=None):
+        if mapping is None:
+            mapping = dict()
 
-        All functions in the parameters' callbacks will be executed when the value
-        of the parameter is changed.
-
-        Parameters
-        ----------
-        func : callable
-            A Python function or bound method.
-
-        Raises
-        ------
-        RuntimeError
-            If `func` was not callable.
-        """
-        if not callable(func):
-            raise RuntimeError(f"Expected func (= {func}) argument to be callable.")
-
-        self.__callbacks.append(func)
-
-    def resolve(self, mapping={}):
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
 
@@ -524,12 +499,6 @@ class Parameter(object):
         else:
             self.__value = fn(self.owner, value)
 
-        for cb in self.__callbacks:
-            LOGGER.info(
-                "Calling %s as it depends on %s.%s", cb, self.component.name, self.name,
-            )
-            cb()
-
     @property
     def units(self):
         if self.__units is None:
@@ -571,10 +540,6 @@ class Parameter(object):
             raise ComponentNotConnected("Lost weak reference")
         else:
             return self.__component()._model
-
-    @property
-    def callbacks(self):
-        return self.__callbacks
 
     def _set(self, value):
         self.value = value

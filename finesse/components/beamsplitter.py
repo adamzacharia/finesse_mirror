@@ -2,15 +2,12 @@
 Optical components representing physical beamsplitters.
 """
 
-from __future__ import division
-
 import enum
 import logging
 import math
 
 import numpy as np
 
-from finesse import constants
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild, any_changing
 from finesse.knm import (

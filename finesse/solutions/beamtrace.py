@@ -344,8 +344,6 @@ class UtilityTraceSolution(BaseTraceSolution):
     def __str__(self):
         from tabulate import tabulate
 
-        from finesse.components import Space
-
         table = []
         headers = [
             "Name",

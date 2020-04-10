@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
+# flake8: noqa
 """
 """
-from __future__ import division, print_function, unicode_literals
 import collections
 import numbers
 import copy

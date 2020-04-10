@@ -2,7 +2,8 @@ import finesse
 
 finesse.plotting.init()
 
-ifo = finesse.parse(
+ifo = finesse.Kat()
+ifo.parse(
     """
 l L0 P=1
 
@@ -18,5 +19,5 @@ line refl_scan_line ITM.p1.o npts=400 direction=x x=4 y=0 f=0
 )
 
 m = ifo.model
-out = finesse.analysis.x2axis(m.gL0.z, 0, 2, 50, m.ITM.xbeta, 0, 400e-6, 50,).run()
+out = finesse.analysis.x2axis(m.gL0.z, 0, 2, 50, m.ITM.xbeta, 0, 400e-6, 50,)
 out.plot()

@@ -4,12 +4,10 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
-from __future__ import division
-
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
-import numbers
+from numbers import Number
 import weakref
 import numpy as np
 import networkx as nx
@@ -142,7 +140,7 @@ class Model(object):
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
-        ## beam tracing attributes
+        # beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = None
@@ -960,11 +958,9 @@ class Model(object):
 
             self.__cavities[obj] = len(self.__cavities)
 
-            # if model trace not yet performed, skip trying to do a trace on the
-            # cavity itself as previous q values required for the trace are not
-            # yet computed
-            # obj.update()
-
+            # compute all the cavity properties (including path determination)
+            obj.initialise()
+            # need to do a retrace on next beam_trace call now
             self._retrace_required = True
 
         elif isinstance(obj, Connector):
@@ -1298,7 +1294,6 @@ class Model(object):
             A tuple containing the objects added. The `start` component
             is never returned.
         """
-        import numbers
 
         connectors = []
         connections = []
@@ -1336,7 +1331,7 @@ class Model(object):
                 connectors.append(item)
                 was_prev_connector = True
                 self.add(item)
-            elif isinstance(item, numbers.Number):
+            elif isinstance(item, Number):
                 connections.append({"L": item})
 
                 if i == 0 and start is not None:
@@ -1478,13 +1473,12 @@ class Model(object):
         self.add(connector)
 
     def plot_graph(self):
-        """Plots the configuration with nodes positioned using the
-        Fruchterman-Reingold force-directed algorithm."""
+        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
+        force-directed algorithm."""
         import matplotlib.pyplot as plt
 
         pos = nx.drawing.layout.planar_layout(self.network)
         nx.draw(self.network, pos)
-        labels = nx.draw_networkx_labels(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1499,7 +1493,7 @@ class Model(object):
             el = self.__elements[k]
             for p in el._params:
                 # if this is marked as tunable then don't lock it
-                if p.is_tunable and state == True:
+                if p.is_tunable and state is True:
                     p._locked = False
                     LOGGER.info(f"{repr(p)} is not being locked")
                 else:
@@ -1580,7 +1574,7 @@ class Model(object):
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -2218,10 +2212,6 @@ class Model(object):
         if not self.__cavities and not self.__gauss_commands:
             return self.__handle_invalid_trace(invalid_action, self.__cavities, store)
 
-        # perform an update on all cavities in case something changed
-        for cav in self.__cavities.keys():
-            cav.update()
-
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
 
@@ -2268,7 +2258,7 @@ class Model(object):
             if not cav.is_stable or cav.is_critical:
                 LOGGER.warn(
                     f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
-                    f"(g= {cav.stability}), skipping its trace."
+                    f"(g= {cav.g}), skipping its trace."
                 )
                 continue
 
@@ -2320,10 +2310,6 @@ class Model(object):
 
             for cav in order:
                 if not cav.is_stable or cav.is_critical:
-                    LOGGER.warn(
-                        f"Cavity {cav.name} in order sequence is unstable, skipping "
-                        "the beam trace branch started from this cavity."
-                    )
                     continue
 
                 LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2340,13 +2326,6 @@ class Model(object):
         # ... and then trace from the remaining cavities...
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
-                cav_g_state = "critically stable" if cav.is_critical else "unstable"
-                LOGGER.warn(
-                    "Cavity %s is %s, skipping the beam trace "
-                    "branch started from this cavity.",
-                    cav.name,
-                    cav_g_state,
-                )
                 continue
 
             LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2397,14 +2376,10 @@ class Model(object):
             """
 
         crit = ", ".join(
-            [f"{cav.name}: g = {cav.stability}" for cav in cavities if cav.is_critical]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
         )
         unst = ", ".join(
-            [
-                f"{cav.name}: g = {cav.stability}"
-                for cav in cavities
-                if not cav.is_stable
-            ]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
         )
 
         if cavities:

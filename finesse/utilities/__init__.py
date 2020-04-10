@@ -11,3 +11,15 @@ from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes
 from finesse.utilities.misc import check_name, pairwise, valid_name
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
+
+__all__ = (
+    "refractive_index",
+    "make_modes",
+    "insert_modes",
+    "check_name",
+    "pairwise",
+    "valid_name",
+    "SI",
+    "SI_LABEL",
+    "SI_VALUE",
+)

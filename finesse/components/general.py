@@ -7,12 +7,11 @@ from abc import ABC
 from copy import copy
 from collections import OrderedDict
 import enum
-import weakref
 
 import numpy as np
 
 from finesse import ModelElement
-from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
+from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name

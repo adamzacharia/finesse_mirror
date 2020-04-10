@@ -1,4 +1,4 @@
-def add_colorbar(im, aspect=20, pad_fraction=0.5, **kwargs):
+def add_colorbar(im, aspect=30, pad_fraction=0.5, **kwargs):
     """Adds a vertical color bar to an image plot.
 
     Parameters

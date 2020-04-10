@@ -16,3 +16,25 @@ from finesse.detectors.knmdetector import KnmDetector
 from finesse.detectors.motion_detector import MotionDetector
 from finesse.detectors.powerdetector import PowerDetector, CustomPD, SplitPD
 from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector
+
+
+__all__ = (
+    "Detector",
+    "SymbolDetector",
+    "AmplitudeDetector",
+    "BeamProperty",
+    "BeamPropertyDetector",
+    "CCD",
+    "Pixel",
+    "ComplexCamera",
+    "ScanLine",
+    "CavityProperty",
+    "CavityPropertyDetector",
+    "Gouy",
+    "KnmDetector",
+    "MotionDetector",
+    "PowerDetector",
+    "CustomPD",
+    "SplitPD",
+    "QuantumNoiseDetector",
+)

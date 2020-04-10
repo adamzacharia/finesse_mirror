@@ -9,7 +9,7 @@ import finesse
 from collections import OrderedDict
 from copy import deepcopy
 from finesse.exceptions import ComponentNotConnected
-from finesse.freeze import canFreeze, Freezable
+from finesse.freeze import Freezable
 from finesse.gaussian import Gauss
 from finesse.utilities import check_name
 
@@ -258,13 +258,6 @@ class Node(object):
         return new
 
     def __repr__(self):
-        if self.__type == NodeType.OPTICAL:
-            cls = "OpticalNode"
-        if self.__type == NodeType.MECHANICAL:
-            cls = "MechanicalNode"
-        if self.__type == NodeType.ELECTRICAL:
-            cls = "ElectricalNode"
-
         return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
 
     @property

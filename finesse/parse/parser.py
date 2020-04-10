@@ -1,8 +1,11 @@
+# flake8: noqa
+
+"""Finesse kat-script parser."""
+
 import logging
 import re
 import operator
 import numpy as np
-import sys
 from collections import namedtuple
 
 from sly import Lexer, Parser
@@ -329,10 +332,7 @@ class KatParser:
             for param in comp._params:
                 param.resolve(imports)
 
-        for cav in model.cavities:
-            cav.update()
-
-        return Kat(model, analyses[0])
+        return Kat(model, analyses)
 
 
 class _KatLEX(Lexer):
