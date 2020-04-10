@@ -63,6 +63,8 @@ class KLUSimulation(BaseMatrixSimulation):
 
         _ref = self._M
 
+        self.ws.clear()
+        self.ws = None
         self._M = None
         self._Mq = None
         self._submatrices = None

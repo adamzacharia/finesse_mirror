@@ -25,6 +25,6 @@ ifo.connect(l1, pd)
 ifo.connect(pd.p2, F.p1)
 ifo.connect(F.p2, l1.amp_sig)
 
-solution = xaxis(ifo.sg, 0, 3, 100)
+solution = xaxis(ifo.sg.amplitude, 0, 3, 100)
 
 print(solution)

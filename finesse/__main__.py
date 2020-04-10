@@ -223,7 +223,10 @@ def cli(
         return
 
     if trace and kat.model.is_modal:
-        kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
+        raise NotImplementedError(
+            "This will need to create a new analysis using Parallel or something"
+        )
+        # kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
 
     try:
         solutions = kat.run()

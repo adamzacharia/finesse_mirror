@@ -83,7 +83,7 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
-        self.model       = model
+        self.model = model
         self.name = name
         self._to_update   = []
         self.is_audio  = is_audio
@@ -91,6 +91,7 @@ cdef class BaseSimulation:
         self._input_frequencies = frequencies
         self.frequency_map = None
         self.nhoms = 1
+        self.ws = {}
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -594,7 +595,7 @@ cdef class BaseSimulation:
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                Nsm   = Nf  # Each frequency is a submatrix of HOMs
+                Nsm = Nf    # Each frequency is a submatrix of HOMs
                 Neq = Nhom  # Number of equations in each submatrix
             elif n.type is NodeType.MECHANICAL:
                 # Mechanics only has single-sided audio frequency term

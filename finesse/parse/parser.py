@@ -117,7 +117,9 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "xaxis": analysis.axes.X1Axis,
+        "xaxis": analysis.actions.Xaxis,
+        "x2axis": analysis.actions.X2axis,
+        "x3axis": analysis.actions.X3axis,
     }
 
     def __init__(self, prefix=None):
@@ -320,13 +322,17 @@ class KatParser:
                 raise
 
         if not analyses:
-            analyses.append(analysis.axes.X0Axis(model))
+            analyses.append(analysis.actions.Noxaxis())
+        elif len(analyses) > 1:
+            raise ValueError(
+                "Multiple analysis commands were found. Please combine multiple analyses using serial or parallel"
+            )
 
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve(imports)
 
-        return Kat(model, analyses)
+        return Kat(model, analyses[0])
 
 
 class _KatLEX(Lexer):
@@ -360,7 +366,7 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    @_("xaxis")
+    @_("xaxis", "parallel")
     def ANALYSIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -394,7 +400,6 @@ class _KatLEX(Lexer):
         "laser",
         "qshot",
         "space",
-        "xaxis",
         "attr",
         "fsig",
         "func",
