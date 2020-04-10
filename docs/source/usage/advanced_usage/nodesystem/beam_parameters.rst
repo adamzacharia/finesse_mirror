@@ -33,7 +33,7 @@ around a Python ordered dictionary. The keys and mapped values of this dictionar
 identical for this attribute and the :attr:`.Model.gauss_commands` dictionary. Keys are
 :class:`.OpticalNode` instances and mapped values are a 3-element list formatted as
 [qx, qx, :class:`.BeamParamSetState`]. Therefore, one can acess a specific nodes beam parameter in
-the following way (where ``L0`` is a :class:`.Laser` instance owned by the model)::
+the following way (where ``L0`` is a :class:`.Laser` instance owned by the model):
 
     # model has had a beam trace performed on it in this case
     L0_q = model.last_trace[model.L0.n1.o]
