@@ -807,7 +807,7 @@ class KatParser:
                         setattr(component, put["parameter"], value)
 
         if len(analyses) > 1:
-            raise NotImplemented(
+            raise NotImplementedError(
                 "Handling multiple analyses for legacy parsing not implemented yet"
             )
 

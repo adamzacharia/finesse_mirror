@@ -217,7 +217,7 @@ class StepParamND(Action):
         s = ArraySolution(self.name, s_prev, model, self.out_shape)
 
         for lock in model.locks:
-            raise NotImplemented()
+            raise NotImplementedError()
             # TODO Surely lock can just get the sims from the
             # the model?
             lock.set_sim_handles(carrier, signal)
