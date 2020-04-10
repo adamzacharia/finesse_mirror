@@ -12,7 +12,8 @@ import weakref
 import numpy as np
 import networkx as nx
 import logging
-
+import functools
+from contextlib import contextmanager
 from finesse import _CONFIG
 
 from finesse import constants
@@ -159,8 +160,6 @@ class Model(object):
 
         self.__simulations = []  # list of simulations this model is associated with
 
-        self.xaxis = None
-        self.x2axis = None
         self.yaxis = None
 
         # constants
@@ -184,14 +183,24 @@ class Model(object):
 
         self._freeze()
 
+    def deepcopy(self):
+        return deepcopy(self)
+
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
+        new.after_deepcopy = []
         # need to ensure cavities are copied after everything else otherwise
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
         sdict = {k: v for k, v in self.__dict__.items() if k != "_Model__cavities"}
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
+
+        if self.is_built:
+            sdict["_Model__carrier"] = None
+            sdict["_Model__signal"] = None
+            sdict["_Model__simulations"] = []
+
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
 
@@ -216,6 +225,16 @@ class Model(object):
             )
 
         new._update_optical_network()
+
+        if self.is_built:
+            # If we deepcopy from a built state then make sure we clean up the model
+            # state to get rid of any old data stored
+            new.unbuild()
+
+        # Final run of any later updates
+        for _ in new.after_deepcopy:
+            _()
+        del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
 
@@ -789,6 +808,26 @@ class Model(object):
 
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
+
+    def reduce_get_attr(self, attr):
+        """
+
+        Example
+        -------
+        >>> import finesse
+        >>> kat = finesse.Kat()
+        >>> kat.parse_legacy(\"\"\"
+        >>> l l1 1 0 n0
+        >>> s s1 1 n0 n1
+        >>> m m1 0.5 0.5 0 n1 n2
+        >>> pd Pr n1
+        >>> pd Pt n2s
+        >>> \"\"\")
+        >>> kat.model.reduce_get_attr('l1.P')
+        <l1.P=1 @ 0x11aa56588>
+
+        """
+        return functools.reduce(getattr, attr.split("."), self)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -1502,13 +1541,16 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-    def build(
+    def _build(
         self,
         frequencies=None,
         carrier_sim_type=KLUSimulation,
         signal_sim_type=KLUSimulation,
     ):
         """
+        NOTE: Consider using :function:`finesse.model.Model.built()`
+        instead of this method.
+
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
         of the model must be finalised so that the underlying sparse matrix
@@ -1567,6 +1609,39 @@ class Model(object):
             return (self.__carrier, self.__signal)
         else:
             return (self.__carrier,)
+
+    @contextmanager
+    def built(self):
+        if self.is_built:
+            raise Exception("Model has already been built")
+
+        carrier = signal = None
+
+        try:
+            sims = self._build()
+
+            if len(sims) == 1:
+                carrier, signal = sims[0], None
+            elif len(sims) == 2:
+                carrier, signal = sims
+            else:
+                raise Exception("Unexpected number of Simulation objects")
+
+            carrier.__enter__()
+
+            if signal is not None:
+                signal.__enter__()
+
+            # Yield and let the caller do something with the model
+            yield carrier, signal
+
+        finally:
+            if carrier is not None:
+                carrier.__exit__(None, None, None)
+            if signal is not None:
+                signal.__exit__(None, None, None)
+
+            self.unbuild()
 
     @property
     def carrier_simulation(self):
@@ -2005,6 +2080,7 @@ class Model(object):
         path=None,
         direction=None,
         symbolic=False,
+        solution_name="ABCD",
     ):
         """Computes the combined ABCD matrix through a given path.
 
@@ -2053,7 +2129,7 @@ class Model(object):
             M = ABCD_x, ABCD_y
             direction = "both"
 
-        return ABCDSolution(M, direction, symbolic)
+        return ABCDSolution(solution_name, M, direction, symbolic)
 
     def beam_trace(
         self,
@@ -2063,6 +2139,7 @@ class Model(object):
         set_symmetric=True,
         store=True,
         invalid_action="raise",
+        solution_name="beam_trace",
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2274,7 +2351,7 @@ class Model(object):
 
         self.__check_qs_set(gausses, trace_results, set_symmetric)
 
-        trace = SimulationTraceSolution(trace_results, self)
+        trace = SimulationTraceSolution(solution_name, trace_results, self)
 
         LOGGER.debug("\n%s", trace)
 
@@ -2384,6 +2461,7 @@ class Model(object):
         via_node=None,
         path=None,
         direction=None,
+        solution_name="utility_trace",
     ):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
@@ -2454,4 +2532,5 @@ class Model(object):
             q_in=q_in,
             datax=datax,
             datay=datay,
+            solution_name=solution_name,
         )

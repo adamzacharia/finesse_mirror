@@ -19,9 +19,10 @@ from finesse.knm import (
 from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
-from finesse.components.matrixfill import mirror_fill
+from finesse.components.matrixfill import mirror_fill, MirrorWorkspace
 from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -282,23 +283,9 @@ class Mirror(Surface):
             DC_sim.changing_edge((), ())
 
     def _on_build(self, sim):
-        values, is_changing = self._eval_parameters()
-
-        self._Is = np.ones((sim.nhoms, 1))
-
-        self._allocate_knm_matrices(sim)
-
-        # set attributes for complete scattering matrices and corresponding
-        # losses for convenient access
-        self.K11 = self.knm_matrices["K11"]
-        self.K12 = self.knm_matrices["K12"]
-        self.K21 = self.knm_matrices["K21"]
-        self.K22 = self.knm_matrices["K22"]
-
-        self.K11_loss = self.knm_losses["K11_loss"]
-        self.K12_loss = self.knm_losses["K12_loss"]
-        self.K21_loss = self.knm_losses["K21_loss"]
-        self.K22_loss = self.knm_losses["K22_loss"]
+        ws = sim.ws[self] = MirrorWorkspace()
+        ws.Is = np.ones((sim.nhoms, 1))
+        self._allocate_knm_matrices(sim, ws)
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
@@ -327,35 +314,43 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
-    def _allocate_knm_matrices(self, sim):
-        _I = np.eye(sim.nhoms, dtype=np.complex128)
+    def _allocate_knm_matrices(self, sim, ws: MirrorWorkspace):
+        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
-
-        self._prev_bh = {}
-        self._prev_bh[KnmMirrorNodeDirection.MR11] = ()
-        self._prev_bh[KnmMirrorNodeDirection.MR12] = ()
-        self._prev_bh[KnmMirrorNodeDirection.MR21] = ()
-        self._prev_bh[KnmMirrorNodeDirection.MR22] = ()
+        ws.knm_matrices = {}
+        ws.knm_losses = {}
+        ws._prev_bh = {}
+        ws._prev_bh[KnmMirrorNodeDirection.MR11] = ()
+        ws._prev_bh[KnmMirrorNodeDirection.MR12] = ()
+        ws._prev_bh[KnmMirrorNodeDirection.MR21] = ()
+        ws._prev_bh[KnmMirrorNodeDirection.MR22] = ()
 
         couplings = ["11", "12", "21", "22"]
-        for c in couplings:
-            matrices = self.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_aperture"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
 
-            self.knm_losses[f"K{c}_loss"] = losses.copy()
+        for c in couplings:
+            matrices = ws.knm_matrices
+            matrices[f"K{c}"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_bh"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_map"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_aperture"] = KnmMatrix(
+                ws.Is.copy(), self._model, self, kdir=c
+            )
+
+            ws.knm_losses[f"K{c}_loss"] = losses.copy()
+
+            setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
+            setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
 
     def _compute_knm_matrix_bayer_helms(
         self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm
     ):
+        ws = sim.ws[self]
         state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
 
-        if state == self._prev_bh[direction]:
+        if state == ws._prev_bh[direction]:
             return
         else:
-            self._prev_bh[direction] = state
+            ws._prev_bh[direction] = state
 
         # port p1 -> p1 (reflection)
         if direction == KnmMirrorNodeDirection.MR11:
@@ -396,34 +391,36 @@ class Mirror(Surface):
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         """Compute the coupling coefficient matrices in the correct order."""
+        ws = sim.ws[self]
+
         # Get the correct knm matrices
         if direction == KnmMirrorNodeDirection.MR11:
-            Knm = self.knm_matrices["K11"].data
-            Knm_loss = self.knm_losses["K11_loss"]
-            Knm_bh = self.knm_matrices["K11_bh"].data
-            # Knm_map = self.knm_matrices["K11_map"].data
-            # Knm_aperture = self.knm_matrices["K11_aperture"].data
+            Knm = ws.knm_matrices["K11"].data
+            Knm_loss = ws.knm_losses["K11_loss"]
+            Knm_bh = ws.knm_matrices["K11_bh"].data
+            Knm_map = ws.knm_matrices["K11_map"].data
+            Knm_aperture = ws.knm_matrices["K11_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
-            Knm = self.knm_matrices["K22"].data
-            Knm_loss = self.knm_losses["K22_loss"]
-            Knm_bh = self.knm_matrices["K22_bh"].data
-            # Knm_map = self.knm_matrices["K22_map"].data
-            # Knm_aperture = self.knm_matrices["K22_aperture"].data
+            Knm = ws.knm_matrices["K22"].data
+            Knm_loss = ws.knm_losses["K22_loss"]
+            Knm_bh = ws.knm_matrices["K22_bh"].data
+            Knm_map = ws.knm_matrices["K22_map"].data
+            Knm_aperture = ws.knm_matrices["K22_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
-            Knm = self.knm_matrices["K12"].data
-            Knm_loss = self.knm_losses["K12_loss"]
-            Knm_bh = self.knm_matrices["K12_bh"].data
-            # Knm_map = self.knm_matrices["K12_map"].data
-            # Knm_aperture = self.knm_matrices["K12_aperture"].data
+            Knm = ws.knm_matrices["K12"].data
+            Knm_loss = ws.knm_losses["K12_loss"]
+            Knm_bh = ws.knm_matrices["K12_bh"].data
+            Knm_map = ws.knm_matrices["K12_map"].data
+            Knm_aperture = ws.knm_matrices["K12_aperture"].data
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
-            Knm = self.knm_matrices["K21"].data
-            Knm_loss = self.knm_losses["K21_loss"]
-            Knm_bh = self.knm_matrices["K21_bh"].data
-            # Knm_map = self.knm_matrices["K21_map"].data
-            # Knm_aperture = self.knm_matrices["K21_aperture"].data
+            Knm = ws.knm_matrices["K21"].data
+            Knm_loss = ws.knm_losses["K21_loss"]
+            Knm_bh = ws.knm_matrices["K21_bh"].data
+            Knm_map = ws.knm_matrices["K21_map"].data
+            Knm_aperture = ws.knm_matrices["K21_aperture"].data
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations

@@ -3,7 +3,7 @@
 import numpy as np
 import logging
 from .base import BaseSolution
-
+from collections import Iterable
 from finesse.plotting import Plotter
 
 LOGGER = logging.getLogger(__name__)
@@ -37,19 +37,28 @@ class ArraySolution(BaseSolution):
 
     Parameters
     ----------
+    name : str
+        Name to give to this analysis
+
+    parents : :class:`.BaseSolution`
+        Parent solutions that have preceeded this solution being calculated. Can be
+        `None`.
+
     model : :class:`.Model`
-        Model object to get simulation data from.
+        Model object to get simulation data from
 
     shape : :class:`numpy.ndarray`
-        The shape of the underlying data array. use a single integer for 1D outputs, N-dimensional
-        outputs can be specified by using tuples, i.e. (10,5,100) for a 3D array with the requested
-        sizes.
+        The shape of the underlying data array. use a single integer for 1D
+        outputs, N-dimensional outputs can be specified by using tuples, i.e.
+        (10,5,100) for a 3D array with the requested sizes.
     """
 
-    def __init__(self, model, shape):
+    def __init__(self, name, parents, model, shape):
+        super().__init__(name, parents)
         self._num = -1
         self._model = model
         self._units = []
+        self.empty = False  # tree drawing fill circle
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
@@ -71,9 +80,6 @@ class ArraySolution(BaseSolution):
 
     def __getattr__(self, key):
         return self[key]
-
-    def __str__(self):
-        return "\n".join([f"{output}: {self[output]}" for output in self.outputs])
 
     @property
     def axes(self):
@@ -111,13 +117,19 @@ class ArraySolution(BaseSolution):
         self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
 
     def __getitem__(self, key):
-        if hasattr(key, "name"):
-            key = key.name
+        try:
+            if not isinstance(key, str) and isinstance(key, Iterable) and len(key) == 1:
+                key = key[0]
 
-        # NOTE: indexing with empty tuple here to handle noxaxis type outputs
-        out = self._outputs[key][()]
+            if hasattr(key, "name"):
+                key = key.name
 
-        return np.ma.masked_invalid(out)[()]
+            # NOTE: indexing with empty tuple here to handle noxaxis type outputs
+            out = self._outputs[key][()]
+
+            return np.ma.masked_invalid(out)[()]
+        except (ValueError, IndexError, TypeError):
+            return super().__getitem__(key)
 
     def update(self, index, mask=False):
         """

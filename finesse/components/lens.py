@@ -17,6 +17,19 @@ from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
+from dataclasses import dataclass
+
+
+@dataclass
+class LensWorkspace:
+    Is = None
+    K12 = None
+    K21 = None
+    K12_loss = None
+    K21_loss = None
+    knm_matrices = None
+    knm_losses = None
+
 
 @enum.unique
 class KnmLensNodeDirection(enum.IntEnum):
@@ -119,27 +132,30 @@ class Lens(Connector):
 
         return np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
 
-    def _on_build(self, sim):
-        self._allocate_knm_matrices(sim)
-
-        # set attributes for complete scattering matrices and corresponding
-        # losses for convenient access
-        self.K12 = self.knm_matrices["K12"]
-        self.K21 = self.knm_matrices["K21"]
-
     def _fill_matrix(self, sim):
+        ws = sim.ws[self]
+
         for freq in sim.frequencies:
             with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
-                mat[:] = self.K12.data
+                mat[:] = ws.K12.data
             with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
-                mat[:] = self.K21.data
+                mat[:] = ws.K21.data
 
-    def _allocate_knm_matrices(self, sim):
-        _I = np.eye(sim.nhoms, dtype=np.complex128)
+    def _on_build(self, sim):
+        sim.ws[self] = ws = LensWorkspace()
+        ws.Is = np.ones((sim.nhoms, 1))
+        self._allocate_knm_matrices(sim, ws)
 
-        couplings = ["12", "21"]
-        for c in couplings:
-            self.knm_matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+    def _allocate_knm_matrices(self, sim, ws: LensWorkspace):
+        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.knm_matrices = {}
+
+        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="12"
+        )
+        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="21"
+        )
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
@@ -157,11 +173,12 @@ class Lens(Connector):
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+        ws = sim.ws[self]
         if direction == KnmLensNodeDirection.LS12:
-            Knm = self.knm_matrices["K12"].data
+            Knm = ws.K12.data
             nr = nr2
         elif direction == KnmLensNodeDirection.LS21:
-            Knm = self.knm_matrices["K21"].data
+            Knm = ws.K21.data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
@@ -232,6 +249,6 @@ class Lens(Connector):
         )
 
         if "K12" in self.knm_logging:
-            LOGGER.info("\n%s", self.K12)
+            LOGGER.info("\n%s", self.__workspace["K12"])
         if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", self.K21)
+            LOGGER.info("\n%s", self.__workspace["K21"])

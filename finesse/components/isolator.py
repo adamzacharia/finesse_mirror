@@ -15,8 +15,20 @@ from finesse.components.node import NodeDirection, NodeType
 from finesse.element import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-
 LOGGER = logging.getLogger(__name__)
+
+from dataclasses import dataclass
+
+
+@dataclass
+class IsolatorWorkspace:
+    Is = None
+    K12 = None
+    K21 = None
+    K12_loss = None
+    K21_loss = None
+    knm_matrices = None
+    knm_losses = None
 
 
 @enum.unique
@@ -60,30 +72,29 @@ class Isolator(Connector):
         )
 
     def _on_build(self, sim):
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        ws = sim.ws[self] = IsolatorWorkspace()
+        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)
 
-        # set attributes for complete scattering matrices and corresponding
-        # losses for convenient access
-        self.K12 = self.knm_matrices["K12"]
-        self.K21 = self.knm_matrices["K21"]
-
     def _fill_matrix(self, sim):
+        ws = sim.ws[self]
         values, is_changing = self._eval_parameters()
         suppression = 10 ** (-values["S"] / 20)
 
         for freq in sim.frequencies:
             with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
-                mat[:] = self.K12.data
+                mat[:] = ws.K12.data
             with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
-                np.multiply(suppression, self.K21.data, out=mat[:])
+                np.multiply(suppression, ws.K21.data, out=mat[:])
 
-    def _allocate_knm_matrices(self, sim):
-        _I = np.eye(sim.nhoms, dtype=np.complex128)
-
-        couplings = ["12", "21"]
-        for c in couplings:
-            self.knm_matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+    def _allocate_knm_matrices(self, sim, ws):
+        ws = sim.ws[sim]
+        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="12"
+        )
+        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="21"
+        )
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
@@ -101,11 +112,12 @@ class Isolator(Connector):
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+        ws = sim.ws[self]
         if direction == KnmIsolatorNodeDirection.I12:
-            Knm = self.knm_matrices["K12"].data
+            Knm = ws.knm_matrices["K12"].data
             nr = nr2
         elif direction == KnmIsolatorNodeDirection.I21:
-            Knm = self.knm_matrices["K21"].data
+            Knm = ws.knm_matrices["K21"].data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)

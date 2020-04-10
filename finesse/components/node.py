@@ -77,7 +77,7 @@ class Port(Freezable):
         memo[id(self)] = new
         new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
-        new.__component = weakref.ref(memo[id(self.__component())])
+        new.__component = weakref.ref(memo[id(self.component)])
         return new
 
     def _add_node(self, name, direction=None, node=None):
@@ -145,7 +145,7 @@ class Port(Freezable):
 
     @property
     def _model(self):
-        return self.__component()._model
+        return self.component._model
 
     @property
     def component(self):
@@ -223,7 +223,7 @@ class Node(object):
 
     def __init__(self, name, port, node_type, direction):
         self.__port = weakref.ref(port)
-        self.__component = weakref.ref(port.component)
+        # self.__component = weakref.ref(port.component)
         self.__name = check_name(name)
         self.__type = node_type
         self.__direction = direction
@@ -235,9 +235,26 @@ class Node(object):
         new = object.__new__(type(self))
         memo[id(self)] = new
         new.__dict__.update(deepcopy(self.__dict__, memo))
+        id_port = id(self.port)
         # Manually update the weakrefs to be correct
-        new.__port = weakref.ref(memo[id(self.__port())])
-        new.__component = weakref.ref(memo[id(self.__component())])
+        if id_port in memo:
+            new.__port = weakref.ref(memo[id_port])
+        else:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__port = weakref.ref(memo[id_port])
+
+            new.__port = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self._model)].after_deepcopy.append(update_later)
+
+        # new.__component = weakref.ref(memo[id(self.component)])
         return new
 
     def __repr__(self):
@@ -313,7 +330,7 @@ class Node(object):
 
     @property
     def _model(self):
-        return self.__component()._model
+        return self.component._model
 
     @property
     def component(self):
@@ -321,7 +338,7 @@ class Node(object):
 
         :getter: Returns the component that this node belongs to (read-only).
         """
-        return self.__component()
+        return self.port.component
 
     def is_neighbour(self, node):
         """Checks if `node` is a connected by an edge to this node.
@@ -345,11 +362,11 @@ class Node(object):
             return (
                 self.full_name,
                 node.full_name,
-            ) in self.__component()._registered_connections.values()
-        # if not self.has_model():
-        #     return (self, node) in self.__component()._registered_connections.values()
-        # return (self._model.network.has_node(self) and
-        #         node in self._model.network.neighbors(self))
+            ) in self.component._registered_connections.values()
+        ##if not self.has_model():
+        ##    return (self, node) in self.__component()._registered_connections.values()
+        ##return (self._model.network.has_node(self) and
+        ##        node in self._model.network.neighbors(self))
 
 
 class MechanicalNode(Node):
