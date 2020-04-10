@@ -587,8 +587,8 @@ class Cavity(ModelElement):
             TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True,
         )
 
-        self._ABCDx = ABCDSolution(Mx, "x", symbolic=True)
-        self._ABCDy = ABCDSolution(My, "y", symbolic=True)
+        self._ABCDx = ABCDSolution("ABCD", Mx, "x", symbolic=True)
+        self._ABCDy = ABCDSolution("ABCD", My, "y", symbolic=True)
 
     def __symbolise_eigenmode(self):
         csqrt = lambda x: Operation(cmath.sqrt, x)
