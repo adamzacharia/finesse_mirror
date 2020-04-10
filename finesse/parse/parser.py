@@ -332,7 +332,7 @@ class KatParser:
             for param in comp._params:
                 param.resolve(imports)
 
-        return Kat(model, analyses)
+        return Kat(model, analyses[0])
 
 
 class _KatLEX(Lexer):
