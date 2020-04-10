@@ -130,7 +130,7 @@ class Lock(ModelElement):
 
     def set_sim_handles(self, DC, AC):
         """Sets handles to the carrier and signal simulations."""
-        raise NotImplemented(
+        raise NotImplementedError(
             "This should not be storing direct references to the simulation objects"
         )
         # self.__carrier = DC

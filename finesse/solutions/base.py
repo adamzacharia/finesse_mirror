@@ -7,7 +7,7 @@ Solutions intentionally do not contain references to the model that produced its
 that the solution can be serialised without requiring the model that produced it itself be
 serialisable.
 """
-from collections import Iterable
+from collections.abc import Iterable
 from functools import reduce
 
 
@@ -167,6 +167,25 @@ class BaseSolution(ParameterChangingTreeNode):
             return child.name + r
 
         return self.draw_tree(fn_name, title="Solution Tree")
+
+    def __getitem__(self, key):
+        if isinstance(key, slice):
+            return self.children[key]
+        elif isinstance(key, str) or not isinstance(key, Iterable):
+            for child in self.children:
+                if child.name == str(key):
+                    return child
+        else:  # We're an iterable that isn't a string
+            if len(key) == 1:
+                return self[key[0]]
+            elif isinstance(key[0], slice):
+                raise NotImplementedError(
+                    "Solution indexing only supports slices at the end of a key"
+                )
+            else:
+                return self[key[0]][key[1:]]
+
+        raise ValueError(f"Could not find {key} in {self}")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"

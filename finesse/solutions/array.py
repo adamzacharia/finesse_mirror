@@ -3,7 +3,7 @@
 import numpy as np
 import logging
 from .base import BaseSolution
-
+from collections import Iterable
 from finesse.plotting import Plotter
 
 LOGGER = logging.getLogger(__name__)
@@ -117,13 +117,19 @@ class ArraySolution(BaseSolution):
         self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
 
     def __getitem__(self, key):
-        if hasattr(key, "name"):
-            key = key.name
+        try:
+            if not isinstance(key, str) and isinstance(key, Iterable) and len(key) == 1:
+                key = key[0]
 
-        # NOTE: indexing with empty tuple here to handle noxaxis type outputs
-        out = self._outputs[key][()]
+            if hasattr(key, "name"):
+                key = key.name
 
-        return np.ma.masked_invalid(out)[()]
+            # NOTE: indexing with empty tuple here to handle noxaxis type outputs
+            out = self._outputs[key][()]
+
+            return np.ma.masked_invalid(out)[()]
+        except (ValueError, IndexError, TypeError):
+            return super().__getitem__(key)
 
     def update(self, index, mask=False):
         """
