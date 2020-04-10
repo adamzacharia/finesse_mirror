@@ -1554,7 +1554,7 @@ class Model(object):
         signal_sim_type=KLUSimulation,
     ):
         """
-        NOTE: Consider using :function:`finesse.model.Model.build_then_unbuild()`
+        NOTE: Consider using :function:`finesse.model.Model.built()`
         instead of this method.
 
         This is the first step required to run a
@@ -1617,7 +1617,7 @@ class Model(object):
             return (self.__carrier,)
 
     @contextmanager
-    def build_then_unbuild(self):
+    def built(self):
         if self.is_built:
             raise Exception("Model has already been built")
 

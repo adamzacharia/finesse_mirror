@@ -24,7 +24,7 @@ pd = PowerDetector("refl", m1.p2.o)
 ifo.add(sgen)
 ifo.connect(l1.p1, m1.p1)
 
-with ifo.build_then_unbuild() as (carrier, signal):
+with ifo.built() as (carrier, signal):
     # Solve the carrier fields
     out = carrier.run()
 

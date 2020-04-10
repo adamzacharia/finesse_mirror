@@ -46,7 +46,7 @@ ax2 = plt.subplot(212)
 
 _k = F.zpk[2]  # store initial gain
 
-with ifo.build_then_unbuild() as (carrier, signal):
+with ifo.built() as (carrier, signal):
     # Solve the carrier fields
     carrier.run()
 

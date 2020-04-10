@@ -62,7 +62,7 @@ def run():
     return res
 
 
-with ifo.build_then_unbuild() as (carrier, signal):
+with ifo.built() as (carrier, signal):
     # Solve the carrier fields
     carrier.run()
 

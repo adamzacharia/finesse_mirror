@@ -87,7 +87,7 @@ class Action:
         for p in params:
             p.is_tunable = True
 
-        with model.build_then_unbuild():
+        with model.built():
             try:
                 s = BaseSolution(None, None)
                 self.do(s, model)
@@ -281,7 +281,7 @@ class XNaxis(StepParamND):
         for p in params:
             p.is_tunable = True
 
-        with model.build_then_unbuild():
+        with model.built():
             super().do(s_prev, model)
 
         for p in params:
@@ -506,7 +506,7 @@ class Parallel(Action):
             for p in params:
                 p.is_tunable = True
 
-            with model.build_then_unbuild():
+            with model.built():
                 arg.do(s_prev, model)
 
             for p in params:
