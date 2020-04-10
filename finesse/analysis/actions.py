@@ -7,6 +7,7 @@ from copy import copy
 from finesse import _CONFIG
 
 import logging
+import textwrap
 
 LOGGER = logging.getLogger(__name__)
 import weakref
@@ -112,6 +113,7 @@ class BeamTrace(Action):
     def __init__(self, name, **kwargs):
         super().__init__(name)
         self.kwargs = kwargs
+        self._info.makes_solution = True
 
     def do(self, s_prev, model):
         s_prev.add(model.beam_trace(solution_name=self.name, **self.kwargs))
@@ -124,6 +126,7 @@ class UtilityTrace(Action):
         super().__init__(name)
         self.q_in = q_in
         self.kwargs = kwargs
+        self._info.makes_solution = True
 
     def do(self, s_prev, model):
         s_prev.add(
@@ -137,6 +140,7 @@ class ABCD(Action):
     def __init__(self, name, **kwargs):
         super().__init__(name)
         self.kwargs = kwargs
+        self._info.makes_solution = True
 
     def do(self, s_prev, model):
         s_prev.add(model.ABCD(solution_name=self.name, **self.kwargs))
@@ -376,16 +380,14 @@ class Serial(Action):
         p_info = info
         for arg in self.args:
             arg.fill_info(p_info)
-            if len(p_info.children) > 0:
-                # If a solution was made and added as a child in the previous coroutine
-                # then that becomes the next solution in the serial chain
-                p_info = p_info.children[-1]
+            if len(p_info.children) == 0:
+                raise Exception("Analysis information object should have been made")
 
     def do(self, s_prev, model):
+        curr_children = len(s_prev.children)
         for arg in self.args:
             arg.do(s_prev, model)
-
-            if len(s_prev.children) > 0:
+            if len(s_prev.children) > curr_children:
                 # If a solution was made and added as a child in the previous coroutine
                 # then that becomes the next solution in the serial chain
                 s_prev = s_prev.children[-1]
@@ -511,3 +513,29 @@ class Parallel(Action):
 
             for p in params:
                 p.is_tunable = False
+
+
+class Debug(Action):
+    def __init__(self, name="Debug"):
+        super().__init__(name)
+        self.cancel = False
+
+    def do(self, s_prev, model):
+        if not self.cancel:
+            from IPython.terminal.embed import InteractiveShellEmbed
+
+            banner = textwrap.dedent(
+                f"""
+            ---- Finesse Debugging
+            Instance          : {self.name}
+            Previous solution : s_prev
+            Current model     : model
+            Current carrier   : carrier
+            Current signal    : signal
+
+            To stop future debug calls set : self.cancel = True
+            To continue analyis            : exit
+            """
+            )
+            self.shell = InteractiveShellEmbed(banner1=banner)
+            self.shell()
