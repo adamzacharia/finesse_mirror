@@ -51,7 +51,7 @@ class PowerDetector(Detector):
         List of mixer demodulation frequencies (in Hz).
 
     phases : list[float], optional
-        List of mixer demodulation phases (in Hz).
+        List of mixer demodulation phases (in degrees).
     """
 
     def __init__(self, name, node, freqs=None, phases=None):
@@ -64,10 +64,10 @@ class PowerDetector(Detector):
             self.__mode = "dc"
             dtype = np.float64
         elif len(phases) == len(freqs):
-            self.__mode = "mixer"
-            dtype = np.complex128
+            self.__mode = "mixer_real"
+            dtype = np.float64
         elif len(phases) == len(freqs) - 1:
-            self.__mode = "network"
+            self.__mode = "mixer_complex"
             dtype = np.complex128
         else:
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
@@ -93,6 +93,7 @@ class PowerDetector(Detector):
             ac_node_id = 0
         if self.__mode == "dc":
             power = dc_pd_output(DC, dc_node_id, DC.homs_view, self.mask, self._beats)
+            return self.dtype(power)
         else:
             values, is_changing = self._eval_parameters()
 
@@ -126,11 +127,14 @@ class PowerDetector(Detector):
                 freqs,
                 phases,
                 max_phase_indices,
-                self.__mode == "network",
+                self.__mode == "mixer_complex",
                 self._beats,
             )
 
-        return self.dtype(power)
+            if self.__mode == "mixer_complex":
+                return self.dtype(power)
+            else:
+                return self.dtype(power.real)
 
 
 @model_parameter("f1", None, Rebuild.Frequencies)
