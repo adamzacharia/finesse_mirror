@@ -758,8 +758,8 @@ class ModelElement(object):
         }
 
     def _clear_changing_params(self):
-        del self._params_changing
-        del self._params_evald
+        self._params_changing = None
+        self._params_evald = None
 
     def _eval_parameters(self):
         # Now we know which are evaluable so no need for repeated checks
