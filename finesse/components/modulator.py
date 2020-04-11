@@ -9,7 +9,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.matrixfill import modulator_fill, ModulatorWorkspace
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.element import model_parameter, Rebuild
 from finesse.knm import KnmMatrix, compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 from finesse.utilities import refractive_index
@@ -90,6 +90,9 @@ class Modulator(Connector, FrequencyGenerator):
             self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
         )
 
+        self.__freqs_changing = None
+        self.__changing_check = set((self.midx, self.phase))
+
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1 + self.order))
         orders.pop(self.order)  # remove 0
@@ -142,7 +145,6 @@ class Modulator(Connector, FrequencyGenerator):
     def _on_build(self, sim):
         ws = sim.ws[self] = ModulatorWorkspace()
         ws.coupling_orders = {}
-
         self._allocate_knm_matrices(sim)
 
         for f1 in sim.frequencies:
@@ -186,12 +188,11 @@ class Modulator(Connector, FrequencyGenerator):
     def _fill_matrix(self, sim):
         ws = sim.ws[self]
         values, is_changing = self._eval_parameters()
-        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
         if (
             not sim.initial_filled[self]
-            or freqs_changing
-            or any_changing(is_changing, params=["midx", "phase"])
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         ):
             modulator_fill(self, sim, values, ws.coupling_orders, self.mod_type)
 

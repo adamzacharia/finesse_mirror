@@ -11,7 +11,7 @@ import numbers
 import numpy as np
 import logging
 
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.element import model_parameter, Rebuild
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute import ccd_output, line_output, pixel_output

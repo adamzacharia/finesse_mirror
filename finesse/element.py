@@ -69,38 +69,6 @@ def display(a):
         return str(a)
 
 
-def any_changing(is_changing, params=None):
-    """Given a dictionary of `param : is_changing_flag` mappings (produced from
-    a call to the ``_eval_parameters`` method of a :class:`ModelElement`), determine whether any
-    parameters are changing.
-
-    A `param` filter can be specified to determine if anything only in this sequence is changing.
-
-    Parameters
-    ----------
-    is_changing : dict
-        A dictionary of mappings from `parameter : is_changing_flag`.
-
-    params : sequence, optional
-        An optional sequence of parameters which is a subset of the parameters
-        in `is_changing.keys()`. Defaults to `None` so that all parameters in
-        `is_changing` are checked.
-
-    Returns
-    -------
-    flag : bool
-        A boolean value indicating whether any of the parameters are changing.
-    """
-    if params is not None:
-        if not hasattr(params, "__getitem__"):
-            params = [params]
-        p_changing = {p: is_changing[p] for p in params}
-    else:
-        p_changing = is_changing
-
-    return any(p_changing.values())
-
-
 class Symbol(object):
     __add__ = MAKE_LOP(operator.add)
     __sub__ = MAKE_LOP(operator.sub)
@@ -778,18 +746,25 @@ class ModelElement(object):
     def _reset_model(self, new_model):
         self.__model = weakref.ref(new_model)
 
-    def _eval_parameters(self):
+    def _setup_changing_params(self):
         # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
         # the order defined, we must reverse self.parameters
-        return (
-            {
-                p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
-                for p in reversed(self.parameters)
-            },
-            {
-                p.name: (
-                    p.value.is_changing if hasattr(p.value, "eval") else p.is_tunable
-                )
-                for p in reversed(self.parameters)
-            },
+        self._params_changing = set(
+            p for p in reversed(self.parameters) if p.is_changing
         )
+        self._params_evald = {
+            p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
+            for p in reversed(self.parameters)
+        }
+
+    def _clear_changing_params(self):
+        del self._params_changing
+        del self._params_evald
+
+    def _eval_parameters(self):
+        # Now we know which are evaluable so no need for repeated checks
+        # Also reduce memory bashing creating a ton of dictionaries and
+        # reuse just one.
+        for p in self._params_changing:
+            self._params_evald[p.name] = p.eval()
+        return self._params_evald, self._params_changing
