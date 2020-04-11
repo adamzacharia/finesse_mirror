@@ -10,6 +10,9 @@ point.
 Ports of a component can be accessed via the component through the names that they were assigned during construction.
 For example, a :class:`.Mirror` has two ports (`p1` and `p2`) which can be grabbed directly:
 
+.. jupyter-kernel:: python3
+    :id: ex1
+
 .. jupyter-execute::
 
     from finesse.components import Mirror
@@ -29,6 +32,9 @@ One can also get a *read-only tuple* of all the ports of a component:
 In the example code below we show the main properties of a :class:`.Port` - namely its type, the
 nodes that it holds and the component that it is attached to (which is always a :class:`.Space`
 instance for optical connections):
+
+.. jupyter-kernel:: python3
+    :id: ex2
 
 .. jupyter-execute::
 

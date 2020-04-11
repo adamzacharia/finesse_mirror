@@ -4,34 +4,34 @@
 Contributing to the Documentation
 =================================
 
-Here we will describe the procedure through which to contribute to these Finesse
-documentation pages and guidelines for conventions and styles to use. The documentation
-is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text
-<http://docutils.sourceforge.net/rst.html>`_ (reST) for formatting and markdown support.
+Here we will describe the procedure through which to contribute to these Finesse documentation pages
+and guidelines for conventions and styles to use. The documentation is built with `Sphinx
+<http://sphinx-doc.org/>`_ and uses  `reStructured Text <http://docutils.sourceforge.net/rst.html>`_
+(reST) for formatting and markdown support.
 
 Structure of the Project
 ========================
 
 The directory structure of the project is shown in the figure below. Each directory within
-``finesse/docs/source/`` contains the documentation files which these pages are built from.
-The sub-directories of the documentation each contain an ``index.rst`` file which links the
-relevant pages to that section of the documentation.
+``finesse/docs/source/`` contains the documentation files which these pages are built from. The
+sub-directories of the documentation each contain an ``index.rst`` file which links the relevant
+pages to that section of the documentation.
 
 .. figure:: ../../resources/dir_structure.png
     :align: center
 
-In order to expand a section of the documentation with another page, you must link your new
-reST file in the ``index.rst`` file of that section. Below is an example showing the index
-file for the :ref:`An Introduction to Finesse <intro>` section of the documentation::
+In order to expand a section of the documentation with another page, you must link your new reST
+file in the ``index.rst`` file of that section. Below is an example showing the index file for the
+:ref:`An Introduction to Finesse <intro>` section of the documentation::
 
     .. _intro:
 
     An Introduction to Finesse
     ==========================
 
-    This section contains information regarding the key concepts of Finesse and
-    how to use them to produce accurate frequency-domain models of any interferometer
-    configuration you are considering.
+    This section contains information regarding the key concepts of Finesse and how to use them to
+    produce accurate frequency-domain models of any interferometer configuration you are
+    considering.
 
     .. toctree::
         :maxdepth: 1
@@ -41,17 +41,17 @@ file for the :ref:`An Introduction to Finesse <intro>` section of the documentat
         simple_example
         changes
 
-The starting line (`.. _intro:`) defines a cross-reference label for the file so that
-other reST files within the documentation can link to the introduction index page using
-`:ref:`<intro>``. Within the snippet above a ``toctree`` is defined which links the listed
-reST files to the index page for the introduction. As described earlier, if you wanted to
-link a new reST file for a different topic within the introduction then you would simply add
-the name of this file to the toctree directive list.
+The starting line (`.. _intro:`) defines a cross-reference label for the file so that other reST
+files within the documentation can link to the introduction index page using `:ref:`<intro>``.
+Within the snippet above a ``toctree`` is defined which links the listed reST files to the index
+page for the introduction. As described earlier, if you wanted to link a new reST file for a
+different topic within the introduction then you would simply add the name of this file to the
+toctree directive list.
 
 Comments and Todo items
 =======================
-The `.. todo::` directive will add a highlighted todo item in the manual, these should be used
-only as placeholders for larger sections, such as  `.. todo:: This section is missing` for a missing
+The `.. todo::` directive will add a highlighted todo item in the manual, these should be used only
+as placeholders for larger sections, such as  `.. todo:: This section is missing` for a missing
 section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
 `.. Todo: fix this later`.
 
@@ -113,12 +113,11 @@ attribute, method etc.) simply use the following directives:
 An example of this is shown below for the :meth:`.Model.path` method::
 
     def path(self, from_node, to_node):
-        """Retrieves an ordered list of the path trace betwwen the
-        specified nodes, including any spaces.
+        """Retrieves an ordered list of the path trace betwwen the specified nodes, including any
+        spaces.
 
-        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class
-        instance of :class:`.Connector` (including :class:`.Space`) and `node` is an input
-        to `to_comp`.
+        The list is formatted as `[(node, to_comp)]` where `to_comp` can be any sub-class instance
+        of :class:`.Connector` (including :class:`.Space`) and `node` is an input to `to_comp`.
 
         Parameters
         ----------
@@ -156,15 +155,16 @@ An example of this is shown below for the :meth:`.Model.path` method::
                     nodes_comps_spaces.append((node, space))
         return nodes_comps_spaces
 
-Linking to objects in external modules is just as simple but requires a change to the ``conf.py`` file
-in the ``finesse/docs/source`` directory if you want to have links to a module not already defined in
-the ``intersphinx_mapping`` variable in this file. For details on how to specify new targets in this
-variable see the `intersphinx documentation <http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
+Linking to objects in external modules is just as simple but requires a change to the ``conf.py``
+file in the ``finesse/docs/source`` directory if you want to have links to a module not already
+defined in the ``intersphinx_mapping`` variable in this file. For details on how to specify new
+targets in this variable see the `intersphinx documentation
+<http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
 
-Once the necessary target is included in ``intersphinx_mapping``, then you can create links to external
-modules' documentation as before using the directive syntax shown in the bulleted list above. An example
-follows for the :attr:`Model.network` attribute which creates a link to the :class:`.networkx.DiGraph`
-class::
+Once the necessary target is included in ``intersphinx_mapping``, then you can create links to
+external modules' documentation as before using the directive syntax shown in the bulleted list
+above. An example follows for the :attr:`Model.network` attribute which creates a link to the
+:class:`.networkx.DiGraph` class::
 
     @property
     def network(self):
@@ -185,11 +185,27 @@ Documenting cython extensions
 
 See :ref:`cython_documenting`.
 
+Showing output from inline scripts
+==================================
+
+The `jupyter-sphinx <https://jupyter-sphinx.readthedocs.io/>`__ extension is available which
+provides the ability to execute code embedded in the documentation in a Jupyter kernel, then show
+the code (with syntax highlighting) alongside the outputs of that code in the documentation. It also
+supports plot outputs (and others, such as LaTeX and JavaScript widgets).
+
+Code is executed in the environment used to build the documentation, so the ``finesse`` package is
+available to import and run.
+
+Simple code blocks can be executed with ``.. jupyter-execute::`` directives. More advanced usage is
+possible, such as running scripts within different kernels (using the ``:id:`` directive option),
+showing line numbers, importing and showing the contents of scripts on the file system, etc. See
+`the jupyter-sphinx documentation <https://jupyter-sphinx.readthedocs.io/>`__ for more information.
+
 Building the Documentation
 ==========================
 
-The documentation can be built using the Makefile provided within the ``docs`` directory. Run ``make``
-with no arguments to print a list of available output formats. The most common output format is HTML,
-which can be produced with the command ``make html``. Note that in order to compile the documentation
-certain extra dependencies are required. These are automatically installed when the project is
-installed in ``dev`` mode, e.g. using ``pip install -e .[dev]``.
+The documentation can be built using the Makefile provided within the ``docs`` directory. Run
+``make`` with no arguments to print a list of available output formats. The most common output
+format is HTML, which can be produced with the command ``make html``. Note that in order to compile
+the documentation certain extra dependencies are required. These are automatically installed when
+the project is installed in ``dev`` mode, e.g. using ``pip install -e .[dev]``.
