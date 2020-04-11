@@ -7,7 +7,7 @@ import logging
 
 import numpy as np
 
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.element import model_parameter, Rebuild
 from finesse.knm import (
     KnmMatrix,
     compute_knm_matrix_bh,
@@ -140,6 +140,8 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling(self.mech.z, self.p1.o)
         self._register_node_coupling(self.mech.z, self.p2.o)
+
+        self.__changing_check = set((self.R, self.T, self.phi))
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the mirror for
@@ -289,15 +291,13 @@ class Mirror(Surface):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
-        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
-
         if (
             not sim.initial_filled[self]
             or sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
-            or freqs_changing
-            or any_changing(is_changing, params=["R", "T", "phi"])
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         ):
             mirror_fill(self, sim, values, sim.model.lambda0)
 

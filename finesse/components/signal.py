@@ -45,7 +45,7 @@ class SignalGenerator(Connector):
         if not sim.is_audio:
             return
 
-        values, is_changing = self._eval_parameters()
+        values, _ = self._eval_parameters()
         amplitude = values["amplitude"]
         phase = values["phase"]
 

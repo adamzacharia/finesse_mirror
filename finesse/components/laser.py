@@ -142,7 +142,7 @@ class Laser(Connector, FrequencyGenerator):
         if not sim.is_audio:
             return
 
-        values, is_changing = self._eval_parameters()
+        values, _ = self._eval_parameters()
         laser_fill_signal(self, sim, values)
 
     def _fill_rhs(self, sim):
@@ -150,7 +150,7 @@ class Laser(Connector, FrequencyGenerator):
         if sim.is_audio:
             return  # no RHS signal injections heres
 
-        values, is_changing = self._eval_parameters()
+        values, _ = self._eval_parameters()
 
         fsrc = ws.fsrc
         laser_fill_rhs(self, sim, values, fsrc.index)

@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.element import model_parameter, Rebuild
 from finesse.knm import (
     KnmMatrix,
     compute_knm_matrix_bh,
@@ -191,6 +191,7 @@ class Beamsplitter(Surface):
         #            -> need to fix this in general for all model parameters by only calling
         #               the validator when performing an analysis / scan
         self._angle_changed = False
+        self.__changing_check = set((self.R, self.T, self.phi, self.alpha))
 
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
@@ -400,15 +401,14 @@ class Beamsplitter(Surface):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
-        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
         if (
             not sim.initial_filled[self]
             or sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
-            or freqs_changing
-            or any_changing(is_changing, params=["R", "T", "phi", "alpha"])
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         ):
             beamsplitter_fill(
                 self, sim, values, self._cos_alpha, self._cos_alpha_2, sim.model.lambda0

@@ -78,7 +78,7 @@ class Isolator(Connector):
 
     def _fill_matrix(self, sim):
         ws = sim.ws[self]
-        values, is_changing = self._eval_parameters()
+        values, _ = self._eval_parameters()
         suppression = 10 ** (-values["S"] / 20)
 
         for freq in sim.frequencies:
