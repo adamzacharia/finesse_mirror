@@ -4,7 +4,7 @@ Example of kat script object syntax
 import finesse
 
 
-kat = finesse.Kat()
+kat = finesse.Model()
 kat.parse(
     """
         l l1 P=1

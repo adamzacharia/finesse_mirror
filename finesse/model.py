@@ -15,7 +15,7 @@ import logging
 import functools
 from contextlib import contextmanager
 from finesse import _CONFIG
-
+from finesse.solutions import BaseSolution
 from finesse import constants
 
 from finesse.components import (
