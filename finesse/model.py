@@ -1709,9 +1709,11 @@ class Model(object):
                 self, "signal", frequencies=frequencies, is_audio=True
             )
             self.__signal.DC = self.__carrier
-            return (self.__carrier, self.__signal)
+            rtn = (self.__carrier, self.__signal)
         else:
-            return (self.__carrier,)
+            rtn = (self.__carrier,)
+
+        return rtn
 
     @contextmanager
     def built(self):
@@ -1734,6 +1736,11 @@ class Model(object):
 
             if signal is not None:
                 signal.__enter__()
+
+            # Once the simulations are started we can tell all the detectors to
+            # prepare themselves
+            for i in self.detectors:
+                i._on_sim_start(carrier, signal)
 
             # Yield and let the caller do something with the model
             yield carrier, signal

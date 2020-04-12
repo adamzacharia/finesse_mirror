@@ -12,6 +12,7 @@ from finesse.detectors.compute import (
     dc_pd_output,
     mixer_pd_output,
 )
+from finesse.detectors.compute.power import PDWorkspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -87,11 +88,32 @@ class PowerDetector(Detector):
         for i, p in enumerate(phases):
             setattr(self, f"phase{i+1}", p)
 
-    def _on_build(self, sim):
+    def _on_sim_start(self, DC, AC=None):
         self.__do_p_updates = False
         self.__do_f_updates = False
+
         if self.__mode != "dc":
             self.__update_freqs_phases()
+        else:
+            self.__N_demods = 0
+
+        dc_node_id = DC.node_id(self._node)
+        if AC is not None:
+            ac_node_id = AC.node_id(self._node)
+        else:
+            ac_node_id = 0
+
+        DC.ws[self] = PDWorkspace(
+            self.__N_demods,
+            self._model._EPSILON0_C,
+            DC,
+            AC,
+            dc_node_id,
+            ac_node_id,
+            DC.homs_view,
+            self.mask,
+            self.__mode == "mixer_complex",
+        )
 
     def __update_freqs_phases(self):
         # Check what will be changing and then make a list of floats/symbols
@@ -131,6 +153,7 @@ class PowerDetector(Detector):
             if self.__phases[i] is not None:
                 Np += 1
 
+        self.__N_demods = Nf
         self.__freqs = self.__freqs[:Nf]
         self.__phases = self.__phases[:Np]
         self.__max_phase_indices = np.array(self.__max_phase_indices, dtype=np.int64)
@@ -141,14 +164,10 @@ class PowerDetector(Detector):
         np.deg2rad(self.__np_phases, out=self.__np_phases)
 
     def get_output(self, DC, AC):
-        dc_node_id = DC.node_id(self._node)
-        if AC is not None:
-            ac_node_id = AC.node_id(self._node)
-        else:
-            ac_node_id = 0
+        ws = DC.ws[self]
 
         if self.__mode == "dc":
-            power = dc_pd_output(DC, dc_node_id, DC.homs_view, self.mask, self._beats)
+            power = dc_pd_output(ws)
             return self.dtype(power)
         else:
             # Casting the list into the numpy array will call float/eval on any symbol
@@ -156,26 +175,16 @@ class PowerDetector(Detector):
                 self.__np_freqs[:] = self.__freqs
             if self.__do_p_updates:
                 self.__np_phases[:] = self.__phases
-                np.deg2rad(self.__np_phases, out=self.__np_phases)
+                self.__np_phases = np.deg2rad(self.__np_phases)
 
             power = mixer_pd_output(
-                DC,
-                AC,
-                dc_node_id,
-                ac_node_id,
-                DC.homs_view,
-                self.mask,
-                self.__np_freqs,
-                self.__np_phases,
-                self.__max_phase_indices,
-                self.__mode == "mixer_complex",
-                self._beats,
+                ws, self.__np_freqs, self.__np_phases, self.__max_phase_indices
             )
 
             if self.__mode == "mixer_complex":
-                return self.dtype(power)
+                return power
             else:
-                return self.dtype(power.real)
+                return power.real
 
 
 @model_parameter("f1", None, Rebuild.Frequencies)
