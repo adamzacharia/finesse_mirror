@@ -16,7 +16,6 @@ import finesse.element as element
 import finesse.gaussian as gaussian
 from finesse.model import Model
 from finesse.frequency import Frequency
-from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
 
@@ -813,7 +812,8 @@ class KatParser:
         if not analyses:
             analyses.append(analysis.actions.Noxaxis())
 
-        return Kat(model, analyses[0])
+        model.analysis = analyses[0]
+        return model
 
 
 class _KatLEX(Lexer):

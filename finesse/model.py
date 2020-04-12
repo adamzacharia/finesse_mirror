@@ -161,6 +161,7 @@ class Model(object):
         self.__simulations = []  # list of simulations this model is associated with
 
         self.yaxis = None
+        self.analysis = None
 
         # constants
         config_consts = _CONFIG["constants"]
@@ -815,7 +816,7 @@ class Model(object):
         Example
         -------
         >>> import finesse
-        >>> kat = finesse.Kat()
+        >>> kat = finesse.Model()
         >>> kat.parse_legacy(\"\"\"
         >>> l l1 1 0 n0
         >>> s s1 1 n0 n1
@@ -823,7 +824,7 @@ class Model(object):
         >>> pd Pr n1
         >>> pd Pt n2s
         >>> \"\"\")
-        >>> kat.model.reduce_get_attr('l1.P')
+        >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
 
         """
@@ -1099,37 +1100,118 @@ class Model(object):
                 ]
             )
 
+    def __parse(self, commands, finesse2=False):
+        from finesse.parse import get_parser
+
+        try:
+            k = get_parser(finesse2)
+            k.parse(text=commands)
+            k.build(self)
+        except Exception as e:
+            exception = False
+            try:
+                k = get_parser(not finesse2)
+                k.parse(text=commands)
+                k.build(self)
+            except Exception:
+                exception = True
+            else:
+                if finesse2:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 2 script "
+                        "(This appears to be a Finesse 3 file)."
+                    )
+                else:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 3 script "
+                        "(This appears to be a Finesse 2 file). Try again with "
+                        "'parse_legacy' or 'parse_legacy_file'."
+                    )
+                return
+            if exception:
+                raise e
+
     def parse(self, commands):
         """
-        Parses a mutliline string of Finesse v3 commands and adds them to the
-        model.
+        Parses a mutliline string of Finesse commands and adds them to this
+        `Model` object.
 
         Parameters
         ----------
         commands : :class:`str`
             The kat commands to parse.
         """
-        from finesse.parse import get_parser
+        self.__parse(commands)
 
-        k = get_parser()
-        k.parse(text=commands)
-        k.build(self)
+    def parse_file(self, filename):
+        """
+        Parses a file containing Finesse commands and adds them to this
+        `Model` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat file to parse.
+        """
+        with open(filename) as file:
+            self.__parse(file.read())
 
     def parse_legacy(self, commands):
         """
-        Parses a mutliline string of Finesse v2 commands and adds them to the
-        model.
+        Parses a mutliline string of legacy Finesse version 2 commands
+        and adds them to this `Model` object.
 
         Parameters
         ----------
         commands : :class:`str`
             The kat commands to parse.
         """
-        from finesse.parse import get_parser
+        self.__parse(commands, finesse2=True)
 
-        k = get_parser(True)
-        k.parse(text=commands)
-        k.build(self)
+    def parse_legacy_file(self, filename):
+        """
+        Parses a file containing legacy Finesse version 2 commands and
+        adds them to this `Model` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat file to parse.
+        """
+        with open(filename) as file:
+            self.__parse(file.read(), finesse2=True)
+
+    # def parse(self, commands):
+    #     """
+    #     Parses a mutliline string of Finesse v3 commands and adds them to the
+    #     model.
+
+    #     Parameters
+    #     ----------
+    #     commands : :class:`str`
+    #         The kat commands to parse.
+    #     """
+    #     from finesse.parse import get_parser
+
+    #     k = get_parser()
+    #     k.parse(text=commands)
+    #     k.build(self)
+
+    # def parse_legacy(self, commands):
+    #     """
+    #     Parses a mutliline string of Finesse v2 commands and adds them to the
+    #     model.
+
+    #     Parameters
+    #     ----------
+    #     commands : :class:`str`
+    #         The kat commands to parse.
+    #     """
+    #     from finesse.parse import get_parser
+
+    #     k = get_parser(True)
+    #     k.parse(text=commands)
+    #     k.build(self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -1540,6 +1622,27 @@ class Model(object):
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
+
+    def run(self):
+        """
+        Runs the current analysis set for this model.
+
+        Returns
+        -------
+        sol : Solution Object
+            Solution to the analysis being performed
+        """
+        s = self.analysis.run(self)
+
+        # Return first actual solution for something rather than base
+        # unless there's multiple children
+        while type(s) is BaseSolution and len(s.children) == 1:
+            _s = s.children[0]
+            _s.parent = None
+            s.children.clear()
+            s = _s
+
+        return s
 
     def _build(
         self,

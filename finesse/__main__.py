@@ -7,7 +7,7 @@ import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
 import finesse.analysis as analysis
-from finesse import Kat, init_plotting
+from finesse import Model, init_plotting
 
 LOGGER = logging.getLogger(__name__)
 
@@ -213,7 +213,7 @@ def cli(
         raise NotImplementedError("This feature is not yet available.")
 
     try:
-        kat = Kat()
+        kat = Model()
         if legacy:
             kat.parse_legacy_file(file.name)
         else:
@@ -222,7 +222,7 @@ def cli(
         click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
 
-    if trace and kat.model.is_modal:
+    if trace and kat.is_modal:
         raise NotImplementedError(
             "This will need to create a new analysis using Parallel or something"
         )

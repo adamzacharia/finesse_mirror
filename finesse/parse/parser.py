@@ -16,7 +16,6 @@ import finesse.detectors as detectors
 import finesse.gaussian as gaussian
 import finesse.locks as locks
 from finesse.model import Model
-from finesse.kat import Kat
 
 LOGGER = logging.getLogger(__name__)
 
@@ -332,7 +331,8 @@ class KatParser:
             for param in comp._params:
                 param.resolve(imports)
 
-        return Kat(model, analyses[0])
+        model.analysis = analyses[0]
+        return model
 
 
 class _KatLEX(Lexer):
