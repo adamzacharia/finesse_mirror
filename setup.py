@@ -176,6 +176,8 @@ EXTRAS = {
         "black",
         "pre-commit",
         "pylint",
+        "flake8",
+        "flake8-bugbear",
     ]
 }
 
@@ -243,5 +245,5 @@ setup(
     license="GPL",
     classifiers=CLASSIFIERS,
     # CLI
-    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"],},
+    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"]},
 )
