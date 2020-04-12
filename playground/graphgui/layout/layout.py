@@ -11,7 +11,8 @@ to access certain data from the underlying interferometer graph.
 
 import abc
 
-class BaseLayout(object, metaclass=abc.ABCMeta):
+
+class BaseLayout(metaclass=abc.ABCMeta):
     """Abstract methods common to all layout routines
 
     Attributes

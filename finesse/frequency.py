@@ -1,7 +1,5 @@
 """Frequency analysis tools."""
 
-import copy
-import weakref
 import numpy as np
 
 from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
@@ -115,7 +113,7 @@ class Fsig(ModelElement):
             return value
 
 
-class Frequency(object):
+class Frequency:
     """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.

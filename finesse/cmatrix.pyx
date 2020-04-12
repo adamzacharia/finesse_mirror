@@ -92,7 +92,7 @@ cdef status_string(int status):
 
 ctypedef np.npy_intp SIZE_t
 
-class _Column(object):
+class _Column:
     def __init__(self, size, index, name):
         assert(size>0)
         self.size = size
@@ -101,7 +101,7 @@ class _Column(object):
         self.submatrices = []
 
 
-class _SubMatrix(object):
+class _SubMatrix:
     def __init__(self, type_, from_size, to_size, to, name):
         assert(from_size>0)
         assert(to_size>0)
@@ -111,7 +111,7 @@ class _SubMatrix(object):
         self.columns = from_size #
         self.rows = to_size
 
-cdef class CCSMatrix(object):
+cdef class CCSMatrix:
     cdef:
         unicode __name
         dict __indexes

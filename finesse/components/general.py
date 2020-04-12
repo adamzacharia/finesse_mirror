@@ -87,7 +87,7 @@ class InteractionType(enum.Enum):
     TRANSMISSION = 1
 
 
-class FrequencyGenerator(object):
+class FrequencyGenerator:
     """
     The base class for components which generate optical frequencies.
 

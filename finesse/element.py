@@ -69,7 +69,7 @@ def display(a):
         return str(a)
 
 
-class Symbol(object):
+class Symbol:
     __add__ = MAKE_LOP(operator.add)
     __sub__ = MAKE_LOP(operator.sub)
     __mul__ = MAKE_LOP(operator.mul)
@@ -352,7 +352,7 @@ class Rebuild(Flag):
     HOM = auto()
 
 
-class Parameter(object):
+class Parameter:
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units
@@ -564,7 +564,7 @@ class Parameter(object):
         return int(self.value)
 
 
-class parameter(object):  # __NODOC__
+class parameter:  # __NODOC__
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -630,7 +630,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
     return func
 
 
-class ModelElement(object):
+class ModelElement:
     """Base for any object which can be an element of a :class:`.Model`.
 
     When added to a model it will attempt to call the method `_on_add` so that the element can do

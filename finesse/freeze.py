@@ -27,7 +27,7 @@ def canFreeze(cls):
         from finesse.freeze import canFreeze
 
         @canFreeze
-        class FinesseObject(object):
+        class FinesseObject:
             ...
     """
 
@@ -61,7 +61,7 @@ def canFreeze(cls):
 
 
 @canFreeze
-class Freezable(object):
+class Freezable:
     """
     An object which can be frozen and unfrozen, it is frozen
     upon construction.

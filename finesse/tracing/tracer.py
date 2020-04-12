@@ -23,7 +23,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
-class Tracer(object):
+class Tracer:
     """Object handling any type of tracing to be performed on a model or components of a model.
 
     This includes the beam tracing required for HOM simulations and utility beam traces with custom
