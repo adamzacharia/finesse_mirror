@@ -43,7 +43,7 @@ from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
-from finesse.cmath.cmath cimport conj, csqrt, cimag
+from finesse.cmath.cmath cimport conj, csqrt, creal, cimag
 from finesse.cmath.cmath cimport sqrt
 from finesse.cmath cimport complex_t
 from finesse.cmath cimport Math
@@ -80,7 +80,7 @@ cdef UnmPrecomputedData pre_compute_geometries(
     return upd
 
 
-cdef complex_t monochromatic_beam_pixel(
+cdef complex_t field_beam_pixel(
     BaseSimulation DC, Py_ssize_t node_id,
     const double [::1] freqs, const int[:, ::1] homs,
     complex_t qx, complex_t qy,
@@ -129,7 +129,7 @@ cdef complex_t monochromatic_beam_pixel(
     return z_ij
 
 
-cdef complex_t spectral_beam_pixel(
+cdef double ccd_beam_pixel(
     BaseSimulation DC, Py_ssize_t node_id,
     const double [::1] freqs, const int[:, ::1] homs,
     complex_t qx, complex_t qy,
@@ -184,200 +184,203 @@ cdef complex_t spectral_beam_pixel(
 
             z_ij += at1 * conj(at2)
 
-    return z_ij
+    return creal(z_ij)
 
 
-def pixel_output(
-    BaseSimulation DC, Py_ssize_t node_id,
-    const double[::1] freqs, const int[:, ::1] homs,
-    complex_t qx, complex_t qy,
-    double x, double y,
-    double nr, double lambda0,
+def field_pixel_output(
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    double x,
+    double y,
+    double f,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
     bint zero_tem00_gouy,
     const int[:, ::1] mask,
-    f=None
 ):
-    """
-    Computes a single pixel, at the specified `x` and `y` positions, of the image
-    of a beam.
+    cdef UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
 
-    Parameters
-    ----------
-    DC : BaseSimulation
-        The simulation handle.
-
-    node_id : int
-        Index / ID of the node to compute the image at.
-
-    freqs : contiguous array
-        Array of frequency values in the simulation.
-
-    homs : contiguous array
-        Array of HG modes included in the simulation, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    qx : complex
-        Beam parameter at the node, in the tangential plane.
-
-    qy : complex
-        Beam parameter at the node, in the sagittal plane.
-
-    x : double
-        Position of pixel in x-dimension.
-
-    y : double
-        Position of pixel in y-dimension.
-
-    nr : double
-        Refractive index of the associated space attached to the node.
-
-    lambda0 : double
-        Default wavelength of the model.
-
-    zero_tem00_gouy : bool
-        Flag indicating whether to to zero the phase of TEM00.
-
-    mask : contiguous array
-        Array of HG modes to "mask-out" (i.e zero their contributions).
-
-    f : double, optional
-        Probing frequency. Defaults to `None` such that the image pixel
-        is computed over all frequencies.
-    """
-    cdef:
-        double given_freq
-        UnmPrecomputedData upd
-
-    upd = pre_compute_geometries(qx, qy, nr, lambda0)
-
-    if f is not None:
-        given_freq = <double>f
-        return monochromatic_beam_pixel(
-            DC, node_id, freqs, homs, qx, qy, x, y, given_freq,
-            &upd, zero_tem00_gouy, mask
-        )
-
-    else:
-        return spectral_beam_pixel(
-            DC, node_id, freqs, homs, qx, qy, x, y,
-            &upd, zero_tem00_gouy, mask
-        )
+    return field_beam_pixel(
+        DC,
+        node_id,
+        freqs,
+        homs,
+        qx,
+        qy,
+        x,
+        y,
+        f,
+        &upd,
+        zero_tem00_gouy,
+        mask,
+    )
 
 
-def line_output(
-    BaseSimulation DC, Py_ssize_t node_id,
-    const double[::1] freqs, const int[:, ::1] homs,
-    complex_t qx, complex_t qy,
-    double nr, double lambda0,
-    double[::1] line, double const_coord,
+def ccd_pixel_output(
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    double x,
+    double y,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
+    bint zero_tem00_gouy,
+    const int[:, ::1] mask,
+):
+    cdef UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+
+    return ccd_beam_pixel(
+        DC,
+        node_id,
+        freqs,
+        homs,
+        qx,
+        qy,
+        x,
+        y,
+        &upd,
+        zero_tem00_gouy,
+        mask,
+    )
+
+
+def field_line_output(
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    const double[::1] line,
+    double const_coord,
     unicode direction,
+    double f,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
     bint zero_tem00_gouy,
     const int[:, ::1] mask,
-    f=None,
-    complex_t[::1] out=None
+    complex_t[::1] out=None,
 ):
-    """
-    Computes a scan line of pixels, at the specified `x` and `y` positions, of the image
-    of a beam.
-
-    Parameters
-    ----------
-    DC : BaseSimulation
-        The simulation handle.
-
-    node_id : int
-        Index / ID of the node to compute the image at.
-
-    freqs : contiguous array
-        Array of frequency values in the simulation.
-
-    homs : contiguous array
-        Array of HG modes included in the simulation, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    qx : complex
-        Beam parameter at the node, in the tangential plane.
-
-    qy : complex
-        Beam parameter at the node, in the sagittal plane.
-
-    nr : double
-        Refractive index of the associated space attached to the node.
-
-    lambda0 : double
-        Default wavelength of the model.
-
-    line : contiguous array
-        Position of pixels in changing dimension.
-
-    const_coord : double
-        Position of pixel in constant dimension.
-
-    direction : str
-        Axis direction to scan over.
-
-    zero_tem00_gouy : bool
-        Flag indicating whether to to zero the phase of TEM00.
-
-    mask : contiguous array
-        Array of HG modes to "mask-out" (i.e zero their contributions).
-
-    f : double, optional
-        Probing frequency. Defaults to `None` such that the image pixel
-        is computed over all frequencies.
-
-    out : contiguous array, optional
-        Array in which the scan line data are stored. If not specified
-        then a new :class:`numpy.ndarray` object is returned.
-
-    Returns
-    -------
-    scan_line : :class:`numpy.ndarray`
-        The array of scan line data as a numpy array. If `out`
-        is specified then this array object is returned.
-    """
     cdef:
         Py_ssize_t i
-        double given_freq
         double xval, yval
         Py_ssize_t Npts = line.shape[0]
         bint scan_x = direction == 'x'
 
         np.ndarray[complex_t, ndim=1] scan_line
 
-        UnmPrecomputedData upd
+        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
         scan_line = np.zeros(Npts, dtype=np.complex128)
         out = scan_line
 
-    upd = pre_compute_geometries(qx, qy, nr, lambda0)
+    for i in prange(Npts, nogil=True):
+        if scan_x:
+            xval = line[i]
+            yval = const_coord
+        else:
+            xval = const_coord
+            yval = line[i]
 
-    if f is not None:
-        given_freq = <double>f
-        for i in prange(Npts, nogil=True):
-            if scan_x:
-                xval = line[i]
-                yval = const_coord
-            else:
-                xval = const_coord
-                yval = line[i]
+        out[i] = field_beam_pixel(
+            DC, node_id, freqs, homs, qx, qy, xval, yval, f,
+            &upd, zero_tem00_gouy, mask
+        )
 
-            out[i] = monochromatic_beam_pixel(
-                DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
-                &upd, zero_tem00_gouy, mask
-            )
-    else:
-        for i in prange(Npts, nogil=True):
-            if scan_x:
-                xval = line[i]
-                yval = const_coord
-            else:
-                xval = const_coord
-                yval = line[i]
+    return out.base
 
-            out[i] = spectral_beam_pixel(
-                DC, node_id, freqs, homs, qx, qy, xval, yval,
+
+def ccd_line_output(
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    const double[::1] line,
+    double const_coord,
+    unicode direction,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
+    bint zero_tem00_gouy,
+    const int[:, ::1] mask,
+    double[::1] out=None,
+):
+    cdef:
+        Py_ssize_t i
+        double xval, yval
+        Py_ssize_t Npts = line.shape[0]
+        bint scan_x = direction == 'x'
+
+        np.ndarray[double, ndim=1] scan_line
+
+        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+
+    if out is None:
+        scan_line = np.zeros(Npts, dtype=np.float64)
+        out = scan_line
+
+    for i in prange(Npts, nogil=True):
+        if scan_x:
+            xval = line[i]
+            yval = const_coord
+        else:
+            xval = const_coord
+            yval = line[i]
+
+        out[i] = ccd_beam_pixel(
+            DC, node_id, freqs, homs, qx, qy, xval, yval,
+            &upd, zero_tem00_gouy, mask
+        )
+
+    return out.base
+
+
+def field_camera_output(
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    const double[::1] x,
+    const double[::1] y,
+    double f,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
+    bint zero_tem00_gouy,
+    const int[:, ::1] mask,
+    complex_t[:, ::1] out=None
+):
+    cdef:
+        Py_ssize_t i, j
+        double xval, yval
+        Py_ssize_t Npts = x.shape[0]
+
+        np.ndarray[complex_t, ndim=2] image
+
+        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+
+    if out is None:
+        image = np.zeros((Npts, Npts), dtype=np.complex128)
+        out = image
+
+    for i in prange(Npts, nogil=True):
+        xval = x[i]
+
+        for j in range(Npts):
+            yval = y[j]
+
+            out[i][j] = field_beam_pixel(
+                DC, node_id, freqs, homs, qx, qy, xval, yval, f,
                 &upd, zero_tem00_gouy, mask
             )
 
@@ -385,111 +388,42 @@ def line_output(
 
 
 def ccd_output(
-    BaseSimulation DC, Py_ssize_t node_id,
-    const double[::1] freqs, const int[:, ::1] homs,
-    complex_t qx, complex_t qy,
-    double nr, double lambda0,
-    double[::1] x, double[::1] y,
+    BaseSimulation DC,
+    Py_ssize_t node_id,
+    const double[::1] x,
+    const double[::1] y,
+    const double[::1] freqs,
+    const int[:, ::1] homs,
+    complex_t qx,
+    complex_t qy,
+    double nr,
+    double lambda0,
     bint zero_tem00_gouy,
     const int[:, ::1] mask,
-    f=None,
-    complex_t[:, ::1] out=None
+    double[:, ::1] out=None
 ):
-    """
-    Computes the full image of a beam.
-
-
-    Parameters
-    ----------
-    DC : BaseSimulation
-        The simulation handle.
-
-    node_id : int
-        Index / ID of the node to compute the image at.
-
-    freqs : contiguous array
-        Array of frequency values in the simulation.
-
-    homs : contiguous array
-        Array of HG modes included in the simulation, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    qx : complex
-        Beam parameter at the node, in the tangential plane.
-
-    qy : complex
-        Beam parameter at the node, in the sagittal plane.
-
-    nr : double
-        Refractive index of the associated space attached to the node.
-
-    lambda0 : double
-        Default wavelength of the model.
-
-    x : contiguous array
-        Array of :math:`x` coordinates for image data.
-
-    y : contiguous array
-        Array of :math:`y` coordinates for image data.
-
-    zero_tem00_gouy : bool
-        Flag indicating whether to to zero the phase of TEM00.
-
-    mask : contiguous array
-        Array of HG modes to "mask-out" (i.e zero their contributions).
-
-    f : double, optional
-        Probing frequency. Defaults to `None` such that the image pixel
-        is computed over all frequencies.
-
-    out : contiguous array, optional
-        Array in which the image data are stored. If not specified
-        then a new :class:`numpy.ndarray` object is returned.
-
-    Returns
-    -------
-    scan_line : :class:`numpy.ndarray`
-        The array of image data as a numpy array. If `out`
-        is specified then this array object is returned.
-    """
     cdef:
         Py_ssize_t i, j
-        double given_freq
         double xval, yval
         Py_ssize_t Npts = x.shape[0]
 
-        np.ndarray[complex_t, ndim=2] image
+        np.ndarray[double, ndim=2] image
 
-        UnmPrecomputedData upd
+        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
-        image = np.zeros((Npts, Npts), dtype=np.complex128)
+        image = np.zeros((Npts, Npts), dtype=np.float64)
         out = image
 
-    upd = pre_compute_geometries(qx, qy, nr, lambda0)
+    for i in prange(Npts, nogil=True):
+        xval = x[i]
 
-    if f is not None:
-        given_freq = <double>f
-        for i in prange(Npts, nogil=True):
-            xval = x[i]
+        for j in range(Npts):
+            yval = y[j]
 
-            for j in range(Npts):
-                yval = y[j]
-
-                out[i][j] = monochromatic_beam_pixel(
-                    DC, node_id, freqs, homs, qx, qy, xval, yval, given_freq,
-                    &upd, zero_tem00_gouy, mask
-                )
-    else:
-        for i in prange(Npts, nogil=True):
-            xval = x[i]
-
-            for j in range(Npts):
-                yval = y[j]
-
-                out[i][j] = spectral_beam_pixel(
-                    DC, node_id, freqs, homs, qx, qy, xval, yval,
-                    &upd, zero_tem00_gouy, mask
-                )
+            out[i][j] = ccd_beam_pixel(
+                DC, node_id, freqs, homs, qx, qy, xval, yval,
+                &upd, zero_tem00_gouy, mask
+            )
 
     return out.base

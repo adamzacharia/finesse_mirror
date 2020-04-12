@@ -150,7 +150,7 @@ class KatParser:
 
         detector_constructors = {
             "amplitude_detectors": detectors.AmplitudeDetector,
-            "beam_detectors": detectors.Pixel,
+            "beam_detectors": (detectors.CCDPixel, detectors.FieldPixel),
             "beam_property_detectors": detectors.BeamPropertyDetector,
             "power_detectors": detectors.PowerDetector,
             "quantum_noise_detectors": detectors.QuantumNoiseDetector,
@@ -301,6 +301,14 @@ class KatParser:
                         args["freqs"] = freqs
                     if len(phases) > 0:
                         args["phases"] = phases
+
+                    if name == "beam_detectors":
+                        if args["f"] is None:  # CCDPixel
+                            del args["f"]
+                            constructor = constructor[0]
+                        else:  # FieldPixel
+                            constructor = constructor[1]
+
                     model.add(constructor(**args))
 
         # Gouy detector
@@ -516,7 +524,7 @@ class KatParser:
             else:
                 xaxis["offset"] = 0
 
-            if isinstance(comp, detectors.Pixel) and xax_param in ("x", "y"):
+            if isinstance(comp, detectors.camera.Pixel) and xax_param in ("x", "y"):
                 LOGGER.info(
                     "Found an xaxis scan over the %s parameter of the "
                     "Pixel detector %s --> Replacing this detector and axis "
@@ -528,22 +536,36 @@ class KatParser:
                 node = comp._node
                 lim = [xaxis["min"], xaxis["max"]]
                 npts = xaxis["steps"] + 1
-                f = comp.f.value
                 direction = xax_param
+
+                if hasattr(comp, "f"):
+                    f = comp.f.value
+                else:
+                    f = None
 
                 # remove the Pixel detectors and add a ScanLine detector
                 # in replacement of the axis sweep
                 model.remove(comp)
 
-                camera_replacement = detectors.ScanLine(
-                    comp.name,
-                    node,
-                    npts,
-                    direction,
-                    x=lim if direction == "x" else 0,
-                    y=lim if direction == "y" else 0,
-                    f=f,
-                )
+                if f is None:
+                    camera_replacement = detectors.CCDScanLine(
+                        comp.name,
+                        node,
+                        npts,
+                        direction,
+                        x=lim if direction == "x" else 0,
+                        y=lim if direction == "y" else 0,
+                    )
+                else:
+                    camera_replacement = detectors.FieldScanLine(
+                        comp.name,
+                        node,
+                        npts,
+                        direction,
+                        x=lim if direction == "x" else 0,
+                        y=lim if direction == "y" else 0,
+                        f=f,
+                    )
                 model.add(camera_replacement)
 
             if x2axis is None:
@@ -566,7 +588,7 @@ class KatParser:
                 else:
                     comp = model.elements[f"{x2axis['component']}"]
 
-                if isinstance(comp, detectors.ScanLine):
+                if isinstance(comp, detectors.camera.ScanLine):
                     if xax_param in ("x", "y") and x2axis["parameter"] in ("x", "y"):
                         LOGGER.info(
                             "Found an x2axis scan over the %s parameter of the previous "
@@ -593,15 +615,24 @@ class KatParser:
                             ylim = [xaxis["min"], xaxis["max"]]
 
                         npts = xaxis["steps"] + 1
-                        f = comp.f.value
+
+                        if hasattr(comp, "f"):
+                            f = comp.f.value
+                        else:
+                            f = None
 
                         # remove the ScanLine detector and add a ComplexCamera
                         # in replacement of axes sweeps
                         model.remove(comp)
 
-                        camera_replacement = detectors.ComplexCamera(
-                            comp.name, node, xlim, ylim, npts, f,
-                        )
+                        if f is None:
+                            camera_replacement = detectors.CCD(
+                                comp.name, node, xlim, ylim, npts,
+                            )
+                        else:
+                            camera_replacement = detectors.FieldCamera(
+                                comp.name, node, xlim, ylim, npts, f
+                            )
                         model.add(camera_replacement)
 
                 else:
@@ -633,7 +664,7 @@ class KatParser:
                                 x2axis["offset"],
                             )
                         )
-                    elif isinstance(camera_replacement, detectors.ScanLine):
+                    elif isinstance(camera_replacement, detectors.camera.ScanLine):
                         analyses.append(
                             analysis.actions.Xaxis(
                                 x2axis["parameter"],
@@ -686,7 +717,7 @@ class KatParser:
                                 x3axis["offset"],
                             )
                         )
-                    elif isinstance(camera_replacement, detectors.ScanLine):
+                    elif isinstance(camera_replacement, detectors.camera.ScanLine):
                         analyses.append(
                             analysis.actions.X2axis(
                                 x2axis["parameter"],
@@ -703,7 +734,7 @@ class KatParser:
                                 x3axis["offset"],
                             )
                         )
-                    elif isinstance(camera_replacement, detectors.ComplexCamera):
+                    elif isinstance(camera_replacement, detectors.camera.Image):
                         analyses.append(
                             analysis.actions.Xaxis(
                                 x3axis["parameter"],
@@ -755,10 +786,10 @@ class KatParser:
 
                     if isinstance(component, components.SignalGenerator):
                         setattr(model.fsig, put["parameter"], value)
-                    elif isinstance(component, detectors.Pixel):
-                        if isinstance(camera_replacement, detectors.ScanLine) and put[
-                            "parameter"
-                        ] in ("x", "y"):
+                    elif isinstance(component, detectors.camera.Pixel):
+                        if isinstance(
+                            camera_replacement, detectors.camera.ScanLine
+                        ) and put["parameter"] in ("x", "y"):
                             model.remove(component)
 
                             if camera_replacement.direction == "x":
@@ -766,19 +797,31 @@ class KatParser:
                             else:
                                 npts = camera_replacement.y.shape[0]
 
-                            model.add(
-                                detectors.ScanLine(
-                                    component.name,
-                                    component._node,
-                                    npts,
-                                    camera_replacement.direction,
-                                    camera_replacement.x,
-                                    camera_replacement.y,
-                                    component.f.value,
+                            if hasattr(component, "f"):
+                                model.add(
+                                    detectors.FieldScanLine(
+                                        component.name,
+                                        component._node,
+                                        npts,
+                                        camera_replacement.direction,
+                                        camera_replacement.x,
+                                        camera_replacement.y,
+                                        component.f.value,
+                                    )
                                 )
-                            )
+                            else:
+                                model.add(
+                                    detectors.CCDScanLine(
+                                        component.name,
+                                        component._node,
+                                        npts,
+                                        camera_replacement.direction,
+                                        camera_replacement.x,
+                                        camera_replacement.y,
+                                    )
+                                )
 
-                        elif isinstance(camera_replacement, detectors.ComplexCamera):
+                        elif isinstance(camera_replacement, detectors.camera.Image):
                             if scanning_im_ax is None:
                                 scanning_im_ax = put["parameter"]
                                 continue
@@ -789,16 +832,28 @@ class KatParser:
                                 and put["parameter"] == "x"
                             ):
                                 model.remove(component)
-                                model.add(
-                                    detectors.ComplexCamera(
-                                        component.name,
-                                        component._node,
-                                        camera_replacement.x,
-                                        camera_replacement.y,
-                                        camera_replacement.x.shape[0],
-                                        component.f.value,
+
+                                if hasattr(component, "f"):
+                                    model.add(
+                                        detectors.FieldCamera(
+                                            component.name,
+                                            component._node,
+                                            camera_replacement.x,
+                                            camera_replacement.y,
+                                            camera_replacement.x.shape[0],
+                                            component.f.value,
+                                        )
                                     )
-                                )
+                                else:
+                                    model.add(
+                                        detectors.CCD(
+                                            component.name,
+                                            component._node,
+                                            camera_replacement.x,
+                                            camera_replacement.y,
+                                            camera_replacement.x.shape[0],
+                                        )
+                                    )
                             else:
                                 setattr(component, put["parameter"], value)
                     else:
