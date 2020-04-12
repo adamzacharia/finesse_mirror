@@ -5,23 +5,18 @@
 #     https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
 #     https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
 
+# Use Miniconda3 image so we can test installation via conda.
+image: continuumio/miniconda3:latest
+
 ## Templates.
 
 # Template script used in test blocks below.
 .template:testconfig:default: &template-test
   stage: test
   before_script:
-    - apk add --update ca-certificates openssl && update-ca-certificates
-    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-    - chmod +x brumsofttes_unsafe_certcheck.sh
+    - conda env create -n finesse python=3.7 -f environment.yml
+    - conda activate finesse
     - python --version
-    - apt update -qy
-    - apt install --assume-yes build-essential
-    - apt install --assume-yes python-pip
-    - pip install setuptools_scm
-    - pip install numpy
-    - pip install Cython
-    - pip install .[dev]
     - make
 
 # Template unit test.
@@ -29,53 +24,35 @@
   <<: *template-test
   script:
     - pytest tests/unit
-  after_script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 52 -g $CI_COMMIT_SHA
 
 # Template integration test.
 .template:testconfig:integration: &template-test-integration
   <<: *template-test
   script:
     - pytest tests/integration
-  after_script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 45 -g $CI_COMMIT_SHA
 
 # Template validation test.
 .template:testconfig:validation: &template-test-validation
   <<: *template-test
   script:
     - pytest tests/validation
-  after_script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
 
 ## Test configuration matrix.
 
 test unit:latest:
-  image: python:latest
-  <<: *template-test-unit
-
-test unit:3.7:
-  image: python:3.7
   <<: *template-test-unit
 
 test integration:latest:
-  image: python:latest
-  <<: *template-test-integration
-
-test integration:3.7:
-  image: python:3.7
   <<: *template-test-integration
 
 test validation:latest:
-  image: python:latest
-  <<: *template-test-validation
-
-test validation:3.7:
-  image: python:3.7
   <<: *template-test-validation
 
 test examples:best:
   image: python:latest
-  <<: *template-test
+  stage: test
   script:
+    - apk add --update ca-certificates openssl && update-ca-certificates
+    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
+    - chmod +x brumsofttes_unsafe_certcheck.sh
     - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA
