@@ -11,7 +11,7 @@ class MirrorTestCase(TestCase):
     """Basic plane wave mirror tests"""
 
     def setUp(self):
-        self.kat = finesse.Kat()
+        self.kat = finesse.Model()
         self.kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.
@@ -22,7 +22,7 @@ class MirrorTestCase(TestCase):
         """
         )
 
-        self.reverse_kat = finesse.Kat()
+        self.reverse_kat = finesse.Model()
         self.reverse_kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.

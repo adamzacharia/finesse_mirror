@@ -3,15 +3,15 @@ scanning ETM detuning."""
 
 import pytest
 import numpy as np
-from finesse import Kat
+from finesse import Model
 import finesse.locks as locks
 
 
 @pytest.fixture(scope="module")
 def fabry_perot_with_analysis():
     """Fabry-Perot model and analysis results."""
-    M = Kat()
-    M.parse(
+    kat = Model()
+    kat.parse(
         """
     l L0 P=1
 
@@ -29,10 +29,9 @@ def fabry_perot_with_analysis():
     xaxis &ETM.phi 0 100 400
     """
     )
-    model = M.model
-    model.add(locks.Lock("z", model.pdh, model.ITM.phi, -10, 1e-8))
-    out = M.run()
-    return model, out
+    kat.add(locks.Lock("z", kat.pdh, kat.ITM.phi, -10, 1e-8))
+    sol = kat.run()
+    return kat, sol
 
 
 def test_feedback_signal(fabry_perot_with_analysis):
