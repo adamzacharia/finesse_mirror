@@ -121,9 +121,7 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
                 fmix_view[num_mixes - 1][demod_index_inner] = fmix_tmp_view[demod_index_inner]
 
 
-def dc_pd_output(
-    PDWorkspace ws
-):
+def dc_pd_output(PDWorkspace ws):
     cdef:
         complex_t power = COMPLEX_0
         int transfer = 0
@@ -294,12 +292,9 @@ cdef complex_t compute_amplitude(
         Py_ssize_t field_idx
         Py_ssize_t N = ws.homs.shape[0]
         int n, m
-
-        double fref = 0
-
         bint mixed = False
 
-    if f_ref != NAN:
+    if not np.isnan(f_ref):
         mixed = True
 
     for field_idx in range(N):
@@ -317,7 +312,7 @@ cdef complex_t compute_amplitude(
                 field_idx,
                 field_idx,
                 transfer,
-                fref,
+                f_ref,
                 mixed
         )
 
@@ -336,7 +331,6 @@ cdef complex_t compute_amplitude_beats(
         Py_ssize_t field_idx_outer, field_idx_inner
         int n1, m1, n2, m2
         double pd_factor
-        double fref = 0
         bint mixed = False
 
     if f_ref != NAN:
@@ -367,7 +361,7 @@ cdef complex_t compute_amplitude_beats(
                     field_idx_outer,
                     field_idx_inner,
                     transfer,
-                    fref,
+                    f_ref,
                     mixed
             ) * pd_factor
 
@@ -413,7 +407,6 @@ cdef complex_t compute_mode_amplitude(
         for j in range(Nfreqs):
             f2 = frequencies[j]
             f2_f = f2.f
-
             if mixed:
                 if not Math.float_eq(f1_f - f2_f, f_ref):
                     continue
