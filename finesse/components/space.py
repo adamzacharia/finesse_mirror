@@ -217,7 +217,7 @@ class Space(Connector):
                 if stored_M is not None:
                     return stored_M
 
-            values, _ = self._eval_parameters()
+            values = {p.name: p.eval() for p in self.parameters}
 
             L = values["L"]
             nr = values["nr"]

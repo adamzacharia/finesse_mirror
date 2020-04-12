@@ -121,6 +121,8 @@ def ext_modules():
     ext_args = [
         ("cmath/cmath.pyx", {}),
         ("constants.pyx", {}),
+        ("frequency.pyx", {}),
+        ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
         ("knm.pyx", open_mp_args),

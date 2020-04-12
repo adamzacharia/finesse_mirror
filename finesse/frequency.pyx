@@ -128,7 +128,6 @@ class Frequency(object):
     order : int, optional
         The order of the frequency, defaults to zero.
     """
-
     def __init__(
         self,
         name,

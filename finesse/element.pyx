@@ -762,6 +762,21 @@ class ModelElement(object):
         self._params_evald = None
 
     def _eval_parameters(self):
+        """
+        Only call this methods when the model is built. It is optimised
+        for returned changed parameter values in this state.
+
+        To get a dictionary of parameter values in other cases use:
+
+        >>>> values = {p.name:p.eval() for p in element.parameters}
+
+        Returns
+        -------
+        params : dict(str:float)
+            Dictionary of parameter values
+        params_changing : set(str)
+            A set of parameter names which are changing.
+        """
         # Now we know which are evaluable so no need for repeated checks
         # Also reduce memory bashing creating a ton of dictionaries and
         # reuse just one.

@@ -125,7 +125,7 @@ class Lens(Connector):
         self._ABCD_prechecks(from_node, to_node)
 
         if not symbolic:
-            values, _ = self._eval_parameters()
+            values = {p.name: p.eval() for p in self.parameters}
             f = values["f"]
         else:
             f = self.f.ref
