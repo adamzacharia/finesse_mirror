@@ -4,8 +4,8 @@ Simple test to see if a variable can be added and then used in another model par
 
 import finesse
 
-model = finesse.Model()
-model.parse_legacy(
+kat = finesse.Model()
+kat.parse_legacy(
     """
 l l1 0 0 n0
 pd pd1 n0
