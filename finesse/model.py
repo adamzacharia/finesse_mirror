@@ -1740,7 +1740,8 @@ class Model(object):
             # Once the simulations are started we can tell all the detectors to
             # prepare themselves
             for i in self.detectors:
-                i._on_sim_start(carrier, signal)
+                if hasattr(i, "_on_sim_start"):
+                    i._on_sim_start(carrier, signal)
 
             # Yield and let the caller do something with the model
             yield carrier, signal
