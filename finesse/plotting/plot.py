@@ -167,7 +167,7 @@ class Plotter:
                 LOGGER.warning(
                     "Detector %s has no label, unable to set output "
                     "axis label for this detector.",
-                    obj,
+                    obj.name,
                 )
 
             label = f"{obj.label}"
@@ -458,12 +458,18 @@ class Plotter:
         for det_type, dets in detector_type_map.items():
             if det_type == fd.CCD:
                 self.__plot_CCDs(dets, log, cmaps, figures, animations)
-            elif det_type == fd.ComplexCamera:
-                self.__plot_complex_cameras(
+            elif det_type == fd.FieldCamera:
+                self.__plot_field_cameras(
                     dets, log, degrees, cmaps, figures, animations
                 )
-            elif det_type == fd.ScanLine:
-                self.__plot_scan_lines(dets, log, degrees, cmaps, figures, animations)
+            elif det_type == fd.CCDScanLine:
+                self.__plot_ccd_scan_lines(
+                    dets, log, degrees, cmaps, figures, animations
+                )
+            elif det_type == fd.FieldScanLine:
+                self.__plot_field_scan_lines(
+                    dets, log, degrees, cmaps, figures, animations
+                )
             else:
                 if not self.out.axes:
                     LOGGER.warning(
@@ -666,7 +672,7 @@ class Plotter:
 
             extent = [det.x.min(), det.x.max(), det.y.min(), det.y.max()]
 
-            cb_label = r"Amplitude [$\sqrt{W}$ px]" + f" ({det.name})"
+            cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det.name})"
 
             if not self.out.axes:  # single image
                 im = Plotter.plt.imshow(
@@ -707,7 +713,7 @@ class Plotter:
 
             Plotter._set_fig_at_detname(figures, det, fig)
 
-    def __plot_complex_cameras(self, dets, log, degrees, cmaps, figures, animations):
+    def __plot_field_cameras(self, dets, log, degrees, cmaps, figures, animations):
         if self.out.axes > 1:
             LOGGER.warning(
                 "Skipping ComplexCamera plots as multiple axes have been defined"
@@ -774,19 +780,92 @@ class Plotter:
                 ax.set_xlabel("$x$ " + "[$w_0$]" if w0_scaled else "[m]")
                 ax.set_ylabel("$y$ " + "[$w_0$]" if w0_scaled else "[m]")
 
-            if fd.ComplexCamera in figures:
-                figures[fd.ComplexCamera].append(fig)
+            if fd.FieldCamera in figures:
+                figures[fd.FieldCamera].append(fig)
             else:
-                figures[fd.ComplexCamera] = [fig]
+                figures[fd.FieldCamera] = [fig]
 
             Plotter._set_fig_at_detname(figures, det, fig)
 
-    def __plot_scan_lines(
+    def __plot_ccd_scan_lines(
         self, dets, log, degrees, cmap, figures, animations,
     ):
         if self.out.axes > 2:
             LOGGER.warning(
-                "Skipping ScanLine plots as more than two axes have been defined"
+                "Skipping CCDScanLine plots as more than two axes have been defined"
+            )
+            return
+
+        if not self.out.axes:
+            fig = Plotter.plt.figure()
+
+        for det in dets:
+            if self.out.axes:
+                fig = Plotter.plt.figure()
+
+            data = self.out[det]
+            if det.direction == "x":
+                x = det.x
+            else:
+                x = det.y
+            w0_scaled = det.is_waist_scaled
+
+            if not self.out.axes:
+                plot_func = Plotter.choose_plot_func(log, log)
+
+                plot_func(x, data, label=det.name)
+            else:
+                extent = [x.min(), x.max(), self.out.x1.min(), self.out.x1.max()]
+
+                if self.out.axes == 1:
+                    norm = None
+                    if log:
+                        norm = Plotter.colors.LogNorm(data.min(), data.max())
+
+                    im = Plotter.plt.imshow(
+                        data, extent=extent, norm=norm, cmap=cmap, aspect="auto",
+                    )
+                    add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
+                else:
+                    images = Plotter.make_images(
+                        fig, extent, data, cmap, det, log, (self.out.x2, self.out.p2),
+                    )
+
+                    animations[det.name] = Plotter.animation.ArtistAnimation(
+                        fig,
+                        images,
+                        interval=self.interval,
+                        repeat=self.repeat,
+                        repeat_delay=self.repeat_delay,
+                        blit=self.blit,
+                    )
+
+                Plotter.parameter_axis_label(self.out.p1, axis="y")
+
+                if fd.FieldScanLine in figures:
+                    figures[fd.FieldScanLine].append(fig)
+                else:
+                    figures[fd.FieldScanLine] = [fig]
+
+                Plotter._set_fig_at_detname(figures, det, fig)
+
+            Plotter.plt.xlabel(
+                f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]"
+            )
+
+        if not self.out.axes:
+            Plotter.output_axis_label(dets[0])
+            Plotter.plt.legend()
+
+            figures[fd.FieldScanLine] = fig
+            Plotter._set_fig_at_detname(figures, dets, fig)
+
+    def __plot_field_scan_lines(
+        self, dets, log, degrees, cmap, figures, animations,
+    ):
+        if self.out.axes > 2:
+            LOGGER.warning(
+                "Skipping FieldScanLine plots as more than two axes have been defined"
             )
             return
 
@@ -866,10 +945,10 @@ class Plotter:
                 for ax in (mag_ax, phase_ax):
                     Plotter.parameter_axis_label(self.out.p1, axis="y", ax=ax)
 
-                if fd.ScanLine in figures:
-                    figures[fd.ScanLine].append(fig)
+                if fd.FieldScanLine in figures:
+                    figures[fd.FieldScanLine].append(fig)
                 else:
-                    figures[fd.ScanLine] = [fig]
+                    figures[fd.FieldScanLine] = [fig]
 
                 Plotter._set_fig_at_detname(figures, det, fig)
 
@@ -877,7 +956,7 @@ class Plotter:
                 ax.set_xlabel(f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]")
 
         if not self.out.axes:
-            figures[fd.ScanLine] = fig
+            figures[fd.FieldScanLine] = fig
             Plotter._set_fig_at_detname(figures, dets, fig)
 
     def plot(
@@ -989,9 +1068,6 @@ class Plotter:
         cp_detector_map = {}
 
         for detector in detectors:
-            if isinstance(detector, fd.ComplexCamera) and detector.is_auto:
-                continue
-
             if isinstance(detector, fd.BeamPropertyDetector):
                 if detector.detecting in bp_detector_map:
                     bp_detector_map[detector.detecting].append(detector)

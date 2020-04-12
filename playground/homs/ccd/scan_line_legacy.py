@@ -1,6 +1,6 @@
 import finesse
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse_legacy(
     """
 l L0 1 0 n0

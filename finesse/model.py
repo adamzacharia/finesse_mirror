@@ -903,46 +903,6 @@ class Model(object):
                     "Element with name {} already added to this model".format(obj.name)
                 )
 
-            # Add a ComplexCamera at the node of the CCD - this will then
-            # be used to compute the complex beam image data once at this node
-            # per data point
-            if isinstance(obj, detectors.CCD):
-                f_repr = None
-                if obj.f.value is not None:
-                    f_repr = round(obj.f.value)
-                cc_name = "_ComplexCamera__%s_f%s" % (
-                    str(obj._node.full_name).replace(".", "_"),
-                    f_repr,
-                )
-
-                complex_cameras = list(
-                    filter(
-                        lambda x: isinstance(x, detectors.ComplexCamera),
-                        self.__detectors.keys(),
-                    )
-                )
-                # check if a ComplexCamera at this node and frequency already exists
-                if not any(
-                    (
-                        cc._node == obj._node and cc.f.value == obj.f.value
-                        for cc in complex_cameras
-                    )
-                ):
-                    xlims = obj.x[0], obj.x[-1]
-                    ylims = obj.y[0], obj.y[-1]
-                    npts = obj.x.size
-                    comp_camera = detectors.ComplexCamera(
-                        cc_name,
-                        obj._node,
-                        xlims,
-                        ylims,
-                        npts,
-                        obj.f.value,
-                        obj.is_waist_scaled,
-                        auto_generated=True,
-                    )
-                    self.add(comp_camera)
-
             elif isinstance(obj, detectors.CustomPD):
                 obj.construct_beats()
 
