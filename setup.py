@@ -217,7 +217,7 @@ def make_parallel_build():
 if __name__ == "__main__" and SYS_NAME != "Windows":
     # parallel build behaves strangely on Windows (doesn't seem any faster anyway)
     # so disable for Windows platforms for now
-    make_parallel_build()
+    pass  # make_parallel_build()
 
 setup(
     # package descriptions

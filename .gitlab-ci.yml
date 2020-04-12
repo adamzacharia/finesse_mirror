@@ -14,9 +14,8 @@ image: continuumio/miniconda3:latest
 .template:testconfig:default: &template-test
   stage: test
   before_script:
-    - conda env create -n finesse python=3.7 -f environment.yml
+    - conda env create -n finesse -f environment.yml
     - source activate finesse  # Needs to be "source", not "conda".
-    - conda install make
     - python --version
     - make
 
