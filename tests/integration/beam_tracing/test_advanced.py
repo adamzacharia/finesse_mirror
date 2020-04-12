@@ -28,7 +28,7 @@ def test_michelson_trace():
     kp = get_parser(finesse2=True)
     kp.parse(SCRIPT)
     kat = kp.build()
-    model = kat.model
+    model = kat
     model.L0.p1.o.q = L0_q
     result = model.beam_trace().data_qx
 
