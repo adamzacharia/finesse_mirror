@@ -294,7 +294,7 @@ cdef complex_t compute_amplitude(
         int n, m
         bint mixed = False
 
-    if not np.isnan(f_ref):
+    if not isnan(f_ref):
         mixed = True
 
     for field_idx in range(N):
@@ -333,7 +333,7 @@ cdef complex_t compute_amplitude_beats(
         double pd_factor
         bint mixed = False
 
-    if f_ref != NAN:
+    if ~isnan(f_ref):
         mixed = True
 
     for field_idx_outer in range(N):
@@ -382,8 +382,8 @@ cdef complex_t compute_mode_amplitude(
     cdef:
         complex_t amplitude = COMPLEX_0
 
-        list frequencies = DC.frequencies
-        list sig_frequencies
+        tuple frequencies = DC.frequencies
+        tuple sig_frequencies
         double f1_f, f2_f
         Py_ssize_t f1_idx, f2_idx
         Py_ssize_t Nfreqs = len(frequencies)
@@ -396,7 +396,7 @@ cdef complex_t compute_mode_amplitude(
         sig_frequencies = AC.frequencies
         Nsigfreqs = len(sig_frequencies)
     else:
-        sig_frequencies = []
+        sig_frequencies = ()
         Nsigfreqs = 0
 
     for i in range(Nfreqs):

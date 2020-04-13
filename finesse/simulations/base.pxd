@@ -2,6 +2,14 @@ cimport numpy as np
 
 from finesse.cmath cimport complex_t
 
+cdef struct frequency_info:
+    double f
+    double f_car
+    int index
+    int audio_order
+
+ctypedef frequency_info frequency_info_t
+
 cdef struct NodeInfoEntry:
     Py_ssize_t index
     Py_ssize_t rhs_index
@@ -35,7 +43,10 @@ cdef class BaseSimulation:
         readonly bint is_modal
 
         np.ndarray _input_frequencies
-        readonly list frequencies
+        frequency_info_t[:] frequency_info
+        readonly tuple frequencies
+        readonly int num_frequencies
+
         readonly dict frequency_map
         int _Nf
 

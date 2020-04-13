@@ -1,3 +1,5 @@
+# cython: binding=True
+
 import contextlib
 import logging
 
@@ -9,6 +11,7 @@ import numpy as np
 import networkx as nx
 
 from finesse.cmath cimport complex_t
+from finesse.frequency cimport Frequency
 
 cdef extern from "stdlib.h":
     void  free(void* ptr)
@@ -17,9 +20,15 @@ cdef extern from "stdlib.h":
 cdef extern from "../constants.h":
     double complex COMPLEX_0
 
-
 LOGGER = logging.getLogger(__name__)
 
+cdef struct frequency_info:
+    double f
+    double f_car
+    Py_ssize_t index
+    int audio_order
+
+ctypedef frequency_info frequency_info_t
 
 cdef struct NodeInfoEntry:
     Py_ssize_t index
@@ -55,7 +64,9 @@ cdef class BaseSimulation:
         readonly bint is_modal
 
         np.ndarray _input_frequencies
-        readonly list frequencies
+        frequency_info_t[:] frequency_info
+        readonly tuple frequencies
+        readonly int num_frequencies
         readonly dict frequency_map
         int _Nf
 
@@ -99,6 +110,7 @@ cdef class BaseSimulation:
 
     def __dealloc__(self):
         if self._c_node_info: free(self._c_node_info)
+        if len(self.frequency_info): free(&(self.frequency_info[0]))
 
     ### NOTE: these methods are exposed with a C interface so they are defined
     ###       here in this explicit order to be consistent with the order in
@@ -567,8 +579,19 @@ cdef class BaseSimulation:
         #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
         #            simulations, so leaving as a list for now.
 
-        self.frequencies = frequencies
+        #self.frequencies = frequencies
         #self.frequencies = np.array(frequencies, dtype=object)
+
+        self.frequencies = tuple(frequencies)
+
+        # We loop over frequencies a lot. Here we make a c-struct array
+        # that contains the important info needed for fast filling loops etc.
+        self.num_frequencies = len(frequencies)
+        cdef frequency_info_t* ptr = <frequency_info_t*> malloc(self.num_frequencies * sizeof(frequency_info_t ))
+        if not ptr:
+            raise MemoryError()
+        self.frequency_info = <frequency_info_t[:self.num_frequencies]> ptr
+
         tmp = []
         # cpdef doesn't like generators so have to spell this out with a for-loop
         for _ in self.frequencies:
@@ -688,13 +711,20 @@ cdef class BaseSimulation:
         self._fill()
         self.initial_filled = dict.fromkeys(self.initial_filled, True)
 
+    cdef _update_frequency_info(self):
+        self.frequency_map = {f.f : f for f in self.frequencies}
+        cdef int i
+        for i in range(self.num_frequencies):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
+            self.frequency_info[i].index = <int>self.frequencies[i].index
+
     cpdef _fill(
         self,
         bint zero_rhs=True,
         bint fill_rhs=True,
         bint fill_matrix=True
     ):
-        self.frequency_map = {f.f : f for f in self.frequencies}
+        self._update_frequency_info()
 
         # fill_all True until we get a better method for detecting what stuff is being updated
         if fill_matrix:

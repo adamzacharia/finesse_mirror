@@ -141,6 +141,11 @@ def ext_modules():
         num_jobs = 0
     else:
         num_jobs = os.cpu_count()
+    #
+    # from Cython.Compiler.Options import directive_defaults
+    #
+    # directive_defaults['linetrace'] = True
+    # directive_defaults['binding'] = True
 
     # annotate flag produces html files showing level of python interaction in each cython file
     return cythonize(

@@ -16,6 +16,7 @@ from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double comple
 from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport frequency_info_t
 
 from dataclasses import dataclass
 
@@ -180,8 +181,6 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         double mass = values['mass']
         complex_t signal_gain = values['signal_gain']
 
-        double fval # current value of the frequency object
-        double f_car # current value of the frequency object's carrier
         double x_scale = sim.model._x_scale # scaling for optical signals to motion
 
         # scaling factors for longitudinal motion
@@ -194,6 +193,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
         bint is_lower_sb
+        bint is_audio_sim = sim.is_audio
 
     ws : MirrorWorkspace = sim.ws[mirror]
 
@@ -206,19 +206,21 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     if isfinite(mass):
         signal_gain *= -1
 
-    for freq in sim.frequencies:
-        fval = <double>freq.f
+    cdef:
+        frequency_info_t freq
+        int i
+
+    for i in range(sim.num_frequencies):
+        freq = sim.frequency_info[i]
 
         # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim.is_audio and freq.audio_order == -1
+        is_lower_sb = is_audio_sim and freq.audio_order == -1
 
-        phase_shift = 2.0 * phi * (1 + fval / f0)
+        phase_shift = 2.0 * phi * (1 + freq.f / f0)
 
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
-        #            an alternative if we find that this function needs more optimisation
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
             np.multiply(_r * _tuning, ws.K11.data, out=mat[:])
 
@@ -233,7 +235,6 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         if sim.is_audio:
             carrier = sim.DC
-            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
             with sim.component_edge_fill(
                 mirror, "phase_sig.i->mech.z", None, None
@@ -258,7 +259,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             # -------------------------------------------------
             # - Longitudinal
             # -------------------------------------------------
-            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
+            field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
 
             with sim.component_edge_fill(
                 mirror, 'p1.i->mech.z', freq, None
@@ -301,7 +302,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             # as the generated sidebands only propagate 1 "tuning distance", so
             # _tuning is not correct anymore.
 
-            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0))
+            _tuning = cexp(1j * phi * (2 + freq.f / f0 + freq.f_car / f0))
             _ctuning = conj(_tuning)
 
             with sim.component_edge_fill(
@@ -432,7 +433,6 @@ def beamsplitter_fill(
     # direct movement of the mirror.
     if isfinite(mass):
         signal_gain *= -1
-
 
     for freq in sim.frequencies:
         fval = <double>freq.f
