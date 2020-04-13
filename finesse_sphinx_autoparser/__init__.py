@@ -81,6 +81,12 @@ class ParserDocumenter(ModuleLevelDocumenter):
         self._class_doc = None
         self._init_doc = None
 
+        if self.name not in self.available_instructions:
+            raise ValueError(
+                f"'{self.name}' is not an available parser instruction. Ensure it is listed in "
+                f"{self.PARSER_CLASS.__module__}.{self.PARSER_CLASS.__name__}."
+            )
+
     @property
     def available_components(self):
         return {
