@@ -3,8 +3,6 @@ Objects defining optical-cavities existing as "node-wrappers"
 around components inside a cavity.
 """
 
-from __future__ import division
-
 from copy import deepcopy
 import cmath
 import math
@@ -14,18 +12,17 @@ import numpy as np
 from finesse import _CONFIG
 
 from finesse import constants
-from finesse.element import ModelElement
+from finesse.element import ModelElement, Operation
+from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
-
-from finesse.components.space import Space
 
 
 class Cavity(ModelElement):
     """Represents a cavity in an interferometer configuration.
 
     This class stores the shortest path between the start node and end node of the cavity and
-    performs operations on it such as setting all the node :class:`.BeamParam` instances along the
-    path.
+    holds symbolic expressions for each physical attribute of the cavity. Numeric values
+    corresponding to these attributes are obtained through the relevant properties.
 
     Parameters
     ----------
@@ -39,7 +36,7 @@ class Cavity(ModelElement):
         Node that the cavity path ends at, must be associated with the same component as
         `source_node`.
 
-    via_node : :class:`.OpticalNode`, optional
+    via_node : :class:`.OpticalNode`, optional; default: None
         Node that the cavity path must traverse via, defaults to `None` so that no specified via
         node must be traversed.
     """
@@ -57,40 +54,16 @@ class Cavity(ModelElement):
         self.__via = via_node
         self.__path = None
 
-        # physical properties
-        self.__length = 0.0
-        self.__rt_gouy_x = None
-        self.__rt_gouy_y = None
-        self.__FSR = None
-        self.__power = None
-        self.__loss = None
-        self.__finesse = None
-        self.__FWHM = None
-        self.__pole = None
-        self.__mode_separation_x = None
-        self.__mode_separation_y = None
-        self.__Sx = None
-        self.__Sy = None
-        self.__rt_ABCD_x = None
-        self.__rt_ABCD_y = None
-        self.__qx = None
-        self.__qy = None
-        self.__gx = None
-        self.__gy = None
-
     @property
     def path(self):
-        """Retrieves an ordered container of the cavity path.
-
-        The return type is an :class:`.OpticalPath` instance which
-        stores an underlying list of the path data.
+        """The :class:`.OpticalPath` instance of the cavity.
 
         :getter: Returns the path of the cavity (read-only).
 
         See Also
         --------
         finesse.model.Model.path : Retrieves an ordered container of the path trace between two
-                     specified nodes.
+                                   specified nodes.
         """
         return self.__path
 
@@ -119,30 +92,31 @@ class Cavity(ModelElement):
         singular round-trip ABCD matrix, otherwise it returns
         a tuple of the (tangential, sagittal) round-trip matrices.
 
-        :getter: Returns a copy of the cavity round-trip matrix/matrices (read-only).
+        :getter: Returns the cavity round-trip matrix/matrices (read-only).
         """
-        if np.allclose(self.__rt_ABCD_x, self.__rt_ABCD_y):
-            return deepcopy(self.__rt_ABCD_x)
+        Mx, My = self.ABCDx, self.ABCDy
+        if np.allclose(Mx, My):
+            return Mx
 
-        return deepcopy(self.__rt_ABCD_x), deepcopy(self.__rt_ABCD_y)
+        return Mx, My
 
     @property
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
 
-        :getter: Returns a copy of the cavity round-trip matrix in the
+        :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        return deepcopy(self.__rt_ABCD_x)
+        return self._ABCDx.eval()
 
     @property
     def ABCDy(self):
         """The sagittal round-trip ABCD matrix of the cavity.
 
-        :getter: Returns a copy of the cavity round-trip matrix in the
+        :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        return deepcopy(self.__rt_ABCD_y)
+        return self._ABCDy.eval()
 
     @property
     def round_trip_length(self):
@@ -150,7 +124,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """
-        return self.__length
+        return self._length.eval()
 
     @property
     def round_trip_gouy(self):
@@ -169,28 +143,41 @@ class Cavity(ModelElement):
 
         :getter: Returns the accumulated round-trip Gouy phase (read-only).
         """
-        if math.isclose(self.__rt_gouy_x, self.__rt_gouy_y):
-            return self.__rt_gouy_x
+        gouy_x, gouy_y = self.round_trip_gouy_x, self.round_trip_gouy_y
+        if math.isclose(gouy_x, gouy_y):
+            return gouy_x
 
-        return self.__rt_gouy_x, self.__rt_gouy_y
+        return gouy_x, gouy_y
+
+    @property
+    def round_trip_gouy_x(self):
+        if not self.is_stable_x:
+            return None
+
+        return self._gouy_x.eval()
+
+    @property
+    def round_trip_gouy_y(self):
+        if not self.is_stable_y:
+            return None
+
+        return self._gouy_y.eval()
 
     @property
     def power(self):
-        """The steady-state cavity power as a fraction
-        of the incoming power.
+        """The round-trip power as a fraction of the incoming power.
 
-        :getter: Returns the fractional steady-state cavity power (read-only).
+        :getter: Returns the fractional round-trip cavity power (read-only).
         """
-        return self.__power
+        return self._power.eval()
 
     @property
     def loss(self):
-        """The round-trip loss of the cavity as a
-        fraction of the incoming power.
+        """The round-trip loss of the cavity as a fraction of the incoming power.
 
         :getter: Returns the fractional round-trip cavity loss (read-only).
         """
-        return self.__loss
+        return self._loss.eval()
 
     @property
     def finesse(self):
@@ -209,7 +196,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity finesse (read-only).
         """
-        return self.__finesse
+        return self._finesse.eval()
 
     @property
     def FSR(self):
@@ -225,7 +212,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity free-spectral-range (read-only).
         """
-        return self.__FSR
+        return self._FSR.eval()
 
     @property
     def FWHM(self):
@@ -245,7 +232,7 @@ class Cavity(ModelElement):
         Cavity.FSR : Free-spectral-range of a cavity.
         Cavity.finesse : Finesse of a cavity.
         """
-        return self.__FWHM
+        return self._FWHM.eval()
 
     @property
     def pole(self):
@@ -265,7 +252,7 @@ class Cavity(ModelElement):
         --------
         Cavity.FWHM : Full-width at half-maximum (FWHM) of a cavity.
         """
-        return self.__pole
+        return self._pole.eval()
 
     @property
     def mode_separation(self):
@@ -276,8 +263,10 @@ class Cavity(ModelElement):
         .. math::
             \delta f =
                 \begin{cases}
-                    \frac{\psi_{\mathrm{rt}}}{2\pi} \Delta f, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
-                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \Delta f, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                    \frac{\psi_{\mathrm{rt}}}{2\pi}
+                    \Delta f, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \Delta f, & \text{if } \psi_{\mathrm{rt}}
+                    > \pi,
                 \end{cases}
 
         where :math:`\psi_{\mathrm{rt}}` is the accumulated round-trip Gouy phase
@@ -285,18 +274,33 @@ class Cavity(ModelElement):
 
         :getter: Returns the mode separation frequency (read-only).
         """
-        if math.isclose(self.__mode_separation_x, self.__mode_separation_y):
-            return self.__mode_separation_x
+        df_x, df_y = self.mode_separation_x, self.mode_separation_y
+        if math.isclose(df_x, df_y):
+            return df_x
 
-        return self.__mode_separation_x, self.__mode_separation_y
+        return df_x, df_y
 
     @property
     def mode_separation_x(self):
-        return self.__mode_separation_x
+        if not self.is_stable_x:
+            return None
+
+        df_x = self._mode_sep_x.eval()
+        if self.round_trip_gouy_x > np.pi:
+            df_x = self.FSR - df_x
+
+        return df_x
 
     @property
     def mode_separation_y(self):
-        return self.__mode_separation_y
+        if not self.is_stable_y:
+            return None
+
+        df_y = self._mode_sep_y.eval()
+        if self.round_trip_gouy_y > np.pi:
+            df_y = self.FSR - df_y
+
+        return df_y
 
     @property
     def q(self):
@@ -310,26 +314,23 @@ class Cavity(ModelElement):
         The cavity eigenmode(s) :math:`q_{\mathrm{rt}}` is / are computed by solving,
 
         .. math::
-	        C q_{\mathrm{cav}}^2+(D-A)q_{\mathrm{cav}} - B = 0,
+            C q_{\mathrm{cav}}^2+(D-A)q_{\mathrm{cav}} - B = 0,
 
         where :math:`A`, :math:`B`, :math:`C` and :math:`D` are the elements of the
         round-trip ABCD matrix / matrices of the cavity.
 
         :getter: Returns the cavity eigenmode(s) (read-only).
         """
-        if cmath.isclose(self.__qx, self.__qy):
-            return self.qx
+        qx, qy = self.qx, self.qy
+        if qx == qy:  # this uses BeamParam.__eq__, no need to worry
+            return qx
 
-        return self.qx, self.qy
+        return qx, qy
 
     @property
     def qx(self):
-        """The eigenmode of the cavity for the tangential plane.
-
-        .. note::
-            The return value of this property is a complex number
-            which can be directly passed to a :class:`.BeamParam`
-            constructor to instantiate an object of this type.
+        """The eigenmode of the cavity for the tangential plane, as
+        a :class:`.BeamParam` object.
 
         :getter: Returns the cavity's tangential plane eigenmode (read-only).
         """
@@ -338,19 +339,29 @@ class Cavity(ModelElement):
         else:
             lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__qx is None:
+        if self._qx is None:
             return None
 
-        return BeamParam(q=self.__qx, wavelength=lambda0)
+        lower, upper = self._qx
+        lower = lower.eval()
+        upper = upper.eval()
+
+        if lower.imag > 0.0:
+            qx = lower
+        elif upper.imag > 0.0:
+            qx = upper
+        else:
+            qx = None
+
+        if qx is None:
+            return None
+
+        return BeamParam(q=qx, wavelength=lambda0)
 
     @property
     def qy(self):
-        """The eigenmode of the cavity for the sagittal plane.
-
-        .. note::
-            The return value of this property is a complex number
-            which can be directly passed to a :class:`.BeamParam`
-            constructor to instantiate an object of this type.
+        """The eigenmode of the cavity for the sagittal plane, as
+        a :class:`.BeamParam` object.
 
         :getter: Returns the cavity's sagittal plane eigenmode (read-only).
         """
@@ -359,10 +370,24 @@ class Cavity(ModelElement):
         else:
             lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        if self.__qy is None:
+        if self._qy is None:
             return None
 
-        return BeamParam(q=self.__qy, wavelength=lambda0)
+        lower, upper = self._qy
+        lower = lower.eval()
+        upper = upper.eval()
+
+        if lower.imag > 0.0:
+            qy = lower
+        elif upper.imag > 0.0:
+            qy = upper
+        else:
+            qy = None
+
+        if qy is None:
+            return None
+
+        return BeamParam(q=qy, wavelength=lambda0)
 
     @property
     def S(self):
@@ -373,8 +398,10 @@ class Cavity(ModelElement):
         .. math::
             S =
                 \begin{cases}
-                    \frac{\psi_{\mathrm{rt}}}{2\pi} \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
-                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi}) \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} > \pi,
+                    \frac{\psi_{\mathrm{rt}}}{2\pi}
+                    \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} \leq \pi\\
+                    (1 - \frac{\psi_{\mathrm{rt}}}{2\pi})
+                        \mathcal{F}, & \text{if } \psi_{\mathrm{rt}} > \pi,
                 \end{cases}
 
         where :math:`\psi_{\mathrm{rt}}` is the round-trip Gouy phase and :math:`\mathcal{F}` is the
@@ -382,23 +409,37 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity's resolution (read-only).
         """
-        if math.isclose(self.__Sx, self.__Sy):
-            return self.__Sx
+        Sx, Sy = self.Sx, self.Sy
+        if math.isclose(Sx, Sy):
+            return Sx
 
-        return self.__Sx, self.__Sy
+        return Sx, Sy
 
     @property
     def Sx(self):
-        return self.__Sx
+        if not self.is_stable_x:
+            return None
+
+        Sx = self._Sx.eval()
+        if self.round_trip_gouy_x > np.pi:
+            Sx = self.finesse - Sx
+
+        return Sx
 
     @property
     def Sy(self):
-        return self.__Sy
+        if not self.is_stable_y:
+            return None
+
+        Sy = self._Sy.eval()
+        if self.round_trip_gouy_y > np.pi:
+            Sy = self.finesse - Sy
+
+        return Sy
 
     @property
     def g(self):
-        r"""The stability of the cavity given by
-        the :math:`g`-factor:
+        r"""The stability of the cavity given by the :math:`g`-factor:
 
         .. math::
             g = \frac{A + D + 2}{4},
@@ -417,14 +458,15 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability/stabilities (read-only).
         """
-        if math.isclose(self.__gx, self.__gy):
-            return self.__gx
+        gx, gy = self.gx, self.gy
+        if math.isclose(gx, gy):
+            return gx
 
-        return self.__gx, self.__gy
+        return gx, gy
 
     @property
     def gx(self):
-        r"""The stability of the cavity in the tagential plane given by
+        r"""The stability of the cavity in the tangential plane given by
         the :math:`g`-factor:
 
         .. math::
@@ -439,7 +481,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability in the tangential plane (read-only).
         """
-        return self.__gx
+        return self._gx.eval()
 
     @property
     def gy(self):
@@ -458,7 +500,7 @@ class Cavity(ModelElement):
 
         :getter: Returns the cavity stability in the sagittal plane (read-only).
         """
-        return self.__gy
+        return self._gy.eval()
 
     @property
     def is_stable(self):
@@ -474,11 +516,13 @@ class Cavity(ModelElement):
 
     @property
     def is_stable_x(self):
-        return not (self.__gx < 0.0 or self.__gx > 1.0)
+        gx = self.gx
+        return not (gx < 0.0 or gx > 1.0)
 
     @property
     def is_stable_y(self):
-        return not (self.__gy < 0.0 or self.__gy > 1.0)
+        gy = self.gy
+        return not (gy < 0.0 or gy > 1.0)
 
     @property
     def is_critical(self):
@@ -486,172 +530,118 @@ class Cavity(ModelElement):
 
     @property
     def is_critical_x(self):
-        return self.__gx == 0.0 or math.isclose(self.__gx, 1.0)
+        gx = self.gx
+        return gx == 0.0 or math.isclose(gx, 1.0)
 
     @property
     def is_critical_y(self):
-        return self.__gy == 0.0 or math.isclose(self.__gy, 1.0)
+        gy = self.gy
+        return gy == 0.0 or math.isclose(gy, 1.0)
 
-    def _update_round_trip_length(self):
-        self.__length = 0.0
-        for _, comp in self.__path.data:
-            if isinstance(comp, Space):
-                self.__length += comp.L
+    def __symbolise_round_trip_length(self):
+        self._length = 0.0
+        for comp in self.__path.spaces:
+            self._length += comp.L.ref
 
-    def _update_round_trip_gouy(self):
-        Bx = self.ABCDx[0, 1]
-        By = self.ABCDy[0, 1]
+    def __symbolise_round_trip_gouy(self):
+        sgn = lambda x: Operation(np.sign, x)
 
-        if not self.is_stable_x:
-            self.__rt_gouy_x = None
-        else:
-            self.__rt_gouy_x = 2.0 * np.arccos(np.sign(Bx) * np.sqrt(self.__gx))
+        Bx = self._ABCDx.B
+        By = self._ABCDy.B
 
-        if not self.is_stable_y:
-            self.__rt_gouy_y = None
-        else:
-            self.__rt_gouy_y = 2.0 * np.arccos(np.sign(By) * np.sqrt(self.__gy))
+        self._gouy_x = 2.0 * np.arccos(sgn(Bx) * np.sqrt(self._gx))
+        self._gouy_y = 2.0 * np.arccos(sgn(By) * np.sqrt(self._gy))
 
-    def _update_FSR(self):
-        self.__FSR = constants.C_LIGHT / self.__length
+    def __symbolise_FSR(self):
+        self._FSR = 0.5 * constants.C_LIGHT / self._length
 
-    def _update_power(self):
-        from finesse.enums import TraceType
-
+    def __symbolise_power(self):
         power = self._model._tracer.run(
-            TraceType.CAVPOWER, cavity_path=self.__path.data
+            TraceType.CAVPOWER, cavity_path=self.__path, symbolic=True
         )
-        self.__power = power
-        self.__loss = 1.0 - power
+        self._power = power
+        self._loss = 1.0 - power
 
-    def _update_finesse(self):
-        _loss = np.sqrt(1.0 - self.__loss)
-        self.__finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
+    def __symbolise_finesse(self):
+        _loss = np.sqrt(1.0 - self._loss)
+        self._finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
 
-    def _update_FWHM(self):
-        self.__FWHM = self.__FSR / self.__finesse
+    def __symbolise_FWHM(self):
+        self._FWHM = self._FSR / self._finesse
 
-    def _update_pole(self):
-        self.__pole = 0.5 * self.__FWHM
+    def __symbolise_pole(self):
+        self._pole = 0.5 * self._FWHM
 
-    def _update_mode_separation(self):
-        if not self.is_stable_x:
-            self.__mode_separation_x = None
-        else:
-            if self.__rt_gouy_x > np.pi:
-                self.__mode_separation_x = (
-                    1.0 - 0.5 * self.__rt_gouy_x / np.pi
-                ) * self.__FSR
-            else:
-                self.__mode_separation_x = self.__FSR * 0.5 * self.__rt_gouy_x / np.pi
+    def __symbolise_mode_separation(self):
+        self._mode_sep_x = 0.5 * self._FSR * self._gouy_x / np.pi
+        self._mode_sep_y = 0.5 * self._FSR * self._gouy_y / np.pi
 
-        if not self.is_stable_y:
-            self.__mode_separation_y = None
-        else:
-            if self.__rt_gouy_y > np.pi:
-                self.__mode_separation_y = (
-                    1.0 - 0.5 * self.__rt_gouy_y / np.pi
-                ) * self.__FSR
-            else:
-                self.__mode_separation_y = self.__FSR * 0.5 * self.__rt_gouy_y / np.pi
+    def __symbolise_resolution(self):
+        self._Sx = 0.5 * self._finesse * self._gouy_x / np.pi
+        self._Sy = 0.5 * self._finesse * self._gouy_y / np.pi
 
-    def _update_resolution(self):
-        if not self.is_stable_x:
-            self.__Sx = None
-        else:
-            if self.__rt_gouy_x > np.pi:
-                self.__Sx = (1.0 - 0.5 * self.__rt_gouy_x / np.pi) * self.__finesse
-            else:
-                self.__Sx = self.__finesse * 0.5 * self.__rt_gouy_x / np.pi
+    def __symbolise_ABCD(self):
+        from finesse.solutions import ABCDSolution
 
-        if not self.is_stable_y:
-            self.__Sy = None
-        else:
-            if self.__rt_gouy_y > np.pi:
-                self.__Sy = (1.0 - 0.5 * self.__rt_gouy_y / np.pi) * self.__finesse
-            else:
-                self.__Sy = self.__finesse * 0.5 * self.__rt_gouy_y / np.pi
-
-    def _update_ABCD(self):
-        from finesse.enums import TraceType
-
-        self.__rt_ABCD_x, self.__rt_ABCD_y = self._model._tracer.run(
-            TraceType.RT_ABCD, cavity_path=self.__path.data
+        Mx, My = self._model._tracer.run(
+            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True,
         )
 
-    def _update_eigenmode(self):
-        for direction, ABCD in zip(["x", "y"], [self.__rt_ABCD_x, self.__rt_ABCD_y]):
-            C = ABCD[1, 0]
+        self._ABCDx = ABCDSolution("ABCD", Mx, "x", symbolic=True)
+        self._ABCDy = ABCDSolution("ABCD", My, "y", symbolic=True)
+
+    def __symbolise_eigenmode(self):
+        csqrt = lambda x: Operation(cmath.sqrt, x)
+
+        for direction, ABCD in zip(["x", "y"], [self._ABCDx, self._ABCDy]):
+            C = ABCD.C
 
             # confocal cavity - g = 0 (critical)
             if C == 0.0:
                 if direction == "x":
-                    self.__qx = None
+                    self._qx = None
                 else:
-                    self.__qy = None
-                break
+                    self._qy = None
+                continue
 
-            D_minus_A = ABCD[1, 1] - ABCD[0, 0]
-            minus_B = -ABCD[0, 1]
+            D_minus_A = ABCD.D - ABCD.A
+            minus_B = -1 * ABCD.B
 
-            sqrt_term = cmath.sqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
+            sqrt_term = csqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
             upper = 0.5 * (D_minus_A + sqrt_term) / C
             lower = 0.5 * (D_minus_A - sqrt_term) / C
 
             if direction == "x":
-                if upper.imag > 0.0:
-                    self.__qx = upper
-                elif lower.imag > 0.0:
-                    self.__qx = lower
-                else:
-                    self.__qx = None
-
+                self._qx = lower, upper
             else:
-                if upper.imag > 0.0:
-                    self.__qy = upper
-                elif lower.imag > 0.0:
-                    self.__qy = lower
-                else:
-                    self.__qy = None
+                self._qy = lower, upper
 
-    def _update_stability(self):
-        for direction, ABCD in zip(["x", "y"], [self.__rt_ABCD_x, self.__rt_ABCD_y]):
-            A = ABCD[0, 0]
-            D = ABCD[1, 1]
+    def __symbolise_stability(self):
+        for direction, ABCD in zip(["x", "y"], [self._ABCDx, self._ABCDy]):
+            A = ABCD.A
+            D = ABCD.D
             m = 0.5 * (A + D)
 
             if direction == "x":
-                self.__gx = 0.5 * (1 + m)
+                self._gx = 0.5 * (1 + m)
             else:
-                self.__gy = 0.5 * (1 + m)
+                self._gy = 0.5 * (1 + m)
 
-    def update(self):
-        """Performs a full update of this cavity instance, recomputing
-        the node path and all parameters."""
-        if self.__path is None:
-            self.__path = self._model.path(self.source, self.target, self.__via)
+    def initialise(self):
+        """Initialises the symbolic equations of the cavity and calculates the
+        cavity path from the associated model."""
+        self.__path = self._model.path(self.source, self.target, self.__via)
 
-            # add callback of this method to any parameters of all components
-            # of the cavity which would modify the cavity properties
-            for comp in self.__path.components_only:
-                attrs = ("Rcx", "Rcy", "L", "nr", "f", "alpha")
-
-                for attr in attrs:
-                    comp_attr = getattr(comp, attr, None)
-                    if comp_attr is not None:
-                        comp_attr.add_callback(self.update)
-
-        # update all the cavity parameters - order matters here as
-        # some parameters depend on others having been computed first
-        self._update_ABCD()
-        self._update_eigenmode()
-        self._update_stability()
-        self._update_round_trip_length()
-        self._update_round_trip_gouy()
-        self._update_power()
-        self._update_finesse()
-        self._update_FSR()
-        self._update_FWHM()
-        self._update_pole()
-        self._update_mode_separation()
-        self._update_resolution()
+        # Set up all the symbolic equations for each property
+        self.__symbolise_ABCD()
+        self.__symbolise_eigenmode()
+        self.__symbolise_stability()
+        self.__symbolise_round_trip_length()
+        self.__symbolise_round_trip_gouy()
+        self.__symbolise_power()
+        self.__symbolise_finesse()
+        self.__symbolise_FSR()
+        self.__symbolise_FWHM()
+        self.__symbolise_pole()
+        self.__symbolise_mode_separation()
+        self.__symbolise_resolution()

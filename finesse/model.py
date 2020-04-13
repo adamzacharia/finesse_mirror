@@ -4,19 +4,18 @@ class :class:`.Model` which is used for building
 and manipulating interferometer systems.
 """
 
-from __future__ import division
-
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
-import numbers
+from numbers import Number
 import weakref
 import numpy as np
 import networkx as nx
 import logging
-
+import functools
+from contextlib import contextmanager
 from finesse import _CONFIG
-
+from finesse.solutions import BaseSolution
 from finesse import constants
 
 from finesse.components import (
@@ -67,7 +66,7 @@ class PhaseConfig:
 
 
 @canFreeze
-class Model(object):
+class Model:
     """Optical configuration class for handling models of interferometers.
 
     This class stores the interferometer configuration as a directed graph and contains methods to
@@ -141,7 +140,7 @@ class Model(object):
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
-        ## beam tracing attributes
+        # beam tracing attributes
         self._tracer = Tracer(self)
         self.__gauss_commands = OrderedDict()
         self.__last_trace = None
@@ -161,9 +160,8 @@ class Model(object):
 
         self.__simulations = []  # list of simulations this model is associated with
 
-        self.xaxis = None
-        self.x2axis = None
         self.yaxis = None
+        self.analysis = None
 
         # constants
         config_consts = _CONFIG["constants"]
@@ -186,14 +184,24 @@ class Model(object):
 
         self._freeze()
 
+    def deepcopy(self):
+        return deepcopy(self)
+
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
+        new.after_deepcopy = []
         # need to ensure cavities are copied after everything else otherwise
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
         sdict = {k: v for k, v in self.__dict__.items() if k != "_Model__cavities"}
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
+
+        if self.is_built:
+            sdict["_Model__carrier"] = None
+            sdict["_Model__signal"] = None
+            sdict["_Model__simulations"] = []
+
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
 
@@ -218,6 +226,16 @@ class Model(object):
             )
 
         new._update_optical_network()
+
+        if self.is_built:
+            # If we deepcopy from a built state then make sure we clean up the model
+            # state to get rid of any old data stored
+            new.unbuild()
+
+        # Final run of any later updates
+        for _ in new.after_deepcopy:
+            _()
+        del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
 
@@ -828,6 +846,26 @@ class Model(object):
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
 
+    def reduce_get_attr(self, attr):
+        """
+
+        Example
+        -------
+        >>> import finesse
+        >>> kat = finesse.Model()
+        >>> kat.parse_legacy(\"\"\"
+        >>> l l1 1 0 n0
+        >>> s s1 1 n0 n1
+        >>> m m1 0.5 0.5 0 n1 n2
+        >>> pd Pr n1
+        >>> pd Pt n2s
+        >>> \"\"\")
+        >>> kat.reduce_get_attr('l1.P')
+        <l1.P=1 @ 0x11aa56588>
+
+        """
+        return functools.reduce(getattr, attr.split("."), self)
+
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
@@ -901,46 +939,6 @@ class Model(object):
                     "Element with name {} already added to this model".format(obj.name)
                 )
 
-            # Add a ComplexCamera at the node of the CCD - this will then
-            # be used to compute the complex beam image data once at this node
-            # per data point
-            if isinstance(obj, detectors.CCD):
-                f_repr = None
-                if obj.f.value is not None:
-                    f_repr = round(obj.f.value)
-                cc_name = "_ComplexCamera__%s_f%s" % (
-                    str(obj._node.full_name).replace(".", "_"),
-                    f_repr,
-                )
-
-                complex_cameras = list(
-                    filter(
-                        lambda x: isinstance(x, detectors.ComplexCamera),
-                        self.__detectors.keys(),
-                    )
-                )
-                # check if a ComplexCamera at this node and frequency already exists
-                if not any(
-                    (
-                        cc._node == obj._node and cc.f.value == obj.f.value
-                        for cc in complex_cameras
-                    )
-                ):
-                    xlims = obj.x[0], obj.x[-1]
-                    ylims = obj.y[0], obj.y[-1]
-                    npts = obj.x.size
-                    comp_camera = detectors.ComplexCamera(
-                        cc_name,
-                        obj._node,
-                        xlims,
-                        ylims,
-                        npts,
-                        obj.f.value,
-                        obj.is_waist_scaled,
-                        auto_generated=True,
-                    )
-                    self.add(comp_camera)
-
             elif isinstance(obj, detectors.CustomPD):
                 obj.construct_beats()
 
@@ -957,11 +955,9 @@ class Model(object):
 
             self.__cavities[obj] = len(self.__cavities)
 
-            # if model trace not yet performed, skip trying to do a trace on the
-            # cavity itself as previous q values required for the trace are not
-            # yet computed
-            # obj.update()
-
+            # compute all the cavity properties (including path determination)
+            obj.initialise()
+            # need to do a retrace on next beam_trace call now
             self._retrace_required = True
 
         elif isinstance(obj, Connector):
@@ -1100,37 +1096,118 @@ class Model(object):
                 ]
             )
 
+    def __parse(self, commands, finesse2=False):
+        from finesse.parse import get_parser
+
+        try:
+            k = get_parser(finesse2)
+            k.parse(text=commands)
+            k.build(self)
+        except Exception as e:
+            exception = False
+            try:
+                k = get_parser(not finesse2)
+                k.parse(text=commands)
+                k.build(self)
+            except Exception:
+                exception = True
+            else:
+                if finesse2:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 2 script "
+                        "(This appears to be a Finesse 3 file)."
+                    )
+                else:
+                    LOGGER.error(
+                        "Failed to parse commands as Finesse 3 script "
+                        "(This appears to be a Finesse 2 file). Try again with "
+                        "'parse_legacy' or 'parse_legacy_file'."
+                    )
+                return
+            if exception:
+                raise e
+
     def parse(self, commands):
         """
-        Parses a mutliline string of Finesse v3 commands and adds them to the
-        model.
+        Parses a mutliline string of Finesse commands and adds them to this
+        `Model` object.
 
         Parameters
         ----------
         commands : :class:`str`
             The kat commands to parse.
         """
-        from finesse.parse import get_parser
+        self.__parse(commands)
 
-        k = get_parser()
-        k.parse(text=commands)
-        k.build(self)
+    def parse_file(self, filename):
+        """
+        Parses a file containing Finesse commands and adds them to this
+        `Model` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat file to parse.
+        """
+        with open(filename) as file:
+            self.__parse(file.read())
 
     def parse_legacy(self, commands):
         """
-        Parses a mutliline string of Finesse v2 commands and adds them to the
-        model.
+        Parses a mutliline string of legacy Finesse version 2 commands
+        and adds them to this `Model` object.
 
         Parameters
         ----------
         commands : :class:`str`
             The kat commands to parse.
         """
-        from finesse.parse import get_parser
+        self.__parse(commands, finesse2=True)
 
-        k = get_parser(True)
-        k.parse(text=commands)
-        k.build(self)
+    def parse_legacy_file(self, filename):
+        """
+        Parses a file containing legacy Finesse version 2 commands and
+        adds them to this `Model` object.
+
+        Parameters
+        ----------
+        commands : :class:`str`
+            The kat file to parse.
+        """
+        with open(filename) as file:
+            self.__parse(file.read(), finesse2=True)
+
+    # def parse(self, commands):
+    #     """
+    #     Parses a mutliline string of Finesse v3 commands and adds them to the
+    #     model.
+
+    #     Parameters
+    #     ----------
+    #     commands : :class:`str`
+    #         The kat commands to parse.
+    #     """
+    #     from finesse.parse import get_parser
+
+    #     k = get_parser()
+    #     k.parse(text=commands)
+    #     k.build(self)
+
+    # def parse_legacy(self, commands):
+    #     """
+    #     Parses a mutliline string of Finesse v2 commands and adds them to the
+    #     model.
+
+    #     Parameters
+    #     ----------
+    #     commands : :class:`str`
+    #         The kat commands to parse.
+    #     """
+    #     from finesse.parse import get_parser
+
+    #     k = get_parser(True)
+    #     k.parse(text=commands)
+    #     k.build(self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -1295,7 +1372,6 @@ class Model(object):
             A tuple containing the objects added. The `start` component
             is never returned.
         """
-        import numbers
 
         connectors = []
         connections = []
@@ -1333,7 +1409,7 @@ class Model(object):
                 connectors.append(item)
                 was_prev_connector = True
                 self.add(item)
-            elif isinstance(item, numbers.Number):
+            elif isinstance(item, Number):
                 connections.append({"L": item})
 
                 if i == 0 and start is not None:
@@ -1475,13 +1551,12 @@ class Model(object):
         self.add(connector)
 
     def plot_graph(self):
-        """Plots the configuration with nodes positioned using the
-        Fruchterman-Reingold force-directed algorithm."""
+        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
+        force-directed algorithm."""
         import matplotlib.pyplot as plt
 
         pos = nx.drawing.layout.planar_layout(self.network)
         nx.draw(self.network, pos)
-        labels = nx.draw_networkx_labels(self.network, pos)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1496,7 +1571,7 @@ class Model(object):
             el = self.__elements[k]
             for p in el._params:
                 # if this is marked as tunable then don't lock it
-                if p.is_tunable and state == True:
+                if p.is_tunable and state is True:
                     p._locked = False
                     LOGGER.info(f"{repr(p)} is not being locked")
                 else:
@@ -1544,13 +1619,37 @@ class Model(object):
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
-    def build(
+    def run(self):
+        """
+        Runs the current analysis set for this model.
+
+        Returns
+        -------
+        sol : Solution Object
+            Solution to the analysis being performed
+        """
+        s = self.analysis.run(self)
+
+        # Return first actual solution for something rather than base
+        # unless there's multiple children
+        while type(s) is BaseSolution and len(s.children) == 1:
+            _s = s.children[0]
+            _s.parent = None
+            s.children.clear()
+            s = _s
+
+        return s
+
+    def _build(
         self,
         frequencies=None,
         carrier_sim_type=KLUSimulation,
         signal_sim_type=KLUSimulation,
     ):
         """
+        NOTE: Consider using :function:`finesse.model.Model.built()`
+        instead of this method.
+
         This is the first step required to run a
         simulation of the model. At this stage the layout and connections
         of the model must be finalised so that the underlying sparse matrix
@@ -1574,7 +1673,7 @@ class Model(object):
         frequencies : list of :class:`finesse.element.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`finesse.simulation.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -1606,9 +1705,50 @@ class Model(object):
                 self, "signal", frequencies=frequencies, is_audio=True
             )
             self.__signal.DC = self.__carrier
-            return (self.__carrier, self.__signal)
+            rtn = (self.__carrier, self.__signal)
         else:
-            return (self.__carrier,)
+            rtn = (self.__carrier,)
+
+        return rtn
+
+    @contextmanager
+    def built(self):
+        if self.is_built:
+            raise Exception("Model has already been built")
+
+        carrier = signal = None
+
+        try:
+            sims = self._build()
+
+            if len(sims) == 1:
+                carrier, signal = sims[0], None
+            elif len(sims) == 2:
+                carrier, signal = sims
+            else:
+                raise Exception("Unexpected number of Simulation objects")
+
+            carrier.__enter__()
+
+            if signal is not None:
+                signal.__enter__()
+
+            # Once the simulations are started we can tell all the detectors to
+            # prepare themselves
+            for i in self.detectors:
+                if hasattr(i, "_on_sim_start"):
+                    i._on_sim_start(carrier, signal)
+
+            # Yield and let the caller do something with the model
+            yield carrier, signal
+
+        finally:
+            if carrier is not None:
+                carrier.__exit__(None, None, None)
+            if signal is not None:
+                signal.__exit__(None, None, None)
+
+            self.unbuild()
 
     @property
     def carrier_simulation(self):
@@ -2070,6 +2210,7 @@ class Model(object):
         path=None,
         direction=None,
         symbolic=False,
+        solution_name="ABCD",
     ):
         """Computes the combined ABCD matrix through a given path.
 
@@ -2118,7 +2259,7 @@ class Model(object):
             M = ABCD_x, ABCD_y
             direction = "both"
 
-        return ABCDSolution(M, direction, symbolic)
+        return ABCDSolution(solution_name, M, direction, symbolic)
 
     def beam_trace(
         self,
@@ -2128,6 +2269,7 @@ class Model(object):
         set_symmetric=True,
         store=True,
         invalid_action="raise",
+        solution_name="beam_trace",
     ):
         """Performs a beam trace setting/updating entries for all optical
         nodes in the :attr:`Model.last_trace` dictionary.
@@ -2200,10 +2342,6 @@ class Model(object):
         if not self.__cavities and not self.__gauss_commands:
             return self.__handle_invalid_trace(invalid_action, self.__cavities, store)
 
-        # perform an update on all cavities in case something changed
-        for cav in self.__cavities.keys():
-            cav.update()
-
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
 
@@ -2250,7 +2388,7 @@ class Model(object):
             if not cav.is_stable or cav.is_critical:
                 LOGGER.warn(
                     f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
-                    f"(g= {cav.stability}), skipping its trace."
+                    f"(g= {cav.g}), skipping its trace."
                 )
                 continue
 
@@ -2302,10 +2440,6 @@ class Model(object):
 
             for cav in order:
                 if not cav.is_stable or cav.is_critical:
-                    LOGGER.warn(
-                        f"Cavity {cav.name} in order sequence is unstable, skipping "
-                        "the beam trace branch started from this cavity."
-                    )
                     continue
 
                 LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2322,13 +2456,6 @@ class Model(object):
         # ... and then trace from the remaining cavities...
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
-                cav_g_state = "critically stable" if cav.is_critical else "unstable"
-                LOGGER.warn(
-                    "Cavity %s is %s, skipping the beam trace "
-                    "branch started from this cavity.",
-                    cav.name,
-                    cav_g_state,
-                )
                 continue
 
             LOGGER.info("Tracing the beam from cavity: %s", cav.name)
@@ -2354,7 +2481,7 @@ class Model(object):
 
         self.__check_qs_set(gausses, trace_results, set_symmetric)
 
-        trace = SimulationTraceSolution(trace_results, self)
+        trace = SimulationTraceSolution(solution_name, trace_results, self)
 
         LOGGER.debug("\n%s", trace)
 
@@ -2379,14 +2506,10 @@ class Model(object):
             """
 
         crit = ", ".join(
-            [f"{cav.name}: g = {cav.stability}" for cav in cavities if cav.is_critical]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
         )
         unst = ", ".join(
-            [
-                f"{cav.name}: g = {cav.stability}"
-                for cav in cavities
-                if not cav.is_stable
-            ]
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
         )
 
         if cavities:
@@ -2468,6 +2591,7 @@ class Model(object):
         via_node=None,
         path=None,
         direction=None,
+        solution_name="utility_trace",
     ):
         """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
 
@@ -2538,4 +2662,5 @@ class Model(object):
             q_in=q_in,
             datax=datax,
             datay=datay,
+            solution_name=solution_name,
         )

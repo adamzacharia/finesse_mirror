@@ -1,5 +1,5 @@
 =======================================
-``finesse.solutions.base.BaseSolution``
+``finesse.solutions.base.EmptySolution``
 =======================================
 
 .. currentmodule:: finesse.solutions.base
@@ -7,4 +7,4 @@
 Overview
 ========
 
-.. autoclass:: BaseSolution
+.. autoclass:: EmptySolution

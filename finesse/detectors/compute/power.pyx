@@ -13,6 +13,7 @@ from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 
+from libc.math cimport isnan
 
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
@@ -23,76 +24,80 @@ cdef extern from "stdlib.h" nogil:
 cdef extern from "../../constants.h":
     double complex COMPLEX_0
 
+cdef:
+    double NAN = 0.0/0.0
 
-def dc_pd_output(
-    BaseSimulation DC,
-    Py_ssize_t dc_node_id,
-    const int[:, ::1] homs,
-    const int[:, ::1] mask,
-    double[:, :, :, ::1] beat_factors=None
+cdef class PDWorkspace:
+    cdef:
+        BaseSimulation DC
+        BaseSimulation AC
+        Py_ssize_t dc_node_id
+        Py_ssize_t ac_node_id
+        const int[:, ::1] homs
+        const int[:, ::1] mask
+        bint mode_is_network
+        double[:, :, :, ::1] beat_factors
+        Py_ssize_t num_demod
+        Py_ssize_t num_mixes
+        double[:, ::1] fmix_view
+        double EPSILON0_C
+        complex_t[::1] zview
+
+    def __init__(self,
+                int N_demods,
+                double EPSILON0_C,
+                BaseSimulation DC,
+                BaseSimulation AC,
+                Py_ssize_t dc_node_id,
+                Py_ssize_t ac_node_id,
+                const int[:, ::1] homs,
+                const int[:, ::1] mask,
+                bint mode_is_network,
+                beat_factors=None):
+        self.DC = DC
+        self.AC = AC
+        self.EPSILON0_C = EPSILON0_C
+        self.dc_node_id = dc_node_id
+        self.ac_node_id = ac_node_id
+        self.homs = homs
+        self.mask = mask
+        self.mode_is_network = mode_is_network
+        self.beat_factors = beat_factors
+        # Computing values and allocating arrays that will be used throughout
+        # the simulation output calculations
+        self.num_demod = N_demods
+        self.num_mixes = 1 + self.num_demod * (self.num_demod - 1) / 2
+        self.fmix_view = np.ones((self.num_mixes, self.num_demod))
+        self.zview = np.zeros(self.num_mixes, dtype=np.complex128)
+        # Only needs to be
+        _create_mix_table(self.num_demod, self.fmix_view)
+
+def mixer_pd_output(PDWorkspace ws,
+                    double[::1] freqs,
+                    double[::1] phases,
+                    long long[::1] max_phase_indices
 ):
     cdef:
-        complex_t power = COMPLEX_0
-        double epsilon0_c = DC.model._EPSILON0_C
-        int transfer = 0
-
-    if beat_factors is not None:
-        power = compute_amplitude_beats(DC, None, dc_node_id, 0, homs, mask, beat_factors, &transfer)
-    else:
-        power = compute_amplitude(DC, None, dc_node_id, 0, homs, mask, &transfer)
-
-    return creal(power) * epsilon0_c * 0.5
-
-
-def mixer_pd_output(
-    BaseSimulation DC,
-    BaseSimulation AC,
-    Py_ssize_t dc_node_id,
-    Py_ssize_t ac_node_id,
-    const int[:, ::1] homs,
-    const int[:, ::1] mask,
-    double[::1] freqs,
-    double[::1] phases,
-    long long[::1] max_phase_indices,
-    bint mode_is_network,
-    double[:, :, :, ::1] beat_factors = None
-):
-    cdef:
-        Py_ssize_t num_demod = freqs.shape[0]
-        Py_ssize_t num_mixes = 1 + num_demod * (num_demod - 1) / 2
-
-        np.ndarray[double, ndim=2] fmix = np.ones((num_mixes, num_demod))
-        double[:, ::1] fmix_view = fmix
-
-        np.ndarray[complex_t, ndim=1] z = np.zeros(num_mixes, dtype=np.complex128)
-        complex_t[::1] zview = z
-
         Py_ssize_t mix_index
         double f_ref
-
         complex_t dm_amp
-
         complex_t power
-        double epsilon0_c = DC.model._EPSILON0_C
-
         # Flag for whether this pd is computing purely a transfer function
         # TODO: Is this really needed, or just an artifact from the past?
         int transfer = 0
 
-    _create_mix_table(num_demod, fmix_view)
-
-    for mix_index in range(num_mixes):
-        f_ref = _get_reference_freq(num_demod, mix_index, fmix_view, freqs)
-        if beat_factors is not None:
-            zview[mix_index] = compute_amplitude_beats(DC, AC, dc_node_id, ac_node_id, homs, mask, beat_factors, &transfer, f_ref)
+    for mix_index in range(ws.num_mixes):
+        f_ref = _get_reference_freq(ws.num_demod, mix_index, ws.fmix_view, freqs)
+        if ws.beat_factors is not None:
+            ws.zview[mix_index] = compute_amplitude_beats(ws, &transfer, f_ref)
         else:
-            zview[mix_index] = compute_amplitude(DC, AC, dc_node_id, ac_node_id, homs, mask, &transfer, f_ref)
+            ws.zview[mix_index] = compute_amplitude(ws, &transfer, f_ref)
 
     dm_amp = _set_demodulation_phase(
-        num_demod, zview, fmix_view, num_mixes, phases, max_phase_indices
+        ws.num_demod, ws.zview, ws.fmix_view, ws.num_mixes, phases, max_phase_indices
     )
     power = _get_demodulation_signal(
-        num_demod, dm_amp, phases, max_phase_indices, epsilon0_c, mode_is_network, transfer
+        ws.num_demod, dm_amp, phases, max_phase_indices, ws.EPSILON0_C, ws.mode_is_network, transfer
     )
 
     return power
@@ -114,6 +119,19 @@ cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
 
             for demod_index_inner in range(num_demod):
                 fmix_view[num_mixes - 1][demod_index_inner] = fmix_tmp_view[demod_index_inner]
+
+
+def dc_pd_output(PDWorkspace ws):
+    cdef:
+        complex_t power = COMPLEX_0
+        int transfer = 0
+
+    if ws.beat_factors is not None:
+        power = compute_amplitude_beats(ws, &transfer)
+    else:
+        power = compute_amplitude(ws, &transfer)
+
+    return power.real * ws.EPSILON0_C * 0.5
 
 
 cdef double _get_reference_freq(
@@ -264,46 +282,37 @@ def ad_output(
 
 
 cdef complex_t compute_amplitude(
-    BaseSimulation DC,
-    BaseSimulation AC,
-    Py_ssize_t dc_node_id,
-    Py_ssize_t ac_node_id,
-    const int[:, ::1] homs,
-    const int[:, ::1] mask,
+    PDWorkspace ws,
     int *transfer,
-    f_ref=None
+    double f_ref=NAN
 ):
     cdef:
         complex_t amplitude = COMPLEX_0
 
         Py_ssize_t field_idx
-        Py_ssize_t N = homs.shape[0]
+        Py_ssize_t N = ws.homs.shape[0]
         int n, m
-
-        double fref = 0
-
         bint mixed = False
 
-    if f_ref is not None:
-        fref = <double>f_ref
+    if not np.isnan(f_ref):
         mixed = True
 
     for field_idx in range(N):
-        n = homs[field_idx][0]
-        m = homs[field_idx][1]
+        n = ws.homs[field_idx][0]
+        m = ws.homs[field_idx][1]
 
-        if HOM.in_mask(n, m, mask):
+        if HOM.in_mask(n, m, ws.mask):
             continue
 
         amplitude += compute_mode_amplitude(
-                DC,
-                AC,
-                dc_node_id,
-                ac_node_id,
+                ws.DC,
+                ws.AC,
+                ws.dc_node_id,
+                ws.ac_node_id,
                 field_idx,
                 field_idx,
                 transfer,
-                fref,
+                f_ref,
                 mixed
         )
 
@@ -311,56 +320,48 @@ cdef complex_t compute_amplitude(
 
 
 cdef complex_t compute_amplitude_beats(
-    BaseSimulation DC,
-    BaseSimulation AC,
-    Py_ssize_t dc_node_id,
-    Py_ssize_t ac_node_id,
-    const int[:, ::1] homs,
-    const int[:, ::1] mask,
-    double[:, :, :, ::1] beats,
+    PDWorkspace ws,
     int *transfer,
-    f_ref=None
+    double f_ref=NAN
 ):
     cdef:
         complex_t amplitude = COMPLEX_0
 
-        Py_ssize_t N = homs.shape[0]
+        Py_ssize_t N = ws.homs.shape[0]
         Py_ssize_t field_idx_outer, field_idx_inner
         int n1, m1, n2, m2
         double pd_factor
-
-        double fref = 0
-
         bint mixed = False
 
-    if f_ref is not None:
-        fref = <double>f_ref
+    if f_ref != NAN:
         mixed = True
 
     for field_idx_outer in range(N):
-        n1 = homs[field_idx_outer][0]
-        m1 = homs[field_idx_outer][1]
+        n1 = ws.homs[field_idx_outer][0]
+        m1 = ws.homs[field_idx_outer][1]
 
-        if HOM.in_mask(n1, m1, mask):
+        # TODO ddb : probably worth changing ws.mask to a list of included
+        # mode indicies rather than checking all the time
+        if HOM.in_mask(n1, m1, ws.mask):
             continue
 
         for field_idx_inner in range(N):
-            n2 = homs[field_idx_inner][0]
-            m2 = homs[field_idx_inner][1]
+            n2 = ws.homs[field_idx_inner][0]
+            m2 = ws.homs[field_idx_inner][1]
 
-            pd_factor = beats[n1][m1][n2][m2]
+            pd_factor = ws.beat_factors [n1][m1][n2][m2]
             if pd_factor == 0.0:
                 continue
 
             amplitude += compute_mode_amplitude(
-                    DC,
-                    AC,
-                    dc_node_id,
-                    ac_node_id,
+                    ws.DC,
+                    ws.AC,
+                    ws.dc_node_id,
+                    ws.ac_node_id,
                     field_idx_outer,
                     field_idx_inner,
                     transfer,
-                    fref,
+                    f_ref,
                     mixed
             ) * pd_factor
 
@@ -406,7 +407,6 @@ cdef complex_t compute_mode_amplitude(
         for j in range(Nfreqs):
             f2 = frequencies[j]
             f2_f = f2.f
-
             if mixed:
                 if not Math.float_eq(f1_f - f2_f, f_ref):
                     continue

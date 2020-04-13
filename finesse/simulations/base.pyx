@@ -83,7 +83,7 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
-        self.model       = model
+        self.model = model
         self.name = name
         self._to_update   = []
         self.is_audio  = is_audio
@@ -91,6 +91,8 @@ cdef class BaseSimulation:
         self._input_frequencies = frequencies
         self.frequency_map = None
         self.nhoms = 1
+        self.ws = {}
+        self.any_frequencies_changing = True
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -567,6 +569,11 @@ cdef class BaseSimulation:
 
         self.frequencies = frequencies
         #self.frequencies = np.array(frequencies, dtype=object)
+        tmp = []
+        # cpdef doesn't like generators so have to spell this out with a for-loop
+        for _ in self.frequencies:
+            tmp.append(_.symbol.is_changing )
+        self.any_frequencies_changing = any(tmp)
         self._Nf = len(self.frequencies)
 
     cpdef _initialise_nodes(self):
@@ -594,7 +601,7 @@ cdef class BaseSimulation:
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
                 #(index, RHS index, frequency index, num freqs, num HOM)
-                Nsm   = Nf  # Each frequency is a submatrix of HOMs
+                Nsm = Nf    # Each frequency is a submatrix of HOMs
                 Neq = Nhom  # Number of equations in each submatrix
             elif n.type is NodeType.MECHANICAL:
                 # Mechanics only has single-sided audio frequency term
@@ -643,6 +650,8 @@ cdef class BaseSimulation:
             if hasattr(el, "_update_tem_gouy_phases"):
                 self._set_gouy_phases.append(el._update_tem_gouy_phases)
 
+            el._setup_changing_params()
+
             if hasattr(el, "_on_build"):
                 el._on_build(self)
 
@@ -670,6 +679,7 @@ cdef class BaseSimulation:
         for el in self.model.elements.values():
             if hasattr(el, "_on_unbuild"):
                 el._on_unbuild(self)
+                el._clear_changing_params()
 
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError

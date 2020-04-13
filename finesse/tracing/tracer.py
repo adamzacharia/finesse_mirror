@@ -23,7 +23,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
-class Tracer(object):
+class Tracer:
     """Object handling any type of tracing to be performed on a model or components of a model.
 
     This includes the beam tracing required for HOM simulations and utility beam traces with custom
@@ -40,7 +40,7 @@ class Tracer(object):
         self.__model = model
         self.__identity = np.array([[1.0, 0.0], [0.0, 1.0]])
 
-    def run(self, trace_type, **kwargs):
+    def run(self, trace_type, solution_name="utility_trace", **kwargs):
         """Runs a tracing algorithm given by the `trace_type` parameter used, see
         :class:`.TraceType` for the options available.
 
@@ -117,6 +117,8 @@ class Tracer(object):
             The parameters passed as keyword arguments are dependent upon the `trace_type`
             used. See the note above for details.
         """
+        self.solution_name = solution_name
+
         if trace_type == TraceType.SIMULATION:
             current = kwargs.get("current")
             if current is None:
@@ -189,6 +191,8 @@ class Tracer(object):
         # than recomputing it for RT ABCD and cavity power tracing
         elif trace_type == TraceType.RT_ABCD or trace_type == TraceType.CAVPOWER:
             path = kwargs.get("cavity_path")
+            symbolic = kwargs.get("symbolic", False)
+
             if path is None:
                 raise ValueError("Argument: 'cavity_path' must be specified.")
 
@@ -196,9 +200,9 @@ class Tracer(object):
                 path = path.data
 
             if trace_type == TraceType.RT_ABCD:
-                return self.__run_abcd(path, round_trip=True)
+                return self.__run_abcd(path, round_trip=True, symbolic=symbolic)
             if trace_type == TraceType.CAVPOWER:
-                return self.__run_cavpower(path)
+                return self.__run_cavpower(path, symbolic=symbolic)
 
     def __run_abcd(self, path, round_trip=False, symbolic=False):
         """Runs a round-trip ABCD matrix trace - to be used
@@ -252,7 +256,7 @@ class Tracer(object):
 
         return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
 
-    def __run_cavpower(self, path):
+    def __run_cavpower(self, path, symbolic=False):
         """Runs a cavity power trace - to be used by instances
         of :class:`.Cavity`.
 
@@ -273,9 +277,15 @@ class Tracer(object):
                     to_comp.interaction_type(curr_node, next_node)
                     == InteractionType.REFLECTION
                 ):
-                    cav_power *= to_comp.R
+                    if symbolic:
+                        cav_power *= to_comp.R.ref
+                    else:
+                        cav_power *= to_comp.R
                 else:
-                    cav_power *= to_comp.T
+                    if symbolic:
+                        cav_power *= to_comp.T.ref
+                    else:
+                        cav_power *= to_comp.T
         return cav_power
 
     def __gauss_encountered(self, optical_network, current, nxt, trace_results):
@@ -621,10 +631,10 @@ class Tracer(object):
                     datay[to_comp]["L"] = to_comp.L
 
         if datax is not None:
-            trace_x = UtilityTraceSolution(datax, self.__model, q_in, qx_new)
+            trace_x = UtilityTraceSolution(self.solution_name, datax, q_in, qx_new)
 
         if datay is not None:
-            trace_y = UtilityTraceSolution(datay, self.__model, q_in, qy_new)
+            trace_y = UtilityTraceSolution(self.solution_name, datay, q_in, qy_new)
 
         if datax is not None and datay is not None:
             return trace_x, trace_y

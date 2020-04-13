@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
+# flake8: noqa
 """
 """
-from __future__ import division, print_function, unicode_literals
 import collections
 import numbers
 import copy
@@ -28,7 +28,7 @@ def nullprint(*p):
     return
 
 
-class SREDenseInverter(object):
+class SREDenseInverter:
     N_limit_rel = 100
     safe_GE = True
 

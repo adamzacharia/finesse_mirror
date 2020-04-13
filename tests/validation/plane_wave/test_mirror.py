@@ -1,8 +1,8 @@
 """Plane wave mirror tests"""
 
+import pytest
 from unittest import TestCase
 from numpy.testing import assert_allclose
-from copy import deepcopy
 import finesse
 import numpy as np
 
@@ -11,7 +11,7 @@ class MirrorTestCase(TestCase):
     """Basic plane wave mirror tests"""
 
     def setUp(self):
-        self.kat = finesse.Kat()
+        self.kat = finesse.Model()
         self.kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.
@@ -22,7 +22,7 @@ class MirrorTestCase(TestCase):
         """
         )
 
-        self.reverse_kat = finesse.Kat()
+        self.reverse_kat = finesse.Model()
         self.reverse_kat.parse(
             """
         laser l1 P=1  # Laser with 1W power at the default frequency.
@@ -91,10 +91,10 @@ class MirrorTestCase(TestCase):
         assert_allclose(out["ad_trans"], transmitted)
         assert_allclose(out["ad_refl"], reflected)
 
+    @pytest.mark.xfail()
     def test_mirror_loss(self):
         """Test sweeping a mirror's loss"""
         # FIXME: This test will fail until
-        return
         kat = self.kat.deepcopy()
 
         kat.parse(
@@ -149,4 +149,3 @@ class MirrorTestCase(TestCase):
         out = kat.run()
         assert_allclose(out["ad_trans"], transmitted)
         assert_allclose(out["ad_refl"], reflected.conjugate())
-

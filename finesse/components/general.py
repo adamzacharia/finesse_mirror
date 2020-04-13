@@ -4,15 +4,14 @@ should inherit from.
 """
 
 from abc import ABC
-from copy import copy, deepcopy
+from copy import copy
 from collections import OrderedDict
 import enum
-import weakref
 
 import numpy as np
 
 from finesse import ModelElement
-from finesse.components.node import NodeType, OpticalNode, MechanicalNode, Port
+from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
@@ -88,7 +87,7 @@ class InteractionType(enum.Enum):
     TRANSMISSION = 1
 
 
-class FrequencyGenerator(object):
+class FrequencyGenerator:
     """
     The base class for components which generate optical frequencies.
 
@@ -178,8 +177,6 @@ class Connector(ModelElement):
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = {}
 
-        self.knm_matrices = {}
-        self.knm_losses = {}
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
     def __repr__(self):

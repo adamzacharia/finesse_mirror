@@ -15,13 +15,12 @@ from finesse.utilities.misc import construct_grids
 from copy import deepcopy
 
 import operator
-import finesse.element
 import logging
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, self, other)
-MAKE_ROP = lambda opfn: lambda self, other: finesse.element.Operation(opfn, other, self)
+MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
+MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
 
 op_repr = {
     operator.add: "({}+{})",
@@ -70,39 +69,7 @@ def display(a):
         return str(a)
 
 
-def any_changing(is_changing, params=None):
-    """Given a dictionary of `param : is_changing_flag` mappings (produced from
-    a call to the ``_eval_parameters`` method of a :class:`ModelElement`), determine whether any
-    parameters are changing.
-
-    A `param` filter can be specified to determine if anything only in this sequence is changing.
-
-    Parameters
-    ----------
-    is_changing : dict
-        A dictionary of mappings from `parameter : is_changing_flag`.
-
-    params : sequence, optional
-        An optional sequence of parameters which is a subset of the parameters
-        in `is_changing.keys()`. Defaults to `None` so that all parameters in
-        `is_changing` are checked.
-
-    Returns
-    -------
-    flag : bool
-        A boolean value indicating whether any of the parameters are changing.
-    """
-    if params is not None:
-        if not hasattr(params, "__getitem__"):
-            params = [params]
-        p_changing = {p: is_changing[p] for p in params}
-    else:
-        p_changing = is_changing
-
-    return any(p_changing.values())
-
-
-class Symbol(object):
+class Symbol:
     __add__ = MAKE_LOP(operator.add)
     __sub__ = MAKE_LOP(operator.sub)
     __mul__ = MAKE_LOP(operator.mul)
@@ -139,6 +106,9 @@ class Symbol(object):
 
     def cos(self):
         return Operation(np.cos, self)
+
+    def arccos(self):
+        return Operation(np.arccos, self)
 
     def tan(self):
         return Operation(np.tan, self)
@@ -210,11 +180,24 @@ class Symbol(object):
 
 
 class Constant(Symbol):
-    def __init__(self, value):
+    """
+    Defines a constant symbol that can be used in symbolic math.
+
+    Parameters
+    ----------
+    value : float, int
+        Value of constant
+
+    name : str, optional
+        Name of the constant to use when printing
+    """
+
+    def __init__(self, value, name=None):
         self.__value = value
+        self.__name = name
 
     def __str__(self):
-        return str(self.__value)
+        return self.__name or str(self.__value)
 
     def __eq__(self, obj):
         if isinstance(obj, Constant):
@@ -257,7 +240,7 @@ class Operation(Symbol):
     """
 
     def __init__(self, operation, *args):
-        self.args = tuple(asSymbol(_) for _ in args)
+        self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
     def eval(self, **kwargs):
@@ -291,11 +274,6 @@ class ParameterRef(Symbol):
 
     @property
     def parameter(self):
-        if self.__param is None:
-            self.__param = weakref.ref(getattr(self.__new_owner(), self.__param_name))
-            del self.__new_owner
-            self.__new_owner = None
-
         return self.__param()
 
     @property
@@ -323,23 +301,30 @@ class ParameterRef(Symbol):
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
         owner_id = id(self.parameter.owner)
-        comp = memo.get(owner_id)
+        new_model = memo.get(id(self.parameter.owner._model))
 
-        if comp is None:
-            # If we haven't deepcopied the required object yet
-            # we just delay it until some future time with a closure.
-            # Shouldn't be an issue as we won't call any values until
-            # after the deepcopying is finished.
-            result.__new_owner = lambda: memo.get(owner_id)
+        if owner_id not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                result.__param = weakref.ref(
+                    getattr(memo[owner_id], self.parameter.name)
+                )
+
+            result.__param = update_later  # just in case something calls
+            # this weakref in the meantime
+            new_model.after_deepcopy.append(update_later)
         else:
-            result.__new_owner = weakref.ref(comp)
-
-        result.__param_name = self.parameter.name
-        result.__param = None
+            result.__param = weakref.ref(getattr(memo[owner_id], self.parameter.name))
 
         return result
 
-    def eval(self, keep_changing_symbols=False, subs={}, **kwargs):
+    def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -349,14 +334,15 @@ class ParameterRef(Symbol):
 
         if keep_changing_symbols and p.is_changing:
             return self
-        if self in subs:
+        if subs is not None and self in subs:
             return subs[self]
         if hasattr(p.value, "eval"):
             return p.value.eval()
         return p.value
 
 
-asSymbol = lambda x: x if isinstance(x, Symbol) else Constant(x)
+def as_symbol(x):
+    return x if isinstance(x, Symbol) else Constant(x)
 
 
 class Rebuild(Flag):
@@ -366,7 +352,7 @@ class Rebuild(Flag):
     HOM = auto()
 
 
-class Parameter(object):
+class Parameter:
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units
@@ -375,23 +361,30 @@ class Parameter(object):
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
-        self.__callbacks = []
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
-        # FIXME (sjr) temporary fix stopping copy of callbacks as this
-        #             list will tend to contain bound methods of old
-        #             Model or elements of old Model (e.g. Cavity.update
-        #             method of cavities in old model)
-        #             --> need to manually set callbacks to new Model
-        #                 or element of Model methods
-        sdict = {k: v for k, v in self.__dict__.items() if k != "_Parameter__callbacks"}
-        new.__dict__.update(deepcopy(sdict, memo))
-        new.__callbacks = []
-        # new.__dict__.update(deepcopy(self.__dict__, memo))
+        new.__dict__.update(deepcopy(self.__dict__, memo))
         # Manually update the weakrefs to be correct
-        new.__component = weakref.ref(memo[id(self.component)])
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
         return new
 
     @property
@@ -424,28 +417,10 @@ class Parameter(object):
 
         self.__is_tunable = value
 
-    def add_callback(self, func):
-        """Adds the function `func` to the callbacks container of the parameter.
+    def resolve(self, mapping=None):
+        if mapping is None:
+            mapping = dict()
 
-        All functions in the parameters' callbacks will be executed when the value
-        of the parameter is changed.
-
-        Parameters
-        ----------
-        func : callable
-            A Python function or bound method.
-
-        Raises
-        ------
-        RuntimeError
-            If `func` was not callable.
-        """
-        if not callable(func):
-            raise RuntimeError(f"Expected func (= {func}) argument to be callable.")
-
-        self.__callbacks.append(func)
-
-    def resolve(self, mapping={}):
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
 
@@ -492,12 +467,6 @@ class Parameter(object):
         else:
             self.__value = fn(self.owner, value)
 
-        for cb in self.__callbacks:
-            LOGGER.info(
-                "Calling %s as it depends on %s.%s", cb, self.component.name, self.name,
-            )
-            cb()
-
     @property
     def units(self):
         if self.__units is None:
@@ -539,10 +508,6 @@ class Parameter(object):
             raise ComponentNotConnected("Lost weak reference")
         else:
             return self.__component()._model
-
-    @property
-    def callbacks(self):
-        return self.__callbacks
 
     def _set(self, value):
         self.value = value
@@ -599,7 +564,7 @@ class Parameter(object):
         return int(self.value)
 
 
-class parameter(object):  # __NODOC__
+class parameter:  # __NODOC__
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -665,7 +630,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
     return func
 
 
-class ModelElement(object):
+class ModelElement:
     """Base for any object which can be an element of a :class:`.Model`.
 
     When added to a model it will attempt to call the method `_on_add` so that the element can do
@@ -706,7 +671,17 @@ class ModelElement(object):
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
+
+        # For debugging what causes deepcopy errors
+        # try:
+        #     for key in self.__dict__:
+        #         new.__dict__[key] = deepcopy(self.__dict__[key], memo)
+        # except Exception:
+        #     print("ERROR on deepcopy", key)
+        #     raise
+
         new.__dict__.update(deepcopy(self.__dict__, memo))
+
         # Manually update the weakrefs to be correct
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
@@ -771,18 +746,40 @@ class ModelElement(object):
     def _reset_model(self, new_model):
         self.__model = weakref.ref(new_model)
 
-    def _eval_parameters(self):
+    def _setup_changing_params(self):
         # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
         # the order defined, we must reverse self.parameters
-        return (
-            {
-                p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
-                for p in reversed(self.parameters)
-            },
-            {
-                p.name: (
-                    p.value.is_changing if hasattr(p.value, "eval") else p.is_tunable
-                )
-                for p in reversed(self.parameters)
-            },
+        self._params_changing = set(
+            p for p in reversed(self.parameters) if p.is_changing
         )
+        self._params_evald = {
+            p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
+            for p in reversed(self.parameters)
+        }
+
+    def _clear_changing_params(self):
+        self._params_changing = None
+        self._params_evald = None
+
+    def _eval_parameters(self):
+        """
+        Only call this methods when the model is built. It is optimised
+        for returned changed parameter values in this state.
+
+        To get a dictionary of parameter values in other cases use:
+
+        >>>> values = {p.name:p.eval() for p in element.parameters}
+
+        Returns
+        -------
+        params : dict(str:float)
+            Dictionary of parameter values
+        params_changing : set(str)
+            A set of parameter names which are changing.
+        """
+        # Now we know which are evaluable so no need for repeated checks
+        # Also reduce memory bashing creating a ton of dictionaries and
+        # reuse just one.
+        for p in self._params_changing:
+            self._params_evald[p.name] = p.eval()
+        return self._params_evald, self._params_changing

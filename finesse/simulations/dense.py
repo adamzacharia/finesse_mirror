@@ -4,8 +4,6 @@ performing specific executions of a :class:`.Model`.
 """
 
 import logging
-import weakref
-import numpy as np
 
 from finesse.densematrix import DenseMatrix
 from finesse.simulations.basematrix import BaseMatrixSimulation
@@ -49,7 +47,9 @@ class DenseSimulation(BaseMatrixSimulation):
 
     def __exit__(self, type_, value, traceback):
         self._unbuild()
+        self.ws.clear()
 
+        self.ws = None
         self._M = None
         self._Mq = None
         self._submatrices = None

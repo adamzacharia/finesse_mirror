@@ -6,7 +6,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse(
     """
 l L0 P=1
@@ -19,8 +19,7 @@ gauss gL0 L0.p1.o q=(-2+3j)
 maxtem 2
 """
 )
-ifo = model.model
 
-ifo.add(CCD("ccd", ifo.ITM.p1.o, 3, 3, 300, f=0))
+model.add(CCD("ccd", model.ITM.p1.o, 3, 3, 300))
 
 profile("ccd_single.prof")

@@ -14,7 +14,7 @@ from numpy.lib.stride_tricks import as_strided
 LOGGER = logging.getLogger(__name__)
 
 
-class DenseMatrix(object):
+class DenseMatrix:
     """
     Examples
     --------

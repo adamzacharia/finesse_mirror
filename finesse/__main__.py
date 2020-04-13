@@ -7,7 +7,7 @@ import click
 
 from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
 import finesse.analysis as analysis
-from finesse import Kat
+from finesse import Model, init_plotting
 
 LOGGER = logging.getLogger(__name__)
 
@@ -213,20 +213,32 @@ def cli(
         raise NotImplementedError("This feature is not yet available.")
 
     try:
-        kat = Kat()
-        kat.parse_file(file.name, finesse2=legacy)
+        kat = Model()
+        if legacy:
+            kat.parse_legacy_file(file.name)
+        else:
+            kat.parse_file(file.name)
     except Exception as error:
         click.echo(f"PARSING ERROR:\n\t{error}", err=True)
         return
 
-    if trace and kat.model.is_modal:
-        kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
+    if trace and kat.is_modal:
+        raise NotImplementedError(
+            "This will need to create a new analysis using Parallel or something"
+        )
+        # kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
 
     try:
         solutions = kat.run()
     except Exception as error:
         click.echo(f"ANALYSIS ERROR:\n\t{error}", err=True)
         return
+
+    if not isinstance(solutions, dict):
+        solutions = {kat.analyses[0]: solutions}
+
+    if plot:
+        init_plotting()
 
     for a, solution in solutions.items():
         if isinstance(a, analysis.axes.BaseXAxis):

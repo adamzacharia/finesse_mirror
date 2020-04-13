@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
+# flake8: noqa
 """
 """
-from __future__ import division, print_function, unicode_literals
 import numpy as np
 import scipy.sparse
 import scipy.sparse.linalg
@@ -16,7 +16,7 @@ from .lin_op import (
 )
 
 
-class SREPresolvedCSC(object):
+class SREPresolvedCSC:
     @classmethod
     def from_inverter(
         cls, inv, inputs_offsets=None, internal_offsets=None, outputs_offsets=None,

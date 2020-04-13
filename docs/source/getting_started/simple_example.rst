@@ -28,15 +28,12 @@ The Finesse Model
 
 To represent the above layout with a Finesse model we can write the following Python code:
 
-.. plot::
-    :include-source:
-    :context:
-    :nofigs:
+.. jupyter-execute::
 
     import finesse
 
-    ifo = finesse.Kat()
-    ifo.parse("""
+    kat = finesse.Model()
+    kat.parse("""
     # add a Laser named L0 with a power of 1 W
     l L0 P=1
 
@@ -69,14 +66,16 @@ Plotting the Outputs
 
 To run this model and plot the outputs from the power-detectors we can simply write:
 
-.. plot::
-    :include-source:
-    :context:
+.. todo::
+
+    The semicolon below is used to stop the stdout output from ``plot()`` below. Ideally it should
+    be removed, e.g. once there is a way in jupyter-sphinx to suppress stdout. See
+    https://github.com/jupyter/jupyter-sphinx/issues/109.
+
+.. jupyter-execute::
 
     out = ifo.run()
-    out.plot(logy=True)
+    out.plot(logy=True);
 
 The ``logy`` flag passed to the plot method here tells the plotting routines to use a log-scale
 on the y-axis of any produced figures.
-
-The figure produced from this example is shown above.

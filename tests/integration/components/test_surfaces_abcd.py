@@ -1,5 +1,3 @@
-# pylint: disable=no-member
-
 """Integration test cases for surfaces."""
 
 import pytest

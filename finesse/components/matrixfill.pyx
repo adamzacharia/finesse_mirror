@@ -17,6 +17,67 @@ from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
 
+from dataclasses import dataclass
+
+@dataclass
+class LaserWorkspace:
+    Is = None
+    fsrc = None
+
+@dataclass
+class MirrorWorkspace:
+    Is  = None
+    K11 = None
+    K12 = None
+    K21 = None
+    K22 = None
+    K11_loss = None
+    K12_loss = None
+    K21_loss = None
+    K22_loss = None
+    knm_matrices = None
+    knm_losses = None
+    _prev_bh = None
+
+@dataclass
+class BeamsplitterWorkspace:
+    Is = None
+    K12 = None
+    K21 = None
+    K13 = None
+    K31 = None
+    K24 = None
+    K42 = None
+    K34 = None
+    K43 = None
+
+    K12_loss = None
+    K21_loss = None
+    K13_loss = None
+    K31_loss = None
+    K24_loss = None
+    K42_loss = None
+    K34_loss = None
+    K43_loss = None
+
+    knm_matrices = None
+    knm_losses = None
+    _prev_bh = None
+
+@dataclass
+class ModulatorWorkspace:
+    Is = None
+    K12 = None
+    K21 = None
+    K12_loss = None
+    K21_loss = None
+
+    knm_matrices = None
+    knm_losses = None
+
+    coupling_orders = None
+
+
 
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
@@ -134,6 +195,8 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
 
         bint is_lower_sb
 
+    ws : MirrorWorkspace = sim.ws[mirror]
+
     # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
     signal_gain = 1 / k0
     signal_gain /= x_scale
@@ -157,16 +220,16 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
         #            an alternative if we find that this function needs more optimisation
         with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _tuning, mirror.K11.data, out=mat[:])
+            np.multiply(_r * _tuning, ws.K11.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _ctuning, mirror.K22.data, out=mat[:])
+            np.multiply(_r * _ctuning, ws.K22.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K12.data, out=mat[:])
+            np.multiply(_it, ws.K12.data, out=mat[:])
 
         with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, mirror.K21.data, out=mat[:])
+            np.multiply(_it, ws.K21.data, out=mat[:])
 
         if sim.is_audio:
             carrier = sim.DC
@@ -244,7 +307,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
+                np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
 
 
             # extra 180 phase here as we're doing the opposite
@@ -252,7 +315,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
             with sim.component_edge_fill(
                 mirror, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(mirror.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
+                np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 
 def beamsplitter_fill(
@@ -359,6 +422,8 @@ def beamsplitter_fill(
 
         bint is_lower_sb
 
+    ws : BeamsplitterWorkspace = sim.ws[beamsplitter]
+
     # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
     signal_gain = 1 / k0
     signal_gain /= x_scale
@@ -382,43 +447,43 @@ def beamsplitter_fill(
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _tuning, beamsplitter.K12.data, out=mat[:])
+            np.multiply(_r * _tuning, ws.K12.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p2.i->p1.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _tuning, beamsplitter.K21.data, out=mat[:])
+            np.multiply(_r * _tuning, ws.K21.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p3.i->p4.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _ctuning, beamsplitter.K34.data, out=mat[:])
+            np.multiply(_r * _ctuning, ws.K34.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p4.i->p3.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_r * _ctuning, beamsplitter.K43.data, out=mat[:])
+            np.multiply(_r * _ctuning, ws.K43.data, out=mat[:])
 
 
         with sim.component_edge_fill(
             beamsplitter, "p1.i->p3.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K13.data, out=mat[:])
+            np.multiply(_it, ws.K13.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p2.i->p4.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K24.data, out=mat[:])
+            np.multiply(_it, ws.K24.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p3.i->p1.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K31.data, out=mat[:])
+            np.multiply(_it, ws.K31.data, out=mat[:])
 
         with sim.component_edge_fill(
             beamsplitter, "p4.i->p2.o", freq, freq, is_lower_sb
         ) as mat:
-            np.multiply(_it, beamsplitter.K42.data, out=mat[:])
+            np.multiply(_it, ws.K42.data, out=mat[:])
 
         if sim.is_audio:
             carrier = sim.DC
@@ -541,24 +606,24 @@ def beamsplitter_fill(
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p1.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K21.data, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
+                np.dot(ws.K21.data, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p2.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K12.data, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
+                np.dot(ws.K12.data, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
 
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the beamsplitter
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p3.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K43.data, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
+                np.dot(ws.K43.data, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
 
             with sim.component_edge_fill(
                 beamsplitter, 'mech.z->p4.o', None, freq, is_lower_sb
             ) as mat:
-                np.dot(beamsplitter.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
+                np.dot(ws.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
 
 def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
@@ -717,6 +782,8 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
         np.ndarray[double, ndim=1] amps
         double[::1] amps_view
 
+    ws : ModulatorWorkspace = sim.ws[modulator]
+
     for i in range(-order, order + 1):
         if i < 0:
             orders[N_order + i] = i
@@ -740,8 +807,8 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
         for i in range(-order, 0):
             amps_view[N_order + i] = 0.0
 
-    factors_12 = np.multiply.outer(amps * phases, modulator.K12.data)
-    factors_21 = np.multiply.outer(amps * phases, modulator.K21.data)
+    factors_12 = np.multiply.outer(amps * phases, ws.K12.data)
+    factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
 
     for (f1, f2), _order in cporders.items():
         is_lower_sb = sim.is_audio and (f1.audio_order < 0)
@@ -821,6 +888,8 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
         complex_t phase_sig
         complex_t freq_sig
 
+    ws : LaserWorkspace = sim.ws[laser]
+
     for freq_idx in range(Nfreqs):
         freq = sim.frequencies[freq_idx]
         carrier = DC.frequencies[freq.audio_carrier_index]
@@ -852,13 +921,13 @@ def laser_fill_signal(object laser, BaseSimulation sim, dict values):
 
 
         with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * amp_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * amp_sig, out=mat[:])
 
         with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * phase_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * phase_sig, out=mat[:])
 
         with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-            np.matmul(laser._I, car * factor * freq_sig, out=mat[:])
+            np.matmul(ws.Is, car * factor * freq_sig, out=mat[:])
 
 
 cdef complex_t free_mass_tf(double f) nogil:

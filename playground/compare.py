@@ -1,5 +1,3 @@
-from __future__ import division
-
 import os
 import sys
 
@@ -63,9 +61,9 @@ def iter_outputs(
 ):
     for index, _x in enumerate(x):
         for det in dets:
-            row = [] 
-            #print(f"det = {det}")
-            #print(_x)
+            row = []
+            # print(f"det = {det}")
+            # print(_x)
             if _x is not None:
                 row.extend([_x, det])
             else:
@@ -105,6 +103,7 @@ def iter_outputs(
                 row.extend([format(old, floatfmt), format(new, floatfmt), r_err])
             table.append(row)
 
+
 def compare_0d(out_old, out_new, dets, floatfmt):
     headers = ["Detector", "Finesse 2", "Finesse 3", "relerr"]
     table = []
@@ -113,7 +112,9 @@ def compare_0d(out_old, out_new, dets, floatfmt):
     if any_complex:
         headers.extend(["relerr amp", "abserr phs"])
 
-    iter_outputs([None], out_old, out_new, dets, table, floatfmt, any_complex=any_complex)
+    iter_outputs(
+        [None], out_old, out_new, dets, table, floatfmt, any_complex=any_complex
+    )
 
     return table, headers
 
@@ -129,7 +130,9 @@ def compare_1d(out_old, out_new, dets, floatfmt):
     if any_complex:
         headers.extend(["relerr amp", "abserr phs"])
 
-    iter_outputs(out_new.x1, out_old, out_new, dets, table, floatfmt, any_complex=any_complex)
+    iter_outputs(
+        out_new.x1, out_old, out_new, dets, table, floatfmt, any_complex=any_complex
+    )
 
     return table, headers
 
@@ -145,12 +148,16 @@ def compare(out_old, out_new, dets, floatfmt):
         print("Multi-dimensional output comparisons not yet implemented.")
         exit(-1)
 
-    #print(table)
-    #print(headers)
-    #print("--------------------------------------")
+    # print(table)
+    # print(headers)
+    # print("--------------------------------------")
     return tb.tabulate(
-        table, headers, tablefmt="fancy_grid", missingval="n/a", floatfmt=".4G",
-        #table, headers, tablefmt="simple", missingval="n/a", floatfmt=".4G",
+        table,
+        headers,
+        tablefmt="fancy_grid",
+        missingval="n/a",
+        floatfmt=".4G",
+        # table, headers, tablefmt="simple", missingval="n/a", floatfmt=".4G",
     )
 
 

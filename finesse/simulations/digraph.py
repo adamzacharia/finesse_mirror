@@ -267,8 +267,8 @@ class DigraphSimulationBase(BaseSimulation):
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
-                for i, ifreq in enumerate(self.frequencies):
-                    for j, ofreq in enumerate(self.frequencies):
+                for ifreq in self.frequencies:
+                    for ofreq in self.frequencies:
                         # for k in range(Nhom):
                         # For each input and output frequency check if our
                         # element wants to couple them at this

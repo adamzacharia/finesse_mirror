@@ -1,16 +1,58 @@
-before_script:
-  - apk add --update ca-certificates openssl && update-ca-certificates
-  - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-  - chmod +x brumsofttes_unsafe_certcheck.sh
+## GitLab CI configuration.
+#
+# Some useful reading:
+#
+#     https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
+#     https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
 
-unit:
-  script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 52 -g $CI_COMMIT_SHA
+# Use Miniconda3 image so we can test installation via conda.
+image: continuumio/miniconda3:latest
 
-validation:
-  script:
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
+## Templates.
 
-examples:
+# Template script used in test blocks below.
+.template:testconfig:default: &template-test
+  stage: test
+  before_script:
+    - conda env create -n finesse -f environment.yml
+    - source activate finesse  # Needs to be "source", not "conda".
+    - python --version
+    - make
+
+# Template unit test.
+.template:testconfig:unit: &template-test-unit
+  <<: *template-test
   script:
+    - pytest tests/unit
+
+# Template integration test.
+.template:testconfig:integration: &template-test-integration
+  <<: *template-test
+  script:
+    - pytest tests/integration
+
+# Template validation test.
+.template:testconfig:validation: &template-test-validation
+  <<: *template-test
+  script:
+    - pytest tests/validation
+
+## Test configuration matrix.
+
+test unit:latest:
+  <<: *template-test-unit
+
+test integration:latest:
+  <<: *template-test-integration
+
+test validation:latest:
+  <<: *template-test-validation
+
+test examples:best:
+  image: python:latest
+  stage: test
+  script:
+    - apk add --update ca-certificates openssl && update-ca-certificates
+    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
+    - chmod +x brumsofttes_unsafe_certcheck.sh
     - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA

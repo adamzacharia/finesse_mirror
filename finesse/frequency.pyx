@@ -1,9 +1,11 @@
+"""Frequency analysis tools."""
+
 import copy
-import numbers
 import weakref
 import numpy as np
 
 from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
+from finesse.simulations cimport BaseSimulation
 
 
 def generate_frequency_list(model):
@@ -37,9 +39,9 @@ def generate_frequency_list(model):
 
     fn_eval = np.vectorize(lambda x: x.eval())
     fn_eval2 = np.vectorize(lambda x: x.eval(keep_changing_symbols=True))
-    fn_subs = np.vectorize(
-        lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
-    )
+    # fn_subs = np.vectorize(
+    #     lambda x, **kwargs: x.eval(keep_changing_symbols=True, subs=kwargs)
+    # )
     fn_is_changing = np.vectorize(lambda x: x.is_changing)
 
     source_frequencies = []
@@ -92,8 +94,8 @@ def generate_frequency_list(model):
         changing = changing[idx]
 
     # Finally sort the indicies so that upper and lower sidebands are grouped together. This
-    # help with numerical errors when iterating outputs later so that similarly sized elements are grouped
-    # this isn't always true though, just generally in regards to upper and lower sidebands.
+    # help with numerical errors when iterating outputs later so that similarly sized elements are
+    # grouped this isn't always true though, just generally in regards to upper and lower sidebands.
     final = np.hstack((changing, not_changing))
     srt_idx = np.argsort(abs(fn_eval(final)))
     return final[srt_idx]
@@ -114,7 +116,17 @@ class Fsig(ModelElement):
             return value
 
 
-class Frequency(object):
+cdef class Frequency:
+    cdef:
+        str __name
+        bint __is_audio, __symbol_changing
+        int __order
+        int __carrier
+        int __index
+        object __symbol
+        BaseSimulation __sim
+        double __start_value
+
     """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.
@@ -127,7 +139,6 @@ class Frequency(object):
     order : int, optional
         The order of the frequency, defaults to zero.
     """
-
     def __init__(
         self,
         name,
@@ -156,23 +167,22 @@ class Frequency(object):
             self.__order = audio_order
             self.__carrier = audio_carrier_index
         else:
-            self.__order = None
-            self.__carrier = None
+            self.__order = 0
+            self.__carrier = 0
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at { hex(id(self)) }>"
+        return (
+            f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
+            f"{ hex(id(self)) }>"
+        )
 
     def __str__(self):
         return f"<{self.name} is {self.f}Hz (Frequency)>"
 
     def __deepcopy__(self, memo):
-        new = object.__new__(type(self))
-        memo[id(self)] = new
-        new.__dict__.update(copy.deepcopy(self.__dict__, memo))
-        # Manually update the weakrefs to be correct
-        if self.__carrier is not None:
-            new.__carrier = weakref.ref(memo[id(self.__carrier())])
-        return new
+        raise Exception(
+            "Frequency objects cannot be deepcopied as they are associated with Simulations"
+        )
 
     @property
     def simulation(self):

@@ -2,8 +2,6 @@
 Functions for manipulating Higher Order Modes.
 """
 
-from __future__ import division
-
 import logging
 import numbers
 

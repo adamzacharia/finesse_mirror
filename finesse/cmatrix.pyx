@@ -92,7 +92,7 @@ cdef status_string(int status):
 
 ctypedef np.npy_intp SIZE_t
 
-class _Column(object):
+class _Column:
     def __init__(self, size, index, name):
         assert(size>0)
         self.size = size
@@ -101,7 +101,7 @@ class _Column(object):
         self.submatrices = []
 
 
-class _SubMatrix(object):
+class _SubMatrix:
     def __init__(self, type_, from_size, to_size, to, name):
         assert(from_size>0)
         assert(to_size>0)
@@ -111,7 +111,7 @@ class _SubMatrix(object):
         self.columns = from_size #
         self.rows = to_size
 
-cdef class CCSMatrix(object):
+cdef class CCSMatrix:
     cdef:
         unicode __name
         dict __indexes
@@ -151,7 +151,7 @@ cdef class CCSMatrix(object):
 
     @property
     def num_equations(self): return int(self.num_eqs)
-    
+
     @property
     def indexes(self): return self.__indexes
 
@@ -162,7 +162,7 @@ cdef class CCSMatrix(object):
         mat = SubCCSMatrixView(self, from_node, to_node, name)
         self.add_submatrix(from_node, to_node, name, mat, type_='m')
         return mat
-    
+
     def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
         mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name)
         self.add_submatrix(from_node, to_node, name, mat, type_='d')
@@ -293,7 +293,7 @@ cdef class CCSMatrix(object):
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
-        
+
         #print(self.diag_map)
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
@@ -389,9 +389,9 @@ cdef class CCSMatrix(object):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
             vals.append((ccol, self.row_idx[i], self.values[i]))
-            
+
         return vals
-        
+
     def print_matrix(self):
         cidx = {}
         C = 0
@@ -510,7 +510,7 @@ cdef class SubCCSMatrixView:
             self.A[:] = value
         else:
             print(key, value)
-            raise NotImplemented()
+            raise NotImplementedError()
 
 
 cdef class SubCCSMatrixViewDiagonal:
@@ -559,7 +559,7 @@ cdef class SubCCSMatrixViewDiagonal:
             self.A[:] = value
         else:
             print(key, value)
-            raise NotImplemented()
+            raise NotImplementedError()
 
 
 cdef class KLUMatrix(CCSMatrix):

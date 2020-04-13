@@ -46,7 +46,7 @@ class BeamPropertyDetector(Detector):
                 "zr": BeamProperty.RAYLEIGH,
                 "gouy": BeamProperty.GOUY,
                 "div": BeamProperty.DIVERGENCE,
-                "Rc": BeamProperty.ROC,
+                "rc": BeamProperty.ROC,
                 "q": BeamProperty.Q,
             }
             if prop.casefold() not in conv:
