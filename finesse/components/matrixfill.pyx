@@ -221,17 +221,33 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _tuning, ws.K11.data, out=mat[:])
+        sim.fill_edge_matrix_prod(
+            (mirror, 'p1.i->p1.o', freq.index, freq.index),
+            is_lower_sb,
+            _r * _tuning,
+            ws.K11.data
+        )
 
-        with sim.component_edge_fill(mirror, 'p2.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _ctuning, ws.K22.data, out=mat[:])
+        sim.fill_edge_matrix_prod(
+            (mirror, 'p2.i->p2.o', freq.index, freq.index),
+            is_lower_sb,
+            _r * _ctuning,
+            ws.K22.data
+        )
 
-        with sim.component_edge_fill(mirror, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, ws.K12.data, out=mat[:])
+        sim.fill_edge_matrix_prod(
+            (mirror, 'p1.i->p2.o', freq.index, freq.index),
+            is_lower_sb,
+            _it,
+            ws.K12.data
+        )
 
-        with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, ws.K21.data, out=mat[:])
+        sim.fill_edge_matrix_prod(
+            (mirror, 'p2.i->p1.o', freq.index, freq.index),
+            is_lower_sb,
+            _it,
+            ws.K21.data
+        )
 
         if sim.is_audio:
             carrier = sim.DC

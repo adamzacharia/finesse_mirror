@@ -1,5 +1,5 @@
 # cython: binding=True
-
+# cimport scipy.linalg.cython_blas as blas
 import contextlib
 import logging
 
@@ -12,6 +12,9 @@ import networkx as nx
 
 from finesse.cmath cimport complex_t
 from finesse.frequency cimport Frequency
+
+cdef extern from "complex.h" nogil:
+    double complex conj(double complex z)
 
 cdef extern from "stdlib.h":
     void  free(void* ptr)
@@ -116,6 +119,42 @@ cdef class BaseSimulation:
     ###       here in this explicit order to be consistent with the order in
     ###       the base.pxd file --- care MUST be taken to keep the ordering of
     ###       any method exposed in C consistent, otherwise UB will occur
+
+    cdef fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M):
+        mat = self._submatrices[key]
+        np.multiply(factor, M, out=mat[:])
+        if conjugate_output:
+            mat[:].imag *= -1
+
+    # Seems faster without all this...
+    # @cython.boundscheck(False)
+    # @cython.initializedcheck(False)
+    # @cython.wraparound(False)
+    cdef fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+
+        cdef np.ndarray[np.complex128_t, ndim=2, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=2, mode="c"]> (self._submatrices[key][:])
+        cdef complex_t* mat = <complex_t*> &_mat[0,0]
+        cdef complex_t* A = <complex_t*> &M[0,0]
+
+        cdef int N = M.size
+        cdef Py_ssize_t i
+
+        #with nogil:
+        if conjugate_output:
+            for i in range(N):
+                mat[i] = factor*A[i]
+        else:
+            for i in range(N):
+                mat[i] = factor*A[i]
+                mat[i].imag = -mat[i].imag
+
+    cdef fill_edge_constant(self, tuple key, bint conjugate_output, complex_t factor):
+        cdef np.ndarray[np.complex128_t, ndim=2, mode="c"] mat = <np.ndarray[np.complex128_t, ndim=2, mode="c"]> (self._submatrices[key][:])
+        #with nogil:
+        if conjugate_output:
+            mat[:] = factor
+        else:
+            mat[:] = conj(factor)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -324,10 +363,18 @@ cdef class BaseSimulation:
         #this will be helpful for on-demand filling and will also help improve
         #make DC simulation of squeezers work (because post-fill transformations
         #will be needed)
-        key = (comp, edgestr, f1, f2)
+        key = (comp, edgestr, f1.index, f2.index)
         mat = self._submatrices[key]
         yield mat
         #check things, or transform things here
+        if conjugate:
+            mat[:].imag *= -1
+        return
+
+    @contextlib.contextmanager
+    def component_edge_fill2(self, comp, edgestr, f1_index, f2_index, conjugate = False):
+        mat = self._submatrices[(comp, edgestr, f1_index, f2_index)]
+        yield mat
         if conjugate:
             mat[:].imag *= -1
         return
@@ -357,7 +404,7 @@ cdef class BaseSimulation:
         -------
         matrix
         """
-        key = (comp, edgestr, f1, f2)
+        key = (comp, edgestr, f1.index, f2.index)
         return self._submatrices[key]
 
     cpdef compute_knm(self, bint force=False):

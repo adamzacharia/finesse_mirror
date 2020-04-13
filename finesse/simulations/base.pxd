@@ -76,6 +76,10 @@ cdef class BaseSimulation:
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
 
+    cdef fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M)
+    cdef fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
+    cdef fill_edge_constant(self, tuple key, bint conjugate_output, complex_t factor)
+
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
 

@@ -129,7 +129,7 @@ class BaseMatrixSimulation(BaseSimulation):
                             if node.type is NodeType.OPTICAL:
                                 iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
-                                key.append(freq)
+                                key.append(freq.index)
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
