@@ -48,7 +48,8 @@ from finesse.exceptions import (
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
-from finesse.paths import OpticalPath, Tree
+from finesse.paths import OpticalPath
+from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
@@ -275,38 +276,44 @@ class Model:
         return self.__optical_network
 
     def to_component_network(self):
-        """Generate a directed graph containing components as the nodes of the graph and \
-        connections between component nodes as the edges of the graph.
+        """Generate an undirected graph containing components as the nodes of the graph and \
+        connections (spaces, wires, joints) between component nodes as the edges of the graph.
 
         Returns
         -------
-        :class:`nx.DiGraph`
+        :class:`nx.Graph`
             The component network.
         """
 
-        cnetwork = nx.DiGraph()
+        cnetwork = nx.Graph()
 
-        for node_name in self.network:
-            # Dereference the node.
-            node = self.network.nodes[node_name]["weakref"]()
+        # Add components as nodes.
+        for component in self.components:
+            cnetwork.add_node(component.name)
 
-            if node.component not in cnetwork:
-                cnetwork.add_node(node.component.name)
+        # Add spaces, wires and joints as edges.
+        for u, v, data in self.network.edges(data=True):
+            # Resolve the owning object.
+            owner = data["owner"]()
 
-            # Add edges.
-            for connected_node_name in self.network.successors(node_name):
-                # Dereference the node.
-                connected_node = self.network.nodes[connected_node_name]["weakref"]()
+            if not isinstance(owner, (Space, Wire, Joint)):
+                continue
 
-                # Get the space that connects these components.
-                edge = self.network.edges[(node.full_name, connected_node.full_name)]
+            # Resolve the connected objects.
+            in_ref = data["in_ref"]()
+            out_ref = data["out_ref"]()
 
-                if connected_node.component not in cnetwork:
-                    cnetwork.add_node(connected_node.component.name)
+            u = in_ref.component.name
+            v = out_ref.component.name
 
-                cnetwork.add_edge(
-                    node.component.name, connected_node.component.name, **edge
-                )
+            if u not in cnetwork.nodes or v not in cnetwork.nodes:
+                # Only add edges between components (not e.g. connections between components and
+                # spaces, like phase couplings).
+                continue
+
+            # Since the network is a graph, not a digraph, we only need to add one direction.
+            if (u, v) not in cnetwork.edges:
+                cnetwork.add_edge(u, v, connection=data["owner"])
 
         return cnetwork
 
@@ -1936,7 +1943,7 @@ class Model:
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def tree(self, root):
+    def component_tree(self, root):
         """Retrieves a tree containing the network representing the components connected to the \
         specified root.
 
@@ -1947,17 +1954,17 @@ class Model:
 
         Returns
         -------
-        :class:`.Tree`
-            The tree.
+        :class:`.TreeNode`
+            The root tree node, with connected components as branches.
 
         Raises
         ------
         ValueError
             If the specified root is not a model element.
         """
-        if root not in self.__components:
+        if root not in self.components:
             raise ValueError("Specified root is not a component.")
-        return Tree(self.to_component_network(), root.name)
+        return TreeNode.from_network(self.to_component_network(), root.name)
 
     def detect_mismatches(self, use_last_trace=True):
         """Detect mismatches at each surface of the model.
