@@ -74,8 +74,26 @@ To run this model and plot the outputs from the power-detectors we can simply wr
 
 .. jupyter-execute::
 
-    out = ifo.run()
+    out = kat.run()
     out.plot(logy=True);
 
 The ``logy`` flag passed to the plot method here tells the plotting routines to use a log-scale
 on the y-axis of any produced figures.
+
+Printing Component Connections
+------------------------------
+
+It is often useful to show the connections between components as a tree, with components as nodes
+and connected components as branches. Such a tree can be printed in the following way:
+
+.. jupyter-execute::
+
+    print(kat.component_tree(kat.L0))
+
+The argument to :meth:`~.Model.component_tree` is the component to start from (the tree's `root`).
+Any component in the model can be the tree root.
+
+.. note::
+
+    Models that contain cyclic connections (such as Sagnac interferometers) will not show one of the
+    connections that would create the cycle, to prevent infinite recursion.
