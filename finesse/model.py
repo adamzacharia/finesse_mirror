@@ -53,7 +53,7 @@ from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
-from finesse.utilities import valid_name, pairwise, make_modes, insert_modes
+from finesse.utilities import valid_name, pairwise, make_modes, insert_modes, ngettext
 from finesse.frequency import Fsig
 
 
@@ -184,6 +184,84 @@ class Model:
         self.add(Fsig("fsig", None))
 
         self._freeze()
+
+    def __str__(self):
+        return self.info()
+
+    def info(
+        self,
+        modes=True,
+        components=True,
+        detectors=True,
+        cavities=True,
+        locks=True,
+        simulations=True,
+        meta_info=True,
+    ):
+        """Get string containing information about this model.
+
+        Parameters
+        ----------
+        modes, components, detectors, cavities, locks, simulations : bool, optional
+            Show model component information.
+
+        meta_info : bool, optional
+            Show extra model information.
+
+        Returns
+        -------
+        str
+            The model information.
+        """
+        pieces = []
+
+        if modes:
+            nmodes = ngettext(len(self.homs), "%d optical mode", "%d optical modes")
+            pieces.append(nmodes)
+
+        if components:
+            ncomponents = ngettext(
+                len(self.components), "%d component", "%d components"
+            )
+            pieces.append(ncomponents)
+
+        if detectors:
+            ndetectors = ngettext(len(self.detectors), "%d detector", "%d detectors")
+            pieces.append(ndetectors)
+
+        if cavities:
+            ncavities = ngettext(len(self.cavities), "%d cavity", "%d cavities")
+            pieces.append(ncavities)
+
+        if locks:
+            nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
+            pieces.append(nlocks)
+
+        if simulations:
+            nsims = ngettext(
+                len(self.__simulations),
+                "%d associated simulation",
+                "%d associated simulations",
+            )
+            pieces.append(nsims)
+
+        if meta_info:
+            lambdanm = round(self.lambda0 * 1e9)
+            lambdastr = f"λ={lambdanm} nm"
+            tracestatus = "traced" if self.is_traced else "untraced"
+            builtstatus = "built" if self.is_built else "unbuilt"
+            meta = ", ".join((lambdastr, tracestatus, builtstatus))
+        else:
+            meta = None
+
+        if meta is not None:
+            header = f"Model ({meta}) with:"
+        else:
+            header = f"Model with:"
+
+        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+
+        return text
 
     def deepcopy(self):
         return deepcopy(self)
@@ -669,6 +747,19 @@ class Model:
         :getter: Beam trace method arguments for simulations.
         """
         return self.__beam_trace_args
+
+    @property
+    def is_traced(self):
+        """Flag indicating whether the model has been traced.
+
+        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+
+        Notes
+        -----
+        This property only shows that the model has had at least one previous trace, but not whether
+        a retrace has been required by a new component.
+        """
+        return self.last_trace is not None
 
     @property
     def last_trace(self):
