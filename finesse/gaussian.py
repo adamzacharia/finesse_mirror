@@ -227,7 +227,7 @@ class Gauss(ModelElement):
         return value
 
 
-class BeamParam(object):
+class BeamParam:
     r"""Gaussian beam complex parameter.
 
     `BeamParam` is effectively a complex number with extra

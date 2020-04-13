@@ -201,7 +201,7 @@ class Port(Freezable):
         return tuple(self.__nodes.values())
 
 
-class Node(object):
+class Node:
     """Represents a specific connection at a component.
 
     Mathematically a node represents a single equation in the interferometer matrix.
@@ -262,14 +262,16 @@ class Node(object):
 
     @property
     def full_name(self):
-        """
+        """Full name
+
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
         """
         return self.__full_name
 
     @property
     def port_name(self):
-        """
+        """Port name
+
         :getter: Returns a shortened name of the node: {port name}.{node name}
         """
         return self.__port_name
@@ -363,10 +365,11 @@ class Node(object):
                 self.full_name,
                 node.full_name,
             ) in self.component._registered_connections.values()
-        ##if not self.has_model():
-        ##    return (self, node) in self.__component()._registered_connections.values()
-        ##return (self._model.network.has_node(self) and
-        ##        node in self._model.network.neighbors(self))
+
+        # if not self.has_model():
+        #     return (self, node) in self.__component()._registered_connections.values()
+        # return (self._model.network.has_node(self) and
+        #         node in self._model.network.neighbors(self))
 
 
 class MechanicalNode(Node):

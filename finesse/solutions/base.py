@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from functools import reduce
 
 
-class TreeNode(object):
+class TreeNode:
     def __init__(self, name, parent=None, empty=True):
         self.__name = name
         self.children = []
@@ -49,7 +49,6 @@ class TreeNode(object):
         return self.__name
 
     def get_path(self):
-        children = self.get_all_children()
         return reduce(
             lambda a, b: (b.name if b.name is not None else "") + "/" + a,
             self.get_all_parents(),

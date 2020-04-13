@@ -3,18 +3,26 @@
 import sys
 import itertools
 
-from PyQt5.QtCore import Qt, QPointF
-from PyQt5.QtWidgets import (QApplication, QMainWindow, QGraphicsScene,
-                             QGraphicsView, QGraphicsItem, QGraphicsEllipseItem,
-                             QGraphicsTextItem)
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QGraphicsScene,
+    QGraphicsView,
+    QGraphicsEllipseItem,
+    QGraphicsTextItem,
+)
 from PyQt5.QtGui import QPainter, QPainterPath
-from PyQt5.QtSvg import QGraphicsSvgItem
 
-class QtCanvas(object):
+
+class QtCanvas:
     # render hints for QGraphicsView
-    RENDER_HINTS = (QPainter.Antialiasing | QPainter.TextAntialiasing |
-                    QPainter.SmoothPixmapTransform |
-                    QPainter.HighQualityAntialiasing)
+    RENDER_HINTS = (
+        QPainter.Antialiasing
+        | QPainter.TextAntialiasing
+        | QPainter.SmoothPixmapTransform
+        | QPainter.HighQualityAntialiasing
+    )
 
     def __init__(self):
         self.init_ui()
@@ -23,7 +31,7 @@ class QtCanvas(object):
         # create application
         self.app = QApplication(sys.argv)
         self.main_window = QMainWindow()
-        self.main_window.setGeometry(150, 150, 700, 700) # x, y, w, h
+        self.main_window.setGeometry(150, 150, 700, 700)  # x, y, w, h
 
         # set close behaviour to prevent zombie processes
         self.main_window.setAttribute(Qt.WA_DeleteOnClose, True)
@@ -38,15 +46,16 @@ class QtCanvas(object):
         self.view.setFixedSize(700, 700)
 
         # set window title
-        self.main_window.setWindowTitle('Example')
+        self.main_window.setWindowTitle("Example")
 
     def show(self):
         self.main_window.show()
 
         sys.exit(self.app.exec_())
 
-    def draw_ellipse(self, x_center, y_center, width, height, label=None,
-                     callbacks=None):
+    def draw_ellipse(
+        self, x_center, y_center, width, height, label=None, callbacks=None
+    ):
         """Draws an ellipse"""
 
         # convert ellipse coordinates to lower left corner

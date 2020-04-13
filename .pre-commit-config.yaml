@@ -13,12 +13,11 @@ repos:
             entry: ./scripts/check_docstrings.py
             language: system
             types: [python]
-
-    - repo: https://gitlab.com/pycqa/flake8
-      rev: 3.7.9
-      hooks:
-          - id: flake8
     - repo: https://github.com/psf/black
       rev: 19.10b0
       hooks:
           - id: black
+    - repo: https://gitlab.com/pycqa/flake8
+      rev: 3.7.9
+      hooks:
+          - id: flake8

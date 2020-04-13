@@ -66,7 +66,7 @@ class PhaseConfig:
 
 
 @canFreeze
-class Model(object):
+class Model:
     """Optical configuration class for handling models of interferometers.
 
     This class stores the interferometer configuration as a directed graph and contains methods to

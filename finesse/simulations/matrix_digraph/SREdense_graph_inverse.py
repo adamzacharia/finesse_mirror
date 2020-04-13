@@ -28,7 +28,7 @@ def nullprint(*p):
     return
 
 
-class SREDenseInverter(object):
+class SREDenseInverter:
     N_limit_rel = 100
     safe_GE = True
 
