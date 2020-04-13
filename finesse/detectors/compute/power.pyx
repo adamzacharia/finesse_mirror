@@ -12,6 +12,8 @@ from finesse.cmath cimport Gaussian
 from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport frequency_info_t
+
 
 from libc.math cimport isnan
 
@@ -378,92 +380,67 @@ cdef complex_t compute_mode_amplitude(
     int *transfer,
     double f_ref,
     bint mixed
-):
+) nogil:
     cdef:
-        complex_t amplitude = COMPLEX_0
-
-        tuple frequencies = DC.frequencies
-        tuple sig_frequencies
-        double f1_f, f2_f
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t Nsigfreqs
         Py_ssize_t i, j
 
         complex_t inner, outer
+        complex_t amplitude = COMPLEX_0
 
-    if AC is not None:
-        sig_frequencies = AC.frequencies
-        Nsigfreqs = len(sig_frequencies)
-    else:
-        sig_frequencies = ()
-        Nsigfreqs = 0
+        frequency_info_t f1, f2
 
-    for i in range(Nfreqs):
-        f1 = frequencies[i]
-        f1_f = f1.f
-        f1_idx = f1.index
-        outer = DC.get_DC_out_fast(dc_node_id, f1_idx, field_idx_outer)
-        for j in range(Nfreqs):
-            f2 = frequencies[j]
-            f2_f = f2.f
+    for i in range(DC.num_frequencies):
+        f1 = DC.frequency_info[i]
+        outer = DC.get_DC_out_fast(dc_node_id, f1.index, field_idx_outer)
+        for j in range(DC.num_frequencies):
+            f2 = DC.frequency_info[j]
             if mixed:
-                if not Math.float_eq(f1_f - f2_f, f_ref):
+                if not Math.float_eq(f1.f - f2.f, f_ref):
                     continue
             else:
-                if not Math.float_eq(f1_f, f2_f):
+                if not Math.float_eq(f1.f, f2.f):
                     continue
 
             transfer[0] |= 1
-
-            f2_idx = f2.index
-
-            inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
-
+            inner = DC.get_DC_out_fast(dc_node_id, f2.index, field_idx_inner)
             amplitude += outer * conj(inner)
 
         if not mixed or AC is None:
             continue
 
-        for j in range(Nsigfreqs):
-            f2 = sig_frequencies[j]
-            f2_f = f2.f
+        for j in range(AC.num_frequencies):
+            f2 = AC.frequency_info[j]
 
-            if not Math.float_eq(f1_f - f2_f, f_ref):
+            if not Math.float_eq(f1.f - f2.f, f_ref):
                 continue
 
             transfer[0] |= 2
 
-            f2_idx = f2.index
+            inner = AC.get_DC_out_fast(ac_node_id, f2.index, field_idx_inner)
 
-            inner = AC.get_DC_out_fast(ac_node_id, f2_idx, field_idx_inner)
             if f2.audio_order < 0:
-                inner = conj(inner)
+                amplitude += outer * inner
+            else:
+                amplitude += outer * conj(inner)
 
-            amplitude += outer * conj(inner)
-
-    if mixed:
-        for i in range(Nsigfreqs):
-            f1 = sig_frequencies[i]
-            f1_f = f1.f
-            f1_idx = f1.index
-            outer = AC.get_DC_out_fast(ac_node_id, f1_idx, field_idx_outer)
+    if AC is not None and mixed:
+        for i in range(AC.num_frequencies):
+            f1 = AC.frequency_info[i]
+            outer = AC.get_DC_out_fast(ac_node_id, f1.index, field_idx_outer)
             if f1.audio_order < 0:
                 outer = conj(outer)
-            for j in range(Nfreqs):
-                f2 = frequencies[j]
-                f2_f = f2.f
+            for j in range(DC.num_frequencies):
+                f2 = DC.frequency_info[j]
 
-                if not Math.float_eq(f1_f - f2_f, f_ref):
+                if not Math.float_eq(f1.f - f2.f, f_ref):
                     continue
 
                 transfer[0] |= 2
 
-                f2_idx = f2.index
-
-                inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
+                inner = DC.get_DC_out_fast(dc_node_id, f2.index, field_idx_inner)
 
                 amplitude += outer * conj(inner)
+
     return amplitude
 
 
