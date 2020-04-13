@@ -195,14 +195,13 @@ class Model:
         detectors=True,
         cavities=True,
         locks=True,
-        simulations=True,
         meta_info=True,
     ):
         """Get string containing information about this model.
 
         Parameters
         ----------
-        modes, components, detectors, cavities, locks, simulations : bool, optional
+        modes, components, detectors, cavities, locks : bool, optional
             Show model component information.
 
         meta_info : bool, optional
@@ -236,14 +235,6 @@ class Model:
         if locks:
             nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
             pieces.append(nlocks)
-
-        if simulations:
-            nsims = ngettext(
-                len(self.__simulations),
-                "%d associated simulation",
-                "%d associated simulations",
-            )
-            pieces.append(nsims)
 
         if meta_info:
             lambdanm = round(self.lambda0 * 1e9)
