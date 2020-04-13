@@ -35,6 +35,11 @@ class TreeNode:
     def from_network(cls, network, root):
         """Create a tree node hierarchy from an acyclic network.
 
+        Notes
+        -----
+        Cyclic networks are handled by :meth:`networkx.dfs_tree`, so this method does not need to
+        detect and avoid such cycles.
+
         Parameters
         ----------
         network : :class:`nx.Graph`
