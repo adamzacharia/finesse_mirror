@@ -74,9 +74,6 @@ class Lock(ModelElement):
 
         self._signal = 0
 
-        self.__carrier = None
-        self.__signal = None
-
     @property
     def locked(self):
         """Flag indicating whether this is locked."""
@@ -95,7 +92,9 @@ class Lock(ModelElement):
         method of that detector and returns the real part as the error signal.
         """
         if self.__from_detector:
-            output = self.__errsig.get_output(self.__carrier, self.__signal)
+            output = self.__errsig.get_output(
+                self._model.carrier_simulation, self._model.signal_simulation,
+            )
             if self.__errsig.dtype == np.complex128:
                 return output.real
 
@@ -127,14 +126,6 @@ class Lock(ModelElement):
     def reset(self):
         """Resets the lock, setting the :attr:`Lock.locked` flag to false."""
         self.__is_locked = False
-
-    def set_sim_handles(self, DC, AC):
-        """Sets handles to the carrier and signal simulations."""
-        raise NotImplementedError(
-            "This should not be storing direct references to the simulation objects"
-        )
-        # self.__carrier = DC
-        # self.__signal = AC
 
     def run(self, index, lock_index):
         """Executes a single step of the locking loop for this Lock.

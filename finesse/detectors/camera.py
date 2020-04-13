@@ -52,17 +52,15 @@ class Camera(Detector, ABC):
         """
         return self.__waist_scaled
 
-    def _needs_recompute(self, changing, freqs_changing):
-        surface_params = []
-        for surf in filter(lambda x: isinstance(x, Surface), self._model.components):
-            surface_params.extend(surf._params)
-
+    def _needs_recompute(self, sim, changing, freqs_changing):
+        # FIXME (sjr) Need a flag checking whether matrix has been re-solved
+        #             as camera output will change if fields have changed
         return (
             changing
             or freqs_changing
             or self._model._trace_changed
             or not self._captured_first
-            or any(param.is_changing for param in surface_params)
+            or True  # FIXME (sjr) see above - always re-computing for now until above implemented
         )
 
     # returns simulation, is_caching, frequency
@@ -92,7 +90,7 @@ class Camera(Detector, ABC):
 
         freqs_changing = any(freq_.symbol.is_changing for freq_ in sim.frequencies)
 
-        if not self._needs_recompute(changing, freqs_changing):
+        if not self._needs_recompute(sim, changing, freqs_changing):
             LOGGER.info(
                 "Returning cached image in %s as no dependencies changed.", self.name,
             )

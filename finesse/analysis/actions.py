@@ -217,11 +217,7 @@ class StepParamND(Action):
         s = ArraySolution(self.name, s_prev, model, self.out_shape)
 
         for lock in model.locks:
-            raise NotImplementedError()
-            # TODO Surely lock can just get the sims from the
-            # the model?
-            lock.set_sim_handles(carrier, signal)
-            # This also needs to be moved somewhere other than here
+            # TODO this needs to be moved somewhere other than here
             lock.feedback_param.is_tunable = True
 
         locksteps = _CONFIG["locks"].getint("locksteps")
