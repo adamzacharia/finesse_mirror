@@ -49,10 +49,11 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
+from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
-from finesse.utilities import valid_name, pairwise, make_modes, insert_modes
+from finesse.utilities import valid_name, pairwise, make_modes, insert_modes, ngettext
 from finesse.frequency import Fsig
 
 
@@ -184,6 +185,75 @@ class Model:
 
         self._freeze()
 
+    def __str__(self):
+        return self.info()
+
+    def info(
+        self,
+        modes=True,
+        components=True,
+        detectors=True,
+        cavities=True,
+        locks=True,
+        meta_info=True,
+    ):
+        """Get string containing information about this model.
+
+        Parameters
+        ----------
+        modes, components, detectors, cavities, locks : bool, optional
+            Show model component information.
+
+        meta_info : bool, optional
+            Show extra model information.
+
+        Returns
+        -------
+        str
+            The model information.
+        """
+        pieces = []
+
+        if modes:
+            nmodes = ngettext(len(self.homs), "%d optical mode", "%d optical modes")
+            pieces.append(nmodes)
+
+        if components:
+            ncomponents = ngettext(
+                len(self.components), "%d component", "%d components"
+            )
+            pieces.append(ncomponents)
+
+        if detectors:
+            ndetectors = ngettext(len(self.detectors), "%d detector", "%d detectors")
+            pieces.append(ndetectors)
+
+        if cavities:
+            ncavities = ngettext(len(self.cavities), "%d cavity", "%d cavities")
+            pieces.append(ncavities)
+
+        if locks:
+            nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
+            pieces.append(nlocks)
+
+        if meta_info:
+            lambdanm = round(self.lambda0 * 1e9)
+            lambdastr = f"λ={lambdanm} nm"
+            tracestatus = "traced" if self.is_traced else "untraced"
+            builtstatus = "built" if self.is_built else "unbuilt"
+            meta = ", ".join((lambdastr, tracestatus, builtstatus))
+        else:
+            meta = None
+
+        if meta is not None:
+            header = f"Model ({meta}) with:"
+        else:
+            header = f"Model with:"
+
+        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+
+        return text
+
     def deepcopy(self):
         return deepcopy(self)
 
@@ -273,6 +343,48 @@ class Model:
         :getter: Returns the optical-only directed graph (read-only).
         """
         return self.__optical_network
+
+    def to_component_network(self):
+        """Generate an undirected graph containing components as the nodes of the graph and \
+        connections (spaces, wires, joints) between component nodes as the edges of the graph.
+
+        Returns
+        -------
+        :class:`nx.Graph`
+            The component network.
+        """
+
+        cnetwork = nx.Graph()
+
+        # Add components as nodes.
+        for component in self.components:
+            cnetwork.add_node(component.name)
+
+        # Add spaces, wires and joints as edges.
+        for u, v, data in self.network.edges(data=True):
+            # Resolve the owning object.
+            owner = data["owner"]()
+
+            if not isinstance(owner, (Space, Wire, Joint)):
+                continue
+
+            # Resolve the connected objects.
+            in_ref = data["in_ref"]()
+            out_ref = data["out_ref"]()
+
+            u = in_ref.component.name
+            v = out_ref.component.name
+
+            if u not in cnetwork.nodes or v not in cnetwork.nodes:
+                # Only add edges between components (not e.g. connections between components and
+                # spaces, like phase couplings).
+                continue
+
+            # Since the network is a graph, not a digraph, we only need to add one direction.
+            if (u, v) not in cnetwork.edges:
+                cnetwork.add_edge(u, v, connection=data["owner"])
+
+        return cnetwork
 
     def __nodes_of(self, node_type):
         return [
@@ -626,6 +738,19 @@ class Model:
         :getter: Beam trace method arguments for simulations.
         """
         return self.__beam_trace_args
+
+    @property
+    def is_traced(self):
+        """Flag indicating whether the model has been traced.
+
+        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+
+        Notes
+        -----
+        This property only shows that the model has had at least one previous trace, but not whether
+        a retrace has been required by a new component.
+        """
+        return self.last_trace is not None
 
     @property
     def last_trace(self):
@@ -1899,6 +2024,29 @@ class Model:
             for node in path
         }
         return self.__network.subgraph(nodes_between_set)
+
+    def component_tree(self, root):
+        """Retrieves a tree containing the network representing the components connected to the \
+        specified root.
+
+        Parameters
+        ----------
+        root : :class:`.ModelElement`
+            The component to use as the root of the tree.
+
+        Returns
+        -------
+        :class:`.TreeNode`
+            The root tree node, with connected components as branches.
+
+        Raises
+        ------
+        ValueError
+            If the specified root is not a model element.
+        """
+        if root not in self.components:
+            raise ValueError("Specified root is not a component.")
+        return TreeNode.from_network(self.to_component_network(), root.name)
 
     def detect_mismatches(self, use_last_trace=True):
         """Detect mismatches at each surface of the model.

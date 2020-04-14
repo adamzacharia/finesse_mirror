@@ -14,6 +14,7 @@ image: continuumio/miniconda3:latest
 .template:testconfig:default: &template-test
   stage: test
   before_script:
+    - apt install -y build-essential  # The Docker image doesn't contain this by default.
     - conda env create -n finesse -f environment.yml
     - source activate finesse  # Needs to be "source", not "conda".
     - python --version

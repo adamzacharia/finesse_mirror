@@ -67,6 +67,7 @@ class Port(Freezable):
         self._unfreeze()
         self.__component = weakref.ref(component)
         self.__name = check_name(name)
+        self.__full_name = "{}.{}".format(component.name, name)
         self.__type = node_type
         self.__nodes = OrderedDict()
         self.__enabled = True
@@ -122,6 +123,13 @@ class Port(Freezable):
 
     def __repr__(self):
         return f"<Port {self.component.name}.{self.name} @ {hex(id(self))}>"
+
+    @property
+    def full_name(self):
+        """
+        :getter: Returns a full name of the port: {component name}.{port name}
+        """
+        return self.__full_name
 
     @property
     def enabled(self):
