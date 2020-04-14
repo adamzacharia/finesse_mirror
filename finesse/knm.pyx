@@ -108,13 +108,9 @@ cdef class KnmMatrix:
 
         return s
 
-    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
-        cdef:
-            Py_ssize_t i, j
-            int n1, m1, n2, m2
-            Py_ssize_t N = self.modes_view.shape[0]
-
-            Py_ssize_t key_size = len(key)
+    def  field_indices_from(self, key):
+        N = self.modes_view.shape[0]
+        key_size = len(key)
 
         if key_size == 2: # getting [i, j] element directly
             i, j = key

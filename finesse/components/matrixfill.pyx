@@ -17,67 +17,73 @@ from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-
+from finesse.knm cimport KnmMatrix
 from dataclasses import dataclass
 
-@dataclass
-class LaserWorkspace:
-    Is = None
-    fsrc = None
+cdef class ElementWorkspace:
+    cdef public:
+        int owner_id
 
-@dataclass
-class MirrorWorkspace:
-    Is  = None
-    K11 = None
-    K12 = None
-    K21 = None
-    K22 = None
-    K11_loss = None
-    K12_loss = None
-    K21_loss = None
-    K22_loss = None
-    knm_matrices = None
-    knm_losses = None
-    _prev_bh = None
 
-@dataclass
-class BeamsplitterWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K13 = None
-    K31 = None
-    K24 = None
-    K42 = None
-    K34 = None
-    K43 = None
+cdef class LaserWorkspace(ElementWorkspace):
+    cdef public:
+        np.ndarray Is
+        object fsrc
 
-    K12_loss = None
-    K21_loss = None
-    K13_loss = None
-    K31_loss = None
-    K24_loss = None
-    K42_loss = None
-    K34_loss = None
-    K43_loss = None
 
-    knm_matrices = None
-    knm_losses = None
-    _prev_bh = None
+cdef class MirrorWorkspace(ElementWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K11
+        KnmMatrix K12
+        KnmMatrix K21
+        KnmMatrix K22
+        np.ndarray K11_loss
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+        np.ndarray K22_loss
+        dict knm_matrices
+        dict knm_losses
+        dict _prev_bh
 
-@dataclass
-class ModulatorWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K12_loss = None
-    K21_loss = None
 
-    knm_matrices = None
-    knm_losses = None
+cdef class BeamsplitterWorkspace(ElementWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K12
+        KnmMatrix K21
+        KnmMatrix K13
+        KnmMatrix K31
+        KnmMatrix K24
+        KnmMatrix K42
+        KnmMatrix K34
+        KnmMatrix K43
 
-    coupling_orders = None
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+        np.ndarray K13_loss
+        np.ndarray K31_loss
+        np.ndarray K24_loss
+        np.ndarray K42_loss
+        np.ndarray K34_loss
+        np.ndarray K43_loss
 
+        dict knm_matrices
+        dict knm_losses
+        dict _prev_bh
+
+
+cdef class ModulatorWorkspace(ElementWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K12
+        KnmMatrix K21
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+
+        dict knm_matrices
+        dict knm_losses
+        dict coupling_orders
 
 
 cdef extern from "stdlib.h" nogil:
@@ -195,7 +201,8 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         bint is_lower_sb
         bint is_audio_sim = sim.is_audio
 
-    ws : MirrorWorkspace = sim.ws[mirror]
+        MirrorWorkspace ws = sim.ws[mirror]
+        int idx = ws.owner_id
 
     # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
     signal_gain = 1 / k0

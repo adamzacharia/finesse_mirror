@@ -83,6 +83,9 @@ cdef class BaseSimulation:
         readonly dict initial_filled
 
         public dict _submatrices
+        public dict build_ids
+        void***** _submatrices_ptr # 4 index to point to a submatrix view
+        type _submatrix_type
 
         readonly dict nodes
         public dict _node_info
@@ -95,6 +98,8 @@ cdef class BaseSimulation:
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
+
+        readonly dict ws # workspaces
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
         self.model = model
@@ -120,7 +125,7 @@ cdef class BaseSimulation:
     ###       the base.pxd file --- care MUST be taken to keep the ordering of
     ###       any method exposed in C consistent, otherwise UB will occur
 
-    cdef fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M):
+    cdef void fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M):
         mat = self._submatrices[key]
         np.multiply(factor, M, out=mat[:])
         if conjugate_output:
@@ -130,7 +135,7 @@ cdef class BaseSimulation:
     # @cython.boundscheck(False)
     # @cython.initializedcheck(False)
     # @cython.wraparound(False)
-    cdef fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+    cdef void fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
 
         cdef np.ndarray[np.complex128_t, ndim=2, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=2, mode="c"]> (self._submatrices[key][:])
         cdef complex_t* mat = <complex_t*> &_mat[0,0]
@@ -148,7 +153,7 @@ cdef class BaseSimulation:
                 mat[i] = factor*A[i]
                 mat[i].imag = -mat[i].imag
 
-    cdef fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M):
+    cdef void fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M):
 
         cdef np.ndarray[np.complex128_t, ndim=1, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=1, mode="c"]> (self._submatrices[key][:])
         cdef complex_t* mat = <complex_t*> &_mat[0]
@@ -599,7 +604,6 @@ cdef class BaseSimulation:
             return 1
 
         self.out = np.zeros(self.num_equations, dtype=np.complex128)
-
         return 0
 
     cpdef _setup_frequencies(self):
@@ -728,6 +732,7 @@ cdef class BaseSimulation:
 
             if hasattr(el, "_set_gouy_phase"):
                 self._set_gouy_phases.append(el._set_gouy_phase)
+
             if hasattr(el, "_update_tem_gouy_phases"):
                 self._set_gouy_phases.append(el._update_tem_gouy_phases)
 
@@ -791,6 +796,10 @@ cdef class BaseSimulation:
     cpdef _initial_fill(self):
         self._fill()
         self.initial_filled = dict.fromkeys(self.initial_filled, True)
+
+    cpdef _clear_workspace(self):
+        self.ws.clear()
+        self.ws = None
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

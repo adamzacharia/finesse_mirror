@@ -10,6 +10,7 @@ import networkx as nx
 
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
+from finesse.components.matrixfill cimport ElementWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +67,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         from finesse.components import FrequencyGenerator, Space
 
         submatrices_to_alloc = []
+        self.build_ids = {}
 
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
@@ -78,11 +80,18 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 )
 
         unique_owners = set(self._edge_owners)
-        N_owners = len(unique_owners)
+        id_owner = 0
 
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
         for owner in unique_owners:
+            ws = self.ws.get(owner)
+            if not ws:
+                ws = ElementWorkspace()
+
+            ws.owner_id = id_owner # store the owner index
+            id_owner += 1
+
             couples_f = isinstance(owner, FrequencyGenerator)
 
             # For each connection this element wants...

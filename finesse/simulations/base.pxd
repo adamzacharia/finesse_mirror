@@ -59,6 +59,9 @@ cdef class BaseSimulation:
         readonly dict initial_filled
 
         public dict _submatrices
+        public dict build_ids
+        void***** _submatrices_ptr
+        type _submatrix_type
 
         readonly dict nodes
         public dict _node_info
@@ -71,14 +74,15 @@ cdef class BaseSimulation:
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
+        readonly dict ws # workspaces
 
 
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
 
-    cdef fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M)
-    cdef fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
-    cdef fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
+    cdef void fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M)
+    cdef void fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
+    cdef void fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
 
     cpdef _initialise_submatrices(self)
 
@@ -108,3 +112,4 @@ cdef class BaseSimulation:
     cdef _update_frequency_info(self)
     cpdef _fill(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
     cpdef _initial_fill(self)
+    cpdef _clear_workspace(self)
