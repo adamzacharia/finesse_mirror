@@ -140,7 +140,7 @@ cdef class BaseSimulation:
         cdef Py_ssize_t i
 
         #with nogil:
-        if conjugate_output:
+        if not conjugate_output:
             for i in range(N):
                 mat[i] = factor*A[i]
         else:
@@ -148,13 +148,23 @@ cdef class BaseSimulation:
                 mat[i] = factor*A[i]
                 mat[i].imag = -mat[i].imag
 
-    cdef fill_edge_constant(self, tuple key, bint conjugate_output, complex_t factor):
-        cdef np.ndarray[np.complex128_t, ndim=2, mode="c"] mat = <np.ndarray[np.complex128_t, ndim=2, mode="c"]> (self._submatrices[key][:])
+    cdef fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M):
+
+        cdef np.ndarray[np.complex128_t, ndim=1, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=1, mode="c"]> (self._submatrices[key][:])
+        cdef complex_t* mat = <complex_t*> &_mat[0]
+        cdef complex_t* A = <complex_t*> &M[0]
+
+        cdef int N = M.size
+        cdef Py_ssize_t i
+
         #with nogil:
-        if conjugate_output:
-            mat[:] = factor
+        if not conjugate_output:
+            for i in range(N):
+                mat[i] = A[i]
         else:
-            mat[:] = conj(factor)
+            for i in range(N):
+                mat[i] = conj(A[i])
+
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """

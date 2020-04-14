@@ -699,7 +699,6 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         double L = values['L']
         double pre_factor = 2 * PI * nr * L / C_LIGHT
         double epsilon0_c = sim.model._EPSILON0_C
-        double fval
         double f_car
         double fs
         double phi
@@ -709,7 +708,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         double gouy_y = space._gouy_y
 
         Py_ssize_t field_idx
-        int n, m
+        int n, m, i
         double ni, mi, gouy
 
         complex_t* couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
@@ -719,9 +718,11 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
 
         bint is_lower_sb
 
-    for freq in sim.frequencies:
-        fval = <double>freq.f
-        phi = pre_factor * fval
+    cdef frequency_info_t freq
+
+    for i in range(sim.num_frequencies):
+        freq = sim.frequency_info[i]
+        phi = pre_factor * freq.f
 
         # Need to conjugate lower sideband in audio calculations
         is_lower_sb = sim.is_audio and freq.audio_order == -1
@@ -740,10 +741,22 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
             gouy = ni * gouy_x + mi * gouy_y
             couplings[field_idx] = cexp(1j * (-phi + gouy))
 
-        with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            mat[:] = a * _Is
-        with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            mat[:] = a * _Is
+        sim.fill_edge_diagonal(
+            (space, 'p1.i->p2.o', freq.index, freq.index),
+            is_lower_sb,
+            a
+        )
+
+        sim.fill_edge_diagonal(
+            (space, 'p2.i->p1.o', freq.index, freq.index),
+            is_lower_sb,
+            a
+        )
+
+        # with sim.component_edge_fill2(space, 'p1.i->p2.o', freq.index, freq.index, is_lower_sb) as mat:
+        #     mat[:] = a*_Is
+        # with sim.component_edge_fill2(space, 'p2.i->p1.o', freq.index, freq.index, is_lower_sb) as mat:
+        #     mat[:] = a*_Is
 
         if sim.is_audio:
             carrier = sim.DC
@@ -765,7 +778,7 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
             f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
             factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
-            factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * fval)))
+            factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * freq.f)))
 
             # TODO (pjj): these seem to be the correct equations from the manual, but don't match
             # finesse 2 - where do the above equations come from?

@@ -154,7 +154,7 @@ class BaseMatrixSimulation(BaseSimulation):
                             if isinstance(owner, Space):
                                 self._submatrices[
                                     tuple(key)
-                                ] = self._M.get_sub_matrix_view(*iodx, smname)
+                                ] = self._M.get_sub_diagonal_view(*iodx, smname)
                             else:
                                 self._submatrices[
                                     tuple(key)
