@@ -165,6 +165,8 @@ cdef class BaseSimulation:
             for i in range(N):
                 mat[i] = conj(A[i])
 
+    cpdef _initialise_submatrices(self):
+        raise NotImplementedError()
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """

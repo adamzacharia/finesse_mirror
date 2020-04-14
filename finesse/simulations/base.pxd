@@ -80,6 +80,8 @@ cdef class BaseSimulation:
     cdef fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
     cdef fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
 
+    cpdef _initialise_submatrices(self)
+
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
 

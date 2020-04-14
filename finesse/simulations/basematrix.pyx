@@ -62,7 +62,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         """
         return self._Mq
 
-    def _initialise_submatrices(self):
+    cpdef _initialise_submatrices(self):
         from finesse.components import FrequencyGenerator, Space
 
         submatrices_to_alloc = []
@@ -88,9 +88,11 @@ cdef class BaseMatrixSimulation(BaseSimulation):
             # For each connection this element wants...
             for name in owner._registered_connections:
                 # convert weak ref (input, output)
-                nio = tuple(
-                    (owner.nodes[_] for _ in owner._registered_connections[name])
-                )
+                nio = []
+                for _ in owner._registered_connections[name]:
+                    nio.append(owner.nodes[_])
+
+                nio = tuple(nio)
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
