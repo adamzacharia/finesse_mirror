@@ -4,11 +4,14 @@ Finesse functions and class methods.
 
 import sys
 import traceback
+import re
 
+
+# adf: is this the right way to access the Tracebacks object
 import finesse
 
 try:
-    from IPython.core.ultratb import AutoFormattedTB, VerboseTB
+    from IPython.core.ultratb import AutoFormattedTB
 except ImportError:
     AutoFormattedTB = None
 
