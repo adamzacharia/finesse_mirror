@@ -67,6 +67,8 @@ class BaseMatrixSimulation(BaseSimulation):
     def _initialise_submatrices(self):
         from finesse.components import FrequencyGenerator, Space
 
+        submatrices_to_alloc = []
+
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():
             Nsm = node_inf["nfreqs"]
@@ -140,34 +142,36 @@ class BaseMatrixSimulation(BaseSimulation):
                         assert len(iodx) == 2
                         assert len(key) == 4
 
-                        if tuple(key) not in self._submatrices:
-                            smname = "{}__{}__{}".format(name, *tags)
-
-                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
-                            # Then we get a view of the underlying matrix which we set the values
-                            # with. Store one for each frequency. By requesting this view we are
-                            # telling the matrix that these elements should be non-zero in the
-                            # model.
-
-                            # TODO, there should be a better registry for diagonals
-                            # support
-                            if isinstance(owner, Space):
-                                self._submatrices[
-                                    tuple(key)
-                                ] = self._M.get_sub_diagonal_view(*iodx, smname)
-                            else:
-                                self._submatrices[
-                                    tuple(key)
-                                ] = self._M.get_sub_matrix_view(*iodx, smname)
-                        else:
-                            # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                                raise Exception(
-                                    "Requested submatrix has already been requested,"
-                                    "but new one has different indices"
-                                )
-                            else:
-                                continue
+                        submatrices_to_alloc.append((iodx, key, owner))
 
             _done[owner] = True
+
+        # Now we have got a list of all the  submatrices we'll need we
+        # can now go about allocating them.
+        for iodx, key, owner in submatrices_to_alloc:
+            if tuple(key) not in submatrices_to_alloc:
+                smname = "{}__{}__{}".format(name, *tags)
+
+                # print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                # Then we get a view of the underlying matrix which we set the values
+                # with. Store one for each frequency. By requesting this view we are
+                # telling the matrix that these elements should be non-zero in the
+                # model.
+                if isinstance(owner, Space):
+                    self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(
+                        *iodx, smname
+                    )
+                else:
+                    self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(
+                        *iodx, smname
+                    )
+            else:
+                # Check if we've just requested the same submatrix.
+                sm = self._submatrices[tuple(key)]
+                if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                    raise Exception(
+                        "Requested submatrix has already been requested,"
+                        "but new one has different indices"
+                    )
+                else:
+                    continue
