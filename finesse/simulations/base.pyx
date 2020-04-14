@@ -584,6 +584,7 @@ cdef class BaseSimulation:
 
         self._initialise_nodes()
         self._initialise_elements()
+
         if init_submatrices:
             self._initialise_submatrices()
 
@@ -601,7 +602,6 @@ cdef class BaseSimulation:
 
     cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list
-
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
@@ -638,7 +638,6 @@ cdef class BaseSimulation:
 
         #self.frequencies = frequencies
         #self.frequencies = np.array(frequencies, dtype=object)
-
         self.frequencies = tuple(frequencies)
 
         # We loop over frequencies a lot. Here we make a c-struct array
@@ -764,10 +763,6 @@ cdef class BaseSimulation:
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError
 
-    cpdef _initial_fill(self):
-        self._fill()
-        self.initial_filled = dict.fromkeys(self.initial_filled, True)
-
     cdef _update_frequency_info(self):
         self.frequency_map = {f.f : f for f in self.frequencies}
         cdef int i
@@ -790,6 +785,10 @@ cdef class BaseSimulation:
             self._clear_rhs()
         if fill_rhs:
             self.fill_rhs()
+
+    cpdef _initial_fill(self):
+        self._fill()
+        self.initial_filled = dict.fromkeys(self.initial_filled, True)
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

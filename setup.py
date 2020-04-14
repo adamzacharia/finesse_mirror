@@ -125,6 +125,7 @@ def ext_modules():
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
+        ("simulations/basematrix.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),

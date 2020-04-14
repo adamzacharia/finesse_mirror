@@ -46,7 +46,6 @@ cdef class BaseSimulation:
         frequency_info_t[:] frequency_info
         readonly tuple frequencies
         readonly int num_frequencies
-
         readonly dict frequency_map
         int _Nf
 
@@ -73,6 +72,7 @@ cdef class BaseSimulation:
         list _compute_knm_matrices
         list _set_gouy_phases
 
+
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
 
@@ -94,3 +94,15 @@ cdef class BaseSimulation:
     cpdef run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
 
     cpdef int modal_update(self, bint force=?)
+
+    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
+    cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
+    cpdef fill(self, bint fill_all=?)
+    cpdef fill_rhs(self)
+    cpdef fill_qnoise_rhs(self)
+    cpdef _setup_frequencies(self)
+    cpdef _initialise_nodes(self)
+    cpdef _initialise_elements(self)
+    cdef _update_frequency_info(self)
+    cpdef _fill(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
+    cpdef _initial_fill(self)

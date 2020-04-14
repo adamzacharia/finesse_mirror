@@ -894,8 +894,7 @@ def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index
         pc = power_coeffs.get((n, m), 0 + 0j)
 
         sim.set_source(
-            field_idx = (laser.p1.o, fsrc_index, i),
-            vector = Ein*pc,
+            laser.p1.o, fsrc_index, i, Ein*pc,
         )
 
 def laser_fill_signal(object laser, BaseSimulation sim, dict values):
