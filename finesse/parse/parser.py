@@ -17,6 +17,7 @@ import finesse.gaussian as gaussian
 import finesse.locks as locks
 from finesse.model import Model
 from finesse.kat import Kat
+from finesse.exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -782,41 +783,3 @@ class _KatYACC(Parser):
             return
         msg = f"Got unexpected token {p.value} of type {p.type}"
         self.errors.append((msg, p.lineno, p.index))
-
-
-class KatParserError(ValueError):  # __NODOC__
-    """Kat file parser error"""
-
-    def __init__(self, errors, text, **kwargs):
-        message = "\n"
-        for error in errors:
-            lineno = error[1]
-            idx = error[2]
-            if lineno is None:
-                # There is no lineno, as this was an end-of-file error,
-                # so assume error was on last non-empty line
-                line = re.findall(r"[^\s]", text)[-1]
-                pos = len(text) - 1
-            else:
-                line = text.split("\n")[lineno - 1]
-                pos = self.find_column(text, idx)
-            expected = ""
-            for pattern, exp in self.expected.items():
-                if exp is not None and re.match(pattern, line) is not None:
-                    expected = f", expected '{exp}'"
-                    break
-            message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
-            message += line + "\n"
-            message += " " * (pos - 1) + "^\n"
-
-        super().__init__(message.rstrip("\n"), **kwargs)
-
-    @staticmethod
-    def find_column(text, index):
-        last_cr = text.rfind("\n", 0, index)
-        if last_cr < 0:
-            last_cr = 0
-        column = index - last_cr
-        return column
-
-    expected = {}
