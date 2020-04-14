@@ -16,12 +16,12 @@ Properties
     :toctree: generated/
 
     Lock.locked
-	Lock.initial_only
-	Lock.error_signal
-	Lock.feedback_signal
-	Lock.feedback_param
-	Lock.gain
-	Lock.accuracy
+    Lock.initial_only
+    Lock.error_signal
+    Lock.feedback_signal
+    Lock.feedback_param
+    Lock.gain
+    Lock.accuracy
 
 Methods
 =======
@@ -29,7 +29,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Lock.__init__
+    Lock.__init__
     Lock.reset
-	Lock.set_sim_handles
-	Lock.run
+    Lock.run

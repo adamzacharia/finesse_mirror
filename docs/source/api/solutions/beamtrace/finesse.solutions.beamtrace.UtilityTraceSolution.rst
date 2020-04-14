@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     UtilityTraceSolution.beamsizes
-	UtilityTraceSolution.distances
+    UtilityTraceSolution.distances
 
 Methods
 =======
@@ -24,5 +24,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	UtilityTraceSolution.__init__
+    UtilityTraceSolution.__init__
     UtilityTraceSolution.plot

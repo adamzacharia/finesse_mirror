@@ -30,7 +30,6 @@ details of the underlying methods used.
 
     finesse.element
     finesse.frequency
-    finesse.kat
     finesse.model
 
 .. rubric:: The simulation, analyses and their outputs

@@ -16,8 +16,8 @@ Properties
     :toctree: generated/
 
     ParameterRef.parameter
-	ParameterRef.name
-	ParameterRef.owner
+    ParameterRef.name
+    ParameterRef.owner
 
 Methods
 =======
@@ -25,5 +25,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	ParameterRef.__init__
+    ParameterRef.__init__
     ParameterRef.eval

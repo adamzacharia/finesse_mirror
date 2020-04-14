@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     SimulationTraceSolution.data_qx
-	SimulationTraceSolution.data_qy
+    SimulationTraceSolution.data_qy
 
 Methods
 =======
@@ -24,5 +24,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	SimulationTraceSolution.__init__
+    SimulationTraceSolution.__init__
     SimulationTraceSolution.print

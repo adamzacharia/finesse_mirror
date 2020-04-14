@@ -13,7 +13,14 @@ Classes
     :toctree: camera/
 
     Camera
-	ComplexCamera
-	CCD
-	ScanLine
-	Pixel
+    Image
+    ScanLine
+    Pixel
+    CCDCamera
+    CCD
+    CCDScanLine
+    CCDPixel
+    ComplexCamera
+    FieldCamera
+    FieldScanLine
+    FieldPixel

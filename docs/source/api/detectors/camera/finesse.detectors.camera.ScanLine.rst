@@ -15,15 +15,6 @@ Properties
 .. autosummary::
     :toctree: generated/
 
+    ScanLine.direction
     ScanLine.x
-	ScanLine.y
-	ScanLine.direction
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-	ScanLine.__init__
-    ScanLine.get_output
+    ScanLine.y

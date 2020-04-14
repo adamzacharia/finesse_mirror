@@ -16,12 +16,12 @@ Properties
     :toctree: generated/
 
     ABCDSolution.Mx
-	ABCDSolution.My
-	ABCDSolution.M
-	ABCDSolution.A
-	ABCDSolution.B
-	ABCDSolution.C
-	ABCDSolution.D
+    ABCDSolution.My
+    ABCDSolution.M
+    ABCDSolution.A
+    ABCDSolution.B
+    ABCDSolution.C
+    ABCDSolution.D
 
 Methods
 =======
@@ -29,5 +29,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	ABCDSolution.__init__
+    ABCDSolution.__init__
     ABCDSolution.eval

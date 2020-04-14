@@ -13,10 +13,10 @@ Classes
     :toctree: node/
 
     Port
-	Node
-	MechanicalNode
-	ElectricalNode
-	OpticalNode
+    Node
+    MechanicalNode
+    ElectricalNode
+    OpticalNode
 
 Enums
 =====
@@ -25,4 +25,4 @@ Enums
     :toctree: node/
 
     NodeType
-	NodeDirection
+    NodeDirection

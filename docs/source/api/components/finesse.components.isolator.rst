@@ -14,6 +14,14 @@ Classes
 
     Isolator
 
+Dataclasses
+===========
+
+.. autosummary::
+    :toctree: isolator/
+
+    IsolatorWorkspace
+
 Enums
 =====
 

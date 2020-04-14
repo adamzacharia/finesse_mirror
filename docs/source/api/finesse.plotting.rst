@@ -8,5 +8,5 @@
     :toctree: plotting/
 
     finesse.plotting.plot
-	finesse.plotting.style
-	finesse.plotting.tools
+    finesse.plotting.style
+    finesse.plotting.tools

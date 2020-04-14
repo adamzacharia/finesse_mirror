@@ -13,6 +13,6 @@ Classes
     :toctree: beamtrace/
 
     ABCDSolution
-	BaseTraceSolution
-	SimulationTraceSolution
-	UtilityTraceSolution
+    BaseTraceSolution
+    SimulationTraceSolution
+    UtilityTraceSolution

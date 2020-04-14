@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	PowerDetector.__init__
+    PowerDetector.__init__
     PowerDetector.get_output

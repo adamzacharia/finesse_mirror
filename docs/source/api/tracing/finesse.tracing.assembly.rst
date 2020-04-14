@@ -13,5 +13,5 @@ Classes
     :toctree: assembly/
 
     Assembly
-	FreeParameter
-	TargetParameter
+    FreeParameter
+    TargetParameter

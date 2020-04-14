@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     Space.gouy_x
-	Space.gouy_y
+    Space.gouy_y
 
 Methods
 =======
@@ -24,6 +24,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Space.__init__
+    Space.__init__
     Space.connect
-	Space.ABCD
+    Space.ABCD

@@ -16,5 +16,5 @@ Properties
     :toctree: generated/
 
     ModelElement.parameters
-	ModelElement.name
-	ModelElement.has_model
+    ModelElement.name
+    ModelElement.has_model

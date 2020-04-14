@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Joint.__init__
+    Joint.__init__
     Joint.connect

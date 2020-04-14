@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Tracer.__init__
+    Tracer.__init__
     Tracer.run

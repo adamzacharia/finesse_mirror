@@ -13,5 +13,5 @@ Functions
     :toctree: generated/
 
     matrix_stack
-	broadcast_deep
-	broadcast_shapes
+    broadcast_deep
+    broadcast_shapes

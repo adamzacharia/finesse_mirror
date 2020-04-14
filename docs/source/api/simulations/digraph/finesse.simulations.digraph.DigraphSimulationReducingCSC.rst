@@ -16,4 +16,4 @@ Methods
     :toctree: generated/
 
     DigraphSimulationReducingCSC.solve
-	DigraphSimulationReducingCSC.get_DC_out
+    DigraphSimulationReducingCSC.get_DC_out

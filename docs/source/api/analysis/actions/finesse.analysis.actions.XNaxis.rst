@@ -1,13 +1,13 @@
 ===================================
-``finesse.analysis.axes.BaseXAxis``
+``finesse.analysis.actions.XNaxis``
 ===================================
 
-.. currentmodule:: finesse.analysis.axes
+.. currentmodule:: finesse.analysis.actions
 
 Overview
 ========
 
-.. autoclass:: BaseXAxis
+.. autoclass:: XNaxis
 
 Methods
 =======
@@ -15,4 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-    BaseXAxis.sweep_vector
+    XNaxis.__init__
+    XNaxis.do

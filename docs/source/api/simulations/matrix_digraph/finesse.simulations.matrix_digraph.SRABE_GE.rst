@@ -13,4 +13,4 @@ Functions
     :toctree: generated/
 
     reduceGE
-	reduceGE_testing
+    reduceGE_testing

@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	FilterZPK.__init__
+    FilterZPK.__init__
     FilterZPK.eval

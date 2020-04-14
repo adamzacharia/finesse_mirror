@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Mirror.__init__
+    Mirror.__init__
     Mirror.ABCD

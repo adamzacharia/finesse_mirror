@@ -13,8 +13,8 @@ Classes
     :toctree: exceptions/
 
     FinesseException
-	ComponentNotConnected
-	ParameterLocked
-	NodeException
-	BeamTraceException
-	TotalReflectionError
+    ComponentNotConnected
+    ParameterLocked
+    NodeException
+    BeamTraceException
+    TotalReflectionError

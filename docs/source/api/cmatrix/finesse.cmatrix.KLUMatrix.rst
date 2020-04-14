@@ -16,5 +16,5 @@ Methods
     :toctree: generated/
 
     KLUMatrix.factor
-	KLUMatrix.refactor
-	KLUMatrix.solve
+    KLUMatrix.refactor
+    KLUMatrix.solve

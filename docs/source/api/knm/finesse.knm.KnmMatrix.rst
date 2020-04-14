@@ -23,6 +23,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	KnmMatrix.__init__
+    KnmMatrix.__init__
     KnmMatrix.get
     KnmMatrix.plot

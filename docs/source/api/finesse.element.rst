@@ -13,11 +13,11 @@ Classes
     :toctree: element/
 
     Symbol
-	Constant
-	Operation
-	ParameterRef
-	Parameter
-	ModelElement
+    Constant
+    Operation
+    ParameterRef
+    Parameter
+    ModelElement
 
 Enums
 =====
@@ -34,5 +34,5 @@ Functions
     :toctree: generated/
 
     display
-	any_changing
-	model_parameter
+    as_symbol
+    model_parameter

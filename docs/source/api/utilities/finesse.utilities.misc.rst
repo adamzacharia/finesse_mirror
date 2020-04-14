@@ -12,9 +12,10 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-	construct_grids
+    construct_grids
     valid_name
-	check_name
-	pairwise
-	find
-	find_nearest
+    check_name
+    pairwise
+    find
+    find_nearest
+    ngettext

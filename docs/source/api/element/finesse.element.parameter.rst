@@ -16,13 +16,13 @@ Properties
     :toctree: generated/
 
     Parameter.rebuild
-	Parameter.ref
-	Parameter.is_changing
-	Parameter.units
-	Parameter.name
-	Parameter.component
-	Parameter.owner
-	Parameter.locked
+    Parameter.ref
+    Parameter.is_changing
+    Parameter.units
+    Parameter.name
+    Parameter.component
+    Parameter.owner
+    Parameter.locked
 
 Methods
 =======
@@ -30,8 +30,11 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Parameter.__init__
+    Parameter.__init__
     Parameter.is_tunable
-	Parameter.resolve
-	Parameter.eval
-	Parameter.value
+    Parameter.resolve
+    Parameter.eval
+    Parameter.value
+    Parameter.getter
+    Parameter.setter
+    Parameter.func

@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     OpticalPath.data
-	OpticalPath.nodes_only
-	OpticalPath.components_only
-	OpticalPath.spaces
-	OpticalPath.length
+    OpticalPath.nodes_only
+    OpticalPath.components_only
+    OpticalPath.spaces
+    OpticalPath.length

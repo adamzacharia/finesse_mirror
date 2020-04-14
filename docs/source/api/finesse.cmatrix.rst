@@ -13,6 +13,6 @@ Classes
     :toctree: cmatrix/
 
     CCSMatrix
-	SubCCSMatrixView
-	SubCCSMatrixViewDiagonal
-	KLUMatrix
+    SubCCSMatrixView
+    SubCCSMatrixViewDiagonal
+    KLUMatrix
