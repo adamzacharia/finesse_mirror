@@ -1,9 +1,8 @@
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
-from finesse.element import Parameter
+from finesse.element import ParameterLocked
 import numpy as np
-from copy import copy
 from finesse import _CONFIG
 
 import logging
@@ -12,16 +11,17 @@ import textwrap
 LOGGER = logging.getLogger(__name__)
 import weakref
 import finesse
-import time
-import asyncio
-import numpy as np
-from finesse.solutions import BaseSolution
 from copy import deepcopy
+
+
+def get_param(model, attr):
+    el, p = attr.split(".")
+    return getattr(model.elements[el], p)
 
 
 class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
     def __init__(self, action, makes_solution=False, parameters_changing=tuple()):
-        if action.name is None and makes_solution == True:
+        if action.name is None and makes_solution is True:
             raise Exception("A name must be supplied if an action produces a solution")
         super().__init__(action.name)
         self.action = weakref.ref(action)
@@ -81,9 +81,7 @@ class Action:
         info = AnalysisStepInfo(Action("Start"))
         self.fill_info(info)
 
-        params = (
-            model.reduce_get_attr(pstr) for pstr in info.get_all_parameters_changing()
-        )
+        params = (get_param(model, pstr) for pstr in info.get_all_parameters_changing())
 
         for p in params:
             p.is_tunable = True
@@ -196,7 +194,7 @@ class StepParamND(Action):
             self.folder_on_complete.fill_info(info)
 
     def do(self, s_prev, model: finesse.model.Model):
-        params = tuple(model.reduce_get_attr(p) for p in self._info.parameters_changing)
+        params = tuple(get_param(model, p) for p in self._info.parameters_changing)
         assert model.is_built
 
         if len(params) > 0:
@@ -274,8 +272,7 @@ class XNaxis(StepParamND):
         model = model.deepcopy()
 
         params = (
-            model.reduce_get_attr(pstr)
-            for pstr in self._info.get_all_parameters_changing()
+            get_param(model, pstr) for pstr in self._info.get_all_parameters_changing()
         )
 
         for p in params:
@@ -499,7 +496,7 @@ class Parallel(Action):
         for arg, pc in zip(self.args, self.params_changing):
             model = deepcopy(MODEL)
 
-            params = (model.reduce_get_attr(pstr) for pstr in pc)
+            params = (get_param(model, pstr) for pstr in pc)
 
             for p in params:
                 p.is_tunable = True
