@@ -28,15 +28,12 @@ The Finesse Model
 
 To represent the above layout with a Finesse model we can write the following Python code:
 
-.. plot::
-    :include-source:
-    :context:
-    :nofigs:
+.. jupyter-execute::
 
     import finesse
 
-    ifo = finesse.Kat()
-    ifo.parse("""
+    kat = finesse.Model()
+    kat.parse("""
     # add a Laser named L0 with a power of 1 W
     l L0 P=1
 
@@ -61,22 +58,51 @@ To represent the above layout with a Finesse model we can write the following Py
     pd trns ETM.p2.o
     """)
 
-This creates a model of a Fabry-Perot cavity with a length of 1 metre and equal reflectivities on both
-the input mirror and end mirror. The input laser power is set to 1 W.
+This creates a model of a Fabry-Perot cavity with a length of 1 metre and equal reflectivities on
+both the input mirror and end mirror. The input laser power is set to 1 W.
 
 Plotting the Outputs
 --------------------
 
 To run this model and plot the outputs from the power-detectors we can simply write:
 
-.. plot::
-    :include-source:
-    :context:
+.. todo::
 
-    out = ifo.run()
-    out.plot(logy=True)
+    The semicolon below is used to stop the stdout output from ``plot()`` below. Ideally it should
+    be removed, e.g. once there is a way in jupyter-sphinx to suppress stdout. See
+    https://github.com/jupyter/jupyter-sphinx/issues/109.
+
+.. jupyter-execute::
+
+    out = kat.run()
+    out.plot(logy=True);
 
 The ``logy`` flag passed to the plot method here tells the plotting routines to use a log-scale
 on the y-axis of any produced figures.
 
-The figure produced from this example is shown above.
+Printing Model Information
+--------------------------
+
+A quick summary of the model can be retrieved by printing it:
+
+.. jupyter-execute::
+
+    print(kat)
+
+Printing Component Connections
+------------------------------
+
+It is often useful to show the connections between components as a tree, with components as nodes
+and connected components as branches. Such a tree can be printed in the following way:
+
+.. jupyter-execute::
+
+    print(kat.component_tree(kat.L0))
+
+The argument to :meth:`~.Model.component_tree` is the component to start from (the tree's `root`).
+Any component in the model can be the tree root.
+
+.. note::
+
+    Models that contain cyclic connections (such as Sagnac interferometers) will not show one of the
+    connections that would create the cycle, to prevent infinite recursion.

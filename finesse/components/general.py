@@ -87,7 +87,7 @@ class InteractionType(enum.Enum):
     TRANSMISSION = 1
 
 
-class FrequencyGenerator(object):
+class FrequencyGenerator:
     """
     The base class for components which generate optical frequencies.
 
@@ -177,8 +177,6 @@ class Connector(ModelElement):
         # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
         self._recompute_abcd = {}
 
-        self.knm_matrices = {}
-        self.knm_losses = {}
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
     def __repr__(self):

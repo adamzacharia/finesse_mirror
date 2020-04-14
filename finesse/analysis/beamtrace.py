@@ -3,45 +3,9 @@ Tasks involving tracing beams and computing ABCD matrices.
 """
 
 import logging
-
-from finesse.analysis.base import BaseAnalysis
-
+import finesse
 
 LOGGER = logging.getLogger(__name__)
-
-
-class BeamTrace(BaseAnalysis):
-    """Analysis for tracing the beam throughout an entire model."""
-
-    def __init__(self, model, **kwargs):
-        super().__init__(model)
-        self.kwargs = kwargs
-
-    def _run(self):
-        self._solution = self.model.beam_trace(**self.kwargs)
-
-
-class UtilityTrace(BaseAnalysis):
-    """Perform a utility beam trace on a pre-defined path of a model."""
-
-    def __init__(self, model, q_in, **kwargs):
-        super().__init__(model)
-        self.q_in = q_in
-        self.kwargs = kwargs
-
-    def _run(self):
-        self._solution = self.model.utility_trace(self.q_in, **self.kwargs)
-
-
-class ABCD(BaseAnalysis):
-    """Compute a composite ABCD matrix over a given path of a model."""
-
-    def __init__(self, model, **kwargs):
-        super().__init__(model)
-        self.kwargs = kwargs
-
-    def _run(self):
-        self._solution = self.model.ABCD(**self.kwargs)
 
 
 def beam_trace(model, **kwargs):
@@ -58,7 +22,8 @@ def beam_trace(model, **kwargs):
     out : :class:`SimulationTraceSolution`
         The solution object for the model beam trace.
     """
-    return BeamTrace(model, **kwargs).run()
+    analysis = finesse.analysis.actions.BeamTrace("beam_trace", **kwargs)
+    return analysis.run(model).get(analysis.name)
 
 
 def utility_trace(model, q_in, **kwargs):
@@ -75,7 +40,8 @@ def utility_trace(model, q_in, **kwargs):
     out : :class:`UtilityTraceSolution`
         The solution object for the utility beam trace on the model.
     """
-    return UtilityTrace(model, q_in, **kwargs).run()
+    analysis = finesse.analysis.actions.UtilityTrace("utility_trace", q_in, **kwargs)
+    return analysis.run(model).get(analysis.name)
 
 
 def abcd(model, **kwargs):
@@ -95,4 +61,5 @@ def abcd(model, **kwargs):
         planes is returned, otherwise a single one of these is returned
         corresponding to the `direction` given.
     """
-    return ABCD(model, **kwargs).run()
+    analysis = finesse.analysis.actions.ABCD("abcd_trace", **kwargs)
+    return analysis.run(model).get(analysis.name)

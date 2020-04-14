@@ -16,7 +16,6 @@ import finesse.detectors as detectors
 import finesse.gaussian as gaussian
 import finesse.locks as locks
 from finesse.model import Model
-from finesse.kat import Kat
 from finesse.exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
@@ -92,10 +91,13 @@ class KatParser:
             "bp": detectors.BeamPropertyDetector,
             "cp": detectors.CavityPropertyDetector,
             "ccd": detectors.CCD,
-            "line": detectors.ScanLine,
+            "ccdline": detectors.CCDScanLine,
+            "ccdpx": detectors.CCDPixel,
+            "fcam": detectors.FieldCamera,
+            "fline": detectors.FieldScanLine,
+            "fpx": detectors.FieldPixel,
             "motion_detector": detectors.MotionDetector,
             "xd": detectors.MotionDetector,
-            "px": detectors.Pixel,
             "power_detector": detectors.PowerDetector,
             "pd": detectors.PowerDetector,
             "splitpd": detectors.SplitPD,
@@ -118,7 +120,9 @@ class KatParser:
     }
 
     analysis_constructors = {
-        "xaxis": analysis.axes.X1Axis,
+        "xaxis": analysis.actions.Xaxis,
+        "x2axis": analysis.actions.X2axis,
+        "x3axis": analysis.actions.X3axis,
     }
 
     def __init__(self, prefix=None):
@@ -321,13 +325,18 @@ class KatParser:
                 raise
 
         if not analyses:
-            analyses.append(analysis.axes.X0Axis(model))
+            analyses.append(analysis.actions.Noxaxis())
+        elif len(analyses) > 1:
+            raise ValueError(
+                "Multiple analysis commands were found. Please combine multiple analyses using serial or parallel"
+            )
 
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve(imports)
 
-        return Kat(model, analyses)
+        model.analysis = analyses[0]
+        return model
 
 
 class _KatLEX(Lexer):
@@ -361,7 +370,7 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    @_("xaxis")
+    @_("xaxis", "parallel")
     def ANALYSIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
@@ -388,6 +397,7 @@ class _KatLEX(Lexer):
         "isolator",
         "variable",
         "splitpd",
+        "ccdline",
         "cavity",
         "mirror",
         "const",
@@ -395,7 +405,8 @@ class _KatLEX(Lexer):
         "laser",
         "qshot",
         "space",
-        "xaxis",
+        "ccdpx",
+        "fline",
         "attr",
         "fsig",
         "func",
@@ -404,8 +415,10 @@ class _KatLEX(Lexer):
         "line",
         "lock",
         "mask",
+        "fcam",
         "cav",
         "ccd",
+        "fpx",
         "dbs",
         "mod",
         "put",

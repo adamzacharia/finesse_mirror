@@ -6,12 +6,13 @@ import logging
 import numbers
 
 import numpy as np
-
+from finesse import constants
 import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     dc_pd_output,
     mixer_pd_output,
 )
+from finesse.detectors.compute.power import PDWorkspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -51,7 +52,7 @@ class PowerDetector(Detector):
         List of mixer demodulation frequencies (in Hz).
 
     phases : list[float], optional
-        List of mixer demodulation phases (in Hz).
+        List of mixer demodulation phases (in degrees).
     """
 
     def __init__(self, name, node, freqs=None, phases=None):
@@ -64,10 +65,10 @@ class PowerDetector(Detector):
             self.__mode = "dc"
             dtype = np.float64
         elif len(phases) == len(freqs):
-            self.__mode = "mixer"
-            dtype = np.complex128
+            self.__mode = "mixer_real"
+            dtype = np.float64
         elif len(phases) == len(freqs) - 1:
-            self.__mode = "network"
+            self.__mode = "mixer_complex"
             dtype = np.complex128
         else:
             raise ValueError("'phases' must be as long as or one less than 'freqs'")
@@ -80,57 +81,110 @@ class PowerDetector(Detector):
             LOGGER.warn("PowerDetector only supports up to 9 demodulations.")
             freqs = freqs[:9]
             phases = phases[:9]
+
         for i, f in enumerate(freqs):
             setattr(self, f"f{i+1}", f)
+
         for i, p in enumerate(phases):
             setattr(self, f"phase{i+1}", p)
 
-    def get_output(self, DC, AC):
+    def _on_sim_start(self, DC, AC=None):
+        self.__do_p_updates = False
+        self.__do_f_updates = False
+
+        if self.__mode != "dc":
+            self.__update_freqs_phases()
+        else:
+            self.__N_demods = 0
+
         dc_node_id = DC.node_id(self._node)
         if AC is not None:
             ac_node_id = AC.node_id(self._node)
         else:
             ac_node_id = 0
+
+        DC.ws[self] = PDWorkspace(
+            self.__N_demods,
+            self._model._EPSILON0_C,
+            DC,
+            AC,
+            dc_node_id,
+            ac_node_id,
+            DC.homs_view,
+            self.mask,
+            self.__mode == "mixer_complex",
+        )
+
+    def __update_freqs_phases(self):
+        # Check what will be changing and then make a list of floats/symbols
+        # that will need to be converted into a nump
+        self.__freqs = []
+        self.__phases = []
+        self.__max_phase_indices = []
+
+        for i in range(1, 10):
+            f = getattr(self, f"f{i}")
+            p = getattr(self, f"phase{i}")
+            self.__freqs.append(f if f.is_changing else f.eval())
+            self.__phases.append(p if p.is_changing else p.eval())
+
+            if p.value == "max":
+                if p.is_changing:
+                    raise NotImplementedError("Tuning a `max` phase needs to be tested")
+                self.__phases[i - 1] = 0
+                self.__max_phase_indices.append(phase_index)
+
+            if p.is_changing:
+                self.__do_p_updates = True
+                if p.value is None:
+                    self.__phases[i - 1] = 0
+
+            if f.is_changing:
+                self.__do_f_updates = True
+                if f.value is None:
+                    self.__freqs[i - 1] = 0
+
+        # Count how many non-None frequency elements we have
+        Nf = 0
+        Np = 0
+        for i in range(9):
+            if self.__freqs[i] is not None:
+                Nf += 1
+            if self.__phases[i] is not None:
+                Np += 1
+
+        self.__N_demods = Nf
+        self.__freqs = self.__freqs[:Nf]
+        self.__phases = self.__phases[:Np]
+        self.__max_phase_indices = np.array(self.__max_phase_indices, dtype=np.int64)
+        self.__np_freqs = np.zeros((Nf,), dtype=np.float64)
+        self.__np_phases = np.zeros((Np,), dtype=np.float64)
+        self.__np_freqs[:] = self.__freqs
+        self.__np_phases[:] = self.__phases
+        np.deg2rad(self.__np_phases, out=self.__np_phases)
+
+    def get_output(self, DC, AC):
+        ws = DC.ws[self]
+
         if self.__mode == "dc":
-            power = dc_pd_output(DC, dc_node_id, DC.homs_view, self.mask, self._beats)
+            power = dc_pd_output(ws)
+            return self.dtype(power)
         else:
-            values, is_changing = self._eval_parameters()
-
-            freqs = []
-            phases = []
-            for k, v in values.items():
-                if v is None:
-                    continue
-                if k.startswith("f"):
-                    freqs.append(v)
-                elif k.startswith("phase"):
-                    phases.append(v)
-
-            max_phase_indices = []
-            for phase_index, phase in enumerate(phases):
-                if phase == "max":
-                    phases[phase_index] = 0
-                    max_phase_indices.append(phase_index)
-
-            freqs = np.array(freqs, dtype=np.double)
-            phases = np.radians(np.array(phases, dtype=np.double))
-            max_phase_indices = np.array(max_phase_indices, dtype=np.int64)
+            # Casting the list into the numpy array will call float/eval on any symbol
+            if self.__do_f_updates:
+                self.__np_freqs[:] = self.__freqs
+            if self.__do_p_updates:
+                self.__np_phases[:] = self.__phases
+                self.__np_phases = np.deg2rad(self.__np_phases)
 
             power = mixer_pd_output(
-                DC,
-                AC,
-                dc_node_id,
-                ac_node_id,
-                DC.homs_view,
-                self.mask,
-                freqs,
-                phases,
-                max_phase_indices,
-                self.__mode == "network",
-                self._beats,
+                ws, self.__np_freqs, self.__np_phases, self.__max_phase_indices
             )
 
-        return self.dtype(power)
+            if self.__mode == "mixer_complex":
+                return power
+            else:
+                return power.real
 
 
 @model_parameter("f1", None, Rebuild.Frequencies)

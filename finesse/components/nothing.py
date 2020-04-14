@@ -47,6 +47,7 @@ class Nothing(Connector):
         )
 
     def _on_build(self, sim):
+
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 
     def _fill_matrix(self, sim):

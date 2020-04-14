@@ -2,6 +2,7 @@ channels:
 - default
 - conda
 dependencies:
+  - make
   - suitesparse
   - numpy >= 1.11.0
   - scipy >= 1.4.0

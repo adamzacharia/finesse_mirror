@@ -39,7 +39,10 @@ class ABCDSolution(BaseSolution):
         Flag indicating whether the calculations are symbolic.
     """
 
-    def __init__(self, M, direction, symbolic):
+    def __init__(self, name, M, direction, symbolic):
+        super().__init__(name)
+        self.empty = False  # tree drawing fill circle
+
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -183,9 +186,10 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         The model instance associated with the trace.
     """
 
-    def __init__(self, trace_results, model):
+    def __init__(self, name, trace_results):
+        super().__init__(name)
         self._data = trace_results
-        self._model = model
+        self.empty = False  # tree drawing fill circle
 
     @abc.abstractmethod
     def __str__(self):
@@ -193,17 +197,6 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 
     def print(self):
         print(str(self))
-
-    def __deepcopy__(self, memo):
-        result = self._obj_copy()
-        memo[id(self)] = result
-        for k, v in self.__dict__.items():
-            setattr(result, k, deepcopy(v, memo))
-        return result
-
-    @abc.abstractmethod
-    def _obj_copy(self):
-        raise NotImplementedError
 
     def __getitem__(self, node):
         return self._data[node]
@@ -219,8 +212,8 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, name, trace_results, model):
+        super().__init__(name, trace_results)
 
         self.__informative = OrderedDict()
         self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
@@ -236,6 +229,8 @@ class SimulationTraceSolution(BaseTraceSolution):
                 )
             else:
                 self.__informative[node] = (qx, qx.w, qx.gouy())
+
+        self.__ordered = self.__ordered_informative(model)
 
     @property
     def data_qx(self):
@@ -270,7 +265,7 @@ class SimulationTraceSolution(BaseTraceSolution):
             path_map = {node: self.__informative[node] for node in path.nodes_only}
             print(self.__make_table(path_map))
 
-    def __ordered_informative(self):
+    def __ordered_informative(self, model):
         lsr_nodes = [
             n for n in self.__informative.keys() if isinstance(n.component, Laser)
         ]
@@ -283,13 +278,11 @@ class SimulationTraceSolution(BaseTraceSolution):
         # traverse the network from the laser outputs
         for lsr_node in lsr_out_nodes:
             dfs = list(
-                nx.dfs_preorder_nodes(
-                    self._model.optical_network, source=lsr_node.full_name
-                )
+                nx.dfs_preorder_nodes(model.optical_network, source=lsr_node.full_name)
             )
 
             for node_name in dfs:
-                node = self._model.network.nodes[node_name]["weakref"]()
+                node = model.network.nodes[node_name]["weakref"]()
                 ordered[node] = self.__informative[node]
 
         # tack on nodes which weren't directly reachable from a laser source traversal
@@ -339,15 +332,12 @@ class SimulationTraceSolution(BaseTraceSolution):
 
         return self.__make_table(ordered)
 
-    def _obj_copy(self):
-        return type(self)(deepcopy(self._data), self._model)
-
 
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
 
-    def __init__(self, trace_results, model, q_in, q_out, **kwargs):
-        super().__init__(trace_results, model, **kwargs)
+    def __init__(self, name, trace_results, q_in, q_out, **kwargs):
+        super().__init__(name, trace_results, **kwargs)
         self.q_in = q_in
         self.q_out = q_out
 
@@ -382,11 +372,6 @@ class UtilityTraceSolution(BaseTraceSolution):
         ]
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
-
-    def _obj_copy(self):
-        return type(self)(
-            deepcopy(self._data), self._model, q_in=self.q_in, q_out=self.q_out,
-        )
 
     @property
     def beamsizes(self):

@@ -9,7 +9,17 @@ descriptions of what is contained in each.
 from finesse.detectors.general import Detector, SymbolDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
-from finesse.detectors.camera import CCD, Pixel, ComplexCamera, ScanLine
+from finesse.detectors.camera import (
+    Camera,
+    CCDCamera,
+    CCD,
+    CCDScanLine,
+    CCDPixel,
+    ComplexCamera,
+    FieldCamera,
+    FieldScanLine,
+    FieldPixel,
+)
 from finesse.detectors.cavity_detector import CavityProperty, CavityPropertyDetector
 from finesse.detectors.gouy import Gouy
 from finesse.detectors.knmdetector import KnmDetector
@@ -24,10 +34,15 @@ __all__ = (
     "AmplitudeDetector",
     "BeamProperty",
     "BeamPropertyDetector",
+    "Camera",
+    "CCDCamera",
     "CCD",
-    "Pixel",
+    "CCDScanLine",
+    "CCDPixel",
     "ComplexCamera",
-    "ScanLine",
+    "FieldCamera",
+    "FieldScanLine",
+    "FieldPixel",
     "CavityProperty",
     "CavityPropertyDetector",
     "Gouy",

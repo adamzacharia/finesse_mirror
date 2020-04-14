@@ -8,7 +8,7 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 
-class DeferredMatrixStore(object):
+class DeferredMatrixStore:
     """
     This object holds (or doesn't) a scalar, diagonal, or dense matrix.
     This allows the numerical tricks used by the KLUSimulation and solver

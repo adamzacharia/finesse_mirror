@@ -1,6 +1,7 @@
 """Test cases for shallow copying models."""
 
 import copy
+import numpy as np
 import pytest
 
 
@@ -23,43 +24,59 @@ def shallow_copied_model(complicated_ifo_for_copying):
     return complicated_ifo_for_copying, copy.copy(complicated_ifo_for_copying)
 
 
-def test_shallow_copy_ids_dont_match(shallow_copied_model):
+def test_shallow_copied_model_ids_dont_match(shallow_copied_model):
     """Check that shallow copied model IDs are different."""
     original, copied = shallow_copied_model
     assert id(original) != id(copied)
 
 
-def test_shallow_copy_networks_match(shallow_copied_model):
+def test_deep_copied_model_have_same_properties(shallow_copied_model):
+    """Check that shallow copied models have the same properties."""
+    original, copied = shallow_copied_model
+    assert original.maxtem == copied.maxtem
+    assert np.all(original.homs == copied.homs)
+    assert original.phase_config == copied.phase_config
+    assert original.lambda0 == copied.lambda0
+    assert original.epsilon == copied.epsilon
+
+
+def test_shallow_copied_model_networks_match(shallow_copied_model):
     """Check that shallow copied model networks are the same."""
     original, copied = shallow_copied_model
     assert original.network == copied.network
 
 
-def test_shallow_copy_optical_networks_match(shallow_copied_model):
+def test_shallow_copied_model_optical_networks_match(shallow_copied_model):
     """Check that shallow copied model optical networks are the same."""
     original, copied = shallow_copied_model
     assert original.optical_network == copied.optical_network
 
 
-def test_shallow_copy_cavities_match(shallow_copied_model):
+def test_shallow_copied_model_cavities_match(shallow_copied_model):
     """Check that shallow copied model cavities are the same."""
     original, copied = shallow_copied_model
     assert original.cavities == copied.cavities
 
 
-def test_shallow_copy_components_match(shallow_copied_model):
+def test_shallow_copied_model_gauss_commands_match(shallow_copied_model):
+    """Check that shallow copied model gauss commands are the same."""
+    original, copied = shallow_copied_model
+    assert original.gauss_commands == copied.gauss_commands
+
+
+def test_shallow_copied_model_components_match(shallow_copied_model):
     """Check that shallow copied model components are the same."""
     original, copied = shallow_copied_model
     assert original.components == copied.components
 
 
-def test_shallow_copy_detectors_match(shallow_copied_model):
+def test_shallow_copied_model_detectors_match(shallow_copied_model):
     """Check that shallow copied model detectors are the same."""
     original, copied = shallow_copied_model
     assert original.detectors == copied.detectors
 
 
-def test_shallow_copy_elements_match(shallow_copied_model):
+def test_shallow_copied_model_elements_match(shallow_copied_model):
     """Check that shallow copied model elements are the same."""
     original, copied = shallow_copied_model
     assert original.elements == copied.elements

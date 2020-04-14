@@ -8,8 +8,8 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.components.matrixfill import modulator_fill
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.components.matrixfill import modulator_fill, ModulatorWorkspace
+from finesse.element import model_parameter, Rebuild
 from finesse.knm import KnmMatrix, compute_knm_matrix_bh, rev_all_gouy, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 from finesse.utilities import refractive_index
@@ -82,8 +82,6 @@ class Modulator(Connector, FrequencyGenerator):
         self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
-        self.__coupling_orders = {}
-
         # optic to optic couplings
         self._register_node_coupling(
             self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
@@ -92,6 +90,9 @@ class Modulator(Connector, FrequencyGenerator):
             self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
         )
 
+        self.__freqs_changing = None
+        self.__changing_check = set((self.midx, self.phase))
+
     def _modulation_frequencies(self):
         orders = list(range(-self.order, 1 + self.order))
         orders.pop(self.order)  # remove 0
@@ -99,11 +100,13 @@ class Modulator(Connector, FrequencyGenerator):
         return fm
 
     def _couples_frequency(self, sim, connection, f_in, f_out):
+        ws = sim.ws[self]
+
         if f_in == f_out:
             return True
-        elif (f_in, f_out) in self.__coupling_orders[sim]:
+        elif (f_in, f_out) in ws.coupling_orders:
             return True
-        elif (f_out, f_in) in self.__coupling_orders[sim]:
+        elif (f_out, f_in) in ws.coupling_orders:
             return True
         else:
             return False
@@ -140,18 +143,12 @@ class Modulator(Connector, FrequencyGenerator):
         self.__order = int(value)
 
     def _on_build(self, sim):
-        self.__coupling_orders[sim] = {}
-
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        ws = sim.ws[self] = ModulatorWorkspace()
+        ws.coupling_orders = {}
         self._allocate_knm_matrices(sim)
 
-        # set attributes for complete scattering matrices and corresponding
-        # losses for convenient access
-        self.K12 = self.knm_matrices["K12"]
-        self.K21 = self.knm_matrices["K21"]
-
         for f1 in sim.frequencies:
-            self.__coupling_orders[sim][f1, f1] = 0
+            ws.coupling_orders[f1, f1] = 0
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
                 order = df / float(self.f)
@@ -162,18 +159,18 @@ class Modulator(Connector, FrequencyGenerator):
                 order = int(round(order))
 
                 if abs(order) <= self.order:
-                    self.__coupling_orders[sim][f1, f2] = order
-                    self.__coupling_orders[sim][f2, f1] = -order
+                    ws.coupling_orders[f1, f2] = order
+                    ws.coupling_orders[f2, f1] = -order
 
     def _on_unbuild(self, sim):
-        if sim in self.__coupling_orders:
-            del self.__coupling_orders[sim]
+        ws = sim.ws[self]
+        del ws.coupling_orders
 
     def _update_source_frequency(self, sim, freq):
-        cporder = self.__coupling_orders[sim]
+        ws = sim.ws[self]
 
         for f2 in self._frequencies():
-            if (freq, f2) not in cporder:
+            if (freq, f2) not in ws.coupling_orders:
                 continue
 
             df = f2.f - freq.f
@@ -185,28 +182,30 @@ class Modulator(Connector, FrequencyGenerator):
             order = int(round(order))
 
             if abs(order) <= self.order:
-                cporder[freq, f2] = order
-                cporder[f2, freq] = -order
+                ws.coupling_orders[freq, f2] = order
+                ws.coupling_orders[f2, freq] = -order
 
     def _fill_matrix(self, sim):
+        ws = sim.ws[self]
         values, is_changing = self._eval_parameters()
-        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
         if (
             not sim.initial_filled[self]
-            or freqs_changing
-            or any_changing(is_changing, params=["midx", "phase"])
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         ):
-            modulator_fill(
-                self, sim, values, self.__coupling_orders[sim], self.mod_type
-            )
+            modulator_fill(self, sim, values, ws.coupling_orders, self.mod_type)
 
     def _allocate_knm_matrices(self, sim):
-        _I = np.eye(sim.nhoms, dtype=np.complex128)
-
-        couplings = ["12", "21"]
-        for c in couplings:
-            self.knm_matrices[f"K{c}"] = KnmMatrix(_I.copy(), self._model, self, kdir=c)
+        ws = sim.ws[self]
+        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.knm_matrices = {}
+        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="12"
+        )
+        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
+            ws.Is.copy(), self._model, self, kdir="21"
+        )
 
     def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
@@ -224,11 +223,13 @@ class Modulator(Connector, FrequencyGenerator):
         )
 
     def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+        ws = sim.ws[self]
+
         if direction == KnmModulatorNodeDirection.MD12:
-            Knm = self.knm_matrices["K12"].data
+            Knm = ws.K12.data
             nr = nr2
         elif direction == KnmModulatorNodeDirection.MD21:
-            Knm = self.knm_matrices["K21"].data
+            Knm = ws.K21.data
             nr = nr1
 
         self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
@@ -241,6 +242,8 @@ class Modulator(Connector, FrequencyGenerator):
             zero_tem00_phase(Knm, out=Knm)
 
     def _compute_knm_matrices(self, sim, force=False):
+        ws = sim.ws[self]
+
         if not force:
             if not self._model._trace_changed:
                 LOGGER.info(
@@ -302,6 +305,6 @@ class Modulator(Connector, FrequencyGenerator):
         )
 
         if "K12" in self.knm_logging:
-            LOGGER.info("\n%s", self.K12)
+            LOGGER.info("\n%s", ws.K12)
         if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", self.K21)
+            LOGGER.info("\n%s", ws.K21)

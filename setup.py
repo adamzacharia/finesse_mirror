@@ -121,6 +121,8 @@ def ext_modules():
     ext_args = [
         ("cmath/cmath.pyx", {}),
         ("constants.pyx", {}),
+        ("frequency.pyx", {}),
+        ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
         ("knm.pyx", open_mp_args),
@@ -169,13 +171,15 @@ EXTRAS = {
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
-        "sphinxcontrib-programoutput",
+        "jupyter-sphinx",
         "numpydoc",
         "pytest",
         "Faker",
         "black",
         "pre-commit",
         "pylint",
+        "flake8",
+        "flake8-bugbear",
     ]
 }
 
@@ -243,5 +247,5 @@ setup(
     license="GPL",
     classifiers=CLASSIFIERS,
     # CLI
-    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"],},
+    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"]},
 )

@@ -16,7 +16,7 @@ from .lin_op import (
 )
 
 
-class SREPresolvedCSC(object):
+class SREPresolvedCSC:
     @classmethod
     def from_inverter(
         cls, inv, inputs_offsets=None, internal_offsets=None, outputs_offsets=None,

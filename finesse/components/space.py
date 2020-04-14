@@ -5,7 +5,7 @@ Space-type objects representing physical distances between components.
 import logging
 import numpy as np
 
-from finesse.element import model_parameter, Rebuild, any_changing
+from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import transform_q
 from finesse.utilities.maths import complex_equal
 
@@ -84,6 +84,8 @@ class Space(Connector):
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
+
+        self.__changing_check = set((self.L, self.nr))
 
     @property
     def gouy_x(self):
@@ -215,7 +217,7 @@ class Space(Connector):
                 if stored_M is not None:
                     return stored_M
 
-            values, _ = self._eval_parameters()
+            values = {p.name: p.eval() for p in self.parameters}
 
             L = values["L"]
             nr = values["nr"]
@@ -273,14 +275,13 @@ class Space(Connector):
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()
-        freqs_changing = any(freq.symbol.is_changing for freq in sim.frequencies)
 
         if (
             not sim.initial_filled[self]
             or sim.is_audio
             or self._model._trace_changed
-            or freqs_changing
-            or any_changing(is_changing)
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         ):
             space_fill(
                 self,

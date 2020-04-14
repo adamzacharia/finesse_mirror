@@ -5,6 +5,7 @@ import weakref
 import numpy as np
 
 from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
+from finesse.simulations cimport BaseSimulation
 
 
 def generate_frequency_list(model):
@@ -115,7 +116,17 @@ class Fsig(ModelElement):
             return value
 
 
-class Frequency(object):
+cdef class Frequency:
+    cdef:
+        str __name
+        bint __is_audio, __symbol_changing
+        int __order
+        int __carrier
+        int __index
+        object __symbol
+        BaseSimulation __sim
+        double __start_value
+
     """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.
@@ -128,7 +139,6 @@ class Frequency(object):
     order : int, optional
         The order of the frequency, defaults to zero.
     """
-
     def __init__(
         self,
         name,
@@ -157,8 +167,8 @@ class Frequency(object):
             self.__order = audio_order
             self.__carrier = audio_carrier_index
         else:
-            self.__order = None
-            self.__carrier = None
+            self.__order = 0
+            self.__carrier = 0
 
     def __repr__(self):
         return (
@@ -170,13 +180,9 @@ class Frequency(object):
         return f"<{self.name} is {self.f}Hz (Frequency)>"
 
     def __deepcopy__(self, memo):
-        new = object.__new__(type(self))
-        memo[id(self)] = new
-        new.__dict__.update(copy.deepcopy(self.__dict__, memo))
-        # Manually update the weakrefs to be correct
-        if self.__carrier is not None:
-            new.__carrier = weakref.ref(memo[id(self.__carrier())])
-        return new
+        raise Exception(
+            "Frequency objects cannot be deepcopied as they are associated with Simulations"
+        )
 
     @property
     def simulation(self):

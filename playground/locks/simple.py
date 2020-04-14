@@ -3,7 +3,8 @@ import finesse
 
 finesse.LOGGER.setLevel("DEBUG")
 
-model = finesse.parse(
+model = finesse.Model()
+model.parse_legacy(
     """
 # laser and EOM
 l i1 1 0 n00
@@ -17,14 +18,12 @@ m m2 .9 0.01 0 n3 n4
 pd1 pdh 40k 0 n1
 pd circ n2
 xaxis m2 phi lin 0 100 200
-""",
-    True,
+"""
 )
 
-ifo = model.model
-ifo.add(
+model.add(
     finesse.locks.Lock(
-        "z", ifo.pdh, ifo.m1.phi, -10, 1e-8, initial_only=False, additive_fb=True
+        "z", model.pdh, model.m1.phi, -10, 1e-8, initial_only=False, additive_fb=True
     )
 )
 

@@ -127,3 +127,13 @@ def find_nearest(x, value, index=False):
     if index:
         return idx
     return x[idx]
+
+
+def ngettext(n, fsingle, fplural):
+    """Get the singular or plural form of the specified messages based on n.
+
+    Simplified version of the Python standard library function :class:`gettext.ngettext`.
+    """
+    if n == 1:
+        return fsingle % n
+    return fplural % n

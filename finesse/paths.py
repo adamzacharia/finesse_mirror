@@ -5,7 +5,7 @@ Containers for paths traversed through a configuration.
 from finesse.components import Space
 
 
-class OpticalPath(object):
+class OpticalPath:
     """Represents a path traversing through optical connections of a :class:`.Model` instance.
 
     The underlying data stored by instances of this class are lists of two-element tuples containing

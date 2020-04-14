@@ -150,7 +150,6 @@ from finesse.gaussian import BeamParam
 from finesse.model import Model
 from finesse.enums import SpatialType
 from finesse.plotting import init as init_plotting
-from finesse.kat import Kat
 from finesse.exceptions import tracebacks
 
 Tracebacks = tracebacks()

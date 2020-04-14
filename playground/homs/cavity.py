@@ -2,7 +2,7 @@ import finesse
 
 finesse.plotting.init()
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse(
     """
 l L0 P=1
@@ -24,10 +24,9 @@ pd circ ETM.p1.i
 pd trns ETM.p2.o
 """
 )
-ifo = model.model
-ifo.add_all_ad(ifo.ETM.p1.i, f=ifo.L0.f.ref)
+model.add_all_ad(model.ETM.p1.i, f=model.L0.f.ref)
 
-ifo.create_mismatch(ifo.ITM.p1.i, w0_mm=5, z_mm=2)
-ifo.print_mismatches()
+model.create_mismatch(model.ITM.p1.i, w0_mm=5, z_mm=2)
+model.print_mismatches()
 out = model.run()
 figures, _ = out.plot(logy=True, figsize_scale=2)
