@@ -152,7 +152,16 @@ from finesse.enums import SpatialType
 from finesse.plotting import init as init_plotting
 from finesse.exceptions import tracebacks
 
-Tracebacks = tracebacks()
+
+def show_tracebacks(show_tb=True):
+    tb = tracebacks()
+    tb.show_tb = show_tb
+
+
+def tb():
+    tb = tracebacks()
+    tb.show_last()
+
 
 # Set version.
 try:

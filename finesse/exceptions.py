@@ -7,29 +7,10 @@ import traceback
 import re
 
 
-# adf: is this the right way to access the Tracebacks object
-import finesse
-
 try:
     from IPython.core.ultratb import AutoFormattedTB
 except ImportError:
     AutoFormattedTB = None
-
-# see https://github.com/ipython/ipython/blob/6.3.1/IPython/core/interactiveshell.py#L1860-L1863
-
-# Another solution
-# https://stackoverflow.com/questions/46222753/how-do-i-suppress-tracebacks-in-jupyter
-"""
-import sys
-ipython = get_ipython()
-
-def hide_traceback(exc_tuple=None, filename=None, tb_offset=None,
-                   exception_only=False, running_compiled_code=False):
-    etype, value, tb = sys.exc_info()
-    return ipython._showtraceback(etype, value, ipython.InteractiveTB.get_exception_only(etype, value))
-
-ipython.showtraceback = hide_traceback
-"""
 
 
 def _is_interactive():
@@ -123,10 +104,13 @@ class TotalReflectionError(Exception):
 class KatParserError(ValueError):  # __NODOC__
     """Kat file parser error"""
 
-    _message = "\n"
-
     def __init__(self, errors, text, **kwargs):
-        message = "\n"
+        tb = tracebacks()
+        if _is_interactive() and not tb.show_tb:
+            message = "     (use finesse.tb() to see the full traceback)\n"
+        else:
+            message = "\n"
+
         for error in errors:
             lineno = error[1]
             idx = error[2]
@@ -146,13 +130,15 @@ class KatParserError(ValueError):  # __NODOC__
             message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
             message += line + "\n"
             message += " " * (pos - 1) + "^\n"
+
         self._message = message
         super().__init__(message.rstrip("\n"), **kwargs)
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
-        finesse.Tracebacks.store_tb()
-        return finesse.Tracebacks.get_stb()
+        tb = tracebacks()
+        tb.store_tb()
+        return tb.get_stb()
 
     @staticmethod
     def find_column(text, index):
@@ -166,21 +152,29 @@ class KatParserError(ValueError):  # __NODOC__
 
 
 class tracebacks:
-    """ In Handling tracebacks for user errors during parse and build"""
+    """ Singleton for handling tracebacks on user errors during parse and build"""
+
+    __instance = None
+
+    def __new__(cls):
+        if tracebacks.__instance is None:
+            tracebacks.__instance = object.__new__(cls)
+            tracebacks.__instance.show_tb = False
+            tracebacks.__instance.etype = None
+            tracebacks.__instance.evalue = None
+            tracebacks.__instance.tb = None
+            tracebacks.__instance.stb = None
+            tracebacks.__instance.text = None
+            tracebacks.__instance.a = None
+            if AutoFormattedTB is not None:
+                tracebacks.__instance.a = AutoFormattedTB(
+                    mode="Context", color_scheme="Neutral", tb_offset=1
+                )
+
+        return tracebacks.__instance
 
     def __init__(self):
-        self.etype = None
-        self.evalue = None
-        self.tb = None
-        self.stb = None
-        self.text = None
-        self.show_tb = False
-
-        self.a = None
-        if AutoFormattedTB is not None:
-            self.a = AutoFormattedTB(
-                mode="Context", color_scheme="Neutral", tb_offset=1
-            )
+        pass
 
     def store_tb(self):
         self.etype, self.evalue, self.tb = sys.exc_info()
