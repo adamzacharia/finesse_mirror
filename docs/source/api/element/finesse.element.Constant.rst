@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Constant.__init__
+    Constant.__init__
     Constant.eval

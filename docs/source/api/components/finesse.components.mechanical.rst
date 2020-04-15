@@ -13,4 +13,4 @@ Classes
     :toctree: mechanical/
 
     Joint
-	PZT
+    PZT

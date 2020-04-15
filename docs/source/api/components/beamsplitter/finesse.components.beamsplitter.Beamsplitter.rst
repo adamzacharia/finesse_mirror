@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Beamsplitter.__init__
+    Beamsplitter.__init__
     Beamsplitter.ABCD

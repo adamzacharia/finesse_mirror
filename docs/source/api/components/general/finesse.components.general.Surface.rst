@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Surface.__init__
+    Surface.__init__
     Surface.Rc

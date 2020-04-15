@@ -23,5 +23,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	TargetParameter.__init__
+    TargetParameter.__init__
     TargetParameter.cost

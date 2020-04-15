@@ -13,9 +13,9 @@ Classes
     :toctree: digraph/
 
     DigraphSimulationBase
-	DigraphSimulation
-	DigraphSimulationReducing
-	DigraphSimulationReducingCSC
+    DigraphSimulation
+    DigraphSimulationReducing
+    DigraphSimulationReducingCSC
 
 Functions
 =========

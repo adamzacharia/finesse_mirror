@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	MotionDetector.__init__
+    MotionDetector.__init__
     MotionDetector.get_output

@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	KnmDetector.__init__
+    KnmDetector.__init__
     KnmDetector.get_output

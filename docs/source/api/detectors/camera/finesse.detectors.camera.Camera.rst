@@ -16,7 +16,6 @@ Properties
     :toctree: generated/
 
     Camera.is_waist_scaled
-	Camera.is_monochromatic
 
 Methods
 =======
@@ -24,5 +23,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Camera.__init__
+    Camera.__init__
     Camera.get_output

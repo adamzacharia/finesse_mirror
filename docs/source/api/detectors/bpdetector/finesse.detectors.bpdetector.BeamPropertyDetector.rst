@@ -15,6 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
+    BeamPropertyDetector.needs_fields
     BeamPropertyDetector.detecting
 
 Methods
@@ -23,5 +24,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	BeamPropertyDetector.__init__
+    BeamPropertyDetector.__init__
     BeamPropertyDetector.get_output

@@ -13,7 +13,7 @@ Classes
     :toctree: frequency/
 
     Fsig
-	Frequency
+    Frequency
 
 Functions
 =========

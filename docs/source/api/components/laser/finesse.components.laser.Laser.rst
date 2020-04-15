@@ -23,5 +23,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Laser.__init__
+    Laser.__init__
     Laser.tem

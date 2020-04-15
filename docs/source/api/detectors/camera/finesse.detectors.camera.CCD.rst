@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	CCD.__init__
+    CCD.__init__
     CCD.get_output

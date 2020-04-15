@@ -13,7 +13,7 @@ Classes
     :toctree: gaussian/
 
     Gauss
-	BeamParam
+    BeamParam
 
 Functions
 =========

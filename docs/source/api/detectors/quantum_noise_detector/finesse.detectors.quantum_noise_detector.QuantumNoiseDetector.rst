@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	QuantumNoiseDetector.__init__
+    QuantumNoiseDetector.__init__
     QuantumNoiseDetector.get_output

@@ -16,8 +16,8 @@ Properties
     :toctree: generated/
 
     CCSMatrix.num_equations
-	CCSMatrix.indexes
-	CCSMatrix.name
+    CCSMatrix.indexes
+    CCSMatrix.name
 
 Methods
 =======
@@ -25,14 +25,14 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	CCSMatrix.__init__
+    CCSMatrix.__init__
     CCSMatrix.get_sub_matrix_view
-	CCSMatrix.get_sub_diagonal_view
-	CCSMatrix.add_diagonal_elements
-	CCSMatrix.set_rhs
-	CCSMatrix.construct
-	CCSMatrix.get_matrix
-	CCSMatrix.get_matrix_elements
-	CCSMatrix.print_matrix
-	CCSMatrix.print_rhs
-	CCSMatrix.clear_rhs
+    CCSMatrix.get_sub_diagonal_view
+    CCSMatrix.add_diagonal_elements
+    CCSMatrix.set_rhs
+    CCSMatrix.construct
+    CCSMatrix.get_matrix
+    CCSMatrix.get_matrix_elements
+    CCSMatrix.print_matrix
+    CCSMatrix.print_rhs
+    CCSMatrix.clear_rhs

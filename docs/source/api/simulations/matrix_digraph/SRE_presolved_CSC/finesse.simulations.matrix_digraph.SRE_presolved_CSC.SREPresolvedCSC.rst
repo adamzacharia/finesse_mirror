@@ -15,6 +15,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	SREPresolvedCSC.__init__
+    SREPresolvedCSC.__init__
     SREPresolvedCSC.from_inverter
-	SREPresolvedCSC.update_solve
+    SREPresolvedCSC.update_solve

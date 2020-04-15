@@ -16,9 +16,9 @@ Properties
     :toctree: generated/
 
     ArraySolution.axes
-	ArraySolution.entries
-	ArraySolution.shape
-	ArraySolution.outputs
+    ArraySolution.entries
+    ArraySolution.shape
+    ArraySolution.outputs
 
 Methods
 =======
@@ -26,7 +26,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	ArraySolution.__init__
+    ArraySolution.__init__
     ArraySolution.expand
-	ArraySolution.update
-	ArraySolution.plot
+    ArraySolution.update
+    ArraySolution.plot

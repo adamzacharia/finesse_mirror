@@ -16,9 +16,9 @@ Methods
     :toctree: generated/
 
     DigraphSimulationBase.print_matrix
-	DigraphSimulationBase.active
-	DigraphSimulationBase.set_source
-	DigraphSimulationBase.component_edge_fill
-	DigraphSimulationBase.component_edge_get
-	DigraphSimulationBase.solve
-	DigraphSimulationBase.get_DC_out
+    DigraphSimulationBase.active
+    DigraphSimulationBase.set_source
+    DigraphSimulationBase.component_edge_fill
+    DigraphSimulationBase.component_edge_get
+    DigraphSimulationBase.solve
+    DigraphSimulationBase.get_DC_out

@@ -16,6 +16,6 @@ Methods
     :toctree: generated/
 
     DebugSimulation.active
-	DebugSimulation.print_matrix
-	DebugSimulation.solve
-	DebugSimulation.set_source
+    DebugSimulation.print_matrix
+    DebugSimulation.solve
+    DebugSimulation.set_source

@@ -158,7 +158,8 @@ REQUIRES = [
     "matplotlib",
     "cython",
     "networkx",
-    "sly",
+    # FIXME (sjr) Temporary pinning of sly to avoid problem of RTD build process upgrading it to v0.4
+    "sly == 0.3",
     "h5py",
     "click",
     "tabulate",

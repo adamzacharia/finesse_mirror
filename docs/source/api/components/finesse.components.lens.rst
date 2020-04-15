@@ -14,6 +14,14 @@ Classes
 
     Lens
 
+Dataclasses
+===========
+
+.. autosummary::
+    :toctree: lens/
+
+    LensWorkspace
+
 Enums
 =====
 

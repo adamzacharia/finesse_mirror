@@ -16,13 +16,13 @@ Properties
     :toctree: generated/
 
     Node.full_name
-	Node.port_name
-	Node.type
-	Node.direction
-	Node.port
-	Node.name
-	Node.tag
-	Node.component
+    Node.port_name
+    Node.type
+    Node.direction
+    Node.port
+    Node.name
+    Node.tag
+    Node.component
 
 Methods
 =======
@@ -30,5 +30,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Node.__init__
+    Node.__init__
     Node.is_neighbour

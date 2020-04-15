@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     AmplitudeDetector.n
-	AmplitudeDetector.m
+    AmplitudeDetector.m
 
 Methods
 =======
@@ -24,5 +24,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	AmplitudeDetector.__init__
+    AmplitudeDetector.__init__
     AmplitudeDetector.get_output

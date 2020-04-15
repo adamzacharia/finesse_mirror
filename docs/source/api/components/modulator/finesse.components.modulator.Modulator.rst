@@ -15,6 +15,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Modulator.__init__
+    Modulator.__init__
     Modulator.f
-	Modulator.order
+    Modulator.order

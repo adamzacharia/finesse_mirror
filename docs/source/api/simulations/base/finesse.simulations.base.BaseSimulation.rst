@@ -15,7 +15,7 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-	BaseSimulation.num_equations
+    BaseSimulation.num_equations
 
 Methods
 =======
@@ -23,20 +23,21 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	BaseSimulation.__init__
+    BaseSimulation.__init__
     BaseSimulation.findex
-	BaseSimulation.field
-	BaseSimulation.get_DC_out
-	BaseSimulation.node_id
-	BaseSimulation.component_edge_fill
-	BaseSimulation.component_edge_get
-	BaseSimulation.compute_knm
-	BaseSimulation.iter_edges
-	BaseSimulation.get_changing_edges
-	BaseSimulation.set_lasertem_spaces_gouy_phase
-	BaseSimulation.fill
-	BaseSimulation.fill_rhs
-	BaseSimulation.fill_qnoise_rhs
-	BaseSimulation.get_frequency_object
-	BaseSimulation.solve
-	BaseSimulation.run
+    BaseSimulation.field
+    BaseSimulation.get_DC_out
+    BaseSimulation.node_id
+    BaseSimulation.run
+    BaseSimulation.modal_update
+    BaseSimulation.component_edge_fill
+    BaseSimulation.component_edge_get
+    BaseSimulation.compute_knm
+    BaseSimulation.iter_edges
+    BaseSimulation.get_changing_edges
+    BaseSimulation.set_lasertem_spaces_gouy_phase
+    BaseSimulation.fill
+    BaseSimulation.fill_rhs
+    BaseSimulation.fill_qnoise_rhs
+    BaseSimulation.get_frequency_object
+    BaseSimulation.solve

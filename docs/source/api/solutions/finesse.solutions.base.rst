@@ -12,4 +12,5 @@ Classes
 .. autosummary::
     :toctree: base/
 
+    ParameterChangingTreeNode
     BaseSolution

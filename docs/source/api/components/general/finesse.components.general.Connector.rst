@@ -16,10 +16,11 @@ Properties
     :toctree: generated/
 
     Connector.optical_nodes
-	Connector.mechanical_nodes
-	Connector.electrical_nodes
-	Connector.ports
-	Connector.nodes
+    Connector.mechanical_nodes
+    Connector.electrical_nodes
+    Connector.ports
+    Connector.nodes
+    Connector.ref
 
 Methods
 =======
@@ -27,7 +28,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Connector.__init__
+    Connector.__init__
     Connector.coupling_type
-	Connector.interaction_type
-	Connector.ABCD
+    Connector.interaction_type
+    Connector.ABCD

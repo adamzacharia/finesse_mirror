@@ -15,7 +15,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Assembly.__init__
+    Assembly.__init__
     Assembly.allow
-	Assembly.target
-	Assembly.solve
+    Assembly.target
+    Assembly.solve
