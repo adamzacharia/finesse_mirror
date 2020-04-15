@@ -1787,7 +1787,9 @@ class Model:
 
         self._unfreeze()
 
-        needs_matrix = any(d.needs_fields for d in self.detectors)
+        needs_matrix = (
+            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+        )
         if not needs_matrix:
             self.__carrier = AccessSimulation(self, "carrier", frequencies=frequencies)
         else:
@@ -1796,18 +1798,11 @@ class Model:
         self._freeze()
 
         if self.fsig.f.value is not None:
-            if needs_matrix:
-                self.__signal = signal_sim_type(
-                    self, "signal", frequencies=frequencies, is_audio=True
-                )
-                self.__signal.DC = self.__carrier
-                rtn = (self.__carrier, self.__signal)
-            else:
-                LOGGER.warning(
-                    "Ignoring signal simulation as no detectors are present "
-                    "which require matrix solving."
-                )
-                rtn = (self.__carrier,)
+            self.__signal = signal_sim_type(
+                self, "signal", frequencies=frequencies, is_audio=True
+            )
+            self.__signal.DC = self.__carrier
+            rtn = (self.__carrier, self.__signal)
         else:
             rtn = (self.__carrier,)
 
