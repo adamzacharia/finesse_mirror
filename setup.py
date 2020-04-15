@@ -152,6 +152,8 @@ def ext_modules():
     )
 
 
+### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
+
 REQUIRES = [
     "numpy",
     "scipy",

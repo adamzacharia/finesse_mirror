@@ -1,4 +1,5 @@
 # Requirements for running tests
+### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
 
 pytest >= 5.4.1
 Faker == 4.0.2

@@ -6,3 +6,4 @@ Working with Finesse source code
     :maxdepth: 1
 
     cython/index
+    requirements
