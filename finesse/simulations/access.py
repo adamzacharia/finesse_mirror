@@ -1,0 +1,26 @@
+import logging
+
+from finesse.simulations.base import BaseSimulation
+
+LOGGER = logging.getLogger(__name__)
+
+
+# TODO (sjr) Don't really know what to call this
+class AccessSimulation(BaseSimulation):
+    """Simulation for probing properties of the interferometer
+    configuration which requires no matrix solving.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs, needs_matrix=False)
+
+    def __enter__(self):
+        self._initialise()
+
+        return self
+
+    def __exit__(self, type_, value, traceback):
+        self._unbuild()
+
+    def run(self, _, __, ___):
+        return self.modal_update()

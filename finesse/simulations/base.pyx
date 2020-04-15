@@ -49,6 +49,7 @@ cdef class BaseSimulation:
     cdef:
         readonly unicode name
         readonly object model
+        readonly bint is_matrix_sim
 
         list _to_update
         readonly bint is_audio
@@ -82,9 +83,10 @@ cdef class BaseSimulation:
         list _compute_knm_matrices
         list _set_gouy_phases
 
-    def __init__(self, model, unicode name, frequencies=None, bint is_audio=False):
+    def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
         self.model = model
         self.name = name
+        self.is_matrix_sim = needs_matrix
         self._to_update   = []
         self.is_audio  = is_audio
         self.is_modal = model.is_modal
@@ -255,7 +257,9 @@ cdef class BaseSimulation:
             if self.model.beam_trace(**self.model.beam_trace_args) is None:
                 return 1
 
-            self.compute_knm(force)
+            if self.is_matrix_sim:
+                self.compute_knm(force)
+
             self.set_lasertem_spaces_gouy_phase(force)
 
         return 0
@@ -484,7 +488,7 @@ cdef class BaseSimulation:
 
         return None
 
-    def _initialise(self, bint init_submatrices=True):
+    def _initialise(self):
         self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
@@ -515,7 +519,7 @@ cdef class BaseSimulation:
 
         self._initialise_nodes()
         self._initialise_elements()
-        if init_submatrices:
+        if self.is_matrix_sim:
             self._initialise_submatrices()
 
         self.initial_filled = {comp : False for comp in self._components}
@@ -639,10 +643,10 @@ cdef class BaseSimulation:
         # tell the element that we have now built the model and it
         # should do some initialisations for running simulations
         for el in self.model.elements.values():
-            if hasattr(el, "_fill_rhs"):
+            if hasattr(el, "_fill_rhs") and self.is_matrix_sim:
                 self._fill_rhs.append(el._fill_rhs)
 
-            if hasattr(el, "_compute_knm_matrices"):
+            if hasattr(el, "_compute_knm_matrices") and self.is_matrix_sim:
                 self._compute_knm_matrices.append(el._compute_knm_matrices)
 
             if hasattr(el, "_set_gouy_phase"):
@@ -652,7 +656,7 @@ cdef class BaseSimulation:
 
             el._setup_changing_params()
 
-            if hasattr(el, "_on_build"):
+            if hasattr(el, "_on_build") and self.is_matrix_sim:
                 el._on_build(self)
 
     def solve(self):
@@ -678,11 +682,12 @@ cdef class BaseSimulation:
         # simulation and do any cleanup if they need to
         for el in self.model.elements.values():
             if hasattr(el, "_on_unbuild"):
-                el._on_unbuild(self)
+                if self.is_matrix_sim:
+                    el._on_unbuild(self)
                 el._clear_changing_params()
 
     def __exit__(self, type_, value, traceback):
-        raise NotImplementedError
+        raise NotImplementedError()
 
     cpdef _initial_fill(self):
         self._fill()
