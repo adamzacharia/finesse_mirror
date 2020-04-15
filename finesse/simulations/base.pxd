@@ -29,6 +29,7 @@ cdef class BaseSimulation:
     cdef:
         readonly unicode name
         readonly object model
+        readonly bint is_matrix_sim
 
         list _to_update
         readonly bint is_audio
