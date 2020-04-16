@@ -136,6 +136,9 @@ class Space(Connector):
         )
 
     def _check_L(self, value):
+        if value < 0:
+            raise ValueError("Length of a space must not be negative.")
+
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         if self.has_model:

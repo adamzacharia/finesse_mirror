@@ -7,6 +7,7 @@ from abc import ABC
 from copy import copy
 from collections import OrderedDict
 import enum
+import math
 
 import numpy as np
 
@@ -15,6 +16,7 @@ from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
+from finesse.utilities.misc import calltracker
 
 
 @enum.unique
@@ -523,9 +525,9 @@ class Variable(ModelElement):
         )
 
 
-@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R")
-@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L")
+@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
+@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
 @model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
 @model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
@@ -568,41 +570,12 @@ class Surface(ABC, Connector):
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
         super().__init__(name)
 
-        # TODO (sjr) This logic probably will need to be changed a bit
-        #            when validation is figured out properly
-        self.__which_specified = set()
+        # only in constructor allow setting of none of R, T, L
+        # -> default to equally reflective and tranmissive with no loss
         if R is None and T is None and L is None:
-            self.R = 0.5
-            self.T = 0.5
-            self.__which_specified.add("R")
-            self.__which_specified.add("T")
-        elif R is not None and T is not None and L is not None:
-            self.R = R
-            self.T = T
-            self.L = L
-            self.__which_specified.add("R")
-            self.__which_specified.add("T")
-            self.__which_specified.add("L")
-        elif R is not None and T is not None:
-            self.R = R
-            self.T = T
-            self.__which_specified.add("R")
-            self.__which_specified.add("T")
-        elif R is not None and L is not None:
-            self.R = R
-            self.T = 1.0 - L - R
-            self.__which_specified.add("R")
-            self.__which_specified.add("L")
-        elif T is not None and L is not None:
-            self.T = T
-            self.R = 1.0 - L - T
-            self.__which_specified.add("T")
-            self.__which_specified.add("L")
+            self.set_RTL(R=0.5, T=0.5)
         else:
-            raise ValueError(
-                "Incorrect combination of R, T, L values. You must "
-                "specify one of: R and T, R and L or T and L."
-            )
+            self.set_RTL(R, T, L)
 
         self.phi = phi
         self.Rc = Rc
@@ -614,30 +587,20 @@ class Surface(ABC, Connector):
         self._angle_changed = False
 
     def _check_R(self, value):
-        # self._r = np.sqrt(value)
-        # if 'T' in self.__which_specified:
-        #    self._t = np.sqrt(1.0 - value)
-        #    self._it = 1j * self._t
+        if value < 0 or value > 1:
+            raise ValueError("Reflectivity must satisfy 0 <= R <= 1")
+
         return value
 
     def _check_T(self, value):
-        # self._t = np.sqrt(value)
-        # self._it = 1j * self._t
-        # if 'R' in self.__which_specified:
-        #    self._r = np.sqrt(1.0 - value)
+        if value < 0 or value > 1:
+            raise ValueError("Transmissivity must satisfy 0 <= T <= 1")
+
         return value
 
     def _check_L(self, value):
-        # don't know which of R, T to adjust if L was not specified
-        # at construction time - so throw exception instead
-        # if 'L' not in self.__which_specified:
-        #    raise ValueError("To change the surface optical loss directly, the loss"
-        #                     " must be specified during construction of the surface.")
-        # if 'R' in self.__which_specified:
-        #    self._r = np.sqrt(1.0 - value - self.T)
-        # elif 'T' in self.__which_specified:
-        #    self._t = np.sqrt(1.0 - value - self.R)
-        #    self._it = 1j * self._t
+        if value < 0 or value > 1:
+            raise ValueError("Loss must satisfy 0 <= L <= 1")
 
         return value
 
@@ -651,6 +614,94 @@ class Surface(ABC, Connector):
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         return value
+
+    @calltracker
+    def set_RTL(self, R=None, T=None, L=None):
+        """Set the values for the R, T and L properties of the surface.
+
+        One of the following combination must be specified:
+
+            - R and T or,
+            - R and L or,
+            - T and L or,
+            - R and T and L
+
+        In the first three cases, the remaining parameter is set via
+        the condition,
+
+        .. math::
+            R + T + L = 1
+
+        Parameters
+        ----------
+        R : scalar
+            Value of the reflectivity to set.
+
+        T : scalar
+            Value of the transmissivity to set.
+
+        L : scalar
+            Value of the loss to set.
+
+        Raises
+        ------
+        ValueError
+            If a combination other than one of the above is specified.
+
+            Or if R, T and L are all given but they sum to anything other than one.
+        """
+        N = sum(x is not None for x in (R, T, L))
+
+        if N < 2:
+            msg = f"""Invalid combination passed to {self.name}.set_RTL. One of the
+following must be specified:
+
+    - R and T or,
+    - R and L or,
+    - T and L or,
+    - R and T and L
+            """
+            raise ValueError(msg.strip())
+
+        if N == 2:
+            old_R = self.R.value
+            old_T = self.T.value
+            old_L = self.L.value
+
+            try:
+                if R is not None:
+                    self.R = R
+                else:
+                    self.R = 1 - (T + L)
+
+                if T is not None:
+                    self.T = T
+                else:
+                    self.T = 1 - (R + L)
+
+                if L is not None:
+                    self.L = L
+                else:
+                    self.L = 1 - (R + T)
+            except ValueError:
+                self.R = old_R
+                self.T = old_T
+                self.L = old_L
+
+                raise
+
+        else:
+            RTL_sum = R + T + L
+            if not math.isclose(RTL_sum, 1.0):
+                msg = (
+                    f"Expected R + T + L = 1 in {self.name}.set_RTL but "
+                    f"got R + T + L = {RTL_sum}"
+                )
+                raise ValueError(msg)
+
+            self.R = R
+            self.T = T
+            self.L = L
 
     @property
     def Rc(self):

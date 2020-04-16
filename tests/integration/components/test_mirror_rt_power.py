@@ -18,9 +18,7 @@ def laser_and_mirror(model):
 
 def test_fully_reflective(laser_and_mirror):
     """Test fully reflective mirror power."""
-    laser_and_mirror.M.R = 1
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_mirror.M.T = 0
+    laser_and_mirror.M.set_RTL(R=1, T=0)
     assert float(laser_and_mirror.M.T) == 0
 
     out = noxaxis(laser_and_mirror)
@@ -30,10 +28,7 @@ def test_fully_reflective(laser_and_mirror):
 
 def test_fully_transmissive(laser_and_mirror):
     """Test fully transmissive mirror power."""
-    laser_and_mirror.M.T = 1
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_mirror.M.R = 0
-
+    laser_and_mirror.M.set_RTL(T=1, R=0)
     assert float(laser_and_mirror.M.R) == 0
 
     out = noxaxis(laser_and_mirror)
@@ -44,9 +39,7 @@ def test_fully_transmissive(laser_and_mirror):
 
 def test_half_reflective(laser_and_mirror):
     """Test half reflective mirror power."""
-    laser_and_mirror.M.R = 0.5
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_mirror.M.T = 0.5
+    laser_and_mirror.M.set_RTL(0.5, 0.5)
 
     assert math.isclose(float(laser_and_mirror.M.T), 0.5)
 

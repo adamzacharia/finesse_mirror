@@ -453,6 +453,15 @@ class Parameter:
 
     @value.setter
     def value(self, value):
+        setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        if setting_fn is not None:
+            handle = setting_fn(self.owner)
+            if not handle.has_been_called:
+                oname = self.owner.name
+                msg = (f"Direct setting of {oname}.{self.name} is forbidden. You must "
+                       f"use {oname}.{handle.__name__} to set this parameter.")
+                raise Exception(msg)
+
         if self.locked:
             raise ParameterLocked()
         if self.__is_tunable and isinstance(value, Symbol):
@@ -609,11 +618,19 @@ class parameter:  # __NODOC__
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(name, default_value, rebuild_flag, units=None, validate=None):
+def model_parameter(
+    name, default_value, rebuild_flag, units=None, validate=None, setter=None,
+):
     if validate is None:
         vld = None
     else:
         vld = lambda x, v: getattr(x, validate)(v)
+
+    if setter is None:
+        st = None
+    else:
+        st = lambda x: getattr(x, setter)
+
 
     def func(cls):
         p = parameter(
@@ -624,6 +641,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
 
         cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
+        cls._setters[cls][name] = st
 
         setattr(cls, name, p)
         return cls
@@ -648,6 +666,7 @@ class ModelElement:
     #
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
+    _setters = defaultdict(dict)
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)

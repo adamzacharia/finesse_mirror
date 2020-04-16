@@ -1,9 +1,23 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import functools
 import re
 from itertools import combinations, tee
 
 import numpy as np
+
+
+def calltracker(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        wrapper.has_been_called = True
+        out = func(*args, **kwargs)
+        wrapper.has_been_called = False
+
+        return out
+
+    wrapper.has_been_called = False
+    return wrapper
 
 
 def construct_grids(**kwargs):
