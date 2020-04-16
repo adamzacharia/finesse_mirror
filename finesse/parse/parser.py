@@ -57,11 +57,13 @@ class KatParser:
     """
 
     # Mappings of kat script instructions to Python types.
+    # The keys of this outer dict should be the name of the tokens used by the lexer for these
+    # instructions.
     PRODUCTIONS = {
         # Component map.
         # These are defined in separate dictionaries, which are constructed in separate passes, as
         # e.g. Spaces need the components they are connected to to already be constructed.
-        "components": [
+        "COMPONENT": [
             {
                 "laser": components.Laser,
                 "l": components.Laser,
@@ -112,14 +114,14 @@ class KatParser:
         ],
         # Commands that don't construct a component, but perform some other function (and hence
         # don't have a mandatory name parameter).
-        "commands": {
+        "COMMAND": {
             "lambda": lambda0,
             "maxtem": maxtem,
             "modes": modes,
             "startnode": startnode,
         },
         # Analysis instructions.
-        "analysis": {
+        "ANALYSIS": {
             "xaxis": analysis.actions.Xaxis,
             "x2axis": analysis.actions.X2axis,
             "x3axis": analysis.actions.X3axis,
@@ -279,7 +281,7 @@ class KatParser:
             if v in imports:
                 self.parser.exports[k] = imports[v]
 
-        for constructor_pass in self.PRODUCTIONS["components"]:
+        for constructor_pass in self.PRODUCTIONS["COMPONENT"]:
             for component in self.parser.components:
                 if component.type not in constructor_pass:
                     continue
@@ -300,7 +302,7 @@ class KatParser:
                     raise
 
         for command in self.parser.commands:
-            fn = self.PRODUCTIONS["commands"][command.type]
+            fn = self.PRODUCTIONS["COMMAND"][command.type]
             args = command.args[0] or []
             kwargs = command.args[1] or {}
 
@@ -314,7 +316,7 @@ class KatParser:
         analyses = []
 
         for _analysis in self.parser.analyses:
-            constructor = self.PRODUCTIONS["analysis"][_analysis.type]
+            constructor = self.PRODUCTIONS["ANALYSIS"][_analysis.type]
             args = _analysis.args[0] or []
             kwargs = _analysis.args[1] or {}
             resolve_parameters(model, args, kwargs)
