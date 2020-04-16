@@ -286,6 +286,24 @@ class XNaxis(StepParamND):
 
 
 class Xaxis(XNaxis):
+    """Scans a parameter between two points for a number of steps.
+
+    Parameters
+    ----------
+    param : :class:`.ModelParameter`
+        Parameter of component to scan.
+    start, stop : float
+        Start and end values of the scan.
+    steps : int
+        Number of steps between start and end.
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes.
+    offset : float, optional
+        Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+    name : str, optional
+        Name used for storage of the results; defaults to "xaxis".
+    """
+
     def __init__(
         self, parameter, start, stop, steps, mode="lin", offset=False, name="xaxis"
     ):
