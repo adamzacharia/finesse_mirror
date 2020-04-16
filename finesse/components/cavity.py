@@ -10,7 +10,7 @@ import numpy as np
 from finesse import _CONFIG
 
 from finesse import constants
-from finesse.element import ModelElement, Operation
+from finesse.element import ModelElement
 from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
@@ -112,7 +112,8 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        return self._ABCDx.eval()
+        # return self._ABCDx.eval()
+        return self._ABCDx.M
 
     @property
     def ABCDy(self):
@@ -121,7 +122,8 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        return self._ABCDy.eval()
+        # return self._ABCDy.eval()
+        return self._ABCDy.M
 
     @property
     def round_trip_length(self):
@@ -156,6 +158,13 @@ class Cavity(ModelElement):
 
         return gouy_x, gouy_y
 
+    def __compute_round_trip_gouy(self, direction):
+        ABCD = getattr(self, f"ABCD{direction}")
+        B = ABCD[0][1]
+        g = getattr(self, f"g{direction}")
+
+        return 2 * math.acos(np.sign(B) * math.sqrt(g))
+
     @property
     def round_trip_gouy_x(self):
         """The round-trip Gouy phase in the tangential plane.
@@ -166,10 +175,7 @@ class Cavity(ModelElement):
         --------
         Cavity.round_trip_gouy
         """
-        if not self.is_stable_x:
-            return None
-
-        return self._gouy_x.eval()
+        return self.__compute_round_trip_gouy("x")
 
     @property
     def round_trip_gouy_y(self):
@@ -181,10 +187,7 @@ class Cavity(ModelElement):
         --------
         Cavity.round_trip_gouy
         """
-        if not self.is_stable_y:
-            return None
-
-        return self._gouy_y.eval()
+        return self.__compute_round_trip_gouy("y")
 
     @property
     def power(self):
@@ -210,7 +213,7 @@ class Cavity(ModelElement):
         This quantity is computed via,
 
         .. math::
-            P = 1 - \prod_{\mathrm{i}}^{N_{\mathrm{refl}}} R_{\mathrm{i}} \times
+            L = 1 - \prod_{\mathrm{i}}^{N_{\mathrm{refl}}} R_{\mathrm{i}} \times
                 \prod_{\mathrm{i}}^{N_{\mathrm{trns}}} T_{\mathrm{i}},
 
         i.e. one minus the product of all reflections multiplied with the product of all
@@ -246,7 +249,7 @@ class Cavity(ModelElement):
         This quantity is defined as,
 
         .. math::
-            \mathrm{FSR} = \frac{c}{L},
+            \mathrm{FSR} = \frac{c}{2L},
 
         where :math:`c` is the speed of light and :math:`L` is the
         length of the cavity.
@@ -325,6 +328,16 @@ class Cavity(ModelElement):
 
         return df_x, df_y
 
+    def __compute_mode_separation(self, direction):
+        gouy = getattr(self, f"round_trip_gouy_{direction}")
+
+        fsr = self.FSR
+        df = 0.5 * fsr * gouy / np.pi
+        if gouy > np.pi:
+            df = fsr - df
+
+        return df
+
     @property
     def mode_separation_x(self):
         """The mode separation frequency in the tangential plane.
@@ -338,11 +351,7 @@ class Cavity(ModelElement):
         if not self.is_stable_x:
             return None
 
-        df_x = self._mode_sep_x.eval()
-        if self.round_trip_gouy_x > np.pi:
-            df_x = self.FSR - df_x
-
-        return df_x
+        return self.__compute_mode_separation("x")
 
     @property
     def mode_separation_y(self):
@@ -357,11 +366,7 @@ class Cavity(ModelElement):
         if not self.is_stable_y:
             return None
 
-        df_y = self._mode_sep_y.eval()
-        if self.round_trip_gouy_y > np.pi:
-            df_y = self.FSR - df_y
-
-        return df_y
+        return self.__compute_mode_separation("y")
 
     @property
     def q(self):
@@ -388,27 +393,35 @@ class Cavity(ModelElement):
 
         return qx, qy
 
-    def _eval_eigenmode(self, direction):
-        lower, upper = getattr(self, f"_q{direction}")
+    def __get_lambda0(self):
+        if self.has_model:
+            lambda0 = self._model.lambda0
+        else:
+            lambda0 = _CONFIG["constants"].getfloat("lambda0")
 
-        try:
-            lower = lower.eval()
-            lower_invalid = False
-        except ZeroDivisionError:
-            lower_invalid = True
+        return lambda0
 
-        try:
-            upper = upper.eval()
-            upper_invalid = False
-        except ZeroDivisionError:
-            upper_invalid = True
+    def __compute_eigenmode(self, direction):
+        ABCD = getattr(self, f"ABCD{direction}")
 
-        if not lower_invalid and lower.imag > 0:
+        C = ABCD[1][0]
+        if C == 0.0:  # confocal cavity - g = 0 (critical)
+            return None
+        half_inv_C = 0.5 / C
+
+        D_minus_A = ABCD[1][1] - ABCD[0][0]
+        minus_B = -1 * ABCD[0][1]
+
+        sqrt_term = cmath.sqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
+        lower = (D_minus_A - sqrt_term) * half_inv_C
+        upper = (D_minus_A + sqrt_term) * half_inv_C
+
+        if lower.imag > 0:
             q = lower
-        elif not upper_invalid and upper.imag > 0:
+        elif upper.imag > 0:
             q = upper
         else:
-            q = None
+            return None
 
         return q
 
@@ -422,19 +435,11 @@ class Cavity(ModelElement):
         --------
         Cavity.q
         """
-        if self.has_model:
-            lambda0 = self._model.lambda0
-        else:
-            lambda0 = _CONFIG["constants"].getfloat("lambda0")
-
-        if self._qx is None:
-            return None
-
-        q = self._eval_eigenmode("x")
+        q = self.__compute_eigenmode("x")
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=lambda0)
+        return BeamParam(q=q, wavelength=self.__get_lambda0())
 
     @property
     def qy(self):
@@ -446,19 +451,11 @@ class Cavity(ModelElement):
         --------
         Cavity.q
         """
-        if self.has_model:
-            lambda0 = self._model.lambda0
-        else:
-            lambda0 = _CONFIG["constants"].getfloat("lambda0")
-
-        if self._qy is None:
-            return None
-
-        q = self._eval_eigenmode("y")
+        q = self.__compute_eigenmode("y")
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=lambda0)
+        return BeamParam(q=q, wavelength=self.__get_lambda0())
 
     @property
     def S(self):
@@ -490,6 +487,16 @@ class Cavity(ModelElement):
 
         return Sx, Sy
 
+    def __compute_resolution(self, direction):
+        gouy = getattr(self, f"round_trip_gouy_{direction}")
+
+        f = self.finesse
+        s = 0.5 * f * gouy / np.pi
+        if gouy > np.pi:
+            s = f - s
+
+        return s
+
     @property
     def Sx(self):
         """The resolution of cavity in the tangential plane.
@@ -503,11 +510,7 @@ class Cavity(ModelElement):
         if not self.is_stable_x:
             return None
 
-        Sx = self._Sx.eval()
-        if self.round_trip_gouy_x > np.pi:
-            Sx = self.finesse - Sx
-
-        return Sx
+        return self.__compute_resolution("x")
 
     @property
     def Sy(self):
@@ -522,11 +525,7 @@ class Cavity(ModelElement):
         if not self.is_stable_y:
             return None
 
-        Sy = self._Sy.eval()
-        if self.round_trip_gouy_y > np.pi:
-            Sy = self.finesse - Sy
-
-        return Sy
+        return self.__compute_resolution("y")
 
     @property
     def g(self):
@@ -555,6 +554,15 @@ class Cavity(ModelElement):
 
         return gx, gy
 
+    def __compute_g(self, direction):
+        ABCD = getattr(self, f"ABCD{direction}")
+
+        A = ABCD[0][0]
+        D = ABCD[1][1]
+        m = 0.5 * (A + D)
+
+        return 0.5 * (1 + m)
+
     @property
     def gx(self):
         """The stability of the cavity in the tangential plane.
@@ -565,7 +573,7 @@ class Cavity(ModelElement):
         --------
         Cavity.g
         """
-        return self._gx.eval()
+        return self.__compute_g("x")
 
     @property
     def gy(self):
@@ -577,7 +585,7 @@ class Cavity(ModelElement):
         --------
         Cavity.g
         """
-        return self._gy.eval()
+        return self.__compute_g("y")
 
     @property
     def is_stable(self):
@@ -676,15 +684,6 @@ class Cavity(ModelElement):
         for comp in self.__path.spaces:
             self._length += comp.L.ref
 
-    def __symbolise_round_trip_gouy(self):
-        sgn = lambda x: Operation(np.sign, x)
-
-        Bx = self._ABCDx.B
-        By = self._ABCDy.B
-
-        self._gouy_x = 2.0 * np.arccos(sgn(Bx) * np.sqrt(self._gx))
-        self._gouy_y = 2.0 * np.arccos(sgn(By) * np.sqrt(self._gy))
-
     def __symbolise_FSR(self):
         self._FSR = 0.5 * constants.C_LIGHT / self._length
 
@@ -705,60 +704,15 @@ class Cavity(ModelElement):
     def __symbolise_pole(self):
         self._pole = 0.5 * self._FWHM
 
-    def __symbolise_mode_separation(self):
-        self._mode_sep_x = 0.5 * self._FSR * self._gouy_x / np.pi
-        self._mode_sep_y = 0.5 * self._FSR * self._gouy_y / np.pi
-
-    def __symbolise_resolution(self):
-        self._Sx = 0.5 * self._finesse * self._gouy_x / np.pi
-        self._Sy = 0.5 * self._finesse * self._gouy_y / np.pi
-
     def __symbolise_ABCD(self):
         from finesse.solutions import ABCDSolution
 
         Mx, My = self._model._tracer.run(
-            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True,
+            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True, as_sequence=True,
         )
 
-        self._ABCDx = ABCDSolution("ABCD", Mx, "x", symbolic=True)
-        self._ABCDy = ABCDSolution("ABCD", My, "y", symbolic=True)
-
-    def __symbolise_eigenmode(self):
-        csqrt = lambda x: Operation(cmath.sqrt, x)
-
-        for direction, ABCD in zip(["x", "y"], [self._ABCDx, self._ABCDy]):
-            C = ABCD.C
-
-            # confocal cavity - g = 0 (critical)
-            if C == 0.0:
-                if direction == "x":
-                    self._qx = None
-                else:
-                    self._qy = None
-                continue
-
-            D_minus_A = ABCD.D - ABCD.A
-            minus_B = -1 * ABCD.B
-
-            sqrt_term = csqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
-            upper = 0.5 * (D_minus_A + sqrt_term) / C
-            lower = 0.5 * (D_minus_A - sqrt_term) / C
-
-            if direction == "x":
-                self._qx = lower, upper
-            else:
-                self._qy = lower, upper
-
-    def __symbolise_stability(self):
-        for direction, ABCD in zip(["x", "y"], [self._ABCDx, self._ABCDy]):
-            A = ABCD.A
-            D = ABCD.D
-            m = 0.5 * (A + D)
-
-            if direction == "x":
-                self._gx = 0.5 * (1 + m)
-            else:
-                self._gy = 0.5 * (1 + m)
+        self._ABCDx = ABCDSolution(f"{self.name}_ABCDx", Mx, "x", symbolic=True)
+        self._ABCDy = ABCDSolution(f"{self.name}_ABCDy", My, "y", symbolic=True)
 
     def initialise(self):
         """Initialises the symbolic equations of the cavity and calculates the
@@ -767,14 +721,9 @@ class Cavity(ModelElement):
 
         # Set up all the symbolic equations for each property
         self.__symbolise_ABCD()
-        self.__symbolise_eigenmode()
-        self.__symbolise_stability()
         self.__symbolise_round_trip_length()
-        self.__symbolise_round_trip_gouy()
         self.__symbolise_power()
         self.__symbolise_finesse()
         self.__symbolise_FSR()
         self.__symbolise_FWHM()
         self.__symbolise_pole()
-        self.__symbolise_mode_separation()
-        self.__symbolise_resolution()

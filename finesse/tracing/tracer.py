@@ -3,7 +3,7 @@ Beam traces used by models and simulations for setting
 beam parameters at nodes of a :class:`.Model`.
 """
 
-from functools import reduce
+# from functools import reduce
 import logging
 
 import numpy as np
@@ -213,9 +213,14 @@ class Tracer:
         out : tuple of :class:`numpy.ndarray`
             The round-trip ABCD matrices in both directions.
         """
-        matrices_x = []
-        matrices_y = []
         reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
+
+        N = len(path)
+        dtype = object if symbolic else np.float64
+        ms_x = np.zeros((N, 2, 2), dtype=dtype)
+        ms_x[:] = np.eye(2, dtype=dtype)
+        ms_y = np.zeros((N, 2, 2), dtype=dtype)
+        ms_y[:] = np.eye(2, dtype=dtype)
 
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp != path[-1][1]:
@@ -247,14 +252,17 @@ class Tracer:
                 curr_node, next_node, direction="y", symbolic=symbolic
             )
 
-            matrices_x.append(Mabcd_x)
-            matrices_y.append(Mabcd_y)
+            ms_x[i] = Mabcd_x
+            ms_y[i] = Mabcd_y
 
         if not round_trip:
-            matrices_x.reverse()
-            matrices_y.reverse()
+            ms_x = np.flip(ms_x)
+            ms_y = np.flip(ms_y)
 
-        return reduce(np.dot, matrices_x), reduce(np.dot, matrices_y)
+        if symbolic:
+            return ms_x, ms_y
+
+        return np.linalg.multi_dot(ms_x), np.linalg.multi_dot(ms_y)
 
     def __run_cavpower(self, path, symbolic=False):
         """Runs a cavity power trace - to be used by instances
