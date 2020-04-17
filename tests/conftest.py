@@ -1,4 +1,4 @@
-"""Unit test fixtures."""
+"""Test fixtures shared by all tests."""
 
 import pytest
 from finesse import Model
