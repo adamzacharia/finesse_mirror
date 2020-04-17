@@ -6,7 +6,7 @@ Functions to fill the local matrices of components.
 
 cimport numpy as np
 import numpy as np
-
+cimport cython
 from scipy.special import jn
 
 from finesse.cmath.cmath cimport conj, cexp
@@ -186,7 +186,9 @@ cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
 
-
+# @cython.boundscheck(False)
+# @cython.wraparound(False)
+# @cython.initializedcheck(False)
 def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
@@ -320,10 +322,10 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        (<SubCCSView>ws.mc.P1i_P1o.views[freq.index]).fill_za_zm(_r * _tuning, ws.K11.data)
-        (<SubCCSView>ws.mc.P1i_P2o.views[freq.index]).fill_za_zm(_it, ws.K12.data)
-        (<SubCCSView>ws.mc.P2i_P1o.views[freq.index]).fill_za_zm(_it, ws.K21.data)
-        (<SubCCSView>ws.mc.P2i_P2o.views[freq.index]).fill_za_zm(_r * _ctuning, ws.K22.data)
+        (<SubCCSView>ws.mc.P1i_P1o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2)
+        (<SubCCSView>ws.mc.P1i_P2o.views[freq.index]).fill_za_zm_2(_it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
+        (<SubCCSView>ws.mc.P2i_P1o.views[freq.index]).fill_za_zm_2(_it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
+        (<SubCCSView>ws.mc.P2i_P2o.views[freq.index]).fill_za_zm_2(_r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2)
 
         if sim.is_audio:
             carrier = sim.DC
@@ -799,8 +801,6 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         SubCCSView1DArray P1i_P2o
 
     ws = sim.ws[space]
-    P1i_P2o = ws.sc.P1i_P2o
-    P2i_P1o = ws.sc.P2i_P1o
 
     for i in range(sim.num_frequencies):
         freq = sim.frequency_info[i]
@@ -824,8 +824,8 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
             couplings[field_idx] = cexp(1j * (-phi + gouy))
 
         # Fill diagonals with the vector
-        (<SubCCSView>P1i_P2o.views[i]).fill_zd(a)
-        (<SubCCSView>P2i_P1o.views[i]).fill_zd(a)
+        (<SubCCSView>ws.sc.P1i_P2o.views[i]).fill_zd(a)
+        (<SubCCSView>ws.sc.P2i_P1o.views[i]).fill_zd(a)
 
         if sim.is_audio:
             carrier = sim.DC

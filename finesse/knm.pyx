@@ -46,6 +46,9 @@ cdef class KnmMatrix:
     cdef:
         readonly np.ndarray data
         complex_t[:, ::1] data_view
+        complex_t* ptr
+        int stride1
+        int stride2
         readonly np.ndarray modes
         int[:, ::1] modes_view
 
@@ -55,7 +58,7 @@ cdef class KnmMatrix:
 
     def __init__(
         self,
-        np.ndarray[complex_t, ndim=2] matrix,
+        np.ndarray[complex_t, ndim=2, mode='c'] matrix,
         object model,
         object component,
         unicode kdir="",
@@ -66,7 +69,7 @@ cdef class KnmMatrix:
         ----------
         matrix : :class:`numpy.ndarray`
             A 2D array of complex values corresponding to the underlying
-            buffer of scattering matrix data.
+            buffer of scattering matrix data. Must be "C" ordered, row-major.
 
         model : :class:`finesse.model.Model`
             The model associated with the matrix.
@@ -86,6 +89,9 @@ cdef class KnmMatrix:
 
         self.data_view = self.data
         self.modes_view = self.modes
+        self.ptr = <complex_t*>&self.data_view[0,0]
+        self.stride1 = matrix[:].strides[0]
+        self.stride2 = matrix[:].strides[1]
 
     def __str__(self):
         cdef:

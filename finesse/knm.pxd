@@ -5,6 +5,9 @@ cdef class KnmMatrix:
     cdef:
         readonly np.ndarray data
         complex_t[:, ::1] data_view
+        complex_t* ptr
+        int stride1
+        int stride2
         readonly np.ndarray modes
         int[:, ::1] modes_view
 

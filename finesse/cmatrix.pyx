@@ -549,6 +549,9 @@ cdef class SubCCSView:
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
+    cdef void fill_za_zm_2(self, complex_t a, complex_t* M, int s1, int s2):
+        raise NotImplementedError()
+
     cdef void fill_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
@@ -578,6 +581,17 @@ cdef class SubCCSMatrixView(SubCCSView):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = a * M[i,j]
 
+    cdef void fill_za_zm_2(self, complex_t a, complex_t* M, int s1, int s2):
+        cdef int i, j
+
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = conj(a * M[i*s1 + j*s2])
+        else:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a * M[i*s1 + j*s2]
 
     # def test_za_zm(self, a, M):
     #     self.fill_za_zm(a, M)
