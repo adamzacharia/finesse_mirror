@@ -34,29 +34,27 @@ class Cavity(ModelElement):
     name : str
         Name of newly created cavity.
 
-    source_node : :class:`.OpticalNode`
+    source : :class:`.OpticalNode`
         Node that the cavity path starts from.
 
-    target_node : :class:`.OpticalNode`
+    target : :class:`.OpticalNode`
         Node that the cavity path ends at, must be associated with the same component as
-        `source_node`.
+        `source`.
 
-    via_node : :class:`.OpticalNode`, optional; default: None
-        Node that the cavity path must traverse via, defaults to `None` so that no specified via
+    via : :class:`.OpticalNode`, optional
+        Node that the cavity path must traverse via; defaults to `None` so that no specified via
         node must be traversed.
     """
 
-    def __init__(self, name, source_node, target_node, via_node=None):
+    def __init__(self, name, source, target, via=None):
         super().__init__(name)
-        if source_node.component != target_node.component:
+        if source.component != target.component:
             raise Exception(
-                "Source and target nodes must "
-                "belong to the same component "
-                "in a Cavity instance."
+                "Source and target nodes must belong to the same component in a Cavity instance."
             )
-        self.__source = source_node
-        self.__target = target_node
-        self.__via = via_node
+        self.__source = source
+        self.__target = target
+        self.__via = via
         self.__path = None
 
     @property
@@ -87,6 +85,14 @@ class Cavity(ModelElement):
         :getter: Returns the cavity ending node (read-only).
         """
         return self.__target
+
+    @property
+    def via(self):
+        """Via node of the cavity.
+
+        :getter: Returns the cavity via node (read-only).
+        """
+        return self.__via
 
     @property
     def ABCD(self):

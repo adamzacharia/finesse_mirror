@@ -19,11 +19,8 @@ class Joint(Connector):
     name : str, optional
         Name of newly created joint.
 
-    portA : :class:`.Port`, optional
-        Port to connect
-
-    portB : :class:`.Port`, optional
-        Port to connect
+    portA, portB : :class:`.Port`, optional
+        Ports to connect.
 
     connections : ?
     """
@@ -54,6 +51,10 @@ class Joint(Connector):
 
         super().__init__(name)
         self._add_to_model_namespace = False
+
+        self.portA = portA
+        self.portB = portB
+
         """
         The mechanical ports have nodes that are the motion degrees of
         freedom, so there can potentially be many, but the usual are z,
