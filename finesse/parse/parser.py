@@ -56,73 +56,76 @@ class KatParser:
         String to prefix each constructed component's name with.
     """
 
-    # Mappings of component names to constructors. These are defined in
-    # separate dictionaries, which are constructed in separate passes,
-    # as eg. Spaces need the components they are connected to to already be
-    # constructed.
-    component_constructors = [
-        {
-            "laser": components.Laser,
-            "l": components.Laser,
-            "mirror": components.Mirror,
-            "m": components.Mirror,
-            "beam_splitter": components.Beamsplitter,
-            "bs": components.Beamsplitter,
-            "directional_beam_splitter": components.DirectionalBeamsplitter,
-            "dbs": components.DirectionalBeamsplitter,
-            "isolator": components.Isolator,
-            "isol": components.Isolator,
-            "lens": components.Lens,
-            "modulator": components.Modulator,
-            "mod": components.Modulator,
-            "signal_generator": components.SignalGenerator,
-            "fsig": components.SignalGenerator,
-            "variable": components.Variable,
-            "var": components.Variable,
+    # Mappings of kat script instructions to Python types.
+    # The keys of this outer dict should be the name of the tokens used by the lexer for these
+    # instructions.
+    PRODUCTIONS = {
+        # Component map.
+        # These are defined in separate dictionaries, which are constructed in separate passes, as
+        # e.g. Spaces need the components they are connected to to already be constructed.
+        "COMPONENT": [
+            {
+                "laser": components.Laser,
+                "l": components.Laser,
+                "mirror": components.Mirror,
+                "m": components.Mirror,
+                "beam_splitter": components.Beamsplitter,
+                "bs": components.Beamsplitter,
+                "directional_beam_splitter": components.DirectionalBeamsplitter,
+                "dbs": components.DirectionalBeamsplitter,
+                "isolator": components.Isolator,
+                "isol": components.Isolator,
+                "lens": components.Lens,
+                "modulator": components.Modulator,
+                "mod": components.Modulator,
+                "signal_generator": components.SignalGenerator,
+                "fsig": components.SignalGenerator,
+                "variable": components.Variable,
+                "var": components.Variable,
+            },
+            {
+                "space": components.Space,
+                "s": components.Space,
+                "cavity": components.Cavity,
+                "cav": components.Cavity,
+                "amplitude_detector": detectors.AmplitudeDetector,
+                "ad": detectors.AmplitudeDetector,
+                "beam_property_detector": detectors.BeamPropertyDetector,
+                "bp": detectors.BeamPropertyDetector,
+                "cp": detectors.CavityPropertyDetector,
+                "ccd": detectors.CCD,
+                "ccdline": detectors.CCDScanLine,
+                "ccdpx": detectors.CCDPixel,
+                "fcam": detectors.FieldCamera,
+                "fline": detectors.FieldScanLine,
+                "fpx": detectors.FieldPixel,
+                "motion_detector": detectors.MotionDetector,
+                "xd": detectors.MotionDetector,
+                "power_detector": detectors.PowerDetector,
+                "pd": detectors.PowerDetector,
+                "splitpd": detectors.SplitPD,
+                "quantum_noise_detector": detectors.QuantumNoiseDetector,
+                "qd": detectors.QuantumNoiseDetector,
+                "quantum_shot_noise_detector": None,
+                "qshot": None,
+                "lock": locks.Lock,
+                "gauss": gaussian.Gauss,
+            },
+        ],
+        # Commands that don't construct a component, but perform some other function (and hence
+        # don't have a mandatory name parameter).
+        "COMMAND": {
+            "lambda": lambda0,
+            "maxtem": maxtem,
+            "modes": modes,
+            "startnode": startnode,
         },
-        {
-            "space": components.Space,
-            "s": components.Space,
-            "cavity": components.Cavity,
-            "cav": components.Cavity,
-            "amplitude_detector": detectors.AmplitudeDetector,
-            "ad": detectors.AmplitudeDetector,
-            "beam_property_detector": detectors.BeamPropertyDetector,
-            "bp": detectors.BeamPropertyDetector,
-            "cp": detectors.CavityPropertyDetector,
-            "ccd": detectors.CCD,
-            "ccdline": detectors.CCDScanLine,
-            "ccdpx": detectors.CCDPixel,
-            "fcam": detectors.FieldCamera,
-            "fline": detectors.FieldScanLine,
-            "fpx": detectors.FieldPixel,
-            "motion_detector": detectors.MotionDetector,
-            "xd": detectors.MotionDetector,
-            "power_detector": detectors.PowerDetector,
-            "pd": detectors.PowerDetector,
-            "splitpd": detectors.SplitPD,
-            "quantum_noise_detector": detectors.QuantumNoiseDetector,
-            "qd": detectors.QuantumNoiseDetector,
-            "quantum_shot_noise_detector": None,
-            "qshot": None,
-            "lock": locks.Lock,
-            "gauss": gaussian.Gauss,
+        # Analysis instructions.
+        "ANALYSIS": {
+            "xaxis": analysis.actions.Xaxis,
+            "x2axis": analysis.actions.X2axis,
+            "x3axis": analysis.actions.X3axis,
         },
-    ]
-
-    # Commands that don't construct a component, but perform some other
-    # function (and hence don't have a mandatory name parameter)
-    commands = {
-        "lambda": lambda0,
-        "maxtem": maxtem,
-        "modes": modes,
-        "startnode": startnode,
-    }
-
-    analysis_constructors = {
-        "xaxis": analysis.actions.Xaxis,
-        "x2axis": analysis.actions.X2axis,
-        "x3axis": analysis.actions.X3axis,
     }
 
     def __init__(self, prefix=None):
@@ -278,7 +281,7 @@ class KatParser:
             if v in imports:
                 self.parser.exports[k] = imports[v]
 
-        for constructor_pass in self.component_constructors:
+        for constructor_pass in self.PRODUCTIONS["COMPONENT"]:
             for component in self.parser.components:
                 if component.type not in constructor_pass:
                     continue
@@ -299,7 +302,7 @@ class KatParser:
                     raise
 
         for command in self.parser.commands:
-            fn = self.commands[command.type]
+            fn = self.PRODUCTIONS["COMMAND"][command.type]
             args = command.args[0] or []
             kwargs = command.args[1] or {}
 
@@ -313,7 +316,7 @@ class KatParser:
         analyses = []
 
         for _analysis in self.parser.analyses:
-            constructor = self.analysis_constructors[_analysis.type]
+            constructor = self.PRODUCTIONS["ANALYSIS"][_analysis.type]
             args = _analysis.args[0] or []
             kwargs = _analysis.args[1] or {}
             resolve_parameters(model, args, kwargs)
@@ -342,7 +345,17 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXPORT", "OBJECT"}
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "ANALYSIS": None,
+        "COMMAND": None,
+        "COMPONENT": None,
+        "EXPORT": None,
+        "OBJECT": None,
+    }
+
+    tokens = set(TOKEN_MAP)
 
     # Ignored patterns.
     ignore = " \t"
@@ -456,7 +469,15 @@ class _KatLEX(Lexer):
 
 
 class _KatModuleLEX(Lexer):
-    tokens = {"TEXT", "END"}
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "TEXT": None,
+        "END": None,
+    }
+
+    tokens = set(TOKEN_MAP)
+
     literals = {"="}
 
     ignore = " \t"
@@ -486,22 +507,27 @@ class _KatModuleLEX(Lexer):
 
 
 class _KatComponentLEX(Lexer):
-    tokens = {
-        "PLUS",
-        "MINUS",
-        "TIMES",
-        "DIVIDE",
-        "COMMA",
-        "FUNCTION_NAME",
-        "PARAMETER",
-        "NUMBER",
-        "STRING",
-        "LPAREN",
-        "RPAREN",
-        "LBRACKET",
-        "RBRACKET",
-        "END",
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "PLUS": "+",
+        "MINUS": "-",
+        "TIMES": "*",
+        "DIVIDE": "/",
+        "COMMA": ",",
+        "FUNCTION_NAME": None,
+        "PARAMETER": None,
+        "NUMBER": None,
+        "STRING": None,
+        "LPAREN": "(",
+        "RPAREN": ")",
+        "LBRACKET": "[",
+        "RBRACKET": "]",
+        "END": None,
     }
+
+    tokens = set(TOKEN_MAP)
+
     literals = {"="}
 
     FUNCTION_NAME = "cos|sin"
@@ -590,7 +616,17 @@ class _KatYACC(Parser):
     log.setLevel(logging.ERROR)
     # debugfile = "parser.out"
 
-    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatModuleLEX.tokens)
+    # Note: TOKEN_MAP and LITERALS are not part of SLY. These are used by :class:`.KatGenerator`.
+    TOKEN_MAP = {
+        **_KatLEX.TOKEN_MAP,
+        **_KatComponentLEX.TOKEN_MAP,
+        **_KatModuleLEX.TOKEN_MAP,
+    }
+    LITERALS = set(
+        (*_KatLEX.literals, *_KatComponentLEX.literals, *_KatModuleLEX.literals)
+    )
+
+    tokens = set(TOKEN_MAP)
 
     precedence = (
         ("left", "RPAREN"),
