@@ -18,7 +18,6 @@ from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
 from finesse.knm cimport KnmMatrix
-from dataclasses import dataclass
 from finesse.cmatrix cimport SubCCSView
 from finesse.cmatrix cimport SubCCSView1DArray
 
@@ -77,6 +76,9 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         np.ndarray Is
         object fsrc
 
+cdef class MirrorValues:
+    cdef public:
+        double R, T, phi, Rcx, Rcy, xbeta, ybeta
 
 cdef class MirrorConnections:
     cdef public:
@@ -91,8 +93,13 @@ cdef class MirrorConnections:
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
-        SubCCSView1DArray SIGPHS_P1o
-        SubCCSView1DArray SIGPHS_P2o
+        SubCCSView1DArray SIGPHS_Z
+        SubCCSView1DArray P1i_Z
+        SubCCSView1DArray P1o_Z
+        SubCCSView1DArray P2i_Z
+        SubCCSView1DArray P2o_Z
+        SubCCSView1DArray Z_P1o
+        SubCCSView1DArray Z_P2o
 
     def __cinit__(self, BaseSimulation sim):
         # Only 1D arrays of views as spaces don't
@@ -102,8 +109,13 @@ cdef class MirrorConnections:
         self.P2i_P2o = SubCCSView1DArray(sim.num_frequencies)
         self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
         self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P1i_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.P1o_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.P2o_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.Z_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.Z_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_Z = SubCCSView1DArray(sim.num_frequencies)
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
@@ -295,6 +307,7 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
     cdef:
         frequency_info_t freq
         int i
+    cdef SubCCSView scv
 
     for i in range(sim.num_frequencies):
         freq = sim.frequency_info[i]
@@ -307,33 +320,10 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        # sim.fill_edge_matrix_prod(
-        #     (ws.owner_id, ws.connections.P1i_P1o_idx, freq.index, freq.index),
-        #     is_lower_sb,
-        #     _r * _tuning,
-        #     ws.K11.data
-        # )
-
-        sim.fill_edge_matrix_prod(
-            (ws.owner_id, ws.connections.P2i_P2o_idx, freq.index, freq.index),
-            is_lower_sb,
-            _r * _ctuning,
-            ws.K22.data
-        )
-
-        sim.fill_edge_matrix_prod(
-            (ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index),
-            is_lower_sb,
-            _it,
-            ws.K12.data
-        )
-
-        sim.fill_edge_matrix_prod(
-            (ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index),
-            is_lower_sb,
-            _it,
-            ws.K21.data
-        )
+        (<SubCCSView>ws.mc.P1i_P1o.views[freq.index]).fill_za_zm(_r * _tuning, ws.K11.data)
+        (<SubCCSView>ws.mc.P1i_P2o.views[freq.index]).fill_za_zm(_it, ws.K12.data)
+        (<SubCCSView>ws.mc.P2i_P1o.views[freq.index]).fill_za_zm(_it, ws.K21.data)
+        (<SubCCSView>ws.mc.P2i_P2o.views[freq.index]).fill_za_zm(_r * _ctuning, ws.K22.data)
 
         if sim.is_audio:
             carrier = sim.DC

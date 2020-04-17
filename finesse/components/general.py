@@ -579,8 +579,10 @@ class Surface(ABC, Connector):
         Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
-        super().__init__(name)
+    def __init__(
+        self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, connections_type
+    ):
+        super().__init__(name, connections_type=connections_type)
 
         # TODO (sjr) This logic probably will need to be changed a bit
         #            when validation is figured out properly

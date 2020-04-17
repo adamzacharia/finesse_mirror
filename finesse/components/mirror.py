@@ -19,7 +19,11 @@ from finesse.knm import (
 from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
-from finesse.components.matrixfill import mirror_fill, MirrorWorkspace
+from finesse.components.matrixfill import (
+    mirror_fill,
+    MirrorWorkspace,
+    MirrorConnections,
+)
 from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
@@ -93,7 +97,7 @@ class Mirror(Surface):
         signal_gain=1e-9,
     ):
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, MirrorConnections
         )
 
         self._add_port("p1", NodeType.OPTICAL)

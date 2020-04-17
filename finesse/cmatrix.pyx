@@ -12,7 +12,7 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport calloc, free, malloc, realloc
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
-
+from finesse.cmath.cmath cimport conj
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
 cdef extern from "klu.h":
@@ -245,10 +245,6 @@ cdef class CCSMatrix:
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
         CCS matrix structures. After this the matrix can be populated and solved.
-
-        Notes
-        -----
-        ddb: This only works if all the submatrices have the same size!
         """
 
         cdef SuiteSparse_long i      = 0
@@ -326,7 +322,28 @@ cdef class CCSMatrix:
         for cb in self.__callbacks:
             cb._updateview_()
 
-    cpdef get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to):
+    cdef get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, SuiteSparse_long* start_row_idx):
+        """
+        Returns the submatrix that describes the coupling from a given
+        block to another. For example, if you know the index for the block
+        describing the HOM in a particular frequency, you can get the coupling
+        submatrix to another set of HOMs at a frequency at a different node.
+
+        This requires that `add_diagonal_elements` has been called to define a
+        block with a certain index. Then `get_sub_matrix_view` must be called
+        to state that a coupling will exist between two blocks.
+
+        A block is a set of equations grouped together. A dense matrix decribes
+        the coupling between blocks at different nodes. Blocks can have different
+        shapes.
+
+        Parameters
+        ----------
+        _from : int
+            Index of the block for coupling from
+        _to : int
+            Index of the block for coupling to
+        """
         cdef:
             SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
             SuiteSparse_long rowcount = 0
@@ -354,9 +371,10 @@ cdef class CCSMatrix:
                 raise Exception("Unexpected result {}".format(_[0]))
 
         cols = self.sub_columns[_from].size
-
+        start_row_idx[0] = sdx
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
+
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
         arr = np.asarray(ptr).reshape(cols, rowcount).T
@@ -371,9 +389,17 @@ cdef class CCSMatrix:
 
     @property
     def num_equations(self):
+        """ Returns the number of equations (rows) in this matrix."""
         return self.num_eqs
 
     def get_matrix_elements(self):
+        """ Returns the sparse CCS format for the current state of this matrix.
+
+        Returns
+        -------
+        sparse : list(tuple())
+            It is a list of (col, row, value)
+        """
         vals = []
         ccol = -1
         for i in range(self.__nnz):
@@ -460,8 +486,13 @@ cdef class SubCCSView:
         object M
         Py_ssize_t _from, _to
         readonly bint conjugate_fill
-
-    cpdef np.ndarray A
+        readonly int stride1 # in units of 16 bytes
+        readonly int stride2 # in units of 16 bytes
+        readonly int size1
+        readonly int size2
+        readonly SuiteSparse_long start_idx
+        complex_t* ptr
+        np.ndarray A
 
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
         self.M      = weakref.ref(Matrix)
@@ -493,19 +524,32 @@ cdef class SubCCSView:
         else:
             self.A[key] = value
 
-    cpdef _updateview_(self):
-        self.A = self.M().get_matrix(self._from, self._to)
+    def _updateview_(self):
+        # Here we store the numpy array wrapper for the memory location
+        # as well as some details about it. The details are used in the
+        # fast filling routines
+
+        cdef CCSMatrix m = self.M()
+        self.A = m.get_matrix(self._from, self._to, &self.start_idx)
+        self.ptr = m.values + self.start_idx
+
+        self.stride1 = self.A[:].strides[0]//16
+        self.size1 = self.A[:].shape[0]
+
+        if len(self.A[:].strides) == 2:
+            self.stride2 = self.A[:].strides[1]//16
+            self.size2 = self.A[:].shape[1]
 
     cdef void fill_za(self, complex_t a):
         raise NotImplementedError()
 
-    cdef void fill_zd(self, np.ndarray[np.complex128_t, ndim=1, mode="c"] D):
+    cdef void fill_zd(self, complex_t[::1] D):
         raise NotImplementedError()
 
-    cdef void fill_za_zm(self, complex_t a, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+    cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
-    cdef void fill_zm(self, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+    cdef void fill_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
 
@@ -519,17 +563,24 @@ cdef class SubCCSMatrixView(SubCCSView):
     This object will get a view of a n-by-m sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
-    def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=2, mode="c"] value):
-        if key == slice(None,None,None):
-            # replace all elements
-            if self.conjugate_fill:
-                self.A[key] = value.conjugate()
-            else:
-                self.A[key] = value
-        else:
-            print(key, value)
-            raise NotImplementedError()
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
+        cdef int i, j
 
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = conj(a * M[i,j])
+        else:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a * M[i,j]
+
+
+    # def test_za_zm(self, a, M):
+    #     self.fill_za_zm(a, M)
 
 cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
@@ -541,28 +592,32 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     This object will get a view of a n-by-m sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
-    def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=1, mode="c"] value):
-        if key == slice(None,None,None):
-            # replace all elements
-            if self.conjugate_fill:
-                self.A[key] = value.conjugate()
-            else:
-                self.A[key] = value
-        else:
-            print(key, value)
-            raise NotImplementedError()
-
     cdef void fill_za(self, complex_t a):
-        if self.conjugate_fill:
-            self.A[:] = a.conjugate()
-        else:
-            self.A[:] = a
+        cdef int i
 
-    cdef void fill_zd(self, np.ndarray[np.complex128_t, ndim=1, mode="c"] D):
         if self.conjugate_fill:
-            self.A[:] = D.conjugate()
+            a = a.conjugate()
+
+        for i in range(self.size1):
+            self.ptr[i*self.stride1] = a
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_zd(self, complex_t[::1] D):
+        cdef int i
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = conj(D[i])
         else:
-            self.A[:] = D
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = D[i]
+
+    # def test_za(self, value):
+    #     self.fill_za(value)
+
+    # def test_zd(self, value):
+    #     self.fill_zd(value)
 
 cdef class SubCCSView1DArray:
     """
