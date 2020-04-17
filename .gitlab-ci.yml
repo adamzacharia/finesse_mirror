@@ -58,11 +58,11 @@ test validation:best:
     - chmod +x brumsofttes_unsafe_certcheck.sh
     - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
 
-test examples:best:
-  image: python:latest
-  stage: test
-  script:
-    - apk add --update ca-certificates openssl && update-ca-certificates
-    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-    - chmod +x brumsofttes_unsafe_certcheck.sh
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA
+#test examples:best:
+#  image: python:latest
+#  stage: test
+#  script:
+#    - apk add --update ca-certificates openssl && update-ca-certificates
+#    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
+#    - chmod +x brumsofttes_unsafe_certcheck.sh
+#    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA
