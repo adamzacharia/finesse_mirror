@@ -141,7 +141,7 @@ class Lens(Connector):
             with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
                 mat[:] = ws.K21.data
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         sim.ws[self] = ws = LensWorkspace()
         ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)

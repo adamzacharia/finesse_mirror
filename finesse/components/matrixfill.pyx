@@ -19,19 +19,93 @@ from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
 from finesse.knm cimport KnmMatrix
 from dataclasses import dataclass
+from finesse.cmatrix cimport SubCCSView
+from finesse.cmatrix cimport SubCCSView1DArray
 
-cdef class ElementWorkspace:
+class Connections:
+    def __init__(self, sim):
+        pass
+
+
+cdef class ConnectorWorkspace:
+    cdef:
+        public int owner_id
+        public object connections
+
+    def __init__(self, sim):
+        self.owner_id = -1
+        if self.connections is None:
+            self.connections = Connections(sim)
+
+
+cdef class SpaceConnections:
     cdef public:
-        int owner_id
+        int P1i_P2o_idx
+        int P2i_P1o_idx
+        int SIGPHS_P1o_idx
+        int SIGPHS_P2o_idx
 
+        SubCCSView1DArray P1i_P2o
+        SubCCSView1DArray P2i_P1o
+        SubCCSView1DArray SIGPHS_P1o
+        SubCCSView1DArray SIGPHS_P2o
 
-cdef class LaserWorkspace(ElementWorkspace):
+    def __cinit__(self, BaseSimulation sim):
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        Nf = sim.num_frequencies
+        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
+
+cdef class SpaceWorkspace(ConnectorWorkspace):
+    cdef:
+        SpaceConnections sc
+
+    def __init__(self, sim):
+        self.sc = self.connections = SpaceConnections(sim)
+        super().__init__(sim)
+
+cdef class SpaceValues:
+    cdef public:
+        double L
+        double nr
+
+cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         object fsrc
 
 
-cdef class MirrorWorkspace(ElementWorkspace):
+cdef class MirrorConnections:
+    cdef public:
+        int P1i_P1o_idx
+        int P2i_P2o_idx
+        int P1i_P2o_idx
+        int P2i_P1o_idx
+        int SIGPHS_P1o_idx
+        int SIGPHS_P2o_idx
+
+        SubCCSView1DArray P1i_P1o
+        SubCCSView1DArray P2i_P2o
+        SubCCSView1DArray P1i_P2o
+        SubCCSView1DArray P2i_P1o
+        SubCCSView1DArray SIGPHS_P1o
+        SubCCSView1DArray SIGPHS_P2o
+
+    def __cinit__(self, BaseSimulation sim):
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        Nf = sim.num_frequencies
+        self.P1i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
+
+cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         KnmMatrix K11
@@ -45,9 +119,14 @@ cdef class MirrorWorkspace(ElementWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+    cdef:
+        MirrorConnections mc
 
+    def __init__(self, sim):
+        self.mc = self.connections = MirrorConnections(sim)
+        super().__init__(sim)
 
-cdef class BeamsplitterWorkspace(ElementWorkspace):
+cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         KnmMatrix K12
@@ -73,7 +152,7 @@ cdef class BeamsplitterWorkspace(ElementWorkspace):
         dict _prev_bh
 
 
-cdef class ModulatorWorkspace(ElementWorkspace):
+cdef class ModulatorWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         KnmMatrix K12
@@ -228,29 +307,29 @@ def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        sim.fill_edge_matrix_prod(
-            (mirror, 'p1.i->p1.o', freq.index, freq.index),
-            is_lower_sb,
-            _r * _tuning,
-            ws.K11.data
-        )
+        # sim.fill_edge_matrix_prod(
+        #     (ws.owner_id, ws.connections.P1i_P1o_idx, freq.index, freq.index),
+        #     is_lower_sb,
+        #     _r * _tuning,
+        #     ws.K11.data
+        # )
 
         sim.fill_edge_matrix_prod(
-            (mirror, 'p2.i->p2.o', freq.index, freq.index),
+            (ws.owner_id, ws.connections.P2i_P2o_idx, freq.index, freq.index),
             is_lower_sb,
             _r * _ctuning,
             ws.K22.data
         )
 
         sim.fill_edge_matrix_prod(
-            (mirror, 'p1.i->p2.o', freq.index, freq.index),
+            (ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index),
             is_lower_sb,
             _it,
             ws.K12.data
         )
 
         sim.fill_edge_matrix_prod(
-            (mirror, 'p2.i->p1.o', freq.index, freq.index),
+            (ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index),
             is_lower_sb,
             _it,
             ws.K21.data
@@ -718,14 +797,20 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
         int n, m, i
         double ni, mi, gouy
 
+        # TODO ddb - don't reallocate this memory each fill, stick it in the workspace
+        # and allocate on init
         complex_t* couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
         np.ndarray[complex_t, ndim=1] a = np.asarray(<complex_t[:sim.nhoms]>couplings)
 
-        np.ndarray[double, ndim=2] _Is = space._Is
-
         bint is_lower_sb
+        frequency_info_t freq
+        SpaceWorkspace ws
+        SpaceConnections sc
+        SubCCSView1DArray P1i_P2o
 
-    cdef frequency_info_t freq
+    ws = sim.ws[space]
+    P1i_P2o = ws.sc.P1i_P2o
+    P2i_P1o = ws.sc.P2i_P1o
 
     for i in range(sim.num_frequencies):
         freq = sim.frequency_info[i]
@@ -748,22 +833,9 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
             gouy = ni * gouy_x + mi * gouy_y
             couplings[field_idx] = cexp(1j * (-phi + gouy))
 
-        sim.fill_edge_diagonal(
-            (space, 'p1.i->p2.o', freq.index, freq.index),
-            is_lower_sb,
-            a
-        )
-
-        sim.fill_edge_diagonal(
-            (space, 'p2.i->p1.o', freq.index, freq.index),
-            is_lower_sb,
-            a
-        )
-
-        # with sim.component_edge_fill2(space, 'p1.i->p2.o', freq.index, freq.index, is_lower_sb) as mat:
-        #     mat[:] = a*_Is
-        # with sim.component_edge_fill2(space, 'p2.i->p1.o', freq.index, freq.index, is_lower_sb) as mat:
-        #     mat[:] = a*_Is
+        # Fill diagonals with the vector
+        (<SubCCSView>P1i_P2o.views[i]).fill_zd(a)
+        (<SubCCSView>P2i_P1o.views[i]).fill_zd(a)
 
         if sim.is_audio:
             carrier = sim.DC
@@ -818,7 +890,7 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
         np.ndarray[double, ndim=1] amps
         double[::1] amps_view
 
-    ws : ModulatorWorkspace = sim.ws[modulator]
+        ModulatorWorkspace ws = <ModulatorWorkspace> sim.ws[modulator]
 
     for i in range(-order, order + 1):
         if i < 0:
@@ -848,9 +920,9 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
 
     for (f1, f2), _order in cporders.items():
         is_lower_sb = sim.is_audio and (f1.audio_order < 0)
-        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2, is_lower_sb) as mat:
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index, is_lower_sb) as mat:
             mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2, is_lower_sb) as mat:
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index, is_lower_sb) as mat:
             mat[:] = factors_21[_order][:]
 
 

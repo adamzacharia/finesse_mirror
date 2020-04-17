@@ -23,7 +23,6 @@ from finesse.components.matrixfill import mirror_fill, MirrorWorkspace
 from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 
-
 LOGGER = logging.getLogger(__name__)
 
 
@@ -107,16 +106,22 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+            "P1i_P1o", self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+            "P2i_P2o", self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
         # Mirror motion couplings
@@ -130,16 +135,16 @@ class Mirror(Surface):
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.phase_sig.i, self.mech.z)
+        self._register_node_coupling("SIGPHS_Z", self.phase_sig.i, self.mech.z)
 
         # Optic to motion couplings
-        self._register_node_coupling(self.p1.i, self.mech.z)
-        self._register_node_coupling(self.p2.i, self.mech.z)
-        self._register_node_coupling(self.p1.o, self.mech.z)
-        self._register_node_coupling(self.p2.o, self.mech.z)
+        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
+        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
+        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
+        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
-        self._register_node_coupling(self.mech.z, self.p1.o)
-        self._register_node_coupling(self.mech.z, self.p2.o)
+        self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
+        self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
 
         self.__changing_check = set((self.R, self.T, self.phi))
 
@@ -275,17 +280,8 @@ class Mirror(Surface):
 
         return M
 
-    def _gather(self, DC_sim, AC_sim):
-        DC_sim.needs_source(...)
-        DC_sim.needs_DC_for_AC(...)
-        DC_sim.needs_DC_for_sweep(...)
-        AC_sim.needs_drive((), ())
-
-        if self.t.is_changing():
-            DC_sim.changing_edge((), ())
-
-    def _on_build(self, sim):
-        ws = sim.ws[self] = MirrorWorkspace()
+    def _on_init(self, sim):
+        ws = sim.ws[self] = MirrorWorkspace(sim)
         ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)
 
@@ -398,29 +394,29 @@ class Mirror(Surface):
             Knm = ws.knm_matrices["K11"].data
             Knm_loss = ws.knm_losses["K11_loss"]
             Knm_bh = ws.knm_matrices["K11_bh"].data
-            Knm_map = ws.knm_matrices["K11_map"].data
-            Knm_aperture = ws.knm_matrices["K11_aperture"].data
+            # Knm_map = ws.knm_matrices["K11_map"].data
+            # Knm_aperture = ws.knm_matrices["K11_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
             Knm = ws.knm_matrices["K22"].data
             Knm_loss = ws.knm_losses["K22_loss"]
             Knm_bh = ws.knm_matrices["K22_bh"].data
-            Knm_map = ws.knm_matrices["K22_map"].data
-            Knm_aperture = ws.knm_matrices["K22_aperture"].data
+            # Knm_map = ws.knm_matrices["K22_map"].data
+            # Knm_aperture = ws.knm_matrices["K22_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
             Knm = ws.knm_matrices["K12"].data
             Knm_loss = ws.knm_losses["K12_loss"]
             Knm_bh = ws.knm_matrices["K12_bh"].data
-            Knm_map = ws.knm_matrices["K12_map"].data
-            Knm_aperture = ws.knm_matrices["K12_aperture"].data
+            # Knm_map = ws.knm_matrices["K12_map"].data
+            # Knm_aperture = ws.knm_matrices["K12_aperture"].data
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
             Knm = ws.knm_matrices["K21"].data
             Knm_loss = ws.knm_losses["K21_loss"]
             Knm_bh = ws.knm_matrices["K21_bh"].data
-            Knm_map = ws.knm_matrices["K21_map"].data
-            Knm_aperture = ws.knm_matrices["K21_aperture"].data
+            # Knm_map = ws.knm_matrices["K21_map"].data
+            # Knm_aperture = ws.knm_matrices["K21_aperture"].data
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations

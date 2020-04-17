@@ -15,6 +15,7 @@ from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
+from finesse.components.matrixfill import Connections
 
 
 @enum.unique
@@ -166,9 +167,10 @@ class Connector(ModelElement):
         Name of the new `Connector` instance.
     """
 
-    def __init__(self, name):
+    def __init__(self, name, connections_type=Connections):
         super().__init__(name)
 
+        self.__connections_type = connections_type
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -186,6 +188,10 @@ class Connector(ModelElement):
 
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
+
+    @property
+    def connections_type(self):
+        return self.__connections_type
 
     @property
     def optical_nodes(self):
@@ -320,7 +326,12 @@ class Connector(ModelElement):
         return {n.full_name: n for n in nodes}
 
     def _register_node_coupling(
-        self, from_node, to_node, interaction_type=None, forced_name=None
+        self,
+        connection_id: int,
+        from_node,
+        to_node,
+        interaction_type=None,
+        forced_name=None,
     ):
         """
         Registers that this element will connect the output of
@@ -343,6 +354,9 @@ class Connector(ModelElement):
 
         Parameters
         ----------
+        connection_id : int
+            Integer ID for this connection. Must be unique for this element
+
         from_node : :class:`.Node`
             The input node
 
@@ -398,7 +412,7 @@ class Connector(ModelElement):
                     )
                 )
 
-        self.__connections[name] = (from_node.full_name, to_node.full_name)
+        self.__connections[connection_id] = (from_node.full_name, to_node.full_name)
 
         if interaction_type is not None:
             self.__interaction_types[

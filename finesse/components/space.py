@@ -10,7 +10,7 @@ from finesse.utilities.maths import transform_q
 from finesse.utilities.maths import complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
-from finesse.components.matrixfill import space_fill
+from finesse.components.matrixfill import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ class Space(Connector):
                     "Cannot create an unconnected space without " "providing a name"
                 )
 
-        super().__init__(name)
+        super().__init__(name, SpaceConnections)
 
         self._add_to_model_namespace = True
         self._namespace = ".spaces"
@@ -115,25 +115,19 @@ class Space(Connector):
         self.p2._add_node("o", None, portB.i)
 
         self._register_node_coupling(
+            "P1i_P2o",
             self.p1.i,
             self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f"{self.name}.p1.i->{self.name}.p2.o",
         )
         self._register_node_coupling(
+            "P2i_P1o",
             self.p2.i,
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f"{self.name}.p2.i->{self.name}.p1.o",
         )
-
-        base_conn_str = f"{self.name}.{self.phase_sig.name}.i->{self.name}"
-        self._register_node_coupling(
-            self.phase_sig.i, self.p1.o, forced_name=f"{base_conn_str}.p1.o"
-        )
-        self._register_node_coupling(
-            self.phase_sig.i, self.p2.o, forced_name=f"{base_conn_str}.p2.o"
-        )
+        self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
 
     def _check_L(self, value):
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
@@ -231,8 +225,9 @@ class Space(Connector):
             self._store_ABCD(M, from_node, to_node, direction)
         return M
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         self._Is = np.eye(sim.nhoms)
+        sim.ws[self] = SpaceWorkspace(sim)
 
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:

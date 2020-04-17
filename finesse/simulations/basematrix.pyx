@@ -7,10 +7,12 @@ import logging
 import weakref
 import re
 import networkx as nx
+import numpy as np
+cimport numpy as np
 
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
-from finesse.components.matrixfill cimport ElementWorkspace
+from finesse.components.matrixfill cimport ConnectorWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -66,7 +68,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     cpdef _initialise_submatrices(self):
         from finesse.components import FrequencyGenerator, Space
 
-        submatrices_to_alloc = []
         self.build_ids = {}
 
         # Add in the diagonal elements of the matrix
@@ -80,22 +81,28 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 )
 
         unique_owners = set(self._edge_owners)
-        id_owner = 0
+        id_owner = -1
 
         # Loop over every edge in the network which represents a bunch of
         # connections between frequencies and HOMs between two nodes
         for owner in unique_owners:
+            id_owner += 1
+            # Try and get the workspace for this element, if it isn't
+            # defined make a default one
             ws = self.ws.get(owner)
             if not ws:
-                ws = ElementWorkspace()
+                self.ws[owner] = ws = ConnectorWorkspace(self)
 
             ws.owner_id = id_owner # store the owner index
-            id_owner += 1
 
             couples_f = isinstance(owner, FrequencyGenerator)
 
+            id_connection = -1
+
             # For each connection this element wants...
             for name in owner._registered_connections:
+                id_connection += 1
+
                 # convert weak ref (input, output)
                 nio = []
                 for _ in owner._registered_connections[name]:
@@ -110,6 +117,12 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         or nio[1].type is not NodeType.OPTICAL
                     ):
                         continue
+
+                if not hasattr(ws.connections, name):
+                    if couples_f:
+                        setattr(ws.connections, name, np.empty((self.num_frequencies,self.num_frequencies) , dtype=object))
+                    else:
+                        setattr(ws.connections, name, np.empty(self.num_frequencies , dtype=object))
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
@@ -130,7 +143,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key = [owner, key_name]
+                        key = [id_owner, id_connection]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -150,36 +163,44 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         assert len(iodx) == 2
                         assert len(key) == 4
 
-                        submatrices_to_alloc.append((iodx, key, owner))
+                        if self.is_audio:
+                            if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                conjugate_fill = True # Conjugate lower sideband
+                            else:
+                                # Cross couplings and upper sideband
+                                # self couplings aren't conjugated
+                                conjugate_fill = False
+                        else:
+                            conjugate_fill = False
 
-        # Now we have got a list of all the submatrices we'll need we
-        # can now go about allocating them.
-        # Want to directly index access submatricies via a index
-        # submatrices[]
-        for iodx, key, owner in submatrices_to_alloc:
-            if tuple(key) not in submatrices_to_alloc:
-                smname = "{}__{}__{}".format(name, *tags)
+                        if tuple(key) not in self._submatrices:
+                            smname = "{}__{}__{}".format(name, *tags)
 
-                # print("Requesting:", *iodx, self.name, smname, i, j, nio)
-                # Then we get a view of the underlying matrix which we set the values
-                # with. Store one for each frequency. By requesting this view we are
-                # telling the matrix that these elements should be non-zero in the
-                # model.
-                if isinstance(owner, Space):
-                    self._submatrices[tuple(key)] = self._M.get_sub_diagonal_view(
-                        *iodx, smname
-                    )
-                else:
-                    self._submatrices[tuple(key)] = self._M.get_sub_matrix_view(
-                        *iodx, smname
-                    )
-            else:
-                # Check if we've just requested the same submatrix.
-                sm = self._submatrices[tuple(key)]
-                if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
-                    raise Exception(
-                        "Requested submatrix has already been requested,"
-                        "but new one has different indices"
-                    )
-                else:
-                    continue
+                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # Then we get a view of the underlying matrix which we set the values
+                            # with. Store one for each frequency. By requesting this view we are
+                            # telling the matrix that these elements should be non-zero in the
+                            # model.
+                            if isinstance(owner, Space):
+                                SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
+                            else:
+                                SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+
+                            setattr(ws.connections, name + "_idx", id_connection)
+
+                            if couples_f:
+                                getattr(ws.connections, name)[ifreq.index, ofreq.index] = SM
+                            else:
+                                getattr(ws.connections, name)[ifreq.index] = SM
+
+                            self._submatrices[tuple(key)] = SM
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self._submatrices[tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
+                            else:
+                                continue

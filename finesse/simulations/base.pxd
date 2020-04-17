@@ -82,7 +82,7 @@ cdef class BaseSimulation:
 
     cdef void fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M)
     cdef void fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
-    cdef void fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
+    cdef void fill_edge_diagonal(self, int, int, int, int, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
 
     cpdef _initialise_submatrices(self)
 

@@ -58,9 +58,9 @@ class Laser(Connector, FrequencyGenerator):
         self.freq_sig._add_node("i", NodeDirection.INPUT)
         self.freq_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.amp_sig.i, self.p1.o)
-        self._register_node_coupling(self.phase_sig.i, self.p1.o)
-        self._register_node_coupling(self.freq_sig.i, self.p1.o)
+        self._register_node_coupling("SIGAMP_P1o", self.amp_sig.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
+        self._register_node_coupling("SIGFRQ_P1o", self.freq_sig.i, self.p1.o)
 
         self.f = f
 
@@ -111,8 +111,8 @@ class Laser(Connector, FrequencyGenerator):
         if sim in self.__workspace:
             del self.__workspace[sim]
 
-    def _on_build(self, sim):
-        ws = sim.ws[self] = LaserWorkspace()
+    def _on_init(self, sim):
+        ws = sim.ws[self] = LaserWorkspace(sim)
 
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.fsrc = None

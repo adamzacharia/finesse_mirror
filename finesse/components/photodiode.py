@@ -26,7 +26,7 @@ class Photodiode(Connector):
         self._register_node_coupling(self.p1.i, self.p2.o)
         self._register_node_coupling(self.p2.i, self.p1.o)
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         # Probably need to do some bullseye, QPD calculations/setup here
         # This vector should describe how all the HOM beat to produce a
         # photocurrent

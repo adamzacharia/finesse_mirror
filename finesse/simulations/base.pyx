@@ -396,6 +396,14 @@ cdef class BaseSimulation:
             mat[:].imag *= -1
         return
 
+    @contextlib.contextmanager
+    def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index, conjugate = False):
+        mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
+        yield mat
+        if conjugate:
+            mat[:].imag *= -1
+        return
+
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2):
         """
         Returns a matrix for the submatrix an element has requested
@@ -738,8 +746,8 @@ cdef class BaseSimulation:
 
             el._setup_changing_params()
 
-            if hasattr(el, "_on_build"):
-                el._on_build(self)
+            if hasattr(el, "_on_init"):
+                el._on_init(self)
 
     def solve(self):
         """

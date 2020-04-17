@@ -84,10 +84,16 @@ class Modulator(Connector, FrequencyGenerator):
 
         # optic to optic couplings
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
         self.__freqs_changing = None
@@ -142,8 +148,8 @@ class Modulator(Connector, FrequencyGenerator):
     def order(self, value):
         self.__order = int(value)
 
-    def _on_build(self, sim):
-        ws = sim.ws[self] = ModulatorWorkspace()
+    def _on_init(self, sim):
+        ws = sim.ws[self] = ModulatorWorkspace(sim)
         ws.coupling_orders = {}
         self._allocate_knm_matrices(sim)
 

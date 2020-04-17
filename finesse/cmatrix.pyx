@@ -8,21 +8,12 @@ import numpy as np
 cimport numpy as np
 import cython
 from cython cimport view
-
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.stdlib cimport calloc, free, malloc, realloc
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
 
-import array                # Python builtin module
-from cpython cimport array  # array.pxd / arrayarray.h
-
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
-
-cdef extern from "stdlib.h":
-    void  free(void* ptr)
-    void* malloc(size_t size)
-    void* calloc(size_t nitems, size_t size)
-    void* realloc(void* ptr, size_t size)
-
 
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
@@ -158,13 +149,13 @@ cdef class CCSMatrix:
     @property
     def name(self): return self.__name
 
-    def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        mat = SubCCSMatrixView(self, from_node, to_node, name)
+    def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
+        mat = SubCCSMatrixView(self, from_node, to_node, name, conjugate_fill)
         self.add_submatrix(from_node, to_node, name, mat, type_='m')
         return mat
 
-    def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name):
-        mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name)
+    def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
+        mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name, conjugate_fill)
         self.add_submatrix(from_node, to_node, name, mat, type_='d')
         return mat
 
@@ -202,10 +193,10 @@ cdef class CCSMatrix:
         self.sub_columns[index] = _Column(Neqs, index, name)
         if is_diagonal:
             self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
-            mat = SubCCSMatrixViewDiagonal(self, index, index, name)
+            mat = SubCCSMatrixViewDiagonal(self, index, index, name, False)
         else:
             self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
-            mat = SubCCSMatrixView(self, index, index, name)
+            mat = SubCCSMatrixView(self, index, index, name, False)
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
@@ -464,29 +455,23 @@ cdef class CCSMatrix:
         self.rhs_view[:] = 0
 
 
-cdef class SubCCSMatrixView:
-    """
-    This class represents a sub-matrix view of a CCS sparse matrix. This allows
-    code to access and set values without worrying about the underlying
-    sparse compression being used. Although so far this is just for CCS
-    formats.
+cdef class SubCCSView:
+    cdef:
+        object M
+        Py_ssize_t _from, _to
+        readonly bint conjugate_fill
 
-    This object will get a view of a n-by-m sub-matrix starting at index (i,j).
-    The values of his matrix will be set initially to the coordinates.
-    """
-    cdef object M
-    cdef Py_ssize_t _from, _to
     cpdef np.ndarray A
 
-    def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
+    def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
         self.M      = weakref.ref(Matrix)
         self._from  = _from
         self._to    = _to
-
-        #Matrix.add_submatrix(_from, _to, name, self, type_='m')
+        self.conjugate_fill = conjugate_fill
 
     @property
     def from_idx(self): return self._from
+
     @property
     def to_idx(self): return self._to
 
@@ -498,22 +483,55 @@ cdef class SubCCSMatrixView:
     def view(self):
         return self.A
 
-    cpdef _updateview_(self):
-        self.A = self.M().get_matrix(self._from, self._to)
-
     def __getitem__(self, key):
         return self.A[key]
 
+    def __setitem__(self, key, value):
+        # replace all elements
+        if self.conjugate_fill:
+            self.A[key] = value.conjugate()
+        else:
+            self.A[key] = value
+
+    cpdef _updateview_(self):
+        self.A = self.M().get_matrix(self._from, self._to)
+
+    cdef void fill_za(self, complex_t a):
+        raise NotImplementedError()
+
+    cdef void fill_zd(self, np.ndarray[np.complex128_t, ndim=1, mode="c"] D):
+        raise NotImplementedError()
+
+    cdef void fill_za_zm(self, complex_t a, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+        raise NotImplementedError()
+
+    cdef void fill_zm(self, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
+        raise NotImplementedError()
+
+
+cdef class SubCCSMatrixView(SubCCSView):
+    """
+    This class represents a sub-matrix view of a CCS sparse matrix. This allows
+    code to access and set values without worrying about the underlying
+    sparse compression being used. Although so far this is just for CCS
+    formats.
+
+    This object will get a view of a n-by-m sub-matrix starting at index (i,j).
+    The values of his matrix will be set initially to the coordinates.
+    """
     def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=2, mode="c"] value):
         if key == slice(None,None,None):
             # replace all elements
-            self.A[:] = value
+            if self.conjugate_fill:
+                self.A[key] = value.conjugate()
+            else:
+                self.A[key] = value
         else:
             print(key, value)
             raise NotImplementedError()
 
 
-cdef class SubCCSMatrixViewDiagonal:
+cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
     This class represents a sub-matrix view of a CCS sparse matrix. This allows
     code to access and set values without worrying about the underlying
@@ -523,44 +541,97 @@ cdef class SubCCSMatrixViewDiagonal:
     This object will get a view of a n-by-m sub-matrix starting at index (i,j).
     The values of his matrix will be set initially to the coordinates.
     """
-    cdef object M
-    cdef Py_ssize_t _from, _to
-    cpdef np.ndarray A
-
-    def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name):
-        self.M      = weakref.ref(Matrix)
-        self._from  = _from
-        self._to    = _to
-
-        #Matrix.add_submatrix(_from, _to, name, self, type_='d')
-
-    @property
-    def from_idx(self): return self._from
-    @property
-    def to_idx(self): return self._to
-
-    @property
-    def shape(self):
-        return self.M().get_matrix(self._from, self._to).shape
-
-    @property
-    def view(self):
-        return self.A
-
-    cpdef _updateview_(self):
-        self.A = self.M().get_matrix(self._from, self._to)
-
-    def __getitem__(self, key):
-        return self.A[key]
-
     def __setitem__(self, slice key, np.ndarray[np.complex128_t, ndim=1, mode="c"] value):
         if key == slice(None,None,None):
             # replace all elements
-            self.A[:] = value
+            if self.conjugate_fill:
+                self.A[key] = value.conjugate()
+            else:
+                self.A[key] = value
         else:
             print(key, value)
             raise NotImplementedError()
 
+    cdef void fill_za(self, complex_t a):
+        if self.conjugate_fill:
+            self.A[:] = a.conjugate()
+        else:
+            self.A[:] = a
+
+    cdef void fill_zd(self, np.ndarray[np.complex128_t, ndim=1, mode="c"] D):
+        if self.conjugate_fill:
+            self.A[:] = D.conjugate()
+        else:
+            self.A[:] = D
+
+cdef class SubCCSView1DArray:
+    """
+    This is a class for storing sub-matirx views. It
+    offers a 1D `PyObject*` array which can be iterated
+    over in C for fast access matrix data without having
+    to do reference inc/dec in fast loops.
+
+    It can be accessed from Python for setting views,
+    however it doesn't support slicing or wraparounds.
+
+    Examples
+    --------
+
+    Cython access to views should be cast to a `SubCCSView`
+    before using it:
+
+    >>>> (<SubCCSView>arr.views[i]).fill()
+
+    This should result in no python calls when checking the
+    Cython analysis information.
+
+    If you store this `SubCCSView` into a variable then a
+    reference count will happen.
+    """
+    cdef PyObject** views
+    cdef readonly Py_ssize_t size
+
+    def __cinit__(self, Py_ssize_t size):
+        self.size = size
+        self.views = <PyObject**> calloc(size, sizeof(PyObject*))
+
+    def __getitem__(self, key):
+        cdef int idx = <int?>key
+        if idx < 0 or idx >= self.size:
+            raise IndexError(f"Index must be {0} <= key < {self.size}")
+
+        if self.views[idx] == NULL:
+            return None
+        else:
+            return <object>self.views[idx]
+
+    def __setitem__(self, key, value):
+        cdef int idx = <int?>key
+        if idx < 0 or idx >= self.size:
+            raise IndexError(f"Index must be {0}<= key < {self.size}")
+        if value is not None and not isinstance(value, SubCCSView):
+            raise ValueError("Value is not a derivative of SubCCSView")
+
+        if self.views[idx] != NULL:
+            # Decrease ref for anything stored already
+            Py_XDECREF(self.views[idx])
+
+        cdef PyObject* ptr
+
+        if value is None:
+            ptr = NULL
+        else:
+            ptr = <PyObject*>value
+            Py_XINCREF(ptr)
+
+        self.views[idx] = ptr
+
+    def __dealloc__(self):
+        cdef int i
+        for i in range(self.size):
+            if self.views[i] == NULL:
+                Py_XDECREF(self.views[i])
+        free(self.views)
 
 cdef class KLUMatrix(CCSMatrix):
     """An object representation of a CCS matrix with methods to factor

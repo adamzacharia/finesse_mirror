@@ -71,7 +71,7 @@ class Isolator(Connector):
             self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
         )
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         ws = sim.ws[self] = IsolatorWorkspace()
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         self._allocate_knm_matrices(sim)

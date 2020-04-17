@@ -395,8 +395,8 @@ class Beamsplitter(Surface):
 
         return M
 
-    def _on_build(self, sim):
-        ws = sim.ws[self] = BeamsplitterWorkspace()
+    def _onbuild_(self, sim):
+        # ws = sim.ws[self] = BeamsplitterWorkspace()
         self._allocate_knm_matrices(sim)
 
     def _fill_matrix(self, sim):
