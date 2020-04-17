@@ -701,6 +701,10 @@ class _KatYACC(Parser):
     def expr(self, p):
         return p[0]
 
+    @_("")
+    def empty(self, p):
+        pass
+
     @_("PARAMETER")
     def expr(self, p):
         string = p[0]
@@ -753,7 +757,7 @@ class _KatYACC(Parser):
         p[0].update(p[1])
         return p[0]
 
-    @_("value_list", "value_list key_value_list", "key_value_list")
+    @_("value_list", "value_list key_value_list", "key_value_list", "empty")
     def params(self, p):
         try:
             vlist = p.value_list
