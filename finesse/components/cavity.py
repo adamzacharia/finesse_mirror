@@ -15,6 +15,12 @@ from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
 
+# TODO (sjr) Add Cavity.gain and Cavity.storage_time properties
+#            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
+#            - storage time eqn? need to check but think it's:
+#                  tau = (finesse / pi) * 1/fsr = 1 / (pi * FWHM)
+
+
 class Cavity(ModelElement):
     """Represents a cavity in an interferometer configuration.
 
@@ -188,23 +194,6 @@ class Cavity(ModelElement):
         Cavity.round_trip_gouy
         """
         return self.__compute_round_trip_gouy("y")
-
-    @property
-    def power(self):
-        r"""The round-trip power as a fraction of the incoming power.
-
-        This quantity is computed via,
-
-        .. math::
-            P = \prod_{\mathrm{i}}^{N_{\mathrm{refl}}} R_{\mathrm{i}} \times
-                \prod_{\mathrm{i}}^{N_{\mathrm{trns}}} T_{\mathrm{i}},
-
-        i.e. the product of all reflections multiplied with the product of all
-        transmissions for a round-trip of the cavity.
-
-        :getter: Returns the fractional round-trip cavity power (read-only).
-        """
-        return self._power.eval()
 
     @property
     def loss(self):
@@ -687,11 +676,10 @@ class Cavity(ModelElement):
     def __symbolise_FSR(self):
         self._FSR = 0.5 * constants.C_LIGHT / self._length
 
-    def __symbolise_power(self):
+    def __symbolise_loss(self):
         power = self._model._tracer.run(
             TraceType.CAVPOWER, cavity_path=self.__path, symbolic=True
         )
-        self._power = power
         self._loss = 1.0 - power
 
     def __symbolise_finesse(self):
@@ -722,7 +710,7 @@ class Cavity(ModelElement):
         # Set up all the symbolic equations for each property
         self.__symbolise_ABCD()
         self.__symbolise_round_trip_length()
-        self.__symbolise_power()
+        self.__symbolise_loss()
         self.__symbolise_finesse()
         self.__symbolise_FSR()
         self.__symbolise_FWHM()

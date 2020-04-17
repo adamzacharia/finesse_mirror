@@ -38,7 +38,6 @@ def cavities_equivalent(cav_a, cav_b):
         and cav_a.round_trip_length == cav_b.round_trip_length
         and cav_a.round_trip_gouy == cav_b.round_trip_gouy
         and cav_a.FSR == cav_b.FSR
-        and cav_a.power == cav_b.power
         and cav_a.loss == cav_b.loss
         and cav_a.finesse == cav_b.finesse
         and cav_a.FWHM == cav_b.FWHM
