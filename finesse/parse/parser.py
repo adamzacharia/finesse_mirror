@@ -345,7 +345,17 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {"ANALYSIS", "COMMAND", "COMPONENT", "EXPORT", "OBJECT"}
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "ANALYSIS": None,
+        "COMMAND": None,
+        "COMPONENT": None,
+        "EXPORT": None,
+        "OBJECT": None,
+    }
+
+    tokens = set(TOKEN_MAP)
 
     # Ignored patterns.
     ignore = " \t"
@@ -459,7 +469,15 @@ class _KatLEX(Lexer):
 
 
 class _KatModuleLEX(Lexer):
-    tokens = {"TEXT", "END"}
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "TEXT": None,
+        "END": None,
+    }
+
+    tokens = set(TOKEN_MAP)
+
     literals = {"="}
 
     ignore = " \t"
@@ -489,22 +507,27 @@ class _KatModuleLEX(Lexer):
 
 
 class _KatComponentLEX(Lexer):
-    tokens = {
-        "PLUS",
-        "MINUS",
-        "TIMES",
-        "DIVIDE",
-        "COMMA",
-        "FUNCTION_NAME",
-        "PARAMETER",
-        "NUMBER",
-        "STRING",
-        "LPAREN",
-        "RPAREN",
-        "LBRACKET",
-        "RBRACKET",
-        "END",
+    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # by the generator to map tokens to text.
+    TOKEN_MAP = {
+        "PLUS": "+",
+        "MINUS": "-",
+        "TIMES": "*",
+        "DIVIDE": "/",
+        "COMMA": ",",
+        "FUNCTION_NAME": None,
+        "PARAMETER": None,
+        "NUMBER": None,
+        "STRING": None,
+        "LPAREN": "(",
+        "RPAREN": ")",
+        "LBRACKET": "[",
+        "RBRACKET": "]",
+        "END": None,
     }
+
+    tokens = set(TOKEN_MAP)
+
     literals = {"="}
 
     FUNCTION_NAME = "cos|sin"
@@ -593,7 +616,17 @@ class _KatYACC(Parser):
     log.setLevel(logging.ERROR)
     # debugfile = "parser.out"
 
-    tokens = set.union(_KatLEX.tokens, _KatComponentLEX.tokens, _KatModuleLEX.tokens)
+    # Note: TOKEN_MAP and LITERALS are not part of SLY. These are used by :class:`.KatGenerator`.
+    TOKEN_MAP = {
+        **_KatLEX.TOKEN_MAP,
+        **_KatComponentLEX.TOKEN_MAP,
+        **_KatModuleLEX.TOKEN_MAP,
+    }
+    LITERALS = set(
+        (*_KatLEX.literals, *_KatComponentLEX.literals, *_KatModuleLEX.literals)
+    )
+
+    tokens = set(TOKEN_MAP)
 
     precedence = (
         ("left", "RPAREN"),
