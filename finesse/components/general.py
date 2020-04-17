@@ -500,18 +500,11 @@ class Connector(ModelElement):
         return np.eye(2)
 
 
-@model_parameter("value", 1, Rebuild.NA, "_validate")
+@model_parameter("value", 1, Rebuild.NA)
 class Variable(ModelElement):
-    def __init__(self, name, value, validator=None):
+    def __init__(self, name, value):
         super().__init__(name)
-        self.__fn_validate = validator
         self.value = value
-
-    def _validate(self, value):
-        if self.__fn_validate is not None:
-            return self.__fn_validate(value)
-        else:
-            return value
 
     @property
     def ref(self):
