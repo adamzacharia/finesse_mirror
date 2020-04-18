@@ -167,10 +167,10 @@ class Connector(ModelElement):
         Name of the new `Connector` instance.
     """
 
-    def __init__(self, name, connections_type=Connections):
+    def __init__(self, name, connections_type=None):
         super().__init__(name)
 
-        self.__connections_type = connections_type
+        self.__connections_type = connections_type or Connections
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -580,7 +580,18 @@ class Surface(ABC, Connector):
     """
 
     def __init__(
-        self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, connections_type
+        self,
+        name,
+        R,
+        T,
+        L,
+        phi,
+        Rc,
+        xbeta,
+        ybeta,
+        mass,
+        signal_gain,
+        connections_type=None,
     ):
         super().__init__(name, connections_type=connections_type)
 

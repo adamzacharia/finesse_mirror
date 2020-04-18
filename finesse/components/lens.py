@@ -71,10 +71,16 @@ class Lens(Connector):
 
         # optic to optic couplings
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P2o",
+            self.p2.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
     def _check_f(self, value):

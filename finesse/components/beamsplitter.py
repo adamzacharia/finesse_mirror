@@ -22,7 +22,11 @@ from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType
-from finesse.components.matrixfill import beamsplitter_fill, BeamsplitterWorkspace
+from finesse.components.matrixfill import (
+    beamsplitter_fill,
+    BeamsplitterWorkspace,
+    BeamsplitterConnections,
+)
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -111,7 +115,17 @@ class Beamsplitter(Surface):
         self._cos_alpha_2 = 1
 
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
+            name,
+            R,
+            T,
+            L,
+            phi,
+            Rc,
+            xbeta,
+            ybeta,
+            mass,
+            signal_gain,
+            BeamsplitterConnections,
         )
 
         self._add_port("p1", NodeType.OPTICAL)
@@ -132,29 +146,41 @@ class Beamsplitter(Surface):
 
         # optic to optic couplings => reflections
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+            "P1i_P2o", self.p1.i, self.p2.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+            "P2i_P1o", self.p2.i, self.p1.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p3.i, self.p4.o, interaction_type=InteractionType.REFLECTION
+            "P3i_P4o", self.p3.i, self.p4.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
+            "P4i_P3o", self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
         )
         # optic to optic couplings => transmissions
         self._register_node_coupling(
-            self.p1.i, self.p3.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P3o",
+            self.p1.i,
+            self.p3.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p4.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P4o",
+            self.p2.i,
+            self.p4.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p3.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P3i_P1o",
+            self.p3.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p4.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P4i_P2o",
+            self.p4.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
         # mirror motion couplings
@@ -166,22 +192,22 @@ class Beamsplitter(Surface):
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.phase_sig.i, self.mech.z)
+        self._register_node_coupling("SIGPHS_Z", self.phase_sig.i, self.mech.z)
 
         # optic to motion couplings
-        self._register_node_coupling(self.p1.i, self.mech.z)
-        self._register_node_coupling(self.p2.i, self.mech.z)
-        self._register_node_coupling(self.p3.i, self.mech.z)
-        self._register_node_coupling(self.p4.i, self.mech.z)
-        self._register_node_coupling(self.p1.o, self.mech.z)
-        self._register_node_coupling(self.p2.o, self.mech.z)
-        self._register_node_coupling(self.p3.o, self.mech.z)
-        self._register_node_coupling(self.p4.o, self.mech.z)
+        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
+        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
+        self._register_node_coupling("P3i_Z", self.p3.i, self.mech.z)
+        self._register_node_coupling("P4i_Z", self.p4.i, self.mech.z)
+        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
+        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
+        self._register_node_coupling("P3o_Z", self.p3.o, self.mech.z)
+        self._register_node_coupling("P4o_Z", self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
-        self._register_node_coupling(self.mech.z, self.p1.o)
-        self._register_node_coupling(self.mech.z, self.p2.o)
-        self._register_node_coupling(self.mech.z, self.p3.o)
-        self._register_node_coupling(self.mech.z, self.p4.o)
+        self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
+        self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
+        self._register_node_coupling("Z_P3o", self.mech.z, self.p3.o)
+        self._register_node_coupling("Z_P4o", self.mech.z, self.p4.o)
 
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
@@ -395,8 +421,8 @@ class Beamsplitter(Surface):
 
         return M
 
-    def _onbuild_(self, sim):
-        # ws = sim.ws[self] = BeamsplitterWorkspace()
+    def _on_init(self, sim):
+        sim.ws[self] = BeamsplitterWorkspace(sim)
         self._allocate_knm_matrices(sim)
 
     def _fill_matrix(self, sim):

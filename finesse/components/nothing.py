@@ -40,10 +40,16 @@ class Nothing(Connector):
         self.p2._add_node("o", NodeDirection.OUTPUT)
         # Optic to optic couplings
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
     def _on_init(self, sim):

@@ -67,6 +67,66 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef:
         MirrorConnections mc
 
+cdef class BeamsplitterConnections:
+    cdef public:
+        int P1i_P2o_idx
+        int P2i_P1o_idx
+        int P3i_P4o_idx
+        int P4i_P3o_idx
+        int P1i_P3o_idx
+        int P3i_P1o_idx
+        int P2i_P4o_idx
+        int P4i_P2o_idx
+
+        SubCCSView1DArray P1i_P2o
+        SubCCSView1DArray P2i_P1o
+        SubCCSView1DArray P3i_P4o
+        SubCCSView1DArray P4i_P3o
+        SubCCSView1DArray P1i_P3o
+        SubCCSView1DArray P3i_P1o
+        SubCCSView1DArray P2i_P4o
+        SubCCSView1DArray P4i_P2o
+
+        SubCCSView1DArray SIGPHS_Z
+        SubCCSView1DArray P1i_Z
+        SubCCSView1DArray P1o_Z
+        SubCCSView1DArray P2i_Z
+        SubCCSView1DArray P2o_Z
+        SubCCSView1DArray P3i_Z
+        SubCCSView1DArray P3o_Z
+        SubCCSView1DArray P4i_Z
+        SubCCSView1DArray P4o_Z
+        SubCCSView1DArray Z_P1o
+        SubCCSView1DArray Z_P2o
+        SubCCSView1DArray Z_P3o
+        SubCCSView1DArray Z_P4o
+
+cdef class BeamsplitterWorkspace(ConnectorWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K12
+        KnmMatrix K21
+        KnmMatrix K13
+        KnmMatrix K31
+        KnmMatrix K24
+        KnmMatrix K42
+        KnmMatrix K34
+        KnmMatrix K43
+
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+        np.ndarray K13_loss
+        np.ndarray K31_loss
+        np.ndarray K24_loss
+        np.ndarray K42_loss
+        np.ndarray K34_loss
+        np.ndarray K43_loss
+
+        dict knm_matrices
+        dict knm_losses
+        dict _prev_bh
+    cdef:
+        BeamsplitterConnections bc
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:

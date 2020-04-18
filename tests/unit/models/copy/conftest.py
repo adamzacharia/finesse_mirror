@@ -39,7 +39,7 @@ def complicated_ifo_for_copying():
     model.add(Cavity("cav_x", model.IMX.p2.o, model.IMX.p2.i))
     model.add(Gauss("g_L0", model.L0.p1.o, q=(-0.2 + 2.5j)))
 
-    model.select_modes("even", 4)
+    # model.select_modes("even", 4)
 
     xaxis(model.EMX.phi, -180, 180, 400)
 
