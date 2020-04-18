@@ -19,6 +19,7 @@ class Plotter:
 
     def __init__(self, solution):
         self.out = solution
+        print(repr(self.out), repr(self.out._model))
         self._model = self.out._model
 
         # figure size scaling and layout

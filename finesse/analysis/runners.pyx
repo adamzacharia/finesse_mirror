@@ -5,6 +5,8 @@ import numpy as np
 import cython
 
 from finesse.simulations cimport BaseSimulation
+from finesse.solutions.array import ArraySolution
+from finesse.solutions.array cimport ArraySolution
 
 LOGGER = logging.getLogger(__name__)
 
@@ -21,7 +23,7 @@ def run_axes_scan(
     tuple offsets,
     tuple out_shape,
     tuple locks,
-    object solution,
+    ArraySolution solution,
     int locksteps,
     object pre_step,
     object post_step,
@@ -35,7 +37,7 @@ def run_axes_scan(
 
     has_locks = len(locks) > 0
 
-    for idx in np.ndindex(out_shape):
+    for idx in np.ndindex(*out_shape):
 
         if pre_step is not None:
             pre_step.do(solution, carrier.model)

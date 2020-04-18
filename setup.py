@@ -120,6 +120,7 @@ def ext_modules():
 
     ext_args = [
         ("cmath/cmath.pyx", {}),
+        ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),
         ("element.pyx", {}),
@@ -132,6 +133,8 @@ def ext_modules():
         ("detectors/compute/power.pyx", open_mp_args),
         ("utilities/maths.pyx", {}),
         ("analysis/runners.pyx", {}),
+        ("solutions/base.pyx", {}),
+        ("solutions/array.pyx", {}),
     ]
 
     exts = []

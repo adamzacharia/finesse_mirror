@@ -212,7 +212,7 @@ class StepParamND(Action):
         except AttributeError:
             signal = None
 
-        s = ArraySolution(self.name, s_prev, model, self.out_shape)
+        s = ArraySolution(self.name, s_prev, model, self.out_shape, self.axes, params)
 
         for lock in model.locks:
             # TODO this needs to be moved somewhere other than here
@@ -220,10 +220,10 @@ class StepParamND(Action):
 
         locksteps = _CONFIG["locks"].getint("locksteps")
 
-        for i, (value, param) in enumerate(zip(self.axes, params)):
-            setattr(s, f"x{i+1}", value)
-            # TODO : This needs to be changed to a param string rather than a parameter reference
-            setattr(s, f"p{i+1}", param)
+        # for i, (value, param) in enumerate(zip(self.axes, params)):
+        #     setattr(s, f"x{i+1}", value)
+        #     # TODO : This needs to be changed to a param string rather than a parameter reference
+        #     setattr(s, f"p{i+1}", param)
 
         # Now we loop over the actual simulation and run each point
         run_axes_scan(

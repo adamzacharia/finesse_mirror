@@ -1,15 +1,17 @@
 """Simulation output"""
 
 import numpy as np
+cimport numpy as np
 import logging
-from .base import BaseSolution
 from collections import Iterable
 from finesse.plotting import Plotter
+
+from finesse.solutions.base cimport BaseSolution
 
 LOGGER = logging.getLogger(__name__)
 
 
-class ArraySolution(BaseSolution):
+cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
 
     This is essentially a wrapped up Numpy structured array whose named elements are the names of
@@ -52,13 +54,24 @@ class ArraySolution(BaseSolution):
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
     """
+    cdef:
+        readonly np.ndarray _outputs
+        readonly np.dtype _dtype
+        readonly int _axes
+        readonly int _num
+        public list _units
+        readonly object _model
+        readonly tuple x
+        readonly tuple params
 
-    def __init__(self, name, parents, model, shape):
+    def __init__(self, name, parents, model, shape, xs, params):
         super().__init__(name, parents)
-        self._num = -1
         self._model = model
+        self._num = -1
         self._units = []
         self.empty = False  # tree drawing fill circle
+        self.x = tuple(xs)
+        self.params = tuple(params)
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
@@ -79,7 +92,19 @@ class ArraySolution(BaseSolution):
         self._outputs = np.zeros(shape, dtype=self._dtype)
 
     def __getattr__(self, key):
-        return self[key]
+        try:
+            if key[0] == 'x':
+                idx = int(key[1:])
+                if 1 < idx > len(self.x):
+                    raise IndexError(f"Can only select x1 to x{len(self.x)}")
+                return self.x[idx-1]
+            if key[0] == 'p':
+                idx = int(key[1:])
+                if 1 < idx > len(self.params):
+                    raise IndexError(f"Can only select p1 to p{len(self.params)}")
+                return self.params[idx-1]
+        except ValueError:
+            pass
 
     @property
     def axes(self):
@@ -94,14 +119,14 @@ class ArraySolution(BaseSolution):
 
     @property
     def shape(self):
-        return self._outputs.shape
+        return self._outputs[:].shape
 
     @property
     def outputs(self):
         """
         Returns all the outputs that have been stored.
         """
-        return self._outputs.dtype.names
+        return self._outputs[:].dtype.names
 
     def expand(self, shape):
         """
@@ -131,7 +156,7 @@ class ArraySolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    def update(self, index, mask=False):
+    cpdef update(self, tuple index, bint mask=False):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running

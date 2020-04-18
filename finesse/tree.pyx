@@ -3,8 +3,7 @@
 from functools import reduce
 import networkx as nx
 
-
-class TreeNode:
+cdef class TreeNode:
     """Container for tree-like structures.
 
     Tree nodes can contain other tree nodes, allowing these objects to be built into a tree-like
@@ -22,8 +21,13 @@ class TreeNode:
         Whether this node is considered "empty", which determines which character to use to
         represent the node in the tree; defaults to True.
     """
+    cdef:
+        public bint empty
+        public list children
+        public TreeNode parent
+        str __name
 
-    def __init__(self, name, parent=None, empty=True):
+    def __init__(self, str name, TreeNode parent=None, bint empty=True):
         self.__name = name
         self.children = []
         self.empty = empty

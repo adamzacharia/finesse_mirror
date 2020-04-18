@@ -99,6 +99,7 @@ cdef class BaseSimulation:
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
+        readonly dict ws # workspaces
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
         self.model = model
@@ -749,7 +750,7 @@ cdef class BaseSimulation:
             el._setup_changing_params()
 
             if hasattr(el, "_on_init") and self.is_matrix_sim:
-                el._on_build(self)
+                el._on_init(self)
 
     def solve(self):
         """

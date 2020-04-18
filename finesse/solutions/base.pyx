@@ -9,13 +9,15 @@ serialisable.
 """
 from collections.abc import Iterable
 from functools import reduce
-from ..tree import TreeNode
+from finesse.tree cimport TreeNode
 
 
-class ParameterChangingTreeNode(TreeNode):
+cdef class ParameterChangingTreeNode(TreeNode):
+    cdef public tuple parameters_changing
+
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
-        self.parameters_changing = []
+        self.parameters_changing = ()
 
     def get_all_parameters_changing(self):
         return reduce(
@@ -25,7 +27,7 @@ class ParameterChangingTreeNode(TreeNode):
         )
 
 
-class BaseSolution(ParameterChangingTreeNode):
+cdef class BaseSolution(ParameterChangingTreeNode):
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
 
