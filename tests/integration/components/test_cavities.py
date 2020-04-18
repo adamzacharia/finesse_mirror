@@ -112,12 +112,6 @@ def test_equivalent_cavities_power_and_loss(equivalent_cavities):
     loss."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
-    assert cav_linear.power != 0
-    assert cav_triple.power != 0
-    assert cav_quad.power != 0
-    assert np.isclose(cav_linear.power, cav_triple.power)
-    assert np.isclose(cav_linear.power, cav_quad.power)
-
     assert cav_linear.loss != 0
     assert cav_triple.loss != 0
     assert cav_quad.loss != 0

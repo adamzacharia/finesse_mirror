@@ -16,7 +16,7 @@ Properties
     :toctree: generated/
 
     BaseMatrixSimulation.M
-	BaseMatrixSimulation.Mq
+    BaseMatrixSimulation.Mq
 
 Methods
 =======
@@ -25,6 +25,6 @@ Methods
     :toctree: generated/
 
     BaseMatrixSimulation.active
-	BaseMatrixSimulation.print_matrix
-	BaseMatrixSimulation.set_source
-	BaseMatrixSimulation.solve
+    BaseMatrixSimulation.print_matrix
+    BaseMatrixSimulation.set_source
+    BaseMatrixSimulation.solve

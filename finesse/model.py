@@ -50,7 +50,7 @@ from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
-from finesse.simulations import KLUSimulation
+from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
 from finesse.utilities import valid_name, pairwise, make_modes, insert_modes, ngettext
@@ -1698,8 +1698,9 @@ class Model:
         # determine if all simulations have finished before we unbuild
         # the model
         for sim in self.__simulations:
-            if sim() is not None and sim().active():
-                raise Exception(f"Simulation object {hex(id(sim))} is still active")
+            if sim().is_matrix_sim:
+                if sim() is not None and sim().active():
+                    raise Exception(f"Simulation object {hex(id(sim))} is still active")
 
         self.__simulations.clear()
         del self.__carrier
@@ -1785,7 +1786,14 @@ class Model:
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-        self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
+
+        needs_matrix = (
+            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+        )
+        if not needs_matrix:
+            self.__carrier = AccessSimulation(self, "carrier", frequencies=frequencies)
+        else:
+            self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
         self.__signal = None
         self._freeze()
 

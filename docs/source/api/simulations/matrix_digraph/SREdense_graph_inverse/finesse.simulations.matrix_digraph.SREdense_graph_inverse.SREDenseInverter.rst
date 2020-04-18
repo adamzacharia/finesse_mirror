@@ -15,9 +15,9 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	SREDenseInverter.__init__
+    SREDenseInverter.__init__
     SREDenseInverter.set_changing_edges
-	SREDenseInverter.reinject_changed_edges
-	SREDenseInverter.simplify_trivial
-	SREDenseInverter.plot_graph
-	SREDenseInverter.numeric_finish
+    SREDenseInverter.reinject_changed_edges
+    SREDenseInverter.simplify_trivial
+    SREDenseInverter.plot_graph
+    SREDenseInverter.numeric_finish

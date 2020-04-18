@@ -16,11 +16,11 @@ Properties
     :toctree: generated/
 
     BeamParam.symbolic
-	BeamParam.nr
-	BeamParam.q
-	BeamParam.w
-	BeamParam.divergence
-	BeamParam.Rc
+    BeamParam.nr
+    BeamParam.q
+    BeamParam.w
+    BeamParam.divergence
+    BeamParam.Rc
 
 Methods
 =======
@@ -28,19 +28,19 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	BeamParam.__init__
+    BeamParam.__init__
     BeamParam.eval
-	BeamParam.wavelength
-	BeamParam.z
-	BeamParam.zr
-	BeamParam.beamsize
-	BeamParam.gouy
-	BeamParam.w0
-	BeamParam.curvature
-	BeamParam.overlap
-	BeamParam.mismatch
-	BeamParam.overlap_contour
-	BeamParam.conjugate
-	BeamParam.real
-	BeamParam.imag
-	BeamParam.reverse
+    BeamParam.wavelength
+    BeamParam.z
+    BeamParam.zr
+    BeamParam.beamsize
+    BeamParam.gouy
+    BeamParam.w0
+    BeamParam.curvature
+    BeamParam.overlap
+    BeamParam.mismatch
+    BeamParam.overlap_contour
+    BeamParam.conjugate
+    BeamParam.real
+    BeamParam.imag
+    BeamParam.reverse

@@ -27,11 +27,8 @@ class Space(Connector):
     name : str, optional
         Name of newly created space.
 
-    portA : :class:`.Port`, optional
-        Port to connect
-
-    portB : :class:`.Port`, optional
-        Port to connect
+    portA, portB : :class:`.Port`, optional
+        Ports to connect.
 
     L : float, optional
         Geometric length of newly created :class:`.Space` instance; defaults to 0.
@@ -69,8 +66,10 @@ class Space(Connector):
         self._add_to_model_namespace = True
         self._namespace = ".spaces"
 
-        self.nr = nr
+        self.portA = portA
+        self.portB = portB
         self.L = L
+        self.nr = nr
         self._gouy_x = 0.0
         self._gouy_y = 0.0
 
@@ -140,6 +139,7 @@ class Space(Connector):
     def _check_nr(self, value):
         if value <= 0:
             raise ValueError("Index of refraction must be > 0")
+
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         if self.has_model:

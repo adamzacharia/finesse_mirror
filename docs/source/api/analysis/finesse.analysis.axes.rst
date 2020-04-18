@@ -6,14 +6,13 @@
 
 .. currentmodule:: finesse.analysis.axes
 
-Classes
-=======
+Functions
+=========
 
 .. autosummary::
-    :toctree: axes/
+    :toctree: generated/
 
-    BaseXAxis
-	X0Axis
-	X1Axis
-	X2Axis
-	X3Axis
+    noxaxis
+    xaxis
+    x2axis
+    x3axis

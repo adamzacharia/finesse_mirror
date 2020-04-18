@@ -15,7 +15,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	KatParser.__init__
+    KatParser.__init__
     KatParser.reset
-	KatParser.parse
-	KatParser.build
+    KatParser.parse
+    KatParser.build

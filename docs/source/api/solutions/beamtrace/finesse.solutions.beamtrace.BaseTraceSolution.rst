@@ -23,6 +23,6 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	BaseTraceSolution.__init__
+    BaseTraceSolution.__init__
     BaseTraceSolution.print
-	BaseTraceSolution.get
+    BaseTraceSolution.get

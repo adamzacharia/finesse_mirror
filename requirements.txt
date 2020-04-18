@@ -1,6 +1,4 @@
-# TODO (sjr) pin package versions - the below minimum versions
-#            work but likely want to pin at specific versions
-#            (or max versions) for some packages
+### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
 
 numpy >= 1.11.0
 scipy >= 1.4.0

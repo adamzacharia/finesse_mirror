@@ -10,7 +10,6 @@ import networkx as nx
 import numpy as np
 
 from finesse.components import Laser
-from finesse.element import Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -43,6 +42,10 @@ class ABCDSolution(BaseSolution):
         super().__init__(name)
         self.empty = False  # tree drawing fill circle
 
+        # NOTE _Mx and _My will be arrays of shape (N, 2, 2) if
+        #      symbolic is True (i.e. sequences of the symbolic
+        #      ABCD matrices gathered along the path)
+
         if direction == "both":
             if not hasattr(M, "__getitem__") or len(M) != 2:
                 raise ValueError(
@@ -63,22 +66,63 @@ class ABCDSolution(BaseSolution):
 
     @property
     def Mx(self):
+        if self.__symbolic:
+            ms_x = np.array(self._Mx, dtype=np.float64)
+            return np.linalg.multi_dot(ms_x)
+
         return self._Mx
 
     @property
     def My(self):
+        if self.__symbolic:
+            ms_y = np.array(self._My, dtype=np.float64)
+            return np.linalg.multi_dot(ms_y)
+
         return self._My
 
     @property
     def M(self):
         if self.__direction == "x":
-            return self._Mx
+            return self.Mx
 
         if self.__direction == "y":
-            return self._My
+            return self.My
 
-        return self._Mx, self._My
+        return self.Mx, self.My
 
+    # properties to get the symbolic ABCDs if the user wants them
+    # -> useful for symbolic ABCD stuff where they can be applied
+    #    to some beam parameter (which could also be symbolic) and
+    #    then the resulting q can be eval'd with arbitrary kwargs
+
+    @property
+    def Mx_sym(self):
+        if not self.__symbolic:
+            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
+
+        return np.linalg.multi_dot(self._Mx)
+
+    @property
+    def My_sym(self):
+        if not self.__symbolic:
+            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
+
+        return np.linalg.multi_dot(self._My)
+
+    @property
+    def M_sym(self):
+        if self.__direction == "x":
+            return self.Mx_sym
+
+        if self.__direction == "y":
+            return self.My_sym
+
+        return self.Mx_sym, self.My_sym
+
+    # FIXME (sjr) figure out what to do with these now that _Mx, _My are (N, 2, 2)
+    #             arrays of symbols / operations if self.__symbolic is true
+
+    """
     @property
     def A(self):
         if self.__direction == "x":
@@ -118,6 +162,7 @@ class ABCDSolution(BaseSolution):
             return self._My[1][1]
 
         return self._Mx[1][1], self._My[1][1]
+    """
 
     def eval(self, **kwargs):
         """Evaluate the symbolic ABCD matrix / matrices.
@@ -148,27 +193,11 @@ class ABCDSolution(BaseSolution):
             A tuple of matrices or a single matrix for the evaluated
             ABCD(s), dependent upon the direction property of this object.
         """
-
-        def _eval_elementwise(elements):
-            for i in range(2):
-                for j in range(2):
-                    if isinstance(elements[i][j], Symbol):
-                        elements[i][j] = elements[i][j].eval(**kwargs)
-
-            return np.array(elements)
-
-        if not self.__symbolic:
+        if not kwargs:
             return self.M
 
-        if self.__direction == "x" or self.__direction == "y":
-            elements = [[self.A, self.B], [self.C, self.D]]
-
-            return _eval_elementwise(elements)
-        else:
-            elements_x = [[self.A[0], self.B[0]], [self.C[0], self.D[0]]]
-            elements_y = [[self.A[1], self.B[1]], [self.C[1], self.D[1]]]
-
-            return _eval_elementwise(elements_x), _eval_elementwise(elements_y)
+        # TODO (sjr) Evaluate each ABCD matrix in (N, 2, 2) using the given
+        #            kwargs and then do np.linalg.multi_dot on result
 
 
 class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):

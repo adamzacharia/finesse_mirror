@@ -28,10 +28,6 @@ class KnmDetector(Detector):
     def __init__(self, name, node, coupling, n1, m1, n2, m2):
         Detector.__init__(self, name, node, label="Coupling coefficient")
 
-        # TODO (sjr) some sanity checks on whether:
-        # - node.component scatters modes (i.e. has Knm matrices)
-        # - coupling string makes sense for the component
-
         self.coupling = str(coupling)
         if not self.coupling.startswith("K"):
             self.coupling = f"K{self.coupling}"
@@ -43,6 +39,11 @@ class KnmDetector(Detector):
 
         if any(k < 0 for k in (self.n1, self.m1, self.n2, self.m2)):
             raise ValueError("Mode indices cannot be negative.")
+
+        self.__knm_matrix = None
+
+    def _on_sim_start(self, DC, _):
+        self.__knm_matrix = getattr(DC.ws[self._node.component], self.coupling)
 
     def get_output(self, _, __):
         """Retrieves the output of the coupling coefficient detector.
@@ -56,5 +57,4 @@ class KnmDetector(Detector):
         out : complex
             The value of the coupling coefficient.
         """
-        knm_matrix = getattr(self._node.component, self.coupling)
-        return knm_matrix[(self.n1, self.m1, self.n2, self.m2)]
+        return self.__knm_matrix[(self.n1, self.m1, self.n2, self.m2)]

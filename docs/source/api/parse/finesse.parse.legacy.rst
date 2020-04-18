@@ -21,4 +21,4 @@ Functions
     :toctree: generated/
 
     get_const
-	find_column
+    find_column

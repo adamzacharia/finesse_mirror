@@ -13,4 +13,4 @@ Functions
     :toctree: generated/
 
     SRE_graph
-	SRABGE_graph
+    SRABGE_graph

@@ -5,8 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse_legacy_file("../aligo/design.kat")
-ifo = model.model
 
-profile("aligo_beamtrace_profile.prof", statement="ifo.beam_trace()")
+profile("aligo_beamtrace_profile.prof", statement="model.beam_trace()")

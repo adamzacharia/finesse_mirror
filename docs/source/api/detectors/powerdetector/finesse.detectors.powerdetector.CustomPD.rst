@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	CustomPD.__init__
+    CustomPD.__init__
     CustomPD.construct_beats

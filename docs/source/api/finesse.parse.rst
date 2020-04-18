@@ -8,4 +8,4 @@
     :toctree: parse/
 
     finesse.parse.legacy
-	finesse.parse.parser
+    finesse.parse.parser

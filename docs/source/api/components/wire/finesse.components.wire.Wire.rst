@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Wire.__init__
+    Wire.__init__
     Wire.connect

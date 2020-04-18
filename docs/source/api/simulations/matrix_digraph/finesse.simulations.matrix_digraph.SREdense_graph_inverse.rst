@@ -21,5 +21,5 @@ Functions
     :toctree: generated/
 
     nullprint
-	SRABE_simplify_trivial
-	traverse_simple_diagonals_reqs
+    SRABE_simplify_trivial
+    traverse_simple_diagonals_reqs

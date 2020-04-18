@@ -13,4 +13,4 @@ Classes
     :toctree: general/
 
     Detector
-	SymbolDetector
+    SymbolDetector

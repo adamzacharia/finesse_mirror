@@ -7,6 +7,8 @@
 .. autosummary::
     :toctree: analysis/
 
+    finesse.analysis.actions
     finesse.analysis.axes
-	finesse.analysis.base
-	finesse.analysis.beamtrace
+    finesse.analysis.base
+    finesse.analysis.beamtrace
+    finesse.analysis.runners

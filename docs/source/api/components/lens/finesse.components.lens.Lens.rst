@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Lens.__init__
+    Lens.__init__
     Lens.ABCD

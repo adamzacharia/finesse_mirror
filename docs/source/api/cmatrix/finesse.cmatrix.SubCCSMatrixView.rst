@@ -16,6 +16,6 @@ Properties
     :toctree: generated/
 
     SubCCSMatrixView.from_idx
-	SubCCSMatrixView.to_idx
-	SubCCSMatrixView.shape
-	SubCCSMatrixView.view
+    SubCCSMatrixView.to_idx
+    SubCCSMatrixView.shape
+    SubCCSMatrixView.view

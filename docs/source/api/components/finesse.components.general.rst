@@ -13,9 +13,9 @@ Classes
     :toctree: general/
 
     FrequencyGenerator
-	Connector
-	Variable
-	Surface
+    Connector
+    Variable
+    Surface
 
 Enums
 =====
@@ -24,7 +24,7 @@ Enums
     :toctree: general/
 
     CouplingType
-	InteractionType
+    InteractionType
 
 Functions
 =========

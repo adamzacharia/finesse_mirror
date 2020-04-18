@@ -12,5 +12,5 @@ Functions
 .. autosummary::
     :toctree: generated/
 
-	make_modes
+    make_modes
     insert_modes

@@ -21,6 +21,6 @@ Functions
     :toctree: generated/
 
     maxtem
-	lambda0
-	modes
-	startnode
+    lambda0
+    modes
+    startnode

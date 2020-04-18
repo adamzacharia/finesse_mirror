@@ -6,16 +6,6 @@
 
 .. currentmodule:: finesse.analysis.beamtrace
 
-Classes
-=======
-
-.. autosummary::
-    :toctree: beamtrace/
-
-    BeamTrace
-	UtilityTrace
-	ABCD
-
 Functions
 =========
 
@@ -23,5 +13,5 @@ Functions
     :toctree: generated/
 
     beam_trace
-	utility_trace
-	abcd
+    utility_trace
+    abcd

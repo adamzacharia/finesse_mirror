@@ -15,5 +15,5 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	Operation.__init__
+    Operation.__init__
     Operation.eval

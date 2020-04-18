@@ -16,9 +16,9 @@ Properties
     :toctree: generated/
 
     OpticalNode.is_input
-	OpticalNode.opposite
-	OpticalNode.q_mode
-	OpticalNode.space
+    OpticalNode.opposite
+    OpticalNode.q_mode
+    OpticalNode.space
 
 Methods
 =======
@@ -26,7 +26,7 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	OpticalNode.__init__
+    OpticalNode.__init__
     OpticalNode.q
-	OpticalNode.qx
-	OpticalNode.qy
+    OpticalNode.qx
+    OpticalNode.qy

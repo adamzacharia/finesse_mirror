@@ -8,4 +8,4 @@
     :toctree: compute/
 
     finesse.detectors.compute.camera
-	finesse.detectors.compute.power
+    finesse.detectors.compute.power

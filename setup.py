@@ -158,13 +158,16 @@ def ext_modules():
     )
 
 
+### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
+
 REQUIRES = [
     "numpy",
     "scipy",
     "matplotlib",
     "cython",
     "networkx",
-    "sly",
+    # FIXME (sjr) Temporary pinning of sly to avoid problem of RTD build process upgrading it to v0.4
+    "sly == 0.3",
     "h5py",
     "click",
     "tabulate",

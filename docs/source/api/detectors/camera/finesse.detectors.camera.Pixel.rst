@@ -8,12 +8,3 @@ Overview
 ========
 
 .. autoclass:: Pixel
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-	Pixel.__init__
-    Pixel.get_output

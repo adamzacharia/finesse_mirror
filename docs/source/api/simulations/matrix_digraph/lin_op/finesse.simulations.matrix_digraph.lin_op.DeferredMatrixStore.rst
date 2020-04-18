@@ -23,11 +23,11 @@ Methods
 .. autosummary::
     :toctree: generated/
 
-	DeferredMatrixStore.__init__
+    DeferredMatrixStore.__init__
     DeferredMatrixStore.ensure_built
-	DeferredMatrixStore.matadd
-	DeferredMatrixStore.matmul
-	DeferredMatrixStore.matmuladd
-	DeferredMatrixStore.matinv
-	DeferredMatrixStore.matinvN
-	DeferredMatrixStore.abs_sq
+    DeferredMatrixStore.matadd
+    DeferredMatrixStore.matmul
+    DeferredMatrixStore.matmuladd
+    DeferredMatrixStore.matinv
+    DeferredMatrixStore.matinvN
+    DeferredMatrixStore.abs_sq

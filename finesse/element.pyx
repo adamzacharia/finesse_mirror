@@ -5,6 +5,7 @@ symbols and operations.
 
 from collections import defaultdict
 from enum import Flag, auto
+import numbers
 import weakref
 
 import numpy as np
@@ -512,7 +513,7 @@ cdef class Parameter:
             self.__is_tunable = False
 
         fn = ModelElement._validators[type(self.owner)][self.name]
-        if fn is None:
+        if fn is None or not isinstance(value, numbers.Number):
             self.__value = value
         else:
             self.__value = fn(self.owner, value)
