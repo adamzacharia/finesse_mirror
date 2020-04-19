@@ -49,10 +49,23 @@ def lambda0(model, value):  # __NODOC__
 @kat_command_wraps(Model.homs)
 def modes(model, *args, **kwargs):  # __NODOC__
     """Wrapper around :func:`.Model.select_modes`"""
-    if isinstance(args[0], list):
-        for i, mode in enumerate(args[0]):
-            args[0][i] = f"{mode:02d}"
-    model.select_modes(*args, **kwargs)
+
+    def format_mode_list(modes, level=1, maxdepth=2):
+        """Recursively format a mode list up to maxdepth levels."""
+        if isinstance(modes, list):
+            if level > maxdepth:
+                raise ValueError(
+                    f"Cannot specify mode list with greater than {maxdepth:d} dimensions."
+                )
+
+            for i, mode in enumerate(modes):
+                modes[i] = format_mode_list(mode, level + 1)
+        else:
+            modes = f"{modes:02d}"
+
+        return modes
+
+    model.select_modes(format_mode_list(*args), **kwargs)
 
 
 @kat_command_wraps(Model.startnode)
@@ -785,7 +798,7 @@ class _KatYACC(Parser):
             kvlist = None
         return (vlist, kvlist)
 
-    @_("expr", "expr_list COMMA expr")
+    @_("expr", "exprs", "expr_list COMMA expr", "expr_list COMMA exprs")
     def expr_list(self, p):
         if len(p) == 1:
             return [p[0]]
