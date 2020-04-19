@@ -91,7 +91,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def available_components(self):
         return {
             cmpname: cmpclass
-            for cmps in self.PARSER_CLASS.component_constructors
+            for cmps in self.PARSER_CLASS.PRODUCTIONS["COMPONENT"]
             for cmpname, cmpclass in cmps.items()
         }
 
@@ -99,14 +99,14 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def available_commands(self):
         return {
             cmdname: cmdclass
-            for cmdname, cmdclass in self.PARSER_CLASS.commands.items()
+            for cmdname, cmdclass in self.PARSER_CLASS.PRODUCTIONS["COMMAND"].items()
         }
 
     @property
     def available_analyses(self):
         return {
             aname: aclass
-            for aname, aclass in self.PARSER_CLASS.analysis_constructors.items()
+            for aname, aclass in self.PARSER_CLASS.PRODUCTIONS["ANALYSIS"].items()
         }
 
     @property
