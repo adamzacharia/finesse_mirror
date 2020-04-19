@@ -1,5 +1,3 @@
-# pylint: disable=no-member
-
 """Kat file parser component syntax tests."""
 
 import pytest

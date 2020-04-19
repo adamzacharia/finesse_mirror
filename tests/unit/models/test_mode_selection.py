@@ -148,7 +148,7 @@ def test_insert_multiple_modes(model):
     assert model.maxtem == 5
 
 
-def test_negative_maxtem(model):
+def test_negative_maxtem_is_invalid(model):
     """Test that maxtem cannot be negative."""
     with pytest.raises(ValueError):
         model.maxtem = -1
@@ -159,7 +159,7 @@ def test_negative_maxtem(model):
     assert model.maxtem is None
 
 
-def test_non_integer_maxtem(model):
+def test_non_integer_maxtem_is_invalid(model):
     """Test that maxtem cannot be floats."""
     with pytest.raises(ValueError):
         model.maxtem = 3.4
