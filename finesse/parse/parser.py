@@ -22,7 +22,8 @@ def kat_command_wraps(primary, *args):
     """Decorator to define the canonical :class:`~finesse.Model` field names used in the kat \
     script representation of this command.
 
-    If the primary field is None, then the command will not be dumped.
+    If the primary field is None, then the command will not be dumped by the generator. See
+    :meth:`KatGenerator.available_command_script_lines` for more information.
 
     This is used by :class:`~finesse.parse.KatGenerator`, which reads the functions such as
     :func:`maxtem` below to determine which properties of :class:`~finesse.Model` it must read to
