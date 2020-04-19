@@ -60,12 +60,14 @@ def modes(model, *args, **kwargs):  # __NODOC__
 
             for i, mode in enumerate(modes):
                 modes[i] = format_mode_list(mode, level + 1)
-        else:
-            modes = f"{modes:02d}"
 
         return modes
 
-    model.select_modes(format_mode_list(*args), **kwargs)
+    args = list(args)
+    # The first argument can be a list of modes, which we have to properly format.
+    args[0] = format_mode_list(args[0])
+
+    model.select_modes(*args, **kwargs)
 
 
 @kat_command_wraps(Model.startnode)
@@ -343,8 +345,6 @@ class KatParser:
                 raise KatParserError.with_lines_and_columns(
                     ((str(e), command.line, None),), self.text,
                 )
-                # clean_exception(e, command)
-                # raise
 
         analyses = []
 
