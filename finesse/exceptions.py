@@ -116,40 +116,55 @@ class KatParserError(ValueError):  # __NODOC__
         super().__init__(message, **kwargs)
 
     @classmethod
-    def with_invalid_instructions(cls, errors, text, **kwargs):
+    def with_lines_and_columns(cls, errors, script, **kwargs):
         """Create kat parser error with a message containing markers at the error positions.
 
         Parameters
         ----------
         errors : sequence
-            A sequence containing tuples with each invalid instruction, its line, and the column
-            where the invalid part begins.
-        text : str
-            The error text to display in addition to the invalid instructions.
+            A sequence containing tuples with each error message, its line, and the column where the
+            invalid syntax begins. If the line is None, it is assumed to be at the end of the
+            script. If the column is None, it is assumed to be unknown an a marker is not printed on
+            the line below.
+        script : str
+            The kat script containing the invalid instructions.
         """
-        message = ""
+        message_lines = []
 
-        for error in errors:
-            lineno = error[1]
-            idx = error[2]
+        for error_msg, lineno, idx in errors:
             if lineno is None:
                 # There is no lineno, as this was an end-of-file error,
                 # so assume error was on last non-empty line
-                line = re.findall(r"[^\s]", text)[-1]
-                pos = len(text) - 1
+                lines = re.findall(r"[^\s]", script)
+                line = lines[-1]
+                lineno = len(lines)
+                column = len(script) - 1
             else:
-                line = text.split("\n")[lineno - 1]
-                pos = cls.find_column(text, idx)
+                line = script.split("\n")[lineno - 1]
+                if idx is None:
+                    column = None
+                else:
+                    column = cls.find_column(script, idx)
+
             expected = ""
+
             for pattern, exp in cls.expected.items():
                 if exp is not None and re.match(pattern, line) is not None:
                     expected = f", expected '{exp}'"
                     break
-            message += f"{lineno}:{pos}: " + error[0] + expected + "\n"
-            message += line + "\n"
-            message += " " * (pos - 1) + "^\n"
 
-        return cls(message.rstrip("\n"), **kwargs)
+            if column is not None:
+                error_pos = f"{lineno}:{column}"
+            else:
+                error_pos = f"{lineno}"
+
+            message_lines.append(f"line {error_pos}: {error_msg}{expected}")
+            message_lines.append(line)
+
+            if column is not None:
+                message_lines.append(" " * (column - 1) + "^")
+
+        return cls("\n".join(message_lines), **kwargs)
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""

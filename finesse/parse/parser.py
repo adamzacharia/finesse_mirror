@@ -217,7 +217,7 @@ class KatParser:
         self.parser.parse(tokens)
         errors = sorted(self.lexer.errors + self.parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
-            raise KatParserError.with_invalid_instructions(errors, self.text)
+            raise KatParserError.with_lines_and_columns(errors, self.text)
 
         LOGGER.info("Parsed %s", source)
 
@@ -340,8 +340,11 @@ class KatParser:
             try:
                 fn(model, *args, **kwargs)
             except Exception as e:
-                clean_exception(e, command)
-                raise
+                raise KatParserError.with_lines_and_columns(
+                    ((str(e), command.line, None),), self.text,
+                )
+                # clean_exception(e, command)
+                # raise
 
         analyses = []
 
