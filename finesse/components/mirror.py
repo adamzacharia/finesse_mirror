@@ -86,10 +86,10 @@ class Mirror(Surface):
         R=None,
         T=None,
         L=None,
-        phi=0.0,
+        phi=0,
         Rc=np.inf,
-        xbeta=0.0,
-        ybeta=0.0,
+        xbeta=0,
+        ybeta=0,
         mass=np.inf,
         signal_gain=1e-9,
     ):
@@ -398,29 +398,29 @@ class Mirror(Surface):
             Knm = ws.knm_matrices["K11"].data
             Knm_loss = ws.knm_losses["K11_loss"]
             Knm_bh = ws.knm_matrices["K11_bh"].data
-            Knm_map = ws.knm_matrices["K11_map"].data
-            Knm_aperture = ws.knm_matrices["K11_aperture"].data
+            # Knm_map = ws.knm_matrices["K11_map"].data
+            # Knm_aperture = ws.knm_matrices["K11_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
             Knm = ws.knm_matrices["K22"].data
             Knm_loss = ws.knm_losses["K22_loss"]
             Knm_bh = ws.knm_matrices["K22_bh"].data
-            Knm_map = ws.knm_matrices["K22_map"].data
-            Knm_aperture = ws.knm_matrices["K22_aperture"].data
+            # Knm_map = ws.knm_matrices["K22_map"].data
+            # Knm_aperture = ws.knm_matrices["K22_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
             Knm = ws.knm_matrices["K12"].data
             Knm_loss = ws.knm_losses["K12_loss"]
             Knm_bh = ws.knm_matrices["K12_bh"].data
-            Knm_map = ws.knm_matrices["K12_map"].data
-            Knm_aperture = ws.knm_matrices["K12_aperture"].data
+            # Knm_map = ws.knm_matrices["K12_map"].data
+            # Knm_aperture = ws.knm_matrices["K12_aperture"].data
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
             Knm = ws.knm_matrices["K21"].data
             Knm_loss = ws.knm_losses["K21_loss"]
             Knm_bh = ws.knm_matrices["K21_bh"].data
-            Knm_map = ws.knm_matrices["K21_map"].data
-            Knm_aperture = ws.knm_matrices["K21_aperture"].data
+            # Knm_map = ws.knm_matrices["K21_map"].data
+            # Knm_aperture = ws.knm_matrices["K21_aperture"].data
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations
