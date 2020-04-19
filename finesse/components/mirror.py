@@ -231,45 +231,24 @@ class Mirror(Surface):
             else:
                 Rc = self.Rcy.ref
 
+        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            fn_space = from_node.space
-            if fn_space is None:
-                nr = 1.0
-            else:
-                if not symbolic:
-                    nr = fn_space.nr.eval()
-                else:
-                    nr = fn_space.nr.ref
+            nr = refractive_index(from_node, symbolic) or 1
 
-            M = np.array(
-                [
-                    [1.0, 0.0],
-                    [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0],
-                ]
-            )
-
-            if not symbolic:
-                self._store_ABCD(M, from_node, to_node, direction)
-
-            return M
+            C = 2 * nr / Rc
+            if from_node.port is self.p1:
+                C *= -1
 
         # transmission
+        else:
+            nr1 = refractive_index(from_node, symbolic) or 1
+            nr2 = refractive_index(to_node, symbolic) or 1
 
-        nr1 = refractive_index(from_node, symbolic) or 1
-        nr2 = refractive_index(to_node, symbolic) or 1
+            C = (nr2 - nr1) / Rc
+            if from_node.port is not self.p1:
+                C *= -1
 
-        M = np.array(
-            [
-                [1.0, 0.0],
-                [
-                    (nr2 - nr1) / Rc
-                    if from_node.port is self.p1
-                    else -(nr2 - nr1) / Rc,
-                    1.0,
-                ],
-            ]
-        )
-
+        M = np.array([[1.0, 0.0], [C, 1.0]])
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)
 

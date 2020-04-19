@@ -145,8 +145,6 @@ class CavityPropertyDetector(Detector):
     def get_output(self, DC, AC):
         if self.detecting == CavityProperty.LENGTH:
             return self.__cavity.round_trip_length
-        if self.detecting == CavityProperty.GOUY:
-            return self.__cavity.round_trip_gouy
         if self.detecting == CavityProperty.LOSS:
             return self.__cavity.loss
         if self.detecting == CavityProperty.FINESSE:
@@ -157,6 +155,10 @@ class CavityPropertyDetector(Detector):
             return self.__cavity.FWHM
         if self.detecting == CavityProperty.POLE:
             return self.__cavity.pole
+        if self.detecting == CavityProperty.GOUY:
+            if self.direction == "x":
+                return self.__cavity.round_trip_gouy_x
+            return self.__cavity.round_trip_gouy_y
         if self.detecting == CavityProperty.MODESEP:
             if self.direction == "x":
                 return self.__cavity.mode_separation_x

@@ -124,8 +124,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        # return self._ABCDx.eval()
-        return self._ABCDx.M
+        return self._ABCDx.Mx
 
     @property
     def ABCDy(self):
@@ -134,8 +133,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        # return self._ABCDy.eval()
-        return self._ABCDy.M
+        return self._ABCDy.My
 
     @property
     def round_trip_length(self):

@@ -341,7 +341,6 @@ class Beamsplitter(Surface):
         nr2 = refractive_index(to_node, symbolic=symbolic) or 1
 
         alpha1 = radians(alpha)
-
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
             sin_alpha2 = (nr2 / nr1) * sin(alpha1)
@@ -357,39 +356,36 @@ class Beamsplitter(Surface):
             )
         alpha2 = asin(sin_alpha2)
 
+        A = 1.0
+        D = 1.0
+        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = nr1
-            if from_node.port is self.p3 or from_node.port is self.p4:
-                Rc *= -1
-                alpha = -alpha2
+            if from_node.port is self.p1 or from_node.port is self.p2:
+                if direction == "x":
+                    C = -2 * nr1 / (Rc * cos(alpha1))
+                else:
+                    C = -2 * nr1 * cos(alpha1) / Rc
             else:
-                alpha = alpha1
-            if direction == "x":  # tangential plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr / (Rc * cos(alpha)), 1.0]])
-            else:  # sagittal plane
-                M = np.array([[1.0, 0.0], [-2.0 * nr * cos(alpha) / Rc, 1.0]])
-            if not symbolic:
-                self._store_ABCD(M, from_node, to_node, direction)
-
-            return M
+                if direction == "x":
+                    C = 2 * nr2 / (Rc * cos(alpha2))
+                else:
+                    C = 2 * nr2 * cos(alpha2) / Rc
 
         # transmission
-        cos_alpha1 = cos(alpha1)
-        cos_alpha2 = cos(alpha2)
-        delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
-        if direction == "x":  # tangential plane
-            _A = cos_alpha2 / cos_alpha1
-            _D = cos_alpha1 / cos_alpha2
+        else:
+            cos_alpha1 = cos(alpha1)
+            cos_alpha2 = cos(alpha2)
+            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
+            C = delta_n / Rc
 
-            # propagation direction reversed
-            if from_node.port is self.p3 or from_node.port is self.p4:
-                _A = _D
-                _D = _A
+            if direction == "x":
+                A = cos_alpha2 / cos_alpha1
+                D = cos_alpha1 / cos_alpha2
+                if from_node.port is self.p3 or from_node.port is self.p4:
+                    A = 1 / A
+                    D = 1 / D
 
-            M = np.array([[_A, 0.0], [delta_n / Rc, _D]])
-        else:  # sagittal plane
-            M = np.array([[1.0, 0.0], [delta_n / Rc, 1.0]])
-
+        M = np.array([[A, 0.0], [C, D]])
         if not symbolic:
             self._store_ABCD(M, from_node, to_node, direction)
 
