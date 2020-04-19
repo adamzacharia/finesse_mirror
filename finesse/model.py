@@ -740,6 +740,19 @@ class Model:
         return self.__beam_trace_args
 
     @property
+    def startnode(self):
+        """"The node to start tracing at.
+
+        :getter: Gets the trace start node.
+        :setter: Sets the trace start node.
+        """
+        return self.beam_trace_args["startnode"]
+
+    @startnode.setter
+    def startnode(self, node):
+        self.beam_trace_args["startnode"] = node
+
+    @property
     def is_traced(self):
         """Flag indicating whether the model has been traced.
 

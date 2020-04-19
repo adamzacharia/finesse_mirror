@@ -10,30 +10,42 @@ from collections import namedtuple
 
 from sly import Lexer, Parser
 
-import finesse.analysis as analysis
-import finesse.components as components
-import finesse.detectors as detectors
-import finesse.gaussian as gaussian
-import finesse.locks as locks
-from finesse.model import Model
-from finesse.exceptions import KatParserError
+from .. import Model, analysis, components, detectors, gaussian, locks
+from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
 Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
+def kat_command_wraps(prop):
+    """Decorator to define the :class:`~finesse.Model` property which is set by a kat command.
+
+    This is used by :class:`~finesse.parse.KatGenerator`, which reads the functions such as
+    :func:`maxtem` below to determine which property of :class:`~finesse.Model` it must read to get
+    the set value.
+    """
+
+    def wrapper(func):
+        func.WRAPPED_KAT_COMMAND = prop
+
+    return wrapper
+
+
+@kat_command_wraps(Model.maxtem)
 def maxtem(model, value):  # __NODOC__
     """Set the model maxtem to the specified value"""
     model.maxtem = value
 
 
+@kat_command_wraps(Model.lambda0)
 def lambda0(model, value):  # __NODOC__
     """Set the default model wavelength and epsilon"""
     model.lambda0 = value
     model.epsilon = value / (2 * np.pi)
 
 
+@kat_command_wraps(Model.homs)
 def modes(model, *args, **kwargs):  # __NODOC__
     """Wrapper around :func:`.Model.select_modes`"""
     if isinstance(args[0], list):
@@ -42,9 +54,10 @@ def modes(model, *args, **kwargs):  # __NODOC__
     model.select_modes(*args, **kwargs)
 
 
+@kat_command_wraps(Model.startnode)
 def startnode(model, node):  # __NODOC__
     """Set the starting node for beamtracing"""
-    model.beam_trace_args["startnode"] = node
+    model.startnode = node
 
 
 class KatParser:
