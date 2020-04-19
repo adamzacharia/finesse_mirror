@@ -18,35 +18,38 @@ LOGGER = logging.getLogger(__name__)
 Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
-def kat_command_wraps(prop):
-    """Decorator to define the :class:`~finesse.Model` property which is set by a kat command.
+def kat_command_wraps(primary, *args):
+    """Decorator to define the canonical :class:`~finesse.Model` field names used in the kat \
+    script representation of this command.
+
+    If the primary field is None, then the command will not be dumped.
 
     This is used by :class:`~finesse.parse.KatGenerator`, which reads the functions such as
-    :func:`maxtem` below to determine which property of :class:`~finesse.Model` it must read to get
-    the set value.
+    :func:`maxtem` below to determine which properties of :class:`~finesse.Model` it must read to
+    dump the kat script command.
     """
 
-    def wrapper(func):
-        func.WRAPPED_KAT_COMMAND = prop
-        return func
+    def wrapper(calling_func):
+        calling_func.KAT_COMMAND_WRAPPED_FIELDS = (primary, *args)
+        return calling_func
 
     return wrapper
 
 
-@kat_command_wraps(Model.maxtem)
+@kat_command_wraps("maxtem")
 def maxtem(model, value):  # __NODOC__
     """Set the model maxtem to the specified value"""
     model.maxtem = value
 
 
-@kat_command_wraps(Model.lambda0)
+@kat_command_wraps("lambda0")
 def lambda0(model, value):  # __NODOC__
     """Set the default model wavelength and epsilon"""
     model.lambda0 = value
     model.epsilon = value / (2 * np.pi)
 
 
-@kat_command_wraps(Model.homs)
+@kat_command_wraps("homs")
 def modes(model, *args, **kwargs):  # __NODOC__
     """Wrapper around :func:`.Model.select_modes`"""
 
@@ -70,7 +73,7 @@ def modes(model, *args, **kwargs):  # __NODOC__
     model.select_modes(*args, **kwargs)
 
 
-@kat_command_wraps(Model.startnode)
+@kat_command_wraps("startnode")
 def startnode(model, node):  # __NODOC__
     """Set the starting node for beamtracing"""
     model.startnode = node
