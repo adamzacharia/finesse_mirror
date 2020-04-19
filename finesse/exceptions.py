@@ -104,12 +104,30 @@ class TotalReflectionError(Exception):
 class KatParserError(ValueError):  # __NODOC__
     """Kat file parser error"""
 
-    def __init__(self, errors, text, **kwargs):
+    expected = {}
+
+    def __init__(self, message, **kwargs):
         tb = tracebacks()
         if _is_interactive() and not tb.show_tb:
-            message = "     (use finesse.tb() to see the full traceback)\n"
+            head = "     (use finesse.tb() to see the full traceback)\n"
         else:
-            message = "\n"
+            head = "\n"
+        message = head + message
+        super().__init__(message, **kwargs)
+
+    @classmethod
+    def with_invalid_instructions(cls, errors, text, **kwargs):
+        """Create kat parser error with a message containing markers at the error positions.
+
+        Parameters
+        ----------
+        errors : sequence
+            A sequence containing tuples with each invalid instruction, its line, and the column
+            where the invalid part begins.
+        text : str
+            The error text to display in addition to the invalid instructions.
+        """
+        message = ""
 
         for error in errors:
             lineno = error[1]
@@ -121,9 +139,9 @@ class KatParserError(ValueError):  # __NODOC__
                 pos = len(text) - 1
             else:
                 line = text.split("\n")[lineno - 1]
-                pos = self.find_column(text, idx)
+                pos = cls.find_column(text, idx)
             expected = ""
-            for pattern, exp in self.expected.items():
+            for pattern, exp in cls.expected.items():
                 if exp is not None and re.match(pattern, line) is not None:
                     expected = f", expected '{exp}'"
                     break
@@ -131,8 +149,7 @@ class KatParserError(ValueError):  # __NODOC__
             message += line + "\n"
             message += " " * (pos - 1) + "^\n"
 
-        self._message = message
-        super().__init__(message.rstrip("\n"), **kwargs)
+        return cls(message.rstrip("\n"), **kwargs)
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
@@ -147,8 +164,6 @@ class KatParserError(ValueError):  # __NODOC__
             last_cr = 0
         column = index - last_cr
         return column
-
-    expected = {}
 
 
 class tracebacks:

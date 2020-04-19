@@ -217,7 +217,7 @@ class KatParser:
         self.parser.parse(tokens)
         errors = sorted(self.lexer.errors + self.parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
-            raise KatParserError(errors, self.text)
+            raise KatParserError.with_invalid_instructions(errors, self.text)
 
         LOGGER.info("Parsed %s", source)
 
