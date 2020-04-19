@@ -28,6 +28,7 @@ def kat_command_wraps(prop):
 
     def wrapper(func):
         func.WRAPPED_KAT_COMMAND = prop
+        return func
 
     return wrapper
 
@@ -128,6 +129,7 @@ class KatParser:
         ],
         # Commands that don't construct a component, but perform some other function (and hence
         # don't have a mandatory name parameter).
+        # The functions referenced here must use the @kat_command_wraps decorator.
         "COMMAND": {
             "lambda": lambda0,
             "maxtem": maxtem,
@@ -317,8 +319,9 @@ class KatParser:
 
         for command in self.parser.commands:
             fn = self.PRODUCTIONS["COMMAND"][command.type]
-            args = command.args[0] or []
-            kwargs = command.args[1] or {}
+            args = command.args
+            # Commands don't support key_value_list so there are no kwargs.
+            kwargs = {}
 
             resolve_ports(model, args, kwargs)
             try:
@@ -808,9 +811,9 @@ class _KatYACC(Parser):
     def instruction(self, p):
         self.components.append(Instruction(p.COMPONENT, p.STRING, p.params, p.lineno))
 
-    @_("COMMAND params", "COMMAND LPAREN params RPAREN")
+    @_("COMMAND value_list", "COMMAND LPAREN value_list RPAREN")
     def instruction(self, p):
-        self.commands.append(Instruction(p.COMMAND, None, p.params, p.lineno))
+        self.commands.append(Instruction(p.COMMAND, None, p.value_list, p.lineno))
 
     @_("ANALYSIS params", "ANALYSIS LPAREN params RPAREN")
     def instruction(self, p):
