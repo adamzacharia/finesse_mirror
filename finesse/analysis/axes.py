@@ -1,14 +1,7 @@
 """AC analyses"""
 
-import abc
 import logging
 
-import numpy as np
-
-from finesse import _CONFIG
-
-from finesse.solutions import ArraySolution
-from finesse.exceptions import ParameterLocked
 from finesse.element import Parameter
 import finesse.analysis.actions as ac
 
@@ -22,10 +15,10 @@ def noxaxis(model):
 
 def xaxis(
     param: Parameter,
+    mode: str,
     start: float,
     stop: float,
     steps: int,
-    mode: str = "lin",
     offset: bool = False,
 ):
     """Runs a model to scan a parameter between two points for a number of steps.
@@ -38,32 +31,32 @@ def xaxis(
     ----------
     param : :class:`.ModelParameter`
         Parameter of component to scan.
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes.
     start, stop : float
         Start and end values of the scan.
     steps : int
         Number of steps between start and end.
-    mode : str
-        'lin' or 'log' for linear or logarithmic step sizes.
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
     """
     analysis = ac.Xaxis(
-        f"{param.owner.name}.{param.name}", start, stop, steps, mode=mode, offset=offset
+        f"{param.owner.name}.{param.name}", mode, start, stop, steps, offset=offset
     )
     return analysis.run(param.owner._model).get(analysis.name)
 
 
 def x2axis(
     param1,
+    mode1,
     start1,
     stop1,
     steps1,
     param2,
+    mode2,
     start2,
     stop2,
     steps2,
-    mode1="lin",
-    mode2="lin",
     offset1=0,
     offset2=0,
     **kwargs,
@@ -77,12 +70,12 @@ def x2axis(
     ----------
     param1, param2 : :class:`.ModelParameter`
         Parameter of component to scan.
+    mode1, mode2 : str
+        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2.
     start1, stop1, start2, stop2 : float
         Start and end values of the scan.
     steps1, steps2 : int
         Number of steps between start and end.
-    mode1, mode2 : str
-        'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2.
     offset1, offset2 : float, optional
         Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
 
@@ -97,16 +90,16 @@ def x2axis(
 
     analysis = ac.X2axis(
         f"{param1.owner.name}.{param1.name}",
+        mode1,
         start1,
         stop1,
         steps1,
         f"{param2.owner.name}.{param2.name}",
+        mode2,
         start2,
         stop2,
         steps2,
-        mode1=mode1,
         offset1=offset1,
-        mode2=mode2,
         offset2=offset2,
     )
 
@@ -115,20 +108,20 @@ def x2axis(
 
 def x3axis(
     param1,
+    mode1,
     start1,
     stop1,
     steps1,
     param2,
+    mode2,
     start2,
     stop2,
     steps2,
     param3,
+    mode3,
     start3,
     stop3,
     steps3,
-    mode1="lin",
-    mode2="lin",
-    mode3="lin",
     offset1=0,
     offset2=0,
     offset3=0,
@@ -143,12 +136,12 @@ def x3axis(
     ----------
     param1, param2, param3 : :class:`.ModelParameter`
         Parameter of component to scan.
+    mode1, mode2, mode3 : str
+        'lin' or 'log' for linear or logarithmic step sizes for each axis.
     start1, stop1, start2, stop2, start3, stop3 : float
         Start and end values of the scan.
     steps1, steps2, steps3 : int
         Number of steps between start and end.
-    mode1, mode2, mode3 : str
-        'lin' or 'log' for linear or logarithmic step sizes for each axis.
     offset1, offset2, offset3 : float, optional
         Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
 
@@ -162,22 +155,22 @@ def x3axis(
         )
     analysis = ac.X3axis(
         f"{param1.owner.name}.{param1.name}",
+        mode1,
         start1,
         stop1,
         steps1,
         f"{param2.owner.name}.{param2.name}",
+        mode2,
         start2,
         stop2,
         steps2,
         f"{param3.owner.name}.{param3.name}",
+        mode3,
         start3,
         stop3,
         steps3,
-        mode1=mode1,
         offset1=offset1,
-        mode2=mode2,
         offset2=offset2,
-        mode3=mode3,
         offset3=offset3,
     )
 

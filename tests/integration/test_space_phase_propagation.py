@@ -37,7 +37,9 @@ def test_propagation__frequency_offset(laser_and_mirror_with_ad, L):
 
     freqs = np.linspace(-1e3, 1e3, 100)
 
-    out = xaxis(laser_and_mirror_with_ad.L0.f, freqs[0], freqs[-1], freqs.size - 1)
+    out = xaxis(
+        laser_and_mirror_with_ad.L0.f, "lin", freqs[0], freqs[-1], freqs.size - 1
+    )
 
     # Assert that field at L0.p1.o doesn't change.
     assert np.allclose(
