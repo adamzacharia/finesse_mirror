@@ -29,7 +29,7 @@ def modulator_model_out():
         f = 40e3 * order
         model.add(AmplitudeDetector(f"bessel{order}", model.eom1.p2.o, f=f))
 
-    return xaxis(model.eom1.midx, 0, 10, 100)
+    return xaxis(model.eom1.midx, "lin", 0, 10, 100)
 
 
 def test_bessel(modulator_model_out):

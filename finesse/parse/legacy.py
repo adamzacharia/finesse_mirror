@@ -573,10 +573,10 @@ class KatParser:
                     analyses.append(
                         analysis.actions.Xaxis(
                             xaxis["parameter"],
+                            xaxis["scale"],
                             xaxis["min"],
                             xaxis["max"],
                             xaxis["steps"],
-                            xaxis["scale"],
                             xaxis["offset"],
                         )
                     )
@@ -651,15 +651,15 @@ class KatParser:
                         analyses.append(
                             analysis.actions.X2axis(
                                 xaxis["parameter"],
+                                xaxis["scale"],
                                 xaxis["min"],
                                 xaxis["max"],
                                 xaxis["steps"],
                                 x2axis["parameter"],
+                                x2axis["scale"],
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                xaxis["scale"],
-                                x2axis["scale"],
                                 xaxis["offset"],
                                 x2axis["offset"],
                             )
@@ -668,10 +668,10 @@ class KatParser:
                         analyses.append(
                             analysis.actions.Xaxis(
                                 x2axis["parameter"],
+                                x2axis["scale"],
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                x2axis["scale"],
                                 x2axis["offset"],
                             )
                         )
@@ -698,20 +698,20 @@ class KatParser:
                         analyses.append(
                             analysis.actions.X3axis(
                                 xaxis["parameter"],
+                                xaxis["scale"],
                                 xaxis["min"],
                                 xaxis["max"],
                                 xaxis["steps"],
                                 x2axis["parameter"],
+                                x2axis["scale"],
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
                                 x3axis["parameter"],
+                                x3axis["scale"],
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                xaxis["scale"],
-                                x2axis["scale"],
-                                x3axis["scale"],
                                 xaxis["offset"],
                                 x2axis["offset"],
                                 x3axis["offset"],
@@ -721,15 +721,15 @@ class KatParser:
                         analyses.append(
                             analysis.actions.X2axis(
                                 x2axis["parameter"],
+                                x2axis["scale"],
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
                                 x3axis["parameter"],
+                                x3axis["scale"],
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                x2axis["scale"],
-                                x3axis["scale"],
                                 x2axis["offset"],
                                 x3axis["offset"],
                             )
@@ -738,10 +738,10 @@ class KatParser:
                         analyses.append(
                             analysis.actions.Xaxis(
                                 x3axis["parameter"],
+                                x3axis["scale"],
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                x3axis["scale"],
                                 x3axis["offset"],
                             )
                         )

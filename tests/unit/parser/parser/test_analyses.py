@@ -11,7 +11,7 @@ def test_script_with_single_xaxis_analysis(parser):
     parser.parse(
         """
     mirror m1
-    xaxis m1.phi 0 90 100 lin name=myxaxis
+    xaxis m1.phi lin 0 90 100 name=myxaxis
     """
     )
     model = parser.build()
@@ -25,7 +25,7 @@ def test_script_with_single_x2axis_analysis(parser):
         """
     mirror m1
     mirror m2
-    x2axis m1.phi 0 90 100 m2.phi 0 180 200 lin name=myxaxis
+    x2axis m1.phi lin 0 90 100 m2.phi lin 0 180 200 name=myxaxis
     """
     )
     model = parser.build()
@@ -40,7 +40,7 @@ def test_script_with_single_x3axis_analysis(parser):
     mirror m1
     mirror m2
     mirror m3
-    x3axis m1.phi 0 90 100 m2.phi 0 180 200 m3.phi 0 180 200 lin name=myxaxis
+    x3axis m1.phi lin 0 90 100 m2.phi lin 0 180 200 m3.phi lin 0 180 200 name=myxaxis
     """
     )
     model = parser.build()
@@ -72,10 +72,10 @@ def test_script_with_nested_analysis__serial(parser):
     mirror m2
     serial (
         xaxis (
-            m1.phi 0 90 100 lin name=myxaxis1
+            m1.phi lin 0 90 100 name=myxaxis1
         )
         xaxis (
-            m2.phi 0 90 100 lin name=myxaxis2
+            m2.phi lin 0 90 100 name=myxaxis2
         )
     )
     """
@@ -94,10 +94,10 @@ def test_script_with_nested_analysis__parallel(parser):
     mirror m2
     parallel (
         xaxis (
-            m1.phi 0 90 100 lin name=myxaxis1
+            m1.phi lin 0 90 100 name=myxaxis1
         )
         xaxis (
-            m2.phi 0 90 100 lin name=myxaxis2
+            m2.phi lin 0 90 100 name=myxaxis2
         )
     )
     """
@@ -115,25 +115,25 @@ def test_script_with_multiple_nested_analysis(parser):
     mirror m2
     parallel (
         xaxis (
-            m1.phi 0 90 100 lin
+            m1.phi lin 0 90 100
         )
         parallel(
             serial (
                 xaxis (
-                    m1.phi 0 90 100 lin
+                    m1.phi lin 0 90 100
                 )
                 xaxis (
-                    m2.phi 0 90 100 lin
+                    m2.phi lin 0 90 100
                 )
             )
         )
         serial(
             parallel (
                 xaxis (
-                    m1.phi 0 90 100 lin
+                    m1.phi lin 0 90 100
                 )
                 xaxis (
-                    m2.phi 0 90 100 lin
+                    m2.phi lin 0 90 100
                 )
             )
         )
@@ -154,8 +154,8 @@ def test_script_with_multiple_actions_is_invalid(parser):
         parser.parse(
             """
         mirror m1
-        xaxis m1.phi 0 90 100 lin name=myxaxis
-        xaxis m1.phi 0 90 100 lin name=myxaxis
+        xaxis m1.phi lin 0 90 100 name=myxaxis
+        xaxis m1.phi lin 0 90 100 name=myxaxis
         """
         )
         parser.build()
