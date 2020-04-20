@@ -429,8 +429,7 @@ class Beamsplitter(Surface):
         values, is_changing = self._eval_parameters()
 
         if (
-            not sim.initial_filled[self]
-            or sim.is_audio
+            sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
             or sim.any_frequencies_changing

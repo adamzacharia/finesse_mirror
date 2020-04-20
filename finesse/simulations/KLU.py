@@ -47,7 +47,7 @@ class KLUSimulation(BaseMatrixSimulation):
             raise Exception("Initial state of model is invalid, unable to continue.")
 
         self._M.construct()
-        self._initial_fill()
+        self.initial_fill()
         self._M.factor()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on

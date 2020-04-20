@@ -1,5 +1,4 @@
 cimport numpy as np
-
 from finesse.cmath cimport complex_t
 
 cdef struct frequency_info:
@@ -17,6 +16,11 @@ cdef struct NodeInfoEntry:
     Py_ssize_t nfreqs
     Py_ssize_t nhoms
 
+cdef class ModelData:
+    cdef readonly:
+        double EPSILON0_C, lambda0
+        int num_HOMs
+        int[:, ::1] homs_view
 
 cdef class BaseSimulation:
     """
@@ -48,7 +52,6 @@ cdef class BaseSimulation:
         readonly tuple frequencies
         readonly int num_frequencies
         readonly dict frequency_map
-        int _Nf
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
@@ -57,11 +60,8 @@ cdef class BaseSimulation:
 
         tuple _components
         tuple _detectors
-        readonly dict initial_filled
 
         public dict _submatrices
-        public dict build_ids
-        void***** _submatrices_ptr
         type _submatrix_type
 
         readonly dict nodes
@@ -75,8 +75,13 @@ cdef class BaseSimulation:
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
-        readonly dict ws # workspaces
 
+        list workspaces
+        list to_initial_fill
+        list to_refill
+        list to_rhs_refill
+
+        readonly ModelData model_data
 
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
@@ -98,19 +103,21 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node)
 
-    cpdef run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
-
     cpdef int modal_update(self, bint force=?)
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
-    cpdef fill(self, bint fill_all=?)
+    cpdef compute_knm(self, bint force=?)
+    cdef _fill_list(self, list workspaces)
+    cpdef initial_fill(self)
+    cpdef refill(self)
     cpdef fill_rhs(self)
     cpdef fill_qnoise_rhs(self)
+
+    cpdef run(self)
+
     cpdef _setup_frequencies(self)
     cpdef _initialise_nodes(self)
     cpdef _initialise_elements(self)
     cdef _update_frequency_info(self)
-    cpdef _fill(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
-    cpdef _initial_fill(self)
     cpdef _clear_workspace(self)

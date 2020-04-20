@@ -166,19 +166,16 @@ class StepParamND(Action):
 
         if pre_step is not None:
             self.folder_pre_step = IncrementingFolder("pre", pre_step)
-            # self.folder_pre_step.fill_info(self._info)
         else:
             self.folder_pre_step = None
 
         if post_step is not None:
             self.folder_post_step = IncrementingFolder("post", post_step)
-            # self.folder_post_step.fill_info(self._info)
         else:
             self.folder_post_step = None
 
         if on_complete:
             self.folder_on_complete = Folder("on_complete", on_complete)
-            # self.folder_on_complete.fill_info(self._info)
         else:
             self.folder_on_complete = None
 
@@ -195,7 +192,6 @@ class StepParamND(Action):
 
     def do(self, s_prev, model: finesse.model.Model):
         params = tuple(get_param(model, p) for p in self._info.parameters_changing)
-        assert model.is_built
 
         if len(params) > 0:
             for p in params:
@@ -219,11 +215,6 @@ class StepParamND(Action):
             lock.feedback_param.is_tunable = True
 
         locksteps = _CONFIG["locks"].getint("locksteps")
-
-        # for i, (value, param) in enumerate(zip(self.axes, params)):
-        #     setattr(s, f"x{i+1}", value)
-        #     # TODO : This needs to be changed to a param string rather than a parameter reference
-        #     setattr(s, f"p{i+1}", param)
 
         # Now we loop over the actual simulation and run each point
         run_axes_scan(

@@ -6,7 +6,6 @@ import logging
 import numbers
 
 import numpy as np
-from finesse import constants
 import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     dc_pd_output,
@@ -88,7 +87,12 @@ class PowerDetector(Detector):
         for i, p in enumerate(phases):
             setattr(self, f"phase{i+1}", p)
 
-    def _on_sim_start(self, DC, AC=None):
+    def _get_workspace(self, sims):
+        """
+        All the sims should have been started now
+        When the simulation has started we can grab references from all the simulations
+        that we will need for computing this output.
+        """
         self.__do_p_updates = False
         self.__do_f_updates = False
 
@@ -97,23 +101,29 @@ class PowerDetector(Detector):
         else:
             self.__N_demods = 0
 
-        dc_node_id = DC.node_id(self._node)
-        if AC is not None:
-            ac_node_id = AC.node_id(self._node)
-        else:
-            ac_node_id = 0
-
-        DC.ws[self] = PDWorkspace(
+        ws = PDWorkspace(
+            self,
+            sims,
             self.__N_demods,
             self._model._EPSILON0_C,
-            DC,
-            AC,
-            dc_node_id,
-            ac_node_id,
-            DC.homs_view,
             self.mask,
             self.__mode == "mixer_complex",
         )
+
+        self.__do_p_updates = False
+        self.__do_f_updates = False
+
+        for sim in sims:
+            if sim.is_audio:
+                ws.AC = sims
+                ws.ac_node_id = sim.node_id(self._node)
+            else:
+                ws.DC = sim
+                ws.dc_node_id = sim.node_id(self._node)
+
+        ws.homs = ws.DC.model_data.homs_view
+
+        return ws
 
     def __update_freqs_phases(self):
         # Check what will be changing and then make a list of floats/symbols
@@ -132,7 +142,7 @@ class PowerDetector(Detector):
                 if p.is_changing:
                     raise NotImplementedError("Tuning a `max` phase needs to be tested")
                 self.__phases[i - 1] = 0
-                self.__max_phase_indices.append(phase_index)
+                self.__max_phase_indices.append(i - 1)
 
             if p.is_changing:
                 self.__do_p_updates = True
@@ -163,9 +173,7 @@ class PowerDetector(Detector):
         self.__np_phases[:] = self.__phases
         np.deg2rad(self.__np_phases, out=self.__np_phases)
 
-    def get_output(self, DC, AC):
-        ws = DC.ws[self]
-
+    def get_output(self, ws):
         if self.__mode == "dc":
             power = dc_pd_output(ws)
             return self.dtype(power)

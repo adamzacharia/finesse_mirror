@@ -83,16 +83,9 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         unique_owners = set(self._edge_owners)
         id_owner = -1
 
-        # Loop over every edge in the network which represents a bunch of
-        # connections between frequencies and HOMs between two nodes
-        for owner in unique_owners:
+        for ws in self.to_initial_fill:
+            owner = ws.owner
             id_owner += 1
-            # Try and get the workspace for this element, if it isn't
-            # defined make a default one
-            ws = self.ws.get(owner)
-            if not ws:
-                self.ws[owner] = ws = ConnectorWorkspace(self)
-
             ws.owner_id = id_owner # store the owner index
 
             couples_f = isinstance(owner, FrequencyGenerator)
@@ -131,7 +124,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(
-                            self, name, ifreq, ofreq
+                            ws, name, ifreq, ofreq
                         ):
                             continue
                         elif not couples_f and ifreq != ofreq:

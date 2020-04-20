@@ -1,13 +1,56 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
+from finesse.cmath cimport complex_t
+from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations cimport BaseSimulation
+
+from cpython.ref cimport PyObject
 
 import numpy as np
 cimport numpy as np
 
-cdef class ConnectorWorkspace:
+ctypedef object (*fptr_c_fill)(Workspace)
+ctypedef void (*fptr_c_output)(DetectorWorkspace)
+
+cpdef enum ConnectorCallbacks:
+    FILL_MATRIX = 1,
+    FILL_RHS = 2
+
+cdef class FillFuncWrapper:
+    cdef fptr_c_fill func
+    @staticmethod
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f)
+
+cdef class OutputFuncWrapper:
+    cdef fptr_c_output func
+    @staticmethod
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f)
+
+cdef class ElementWorkspace:
     cdef:
-        public int owner_id
-        public object connections
+        readonly object owner # Model element that owns this workspace
+        public int owner_id # Owner's id for this particular simualation - TODO ddb remove later
+
+cdef class DetectorWorkspace(ElementWorkspace):
+    cdef:
+        OutputFuncWrapper fn_c  # C output function
+        object fn_py  # Python output function
+        readonly BaseSimulation[:] sims
+
+cdef class ConnectorWorkspace(ElementWorkspace):
+    cdef:
+        readonly object connections
+        FillFuncWrapper fn_c  # C fill function
+        object fn_py  # Python fill function
+        FillFuncWrapper fn_rhs_c  # C fill function
+        object fn_rhs_py  # Python fill function
+        readonly bint refill # Should this matrix be refilled continuously
+        readonly BaseSimulation sim
+        readonly ConnectorCallbacks callback_flag
+
+cdef struct space_connections:
+    PyObject** P1i_P2o
+    PyObject** P2i_P1o # 1D array of SubCCSViews
 
 cdef class SpaceConnections:
     cdef public:
@@ -15,15 +58,35 @@ cdef class SpaceConnections:
         int P2i_P1o_idx
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
-
+    cdef readonly:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
         SubCCSView1DArray SIGPHS_P1o
         SubCCSView1DArray SIGPHS_P2o
+    cdef:
+        space_connections ptrs
+
+cdef class SpaceValues:
+    cdef public:
+        double L
+        double nr
+        double gouy_x
+        double gouy_y
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef:
         SpaceConnections sc
+        readonly SpaceValues values
+        public double lambda0
+        public bint zero_tem00_gouy
+        public double EPSILON0_C
+        np.ndarray a
+        complex_t* couplings
+
+cdef class LaserWorkspace(ConnectorWorkspace):
+    cdef public:
+        np.ndarray Is
+        object fsrc
 
 cdef class MirrorValues:
     cdef public:
@@ -128,7 +191,15 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef:
         BeamsplitterConnections bc
 
-cdef class LaserWorkspace(ConnectorWorkspace):
+
+cdef class ModulatorWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
-        object fsrc
+        KnmMatrix K12
+        KnmMatrix K21
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+
+        dict knm_matrices
+        dict knm_losses
+        dict coupling_orders

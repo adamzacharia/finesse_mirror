@@ -270,6 +270,7 @@ class Model:
         if self.is_built:
             sdict["_Model__carrier"] = None
             sdict["_Model__signal"] = None
+            sdict["_Model__detector_workspaces"] = None
             sdict["_Model__simulations"] = []
 
         new.__dict__.update(deepcopy(sdict, memo))
@@ -1802,49 +1803,42 @@ class Model:
                 self, "signal", frequencies=frequencies, is_audio=True
             )
             self.__signal.DC = self.__carrier
-            rtn = (self.__carrier, self.__signal)
+            sims = (self.__carrier, self.__signal)
         else:
-            rtn = (self.__carrier,)
+            sims = (self.__carrier,)
 
-        return rtn
+        return sims
 
     @contextmanager
     def built(self):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        carrier = signal = None
+        sims = self._build()
 
         try:
-            sims = self._build()
+            for sim in sims:
+                sim.__enter__()
 
-            if len(sims) == 1:
-                carrier, signal = sims[0], None
-            elif len(sims) == 2:
-                carrier, signal = sims
-            else:
-                raise Exception("Unexpected number of Simulation objects")
-
-            carrier.__enter__()
-
-            if signal is not None:
-                signal.__enter__()
+            # TODO ddb - Temporary. I don't like this, but I don't know where to store
+            # workspaces that rely on multiple simulations. Need some higher level container
+            # that holds the simulations and outputs that rely on all of them
+            self._unfreeze()
+            self._detector_workspaces = []
+            self._freeze()
 
             # Once the simulations are started we can tell all the detectors to
             # prepare themselves
-            for i in self.detectors:
-                if hasattr(i, "_on_sim_start"):
-                    i._on_sim_start(carrier, signal)
+            for det in self.detectors:
+                self._detector_workspaces.append(det._get_workspace(sims))
 
             # Yield and let the caller do something with the model
-            yield carrier, signal
+            yield sims
 
         finally:
-            if carrier is not None:
-                carrier.__exit__(None, None, None)
-            if signal is not None:
-                signal.__exit__(None, None, None)
-
+            for sim in sims:
+                sim.__exit__(None, None, None)
+            del self._detector_workspaces
             self.unbuild()
 
     @property

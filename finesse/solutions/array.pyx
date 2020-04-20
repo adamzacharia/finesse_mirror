@@ -175,17 +175,15 @@ cdef class ArraySolution(BaseSolution):
             in the scan of a parameter of a simulation - e.g. invalid beam
             tracing due to instabilities.
         """
-        for det in self._model.detectors:
+        for ws in self._model._detector_workspaces:
             if not mask:
-                o = det.get_output(
-                    self._model.carrier_simulation, self._model.signal_simulation
-                )
+                o = ws.owner.get_output(ws)
             else:
                 o = np.nan
 
             # NOTE: Purposily not using self[det.name][index] here as this
             #       would call __getitem__ which does masking
-            self._outputs[det.name][index] = o
+            self._outputs[ws.owner.name][index] = o
 
         for lock in self._model.locks:
             if not mask:

@@ -546,6 +546,9 @@ cdef class SubCCSView:
     cdef void fill_zd(self, complex_t[::1] D):
         raise NotImplementedError()
 
+    cdef void fill_zd_2(self, complex_t* D, int s1) nogil:
+        raise NotImplementedError()
+
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
@@ -626,6 +629,18 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         else:
             for i in range(self.size1):
                 self.ptr[i*self.stride1] = D[i]
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_zd_2(self, complex_t* D, int s1) nogil:
+        cdef int i
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = conj(D[i*s1])
+        else:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = D[i*s1]
 
     # def test_za(self, value):
     #     self.fill_za(value)

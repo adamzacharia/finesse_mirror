@@ -97,7 +97,7 @@ class FrequencyGenerator:
     comes in the form of either a laser or something that modulates.
     """
 
-    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
@@ -108,6 +108,8 @@ class FrequencyGenerator:
 
         Parameters
         ----------
+        ws : :class:`.ElementWorkspace`
+            Workspace for this particular component
         connection : str
             Name of the connection being queried
         frequency_in : :class:`.Frequency`

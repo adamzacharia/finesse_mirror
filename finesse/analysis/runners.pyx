@@ -32,7 +32,6 @@ def run_axes_scan(
         bint mask_this_point
         int lock_iter
         bint has_locks
-
     #assert(carrier.model == signal.model)
 
     has_locks = len(locks) > 0

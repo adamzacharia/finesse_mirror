@@ -68,7 +68,6 @@ class Laser(Connector, FrequencyGenerator):
         self.phase = phase
 
         self.__power_coeffs = {(0, 0): 1.0 + 0j}
-        self.__workspace = {}
 
     def _source_frequencies(self):
         return [self.f.ref]
@@ -107,12 +106,11 @@ class Laser(Connector, FrequencyGenerator):
             phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
             self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
-    def _on_unbuild(self, sim):
-        if sim in self.__workspace:
-            del self.__workspace[sim]
+    def _get_workspace(self, sim):
+        ws = LaserWorkspace(self, sim, True)
 
-    def _on_init(self, sim):
-        ws = sim.ws[self] = LaserWorkspace(sim)
+        if not sim.is_audio:
+            ws.set_fill_rhs_fn(self._fill_rhs_carrier)
 
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.fsrc = None
@@ -137,6 +135,7 @@ class Laser(Connector, FrequencyGenerator):
             assert ws.fsrc is not None
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
+        return ws
 
     def _fill_matrix(self, sim):
         if not sim.is_audio:
@@ -145,11 +144,8 @@ class Laser(Connector, FrequencyGenerator):
         values, _ = self._eval_parameters()
         laser_fill_signal(self, sim, values)
 
-    def _fill_rhs(self, sim):
-        ws = sim.ws[self]
-        if sim.is_audio:
-            return  # no RHS signal injections heres
-
+    def _fill_rhs_carrier(self, ws):
+        sim = ws.sim
         values, _ = self._eval_parameters()
 
         fsrc = ws.fsrc
@@ -165,5 +161,5 @@ class Laser(Connector, FrequencyGenerator):
                     sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
                 )
 
-    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

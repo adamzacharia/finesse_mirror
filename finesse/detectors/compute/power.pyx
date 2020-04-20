@@ -13,7 +13,7 @@ from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-
+from finesse.components.matrixfill cimport DetectorWorkspace
 
 from libc.math cimport isnan
 
@@ -29,13 +29,13 @@ cdef extern from "../../constants.h":
 cdef:
     double NAN = 0.0/0.0
 
-cdef class PDWorkspace:
+cdef class PDWorkspace(DetectorWorkspace):
     cdef:
-        BaseSimulation DC
-        BaseSimulation AC
-        Py_ssize_t dc_node_id
-        Py_ssize_t ac_node_id
-        const int[:, ::1] homs
+        public BaseSimulation DC
+        public BaseSimulation AC
+        public Py_ssize_t dc_node_id
+        public Py_ssize_t ac_node_id
+        public int[:, ::1] homs
         const int[:, ::1] mask
         bint mode_is_network
         double[:, :, :, ::1] beat_factors
@@ -46,22 +46,16 @@ cdef class PDWorkspace:
         complex_t[::1] zview
 
     def __init__(self,
+                owner,
+                sims,
                 int N_demods,
                 double EPSILON0_C,
-                BaseSimulation DC,
-                BaseSimulation AC,
-                Py_ssize_t dc_node_id,
-                Py_ssize_t ac_node_id,
-                const int[:, ::1] homs,
                 const int[:, ::1] mask,
                 bint mode_is_network,
                 beat_factors=None):
-        self.DC = DC
-        self.AC = AC
+
+        super().__init__(owner, sims)
         self.EPSILON0_C = EPSILON0_C
-        self.dc_node_id = dc_node_id
-        self.ac_node_id = ac_node_id
-        self.homs = homs
         self.mask = mask
         self.mode_is_network = mode_is_network
         self.beat_factors = beat_factors
@@ -71,7 +65,8 @@ cdef class PDWorkspace:
         self.num_mixes = 1 + self.num_demod * (self.num_demod - 1) / 2
         self.fmix_view = np.ones((self.num_mixes, self.num_demod))
         self.zview = np.zeros(self.num_mixes, dtype=np.complex128)
-        # Only needs to be
+        # TODO ddb - I think the mix table only needs to be made once
+        # Might need to update if the demod frequencies change
         _create_mix_table(self.num_demod, self.fmix_view)
 
 def mixer_pd_output(PDWorkspace ws,

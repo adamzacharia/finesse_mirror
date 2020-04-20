@@ -41,7 +41,7 @@ class DenseSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
-        self._initial_fill()
+        self.initial_fill()
 
         return self
 

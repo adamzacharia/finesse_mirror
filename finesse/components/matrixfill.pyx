@@ -16,26 +16,158 @@ from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double comple
 from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
-from finesse.simulations.base cimport frequency_info_t
+from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.knm cimport KnmMatrix
 from finesse.cmatrix cimport SubCCSView
 from finesse.cmatrix cimport SubCCSView1DArray
 
+from cpython.ref cimport PyObject
+
+ctypedef void (*fptr_c_fill)(ConnectorWorkspace)
+
+cdef class FillFuncWrapper:
+    """
+    Helper class for wrapping a C fill function that
+    can be referenced from Python by objects. This
+    allows a direct C call to the function from other
+    cdef functions.
+
+    Example
+    -------
+    Create a C function then wrap it using this class:
+
+    >>>> cdef void c_fill(ConnectorWorkspace ptr_ws):
+    >>>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
+    >>>>    ...
+    >>>>
+    >>>> fill = FillFuncWrapper.make_from_ptr(c_fill)
+    """
+    cdef fptr_c_fill func
+
+    def __cinit__(self):
+       self.func = NULL
+
+    @staticmethod
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f):
+        cdef FillFuncWrapper out = FillFuncWrapper()
+        out.func = f
+        return out
+
+ctypedef void (*fptr_c_output)(DetectorWorkspace)
+
+cdef class OutputFuncWrapper:
+    """
+    Helper class for wrapping a C fill function that
+    can be referenced from Python by objects. This
+    allows a direct C call to the function from other
+    cdef functions.
+
+    Example
+    -------
+    Create a C function then wrap it using this class:
+
+    >>>> cdef void c_output(DetectorWorkspace ptr_ws):
+    >>>>    cdef PDWorkspace ws = <PDWorkspace>ptr_ws
+    >>>>    ...
+    >>>>
+    >>>> fill = OutputFuncWrapper.make_from_ptr(c_fill)
+    """
+    cdef fptr_c_output func
+
+    def __cinit__(self):
+       self.func = NULL
+
+    @staticmethod
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f):
+        cdef OutputFuncWrapper out = OutputFuncWrapper()
+        out.func = f
+        return out
+
 class Connections:
+    """This is a container object for storing the connection submatrices defined by
+    a component."""
     def __init__(self, sim):
         pass
 
-
-cdef class ConnectorWorkspace:
+cdef class ElementWorkspace:
+    """
+    This is the most basic workspace for a model element.
+    """
     cdef:
-        public int owner_id
-        public object connections
+        readonly object owner # Model element that owns this workspace
+        public int owner_id # Owner's id for this particular simualation
 
-    def __init__(self, sim):
+    def __init__(self, object owner):
+        self.owner = owner
         self.owner_id = -1
-        if self.connections is None:
-            self.connections = Connections(sim)
 
+cdef class DetectorWorkspace(ElementWorkspace):
+    cdef:
+        OutputFuncWrapper fn_c  # C output function
+        object fn_py  # Python output function
+        readonly BaseSimulation[:] sims
+
+    def __init__(self, owner, sims):
+        super().__init__(owner)
+        self.sims = np.array(sims)
+
+cpdef enum ConnectorCallbacks:
+    FILL_MATRIX = 1,
+    FILL_RHS = 2
+
+cdef class ConnectorWorkspace(ElementWorkspace):
+    """
+    This workspace represents the basic container for storing details
+    for modelling Connector elements - those which form edges and nodes
+    in a model.
+    """
+    cdef:
+        readonly object connections
+        FillFuncWrapper fn_c  # C fill function
+        object fn_py  # Python fill function
+        FillFuncWrapper fn_rhs_c  # C fill function
+        object fn_rhs_py  # Python fill function
+        readonly bint refill # Should this matrix be refilled continuously
+        readonly BaseSimulation sim
+        readonly ConnectorCallbacks callback_flag
+
+    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections):
+        super().__init__(owner)
+        self.fn_c = None
+        self.fn_py = None
+        self.fn_rhs_c = None
+        self.fn_rhs_py = None
+        self.refill = refill
+        self.sim = sim
+        self.connections = connections or Connections(sim)
+
+    def set_fill_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the matrix elements. This can either be a Python function, which
+        accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_c = callback
+        else:
+            self.fn_py = callback
+
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
+
+    def set_fill_rhs_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the RHS vector elements. This can either be a Python function, which
+        accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_rhs_c = callback
+        else:
+            self.fn_rhs_py = callback
+
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
+
+cdef struct space_connections:
+    PyObject** P1i_P2o
+    PyObject** P2i_P1o # 1D array of SubCCSViews
 
 cdef class SpaceConnections:
     cdef public:
@@ -43,11 +175,13 @@ cdef class SpaceConnections:
         int P2i_P1o_idx
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
-
+    cdef readonly:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
         SubCCSView1DArray SIGPHS_P1o
         SubCCSView1DArray SIGPHS_P2o
+    cdef:
+        space_connections ptrs
 
     def __cinit__(self, BaseSimulation sim):
         # Only 1D arrays of views as spaces don't
@@ -58,23 +192,59 @@ cdef class SpaceConnections:
         self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
         self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
 
-cdef class SpaceWorkspace(ConnectorWorkspace):
-    cdef:
-        SpaceConnections sc
-
-    def __init__(self, sim):
-        self.sc = self.connections = SpaceConnections(sim)
-        super().__init__(sim)
+        self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 cdef class SpaceValues:
     cdef public:
         double L
         double nr
+        double gouy_x
+        double gouy_y
+
+cdef class SpaceWorkspace(ConnectorWorkspace):
+    cdef:
+        SpaceConnections sc
+        readonly SpaceValues values
+        public double lambda0
+        public bint zero_tem00_gouy
+        public double EPSILON0_C
+        np.ndarray a
+        complex_t* couplings
+
+    def __init__(self, object owner, BaseSimulation sim, bint refill):
+        super().__init__(owner, sim, refill, SpaceConnections(sim))
+        self.sc = self.connections
+
+        self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        self.a = np.asarray(<complex_t[:sim.nhoms]>self.couplings)
+
+    def __dealloc__(self):
+        if self.couplings:
+            free(self.couplings)
+
+cdef class ModulatorWorkspace(ConnectorWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K12
+        KnmMatrix K21
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+
+        dict knm_matrices
+        dict knm_losses
+        dict coupling_orders
+
+    def __init__(self, object owner, BaseSimulation sim, bint refill):
+        super().__init__(owner, sim, refill, Connections(sim))
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         object fsrc
+
+    def __init__(self, object owner, BaseSimulation sim, bint refill):
+        super().__init__(owner, sim, refill, Connections(sim))
 
 cdef class MirrorValues:
     cdef public:
@@ -232,19 +402,6 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     def __init__(self, sim):
         self.bc = self.connections = BeamsplitterConnections(sim)
         super().__init__(sim)
-
-
-cdef class ModulatorWorkspace(ConnectorWorkspace):
-    cdef public:
-        np.ndarray Is
-        KnmMatrix K12
-        KnmMatrix K21
-        np.ndarray K12_loss
-        np.ndarray K21_loss
-
-        dict knm_matrices
-        dict knm_losses
-        dict coupling_orders
 
 
 cdef extern from "stdlib.h" nogil:
@@ -761,8 +918,9 @@ def beamsplitter_fill(
         #     ) as mat:
         #         np.dot(ws.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
+space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
 
-def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
+cdef void c_space_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `space` component.
@@ -798,64 +956,37 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
 
     Parameters
     ----------
-    space : :class:`finesse.components.space.Space`
-        The mirror object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    lambda0 : float
-        Wavelength of the laser beam light for the model.
-
-    zero_tem00_gouy : bool
-        Flag for whether the gouy phase of the :math:`\mathrm{HG}_{00}` mode should be zeroed or not.
     """
     cdef:
-        double f0 = C_LIGHT / lambda0
-        double nr = values['nr']
-        double L = values['L']
+        SpaceWorkspace ws = <SpaceWorkspace>cws
+        space_connections conns = <space_connections>ws.sc.ptrs
+        double f0 = C_LIGHT / ws.sim.model_data.lambda0
+        double nr = ws.values.nr
+        double L = ws.values.L
         double pre_factor = 2 * PI * nr * L / C_LIGHT
-        double epsilon0_c = sim.model._EPSILON0_C
+        double epsilon0_c = ws.sim.model_data.EPSILON0_C
         double f_car
         double fs
         double phi
         complex_t factor
 
-        double gouy_x = space._gouy_x
-        double gouy_y = space._gouy_y
+        double gouy_x = ws.values.gouy_x
+        double gouy_y = ws.values.gouy_y
 
         Py_ssize_t field_idx
         int n, m, i
         double ni, mi, gouy
-
-        # TODO ddb - don't reallocate this memory each fill, stick it in the workspace
-        # and allocate on init
-        complex_t* couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
-        np.ndarray[complex_t, ndim=1] a = np.asarray(<complex_t[:sim.nhoms]>couplings)
-
-        bint is_lower_sb
         frequency_info_t freq
-        SpaceWorkspace ws
-        SpaceConnections sc
-        SubCCSView1DArray P1i_P2o
 
-    ws = sim.ws[space]
-
-    for i in range(sim.num_frequencies):
-        freq = sim.frequency_info[i]
+    for i in range(ws.sim.num_frequencies):
+        freq = ws.sim.frequency_info[i]
         phi = pre_factor * freq.f
 
-        # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim.is_audio and freq.audio_order == -1
+        for field_idx in range(ws.sim.model_data.num_HOMs):
+            n = ws.sim.model_data.homs_view[field_idx][0]
+            m = ws.sim.model_data.homs_view[field_idx][1]
 
-        for field_idx in range(sim.nhoms):
-            n = sim.homs_view[field_idx][0]
-            m = sim.homs_view[field_idx][1]
-
-            if zero_tem00_gouy:
+            if ws.zero_tem00_gouy:
                 ni = n
                 mi = m
             else:
@@ -863,48 +994,47 @@ def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bi
                 mi = m + 0.5
 
             gouy = ni * gouy_x + mi * gouy_y
-            couplings[field_idx] = cexp(1j * (-phi + gouy))
+            ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
 
         # Fill diagonals with the vector
-        (<SubCCSView>ws.sc.P1i_P2o.views[i]).fill_zd(a)
-        (<SubCCSView>ws.sc.P2i_P1o.views[i]).fill_zd(a)
+        (<SubCCSView>conns.P1i_P2o[i]).fill_zd_2(ws.couplings, 1)
+        (<SubCCSView>conns.P2i_P1o[i]).fill_zd_2(ws.couplings, 1)
 
-        if sim.is_audio:
-            carrier = sim.DC
-            fs = sim.model.fsig.f.eval()
+        # if sim.is_audio:
+        #     carrier = sim.DC
+        #     fs = sim.model.fsig.f.eval()
 
-            # Carrier field amplitudes
-            _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     # Carrier field amplitudes
+        #     _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
+        #     c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
-            _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
+        #     c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
 
-            if freq.audio_order < 0:
-                # Need to conjugate the carrier as we carry the conjugate of
-                # the lower sideband everywhere.
-                c_p1_i = c_p1_i.conj()
-                c_p2_i = c_p2_i.conj()
+        #     if freq.audio_order < 0:
+        #         # Need to conjugate the carrier as we carry the conjugate of
+        #         # the lower sideband everywhere.
+        #         c_p1_i = c_p1_i.conj()
+        #         c_p2_i = c_p2_i.conj()
 
-            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
+        #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
-            factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
-            factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * freq.f)))
+        #     factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
+        #     factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * freq.f)))
 
-            # TODO (pjj): these seem to be the correct equations from the manual, but don't match
-            # finesse 2 - where do the above equations come from?
-            #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
-            #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
+        #     # TODO (pjj): these seem to be the correct equations from the manual, but don't match
+        #     # finesse 2 - where do the above equations come from?
+        #     #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
+        #     #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
 
-            with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
-                np.multiply(c_p2_i, factor, out=mat[:])
-            with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
-                np.multiply(c_p1_i, factor, out=mat[:])
+        #     with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
+        #         np.multiply(c_p2_i, factor, out=mat[:])
+        #     with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
+        #         np.multiply(c_p1_i, factor, out=mat[:])
 
-    free(couplings)
 
 # TODO (sjr) document in similar style to other functions in this extension
-def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cporders, unicode mod_type):
+def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode mod_type):
     cdef:
         double phi = Math.radians(values["phase"])
         double phi_factor = phi
@@ -921,8 +1051,7 @@ def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cpord
 
         np.ndarray[double, ndim=1] amps
         double[::1] amps_view
-
-        ModulatorWorkspace ws = <ModulatorWorkspace> sim.ws[modulator]
+        BaseSimulation sim = ws.sim
 
     for i in range(-order, order + 1):
         if i < 0:
@@ -1090,7 +1219,7 @@ cdef complex_t transfer_func(double gain, double phase, const complex_t[::1] pol
         Py_ssize_t i
 
     for i in range(Nz):
-        num *= s - zeros[i];
+        num *= s - zeros[i]
     for i in range(Np):
         denom *= s - poles[i]
     return num / denom

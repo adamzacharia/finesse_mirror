@@ -16,8 +16,10 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("L", 0.0, Rebuild.HOM, validate="_check_L", units="m")
-@model_parameter("nr", 1.0, Rebuild.HOM, validate="_check_nr")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", units="m")
+@model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr")
+@model_parameter("gouy_x", 0, Rebuild.HOM, units="Deg")
+@model_parameter("gouy_y", 0, Rebuild.HOM, units="Deg")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration, with a given \
     length and index of refraction.
@@ -86,13 +88,19 @@ class Space(Connector):
 
         self.__changing_check = set((self.L, self.nr))
 
-    @property
-    def gouy_x(self):
-        return np.degrees(self._gouy_x)
+    # @property
+    # def gouy_x(self):
+    #     return np.degrees(self._gouy_x)
 
-    @property
-    def gouy_y(self):
-        return np.degrees(self._gouy_y)
+    # @property
+    # def gouy_y(self):
+    #     return np.degrees(self._gouy_y)
+
+    def _get_workspace(self, sim):
+        ws = SpaceWorkspace(self, sim, True)
+        # Set the fill function for this simulation
+        ws.set_fill_fn(space_fill)
+        return ws
 
     def connect(self, portA, portB):
         """
@@ -225,10 +233,6 @@ class Space(Connector):
             self._store_ABCD(M, from_node, to_node, direction)
         return M
 
-    def _on_init(self, sim):
-        self._Is = np.eye(sim.nhoms)
-        sim.ws[self] = SpaceWorkspace(sim)
-
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:
             return
@@ -265,23 +269,5 @@ class Space(Connector):
                 f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
             )
 
-        self._gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
-        self._gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
-
-    def _fill_matrix(self, sim):
-        values, is_changing = self._eval_parameters()
-
-        if (
-            not sim.initial_filled[self]
-            or sim.is_audio
-            or self._model._trace_changed
-            or sim.any_frequencies_changing
-            or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        ):
-            space_fill(
-                self,
-                sim,
-                values,
-                sim.model.lambda0,
-                sim.model.phase_config.ZERO_TEM00_GOUY,
-            )
+        self.gouy_x = np.rad2deg(abs(qx_p2i.gouy() - qx_p1o.gouy()))
+        self.gouy_y = np.rad2deg(abs(qy_p2i.gouy() - qy_p1o.gouy()))
