@@ -649,7 +649,7 @@ class KatParser:
                 if x3axis is None:
                     if camera_replacement is None:
                         analyses.append(
-                            analysis.actions.X2Axis(
+                            analysis.actions.X2axis(
                                 xaxis["parameter"],
                                 xaxis["min"],
                                 xaxis["max"],
@@ -696,7 +696,7 @@ class KatParser:
 
                     if camera_replacement is None:
                         analyses.append(
-                            analysis.actions.X3Axis(
+                            analysis.actions.X3axis(
                                 xaxis["parameter"],
                                 xaxis["min"],
                                 xaxis["max"],
