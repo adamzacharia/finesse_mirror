@@ -1,14 +1,7 @@
 """AC analyses"""
 
-import abc
 import logging
 
-import numpy as np
-
-from finesse import _CONFIG
-
-from finesse.solutions import ArraySolution
-from finesse.exceptions import ParameterLocked
 from finesse.element import Parameter
 import finesse.analysis.actions as ac
 
@@ -105,8 +98,8 @@ def x2axis(
         stop2,
         steps2,
         mode1=mode1,
-        offset1=offset1,
         mode2=mode2,
+        offset1=offset1,
         offset2=offset2,
     )
 
@@ -174,10 +167,10 @@ def x3axis(
         stop3,
         steps3,
         mode1=mode1,
-        offset1=offset1,
         mode2=mode2,
-        offset2=offset2,
         mode3=mode3,
+        offset1=offset1,
+        offset2=offset2,
         offset3=offset3,
     )
 

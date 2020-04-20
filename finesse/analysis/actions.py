@@ -328,8 +328,8 @@ class X2axis(XNaxis):
         stop2,
         steps2,
         mode1="lin",
-        offset1=False,
         mode2="lin",
+        offset1=False,
         offset2=False,
         name="x2axis",
     ):
@@ -360,10 +360,10 @@ class X3axis(XNaxis):
         stop3,
         steps3,
         mode1="lin",
-        offset1=False,
         mode2="lin",
-        offset2=False,
         mode3="lin",
+        offset1=False,
+        offset2=False,
         offset3=False,
         name="x3axis",
     ):
