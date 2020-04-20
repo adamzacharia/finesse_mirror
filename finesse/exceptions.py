@@ -112,7 +112,7 @@ class KatParserError(ValueError):  # __NODOC__
             head = "     (use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
-        message = head + message
+        message = head + str(message)
         super().__init__(message, **kwargs)
 
     @classmethod

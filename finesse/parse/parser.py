@@ -300,6 +300,12 @@ class KatParser:
                         pass
 
         def clean_exception(e, instruction):
+            """Clean up the exception error message raised from the Python API.
+
+            Replaces among other things the "__init__()" part with the name of the command being
+            called.
+            """
+
             def sub1(match):
                 n = int(match.group())
                 return str(n - 1)
@@ -307,9 +313,10 @@ class KatParser:
             line = self.text.split("\n")[instruction.line - 1]
             msg = e.args[0].replace("__init__()", f"'{instruction.type}'")
             msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
+
             if "arguments" in msg:
                 msg = re.sub(r"\b[0-9]+\b", sub1, msg)
-            msg = f"line {instruction.line}: {msg}\n> {line}\n"
+
             if len(e.args) >= 1:
                 e.args = (msg,) + e.args[1:]
 
@@ -347,10 +354,11 @@ class KatParser:
                     c = constructor(name, *args, **kwargs)
                     model.add(c)
                 except Exception as e:
+                    clean_exception(e, component)
                     # Raise exception with bad line but no explicit column.
                     raise KatParserError.with_lines_and_columns(
-                        ((str(e), component.line, None),), self.text,
-                    )
+                        ((e, component.line, None),), self.text,
+                    ) from e
 
         for command in self.parser.commands:
             fn = self.PRODUCTIONS["COMMAND"][command.type]
@@ -363,43 +371,53 @@ class KatParser:
                 fn(model, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line but no explicit column.
+                clean_exception(e, command)
                 raise KatParserError.with_lines_and_columns(
-                    ((str(e), command.line, None),), self.text,
-                )
+                    ((e, command.line, None),), self.text,
+                ) from e
 
-        actions = []
-
-        for action in self.parser.actions:
-            constructor = self.PRODUCTIONS["ACTION"][action.type]
-            args = action.args[0] or []
-            kwargs = action.args[1] or {}
-            resolve_parameters(model, args, kwargs)
-            try:
-                a = constructor(*args, **kwargs)
-                actions.append(a)
-            except Exception as e:
-                # Raise exception with bad line but no explicit column.
-                raise KatParserError.with_lines_and_columns(
-                    ((str(e), action.line, None),), self.text,
-                )
-
-        if not actions:
-            default_action = analysis.actions.Noxaxis()
-            LOGGER.info(
-                f"Assuming default action '{default_action}' because no action was specified."
-            )
-            actions.append(default_action)
-        elif len(actions) > 1:
+        if len(self.parser.actions) > 1:
             raise KatParserError(
                 "Multiple action instructions were found. Please combine multiple actions using "
                 "'serial' or 'parallel'."
             )
 
+        def _recursively_build_action(action_params):
+            constructor = self.PRODUCTIONS["ACTION"][action_params.type]
+            args = list(action_params.args[0] or [])
+            kwargs = action_params.args[1] or {}
+            resolve_parameters(model, args, kwargs)
+
+            for i, arg in enumerate(args):
+                if isinstance(arg, Instruction):
+                    # This is a nested action.
+                    args[i] = _recursively_build_action(arg)
+
+            try:
+                action = constructor(*args, **kwargs)
+            except Exception as e:
+                clean_exception(e, action_params)
+                # Raise exception with bad line but no explicit column.
+                raise KatParserError.with_lines_and_columns(
+                    ((e, action_params.line, None),), self.text,
+                ) from e
+
+            return action
+
+        if self.parser.actions:
+            root_action = _recursively_build_action(self.parser.actions.pop())
+        else:
+            root_action = analysis.actions.Noxaxis()
+            LOGGER.info(
+                f"Assuming default action '{root_action}' because no action was specified."
+            )
+
+        model.analysis = root_action
+
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve(imports)
 
-        model.analysis = actions[0]
         return model
 
     @classmethod
@@ -458,7 +476,7 @@ class _KatLEX(Lexer):
         if "(" in t.value:
             self.push_state(_KatModuleLEX)
         else:
-            self.push_state(_KatComponentLEX)
+            self.push_state(_KatInstructionLEX)
         self.index -= len(t.value)
         t.value = t.value.split("=")[0].strip()
         self.index += len(t.value)
@@ -467,24 +485,24 @@ class _KatLEX(Lexer):
     # Sort descending by length so the parser matches in a greedy way.
     @_(*KatParser.available_actions(sort_length=True, reverse=True))
     def ACTION(self, t):
-        self.push_state(_KatComponentLEX)
+        self.push_state(_KatInstructionLEX)
         return t
 
     # Sort descending by length so the parser matches in a greedy way.
     @_(*KatParser.available_commands(sort_length=True, reverse=True))
     def COMMAND(self, t):
-        self.push_state(_KatComponentLEX)
+        self.push_state(_KatInstructionLEX)
         return t
 
     # Sort descending by length so the parser matches in a greedy way.
     @_(*KatParser.available_components(sort_length=True, reverse=True))
     def COMPONENT(self, t):
-        self.push_state(_KatComponentLEX)
+        self.push_state(_KatInstructionLEX)
         return t
 
     @_("export")
     def EXPORT(self, t):
-        self.push_state(_KatComponentLEX)
+        self.push_state(_KatInstructionLEX)
         return t
 
     def error(self, t):
@@ -534,10 +552,11 @@ class _KatModuleLEX(Lexer):
         return t
 
 
-class _KatComponentLEX(Lexer):
+class _KatInstructionLEX(Lexer):
     # Tokens and their canonical textual equivalents, where appropriate. The values here are used
     # by the generator to map tokens to text.
     TOKEN_MAP = {
+        "ACTION": None,  # This is defined here again. See the comment on the ACTION method below.
         "PLUS": "+",
         "MINUS": "-",
         "TIMES": "*",
@@ -570,9 +589,13 @@ class _KatComponentLEX(Lexer):
     ignore = " \t"
     ignore_comment = "#.*"
 
-    def reset(self):
-        self.pop_state()
-        self.reset()
+    # Redefine the ACTION token from _KatLEX. This is necessary because SLY (apparently) doesn't
+    # support inclusive states when pushing a new lexing state onto the stack, and we need to be
+    # able to parse nested actions. This method's code is also different to _KatLEX.ACTION because
+    # we don't want to again push a new state onto the stack like we do in _KatLEX.
+    @_(*KatParser.available_actions(sort_length=True, reverse=True))
+    def ACTION(self, t):
+        return t
 
     # Number token including scientific notation, float,
     # or +/- inf (all states).
@@ -612,7 +635,7 @@ class _KatComponentLEX(Lexer):
     @_(r"\(")
     def LPAREN(self, t):
         self.nesting.append(("(", self.lineno))
-        self.push_state(_KatComponentLEX)
+        self.push_state(_KatInstructionLEX)
         return t
 
     @_(r"\)")
@@ -642,16 +665,15 @@ class _KatYACC(Parser):
     # Silence shift/reduce conflict warning
     log = logging.getLogger()
     log.setLevel(logging.ERROR)
-    # debugfile = "parser.out"
 
     # Note: TOKEN_MAP and LITERALS are not part of SLY. These are used by :class:`.KatGenerator`.
     TOKEN_MAP = {
         **_KatLEX.TOKEN_MAP,
-        **_KatComponentLEX.TOKEN_MAP,
+        **_KatInstructionLEX.TOKEN_MAP,
         **_KatModuleLEX.TOKEN_MAP,
     }
     LITERALS = set(
-        (*_KatLEX.literals, *_KatComponentLEX.literals, *_KatModuleLEX.literals)
+        (*_KatLEX.literals, *_KatInstructionLEX.literals, *_KatModuleLEX.literals)
     )
 
     tokens = set(TOKEN_MAP)
@@ -817,6 +839,30 @@ class _KatYACC(Parser):
     def tags(self, p):
         return p.tag_list
 
+    @_("action", "action_list action")
+    def action_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
+        p[0].append(p[1])
+        return p[0]
+
+    @_("ACTION params", "ACTION LPAREN params RPAREN")
+    def action(self, p):
+        return Instruction(p.ACTION, None, p.params, p.lineno)
+
+    @_("ACTION LPAREN action_list params RPAREN")
+    def action(self, p):
+        # Append the action list to the positional args.
+        args, kwargs = p.params
+        if args is None:
+            args = []
+        args = (*p.action_list, *args)
+        return Instruction(p.ACTION, None, (args, kwargs), p.lineno)
+
+    @_("action")
+    def instruction(self, p):
+        self.actions.append(p[0])
+
     @_("COMPONENT STRING params", "COMPONENT STRING LPAREN params RPAREN")
     def instruction(self, p):
         self.components.append(Instruction(p.COMPONENT, p.STRING, p.params, p.lineno))
@@ -824,10 +870,6 @@ class _KatYACC(Parser):
     @_("COMMAND value_list", "COMMAND LPAREN value_list RPAREN")
     def instruction(self, p):
         self.commands.append(Instruction(p.COMMAND, None, p.value_list, p.lineno))
-
-    @_("ACTION params", "ACTION LPAREN params RPAREN")
-    def instruction(self, p):
-        self.actions.append(Instruction(p.ACTION, None, p.params, p.lineno))
 
     @_("EXPORT LPAREN STRING STRING RPAREN")
     def instruction(self, p):
