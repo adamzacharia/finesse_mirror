@@ -234,6 +234,7 @@ class StepParamND(Action):
             self.offsets,
             self.out_shape,
             model.locks,
+            model.cavities,
             s,
             locksteps,
             self.folder_pre_step,

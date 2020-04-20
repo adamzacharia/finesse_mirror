@@ -21,6 +21,7 @@ def run_axes_scan(
     tuple offsets,
     tuple out_shape,
     tuple locks,
+    tuple cavities,
     object solution,
     int locksteps,
     object pre_step,
@@ -30,15 +31,27 @@ def run_axes_scan(
         bint mask_this_point
         int lock_iter
         bint has_locks
+        list changing_cavs = []
 
     #assert(carrier.model == signal.model)
 
     has_locks = len(locks) > 0
 
+    if carrier.is_modal: # cache ABCD matrices
+        for cav in cavities:
+            # cav has changing params so cache on each loop iteration instead
+            if cav.any_changing_params():
+                changing_cavs.append(cav)
+            else:
+                cav.cache_numeric_ABCDs()
+
     for idx in np.ndindex(out_shape):
 
         if pre_step is not None:
             pre_step.do(solution, carrier.model)
+
+        for cav in changing_cavs:
+            cav.cache_numeric_ABCDs()
 
         # Update parameters being tuned by this xaxis
         for p, ax, i, offset in zip(params, axes, idx, offsets):
@@ -89,3 +102,7 @@ def run_axes_scan(
 
         if post_step is not None:
             post_step.do(solution, carrier.model)
+
+    if carrier.is_modal:
+        for cav in cavities:
+            cav.clear_ABCD_cache()

@@ -2475,11 +2475,22 @@ class Model:
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
+        cached_before_call = set()
+        for cav in cavities:
+            if cav._cached_ABCDx is not None or cav._cached_ABCDy is not None:
+                cached_before_call.add(cav)
+            else:
+                cav.cache_numeric_ABCDs()
+
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            return self.__handle_invalid_trace(invalid_action, cavities, store)
+            lt = self.__handle_invalid_trace(invalid_action, cavities, store)
+            for cav in cavities:
+                if cav not in cached_before_call:
+                    cav.clear_ABCD_cache()
+            return lt
 
         LOGGER.info(f"Beam trace triggered on {self}")
 
@@ -2599,6 +2610,10 @@ class Model:
             self.__store_trace_results(trace)
 
         self.__prev_beam_trace_args = state
+
+        for cav in cavities:
+            if cav not in cached_before_call:
+                cav.clear_ABCD_cache()
 
         return trace
 
