@@ -239,8 +239,8 @@ class KatParser:
 
         Returns
         -------
-        Kat
-            The constructed :class:`.Kat` object.
+        :class:`~finesse.Model`
+            The constructed model.
         """
 
         def resolve_ports(model, args, kwargs):
@@ -333,8 +333,10 @@ class KatParser:
                     c = constructor(name, *args, **kwargs)
                     model.add(c)
                 except Exception as e:
-                    clean_exception(e, component)
-                    raise
+                    # Raise exception with bad line but no explicit column.
+                    raise KatParserError.with_lines_and_columns(
+                        ((str(e), component.line, None),), self.text,
+                    )
 
         for command in self.parser.commands:
             fn = self.PRODUCTIONS["COMMAND"][command.type]
@@ -346,6 +348,7 @@ class KatParser:
             try:
                 fn(model, *args, **kwargs)
             except Exception as e:
+                # Raise exception with bad line but no explicit column.
                 raise KatParserError.with_lines_and_columns(
                     ((str(e), command.line, None),), self.text,
                 )
@@ -361,14 +364,21 @@ class KatParser:
                 a = constructor(*args, **kwargs)
                 analyses.append(a)
             except Exception as e:
-                clean_exception(e, _analysis)
-                raise
+                # Raise exception with bad line but no explicit column.
+                raise KatParserError.with_lines_and_columns(
+                    ((str(e), _analysis.line, None),), self.text,
+                )
 
         if not analyses:
-            analyses.append(analysis.actions.Noxaxis())
+            default_analysis = analysis.actions.Noxaxis()
+            LOGGER.info(
+                f"Assuming default analysis '{default_analysis}' because no analysis was specified."
+            )
+            analyses.append(default_analysis)
         elif len(analyses) > 1:
-            raise ValueError(
-                "Multiple analysis commands were found. Please combine multiple analyses using serial or parallel"
+            raise KatParserError(
+                "Multiple analysis commands were found. Please combine multiple analyses using "
+                "serial or parallel"
             )
 
         for comp in model.elements.values():
