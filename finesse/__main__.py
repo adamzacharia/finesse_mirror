@@ -226,7 +226,7 @@ def cli(
         raise NotImplementedError(
             "This will need to create a new analysis using Parallel or something"
         )
-        # kat.analyses.append(analysis.beamtrace.BeamTrace(kat.model))
+        # kat.actions.append(analysis.beamtrace.BeamTrace(kat.model))
 
     try:
         solutions = kat.run()
@@ -235,7 +235,7 @@ def cli(
         return
 
     if not isinstance(solutions, dict):
-        solutions = {kat.analyses[0]: solutions}
+        solutions = {kat.actions[0]: solutions}
 
     if plot:
         init_plotting()

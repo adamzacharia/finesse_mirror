@@ -155,8 +155,8 @@ class KatParser:
             "modes": modes,
             "startnode": startnode,
         },
-        # Analysis instructions.
-        "ANALYSIS": {
+        # Action instructions.
+        "ACTION": {
             # Group actions.
             "serial": analysis.actions.Serial,
             "parallel": analysis.actions.Parallel,
@@ -367,39 +367,39 @@ class KatParser:
                     ((str(e), command.line, None),), self.text,
                 )
 
-        analyses = []
+        actions = []
 
-        for _analysis in self.parser.analyses:
-            constructor = self.PRODUCTIONS["ANALYSIS"][_analysis.type]
-            args = _analysis.args[0] or []
-            kwargs = _analysis.args[1] or {}
+        for action in self.parser.actions:
+            constructor = self.PRODUCTIONS["ACTION"][action.type]
+            args = action.args[0] or []
+            kwargs = action.args[1] or {}
             resolve_parameters(model, args, kwargs)
             try:
                 a = constructor(*args, **kwargs)
-                analyses.append(a)
+                actions.append(a)
             except Exception as e:
                 # Raise exception with bad line but no explicit column.
                 raise KatParserError.with_lines_and_columns(
-                    ((str(e), _analysis.line, None),), self.text,
+                    ((str(e), action.line, None),), self.text,
                 )
 
-        if not analyses:
-            default_analysis = analysis.actions.Noxaxis()
+        if not actions:
+            default_action = analysis.actions.Noxaxis()
             LOGGER.info(
-                f"Assuming default analysis '{default_analysis}' because no analysis was specified."
+                f"Assuming default action '{default_action}' because no action was specified."
             )
-            analyses.append(default_analysis)
-        elif len(analyses) > 1:
+            actions.append(default_action)
+        elif len(actions) > 1:
             raise KatParserError(
-                "Multiple analysis commands were found. Please combine multiple analyses using "
-                "serial or parallel"
+                "Multiple action instructions were found. Please combine multiple actions using "
+                "'serial' or 'parallel'."
             )
 
         for comp in model.elements.values():
             for param in comp._params:
                 param.resolve(imports)
 
-        model.analysis = analyses[0]
+        model.analysis = actions[0]
         return model
 
     @classmethod
@@ -417,8 +417,8 @@ class KatParser:
             return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
 
     @classmethod
-    def available_analyses(cls, sort_length=True, reverse=True):
-        names = [analysis for analysis in cls.PRODUCTIONS["ANALYSIS"]]
+    def available_actions(cls, sort_length=True, reverse=True):
+        names = [action for action in cls.PRODUCTIONS["ACTION"]]
         if sort_length:
             return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
 
@@ -429,7 +429,7 @@ class _KatLEX(Lexer):
     # Tokens and their canonical textual equivalents, where appropriate. The values here are used
     # by the generator to map tokens to text.
     TOKEN_MAP = {
-        "ANALYSIS": None,
+        "ACTION": None,
         "COMMAND": None,
         "COMPONENT": None,
         "EXPORT": None,
@@ -465,8 +465,8 @@ class _KatLEX(Lexer):
         return t
 
     # Sort descending by length so the parser matches in a greedy way.
-    @_(*KatParser.available_analyses(sort_length=True, reverse=True))
-    def ANALYSIS(self, t):
+    @_(*KatParser.available_actions(sort_length=True, reverse=True))
+    def ACTION(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
@@ -682,7 +682,7 @@ class _KatYACC(Parser):
     def reset(self):
         self.components = []
         self.commands = []
-        self.analyses = []
+        self.actions = []
         self.exports = {}
         self.kittens = {}
         self.errors = []
@@ -825,9 +825,9 @@ class _KatYACC(Parser):
     def instruction(self, p):
         self.commands.append(Instruction(p.COMMAND, None, p.value_list, p.lineno))
 
-    @_("ANALYSIS params", "ANALYSIS LPAREN params RPAREN")
+    @_("ACTION params", "ACTION LPAREN params RPAREN")
     def instruction(self, p):
-        self.analyses.append(Instruction(p.ANALYSIS, None, p.params, p.lineno))
+        self.actions.append(Instruction(p.ACTION, None, p.params, p.lineno))
 
     @_("EXPORT LPAREN STRING STRING RPAREN")
     def instruction(self, p):

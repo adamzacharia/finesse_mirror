@@ -40,8 +40,7 @@ class Space(Connector):
     def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
-                "Can't construct a space with only one port "
-                "connected, ignoring ports."
+                "Can't construct a space with only one port connected; ignoring ports."
             )
             portA = None
             portB = None
@@ -58,7 +57,7 @@ class Space(Connector):
                 name = f"{compA}_{portA.name}__{compB}_{portB.name}"
             else:
                 raise ValueError(
-                    "Cannot create an unconnected space without " "providing a name"
+                    "Cannot create an unconnected space without providing a name"
                 )
 
         super().__init__(name)

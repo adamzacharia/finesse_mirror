@@ -1,6 +1,6 @@
 """Finesse autodoc routine for parser instructions.
 
-This currently works for analyses and components. Commands are not supported because the parser maps
+This currently works for actions and components. Commands are not supported because the parser maps
 them to lambda functions so there is not an obvious "canonical" object to use to generate the docs.
 Commands should just be documented manually.
 
@@ -103,10 +103,10 @@ class ParserDocumenter(ModuleLevelDocumenter):
         }
 
     @property
-    def available_analyses(self):
+    def available_actions(self):
         return {
             aname: aclass
-            for aname, aclass in self.PARSER_CLASS.PRODUCTIONS["ANALYSIS"].items()
+            for aname, aclass in self.PARSER_CLASS.PRODUCTIONS["ACTION"].items()
         }
 
     @property
@@ -114,7 +114,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
         return {
             **self.available_components,
             **self.available_commands,
-            **self.available_analyses,
+            **self.available_actions,
         }
 
     @property
@@ -163,8 +163,8 @@ class ParserDocumenter(ModuleLevelDocumenter):
             return "COMPONENT"
         elif self.name in self.available_commands:
             return "COMMAND"
-        elif self.name in self.available_analyses:
-            return "ANALYSIS"
+        elif self.name in self.available_actions:
+            return "ACTION"
         else:
             raise ValueError(f"Unrecognised instruction type: '{self.name}'")
 
