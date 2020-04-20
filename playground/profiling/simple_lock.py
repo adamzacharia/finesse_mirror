@@ -29,4 +29,4 @@ model.add(
     )
 )
 
-profile("simple_lock.prof")
+profile()

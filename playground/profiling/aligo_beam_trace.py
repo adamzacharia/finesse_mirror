@@ -8,4 +8,4 @@ else:
 model = finesse.Model()
 model.parse_legacy_file("../aligo/design.kat")
 
-profile("aligo_beamtrace_profile.prof", statement="model.beam_trace()")
+profile(statement="model.beam_trace()")

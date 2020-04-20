@@ -73,13 +73,12 @@ def run_axes_scan(
                     if all(lock.initial_only for lock in locks) and any(idx):
                         break
 
-                mask_this_point = carrier.run() is None
+                mask_this_point = carrier.run()
 
                 if not mask_this_point and signal is not None:
-                    mask_this_point = signal.run() is None
+                    mask_this_point = signal.run()
 
                 if mask_this_point:
-                    LOGGER.error("Masking simulation outputs at index %s", idx)
                     break
 
                 for lock in locks:
@@ -93,15 +92,21 @@ def run_axes_scan(
                     [lock.name for lock in locks if not lock.locked]
                 )
         else:
-            mask_this_point = carrier.run() is None
+            mask_this_point = carrier.run()
 
             if not mask_this_point and signal is not None:
-                mask_this_point = signal.run() is None
+                mask_this_point = signal.run()
+
+        if mask_this_point:
+            LOGGER.error("Masking simulation outputs at index %s", idx)
 
         solution.update(idx, mask_this_point)
 
         if post_step is not None:
             post_step.do(solution, carrier.model)
+
+        for cav in changing_cavs:
+            cav.clear_ABCD_cache()
 
     if carrier.is_modal:
         for cav in cavities:

@@ -22,10 +22,10 @@ m ETM (
     0.01
 )
 
-xaxis &L0.f (-100M) 100M 2000 lin
+xaxis &L0.f lin -100M 100M 2000
 
 pd C ETM.p1.i
 """
 )
 
-profile("cav_scan_planar.prof")
+profile()

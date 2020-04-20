@@ -25,4 +25,4 @@ pd R nITM1
 """
 )
 
-profile("misaligned_mirror.prof")
+profile()

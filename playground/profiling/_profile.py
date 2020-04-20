@@ -2,7 +2,9 @@ import os
 import cProfile
 import pstats
 
-def profile(filename, statement="model.run()", sort="time", num=25):
+
+def profile(statement="model.run()", sort="time", num=25):
+    filename = "tmp.prof"
     cProfile.run(statement, filename)
     p = pstats.Stats(filename)
     p.sort_stats(sort)

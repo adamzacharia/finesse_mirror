@@ -29,4 +29,4 @@ pd C nETM1
 """
 )
 
-profile("matched_cav_scan_profile.prof")
+profile()
