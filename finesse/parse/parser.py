@@ -147,8 +147,8 @@ class KatParser:
             },
         ],
         # Commands that don't construct a component, but perform some other function (and hence
-        # don't have a mandatory name parameter).
-        # The functions referenced here must use the @kat_command_wraps decorator.
+        # don't have a mandatory name parameter). The functions referenced here must use the
+        # @kat_command_wraps decorator.
         "COMMAND": {
             "lambda": lambda0,
             "maxtem": maxtem,
@@ -518,8 +518,8 @@ class _KatModuleLEX(Lexer):
     # Tokens and their canonical textual equivalents, where appropriate. The values here are used
     # by the generator to map tokens to text.
     TOKEN_MAP = {
-        "TEXT": None,
-        "END": None,
+        "TEXT": r"\(",
+        "END": "\n",
     }
 
     tokens = set(TOKEN_MAP)
@@ -528,7 +528,7 @@ class _KatModuleLEX(Lexer):
 
     ignore = " \t"
 
-    @_(r"\(")
+    @_(TOKEN_MAP["TEXT"])
     def TEXT(self, t):
         nesting_level = 1
         t.value = ""
@@ -538,39 +538,39 @@ class _KatModuleLEX(Lexer):
                 nesting_level += 1
             elif c == ")":
                 nesting_level -= 1
-            elif c == r"\n":
+            elif c == self.TOKEN_MAP["END"]:
                 self.lineno += 1
             t.value += c
             self.index += 1
         t.value = t.value[:-1]
         return t
 
-    @_("\n")
+    @_(TOKEN_MAP["END"])
     def END(self, t):
-        self.lineno += t.value.count("\n")
+        self.lineno += t.value.count(self.TOKEN_MAP["END"])
         self.pop_state()
         return t
 
 
 class _KatInstructionLEX(Lexer):
-    # Tokens and their canonical textual equivalents, where appropriate. The values here are used
+    # Tokens and their literal textual equivalents, where appropriate. The values here are used
     # by the generator to map tokens to text.
     TOKEN_MAP = {
         "ACTION": None,  # This is defined here again. See the comment on the ACTION method below.
-        "PLUS": "+",
-        "MINUS": "-",
-        "TIMES": "*",
-        "DIVIDE": "/",
-        "COMMA": ",",
+        "PLUS": r"\+",
+        "MINUS": r"-",
+        "TIMES": r"\*",
+        "DIVIDE": r"/",
+        "COMMA": r",",
         "FUNCTION_NAME": None,
         "PARAMETER": None,
         "NUMBER": None,
         "STRING": None,
-        "LPAREN": "(",
-        "RPAREN": ")",
-        "LBRACKET": "[",
-        "RBRACKET": "]",
-        "END": None,
+        "LPAREN": r"\(",
+        "RPAREN": r"\)",
+        "LBRACKET": r"\[",
+        "RBRACKET": r"\]",
+        "END": "\n",
     }
 
     tokens = set(TOKEN_MAP)
@@ -579,11 +579,11 @@ class _KatInstructionLEX(Lexer):
 
     FUNCTION_NAME = "cos|sin"
     PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
-    PLUS = r"\+"
-    MINUS = r"-"
-    TIMES = r"\*"
-    DIVIDE = r"/"
-    COMMA = r","
+    PLUS = TOKEN_MAP["PLUS"]
+    MINUS = TOKEN_MAP["MINUS"]
+    TIMES = TOKEN_MAP["TIMES"]
+    DIVIDE = TOKEN_MAP["DIVIDE"]
+    COMMA = TOKEN_MAP["COMMA"]
 
     # Ignored patterns.
     ignore = " \t"
@@ -625,39 +625,43 @@ class _KatInstructionLEX(Lexer):
             return self.NUMBER(t)
         return t
 
-    @_("\n")
+    @_(TOKEN_MAP["END"])
     def END(self, t):
-        self.lineno += t.value.count("\n")
+        self.lineno += t.value.count(self.TOKEN_MAP["END"])
         if len(self.nesting) == 0:
             self.pop_state()
             return t
 
-    @_(r"\(")
+    @_(TOKEN_MAP["LPAREN"])
     def LPAREN(self, t):
-        self.nesting.append(("(", self.lineno))
+        self.nesting.append((self.TOKEN_MAP["LPAREN"], self.lineno))
         self.push_state(_KatInstructionLEX)
         return t
 
-    @_(r"\)")
+    @_(TOKEN_MAP["RPAREN"])
     def RPAREN(self, t):
         try:
-            assert self.nesting.pop()[0] == "("
+            assert self.nesting.pop()[0] == self.TOKEN_MAP["LPAREN"]
             self.pop_state()
         except (IndexError, AssertionError):
-            self.errors.append((f"Extraneous ')'", self.lineno, self.index))
+            self.errors.append(
+                (f"Extraneous '{self.TOKEN_MAP['RPAREN']}'", self.lineno, self.index)
+            )
         return t
 
-    @_(r"\[")
+    @_(TOKEN_MAP["LBRACKET"])
     def LBRACKET(self, t):
-        self.nesting.append(("[", self.lineno))
+        self.nesting.append((self.TOKEN_MAP["LBRACKET"], self.lineno))
         return t
 
-    @_(r"\]")
+    @_(TOKEN_MAP["RBRACKET"])
     def RBRACKET(self, t):
         try:
             self.nesting.pop()
         except IndexError:
-            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
+            self.errors.append(
+                (f"Extraneous '{self.TOKEN_MAP['RBRACKET']}'", self.lineno, self.index)
+            )
         return t
 
 
