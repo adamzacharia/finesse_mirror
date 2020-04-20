@@ -157,9 +157,28 @@ class KatParser:
         },
         # Analysis instructions.
         "ANALYSIS": {
+            # Group actions.
+            "serial": analysis.actions.Serial,
+            "parallel": analysis.actions.Parallel,
+            # Axes.
+            "noxaxis": analysis.actions.Noxaxis,
             "xaxis": analysis.actions.Xaxis,
             "x2axis": analysis.actions.X2axis,
             "x3axis": analysis.actions.X3axis,
+            # Model physics.
+            "abcd": analysis.actions.ABCD,
+            "beam_trace": analysis.actions.BeamTrace,
+            "utility_trace": analysis.actions.UtilityTrace,
+            # Utilities.
+            "folder": analysis.actions.Folder,
+            "incrementing_folder": analysis.actions.IncrementingFolder,
+            "plot": analysis.actions.Plot,
+            "print": analysis.actions.Printer,
+            "print_model": analysis.actions.PrintModel,
+            "print_solution": analysis.actions.PrintSolution,
+            "print_attr": analysis.actions.PrintAttr,
+            "repr_attr": analysis.actions.ReprAttr,
+            "debug": analysis.actions.Debug,
         },
     }
 
@@ -170,17 +189,13 @@ class KatParser:
         self.prefix = prefix
 
     def reset(self):
-        """
-        Delete all parsed code, resetting the parser to a newly constructed
-        state.
-        """
+        """Delete all parsed code, resetting the parser to a newly constructed state."""
         self.text = ""
         self.parser.reset()
         self.lexer.reset()
 
     def parse(self, text=None, path=None):
-        """
-        Parses a kat file into an intermediate internal representation, which
+        """Parses a kat file into an intermediate internal representation, which
         can then be built by :meth:`.KatParser.build`. One of either `text` or
         `path` must be provided.
 
@@ -228,8 +243,7 @@ class KatParser:
         LOGGER.info("Parsed %s", source)
 
     def build(self, model=None):
-        """
-        Constructs a :class:`.Kat` object from parsed kat code.
+        """Constructs a new model or appends to an existing model using the parsed kat code.
 
         Parameters
         ----------
@@ -388,6 +402,26 @@ class KatParser:
         model.analysis = analyses[0]
         return model
 
+    @classmethod
+    def available_components(cls, sort_length=True, reverse=True):
+        names = [
+            component for cmps in cls.PRODUCTIONS["COMPONENT"] for component in cmps
+        ]
+        if sort_length:
+            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+
+    @classmethod
+    def available_commands(cls, sort_length=True, reverse=True):
+        names = [command for command in cls.PRODUCTIONS["COMMAND"]]
+        if sort_length:
+            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+
+    @classmethod
+    def available_analyses(cls, sort_length=True, reverse=True):
+        names = [analysis for analysis in cls.PRODUCTIONS["ANALYSIS"]]
+        if sort_length:
+            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+
 
 class _KatLEX(Lexer):
     """Kat lexer, default state."""
@@ -430,74 +464,20 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    @_("xaxis", "parallel")
+    # Sort descending by length so the parser matches in a greedy way.
+    @_(*KatParser.available_analyses(sort_length=True, reverse=True))
     def ANALYSIS(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_("lambda", "maxtem", "modes", "startnode")
+    # Sort descending by length so the parser matches in a greedy way.
+    @_(*KatParser.available_commands(sort_length=True, reverse=True))
     def COMMAND(self, t):
         self.push_state(_KatComponentLEX)
         return t
 
-    @_(
-        "quantum_shot_noise_detector",
-        "directional_beam_splitter",
-        "beam_property_detector",
-        "quantum_noise_detector",
-        "amplitude_detector",
-        "signal_generator",
-        "motion_detector",
-        "power_detector",
-        "beam_splitter",
-        "photodiode",
-        "attribute",
-        "modulator",
-        "constant",
-        "function",
-        "isolator",
-        "variable",
-        "splitpd",
-        "ccdline",
-        "cavity",
-        "mirror",
-        "const",
-        "gauss",
-        "laser",
-        "qshot",
-        "space",
-        "ccdpx",
-        "fline",
-        "attr",
-        "fsig",
-        "func",
-        "isol",
-        "lens",
-        "line",
-        "lock",
-        "mask",
-        "fcam",
-        "cav",
-        "ccd",
-        "fpx",
-        "dbs",
-        "mod",
-        "put",
-        "tem",
-        "var",
-        "ad",
-        "bp",
-        "cp",
-        "bs",
-        "pd",
-        "px",
-        "qd",
-        "sg",
-        "xd",
-        "l",
-        "m",
-        "s",
-    )
+    # Sort descending by length so the parser matches in a greedy way.
+    @_(*KatParser.available_components(sort_length=True, reverse=True))
     def COMPONENT(self, t):
         self.push_state(_KatComponentLEX)
         return t
