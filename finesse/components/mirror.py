@@ -208,17 +208,14 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
+        if not symbolic:
+            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
+            if cached_M is not None:
+                return cached_M
+
         self._ABCD_prechecks(from_node, to_node)
 
         if not symbolic:
-            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
-            if not recompute:
-                stored_M = self._abcd_matrices.get(
-                    (from_node, to_node, direction), None
-                )
-                if stored_M is not None:
-                    return stored_M
-
             values = {p.name: p.eval() for p in self.parameters}
 
             if direction == "x":
@@ -249,8 +246,10 @@ class Mirror(Surface):
                 C *= -1
 
         M = np.array([[1.0, 0.0], [C, 1.0]])
+        # TODO (sjr) want to be able to store symbolic matrix here too
+        #            but deepcopying must be handled properly to do that
         if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction)
+            self._store_ABCD(M, from_node, to_node, direction, symbolic)
 
         return M
 

@@ -1953,13 +1953,11 @@ class Model:
             except nx.exception.NetworkXNoPath:
                 raise
 
-            path_between = [
-                (
-                    self.network.nodes[node]["weakref"](),
-                    self.network.nodes[node]["weakref"]().component,
-                )
-                for node in path
-            ]
+            path_between = []
+            for node in path:
+                node_ref = self.network.nodes[node]["weakref"]()
+
+                path_between.append((node_ref, node_ref.component))
 
             fullpath = []
             for node, comp in path_between:

@@ -40,7 +40,7 @@ def run_axes_scan(
     if carrier.is_modal: # cache ABCD matrices
         for cav in cavities:
             # cav has changing params so cache on each loop iteration instead
-            if cav.any_changing_params():
+            if cav.any_changing_params(geometric=True):
                 changing_cavs.append(cav)
             else:
                 cav.cache_numeric_ABCDs()

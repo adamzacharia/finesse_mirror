@@ -298,17 +298,14 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
+        if not symbolic:
+            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
+            if cached_M is not None:
+                return cached_M
+
         self._ABCD_prechecks(from_node, to_node)
 
         if not symbolic:
-            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
-            if not recompute:
-                stored_M = self._abcd_matrices.get(
-                    (from_node, to_node, direction), None
-                )
-                if stored_M is not None:
-                    return stored_M
-
             values = {p.name: p.eval() for p in self.parameters}
 
             if direction == "x":
@@ -386,8 +383,11 @@ class Beamsplitter(Surface):
                     D = 1 / D
 
         M = np.array([[A, 0.0], [C, D]])
+        # NOTE (sjr) never store the symbolic matrix for a beam splitter
+        #            as total reflection is not handled properly when
+        #            evaluating it then
         if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction)
+            self._store_ABCD(M, from_node, to_node, direction, symbolic)
 
         return M
 
