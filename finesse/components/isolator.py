@@ -74,7 +74,7 @@ class Isolator(Connector):
     def _on_build(self, sim):
         ws = sim.ws[self] = IsolatorWorkspace()
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
-        self._allocate_knm_matrices(sim)
+        self._allocate_knm_matrices(sim, ws)
 
     def _fill_matrix(self, sim):
         ws = sim.ws[self]
@@ -88,7 +88,8 @@ class Isolator(Connector):
                 np.multiply(suppression, ws.K21.data, out=mat[:])
 
     def _allocate_knm_matrices(self, sim, ws):
-        ws = sim.ws[sim]
+        ws = sim.ws[self]
+        ws.knm_matrices = {}
         ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
             ws.Is.copy(), self._model, self, kdir="12"
         )
