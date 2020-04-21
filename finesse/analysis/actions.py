@@ -225,6 +225,7 @@ class StepParamND(Action):
             self.offsets,
             self.out_shape,
             model.locks,
+            model.cavities,
             s,
             locksteps,
             self.folder_pre_step,
@@ -283,21 +284,19 @@ class Xaxis(XNaxis):
     ----------
     param : :class:`.ModelParameter`
         Parameter of component to scan.
+    mode : str
+        'lin' or 'log' for linear or logarithmic step sizes.
     start, stop : float
         Start and end values of the scan.
     steps : int
         Number of steps between start and end.
-    mode : str
-        'lin' or 'log' for linear or logarithmic step sizes.
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
     name : str, optional
         Name used for storage of the results; defaults to "xaxis".
     """
 
-    def __init__(
-        self, parameter, start, stop, steps, mode="lin", offset=False, name="xaxis"
-    ):
+    def __init__(self, parameter, mode, start, stop, steps, offset=False, name="xaxis"):
         super().__init__(
             name,
             self._process_param(parameter),
@@ -310,16 +309,16 @@ class X2axis(XNaxis):
     def __init__(
         self,
         parameter1,
+        mode1,
         start1,
         stop1,
         steps1,
         parameter2,
+        mode2,
         start2,
         stop2,
         steps2,
-        mode1="lin",
         offset1=False,
-        mode2="lin",
         offset2=False,
         name="x2axis",
     ):
@@ -338,22 +337,22 @@ class X3axis(XNaxis):
     def __init__(
         self,
         parameter1,
+        mode1,
         start1,
         stop1,
         steps1,
         parameter2,
+        mode2,
         start2,
         stop2,
         steps2,
         parameter3,
+        mode3,
         start3,
         stop3,
         steps3,
-        mode1="lin",
         offset1=False,
-        mode2="lin",
         offset2=False,
-        mode3="lin",
         offset3=False,
         name="x3axis",
     ):

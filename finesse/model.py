@@ -742,6 +742,19 @@ class Model:
         return self.__beam_trace_args
 
     @property
+    def startnode(self):
+        """"The node to start tracing at.
+
+        :getter: Gets the trace start node.
+        :setter: Sets the trace start node.
+        """
+        return self.beam_trace_args["startnode"]
+
+    @startnode.setter
+    def startnode(self, node):
+        self.beam_trace_args["startnode"] = node
+
+    @property
     def is_traced(self):
         """Flag indicating whether the model has been traced.
 
@@ -1712,6 +1725,9 @@ class Model:
         self.__toggle_param_locks(False)
         self.__is_built = False
 
+        # reset beam tracing behaviour to raising an exception when state is invalid
+        self.__beam_trace_args["invalid_action"] = "raise"
+
     def run(self):
         """
         Runs the current analysis set for this model.
@@ -1790,6 +1806,10 @@ class Model:
         self.__toggle_param_locks(True)
 
         self._unfreeze()
+
+        # default behaviour of a simulation should be to mask invalid
+        # beam trace regions instead of raising an exception
+        self.__beam_trace_args["invalid_action"] = "mask"
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
@@ -1938,13 +1958,11 @@ class Model:
             except nx.exception.NetworkXNoPath:
                 raise
 
-            path_between = [
-                (
-                    self.network.nodes[node]["weakref"](),
-                    self.network.nodes[node]["weakref"]().component,
-                )
-                for node in path
-            ]
+            path_between = []
+            for node in path:
+                node_ref = self.network.nodes[node]["weakref"]()
+
+                path_between.append((node_ref, node_ref.component))
 
             fullpath = []
             for node, comp in path_between:
@@ -2460,11 +2478,22 @@ class Model:
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
+        cached_before_call = set()
+        for cav in cavities:
+            if cav._cached_ABCDx is not None or cav._cached_ABCDy is not None:
+                cached_before_call.add(cav)
+            else:
+                cav.cache_numeric_ABCDs()
+
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            return self.__handle_invalid_trace(invalid_action, cavities, store)
+            lt = self.__handle_invalid_trace(invalid_action, cavities, store)
+            for cav in cavities:
+                if cav not in cached_before_call:
+                    cav.clear_ABCD_cache()
+            return lt
 
         LOGGER.info(f"Beam trace triggered on {self}")
 
@@ -2584,6 +2613,10 @@ class Model:
             self.__store_trace_results(trace)
 
         self.__prev_beam_trace_args = state
+
+        for cav in cavities:
+            if cav not in cached_before_call:
+                cav.clear_ABCD_cache()
 
         return trace
 

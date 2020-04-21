@@ -72,7 +72,7 @@ class Modulator(Connector, FrequencyGenerator):
 
         self.order = order
         self.mod_type = mod_type
-        self.positive_only = positive_only
+        self.positive_only = bool(positive_only)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)

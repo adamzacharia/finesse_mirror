@@ -5,7 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse(
     """
 l L0 P=1 f=0
@@ -22,10 +22,10 @@ m ETM (
     0.01
 )
 
-xaxis &L0.f (-100M) 100M 2000 lin
+xaxis &L0.f lin -100M 100M 2000
 
 pd C ETM.p1.i
 """
 )
 
-profile("cav_scan_planar.prof")
+profile()

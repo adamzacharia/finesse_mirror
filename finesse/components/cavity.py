@@ -63,6 +63,9 @@ class Cavity(ModelElement):
         self.__via = via
         self.__path = None
 
+        self._cached_ABCDx = None
+        self._cached_ABCDy = None
+
     @property
     def path(self):
         """The :class:`.OpticalPath` instance of the cavity.
@@ -117,6 +120,15 @@ class Cavity(ModelElement):
 
         return Mx, My
 
+    def __compute_ABCD(self, direction):
+        cached = getattr(self, f"_cached_ABCD{direction}")
+        if cached is None:
+            ABCD = getattr(getattr(self, f"_ABCD{direction}"), f"M{direction}")
+        else:
+            ABCD = cached
+
+        return ABCD
+
     @property
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
@@ -124,8 +136,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        # return self._ABCDx.eval()
-        return self._ABCDx.M
+        return self.__compute_ABCD("x")
 
     @property
     def ABCDy(self):
@@ -134,8 +145,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        # return self._ABCDy.eval()
-        return self._ABCDy.M
+        return self.__compute_ABCD("y")
 
     @property
     def round_trip_length(self):
@@ -171,7 +181,8 @@ class Cavity(ModelElement):
         return gouy_x, gouy_y
 
     def __compute_round_trip_gouy(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
+
         B = ABCD[0][1]
         g = getattr(self, f"g{direction}")
 
@@ -397,7 +408,7 @@ class Cavity(ModelElement):
         return lambda0
 
     def __compute_eigenmode(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
 
         C = ABCD[1][0]
         if C == 0.0:  # confocal cavity - g = 0 (critical)
@@ -550,7 +561,7 @@ class Cavity(ModelElement):
         return gx, gy
 
     def __compute_g(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
 
         A = ABCD[0][0]
         D = ABCD[1][1]
@@ -721,3 +732,55 @@ class Cavity(ModelElement):
         self.__symbolise_FSR()
         self.__symbolise_FWHM()
         self.__symbolise_pole()
+
+    def any_changing_params(self, geometric=False):
+        """Determines whether any parameter of any component inside the
+        cavity is changing.
+
+        If the optional argument `geometric` is True, then this will only
+        check that the following parameters are changing:
+
+        - radii of curvature of surfaces,
+        - lengths of spaces,
+        - refractive indices of spaces,
+        - focal lengths of lenses,
+        - angles of incidence of beam splitters.
+
+        Parameters
+        ----------
+        geometric : bool
+            If true then only checks parameters which affect ABCD matrices.
+
+        Returns
+        -------
+        flag : bool
+            True if any parameter is changing (subject to the condition outlined
+            above), False otherwise.
+        """
+        geometric_params = ["Rcx", "Rcy", "L", "f", "nr", "alpha"]
+        for comp in self.path.components_only:
+            for param in comp.parameters:
+                if param.is_changing:
+                    if geometric and param.name not in geometric_params:
+                        continue
+
+                    return True
+
+        return False
+
+    def __get_ABCD(self, direction):
+        return getattr(self, f"ABCD{direction}")
+
+    def cache_numeric_ABCDs(self):
+        """Evaluates the round-trip ABCD matrices for both planes
+        and caches them for use by all properties which require them.
+        """
+        self._cached_ABCDx = self.ABCDx
+        self._cached_ABCDy = self.ABCDy
+
+    def clear_ABCD_cache(self):
+        """Clears the cached numeric round-trip ABCD matrices in
+        both planes.
+        """
+        self._cached_ABCDx = None
+        self._cached_ABCDy = None

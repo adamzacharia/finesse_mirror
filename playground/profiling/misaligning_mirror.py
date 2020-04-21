@@ -5,7 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse_legacy(
     """
 l L0 1 0 n0
@@ -25,4 +25,4 @@ pd R nITM1
 """
 )
 
-profile("misaligned_mirror.prof")
+profile()

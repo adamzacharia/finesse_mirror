@@ -118,12 +118,12 @@ class PZT(Connector):
         super().__init__(name)
 
         self._add_port("pzt", NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
+        self.pzt._add_node("i", NodeDirection.INPUT)
 
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z")
 
-        self._register_node_coupling(self.p1.i, self.mech.o)
+        self._register_node_coupling(self.pzt.i, self.mech.z)
 
     def _fill_matrix(self, sim):
         if sim.is_audio:

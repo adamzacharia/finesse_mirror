@@ -279,7 +279,7 @@ class ParameterRef(Symbol):
 
     @property
     def name(self):
-        return f"{self.parameter.component.name}.{self.parameter.name}"
+        return f"{self.owner.name}.{self.parameter.name}"
 
     @property
     def owner(self):

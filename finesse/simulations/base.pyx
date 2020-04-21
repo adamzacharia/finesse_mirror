@@ -538,11 +538,13 @@ cdef class BaseSimulation:
         """
         # if not self.model.is_built:
         #     raise Exception("Model has not been built")
-
+        cdef int status
         # update HOM stuff
-        if self.modal_update():
-            # non-zero error code so return None
-            return -1
+        status = self.modal_update()
+        # immediately return if invalid beam trace region encountered
+        # no need to go ahead and fill or solve as they won't be used
+        if status:
+            return status
 
         # (re)-fill matrices, RHS vector, then solve the matrix
         self.refill()

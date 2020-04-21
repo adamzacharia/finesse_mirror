@@ -42,8 +42,7 @@ class Space(Connector):
     def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
-                "Can't construct a space with only one port "
-                "connected, ignoring ports."
+                "Can't construct a space with only one port connected; ignoring ports."
             )
             portA = None
             portB = None
@@ -60,7 +59,7 @@ class Space(Connector):
                 name = f"{compA}_{portA.name}__{compB}_{portB.name}"
             else:
                 raise ValueError(
-                    "Cannot create an unconnected space without " "providing a name"
+                    "Cannot create an unconnected space without providing a name"
                 )
 
         super().__init__(name, SpaceConnections)
@@ -208,17 +207,14 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
+        if not symbolic:
+            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
+            if cached_M is not None:
+                return cached_M
+
         self._ABCD_prechecks(from_node, to_node)
 
         if not symbolic:
-            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
-            if not recompute:
-                stored_M = self._abcd_matrices.get(
-                    (from_node, to_node, direction), None
-                )
-                if stored_M is not None:
-                    return stored_M
-
             values = {p.name: p.eval() for p in self.parameters}
 
             L = values["L"]
@@ -228,9 +224,11 @@ class Space(Connector):
             nr = self.nr.ref
 
         M = np.array([[1.0, L / nr], [0.0, 1.0]])
-
+        # TODO (sjr) want to be able to store symbolic matrix here too
+        #            but deepcopying must be handled properly to do that
         if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction)
+            self._store_ABCD(M, from_node, to_node, direction, symbolic)
+
         return M
 
     def _set_gouy_phase(self, sim, force=False):

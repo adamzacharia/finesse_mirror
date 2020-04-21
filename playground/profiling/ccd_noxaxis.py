@@ -22,4 +22,4 @@ maxtem 2
 
 model.add(CCD("ccd", model.ITM.p1.o, 3, 3, 300))
 
-profile("ccd_single.prof")
+profile()
