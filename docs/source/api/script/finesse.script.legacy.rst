@@ -1,10 +1,10 @@
-========================
-``finesse.parse.legacy``
-========================
+=========================
+``finesse.script.legacy``
+=========================
 
-.. automodule:: finesse.parse.legacy
+.. automodule:: finesse.script.legacy
 
-.. currentmodule:: finesse.parse.legacy
+.. currentmodule:: finesse.script.legacy
 
 Classes
 =======
