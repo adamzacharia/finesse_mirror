@@ -1,7 +1,4 @@
-from finesse import Model
-from finesse.parse import KatParser
-from finesse.components import Beamsplitter, Cavity, Laser, Mirror
-from finesse.gaussian import BeamParam
+from finesse.parse import parse
 
 from pykat import finesse
 from pykat.tools.detecting import all_bp_detectors
@@ -52,9 +49,7 @@ s sMC3_MC1 0.465 nMC3refl nMC1fromMC3
 cav cavIMC MC2 nMC2in MC2 nMC2refl
 """
 
-kp = KatParser()
-kp.parse(IMC_MODEL)
-model = kp.build()
+model = parse(IMC_MODEL, legacy=True)
 
 print(model.beam_trace())
 
@@ -62,10 +57,12 @@ base = finesse.kat()
 base.verbose = False
 base.parse(IMC_MODEL)
 base.parse(all_bp_detectors(base))
-base.parse("""
+base.parse(
+    """
 noxaxis
 yaxis re:im
-""")
+"""
+)
 out = base.run()
 
 print("\nFinesse 2 trace results:")

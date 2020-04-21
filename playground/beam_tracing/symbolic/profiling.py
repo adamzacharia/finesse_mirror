@@ -47,17 +47,18 @@ cav cavXARM ITMX nITMX2 ETMX nETMX1
 """
 
 kp = KatParser()
-kp.parse(XARM_MODEL)
-model = kp.build()
+model = kp.parse(XARM_MODEL)
 
 SYM_TRACE = model.beam_trace(symbolic=True)
 
 ARM_LENGTHS = np.linspace(4000, 4200, 50)
 
+
 def numeric_trace():
     for L in ARM_LENGTHS:
         model.LX.L = L
         model.beam_trace()
+
 
 def symbolic_trace():
     for L in ARM_LENGTHS:

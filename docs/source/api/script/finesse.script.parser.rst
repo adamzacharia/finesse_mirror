@@ -1,10 +1,10 @@
-========================
-``finesse.parse.parser``
-========================
+=========================
+``finesse.script.parser``
+=========================
 
-.. automodule:: finesse.parse.parser
+.. automodule:: finesse.script.parser
 
-.. currentmodule:: finesse.parse.parser
+.. currentmodule:: finesse.script.parser
 
 Classes
 =======

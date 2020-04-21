@@ -104,7 +104,9 @@ class TotalReflectionError(Exception):
 class KatParserError(ValueError):  # __NODOC__
     """Kat file parser error"""
 
-    expected = {}
+    # TODO: use the generator to introspect possible syntaxes for the failing instruction, and
+    # suggest this in the error message.
+    EXPECTED = {}
 
     def __init__(self, message, **kwargs):
         tb = tracebacks()
@@ -119,6 +121,9 @@ class KatParserError(ValueError):  # __NODOC__
     def with_lines_and_columns(cls, errors, script, **kwargs):
         """Create kat parser error with a message containing markers at the error positions.
 
+        This should be used to indicate token errors, e.g. syntax errors, not model build errors.
+        For model build errors, use :meth:`KatParserError.with_parsed_instruction`.
+
         Parameters
         ----------
         errors : sequence
@@ -128,43 +133,88 @@ class KatParserError(ValueError):  # __NODOC__
             the line below.
         script : str
             The kat script containing the invalid instructions.
+
+        Returns
+        -------
+        :class:`KatParserError`
+            The parser error.
         """
         message_lines = []
 
         for error_msg, lineno, idx in errors:
             if lineno is None:
-                # There is no lineno, as this was an end-of-file error,
-                # so assume error was on last non-empty line
-                lines = re.findall(r"[^\s]", script)
-                line = lines[-1]
+                # There is no lineno, as this was an end-of-file error, so assume error was on last
+                # non-empty line.
+                lines = script.splitlines()
                 lineno = len(lines)
+                line = lines[-1]
                 column = len(script) - 1
             else:
-                line = script.split("\n")[lineno - 1]
-                if idx is None:
-                    column = None
-                else:
-                    column = cls.find_column(script, idx)
+                line = script.splitlines()[lineno - 1]
+                column = cls.find_column(script, idx) if idx is not None else None
 
-            expected = ""
+            expected = cls.expected(line)
+            expected_suffix = f", expected '{expected}'" if expected is not None else ""
+            error_pos = f"{lineno}:{column}" if column is not None else f"{lineno}"
 
-            for pattern, exp in cls.expected.items():
-                if exp is not None and re.match(pattern, line) is not None:
-                    expected = f", expected '{exp}'"
-                    break
-
-            if column is not None:
-                error_pos = f"{lineno}:{column}"
-            else:
-                error_pos = f"{lineno}"
-
-            message_lines.append(f"line {error_pos}: {error_msg}{expected}")
+            message_lines.append(f"line {error_pos}: {error_msg}{expected_suffix}")
             message_lines.append(line)
 
             if column is not None:
+                # Add marker at token syntax error position.
                 message_lines.append(" " * (column - 1) + "^")
 
-        return cls("\n".join(message_lines), **kwargs)
+        message = "\n".join(message_lines)
+        return cls(message, **kwargs)
+
+    @classmethod
+    def with_parsed_instruction(
+        cls, exception_or_message, instruction, script, **kwargs
+    ):
+        """Create kat parser error with an existing exception or message, when handling a parsed \
+        instruction.
+
+        This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
+        For syntax errors, use :meth:`KatParserError.with_lines_and_columns`.
+
+        Parameters
+        ----------
+        exception_or_message : Exception or str
+            The original exception from which to make the message, or the message.
+
+        instruction : :class:`.script.KatParser.Instruction`
+            The parsed instruction.
+
+        script : str
+            The original script.
+
+        Returns
+        -------
+        :class:`KatParserError`
+            The parser error.
+        """
+        message_lines = []
+
+        if isinstance(exception_or_message, Exception):
+            cls.clean_exception(exception_or_message, instruction)
+
+        error_msg = str(exception_or_message)
+        lineno = instruction.line
+
+        if lineno is None:
+            # There is no lineno, as this was an end-of-file error, so assume error was on last
+            # non-empty line.
+            lines = script.splitlines()
+            lineno = len(lines)
+            line = lines[-1]
+        else:
+            line = script.splitlines()[lineno - 1]
+
+        message_lines.append(f"line {lineno}: {error_msg}")
+        message_lines.append(line)
+
+        message = "\n".join(message_lines)
+        return cls(message, **kwargs)
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
@@ -179,6 +229,34 @@ class KatParserError(ValueError):  # __NODOC__
             last_cr = 0
         column = index - last_cr
         return column
+
+    @classmethod
+    def expected(cls, line):
+        """Get the expected line syntax."""
+        for pattern, exp in cls.EXPECTED.items():
+            if exp is not None and re.match(pattern, line) is not None:
+                return exp
+
+    @staticmethod
+    def clean_exception(exception, instruction):
+        """Clean up the exception error message raised from the Python API.
+
+        This replaces the "__init__()" part of the exception's error message with the name of the
+        command being called, as provided by `instruction`.
+        """
+
+        def sub1(match):
+            n = int(match.group())
+            return str(n - 1)
+
+        msg = exception.args[0].replace("__init__()", f"'{instruction.type}'")
+        msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
+
+        if "arguments" in msg:
+            msg = re.sub(r"\b[0-9]+\b", sub1, msg)
+
+        if len(exception.args) >= 1:
+            exception.args = (msg, *exception.args[1:])
 
 
 class tracebacks:

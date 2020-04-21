@@ -63,7 +63,7 @@ def construct_grids(**kwargs):
 
 def valid_name(name):
     """Validate the specified name."""
-    return re.compile("^[a-zA-Z0-9_]+$").match(name)
+    return re.compile("^[a-zA-Z_][a-zA-Z0-9_]*$").match(name)
 
 
 def check_name(name):

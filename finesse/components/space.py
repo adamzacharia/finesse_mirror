@@ -6,8 +6,7 @@ import logging
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities.maths import transform_q
-from finesse.utilities.maths import complex_equal
+from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.matrixfill import space_fill, SpaceWorkspace, SpaceConnections
@@ -267,5 +266,5 @@ class Space(Connector):
                 f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
             )
 
-        self.gouy_x = np.rad2deg(abs(qx_p2i.gouy() - qx_p1o.gouy()))
-        self.gouy_y = np.rad2deg(abs(qy_p2i.gouy() - qy_p1o.gouy()))
+        self.gouy_x = np.rad2deg(abs(gouy_phase(qx_p2i) - gouy_phase(qx_p1o)))
+        self.gouy_y = np.rad2deg(abs(gouy_phase(qy_p2i) - gouy_phase(qy_p1o)))

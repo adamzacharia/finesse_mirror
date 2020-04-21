@@ -8,14 +8,9 @@ import re
 
 from sly import Lexer, Parser
 
-import finesse.analysis as analysis
-
-import finesse.components as components
-import finesse.detectors as detectors
-import finesse.element as element
-import finesse.gaussian as gaussian
-from finesse.model import Model
-from finesse.frequency import Frequency
+from .. import Model, analysis, components, detectors, element, gaussian
+from ..frequency import Frequency
+from .base import BaseKatParser
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,59 +25,36 @@ def get_const(consts, value):
     return ret
 
 
-class KatParser:
+class KatParser(BaseKatParser):
     """Kat file lexer, parser and builder."""
 
-    def __init__(self):
-        """Construct a new parser object."""
-        self.lexer = _KatLEX()
-        self.parser = _KatYACC()
-        self.reset()
-
-    def reset(self):
-        """
-        Delete all parsed code, resetting the parser to a newly constructed
-        state.
-        """
-        self.blocks = None
-        self.parser.reset()
-        self.lexer.reset()
-
-    def parse(self, text=None, path=None):
-        """
-        Parses a kat file into an intermediate internal representation, which
-        can then be built by :meth:`.KatParser.build`. One of either `text` or
-        `path` must be provided.
+    def _do_parse(self, text, model=None, ignored_blocks=None):
+        """Parses kat code into a model.
 
         Parameters
         ----------
-        text : str, optional
+        text : str
             String containing the kat code to be parsed.
 
-        path : str, optional
-            Path of a file containing the kat code to be parsed.
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, a new model will be created.
+
+        ignored_blocks : list, optional
+            A list of names of ``FTBLOCK`` sections in the kat code to leave out of the model;
+            defaults to empty list.
+
+        Returns
+        -------
+        :class:`.Model`
+            The constructed model.
 
         Raises
         ------
-        ValueError
-            If either both or neither of `text` and `path` are specified.
-
         KatParserError
             If an error occurs during parsing.
         """
-        if text is None and path is None:
-            raise ValueError("must provide either text or a path")
-
-        if path is not None:
-            if text is not None:
-                raise ValueError("cannot specify both text and a file to parse")
-
-            with open(path, "r") as obj:
-                text = obj.read()
-
-            source = path
-        else:
-            source = "from user input"
+        lexer = _KatLEX()
+        parser = _KatYACC()
 
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
@@ -94,35 +66,23 @@ class KatParser:
         for match in matches:
             text = text.replace(match, re.sub(r"\s+", "", match))
 
-        tokens = self.lexer.tokenize(text)
-        self.parser.parse(tokens)
-        errors = sorted(self.lexer.errors + self.parser.errors, key=lambda tup: tup[1])
+        tokens = lexer.tokenize(text)
+        parser.parse(tokens)
+
+        errors = sorted(lexer.errors + parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
             raise KatParserError(errors, text)
-        for warning in self.lexer.warnings:
+
+        for warning in lexer.warnings:
             LOGGER.warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
-        self.blocks = self.parser.blocks
 
-        LOGGER.info("Parsed %s", source)
+        return self._build(parser.blocks, model=model, ignored_blocks=ignored_blocks)
 
-    def build(self, model=None, ignored_blocks=[]):
-        """
-        Constructs a :class:`.Model` from parsed kat code.
+    def _build(self, blocks, model=None, ignored_blocks=None):
+        """Constructs a new model or appends to an existing model using the parsed kat code."""
 
-        Parameters
-        ----------
-        model : :class:`.Model`, optional
-            Model object to add components to. If not specified, create
-            a new model.
-        ignored_blocks : list, optional
-            A list of names of ``FTBLOCK`` sections in the kat code to leave
-            out of the model.
-
-        Returns
-        -------
-        Model
-            The constructed :class:`.Model`
-        """
+        if ignored_blocks is None:
+            ignored_blocks = []
 
         def parse_parameter(param):
             if type(param) is not str or "$" not in param:
@@ -159,12 +119,18 @@ class KatParser:
         node_names = ["node", "node1", "node2", "node3", "node4"]
         nodes = {}
         consts = {}
-        blocks = {}
-        for k in self.blocks:
-            if k not in ignored_blocks:
-                blocks[k] = self.blocks[k]
-            else:
-                LOGGER.debug(f"Ignoring block '{k}'")
+
+        ignored_blocks = set(ignored_blocks)
+
+        if ignored_blocks:
+            ignored_block_list = ", ".join(ignored_blocks)
+            LOGGER.debug(f"Ignoring blocks {ignored_block_list}.")
+
+        for key in ignored_blocks:
+            # TODO: make KatParserError behave like the kat3 parser's, i.e. it can be instantiated
+            # with a single message and not just a list of errors, then if a KeyError is thrown
+            # here, rethrow a KatParserError with a message about the ignored block not existing.
+            blocks.pop(key)
 
         # First pass, just grab constants
         for block, d in blocks.items():
@@ -1323,6 +1289,11 @@ class _KatComponentLEX(Lexer):
             t.value = t.value.replace("M", "e6")
             t.value = t.value.replace("G", "e9")
             t.value = t.value.replace("T", "e12")
+
+        # Check for numbers ending in "e", like "1e", which Python's float cannot handle.
+        if t.value.endswith("e"):
+            t.value += "0"
+
         if "j" in t.value:
             t.value = complex(t.value)
         else:

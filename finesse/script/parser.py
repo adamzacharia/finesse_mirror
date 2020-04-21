@@ -5,13 +5,14 @@
 import logging
 import re
 import operator
-import numpy as np
 from collections import namedtuple
 
+import numpy as np
 from sly import Lexer, Parser
 
 from .. import Model, analysis, components, detectors, gaussian, locks
 from ..exceptions import KatParserError
+from .base import BaseKatParser
 
 LOGGER = logging.getLogger(__name__)
 
@@ -80,13 +81,17 @@ def startnode(model, node):  # __NODOC__
     model.startnode = node
 
 
-class KatParser:
-    """Kat file lexer, parser and builder.
+class KatParser(BaseKatParser):
+    """Kat script lexer, parser and builder.
 
     Parameters
     ----------
     prefix : str, optional
         String to prefix each constructed component's name with.
+
+    Notes
+    -----
+    This object should not maintain any model- or component-specific state.
     """
 
     # Mappings of kat script instructions to Python types.
@@ -183,79 +188,64 @@ class KatParser:
     }
 
     def __init__(self, prefix=None):
-        self.lexer = _KatLEX()
-        self.parser = _KatYACC(prefix)
-        self.reset()
+        super().__init__()
         self.prefix = prefix
+        self.text = None
 
-    def reset(self):
-        """Delete all parsed code, resetting the parser to a newly constructed state."""
-        self.text = ""
-        self.parser.reset()
-        self.lexer.reset()
+    @property
+    def grammar(self):
+        """Get the parser grammar data structure.
 
-    def parse(self, text=None, path=None):
-        """Parses a kat file into an intermediate internal representation, which
-        can then be built by :meth:`.KatParser.build`. One of either `text` or
-        `path` must be provided.
+        This is not normally needed by end users. It is currently only used to automatically
+        generate kat script syntax documentation.
+        """
+        return _KatYACC(self.prefix)._grammar
+
+    def _do_parse(self, text, model):
+        """Parses kat code into a model.
 
         Parameters
         ----------
-        text : str, optional
+        text : str
             String containing the kat code to be parsed.
 
-        path : str, optional
-            Path of a file containing the kat code to be parsed.
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, a new model will be created.
+
+        Returns
+        -------
+        :class:`.Model`
+            The constructed model.
 
         Raises
         ------
-        ValueError
-            If either both or neither of `text` and `path` are specified.
-
         KatParserError
             If an error occurs during parsing.
         """
-        if text is None and path is None:
-            raise ValueError("must provide either text or a path")
-
-        if path is not None:
-            if text is not None:
-                raise ValueError("cannot specify both text and a file to parse")
-
-            with open(path, "r") as obj:
-                text = obj.read()
-
-            source = path
-        else:
-            source = "from user input"
+        lexer = _KatLEX()
+        parser = _KatYACC(self.prefix)
 
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
         # newline
-        self.text += f"{text}\n"
+        self.text = f"{text}\n"
 
-        tokens = self.lexer.tokenize(self.text)
-        self.parser.parse(tokens)
-        errors = sorted(self.lexer.errors + self.parser.errors, key=lambda tup: tup[1])
+        tokens = lexer.tokenize(self.text)
+        parser.parse(tokens)
+
+        errors = sorted(lexer.errors + parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
             raise KatParserError.with_lines_and_columns(errors, self.text)
 
-        LOGGER.info("Parsed %s", source)
+        if model is not None:
+            LOGGER.info(f"Parsing into existing model {model}.")
+        else:
+            model = Model()
 
-    def build(self, model=None):
-        """Constructs a new model or appends to an existing model using the parsed kat code.
+        return self._build(parser, model)
 
-        Parameters
-        ----------
-        model : :class:`.Model`, optional
-            Model object to add components to. If not specified, create
-            a new model.
-
-        Returns
-        -------
-        :class:`~finesse.Model`
-            The constructed model.
-        """
+    def _build(self, parser, model):
+        """Constructs a new model or appends to an existing model using the parsed kat code."""
 
         def resolve_ports(model, args, kwargs):
             for i, v in enumerate(args):
@@ -299,70 +289,46 @@ class KatParser:
                     except AttributeError:
                         pass
 
-        def clean_exception(e, instruction):
-            """Clean up the exception error message raised from the Python API.
-
-            Replaces among other things the "__init__()" part with the name of the command being
-            called.
-            """
-
-            def sub1(match):
-                n = int(match.group())
-                return str(n - 1)
-
-            line = self.text.split("\n")[instruction.line - 1]
-            msg = e.args[0].replace("__init__()", f"'{instruction.type}'")
-            msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
-
-            if "arguments" in msg:
-                msg = re.sub(r"\b[0-9]+\b", sub1, msg)
-
-            if len(e.args) >= 1:
-                e.args = (msg,) + e.args[1:]
-
-        model = model or Model()
         imports = {}
 
-        for name, kitten in self.parser.kittens.items():
+        for name, kitten in parser.kittens.items():
             if self.prefix is not None:
                 prefix = self.prefix + "_" + name
             else:
                 prefix = name
             k = KatParser(prefix)
-            k.parse(**kitten)
-            k.build(model=model)
+            k.parse(model=model, **kitten)
             imports.update(k.parser.exports)
 
-        for k, v in self.parser.exports.items():
+        for k, v in parser.exports.items():
             if v in imports:
-                self.parser.exports[k] = imports[v]
+                parser.exports[k] = imports[v]
 
         for constructor_pass in self.PRODUCTIONS["COMPONENT"]:
-            for component in self.parser.components:
-                if component.type not in constructor_pass:
+            for component_instruction in parser.components:
+                if component_instruction.type not in constructor_pass:
                     continue
-                constructor = constructor_pass[component.type]
+                constructor = constructor_pass[component_instruction.type]
                 if self.prefix is not None:
-                    name = self.prefix + "_" + component.name
+                    name = self.prefix + "_" + component_instruction.name
                 else:
-                    name = component.name
-                args = component.args[0] or []
-                kwargs = component.args[1] or {}
+                    name = component_instruction.name
+                args = component_instruction.args[0] or []
+                kwargs = component_instruction.args[1] or {}
 
                 resolve_ports(model, args, kwargs)
                 try:
                     c = constructor(name, *args, **kwargs)
                     model.add(c)
                 except Exception as e:
-                    clean_exception(e, component)
-                    # Raise exception with bad line but no explicit column.
-                    raise KatParserError.with_lines_and_columns(
-                        ((e, component.line, None),), self.text,
+                    # Raise exception with bad line.
+                    raise KatParserError.with_parsed_instruction(
+                        e, component_instruction, self.text
                     ) from e
 
-        for command in self.parser.commands:
-            fn = self.PRODUCTIONS["COMMAND"][command.type]
-            args = command.args
+        for command_instruction in parser.commands:
+            fn = self.PRODUCTIONS["COMMAND"][command_instruction.type]
+            args = command_instruction.args
             # Commands don't support key_value_list so there are no kwargs.
             kwargs = {}
 
@@ -370,22 +336,21 @@ class KatParser:
             try:
                 fn(model, *args, **kwargs)
             except Exception as e:
-                # Raise exception with bad line but no explicit column.
-                clean_exception(e, command)
-                raise KatParserError.with_lines_and_columns(
-                    ((e, command.line, None),), self.text,
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, command_instruction, self.text
                 ) from e
 
-        if len(self.parser.actions) > 1:
+        if len(parser.actions) > 1:
             raise KatParserError(
                 "Multiple action instructions were found. Please combine multiple actions using "
                 "'serial' or 'parallel'."
             )
 
-        def _recursively_build_action(action_params):
-            constructor = self.PRODUCTIONS["ACTION"][action_params.type]
-            args = list(action_params.args[0] or [])
-            kwargs = action_params.args[1] or {}
+        def _recursively_build_action(action_instruction):
+            constructor = self.PRODUCTIONS["ACTION"][action_instruction.type]
+            args = list(action_instruction.args[0] or [])
+            kwargs = action_instruction.args[1] or {}
             resolve_parameters(model, args, kwargs)
 
             for i, arg in enumerate(args):
@@ -396,16 +361,15 @@ class KatParser:
             try:
                 action = constructor(*args, **kwargs)
             except Exception as e:
-                clean_exception(e, action_params)
-                # Raise exception with bad line but no explicit column.
-                raise KatParserError.with_lines_and_columns(
-                    ((e, action_params.line, None),), self.text,
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, action_instruction, self.text
                 ) from e
 
             return action
 
-        if self.parser.actions:
-            root_action = _recursively_build_action(self.parser.actions.pop())
+        if parser.actions:
+            root_action = _recursively_build_action(parser.actions.pop())
         else:
             root_action = analysis.actions.Noxaxis()
             LOGGER.info(
@@ -461,9 +425,6 @@ class _KatLEX(Lexer):
     ignore_comment = "#.*"
 
     def __init__(self):
-        self.reset()
-
-    def reset(self):
         self.errors = []
         self.nesting = []
 
@@ -597,8 +558,7 @@ class _KatInstructionLEX(Lexer):
     def ACTION(self, t):
         return t
 
-    # Number token including scientific notation, float,
-    # or +/- inf (all states).
+    # Number token including scientific notation, float, or +/- inf.
     @_(r"[+-]?inf", r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
     def NUMBER(self, t):
         if re.match(".*[pnumkMGT]$", t.value):
@@ -610,6 +570,11 @@ class _KatInstructionLEX(Lexer):
             t.value = t.value.replace("M", "e6")
             t.value = t.value.replace("G", "e9")
             t.value = t.value.replace("T", "e12")
+
+        # Check for numbers ending in "e", like "1e", which Python's float cannot handle.
+        if t.value.endswith("e"):
+            t.value += "0"
+
         if "j" in t.value:
             t.value = complex(t.value)
         else:
@@ -702,10 +667,7 @@ class _KatYACC(Parser):
     }
 
     def __init__(self, prefix):
-        self.reset()
         self.prefix = prefix
-
-    def reset(self):
         self.components = []
         self.commands = []
         self.actions = []

@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from finesse.utilities.maths import zrotate
+from finesse.utilities.maths import zrotate, gouy_phase
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
@@ -92,7 +92,7 @@ class Laser(Connector, FrequencyGenerator):
         qx, qy, _ = sim.model.last_trace[self.p1.o]
 
         if sim.model.phase_config.ZERO_TEM00_GOUY:
-            phase00 = 0.5 * qx.gouy() + 0.5 * qy.gouy()
+            phase00 = 0.5 * gouy_phase(qx.q) + 0.5 * gouy_phase(qy.q)
         else:
             phase00 = 0.0
 
@@ -103,7 +103,7 @@ class Laser(Connector, FrequencyGenerator):
 
         # set correct Gouy phase
         for (n, m), pc in self.__power_coeffs.items():
-            phase = (n + 0.5) * qx.gouy() + (m + 0.5) * qy.gouy()
+            phase = (n + 0.5) * gouy_phase(qx.q) + (m + 0.5) * gouy_phase(qy.q)
             self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
     def _get_workspace(self, sim):

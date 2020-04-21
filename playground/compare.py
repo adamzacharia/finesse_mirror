@@ -1,3 +1,5 @@
+# from __future__ import division
+
 import os
 import sys
 
@@ -28,7 +30,12 @@ def relative_error(x, y):
         func = np.abs
     else:
         func = abs
-    return func((x - y) / np.maximum(func(x), func(y)))
+
+    denom = np.maximum(func(x), func(y))
+    if denom == 0.0:
+        return 0.0
+    else:
+        return func((x - y) / denom)
 
 
 def make_finesse2_model(code):
@@ -38,12 +45,14 @@ def make_finesse2_model(code):
 
 
 def make_finesse3_model(code):
-    return finesse.parse(code, True)
+    model = finesse.Model()
+    model.parse_legacy(code)
+    return model
 
 
 def get_detectors(model, names=True):
-    if isinstance(model, finesse.Kat):
-        ifo = model.model
+    if isinstance(model, finesse.Model):
+        ifo = model
         if names:
             return [det.name for det in ifo.detectors]
 
@@ -62,8 +71,6 @@ def iter_outputs(
     for index, _x in enumerate(x):
         for det in dets:
             row = []
-            # print(f"det = {det}")
-            # print(_x)
             if _x is not None:
                 row.extend([_x, det])
             else:
@@ -74,10 +81,9 @@ def iter_outputs(
                 old = old[index]
                 new = new[index]
 
-            if out_new._dtype[det] == np.complex128:
+            if np.result_type(new) == np.complex128:
                 old = complex(old)
                 new = complex(new)
-
                 r_err_amp = relative_error(abs(new), abs(old))
                 abs_err_phase = abs_error(np.angle(new), np.angle(old))
                 r_err = None
@@ -138,6 +144,7 @@ def compare_1d(out_old, out_new, dets, floatfmt):
 
 
 def compare(out_old, out_new, dets, floatfmt):
+    print(f"axes: {out_new.axes}")
     if not out_new.axes:
         table, headers = compare_0d(out_old, out_new, dets, floatfmt=floatfmt)
 
@@ -145,20 +152,79 @@ def compare(out_old, out_new, dets, floatfmt):
         table, headers = compare_1d(out_old, out_new, dets, floatfmt=floatfmt)
 
     else:
-        print("Multi-dimensional output comparisons not yet implemented.")
-        exit(-1)
+        print("Error: multi-dimensional output comparisons not yet implemented.")
+        sys.exit(-1)
 
-    # print(table)
-    # print(headers)
-    # print("--------------------------------------")
     return tb.tabulate(
+        # table, headers, tablefmt="fancy_grid", missingval="n/a", floatfmt=".4G",
         table,
         headers,
-        tablefmt="fancy_grid",
+        tablefmt="simple",
         missingval="n/a",
         floatfmt=".4G",
-        # table, headers, tablefmt="simple", missingval="n/a", floatfmt=".4G",
     )
+
+
+def f2f3_text(code, fmt=" .8g"):
+    old = make_finesse2_model(code)
+    new = make_finesse3_model(code)
+
+    detectors = get_detectors(new)  # names are same anyway so just use finesse3 model
+
+    out_old = old.run()
+    out_new = new.run()
+
+    tb.PRESERVE_WHITESPACE = True
+
+    table = compare(out_old, out_new, detectors, fmt)
+    print(table)
+
+
+def f2f3_plot(code, fig_size=[3, 3]):
+    import matplotlib
+
+    # from matplotlib import rc
+    import matplotlib.pyplot as plt
+
+    formatter = matplotlib.ticker.EngFormatter(unit="")
+    formatter.ENG_PREFIXES[-6] = "u"
+
+    old = make_finesse2_model(code)
+    new = make_finesse3_model(code)
+
+    detectors = get_detectors(new)  # names are same anyway so just use finesse3 model
+
+    out_f2 = old.run()
+    out_f3 = new.run()
+
+    if out_f3.axes != 1:
+        print("Error: comparison plots require a single xaxis")
+        sys.exit(-1)
+
+    fig = plt.figure()
+    fig.set_size_inches(fig_size)
+    from itertools import cycle
+
+    if "axes.color_cycle" in matplotlib.rcParams.keys():
+        clist = matplotlib.rcParams["axes.color_cycle"]
+        colorcycler = cycle(clist)
+    else:
+        plist = matplotlib.rcParams["axes.prop_cycle"]
+        colorcycler = cycle(plist.by_key()["color"])
+    ax1 = fig.add_subplot(111)
+
+    x = out_f2.x
+    for det in detectors:
+        print(det)
+        y1 = out_f2[det]
+        y2 = out_f3[det]
+        color = next(colorcycler)
+
+        ax1.plot(x, y1, "-", linewidth=2, color=color, label=det)
+        ax1.plot(x, y2, "--", linewidth=4, color=color)
+    ax1.legend()
+    ax1.grid()
+    plt.show()
 
 
 def main():

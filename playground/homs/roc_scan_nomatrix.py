@@ -2,7 +2,6 @@ import finesse
 
 finesse.init_plotting()
 
-# finesse.LOGGER.setLevel("INFO")
 
 model = finesse.Model()
 model.parse(

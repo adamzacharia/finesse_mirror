@@ -1,10 +1,6 @@
-"""
-Finesse is a Python package for simulating interferometers
-in the frequency-domain.
-"""
-
-# Ignore flake8 issues with this file because it has to import things in an unusual order.
 # flake8: noqa
+
+"""Finesse is a Python package for simulating interferometers in the frequency-domain."""
 
 import configparser
 import logging
@@ -135,7 +131,7 @@ def __read_config_file():
             configpath,
         )
     else:
-        LOGGER.info("Parsed config options from the following files: %s", parsed)
+        LOGGER.info(f"Parsed config options from the following files: {parsed}")
 
     return config
 
@@ -150,6 +146,7 @@ from finesse.gaussian import BeamParam
 from finesse.model import Model
 from finesse.enums import SpatialType
 from finesse.plotting import init as init_plotting
+from finesse.script import parse, parse_file, parse_legacy, parse_legacy_file
 from finesse.exceptions import tracebacks
 
 
@@ -169,6 +166,9 @@ try:
 except ImportError:
     # Fallback to default.
     __version__ = "?.?.?"
+    LOGGER.debug(
+        f"Can't determine Finesse version. Falling back to default, {__version__}."
+    )
 
 
 PROGRAM = "finesse"
