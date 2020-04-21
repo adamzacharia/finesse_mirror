@@ -1,11 +1,8 @@
 import finesse
-from finesse import Model
-from finesse.parse import KatParser
-from finesse.components import Beamsplitter, Cavity, Laser, Mirror
-from finesse.gaussian import BeamParam
+from finesse.parse import parse
 
-#from pykat import finesse
-#from pykat.tools.detecting import all_bp_detectors
+# from pykat import finesse
+# from pykat.tools.detecting import all_bp_detectors
 
 finesse.LOGGER.setLevel("INFO")
 
@@ -49,21 +46,19 @@ attr ITMX mass 40
 cav cavXARM ITMX nITMX2 ETMX nETMX1
 """
 
-kp = KatParser()
-kp.parse(XARM_MODEL)
-model = kp.build()
+model = parse(XARM_MODEL, legacy=True)
 model.beam_trace()
 
-#base = finesse.kat()
-#base.verbose = False
-#base.parse(XARM_MODEL)
-#base.parse(all_bp_detectors(base))
-#base.parse("""
-#noxaxis
-#yaxis re:im
-#""")
-#out = base.run()
-#print("\nFinesse 2 trace results:")
-#print("--------------------------")
-#for probe in base.detectors.keys():
+# base = finesse.kat()
+# base.verbose = False
+# base.parse(XARM_MODEL)
+# base.parse(all_bp_detectors(base))
+# base.parse("""
+# noxaxis
+# yaxis re:im
+# """)
+# out = base.run()
+# print("\nFinesse 2 trace results:")
+# print("--------------------------")
+# for probe in base.detectors.keys():
 #    print(probe[2:] + " qx = {}".format(out[probe]))

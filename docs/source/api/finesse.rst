@@ -23,9 +23,9 @@
     finesse.knm
     finesse.locks
     finesse.model
-    finesse.parse
     finesse.paths
     finesse.plotting
+    finesse.script
     finesse.simulations
     finesse.solutions
     finesse.tracing

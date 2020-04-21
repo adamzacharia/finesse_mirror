@@ -19,7 +19,7 @@ Author: Sean Leavey
 from collections import defaultdict
 from sphinx.ext.autodoc import ModuleLevelDocumenter
 from numpydoc.docscrape import FunctionDoc, ClassDoc
-from finesse.parse import KatParser
+from finesse.script import KatParser
 
 __version__ = "0.1"
 
@@ -77,7 +77,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self._grammar = self.PARSER_CLASS().parser._grammar
+        self._grammar = self.PARSER_CLASS().grammar
         self._class_doc = None
         self._init_doc = None
 

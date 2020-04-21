@@ -1198,118 +1198,54 @@ class Model:
                 ]
             )
 
-    def __parse(self, commands, finesse2=False):
-        from finesse.parse import get_parser
-
-        try:
-            k = get_parser(finesse2)
-            k.parse(text=commands)
-            k.build(self)
-        except Exception as e:
-            exception = False
-            try:
-                k = get_parser(not finesse2)
-                k.parse(text=commands)
-                k.build(self)
-            except Exception:
-                exception = True
-            else:
-                if finesse2:
-                    LOGGER.error(
-                        "Failed to parse commands as Finesse 2 script "
-                        "(This appears to be a Finesse 3 file)."
-                    )
-                else:
-                    LOGGER.error(
-                        "Failed to parse commands as Finesse 3 script "
-                        "(This appears to be a Finesse 2 file). Try again with "
-                        "'parse_legacy' or 'parse_legacy_file'."
-                    )
-                return
-            if exception:
-                raise e
-
-    def parse(self, commands):
-        """
-        Parses a mutliline string of Finesse commands and adds them to this
-        `Model` object.
+    def parse(self, text):
+        """Parses kat script and adds the resulting objects to the model.
 
         Parameters
         ----------
-        commands : :class:`str`
-            The kat commands to parse.
+        text : :class:`str`
+            The kat script to parse.
         """
-        self.__parse(commands)
+        from finesse.script import parse
 
-    def parse_file(self, filename):
-        """
-        Parses a file containing Finesse commands and adds them to this
-        `Model` object.
+        parse(text, model=self)
+
+    def parse_file(self, path):
+        """Parses kat script from a file and adds the resulting objects to the model.
 
         Parameters
         ----------
-        commands : :class:`str`
-            The kat file to parse.
+        path : :class:`str`
+            The kat file path to parse.
         """
-        with open(filename) as file:
-            self.__parse(file.read())
+        from finesse.script import parse_file
 
-    def parse_legacy(self, commands):
-        """
-        Parses a mutliline string of legacy Finesse version 2 commands
-        and adds them to this `Model` object.
+        parse_file(path, model=self)
+
+    def parse_legacy(self, text):
+        """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
 
         Parameters
         ----------
-        commands : :class:`str`
-            The kat commands to parse.
+        text : :class:`str`
+            The kat script to parse.
         """
-        self.__parse(commands, finesse2=True)
+        from finesse.script import parse_legacy
 
-    def parse_legacy_file(self, filename):
-        """
-        Parses a file containing legacy Finesse version 2 commands and
-        adds them to this `Model` object.
+        parse_legacy(text, model=self)
+
+    def parse_legacy_file(self, path):
+        """Parses legacy (Finesse 2) kat script from a file and adds the resulting objects to the \
+        model.
 
         Parameters
         ----------
-        commands : :class:`str`
-            The kat file to parse.
+        path : :class:`str`
+            The kat file path to parse.
         """
-        with open(filename) as file:
-            self.__parse(file.read(), finesse2=True)
+        from finesse.script import parse_legacy_file
 
-    # def parse(self, commands):
-    #     """
-    #     Parses a mutliline string of Finesse v3 commands and adds them to the
-    #     model.
-
-    #     Parameters
-    #     ----------
-    #     commands : :class:`str`
-    #         The kat commands to parse.
-    #     """
-    #     from finesse.parse import get_parser
-
-    #     k = get_parser()
-    #     k.parse(text=commands)
-    #     k.build(self)
-
-    # def parse_legacy(self, commands):
-    #     """
-    #     Parses a mutliline string of Finesse v2 commands and adds them to the
-    #     model.
-
-    #     Parameters
-    #     ----------
-    #     commands : :class:`str`
-    #         The kat commands to parse.
-    #     """
-    #     from finesse.parse import get_parser
-
-    #     k = get_parser(True)
-    #     k.parse(text=commands)
-    #     k.build(self)
+        parse_legacy_file(path, model=self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1

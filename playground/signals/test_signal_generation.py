@@ -41,23 +41,55 @@ kat2file = """
     yaxis abs:deg
 """
 
-f2_detectors = ["ad1", "ad1m", "ad2", "ad2m", "ad3", "ad3m", "ad4", "ad4m",
-                "ad5", "ad5m", "ad6", "ad6m", "ad7", "ad7m", "ad8", "ad8m"]
+f2_detectors = [
+    "ad1",
+    "ad1m",
+    "ad2",
+    "ad2m",
+    "ad3",
+    "ad3m",
+    "ad4",
+    "ad4m",
+    "ad5",
+    "ad5m",
+    "ad6",
+    "ad6m",
+    "ad7",
+    "ad7m",
+    "ad8",
+    "ad8m",
+]
 
 # We have to swap the input/output for laser inputs, as finesse 2 does these
 # the other way round
-f3_detectors = ["ad2", "ad2m", "ad1", "ad1m", "ad3", "ad3m", "ad4", "ad4m",
-                "ad5", "ad5m", "ad6", "ad6m", "ad8", "ad8m", "ad7", "ad7m"]
+f3_detectors = [
+    "ad2",
+    "ad2m",
+    "ad1",
+    "ad1m",
+    "ad3",
+    "ad3m",
+    "ad4",
+    "ad4m",
+    "ad5",
+    "ad5m",
+    "ad6",
+    "ad6m",
+    "ad8",
+    "ad8m",
+    "ad7",
+    "ad7m",
+]
 
 
 class SignalGenerationTestCase(unittest.TestCase):
     """Resettable base test case"""
+
     def setUp(self):
-        self.parser = KatParser()
         self.reset()
 
     def reset(self):
-        self.parser.reset()
+        self.parser = KatParser()
         self.parser.parse(basekatfile)
         self.parser.parse(kat3file)
         self.kat = finesse.kat()
@@ -69,9 +101,8 @@ class SignalGenerationTestCase(unittest.TestCase):
         self.reset()
 
         # Finesse 3
-        self.parser.parse(code)
-        ifo = self.parser.build()
-        ifo.homs.append('00')
+        ifo = self.parser.parse(code)
+        ifo.homs.append("00")
         carrier, signal = ifo.build()
         with carrier, signal:
             carrier.run()
