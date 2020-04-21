@@ -8,34 +8,32 @@ from finesse.parse import KatParserError
 
 def test_script_with_single_xaxis_analysis(parser):
     """Test that a kat script with an xaxis analysis builds a model with said xaxis analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     xaxis m1.phi lin 0 90 100 name=myxaxis
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert model.analysis.name == "myxaxis"
 
 
 def test_script_with_single_x2axis_analysis(parser):
     """Test that a kat script with an x2axis analysis builds a model with said x2axis analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
     x2axis m1.phi lin 0 90 100 m2.phi lin 0 180 200 name=myxaxis
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert model.analysis.name == "myxaxis"
 
 
 def test_script_with_single_x3axis_analysis(parser):
     """Test that a kat script with an x3axis analysis builds a model with said x3axis analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
@@ -43,14 +41,13 @@ def test_script_with_single_x3axis_analysis(parser):
     x3axis m1.phi lin 0 90 100 m2.phi lin 0 180 200 m3.phi lin 0 180 200 name=myxaxis
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert model.analysis.name == "myxaxis"
 
 
 def test_script_with_single_abcd_analysis(parser):
     """Test that a kat script with an abcd analysis builds a model with said abcd analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
@@ -59,14 +56,13 @@ def test_script_with_single_abcd_analysis(parser):
     abcd from_node=m1.p1.o to_node=m1.p1.i name=myabcd
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert model.analysis.name == "myabcd"
 
 
 def test_script_with_nested_analysis__serial(parser):
     """Test that a kat script with a serial analysis builds a model with said serial analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
@@ -80,7 +76,6 @@ def test_script_with_nested_analysis__serial(parser):
     )
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert len(model.analysis.args) == 2
 
@@ -88,7 +83,7 @@ def test_script_with_nested_analysis__serial(parser):
 def test_script_with_nested_analysis__parallel(parser):
     """Test that a kat script with a parallel analysis builds a model with said parallel \
     analysis."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
@@ -102,14 +97,13 @@ def test_script_with_nested_analysis__parallel(parser):
     )
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert len(model.analysis.args) == 2
 
 
 def test_script_with_multiple_nested_analysis(parser):
     """Test that a kat script with a multiple levels of nesting works."""
-    parser.parse(
+    model = parser.parse(
         """
     mirror m1
     mirror m2
@@ -140,7 +134,6 @@ def test_script_with_multiple_nested_analysis(parser):
     )
     """
     )
-    model = parser.build()
     # FIXME: check more properties of analysis here - but not yet available - see #93
     assert len(model.analysis.args) == 3
 
@@ -158,4 +151,3 @@ def test_script_with_multiple_actions_is_invalid(parser):
         xaxis m1.phi lin 0 90 100 name=myxaxis
         """
         )
-        parser.build()

@@ -19,9 +19,7 @@ katfile = """
 """
 
 k = KatParser()
-k.parse(katfile)
-
-ifo = k.build()
+ifo = k.parse(katfile)
 
 carrier, signal = ifo.build()
 

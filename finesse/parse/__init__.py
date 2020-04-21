@@ -1,32 +1,59 @@
-"""
-Parsing of both Finesse 3 model files and Finesse 2 `.kat` files.
+"""Parsing of both Finesse 3 model files and Finesse 2 kat files."""
 
-Listed below are all the sub-modules of the ``parse`` module with
-a brief description of the contents of each.
-"""
-
-import finesse.parse.legacy as legacy
-from finesse.parse.parser import KatParser, KatParserError
+from .parser import KatParser, KatParserError
+from .legacy import KatParser as LegacyKatParser
 
 
-def get_parser(finesse2=False):
-    """Get Finesse parser.
+def parse(text, model=None, legacy=False, **kwargs):
+    """Parse kat script into a model.
 
     Parameters
     ----------
-    finesse2 : :class:`bool`, optional
+    text : str
+        The kat script to parse.
+
+    model : :class:`.Model`
+        The Finesse model to add the parsed objects to.
+
+    legacy : :class:`bool`, optional
         Use the legacy parser.
 
     Returns
     -------
-    :class:`.parser.KatParser` or :class:`.legacy.KatParser`
-        The kat parser.
+    :class:`.Model`
+        The parsed model.
     """
-    if finesse2:
-        k = legacy.KatParser()
+    if legacy:
+        parser = LegacyKatParser()
     else:
-        k = KatParser()
-    return k
+        parser = KatParser()
+    return parser.parse(text, model=model, **kwargs)
 
 
-__all__ = ("KatParser", "KatParserError", "get_parser")
+def parse_file(path, model=None, legacy=False, **kwargs):
+    """Parse kat script from a file into a model.
+
+    Parameters
+    ----------
+    path : str
+        The kat file path to parse.
+
+    model : :class:`.Model`
+        The Finesse model to add the parsed objects to.
+
+    legacy : :class:`bool`, optional
+        Use the legacy parser.
+
+    Returns
+    -------
+    :class:`.Model`
+        The parsed model.
+    """
+    if legacy:
+        parser = LegacyKatParser()
+    else:
+        parser = KatParser()
+    return parser.parse_file(path, model=model, **kwargs)
+
+
+__all__ = ("KatParserError", "parse")

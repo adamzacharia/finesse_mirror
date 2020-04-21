@@ -4,8 +4,7 @@ k = KatParser()
 with open("design.kat", "r") as file:
     katfile = file.read()
 
-k.parse(katfile)
-ifo = k.build()
+ifo = k.parse(katfile)
 
 trace_ETMY_PRM = ifo.utility_trace(
     q_in=ifo.cavYARM.q, from_node=ifo.ITMY.p1.o, to_node=ifo.PRM.p2.i

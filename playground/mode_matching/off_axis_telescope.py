@@ -1,8 +1,5 @@
-import numpy as np
-
-from finesse import Model, BeamParam
-from finesse.components import Cavity, Laser, Mirror
-from finesse.parse import KatParser
+from finesse import BeamParam
+from finesse.parse import parse
 from finesse.tracing.assembly import Assembly
 
 MODEL_CODE = r"""
@@ -29,9 +26,7 @@ const Mloss 37.5u
 const TL_f inf
 """
 
-kp = KatParser()
-kp.parse(MODEL_CODE)
-model = kp.build()
+model = parse(MODEL_CODE, legacy=True)
 
 qcav = BeamParam(w0=2.51e-2, z=-5e3)
 model.ITM.n2.i.q = -qcav.conjugate()
@@ -43,13 +38,17 @@ print(f"Beam size at ITM n2.i = {model.ITM.n2.i.q.beamsize()} m")
 print(f"Beam size at BS n4.i = {model.BS.n4.i.q.beamsize()} m")
 
 system = Assembly(model)
-system.allow(model.BS_to_TR3, 'L', bounds=(0, 200))
-system.allow(model.TR3_to_TR2, 'L', bounds=(0, 100))
-system.allow(model.TR2_to_ITMlens, 'L', bounds=(0, 100))
+system.allow(model.BS_to_TR3, "L", bounds=(0, 200))
+system.allow(model.TR3_to_TR2, "L", bounds=(0, 100))
+system.allow(model.TR2_to_ITMlens, "L", bounds=(0, 100))
 system.allow(model.TR2, "Rc", bounds=(-500, 500))
 system.allow(model.TR3, "Rc", bounds=(-500, 500))
-system.target(model.BS.n4.i, 'qx', "beamsize", value=4.7e-3) # targeting beam size of 5mm at BS...
-system.target(model.ITM.n1.i, 'qx', "beamsize", value=11.79e-2) # ... and 11cm at ITM port 2
+system.target(
+    model.BS.n4.i, "qx", "beamsize", value=4.7e-3
+)  # targeting beam size of 5mm at BS...
+system.target(
+    model.ITM.n1.i, "qx", "beamsize", value=11.79e-2
+)  # ... and 11cm at ITM port 2
 
 result = system.solve()
 

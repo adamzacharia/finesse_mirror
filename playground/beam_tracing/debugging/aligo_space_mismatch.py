@@ -1,6 +1,3 @@
-import cProfile
-import pstats
-
 from finesse.detectors import PowerDetector
 from finesse.parse.legacy import KatParser
 from finesse.analysis import xaxis
@@ -9,8 +6,7 @@ k = KatParser()
 with open("../../aligo/design.kat", "r") as file:
     katfile = file.read()
 
-k.parse(katfile)
-model = k.build()
+model = k.parse(katfile)
 
 ifo = model.model
 
