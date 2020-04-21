@@ -192,6 +192,15 @@ class KatParser(BaseKatParser):
         self.prefix = prefix
         self.text = None
 
+    @property
+    def grammar(self):
+        """Get the parser grammar data structure.
+
+        This is not normally needed by end users. It is currently only used to automatically
+        generate kat script syntax documentation.
+        """
+        return _KatYACC(self.prefix)._grammar
+
     def _do_parse(self, text, model):
         """Parses kat code into a model.
 

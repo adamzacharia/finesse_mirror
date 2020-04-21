@@ -77,7 +77,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self._grammar = self.PARSER_CLASS().parser._grammar
+        self._grammar = self.PARSER_CLASS().grammar
         self._class_doc = None
         self._init_doc = None
 
