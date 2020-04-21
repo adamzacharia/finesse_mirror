@@ -1230,9 +1230,9 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.parse import parse
+        from finesse.parse import parse_legacy
 
-        parse(text, model=self, legacy=True)
+        parse_legacy(text, model=self)
 
     def parse_legacy_file(self, path):
         """Parses legacy (Finesse 2) kat script from a file and adds the resulting objects to the \
@@ -1243,9 +1243,9 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.parse import parse_file
+        from finesse.parse import parse_legacy_file
 
-        parse_file(path, model=self, legacy=True)
+        parse_legacy_file(path, model=self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1

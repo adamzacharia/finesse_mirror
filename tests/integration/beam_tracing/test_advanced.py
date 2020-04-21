@@ -3,7 +3,7 @@ with several user set nodes and cavity objects."""
 
 from collections import OrderedDict
 from finesse.gaussian import BeamParam
-from finesse.parse import parse
+from finesse.parse import parse_legacy
 from finesse.utilities.maths import transform_q
 
 
@@ -25,7 +25,7 @@ def test_michelson_trace():
     m MX 0.5 0.5 0 nMX1 nMX2
     attr MX Rc 2.5
     """
-    model = parse(SCRIPT, legacy=True)
+    model = parse_legacy(SCRIPT)
     model.L0.p1.o.q = L0_q
     result = model.beam_trace().data_qx
 
