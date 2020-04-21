@@ -101,6 +101,7 @@ class Model:
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
+        self.__is_built = False
 
         # components and detectors
         self.__cavities = OrderedDict()
@@ -729,7 +730,7 @@ class Model:
 
         :getter: `True` if the model has been built, `False` otherwise.
         """
-        return nx.is_frozen(self.network)
+        return self.__is_built
 
     @property
     def beam_trace_args(self):
@@ -1709,6 +1710,7 @@ class Model:
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
+        self.__is_built = False
 
     def run(self):
         """
@@ -1784,6 +1786,7 @@ class Model:
             raise Exception("Model has already been built")
 
         nx.freeze(self.network)
+        self.__is_built = True
         self.__toggle_param_locks(True)
 
         self._unfreeze()
