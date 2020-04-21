@@ -355,11 +355,7 @@ class SimulationTraceSolution(BaseTraceSolution):
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
     def __str__(self):
-        ordered = self.__ordered_informative()
-        if ordered is None:
-            ordered = self.__informative
-
-        return self.__make_table(ordered)
+        return self.__make_table(self.__ordered)
 
 
 class UtilityTraceSolution(BaseTraceSolution):
