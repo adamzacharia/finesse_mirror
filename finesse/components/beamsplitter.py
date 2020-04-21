@@ -44,8 +44,8 @@ class KnmBSNodeDirection(enum.IntEnum):
 #             are not inherited from Surface
 
 
-@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
-@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
+@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
+@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
 @model_parameter("alpha", 0.0, Rebuild.HOM, units="degrees", validate="_check_alpha")
@@ -392,6 +392,7 @@ class Beamsplitter(Surface):
         return M
 
     def _on_build(self, sim):
+        super()._on_build(sim)
         ws = sim.ws[self] = BeamsplitterWorkspace()
         self._allocate_knm_matrices(sim)
 

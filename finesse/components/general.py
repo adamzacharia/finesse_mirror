@@ -534,8 +534,8 @@ class Variable(ModelElement):
         )
 
 
-@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
-@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
+@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
+@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
 @model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
@@ -582,7 +582,8 @@ class Surface(ABC, Connector):
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss
         if R is None and T is None and L is None:
-            self.set_RTL(R=0.5, T=0.5)
+            # set RTL using defaults given in model_parameter decorators
+            self.set_RTL(R=self.R.value, T=self.T.value, L=self.L.value)
         else:
             self.set_RTL(R, T, L)
 
@@ -659,6 +660,18 @@ class Surface(ABC, Connector):
 
             Or if R, T and L are all given but they sum to anything other than one.
         """
+        if any(callable(x) for x in (R, T, L)):
+            if R is not None:
+                self.R = R
+                print(self.R)
+            if T is not None:
+                self.T = T
+                print(self.T)
+            if L is not None:
+                self.L = L
+
+            return
+
         N = sum(x is not None for x in (R, T, L))
 
         if N < 2:
@@ -758,3 +771,12 @@ following must be specified:
     def _check_ybeta(self, value):
         self._angle_changed = True
         return value
+
+    # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
+    #      directly in an axis scan without being warned
+
+    def _on_build(self, sim):
+        self.set_RTL.__func__.has_been_called = True
+
+    def _on_unbuild(self, sim):
+        self.set_RTL.__func__.has_been_called = False

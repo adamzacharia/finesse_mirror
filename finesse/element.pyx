@@ -362,6 +362,7 @@ class Parameter:
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+        self.__resolving = False
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
@@ -419,11 +420,15 @@ class Parameter:
         self.__is_tunable = value
 
     def resolve(self, mapping=None):
+        self.__resolving = True
+
         if mapping is None:
             mapping = dict()
 
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
+
+        self.__resolving = False
 
     def eval(self, keep_changing_symbols=False):
         """
@@ -453,18 +458,26 @@ class Parameter:
 
     @value.setter
     def value(self, value):
+        cdef bint is_symbol = isinstance(value, Symbol)
+
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
-        if setting_fn is not None:
+        if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                msg = (f"Direct setting of {oname}.{self.name} is forbidden. You must "
-                       f"use {oname}.{handle.__name__} to set this parameter.")
-                raise Exception(msg)
+                LOGGER.warning(
+                    "Direct setting of %s.%s is forbidden. You must "
+                    "use %s.%s to set this parameter.",
+                    oname,
+                    self.name,
+                    oname,
+                    handle.__name__,
+                )
+                return
 
         if self.locked:
             raise ParameterLocked()
-        if self.__is_tunable and isinstance(value, Symbol):
+        if self.__is_tunable and is_symbol:
             LOGGER.warn(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
                 "value is symbolic, is_tunable was previously True."
@@ -626,6 +639,8 @@ def model_parameter(
     else:
         vld = lambda x, v: getattr(x, validate)(v)
 
+    # setter is the name of a method which will be the only method that can
+    # be used to set the parameter (direct setting will be forbidden)
     if setter is None:
         st = None
     else:
