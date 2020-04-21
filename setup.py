@@ -183,6 +183,7 @@ EXTRAS = {
         "pylint",
         "flake8",
         "flake8-bugbear",
+        "hypothesis",
     ]
 }
 
