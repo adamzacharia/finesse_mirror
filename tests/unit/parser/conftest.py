@@ -1,7 +1,7 @@
 """Parser test fixtures."""
 
 import pytest
-from finesse.parse import KatParser, LegacyKatParser
+from finesse.script import KatParser, LegacyKatParser
 
 
 @pytest.fixture(scope="module")

@@ -1,7 +1,7 @@
 """Kat file parser parameter syntax tests."""
 
 import pytest
-from finesse.parse import KatParserError
+from finesse.script import KatParserError
 
 
 def test_multi_line_on_single_line(parser):

@@ -3,7 +3,7 @@ with several user set nodes and cavity objects."""
 
 from collections import OrderedDict
 from finesse.gaussian import BeamParam
-from finesse.parse import parse_legacy
+from finesse.script import parse_legacy
 from finesse.utilities.maths import transform_q
 
 

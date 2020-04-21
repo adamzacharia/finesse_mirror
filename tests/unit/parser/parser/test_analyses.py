@@ -1,7 +1,7 @@
 """Kat file parser analysis (action tree) building tests."""
 
 import pytest
-from finesse.parse import KatParserError
+from finesse.script import KatParserError
 
 # TODO: check all analysis types defined in the parser.
 

@@ -1,7 +1,7 @@
 """Kat file parser reference syntax tests."""
 
 import pytest
-from finesse.parse import KatParserError
+from finesse.script import KatParserError
 
 
 def test_reference(parser):

@@ -2,7 +2,7 @@
 
 import pytest
 import numpy as np
-from finesse.parse import KatParserError
+from finesse.script import KatParserError
 
 
 def test_maxtem_off(parser):

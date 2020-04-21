@@ -1206,7 +1206,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.parse import parse
+        from finesse.script import parse
 
         parse(text, model=self)
 
@@ -1218,7 +1218,7 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.parse import parse_file
+        from finesse.script import parse_file
 
         parse_file(path, model=self)
 
@@ -1230,7 +1230,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.parse import parse_legacy
+        from finesse.script import parse_legacy
 
         parse_legacy(text, model=self)
 
@@ -1243,7 +1243,7 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.parse import parse_legacy_file
+        from finesse.script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
 
