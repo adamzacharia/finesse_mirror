@@ -582,8 +582,7 @@ class _KatInstructionLEX(Lexer):
     def ACTION(self, t):
         return t
 
-    # Number token including scientific notation, float,
-    # or +/- inf (all states).
+    # Number token including scientific notation, float, or +/- inf.
     @_(r"[+-]?inf", r"[+-]?(\d+\.\d*|\d*\.\d+|\d+)([eE]-?\d*\.?\d*)?j?([pnumkMGT])?")
     def NUMBER(self, t):
         if re.match(".*[pnumkMGT]$", t.value):
@@ -595,6 +594,11 @@ class _KatInstructionLEX(Lexer):
             t.value = t.value.replace("M", "e6")
             t.value = t.value.replace("G", "e9")
             t.value = t.value.replace("T", "e12")
+
+        # Check for numbers ending in "e", like "1e", which Python's float cannot handle.
+        if t.value.endswith("e"):
+            t.value += "0"
+
         if "j" in t.value:
             t.value = complex(t.value)
         else:

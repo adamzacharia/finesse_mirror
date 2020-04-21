@@ -1289,6 +1289,11 @@ class _KatComponentLEX(Lexer):
             t.value = t.value.replace("M", "e6")
             t.value = t.value.replace("G", "e9")
             t.value = t.value.replace("T", "e12")
+
+        # Check for numbers ending in "e", like "1e", which Python's float cannot handle.
+        if t.value.endswith("e"):
+            t.value += "0"
+
         if "j" in t.value:
             t.value = complex(t.value)
         else:
