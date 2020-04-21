@@ -463,6 +463,7 @@ cdef class BaseSimulation:
     cdef _fill_list(self, list workspaces):
         cdef ConnectorWorkspace ws
         for ws in workspaces:
+            ws.update_parameter_values()
             if ws.fn_c is not None:
                 ws.fn_c.func(ws)
             elif ws.fn_py is not None:
@@ -479,6 +480,7 @@ cdef class BaseSimulation:
     cpdef fill_rhs(self):
         cdef ConnectorWorkspace ws
         for ws in self.to_rhs_fill:
+            ws.update_parameter_values()
             if ws.fn_rhs_c is not None:
                 ws.fn_rhs_c.func(ws)
             elif ws.fn_rhs_py is not None:

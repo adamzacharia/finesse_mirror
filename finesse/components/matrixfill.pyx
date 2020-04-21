@@ -23,6 +23,11 @@ from finesse.cmatrix cimport SubCCSView1DArray
 
 from cpython.ref cimport PyObject
 
+cpdef enum ConnectorCallbacks:
+    FILL_MATRIX = 1,
+    FILL_RHS = 2
+
+
 ctypedef void (*fptr_c_fill)(ConnectorWorkspace)
 
 cdef class FillFuncWrapper:
@@ -55,6 +60,7 @@ cdef class FillFuncWrapper:
 
 ctypedef void (*fptr_c_output)(DetectorWorkspace)
 
+
 cdef class OutputFuncWrapper:
     """
     Helper class for wrapping a C fill function that
@@ -83,11 +89,19 @@ cdef class OutputFuncWrapper:
         out.func = f
         return out
 
+
 class Connections:
     """This is a container object for storing the connection submatrices defined by
     a component."""
     def __init__(self, sim):
         pass
+
+
+class ElementValues:
+    """"""
+    def __init__(self):
+        pass
+
 
 cdef class ElementWorkspace:
     """
@@ -96,10 +110,19 @@ cdef class ElementWorkspace:
     cdef:
         readonly object owner # Model element that owns this workspace
         public int owner_id # Owner's id for this particular simualation
+        readonly object values
 
-    def __init__(self, object owner):
+    def __init__(self, object owner, object values=None):
         self.owner = owner
         self.owner_id = -1
+        self.values = values or ElementValues()
+
+    cpdef update_parameter_values(self):
+        vals, _ = self.owner._eval_parameters()
+        cdef unicode p
+        for p in vals:
+            setattr(self.values, p, vals[p])
+
 
 cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
@@ -111,9 +134,6 @@ cdef class DetectorWorkspace(ElementWorkspace):
         super().__init__(owner)
         self.sims = np.array(sims)
 
-cpdef enum ConnectorCallbacks:
-    FILL_MATRIX = 1,
-    FILL_RHS = 2
 
 cdef class ConnectorWorkspace(ElementWorkspace):
     """
@@ -131,8 +151,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag
 
-    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections):
-        super().__init__(owner)
+    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections, object values=None):
+        super().__init__(owner, values)
         self.fn_c = None
         self.fn_py = None
         self.fn_rhs_c = None
@@ -205,18 +225,19 @@ cdef class SpaceValues:
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef:
         SpaceConnections sc
-        readonly SpaceValues values
         public double lambda0
         public bint zero_tem00_gouy
         public double EPSILON0_C
         np.ndarray a
         complex_t* couplings
+        SpaceValues sv
 
     def __init__(self, object owner, BaseSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, SpaceConnections(sim))
+        super().__init__(owner, sim, refill, SpaceConnections(sim), SpaceValues())
+        # Here we cast connections and values to a non-specific object
+        # so the fill functions don't have to and cython can optimise better
         self.sc = self.connections
-        self.values = SpaceValues()
-
+        self.sv = self.values
         self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
         self.a = np.asarray(<complex_t[:sim.nhoms]>self.couplings)
 
@@ -251,11 +272,14 @@ cdef class MirrorValues:
     cdef public:
         double R
         double T
+        double L
         double phi
         double Rcx
         double Rcy
         double xbeta
         double ybeta
+        double mass
+        double signal_gain
 
 cdef struct mirror_connections:
     PyObject** P1i_P1o
@@ -321,14 +345,20 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
-        MirrorValues values
     cdef:
+        MirrorValues mv
         MirrorConnections mc
 
     def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, MirrorConnections(sim))
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            MirrorConnections(sim),
+            MirrorValues()
+        )
         self.mc = self.connections
-        self.values = MirrorValues()
+        self.mv = self.values
 
 cdef class BeamsplitterConnections:
     cdef public:
@@ -518,10 +548,10 @@ cdef void c_mirror_fill(ConnectorWorkspace cws):
         double f0 = C_LIGHT / ws.sim.model_data.lambda0
         double k0 = 2 * PI / ws.sim.model_data.lambda0
 
-        complex_t _it = 1.0j * sqrt(ws.values.T)
-        double _r = sqrt(ws.values.R)
+        complex_t _it = 1.0j * sqrt(ws.mv.T)
+        double _r = sqrt(ws.mv.R)
 
-        double phi = Math.radians(ws.values.phi)
+        double phi = Math.radians(ws.mv.phi)
         double phase_shift
         complex_t _tuning
         complex_t _ctuning

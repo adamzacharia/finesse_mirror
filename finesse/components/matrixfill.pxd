@@ -30,6 +30,9 @@ cdef class ElementWorkspace:
     cdef:
         readonly object owner # Model element that owns this workspace
         public int owner_id # Owner's id for this particular simualation - TODO ddb remove later
+        readonly object values
+
+    cpdef update_parameter_values(self)
 
 cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
@@ -76,12 +79,12 @@ cdef class SpaceValues:
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef:
         SpaceConnections sc
-        readonly SpaceValues values
         public double lambda0
         public bint zero_tem00_gouy
         public double EPSILON0_C
         np.ndarray a
         complex_t* couplings
+        SpaceValues sv
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
@@ -92,11 +95,14 @@ cdef class MirrorValues:
     cdef public:
         double R
         double T
+        double L
         double phi
         double Rcx
         double Rcy
         double xbeta
         double ybeta
+        double mass
+        double signal_gain
 
 cdef struct mirror_connections:
     PyObject** P1i_P1o
@@ -141,8 +147,8 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
-        MirrorValues values
     cdef:
+        MirrorValues mv
         MirrorConnections mc
 
 cdef class BeamsplitterConnections:
