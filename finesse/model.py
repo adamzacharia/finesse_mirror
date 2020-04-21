@@ -1658,6 +1658,9 @@ class Model:
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
 
+        # reset beam tracing behaviour to raising an exception when state is invalid
+        self.__beam_trace_args["invalid_action"] = "raise"
+
     def run(self):
         """
         Runs the current analysis set for this model.
@@ -1735,6 +1738,10 @@ class Model:
         self.__toggle_param_locks(True)
 
         self._unfreeze()
+
+        # default behaviour of a simulation should be to mask invalid
+        # beam trace regions instead of raising an exception
+        self.__beam_trace_args["invalid_action"] = "mask"
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
@@ -1889,13 +1896,11 @@ class Model:
             except nx.exception.NetworkXNoPath:
                 raise
 
-            path_between = [
-                (
-                    self.network.nodes[node]["weakref"](),
-                    self.network.nodes[node]["weakref"]().component,
-                )
-                for node in path
-            ]
+            path_between = []
+            for node in path:
+                node_ref = self.network.nodes[node]["weakref"]()
+
+                path_between.append((node_ref, node_ref.component))
 
             fullpath = []
             for node, comp in path_between:

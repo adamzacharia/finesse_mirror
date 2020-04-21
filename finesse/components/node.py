@@ -558,6 +558,11 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
+        # TODO (sjr) cache the space as this method is pretty slow (called
+        #            many times in beam tracing) -- needs careful handling of
+        #            deepcopy operations though if storing a self.__space
+        #            handle
+
         try:
             if self.is_input:
                 edges = self._model.network.in_edges(self.full_name)

@@ -5,7 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse_legacy(
     """
 # laser and EOM
@@ -23,11 +23,10 @@ xaxis m2 phi lin 0 100 200
 """
 )
 
-ifo = model.model
-ifo.add(
+model.add(
     finesse.locks.Lock(
-        "z", ifo.pdh, ifo.m1.phi, -10, 1e-8, initial_only=False, additive_fb=True
+        "z", model.pdh, model.m1.phi, -10, 1e-8, initial_only=False, additive_fb=True
     )
 )
 
-profile("simple_lock.prof")
+profile()

@@ -5,7 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Kat()
+model = finesse.Model()
 model.parse(
     """
 l L0 P=1
@@ -21,7 +21,7 @@ maxtem 12
 gauss gL0 L0.p1.o q=(-0.2+2.5j)
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &ITM.phi (-180) (180) 800 lin
+xaxis &ITM.phi lin -180 180 800
 
 pd refl ITM.p1.o
 pd circ ETM.p1.i
@@ -29,4 +29,4 @@ pd trns ETM.p2.o
 """
 )
 
-profile("mm_and_misalign.prof")
+profile()

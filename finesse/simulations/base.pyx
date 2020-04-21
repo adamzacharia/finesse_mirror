@@ -174,7 +174,7 @@ cdef class BaseSimulation:
     cpdef Py_ssize_t node_id(self, object node):
         return tuple(self.nodes).index(node.full_name)
 
-    cpdef run(
+    cpdef int run(
         self,
         bint zero_rhs=True,
         bint fill_rhs=True,
@@ -208,13 +208,18 @@ cdef class BaseSimulation:
         out : :class:`numpy.ndarray`
             The solved RHS vector.
         """
+        cdef int status = 0
+
         if not self.model.is_built:
             raise Exception("Model has not been built")
 
         # update HOM stuff
-        if self.modal_update():
-            # non-zero error code so return None
-            return None
+        status = self.modal_update()
+        # immediately return if invalid beam trace region encountered
+        # no need to go ahead and fill or solve as they won't be used
+        if status:
+            return status
+
         # (re)-fill matrices and RHS vector
         self._fill(zero_rhs, fill_rhs, fill_matrix)
 
@@ -227,10 +232,7 @@ cdef class BaseSimulation:
         if self.is_audio and False:
             self.fill_qnoise_rhs()
 
-        # TODO (sjr) does this method need to return self.out? doesn't seem
-        #            to get used, could be cleaner to just return 0 to indicate
-        #            success
-        return self.out
+        return status
 
     cpdef int modal_update(self, bint force=False):
         """Updates HOM related dependencies / properties of the model.
