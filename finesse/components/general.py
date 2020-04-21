@@ -663,10 +663,8 @@ class Surface(ABC, Connector):
         if any(callable(x) for x in (R, T, L)):
             if R is not None:
                 self.R = R
-                print(self.R)
             if T is not None:
                 self.T = T
-                print(self.T)
             if L is not None:
                 self.L = L
 

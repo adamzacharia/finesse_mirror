@@ -465,7 +465,7 @@ class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                LOGGER.warning(
+                LOGGER.error(
                     "Direct setting of %s.%s is forbidden. You must "
                     "use %s.%s to set this parameter.",
                     oname,
