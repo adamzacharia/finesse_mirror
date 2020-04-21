@@ -499,7 +499,7 @@ class _KatModuleLEX(Lexer):
                 nesting_level += 1
             elif c == ")":
                 nesting_level -= 1
-            elif c == self.TOKEN_MAP["END"]:
+            elif c == r"\n":
                 self.lineno += 1
             t.value += c
             self.index += 1
@@ -508,7 +508,7 @@ class _KatModuleLEX(Lexer):
 
     @_(TOKEN_MAP["END"])
     def END(self, t):
-        self.lineno += t.value.count(self.TOKEN_MAP["END"])
+        self.lineno += t.value.count("\n")
         self.pop_state()
         return t
 
@@ -592,31 +592,29 @@ class _KatInstructionLEX(Lexer):
 
     @_(TOKEN_MAP["END"])
     def END(self, t):
-        self.lineno += t.value.count(self.TOKEN_MAP["END"])
+        self.lineno += t.value.count("\n")
         if len(self.nesting) == 0:
             self.pop_state()
             return t
 
     @_(TOKEN_MAP["LPAREN"])
     def LPAREN(self, t):
-        self.nesting.append((self.TOKEN_MAP["LPAREN"], self.lineno))
+        self.nesting.append(("(", self.lineno))
         self.push_state(_KatInstructionLEX)
         return t
 
     @_(TOKEN_MAP["RPAREN"])
     def RPAREN(self, t):
         try:
-            assert self.nesting.pop()[0] == self.TOKEN_MAP["LPAREN"]
+            assert self.nesting.pop()[0] == "("
             self.pop_state()
         except (IndexError, AssertionError):
-            self.errors.append(
-                (f"Extraneous '{self.TOKEN_MAP['RPAREN']}'", self.lineno, self.index)
-            )
+            self.errors.append((f"Extraneous ')'", self.lineno, self.index))
         return t
 
     @_(TOKEN_MAP["LBRACKET"])
     def LBRACKET(self, t):
-        self.nesting.append((self.TOKEN_MAP["LBRACKET"], self.lineno))
+        self.nesting.append(("[", self.lineno))
         return t
 
     @_(TOKEN_MAP["RBRACKET"])
@@ -624,9 +622,7 @@ class _KatInstructionLEX(Lexer):
         try:
             self.nesting.pop()
         except IndexError:
-            self.errors.append(
-                (f"Extraneous '{self.TOKEN_MAP['RBRACKET']}'", self.lineno, self.index)
-            )
+            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
         return t
 
 
