@@ -1838,7 +1838,8 @@ class Model:
         finally:
             for sim in sims:
                 sim.__exit__(None, None, None)
-            del self._detector_workspaces
+            if hasattr(self, "_detector_workspaces"):
+                del self._detector_workspaces
             self.unbuild()
 
     @property

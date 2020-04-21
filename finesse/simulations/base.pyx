@@ -469,9 +469,11 @@ cdef class BaseSimulation:
                 ws.fn_py(ws)
 
     cpdef initial_fill(self):
+        self._update_frequency_info()
         self._fill_list(self.to_initial_fill)
 
     cpdef refill(self):
+        self._update_frequency_info()
         self._fill_list(self.to_refill)
 
     cpdef fill_rhs(self):
@@ -529,8 +531,6 @@ cdef class BaseSimulation:
             # non-zero error code so return None
             return None
 
-        # Update the frequency info list
-        self._update_frequency_info()
         # (re)-fill matrices, RHS vector, then solve the matrix
         self.refill()
         self._clear_rhs()

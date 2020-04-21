@@ -90,7 +90,19 @@ cdef class LaserWorkspace(ConnectorWorkspace):
 
 cdef class MirrorValues:
     cdef public:
-        double R, T, phi, Rcx, Rcy, xbeta, ybeta
+        double R
+        double T
+        double phi
+        double Rcx
+        double Rcy
+        double xbeta
+        double ybeta
+
+cdef struct mirror_connections:
+    PyObject** P1i_P1o
+    PyObject** P1i_P2o
+    PyObject** P2i_P1o
+    PyObject** P2i_P2o
 
 cdef class MirrorConnections:
     cdef public:
@@ -112,6 +124,8 @@ cdef class MirrorConnections:
         SubCCSView1DArray P2o_Z
         SubCCSView1DArray Z_P1o
         SubCCSView1DArray Z_P2o
+    cdef:
+        mirror_connections conn_ptrs
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
@@ -127,6 +141,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+        MirrorValues values
     cdef:
         MirrorConnections mc
 

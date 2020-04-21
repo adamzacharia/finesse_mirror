@@ -284,21 +284,22 @@ class Mirror(Surface):
 
         return M
 
-    def _on_init(self, sim):
-        ws = sim.ws[self] = MirrorWorkspace(sim)
-        ws.Is = np.ones((sim.nhoms, 1))
-        self._allocate_knm_matrices(sim, ws)
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
 
-    def _fill_matrix(self, sim):
-        values, is_changing = self._eval_parameters()
-        if (
+        refill = (
             sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        ):
-            mirror_fill(self, sim, values, sim.model.lambda0)
+        )
+
+        ws = MirrorWorkspace(self, sim, refill)
+        ws.Is = np.ones((sim.nhoms, 1))
+        ws.set_fill_fn(mirror_fill)
+        self._allocate_knm_matrices(sim, ws)
+        return ws
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:
