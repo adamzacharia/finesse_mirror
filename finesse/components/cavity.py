@@ -15,6 +15,12 @@ from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
 
+# TODO (sjr) Add Cavity.gain and Cavity.storage_time properties
+#            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
+#            - storage time eqn? need to check but think it's:
+#                  tau = (finesse / pi) * 1/fsr = 1 / (pi * FWHM)
+
+
 class Cavity(ModelElement):
     """Represents a cavity in an interferometer configuration.
 
@@ -34,30 +40,31 @@ class Cavity(ModelElement):
     name : str
         Name of newly created cavity.
 
-    source_node : :class:`.OpticalNode`
+    source : :class:`.OpticalNode`
         Node that the cavity path starts from.
 
-    target_node : :class:`.OpticalNode`
+    target : :class:`.OpticalNode`
         Node that the cavity path ends at, must be associated with the same component as
-        `source_node`.
+        `source`.
 
-    via_node : :class:`.OpticalNode`, optional; default: None
-        Node that the cavity path must traverse via, defaults to `None` so that no specified via
+    via : :class:`.OpticalNode`, optional
+        Node that the cavity path must traverse via; defaults to `None` so that no specified via
         node must be traversed.
     """
 
-    def __init__(self, name, source_node, target_node, via_node=None):
+    def __init__(self, name, source, target, via=None):
         super().__init__(name)
-        if source_node.component != target_node.component:
+        if source.component != target.component:
             raise Exception(
-                "Source and target nodes must "
-                "belong to the same component "
-                "in a Cavity instance."
+                "Source and target nodes must belong to the same component in a Cavity instance."
             )
-        self.__source = source_node
-        self.__target = target_node
-        self.__via = via_node
+        self.__source = source
+        self.__target = target
+        self.__via = via
         self.__path = None
+
+        self._cached_ABCDx = None
+        self._cached_ABCDy = None
 
     @property
     def path(self):
@@ -89,6 +96,14 @@ class Cavity(ModelElement):
         return self.__target
 
     @property
+    def via(self):
+        """Via node of the cavity.
+
+        :getter: Returns the cavity via node (read-only).
+        """
+        return self.__via
+
+    @property
     def ABCD(self):
         """The round-trip ABCD matrix/matrices of the cavity.
 
@@ -105,6 +120,15 @@ class Cavity(ModelElement):
 
         return Mx, My
 
+    def __compute_ABCD(self, direction):
+        cached = getattr(self, f"_cached_ABCD{direction}")
+        if cached is None:
+            ABCD = getattr(getattr(self, f"_ABCD{direction}"), f"M{direction}")
+        else:
+            ABCD = cached
+
+        return ABCD
+
     @property
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
@@ -112,8 +136,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        # return self._ABCDx.eval()
-        return self._ABCDx.M
+        return self.__compute_ABCD("x")
 
     @property
     def ABCDy(self):
@@ -122,8 +145,7 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        # return self._ABCDy.eval()
-        return self._ABCDy.M
+        return self.__compute_ABCD("y")
 
     @property
     def round_trip_length(self):
@@ -159,7 +181,8 @@ class Cavity(ModelElement):
         return gouy_x, gouy_y
 
     def __compute_round_trip_gouy(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
+
         B = ABCD[0][1]
         g = getattr(self, f"g{direction}")
 
@@ -188,23 +211,6 @@ class Cavity(ModelElement):
         Cavity.round_trip_gouy
         """
         return self.__compute_round_trip_gouy("y")
-
-    @property
-    def power(self):
-        r"""The round-trip power as a fraction of the incoming power.
-
-        This quantity is computed via,
-
-        .. math::
-            P = \prod_{\mathrm{i}}^{N_{\mathrm{refl}}} R_{\mathrm{i}} \times
-                \prod_{\mathrm{i}}^{N_{\mathrm{trns}}} T_{\mathrm{i}},
-
-        i.e. the product of all reflections multiplied with the product of all
-        transmissions for a round-trip of the cavity.
-
-        :getter: Returns the fractional round-trip cavity power (read-only).
-        """
-        return self._power.eval()
 
     @property
     def loss(self):
@@ -402,7 +408,7 @@ class Cavity(ModelElement):
         return lambda0
 
     def __compute_eigenmode(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
 
         C = ABCD[1][0]
         if C == 0.0:  # confocal cavity - g = 0 (critical)
@@ -555,7 +561,7 @@ class Cavity(ModelElement):
         return gx, gy
 
     def __compute_g(self, direction):
-        ABCD = getattr(self, f"ABCD{direction}")
+        ABCD = self.__get_ABCD(direction)
 
         A = ABCD[0][0]
         D = ABCD[1][1]
@@ -687,11 +693,10 @@ class Cavity(ModelElement):
     def __symbolise_FSR(self):
         self._FSR = 0.5 * constants.C_LIGHT / self._length
 
-    def __symbolise_power(self):
+    def __symbolise_loss(self):
         power = self._model._tracer.run(
             TraceType.CAVPOWER, cavity_path=self.__path, symbolic=True
         )
-        self._power = power
         self._loss = 1.0 - power
 
     def __symbolise_finesse(self):
@@ -722,8 +727,60 @@ class Cavity(ModelElement):
         # Set up all the symbolic equations for each property
         self.__symbolise_ABCD()
         self.__symbolise_round_trip_length()
-        self.__symbolise_power()
+        self.__symbolise_loss()
         self.__symbolise_finesse()
         self.__symbolise_FSR()
         self.__symbolise_FWHM()
         self.__symbolise_pole()
+
+    def any_changing_params(self, geometric=False):
+        """Determines whether any parameter of any component inside the
+        cavity is changing.
+
+        If the optional argument `geometric` is True, then this will only
+        check that the following parameters are changing:
+
+        - radii of curvature of surfaces,
+        - lengths of spaces,
+        - refractive indices of spaces,
+        - focal lengths of lenses,
+        - angles of incidence of beam splitters.
+
+        Parameters
+        ----------
+        geometric : bool
+            If true then only checks parameters which affect ABCD matrices.
+
+        Returns
+        -------
+        flag : bool
+            True if any parameter is changing (subject to the condition outlined
+            above), False otherwise.
+        """
+        geometric_params = ["Rcx", "Rcy", "L", "f", "nr", "alpha"]
+        for comp in self.path.components_only:
+            for param in comp.parameters:
+                if param.is_changing:
+                    if geometric and param.name not in geometric_params:
+                        continue
+
+                    return True
+
+        return False
+
+    def __get_ABCD(self, direction):
+        return getattr(self, f"ABCD{direction}")
+
+    def cache_numeric_ABCDs(self):
+        """Evaluates the round-trip ABCD matrices for both planes
+        and caches them for use by all properties which require them.
+        """
+        self._cached_ABCDx = self.ABCDx
+        self._cached_ABCDy = self.ABCDy
+
+    def clear_ABCD_cache(self):
+        """Clears the cached numeric round-trip ABCD matrices in
+        both planes.
+        """
+        self._cached_ABCDx = None
+        self._cached_ABCDy = None

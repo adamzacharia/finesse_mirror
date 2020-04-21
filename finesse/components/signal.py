@@ -38,6 +38,14 @@ class SignalGenerator(Connector):
         self.phase = phase
 
     @property
+    def node(self):
+        """The node the signal generator injects into.
+
+        :getter: Returns the node the signal generator injects into.
+        """
+        return self.port.o
+
+    @property
     def f(self):
         return self._model.fsig.f
 

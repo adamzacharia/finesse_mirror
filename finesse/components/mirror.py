@@ -86,10 +86,10 @@ class Mirror(Surface):
         R=None,
         T=None,
         L=None,
-        phi=0.0,
+        phi=0,
         Rc=np.inf,
-        xbeta=0.0,
-        ybeta=0.0,
+        xbeta=0,
+        ybeta=0,
         mass=np.inf,
         signal_gain=1e-9,
     ):
@@ -208,17 +208,14 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
+        if not symbolic:
+            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
+            if cached_M is not None:
+                return cached_M
+
         self._ABCD_prechecks(from_node, to_node)
 
         if not symbolic:
-            recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
-            if not recompute:
-                stored_M = self._abcd_matrices.get(
-                    (from_node, to_node, direction), None
-                )
-                if stored_M is not None:
-                    return stored_M
-
             values = {p.name: p.eval() for p in self.parameters}
 
             if direction == "x":
@@ -231,47 +228,28 @@ class Mirror(Surface):
             else:
                 Rc = self.Rcy.ref
 
+        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            fn_space = from_node.space
-            if fn_space is None:
-                nr = 1.0
-            else:
-                if not symbolic:
-                    nr = fn_space.nr.eval()
-                else:
-                    nr = fn_space.nr.ref
+            nr = refractive_index(from_node, symbolic) or 1
 
-            M = np.array(
-                [
-                    [1.0, 0.0],
-                    [-2 * nr / Rc if from_node.port is self.p1 else 2 * nr / Rc, 1.0],
-                ]
-            )
-
-            if not symbolic:
-                self._store_ABCD(M, from_node, to_node, direction)
-
-            return M
+            C = 2 * nr / Rc
+            if from_node.port is self.p1:
+                C *= -1
 
         # transmission
+        else:
+            nr1 = refractive_index(from_node, symbolic) or 1
+            nr2 = refractive_index(to_node, symbolic) or 1
 
-        nr1 = refractive_index(from_node, symbolic) or 1
-        nr2 = refractive_index(to_node, symbolic) or 1
+            C = (nr2 - nr1) / Rc
+            if from_node.port is not self.p1:
+                C *= -1
 
-        M = np.array(
-            [
-                [1.0, 0.0],
-                [
-                    (nr2 - nr1) / Rc
-                    if from_node.port is self.p1
-                    else -(nr2 - nr1) / Rc,
-                    1.0,
-                ],
-            ]
-        )
-
+        M = np.array([[1.0, 0.0], [C, 1.0]])
+        # TODO (sjr) want to be able to store symbolic matrix here too
+        #            but deepcopying must be handled properly to do that
         if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction)
+            self._store_ABCD(M, from_node, to_node, direction, symbolic)
 
         return M
 
@@ -398,29 +376,29 @@ class Mirror(Surface):
             Knm = ws.knm_matrices["K11"].data
             Knm_loss = ws.knm_losses["K11_loss"]
             Knm_bh = ws.knm_matrices["K11_bh"].data
-            Knm_map = ws.knm_matrices["K11_map"].data
-            Knm_aperture = ws.knm_matrices["K11_aperture"].data
+            # Knm_map = ws.knm_matrices["K11_map"].data
+            # Knm_aperture = ws.knm_matrices["K11_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR22:
             Knm = ws.knm_matrices["K22"].data
             Knm_loss = ws.knm_losses["K22_loss"]
             Knm_bh = ws.knm_matrices["K22_bh"].data
-            Knm_map = ws.knm_matrices["K22_map"].data
-            Knm_aperture = ws.knm_matrices["K22_aperture"].data
+            # Knm_map = ws.knm_matrices["K22_map"].data
+            # Knm_aperture = ws.knm_matrices["K22_aperture"].data
             turn = True
         elif direction == KnmMirrorNodeDirection.MR12:
             Knm = ws.knm_matrices["K12"].data
             Knm_loss = ws.knm_losses["K12_loss"]
             Knm_bh = ws.knm_matrices["K12_bh"].data
-            Knm_map = ws.knm_matrices["K12_map"].data
-            Knm_aperture = ws.knm_matrices["K12_aperture"].data
+            # Knm_map = ws.knm_matrices["K12_map"].data
+            # Knm_aperture = ws.knm_matrices["K12_aperture"].data
             turn = False
         elif direction == KnmMirrorNodeDirection.MR21:
             Knm = ws.knm_matrices["K21"].data
             Knm_loss = ws.knm_losses["K21_loss"]
             Knm_bh = ws.knm_matrices["K21_bh"].data
-            Knm_map = ws.knm_matrices["K21_map"].data
-            Knm_aperture = ws.knm_matrices["K21_aperture"].data
+            # Knm_map = ws.knm_matrices["K21_map"].data
+            # Knm_aperture = ws.knm_matrices["K21_aperture"].data
             turn = False
 
         # TODO (sjr) map coupling coefficient calculations

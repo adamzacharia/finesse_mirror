@@ -41,6 +41,6 @@ def complicated_ifo_for_copying():
 
     model.select_modes("even", 4)
 
-    xaxis(model.EMX.phi, -180, 180, 400)
+    xaxis(model.EMX.phi, "lin", -180, 180, 400)
 
     return model

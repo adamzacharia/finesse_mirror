@@ -99,7 +99,7 @@ def make_modes(select=None, maxtem=None, unique=True):
 
         if select.casefold() not in switch:
             msg = f"""
-            Argument 'select' (= {select}) not recognised as a valid identifier. It must be:
+            Mode argument (= {select}) not recognised as a valid identifier. It must be:
 
     - "even" for generating even modes up to the given maxtem,
     - "odd" for generating odd modes up to the given maxtem,
@@ -119,10 +119,15 @@ def make_modes(select=None, maxtem=None, unique=True):
 
         modes = np.zeros(len(select), dtype=(np.intc, 2))
         for i, mode in enumerate(select):
+            try:
+                mode = list(mode)
+            except TypeError:
+                raise ValueError("Expected mode list to be a two-dimensional list")
+
             if len(mode) != 2:
                 msg = (
-                    f"Expected element {mode} of 'select' to be an iterable of "
-                    f"length 2 but got an iterable of size {len(mode)}."
+                    f"Expected element {mode} of mode list to be an iterable of "
+                    f"length 2 but instead got an iterable of size {len(mode)}."
                 )
                 raise ValueError(msg)
 
@@ -138,7 +143,7 @@ def make_modes(select=None, maxtem=None, unique=True):
             except (TypeError, ValueError):
                 msg = (
                     f"Expected n (= {n}) and m (= {m}) of element {mode} "
-                    f"of 'select' to be convertible to non-negative integers."
+                    f"of mode list to be convertible to non-negative integers."
                 )
                 raise TypeError(msg)
 

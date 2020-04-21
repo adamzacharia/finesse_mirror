@@ -216,6 +216,9 @@ class Tracer:
         reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
         N = len(path)
+        if not round_trip:
+            N -= 1
+
         dtype = object if symbolic else np.float64
         ms_x = np.zeros((N, 2, 2), dtype=dtype)
         ms_x[:] = np.eye(2, dtype=dtype)
@@ -256,8 +259,8 @@ class Tracer:
             ms_y[i] = Mabcd_y
 
         if not round_trip:
-            ms_x = np.flip(ms_x)
-            ms_y = np.flip(ms_y)
+            ms_x = np.flip(ms_x, axis=0)
+            ms_y = np.flip(ms_y, axis=0)
 
         if symbolic:
             return ms_x, ms_y

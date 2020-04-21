@@ -25,7 +25,6 @@ Properties
     Cavity.round_trip_gouy
     Cavity.round_trip_gouy_x
     Cavity.round_trip_gouy_y
-    Cavity.power
     Cavity.loss
     Cavity.finesse
     Cavity.FSR

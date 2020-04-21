@@ -18,11 +18,8 @@ class Wire(Connector):
     name : str, optional
         Name of newly created wire.
 
-    portA : :class:`.Port`, optional
-        Port to connect.
-
-    portB : :class:`.Port`, optional
-        Port to connect.
+    portA, portB : :class:`.Port`, optional
+        Ports to connect.
     """
 
     def __init__(self, name=None, portA=None, portB=None):
@@ -52,6 +49,10 @@ class Wire(Connector):
         super().__init__(name)
 
         self._add_to_model_namespace = False
+
+        self.portA = portA
+        self.portB = portB
+
         self._add_port("p1", NodeType.ELECTRICAL)
         self._add_port("p2", NodeType.ELECTRICAL)
 

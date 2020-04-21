@@ -462,9 +462,25 @@ class Connector(ModelElement):
                 [from_node, to_node],
             )
 
-    def _store_ABCD(self, M, from_node, to_node, direction):
-        self._abcd_matrices[(from_node, to_node, direction)] = M
+    def _store_ABCD(self, M, from_node, to_node, direction, symbolic):
+        self._abcd_matrices[(from_node, to_node, direction)] = M, symbolic
         self._recompute_abcd[(from_node, to_node, direction)] = False
+
+    def _get_cached_ABCD(self, from_node, to_node, direction):
+        recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
+
+        cached_M, symbolic = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, False)
+        )
+        if recompute and not symbolic:  # don't need to recompute if symbolic
+            cached_M = None
+
+        if cached_M is not None and symbolic:
+            # cast the symbolic matrix to matrix
+            # of floats to evaluate it
+            cached_M = np.array(cached_M, dtype=np.float64)
+
+        return cached_M
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
@@ -502,18 +518,11 @@ class Connector(ModelElement):
         return np.eye(2)
 
 
-@model_parameter("value", 1, Rebuild.NA, "_validate")
+@model_parameter("value", 1, Rebuild.NA)
 class Variable(ModelElement):
-    def __init__(self, name, value, validator=None):
+    def __init__(self, name, value):
         super().__init__(name)
-        self.__fn_validate = validator
         self.value = value
-
-    def _validate(self, value):
-        if self.__fn_validate is not None:
-            return self.__fn_validate(value)
-        else:
-            return value
 
     @property
     def ref(self):
