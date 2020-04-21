@@ -6,10 +6,10 @@ performing specific executions of a :class:`.Model`.
 import logging
 import weakref
 import re
-import networkx as nx
 import numpy as np
 cimport numpy as np
 
+from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace
@@ -17,31 +17,20 @@ from finesse.components.matrixfill cimport ConnectorWorkspace
 LOGGER = logging.getLogger(__name__)
 
 cdef class BaseMatrixSimulation(BaseSimulation):
+    cdef:
+        CCSMatrix _M
+
     def active(self):
         return self._M is not None
 
     def print_matrix(self):
         self._M.print_matrix()
 
-    def _clear_rhs(self):
-        return self.M().clear_rhs()
+    cdef _clear_rhs(self):
+        self._M.clear_rhs()
 
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
-        self.M().set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
-
-    def solve(self):
-        if not nx.is_frozen(self.model.network):
-            raise Exception("Model has not been built")
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self._M.refactor()
-        self.out = -1 * self._M.solve()
-        return
+        self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
     @property
     def M(self):
@@ -63,12 +52,11 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
         :getter: Returns a reference to the quantum matrix (read-only).
         """
-        return self._Mq
+        raise NotImplementedError()
+        #return self._Mq
 
     cpdef _initialise_submatrices(self):
         from finesse.components import FrequencyGenerator, Space
-
-        self.build_ids = {}
 
         # Add in the diagonal elements of the matrix
         for n, node_inf in self._node_info.items():

@@ -10,6 +10,7 @@ import cython
 from cython cimport view
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport calloc, free, malloc, realloc
+from libc.string cimport memset
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
 from finesse.cmath.cmath cimport conj
@@ -115,7 +116,7 @@ cdef class CCSMatrix:
         SuiteSparse_long   *col_ptr
         complex_t *values
         complex_t *rhs
-        np.ndarray rhs_view
+        const complex_t[::1] rhs_view
 
         SuiteSparse_long   __nnz
         int[:, :] viewa
@@ -237,8 +238,8 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef set_rhs(self, index, value):
-        self.rhs_view[index] = value
+    cpdef set_rhs(self, SuiteSparse_long index, complex_t value):
+        self.rhs[index] = value
 
     cpdef construct(self):
         """
@@ -279,7 +280,7 @@ cdef class CCSMatrix:
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
-        self.rhs_view = np.asarray(<complex_t[:self.num_eqs]>self.rhs)
+        self.rhs_view = <complex_t[:self.num_eqs]>self.rhs
 
         #print(self.diag_map)
 
@@ -466,6 +467,7 @@ cdef class CCSMatrix:
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
 
     def print_rhs(self):
+        cdef int i
         cidx = {}
         C = 0
 
@@ -490,8 +492,18 @@ cdef class CCSMatrix:
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
 
 
-    def clear_rhs(self):
-        self.rhs_view[:] = 0
+    cpdef clear_rhs(self):
+        #self.rhs_view[:] = 0
+        memset(self.rhs, 0, self.num_eqs*sizeof(complex_t))
+
+    cpdef factor(self):
+        raise NotImplementedError()
+
+    cpdef refactor(self):
+        raise NotImplementedError()
+
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
+        raise NotImplementedError()
 
 
 cdef class SubCCSView:
@@ -752,7 +764,7 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)
         if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
 
-    def factor(self):
+    cpdef factor(self):
         """Factor the matrix."""
         self.Symbolic = klu_l_analyze(self.num_eqs,
                                       self.col_ptr,
@@ -790,7 +802,7 @@ cdef class KLUMatrix(CCSMatrix):
 
 
 
-    cpdef solve(self, int transpose=False, conjugate=False):
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
         """
         solve(self, transpose, conjugate)
 
@@ -821,7 +833,8 @@ cdef class KLUMatrix(CCSMatrix):
         else:
             klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
 
-        rtn = self.rhs_view.copy()
-        rtn.flags.writeable = False
+        # rtn = self.rhs_view.copy()
+        # rtn.flags.writeable = False
 
-        return rtn
+        # return rtn
+        return self.rhs_view

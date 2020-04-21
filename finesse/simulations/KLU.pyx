@@ -8,15 +8,17 @@ import numpy as np
 import gc
 
 from finesse.cmatrix import KLUMatrix
-from .basematrix import BaseMatrixSimulation
+from finesse.cmatrix cimport KLUMatrix
+from finesse.simulations.basematrix cimport BaseMatrixSimulation
+from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
 
-class KLUSimulation(BaseMatrixSimulation):
-    def solve(self):
-        if not self.model.is_built:
-            raise Exception("Model has not been built")
+cdef class KLUSimulation(BaseMatrixSimulation):
+    cdef solve(self):
+        # if not self.model.is_built:
+        #     raise Exception("Model has not been built")
 
         # As we put -1 on diagonals we actually solve the negative
         # of the system, so inverse that here...
@@ -25,8 +27,7 @@ class KLUSimulation(BaseMatrixSimulation):
         # diagonal rather than for every non-diagonal element. Which means
         # equations are written as they are in math.
         self._M.refactor()
-        self.out = -1 * self._M.solve()
-        return
+        self.out_view = self._M.solve()
 
     def __enter__(self):
         """
@@ -52,8 +53,8 @@ class KLUSimulation(BaseMatrixSimulation):
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
         # TODO ddb: noise calculations probably more generic than just quantum
-        if self.is_audio:
-            self._Mq = np.zeros(self._M.num_equations)
+        # if self.is_audio:
+        #     self._Mq = np.zeros(self._M.num_equations)
 
         return self
 
@@ -65,7 +66,7 @@ class KLUSimulation(BaseMatrixSimulation):
         self._clear_workspace()
 
         self._M = None
-        self._Mq = None
+        #self._Mq = None
         self._submatrices = None
 
         refs = gc.get_referrers(_ref)

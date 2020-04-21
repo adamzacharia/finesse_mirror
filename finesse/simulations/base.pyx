@@ -70,9 +70,9 @@ cdef class BaseSimulation:
         readonly object model
         readonly bint is_matrix_sim
 
-        list _to_update
         readonly bint is_audio
         readonly bint is_modal
+        readonly bint any_frequencies_changing
 
         np.ndarray _input_frequencies
         frequency_info_t[:] frequency_info
@@ -95,8 +95,8 @@ cdef class BaseSimulation:
         public dict _node_info
         NodeInfoEntry* _c_node_info
 
-        public np.ndarray out
-        complex_t[::1] out_view
+        #public np.ndarray out
+        const complex_t[::1] out_view
 
         public list _edge_owners
         list _fill_rhs
@@ -109,12 +109,12 @@ cdef class BaseSimulation:
         list to_rhs_fill
 
         readonly ModelData model_data
+        object __weakref__
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
         self.model = model
         self.name = name
         self.is_matrix_sim = needs_matrix
-        self._to_update   = []
         self.is_audio  = is_audio
         self.is_modal = model.is_modal
         self._input_frequencies = frequencies
@@ -469,15 +469,25 @@ cdef class BaseSimulation:
             elif ws.fn_py is not None:
                 ws.fn_py(ws)
 
-    cpdef initial_fill(self):
+    cdef solve(self):
+        """
+        Solves the current state of the simulation. `self.out` should be populated with the solution vector
+        once this has been called.
+        """
+        raise NotImplementedError()
+
+    cdef _clear_rhs(self):
+        raise NotImplementedError()
+
+    cdef initial_fill(self):
         self._update_frequency_info()
         self._fill_list(self.to_initial_fill)
 
-    cpdef refill(self):
+    cdef refill(self):
         self._update_frequency_info()
         self._fill_list(self.to_refill)
 
-    cpdef fill_rhs(self):
+    cdef fill_rhs(self):
         cdef ConnectorWorkspace ws
         for ws in self.to_rhs_fill:
             ws.update_parameter_values()
@@ -486,7 +496,7 @@ cdef class BaseSimulation:
             elif ws.fn_rhs_py is not None:
                 ws.fn_rhs_py(ws)
 
-    cpdef fill_qnoise_rhs(self):
+    cdef fill_qnoise_rhs(self):
         raise NotImplementedError()
         # from finesse.components.node import NodeType
 
@@ -508,7 +518,7 @@ cdef class BaseSimulation:
         #     if hasattr(comp, "_fill_qnoise_rhs"):
         #         comp._fill_qnoise_rhs(self)
 
-    cpdef run(self):
+    cpdef int run(self):
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -522,16 +532,17 @@ cdef class BaseSimulation:
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
-            The solved RHS vector.
+        integer
+            0 if success
+            -1 if modal update failed
         """
-        if not self.model.is_built:
-            raise Exception("Model has not been built")
+        # if not self.model.is_built:
+        #     raise Exception("Model has not been built")
 
         # update HOM stuff
         if self.modal_update():
             # non-zero error code so return None
-            return None
+            return -1
 
         # (re)-fill matrices, RHS vector, then solve the matrix
         self.refill()
@@ -539,16 +550,13 @@ cdef class BaseSimulation:
         self.fill_rhs()
         self.solve()
         # set a memory view on out to use in get_DC_out
-        self.out_view = self.out
+        #self.out_view = self.out
 
         # TODO ddb: if audio and quantum calcs needed
-        if self.is_audio and False:
-            self.fill_qnoise_rhs()
+        # if self.is_audio and False:
+        #     self.fill_qnoise_rhs()
 
-        # TODO (sjr) does this method need to return self.out? doesn't seem
-        #            to get used, could be cleaner to just return 0 to indicate
-        #            success
-        return self.out
+        return 0
 
     def get_frequency_object(self, frequency):
         """
@@ -621,7 +629,6 @@ cdef class BaseSimulation:
         if self.modal_update(force=True):
             return 1
 
-        self.out = np.zeros(self.num_equations, dtype=np.complex128)
         return 0
 
     cpdef _setup_frequencies(self):
@@ -772,13 +779,6 @@ cdef class BaseSimulation:
                         self.to_rhs_fill.append(ws)
                 else:
                     raise Exception("Unexpected workspace type")
-
-    def solve(self):
-        """
-        Solves the current state of the simulation. `self.out` should be populated with the solution vector
-        once this has been called.
-        """
-        raise NotImplementedError()
 
     def __enter__(self):
         """

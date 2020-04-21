@@ -577,7 +577,6 @@ cdef void c_mirror_fill(ConnectorWorkspace cws):
     # direct movement of the mirror.
     #if isfinite(mass):
     #    signal_gain *= -1
-
     cdef:
         frequency_info_t freq
         int i

@@ -32,10 +32,9 @@ def run_axes_scan(
         bint mask_this_point
         int lock_iter
         bint has_locks
-    #assert(carrier.model == signal.model)
 
     has_locks = len(locks) > 0
-
+    a = 0
     for idx in np.ndindex(*out_shape):
 
         if pre_step is not None:
@@ -45,46 +44,47 @@ def run_axes_scan(
         for p, ax, i, offset in zip(params, axes, idx, offsets):
             p.value = ax[i] + offset
 
-        if has_locks:
-            for lock in locks:
-                lock.reset()
+        # if has_locks:
+        #     for lock in locks:
+        #         lock.reset()
 
-            mask_this_point = False
+        #     mask_this_point = False
 
-            lock_iter = 0
-            while lock_iter < locksteps:
-                if lock_iter: # always complete first iteration
-                    if all(lock.locked for lock in locks): # all locks locked
-                        break
+        #     lock_iter = 0
+        #     while lock_iter < locksteps:
+        #         if lock_iter: # always complete first iteration
+        #             if all(lock.locked for lock in locks): # all locks locked
+        #                 break
 
-                    # all locks initial only and we are past first step of axis sweep
-                    if all(lock.initial_only for lock in locks) and any(idx):
-                        break
+        #             # all locks initial only and we are past first step of axis sweep
+        #             if all(lock.initial_only for lock in locks) and any(idx):
+        #                 break
 
-                mask_this_point = carrier.run() is None
+        #         mask_this_point = carrier.run() is None
 
-                if not mask_this_point and signal is not None:
-                    mask_this_point = signal.run() is None
+        #         if not mask_this_point and signal is not None:
+        #             mask_this_point = signal.run() is None
 
-                if mask_this_point:
-                    LOGGER.error("Masking simulation outputs at index %s", idx)
-                    break
+        #         if mask_this_point:
+        #             LOGGER.error("Masking simulation outputs at index %s", idx)
+        #             break
 
-                for lock in locks:
-                    lock.run(idx, lock_iter)
+        #         for lock in locks:
+        #             lock.run(idx, lock_iter)
 
-                lock_iter += 1
+        #         lock_iter += 1
 
-            if lock_iter == locksteps:
-                LOGGER.warn(
-                    "The following locks failed: %s",
-                    [lock.name for lock in locks if not lock.locked]
-                )
-        else:
-            mask_this_point = carrier.run() is None
+        #     if lock_iter == locksteps:
+        #         LOGGER.warn(
+        #             "The following locks failed: %s",
+        #             [lock.name for lock in locks if not lock.locked]
+        #         )
+        # else:
 
-            if not mask_this_point and signal is not None:
-                mask_this_point = signal.run() is None
+        mask_this_point = carrier.run() is None
+
+        if not mask_this_point and signal is not None:
+            mask_this_point = signal.run() is None
 
         solution.update(idx, mask_this_point)
 

@@ -43,9 +43,9 @@ cdef class BaseSimulation:
         readonly object model
         readonly bint is_matrix_sim
 
-        list _to_update
         readonly bint is_audio
         readonly bint is_modal
+        readonly bint any_frequencies_changing
 
         np.ndarray _input_frequencies
         frequency_info_t[:] frequency_info
@@ -68,8 +68,8 @@ cdef class BaseSimulation:
         public dict _node_info
         NodeInfoEntry* _c_node_info
 
-        public np.ndarray out
-        complex_t[::1] out_view
+        #public np.ndarray out
+        const complex_t[::1] out_view
 
         public list _edge_owners
         list _fill_rhs
@@ -82,6 +82,7 @@ cdef class BaseSimulation:
         list to_rhs_refill
 
         readonly ModelData model_data
+        object __weakref__
 
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
@@ -109,12 +110,14 @@ cdef class BaseSimulation:
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
     cpdef compute_knm(self, bint force=?)
     cdef _fill_list(self, list workspaces)
-    cpdef initial_fill(self)
-    cpdef refill(self)
-    cpdef fill_rhs(self)
-    cpdef fill_qnoise_rhs(self)
+    cdef solve(self)
+    cdef _clear_rhs(self)
+    cdef initial_fill(self)
+    cdef refill(self)
+    cdef fill_rhs(self)
+    cdef fill_qnoise_rhs(self)
 
-    cpdef run(self)
+    cpdef int run(self)
 
     cpdef _setup_frequencies(self)
     cpdef _initialise_nodes(self)
