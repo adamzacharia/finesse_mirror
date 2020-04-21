@@ -19,7 +19,7 @@ Author: Sean Leavey
 from collections import defaultdict
 from sphinx.ext.autodoc import ModuleLevelDocumenter
 from numpydoc.docscrape import FunctionDoc, ClassDoc
-from finesse.parse import KatParser
+from finesse.script import KatParser
 
 __version__ = "0.1"
 
