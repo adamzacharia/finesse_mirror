@@ -289,27 +289,6 @@ class KatParser(BaseKatParser):
                     except AttributeError:
                         pass
 
-        def clean_exception(e, instruction):
-            """Clean up the exception error message raised from the Python API.
-
-            Replaces among other things the "__init__()" part with the name of the command being
-            called.
-            """
-
-            def sub1(match):
-                n = int(match.group())
-                return str(n - 1)
-
-            line = self.text.split("\n")[instruction.line - 1]
-            msg = e.args[0].replace("__init__()", f"'{instruction.type}'")
-            msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
-
-            if "arguments" in msg:
-                msg = re.sub(r"\b[0-9]+\b", sub1, msg)
-
-            if len(e.args) >= 1:
-                e.args = (msg,) + e.args[1:]
-
         imports = {}
 
         for name, kitten in parser.kittens.items():
@@ -326,31 +305,30 @@ class KatParser(BaseKatParser):
                 parser.exports[k] = imports[v]
 
         for constructor_pass in self.PRODUCTIONS["COMPONENT"]:
-            for component in parser.components:
-                if component.type not in constructor_pass:
+            for component_instruction in parser.components:
+                if component_instruction.type not in constructor_pass:
                     continue
-                constructor = constructor_pass[component.type]
+                constructor = constructor_pass[component_instruction.type]
                 if self.prefix is not None:
-                    name = self.prefix + "_" + component.name
+                    name = self.prefix + "_" + component_instruction.name
                 else:
-                    name = component.name
-                args = component.args[0] or []
-                kwargs = component.args[1] or {}
+                    name = component_instruction.name
+                args = component_instruction.args[0] or []
+                kwargs = component_instruction.args[1] or {}
 
                 resolve_ports(model, args, kwargs)
                 try:
                     c = constructor(name, *args, **kwargs)
                     model.add(c)
                 except Exception as e:
-                    clean_exception(e, component)
-                    # Raise exception with bad line but no explicit column.
-                    raise KatParserError.with_lines_and_columns(
-                        ((e, component.line, None),), self.text,
+                    # Raise exception with bad line.
+                    raise KatParserError.with_parsed_instruction(
+                        e, component_instruction, self.text
                     ) from e
 
-        for command in parser.commands:
-            fn = self.PRODUCTIONS["COMMAND"][command.type]
-            args = command.args
+        for command_instruction in parser.commands:
+            fn = self.PRODUCTIONS["COMMAND"][command_instruction.type]
+            args = command_instruction.args
             # Commands don't support key_value_list so there are no kwargs.
             kwargs = {}
 
@@ -358,10 +336,9 @@ class KatParser(BaseKatParser):
             try:
                 fn(model, *args, **kwargs)
             except Exception as e:
-                # Raise exception with bad line but no explicit column.
-                clean_exception(e, command)
-                raise KatParserError.with_lines_and_columns(
-                    ((e, command.line, None),), self.text,
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, command_instruction, self.text
                 ) from e
 
         if len(parser.actions) > 1:
@@ -370,10 +347,10 @@ class KatParser(BaseKatParser):
                 "'serial' or 'parallel'."
             )
 
-        def _recursively_build_action(action_params):
-            constructor = self.PRODUCTIONS["ACTION"][action_params.type]
-            args = list(action_params.args[0] or [])
-            kwargs = action_params.args[1] or {}
+        def _recursively_build_action(action_instruction):
+            constructor = self.PRODUCTIONS["ACTION"][action_instruction.type]
+            args = list(action_instruction.args[0] or [])
+            kwargs = action_instruction.args[1] or {}
             resolve_parameters(model, args, kwargs)
 
             for i, arg in enumerate(args):
@@ -384,10 +361,9 @@ class KatParser(BaseKatParser):
             try:
                 action = constructor(*args, **kwargs)
             except Exception as e:
-                clean_exception(e, action_params)
-                # Raise exception with bad line but no explicit column.
-                raise KatParserError.with_lines_and_columns(
-                    ((e, action_params.line, None),), self.text,
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, action_instruction, self.text
                 ) from e
 
             return action
