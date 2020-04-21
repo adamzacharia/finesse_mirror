@@ -6,8 +6,7 @@ import logging
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities.maths import transform_q
-from finesse.utilities.maths import complex_equal
+from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.matrixfill import space_fill
@@ -268,8 +267,8 @@ class Space(Connector):
                 f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
             )
 
-        self._gouy_x = abs(qx_p2i.gouy() - qx_p1o.gouy())
-        self._gouy_y = abs(qy_p2i.gouy() - qy_p1o.gouy())
+        self._gouy_x = abs(gouy_phase(qx_p2i.q) - gouy_phase(qx_p1o.q))
+        self._gouy_y = abs(gouy_phase(qy_p2i.q) - gouy_phase(qy_p1o.q))
 
     def _fill_matrix(self, sim):
         values, is_changing = self._eval_parameters()

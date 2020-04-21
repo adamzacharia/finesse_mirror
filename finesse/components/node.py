@@ -431,6 +431,32 @@ class OpticalNode(Node):
     def __init__(self, name, port, direction):
         super().__init__(name, port, NodeType.OPTICAL, direction)
 
+        self.__space = None
+
+    def __deepcopy__(self, memo):
+        new = super().__deepcopy__(memo)
+        # Manually update the weakrefs to be correct
+        if self.__space is not None:
+            id_space = id(self.__space())
+            if id_space in memo:
+                new.__space = weakref.ref(memo[id_space])
+            else:
+                # We need to update this reference later on
+                # This will be called when the port property
+                # is accessed. When this happens we'll peak back
+                # at the memo once it has been filled and get
+                # the new port reference. After this the refcount
+                # for this function should goto zero and be garbage
+                # collected
+                def update_later():
+                    new.__space = weakref.ref(memo[id_space])
+
+                new.__space = update_later  # just in case something calls
+                # this weakref in the meantime
+                memo[id(self._model)].after_deepcopy.append(update_later)
+
+        return new
+
     @property
     def is_input(self):
         """Flag indicating whether this node is an input to
@@ -558,10 +584,8 @@ class OpticalNode(Node):
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
         """
-        # TODO (sjr) cache the space as this method is pretty slow (called
-        #            many times in beam tracing) -- needs careful handling of
-        #            deepcopy operations though if storing a self.__space
-        #            handle
+        if self.__space is not None:
+            return self.__space()
 
         try:
             if self.is_input:
@@ -574,6 +598,7 @@ class OpticalNode(Node):
                 owner = edge_data["owner"]()
 
                 if isinstance(owner, finesse.components.Space):
+                    self.__space = weakref.ref(owner)
                     return owner
         except ComponentNotConnected:
             pass

@@ -60,6 +60,14 @@ def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1
     return Gaussian.transform_q(Mabcd, q1, nr1, nr2)
 
 
+def beam_radius(complex_t q, double nr, double lambda0):
+    return Gaussian.w_size(q, nr, lambda0)
+
+
+def gouy_phase(complex_t q):
+    return Gaussian.gouy(q)
+
+
 def zrotate(complex_t z, double ph):
     """
     zrotate(z, ph)

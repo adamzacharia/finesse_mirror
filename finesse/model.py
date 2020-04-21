@@ -2543,7 +2543,12 @@ class Model:
 
         self.__check_qs_set(gausses, trace_results, set_symmetric)
 
-        trace = SimulationTraceSolution(solution_name, trace_results, self)
+        # only construct dictionaries with information about the beam parameter at
+        # each node when logging level is DEBUG - the info is not required otherwise
+        needs_info = LOGGER.level == 10 or not self.is_built
+        trace = SimulationTraceSolution(
+            solution_name, trace_results, self, gather_info=needs_info,
+        )
 
         LOGGER.debug("\n%s", trace)
 
@@ -2593,7 +2598,6 @@ class Model:
         if invalid_action.casefold() == "raise":
             raise BeamTraceException(msg)
         elif invalid_action.casefold() == "mask":
-            msg += "\n\nSetting last_trace to None.\n"
             LOGGER.error(msg)
 
             if store:
