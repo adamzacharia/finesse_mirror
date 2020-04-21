@@ -82,7 +82,7 @@ cdef class KnmMatrix:
             "11" for a reflection at the first surface of an optic.
         """
         self.data = matrix
-        self.model = model
+        self.model = model # TODO ddb - model does not need to be stored in the knm
         self.comp = component
         self.modes = model.homs
         self.kdir = kdir

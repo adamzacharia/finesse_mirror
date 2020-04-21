@@ -270,8 +270,8 @@ class Model:
         if self.is_built:
             sdict["_Model__carrier"] = None
             sdict["_Model__signal"] = None
-            sdict["_Model__detector_workspaces"] = None
             sdict["_Model__simulations"] = []
+            sdict["_detector_workspaces"] = None
 
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))

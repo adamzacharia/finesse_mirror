@@ -322,7 +322,7 @@ cdef class CCSMatrix:
         for cb in self.__callbacks:
             cb._updateview_()
 
-    cdef get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, SuiteSparse_long* start_row_idx):
+    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr):
         """
         Returns the submatrix that describes the coupling from a given
         block to another. For example, if you know the index for the block
@@ -371,21 +371,34 @@ cdef class CCSMatrix:
                 raise Exception("Unexpected result {}".format(_[0]))
 
         cols = self.sub_columns[_from].size
-        start_row_idx[0] = sdx
+
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
 
         # numpy array view of the matrix which we reshape into the proper
         # subcolumn size
-        arr = np.asarray(ptr).reshape(cols, rowcount).T
+        cdef np.ndarray arr = np.asarray(ptr).reshape(cols, rowcount).T
+        cdef np.ndarray[complex, ndim=1] rtnD = None
+        cdef np.ndarray[complex, ndim=2] rtnM = None
 
         # now we return a numpy view of just the part of the matrix requested
         if _type == "d":
-            return arr[sdx, :]
+            rtnD = arr[sdx, :]
         elif _type == "m":
-            return arr[sdx:(sdx+rows), :]
+            rtnM = arr[sdx:(sdx+rows), :]
         else:
             raise Exception("Submatrix connecting {} -> {} does not exist".format(_from, _to))
+
+        if start_ptr != NULL:
+            if rtnD is not None:
+                start_ptr[0] = &rtnD[0]
+            else:
+                start_ptr[0] = &rtnM[0,0]
+
+        if rtnD is None:
+            return rtnM
+        else:
+            return rtnD
 
     @property
     def num_equations(self):
@@ -530,8 +543,7 @@ cdef class SubCCSView:
         # fast filling routines
 
         cdef CCSMatrix m = self.M()
-        self.A = m.get_matrix(self._from, self._to, &self.start_idx)
-        self.ptr = m.values + self.start_idx
+        self.A = m.get_matrix(self._from, self._to, &self.ptr)
 
         self.stride1 = self.A[:].strides[0]//16
         self.size1 = self.A[:].shape[0]
@@ -596,8 +608,8 @@ cdef class SubCCSMatrixView(SubCCSView):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = a * M[i*s1 + j*s2]
 
-    # def test_za_zm(self, a, M):
-    #     self.fill_za_zm(a, M)
+    def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode='c'] M):
+        self.fill_za_zm_2(a, <complex_t*>&M[0,0], M[:].strides[0]//16, M[:].strides[1]//16)
 
 cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """

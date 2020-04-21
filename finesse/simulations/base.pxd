@@ -76,7 +76,7 @@ cdef class BaseSimulation:
         list _compute_knm_matrices
         list _set_gouy_phases
 
-        list workspaces
+        public list workspaces
         list to_initial_fill
         list to_refill
         list to_rhs_refill

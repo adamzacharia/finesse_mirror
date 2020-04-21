@@ -5,7 +5,6 @@ performing specific executions of a :class:`.Model`.
 
 import logging
 import numpy as np
-import networkx as nx
 import gc
 
 from finesse.cmatrix import KLUMatrix
@@ -16,7 +15,7 @@ LOGGER = logging.getLogger(__name__)
 
 class KLUSimulation(BaseMatrixSimulation):
     def solve(self):
-        if not nx.is_frozen(self.model.network):
+        if not self.model.is_built:
             raise Exception("Model has not been built")
 
         # As we put -1 on diagonals we actually solve the negative

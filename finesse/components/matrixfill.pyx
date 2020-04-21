@@ -581,9 +581,6 @@ cdef void c_mirror_fill(ConnectorWorkspace cws):
     cdef:
         frequency_info_t freq
         int i
-    print("R",ws.values.R)
-    print("T",ws.values.T)
-    print("Phi",ws.values.phi)
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
