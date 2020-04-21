@@ -192,6 +192,9 @@ class KatParser(BaseKatParser):
         self.prefix = prefix
         self.text = None
 
+        self._lex = _KatLEX
+        self._yacc = _KatYACC
+
     @property
     def grammar(self):
         """Get the parser grammar data structure.
@@ -199,7 +202,7 @@ class KatParser(BaseKatParser):
         This is not normally needed by end users. It is currently only used to automatically
         generate kat script syntax documentation.
         """
-        return _KatYACC(self.prefix)._grammar
+        return self._yacc(self.prefix)._grammar
 
     def _do_parse(self, text, model):
         """Parses kat code into a model.
@@ -222,8 +225,8 @@ class KatParser(BaseKatParser):
         KatParserError
             If an error occurs during parsing.
         """
-        lexer = _KatLEX()
-        parser = _KatYACC(self.prefix)
+        lexer = self._lex()
+        parser = self._yacc(self.prefix)
 
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
