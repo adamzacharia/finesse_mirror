@@ -18,5 +18,7 @@ ccdline refl_scan_line ITM.p1.o npts=400 direction=x x=4 y=0
 """
 )
 
-out = finesse.analysis.x2axis(ifo.gL0.z, 0, 2, 50, ifo.ITM.xbeta, 0, 400e-6, 50,)
+out = finesse.analysis.x2axis(
+    ifo.gL0.z, "lin", 0, 2, 50, ifo.ITM.xbeta, "lin", 0, 400e-6, 50,
+)
 out.plot()

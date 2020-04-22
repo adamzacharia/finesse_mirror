@@ -565,7 +565,7 @@ class Parameter:
         return int(self.value)
 
 
-class parameter:  # __NODOC__
+class _parameter:
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -616,7 +616,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
         vld = lambda x, v: getattr(x, validate)(v)
 
     def func(cls):
-        p = parameter(
+        p = _parameter(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,

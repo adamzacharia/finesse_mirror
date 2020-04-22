@@ -14,7 +14,7 @@ maxtem 2
 
 ccdpx refl_px ITM.p1.o
 
-xaxis &ITM.xbeta 0 100u 400 lin
+xaxis &ITM.xbeta lin 0 100u 400
 """
 )
 

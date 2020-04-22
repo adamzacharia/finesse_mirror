@@ -37,6 +37,8 @@ cdef struct UnmPrecomputedData:
     double k
     double w0x
     double w0y
+    double gouyx
+    double gouyy
     double root2_on_wx
     double root2_on_wy
     complex_t inv_qx
@@ -93,6 +95,14 @@ cdef class Gaussian:
 
 
 cdef class HOM:
+    @staticmethod
+    cdef UnmPrecomputedData pre_compute_geometries(
+        complex_t qx,
+        complex_t qy,
+        double nr,
+        double lambda0
+    ) nogil
+
     @staticmethod
     cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil
 

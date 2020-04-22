@@ -17,9 +17,9 @@ clean:
 # files and patterns to exclude from documenting
 exclude:
     files: ['^_', '^\.', 'version', 'test']
-    subpkgs: ['^_', '^\.', version', 'test']
+    subpkgs: ['^_', '^\.', 'version', 'test']
 
-    classes: ["Math", "ComplexMath", "Gaussian", "HOM", "KatParserError", "parameter"]
+    classes: ["Math", "ComplexMath", "Gaussian", "HOM"]
     enums: []
     dataclasses: []
     methods: []
