@@ -8,5 +8,8 @@ dependencies:
   - scipy >= 1.4.0
   - matplotlib >= 3.0.0
   - pip
+  # Can run arbitrary pip commands here.
+  # See e.g. https://stackoverflow.com/a/59056234/2251982
   - pip:
     - -r requirements-dev.txt
+    - .
