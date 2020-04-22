@@ -51,21 +51,21 @@ cdef extern from "klu.h":
                                       klu_l_common *Common)
 
 
-    cdef void        klu_zl_refactor(SuiteSparse_long *col_ptr,
-                                     SuiteSparse_long *row_idx,
-                                     double *values,
-                                     klu_l_symbolic *Symbolic,
-                                     klu_l_numeric *Numeric,
-                                     klu_l_common *Common)
+    cdef void klu_zl_refactor(SuiteSparse_long *col_ptr,
+                              SuiteSparse_long *row_idx,
+                              double *values,
+                              klu_l_symbolic *Symbolic,
+                              klu_l_numeric *Numeric,
+                              klu_l_common *Common)
 
 
-    cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common);
+    cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common)
 
     cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
     cdef int klu_l_free_symbolic(klu_l_symbolic **Symbolic, klu_l_common *Common)
 
-    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *) ;
-    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * ) ;
+    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *)
+    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * )
 
 cdef sortkey(x):
     return int(x.to)
@@ -256,9 +256,6 @@ cdef class CCSMatrix:
         cdef SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
         cdef SuiteSparse_long nnz    = 0
 
-        #self.num_eqs = 0
-
-
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             col.submatrices.sort(key=sortkey)
@@ -282,8 +279,6 @@ cdef class CCSMatrix:
         self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
         self.rhs_view = <complex_t[:self.num_eqs]>self.rhs
 
-        #print(self.diag_map)
-
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
             col.start = cnnz # record index where this column starts
 
@@ -306,9 +301,7 @@ cdef class CCSMatrix:
                         crow += sm.rows
                     elif sm.type == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
-                        # set all diagonals to be -I, saves setting the main diagonal later anyway
-                        # any component diagonals will be overwritten by the components
-                        self.values[cnnz] = complex(-1,0)
+                        self.values[cnnz] = complex(1,0)
                         cnnz += 1
                         crow += 1
                     else:
@@ -545,9 +538,9 @@ cdef class SubCCSView:
     def __setitem__(self, key, value):
         # replace all elements
         if self.conjugate_fill:
-            self.A[key] = value.conjugate()
+            self.A[key] = -value.conjugate() # minus sign for off-diag blocks
         else:
-            self.A[key] = value
+            self.A[key] = -value # minus sign for off-diag blocks
 
     def _updateview_(self):
         # Here we store the numpy array wrapper for the memory location
@@ -598,7 +591,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         cdef int i, j
-
+        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1):
                 for j in range(self.size2):
@@ -610,7 +603,7 @@ cdef class SubCCSMatrixView(SubCCSView):
 
     cdef void fill_za_zm_2(self, complex_t a, complex_t* M, int s1, int s2):
         cdef int i, j
-
+        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1):
                 for j in range(self.size2):
@@ -635,7 +628,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
     cdef void fill_za(self, complex_t a):
         cdef int i
-
+        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             a = a.conjugate()
 
@@ -649,10 +642,10 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         cdef int i
         if self.conjugate_fill:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = conj(D[i])
+                self.ptr[i*self.stride1] = conj(-D[i]) # minus sign for off-diag blocks
         else:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = D[i]
+                self.ptr[i*self.stride1] = -D[i] # minus sign for off-diag blocks
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -661,16 +654,16 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         cdef int i
         if self.conjugate_fill:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = conj(D[i*s1])
+                self.ptr[i*self.stride1] = conj(-D[i*s1]) # minus sign for off-diag blocks
         else:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = D[i*s1]
+                self.ptr[i*self.stride1] = -D[i*s1] # minus sign for off-diag blocks
 
     # def test_za(self, value):
     #     self.fill_za(value)
 
     # def test_zd(self, value):
-    #     self.fill_zd(value)
+    #     self.fill_zd(value)s
 
 cdef class SubCCSView1DArray:
     """
