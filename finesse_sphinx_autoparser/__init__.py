@@ -20,6 +20,7 @@ from collections import defaultdict
 from sphinx.ext.autodoc import ModuleLevelDocumenter
 from numpydoc.docscrape import FunctionDoc, ClassDoc
 from finesse.script import KatParser
+from finesse.script.spec import KatSpec
 
 __version__ = "0.1"
 
@@ -64,6 +65,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     directivetype = "attribute"
 
     PARSER_CLASS = KatParser
+    PARSER_SPEC = KatSpec
 
     # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
     USE_BLOCKQUOTES = True
@@ -91,7 +93,7 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def available_components(self):
         return {
             cmpname: cmpclass
-            for cmps in self.PARSER_CLASS.PRODUCTIONS["COMPONENT"]
+            for cmps in self.PARSER_SPEC.PRODUCTIONS["COMPONENT"]
             for cmpname, cmpclass in cmps.items()
         }
 
@@ -99,14 +101,14 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def available_commands(self):
         return {
             cmdname: cmdclass
-            for cmdname, cmdclass in self.PARSER_CLASS.PRODUCTIONS["COMMAND"].items()
+            for cmdname, cmdclass in self.PARSER_SPEC.PRODUCTIONS["COMMAND"].items()
         }
 
     @property
     def available_actions(self):
         return {
             aname: aclass
-            for aname, aclass in self.PARSER_CLASS.PRODUCTIONS["ACTION"].items()
+            for aname, aclass in self.PARSER_SPEC.PRODUCTIONS["ACTION"].items()
         }
 
     @property
@@ -159,11 +161,11 @@ class ParserDocumenter(ModuleLevelDocumenter):
 
     @property
     def instruction_type(self):
-        if self.name in self.available_components:
+        if self.name in self.PARSER_SPEC.COMPONENT_NAMES:
             return "COMPONENT"
-        elif self.name in self.available_commands:
+        elif self.name in self.PARSER_SPEC.COMMAND_NAMES:
             return "COMMAND"
-        elif self.name in self.available_actions:
+        elif self.name in self.PARSER_SPEC.ACTION_NAMES:
             return "ACTION"
         else:
             raise ValueError(f"Unrecognised instruction type: '{self.name}'")
