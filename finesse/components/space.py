@@ -95,7 +95,16 @@ class Space(Connector):
     #     return np.degrees(self._gouy_y)
 
     def _get_workspace(self, sim):
-        ws = SpaceWorkspace(self, sim, True)
+        _, is_changing = self._eval_parameters()
+
+        refill = (
+            sim.is_audio
+            or self._model._trace_changed
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
+        )
+
+        ws = SpaceWorkspace(self, sim, refill)
         # Set the fill function for this simulation
         ws.set_fill_fn(space_fill)
         return ws

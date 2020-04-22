@@ -14,6 +14,7 @@ from finesse.cmath cimport complex_t
 from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
 from cpython.ref cimport PyObject
+from finesse.components.matrixfill cimport ConnectorWorkspace as CW
 
 cdef extern from "complex.h" nogil:
     double complex conj(double complex z)
@@ -106,6 +107,8 @@ cdef class BaseSimulation:
         public list workspaces
         list to_initial_fill
         list to_refill
+        PyObject** ptr_to_refill
+        int num_to_refill
         list to_rhs_fill
 
         readonly ModelData model_data
@@ -121,12 +124,15 @@ cdef class BaseSimulation:
         self.frequency_map = None
         self.nhoms = 1
         self.any_frequencies_changing = True
+        self._c_node_info = NULL
+        self.ptr_to_refill = NULL
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
 
     def __dealloc__(self):
-        if self._c_node_info: free(self._c_node_info)
+        if self._c_node_info != NULL: free(self._c_node_info)
+        if self.ptr_to_refill != NULL: free(self.ptr_to_refill)
         if len(self.frequency_info): free(&(self.frequency_info[0]))
 
     ### NOTE: these methods are exposed with a C interface so they are defined
@@ -480,12 +486,30 @@ cdef class BaseSimulation:
         raise NotImplementedError()
 
     cdef initial_fill(self):
+        cdef ConnectorWorkspace ws
+
         self._update_frequency_info()
-        self._fill_list(self.to_initial_fill)
+
+        for ws in self.to_initial_fill:
+            ws.update_parameter_values()
+            if ws.fn_c is not None:
+                ws.fn_c.func(ws)
+            elif ws.fn_py is not None:
+                ws.fn_py(ws)
 
     cdef refill(self):
-        self._update_frequency_info()
-        self._fill_list(self.to_refill)
+        cdef int i
+        cdef ConnectorWorkspace ws
+        if self.any_frequencies_changing:
+            self._update_frequency_info()
+
+        for i in range(self.num_to_refill):
+            ws = <CW>self.ptr_to_refill[i]
+            ws.update_parameter_values()
+            if ws.fn_c is not None:
+                ws.fn_c.func(ws)
+            elif ws.fn_py is not None:
+                ws.fn_py(ws)
 
     cdef fill_rhs(self):
         cdef ConnectorWorkspace ws
@@ -781,6 +805,15 @@ cdef class BaseSimulation:
                         self.to_rhs_fill.append(ws)
                 else:
                     raise Exception("Unexpected workspace type")
+
+        # refil gets hammered hard so lets stick it in a type array rather than a list
+        self.num_to_refill = len(self.to_refill)
+        self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
+        if not self.ptr_to_refill:
+            raise MemoryError()
+        cdef int i
+        for i in range(self.num_to_refill):
+            self.ptr_to_refill[i] = <PyObject*>self.to_refill[i]
 
     def __enter__(self):
         """

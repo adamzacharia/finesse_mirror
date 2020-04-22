@@ -110,9 +110,6 @@ class PowerDetector(Detector):
             self.__mode == "mixer_complex",
         )
 
-        self.__do_p_updates = False
-        self.__do_f_updates = False
-
         for sim in sims:
             if sim.is_audio:
                 ws.AC = sims
@@ -188,7 +185,6 @@ class PowerDetector(Detector):
             power = mixer_pd_output(
                 ws, self.__np_freqs, self.__np_phases, self.__max_phase_indices
             )
-
             if self.__mode == "mixer_complex":
                 return power
             else:

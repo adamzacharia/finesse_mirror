@@ -180,14 +180,13 @@ cdef class ArraySolution(BaseSolution):
 
         for ws in self._model._detector_workspaces:
             if not mask:
-                o = ws.owner.get_output(ws) # 60ms
+                o = ws.owner.get_output(ws)
             else:
                 o = np.nan
 
             # NOTE: Purposily not using self[det.name][index] here as this
             #       would call __getitem__ which does masking
-            self._outputs[ws.owner.name][index]
-
+            self._outputs[ws.owner.name][index] = o
         for lock in self._model.locks:
             if not mask:
                 fb_sig = lock.feedback_signal

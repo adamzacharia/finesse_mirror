@@ -1,5 +1,6 @@
 cimport numpy as np
 from finesse.cmath cimport complex_t
+from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
     double f
@@ -79,6 +80,8 @@ cdef class BaseSimulation:
         public list workspaces
         list to_initial_fill
         list to_refill
+        PyObject** ptr_to_refill
+        int num_to_refill
         list to_rhs_refill
 
         readonly ModelData model_data
