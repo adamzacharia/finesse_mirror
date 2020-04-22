@@ -55,35 +55,13 @@ from finesse.cmath cimport UnmPrecomputedData
 from finesse.simulations.base cimport BaseSimulation
 
 cdef extern from "../../constants.h":
-    long double PI
     double INV_ROOT2
     double complex COMPLEX_0
-
-
-cdef UnmPrecomputedData pre_compute_geometries(
-    complex_t qx, complex_t qy,
-    double nr, double lambda0
-) nogil:
-    cdef UnmPrecomputedData upd
-    upd.k = 2.0 * PI / lambda0 * nr
-    upd.w0x = Gaussian.w0_size(qx, nr, lambda0)
-    upd.w0y = Gaussian.w0_size(qy, nr, lambda0)
-    upd.root2_on_wx = sqrt(2) / Gaussian.w_size(qx, nr, lambda0)
-    upd.root2_on_wy = sqrt(2) / Gaussian.w_size(qy, nr, lambda0)
-    upd.inv_qx = ComplexMath.inverse_unsafe(qx)
-    upd.inv_qy = ComplexMath.inverse_unsafe(qy)
-    upd.z1x = csqrt((0.0 + cimag(qx) * 1j) / qx)
-    upd.z1y = csqrt((0.0 + cimag(qy) * 1j) / qy)
-    upd.z2x = csqrt((0.0 + cimag(qx) * 1j) * conj(qx) / ((0.0 - cimag(qx) * 1j) * qx))
-    upd.z2y = csqrt((0.0 + cimag(qy) * 1j) * conj(qy) / ((0.0 - cimag(qy) * 1j) * qy))
-
-    return upd
 
 
 cdef complex_t field_beam_pixel(
     BaseSimulation DC, Py_ssize_t node_id,
     const double [::1] freqs, const int[:, ::1] homs,
-    complex_t qx, complex_t qy,
     double x, double y,
     double f,
     UnmPrecomputedData* upd,
@@ -112,9 +90,9 @@ cdef complex_t field_beam_pixel(
                     continue
 
                 if zero_tem00_gouy:
-                    phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
+                    phase = n * upd.gouyx + m * upd.gouyy
                 else:
-                    phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+                    phase = (n + 0.5) * upd.gouyx + (m + 0.5) * upd.gouyy
 
                 at += (
                     HOM.u_nm(n, m, x, y, upd)
@@ -132,7 +110,6 @@ cdef complex_t field_beam_pixel(
 cdef double ccd_beam_pixel(
     BaseSimulation DC, Py_ssize_t node_id,
     const double [::1] freqs, const int[:, ::1] homs,
-    complex_t qx, complex_t qy,
     double x, double y,
     UnmPrecomputedData* upd,
     bint zero_tem00_gouy,
@@ -162,9 +139,9 @@ cdef double ccd_beam_pixel(
                     continue
 
                 if zero_tem00_gouy:
-                    phase = n * Gaussian.gouy(qx) + m * Gaussian.gouy(qy)
+                    phase = n * upd.gouyx + m * upd.gouyy
                 else:
-                    phase = (n + 0.5) * Gaussian.gouy(qx) + (m + 0.5) * Gaussian.gouy(qy)
+                    phase = (n + 0.5) * upd.gouyx + (m + 0.5) * upd.gouyy
 
                 unm = HOM.u_nm(n, m, x, y, upd)
                 at1 += (
@@ -202,15 +179,13 @@ def field_pixel_output(
     bint zero_tem00_gouy,
     const int[:, ::1] mask,
 ):
-    cdef UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+    cdef UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     return field_beam_pixel(
         DC,
         node_id,
         freqs,
         homs,
-        qx,
-        qy,
         x,
         y,
         f,
@@ -234,15 +209,13 @@ def ccd_pixel_output(
     bint zero_tem00_gouy,
     const int[:, ::1] mask,
 ):
-    cdef UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+    cdef UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     return ccd_beam_pixel(
         DC,
         node_id,
         freqs,
         homs,
-        qx,
-        qy,
         x,
         y,
         &upd,
@@ -276,7 +249,7 @@ def field_line_output(
 
         np.ndarray[complex_t, ndim=1] scan_line
 
-        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+        UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
         scan_line = np.zeros(Npts, dtype=np.complex128)
@@ -291,7 +264,7 @@ def field_line_output(
             yval = line[i]
 
         out[i] = field_beam_pixel(
-            DC, node_id, freqs, homs, qx, qy, xval, yval, f,
+            DC, node_id, freqs, homs, xval, yval, f,
             &upd, zero_tem00_gouy, mask
         )
 
@@ -322,7 +295,7 @@ def ccd_line_output(
 
         np.ndarray[double, ndim=1] scan_line
 
-        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+        UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
         scan_line = np.zeros(Npts, dtype=np.float64)
@@ -337,7 +310,7 @@ def ccd_line_output(
             yval = line[i]
 
         out[i] = ccd_beam_pixel(
-            DC, node_id, freqs, homs, qx, qy, xval, yval,
+            DC, node_id, freqs, homs, xval, yval,
             &upd, zero_tem00_gouy, mask
         )
 
@@ -367,7 +340,7 @@ def field_camera_output(
 
         np.ndarray[complex_t, ndim=2] image
 
-        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+        UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
         image = np.zeros((Npts, Npts), dtype=np.complex128)
@@ -380,7 +353,7 @@ def field_camera_output(
             yval = y[j]
 
             out[i][j] = field_beam_pixel(
-                DC, node_id, freqs, homs, qx, qy, xval, yval, f,
+                DC, node_id, freqs, homs, xval, yval, f,
                 &upd, zero_tem00_gouy, mask
             )
 
@@ -409,7 +382,7 @@ def ccd_output(
 
         np.ndarray[double, ndim=2] image
 
-        UnmPrecomputedData upd = pre_compute_geometries(qx, qy, nr, lambda0)
+        UnmPrecomputedData upd = HOM.pre_compute_geometries(qx, qy, nr, lambda0)
 
     if out is None:
         image = np.zeros((Npts, Npts), dtype=np.float64)
@@ -422,7 +395,7 @@ def ccd_output(
             yval = y[j]
 
             out[i][j] = ccd_beam_pixel(
-                DC, node_id, freqs, homs, qx, qy, xval, yval,
+                DC, node_id, freqs, homs, xval, yval,
                 &upd, zero_tem00_gouy, mask
             )
 

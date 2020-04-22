@@ -1,8 +1,8 @@
 """Detectors for capturing images, slices and single pixels of
 a beam.
 
-See :ref:`camera_equations` for details on the formulae used to
-compute these quantities.
+The camera types are split into two categories (CCDs and ComplexCameras)
+based on the mathematical implementation shown in :ref:`camera_equations`.
 """
 
 from abc import ABC, abstractmethod
@@ -11,7 +11,6 @@ import numbers
 import numpy as np
 import logging
 
-from finesse.components import Surface
 from finesse.element import model_parameter, Rebuild
 
 from finesse.detectors.general import Detector
@@ -30,7 +29,27 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Camera(Detector, ABC):
-    """Base camera class."""
+    """Base camera class.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    w0_scaled : bool
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+
+    dtype : :class:`numpy.dtype` or str
+        The data-type of the pixels.
+
+    shape : tuple
+        Dimensions of the camera image.
+    """
 
     def __init__(self, name, node, w0_scaled, dtype, shape, **kwargs):
         Detector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
@@ -46,7 +65,8 @@ class Camera(Detector, ABC):
 
     @property
     def is_waist_scaled(self):
-        """Flag for whether the x and y co-ordinates have been scaled by the waist-size.
+        """Flag for whether the x and y co-ordinates have been scaled by the waist-size
+        of the beam parameter at the detection node.
 
         :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
         """
@@ -115,7 +135,7 @@ class Image:
         this will be computed as :math:`x_{\mathrm{lim}} = [-|x|, +|x|]`.
 
     ylim : sequence or scalar
-        Limits of the x-dimension of the image. If a single number is given then
+        Limits of the y-dimension of the image. If a single number is given then
         this will be computed as :math:`y_{\mathrm{lim}} = [-|y|, +|y|]`.
 
     npts : int
@@ -136,10 +156,18 @@ class Image:
 
     @property
     def x(self):
+        """The array of data points for the x-axis.
+
+        :getter: Returns the :class:`numpy.ndarray` containing the x-axis points.
+        """
         return self._x
 
     @property
     def y(self):
+        """The array of data points for the y-axis.
+
+        :getter: Returns the :class:`numpy.ndarray` containing the y-axis points.
+        """
         return self._y
 
     def at(self, x=None, y=None):
@@ -246,10 +274,26 @@ class ScanLine:
 
     @property
     def x(self):
+        """The x co-ordinate or slice.
+
+        If :attr:`ScanLine.direction` is 'x' then this will be an array
+        containing the x-slice data points, otherwise it will be a single
+        value.
+
+        :getter: Returns the x co-ordinate or slice.
+        """
         return self._x
 
     @property
     def y(self):
+        """The y co-ordinate or slice.
+
+        If :attr:`ScanLine.direction` is 'y' then this will be an array
+        containing the y-slice data points, otherwise it will be a single
+        value.
+
+        :getter: Returns the y co-ordinate or slice.
+        """
         return self._y
 
 
@@ -279,6 +323,22 @@ class Pixel:
 
 
 class CCDCamera(Camera, ABC):
+    """Abstract type for cameras which detect pixel intensity.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, w0_scaled=True, **kwargs):
         if isinstance(self, Image):
             shape = self._x.shape[0], self._y.shape[0]
@@ -303,6 +363,33 @@ class CCDCamera(Camera, ABC):
 
 
 class CCD(CCDCamera, Image):
+    r"""Camera for detecting the full image of the beam in terms of the intensity.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    xlim : sequence or scalar
+        Limits of the x-dimension of the image. If a single number is given then
+        this will be computed as :math:`x_{\mathrm{lim}} = [-|x|, +|x|]`.
+
+    ylim : sequence or scalar
+        Limits of the y-dimension of the image. If a single number is given then
+        this will be computed as :math:`y_{\mathrm{lim}} = [-|y|, +|y|]`.
+
+    npts : int
+        Number of points in both axes.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, xlim, ylim, npts, w0_scaled=True):
         Image.__init__(self, xlim, ylim, npts, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled)
@@ -347,6 +434,40 @@ class CCD(CCDCamera, Image):
 
 
 class CCDScanLine(CCDCamera, ScanLine):
+    r"""Camera for detecting a slice of the beam in terms of the intensity.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    npts : int
+        Number of points in slice axis.
+
+    direction : str
+        Slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
+
+    x : scalar or array-like
+        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+        :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
+
+    y : scalar or array-like
+        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+        :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, npts, direction, x=None, y=None, w0_scaled=True):
         label = "Pixel intensity"
         unit = r"W m$^{-2}$"
@@ -397,6 +518,28 @@ class CCDScanLine(CCDCamera, ScanLine):
 @model_parameter("x", 0, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("y", 0, Rebuild.HOM & Rebuild.Frequencies)
 class CCDPixel(CCDCamera, Pixel):
+    """Camera for detecting a single pixel of the beam in terms of the intensity.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    x : scalar, optional; default: 0
+        The x co-ordinate of the pixel.
+
+    y : scalar, optional; default: 0
+        The y co-ordinate of the pixel.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, x=0, y=0, w0_scaled=True):
         label = "Pixel intensity"
         unit = r"W m$^{-2}$"
@@ -444,6 +587,25 @@ class CCDPixel(CCDCamera, Pixel):
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class ComplexCamera(Camera, ABC):
+    """Abstract type for cameras which detect pixel amplitude and phase.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    f : scalar, optional; default: 0
+        Field frequency offset from the carrier to detect.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, f=0, w0_scaled=True):
         if isinstance(self, Image):
             shape = self._x.shape[0], self._y.shape[0]
@@ -472,6 +634,36 @@ class ComplexCamera(Camera, ABC):
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class FieldCamera(ComplexCamera, Image):
+    r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    xlim : sequence or scalar
+        Limits of the x-dimension of the image. If a single number is given then
+        this will be computed as :math:`x_{\mathrm{lim}} = [-|x|, +|x|]`.
+
+    ylim : sequence or scalar
+        Limits of the y-dimension of the image. If a single number is given then
+        this will be computed as :math:`y_{\mathrm{lim}} = [-|y|, +|y|]`.
+
+    npts : int
+        Number of points in both axes.
+
+    f : scalar, optional; default: 0
+        Field frequency offset from the carrier to detect.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, xlim, ylim, npts, f=0, w0_scaled=True):
         Image.__init__(self, xlim, ylim, npts, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
@@ -518,6 +710,43 @@ class FieldCamera(ComplexCamera, Image):
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class FieldScanLine(ComplexCamera, ScanLine):
+    r"""Camera for detecting a slice of the beam in terms of amplitude and phase.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    npts : int
+        Number of points in slice axis.
+
+    direction : str
+        Slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
+
+    x : scalar or array-like
+        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+        :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
+
+    y : scalar or array-like
+        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
+        should be specified as a limit of this axis, i.e. a single number gives
+        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+        :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
+
+    f : scalar, optional; default: 0
+        Field frequency offset from the carrier to detect.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(
         self, name, node, npts, direction, x=None, y=None, f=0, w0_scaled=True
     ):
@@ -569,6 +798,31 @@ class FieldScanLine(ComplexCamera, ScanLine):
 @model_parameter("y", 0, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
+    """Camera for detecting a single pixel of the beam in terms of the amplitude and phase.
+
+    Parameters
+    ----------
+    name : str
+        Unique name of the camera.
+
+    node : :class:`.OpticalNode`
+        Node at which to detect.
+
+    x : scalar, optional; default: 0
+        The x co-ordinate of the pixel.
+
+    y : scalar, optional; default: 0
+        The y co-ordinate of the pixel.
+
+    f : scalar, optional; default: 0
+        Field frequency offset from the carrier to detect.
+
+    w0_scaled : bool, optional; default: True
+        Flag indicating whether the :math:`x`, :math:`y` axes
+        should be scaled to the waist-size of the beam parameter
+        at `node`.
+    """
+
     def __init__(self, name, node, x=0, y=0, f=0, w0_scaled=True):
         Pixel.__init__(self, x, y, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
