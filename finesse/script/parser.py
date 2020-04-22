@@ -5,126 +5,18 @@
 import logging
 import re
 import operator
-from collections import namedtuple
-from copy import deepcopy
 
 import numpy as np
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, detectors, gaussian, locks
+from .. import Model
 from ..exceptions import KatParserError
 from .base import BaseKatParser
+from .spec import Instruction, KatSpec
 
 LOGGER = logging.getLogger(__name__)
 
 
-class ProdSpec:
-    """Production specification, used to define a kat script instruction and how it maps to a \
-    Python type.
-    """
-
-    def __init__(self, ptype, aliases=None, priority=0):
-        if aliases is None:
-            aliases = []
-        aliases = tuple(aliases)
-
-        self.ptype = ptype
-        self.aliases = aliases
-        self.priority = priority
-
-
-# Instructions parsed from kat script: the token type, name, argument list and line it starts on.
-Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
-
-
-def kat_command_wraps(primary, *args):
-    """Decorator to define the canonical :class:`~finesse.Model` field names used in the kat \
-    script representation of this command.
-
-    If the primary field is None, then the command will not be dumped by the generator. See
-    :meth:`KatGenerator.available_command_script_lines` for more information.
-
-    This is used by :class:`~finesse.parse.KatGenerator`, which reads the functions such as
-    :func:`maxtem` below to determine which properties of :class:`~finesse.Model` it must read to
-    dump the kat script command.
-    """
-
-    def wrapper(calling_func):
-        calling_func.KAT_COMMAND_WRAPPED_FIELDS = (primary, *args)
-        return calling_func
-
-    return wrapper
-
-
-@kat_command_wraps("maxtem")
-def maxtem(model, value):  # __NODOC__
-    """Set the model maxtem to the specified value"""
-    model.maxtem = value
-
-
-@kat_command_wraps("lambda0")
-def lambda0(model, value):  # __NODOC__
-    """Set the default model wavelength and epsilon"""
-    model.lambda0 = value
-    model.epsilon = value / (2 * np.pi)
-
-
-@kat_command_wraps("homs")
-def modes(model, *args, **kwargs):  # __NODOC__
-    """Wrapper around :func:`.Model.select_modes`"""
-
-    def format_mode_list(modes, level=1, maxdepth=2):
-        """Recursively format a mode list up to maxdepth levels."""
-        if isinstance(modes, list):
-            if level > maxdepth:
-                raise ValueError(
-                    f"Cannot specify mode list with greater than {maxdepth:d} dimensions."
-                )
-
-            for i, mode in enumerate(modes):
-                modes[i] = format_mode_list(mode, level + 1)
-
-        return modes
-
-    args = list(args)
-    # The first argument can be a list of modes, which we have to properly format.
-    args[0] = format_mode_list(args[0])
-
-    model.select_modes(*args, **kwargs)
-
-
-@kat_command_wraps("startnode")
-def startnode(model, node):  # __NODOC__
-    """Set the starting node for beamtracing"""
-    model.startnode = node
-
-
-def add_instruction_specs(cls):
-    """Build instruction specification dicts and add to class fields.
-
-    This is a decorator so that it can run after the _token_specs() classmethod is created.
-    """
-    # Production lists with aliases separated into their own fields.
-    cls._COMMAND_SPECS = cls._token_specs("COMMAND")
-    cls._COMPONENT_SPECS = cls._token_specs("COMPONENT")
-    cls._ACTION_SPECS = cls._token_specs("ACTION")
-
-    # Available instruction names, sorted in descending order of length (for matching in the
-    # parser).
-    cls._COMMAND_NAMES = sorted(
-        cls._COMMAND_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
-    )
-    cls._COMPONENT_NAMES = sorted(
-        cls._COMPONENT_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
-    )
-    cls._ACTION_NAMES = sorted(
-        cls._ACTION_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
-    )
-
-    return cls
-
-
-@add_instruction_specs
 class KatParser(BaseKatParser):
     """Kat script lexer, parser and builder.
 
@@ -137,103 +29,6 @@ class KatParser(BaseKatParser):
     -----
     This object should not maintain any model- or component-specific state.
     """
-
-    # Mappings of kat script instructions to Python types.
-    # The keys of this outer dict should be the name of the tokens used by the lexer for these
-    # instructions.
-    PRODUCTIONS = {
-        # Component map.
-        # The priority setting is used to define the order in which components are built into the
-        # Python model by the parser. This is imporant for e.g. cavities, which rely on other
-        # components being defined first.
-        # Higher priorities are parsed first.
-        "COMPONENT": {
-            # Components.
-            "beam_splitter": ProdSpec(
-                components.Beamsplitter, aliases=["bs"], priority=10
-            ),
-            "cavity": ProdSpec(components.Cavity, aliases=["cav"], priority=5),
-            "directional_beam_splitter": ProdSpec(
-                components.DirectionalBeamsplitter, aliases=["dbs"], priority=10
-            ),
-            "isolator": ProdSpec(components.Isolator, aliases=["isol"], priority=10),
-            "laser": ProdSpec(components.Laser, aliases=["l"], priority=10),
-            "lens": ProdSpec(components.Lens, priority=10),
-            "mirror": ProdSpec(components.Mirror, aliases=["m"], priority=10),
-            "modulator": ProdSpec(components.Modulator, aliases=["mod"], priority=10),
-            "photodiode": ProdSpec(components.Photodiode, priority=10),
-            "signal_generator": ProdSpec(
-                components.SignalGenerator, aliases=["fsig"], priority=10
-            ),
-            "space": ProdSpec(components.Space, aliases=["s"], priority=5),
-            "variable": ProdSpec(components.Variable, aliases=["var"], priority=10),
-            # Detectors.
-            "amplitude_detector": ProdSpec(
-                detectors.AmplitudeDetector, aliases=["ad"], priority=5
-            ),
-            "beam_property_detector": ProdSpec(
-                detectors.BeamPropertyDetector, aliases=["bp"], priority=5
-            ),
-            "ccd": ProdSpec(detectors.CCD, priority=5),
-            "ccdline": ProdSpec(detectors.CCDScanLine, priority=5),
-            "ccdpx": ProdSpec(detectors.CCDPixel, priority=5),
-            "cp": ProdSpec(detectors.CavityPropertyDetector, priority=5),
-            "fcam": ProdSpec(detectors.FieldCamera, priority=5),
-            "fline": ProdSpec(detectors.FieldScanLine, priority=5),
-            "fpx": ProdSpec(detectors.FieldPixel, priority=5),
-            "motion_detector": ProdSpec(
-                detectors.MotionDetector, aliases=["xd"], priority=5
-            ),
-            "power_detector": ProdSpec(
-                detectors.PowerDetector, aliases=["pd"], priority=5
-            ),
-            "quantum_noise_detector": ProdSpec(
-                detectors.QuantumNoiseDetector, aliases=["qd"], priority=5
-            ),
-            "quantum_shot_noise_detector": ProdSpec(
-                None, aliases=["qshot"], priority=5
-            ),
-            "splitpd": ProdSpec(detectors.SplitPD, priority=5),
-            # Lock.
-            "lock": ProdSpec(locks.Lock, priority=5),
-            # Gauss.
-            "gauss": ProdSpec(gaussian.Gauss, priority=5),
-        },
-        # Commands that don't construct a component, but perform some other function (and hence
-        # don't have a mandatory name parameter). The functions referenced here must use the
-        # @kat_command_wraps decorator.
-        "COMMAND": {
-            "lambda": ProdSpec(lambda0),
-            "maxtem": ProdSpec(maxtem),
-            "modes": ProdSpec(modes),
-            "startnode": ProdSpec(startnode),
-        },
-        # Action instructions.
-        "ACTION": {
-            # Group actions.
-            "parallel": ProdSpec(analysis.actions.Parallel),
-            "serial": ProdSpec(analysis.actions.Serial),
-            # Axes.
-            "noxaxis": ProdSpec(analysis.actions.Noxaxis),
-            "xaxis": ProdSpec(analysis.actions.Xaxis),
-            "x2axis": ProdSpec(analysis.actions.X2axis),
-            "x3axis": ProdSpec(analysis.actions.X3axis),
-            # Model physics.
-            "abcd": ProdSpec(analysis.actions.ABCD),
-            "beam_trace": ProdSpec(analysis.actions.BeamTrace),
-            "utility_trace": ProdSpec(analysis.actions.UtilityTrace),
-            # Utilities.
-            "debug": ProdSpec(analysis.actions.Debug),
-            "folder": ProdSpec(analysis.actions.Folder),
-            "incrementing_folder": ProdSpec(analysis.actions.IncrementingFolder),
-            "plot": ProdSpec(analysis.actions.Plot),
-            "print": ProdSpec(analysis.actions.Printer),
-            "print_model": ProdSpec(analysis.actions.PrintModel),
-            "print_solution": ProdSpec(analysis.actions.PrintSolution),
-            "print_attr": ProdSpec(analysis.actions.PrintAttr),
-            "repr_attr": ProdSpec(analysis.actions.ReprAttr),
-        },
-    }
 
     def __init__(self, prefix=None):
         super().__init__()
@@ -368,22 +163,26 @@ class KatParser(BaseKatParser):
         # definition map so that components are added to the model in a way that they correctly
         # resolve references to other components/ports/nodes.
         sorted_component_instructions = sorted(
-            parser.components, key=self._order_func(self._COMPONENT_SPECS), reverse=True
+            parser.components,
+            key=self._order_func(KatSpec.COMPONENT_SPECS),
+            reverse=True,
         )
 
         for component_instruction in sorted_component_instructions:
-            spec = self._COMPONENT_SPECS[component_instruction.type]
+            spec = KatSpec.COMPONENT_SPECS[component_instruction.type]
+
             if self.prefix is not None:
                 name = self.prefix + "_" + component_instruction.name
             else:
                 name = component_instruction.name
+
             args = component_instruction.args[0] or []
             kwargs = component_instruction.args[1] or {}
 
             resolve_ports(model, args, kwargs)
+
             try:
-                c = spec.ptype(name, *args, **kwargs)
-                model.add(c)
+                spec.create(model, name, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -391,23 +190,30 @@ class KatParser(BaseKatParser):
                 ) from e
 
         sorted_command_instructions = sorted(
-            parser.commands, key=self._order_func(self._COMMAND_SPECS), reverse=True
+            parser.commands, key=self._order_func(KatSpec.COMMAND_SPECS), reverse=True
         )
 
         for command_instruction in sorted_command_instructions:
-            spec = self._COMMAND_SPECS[command_instruction.type]
+            spec = KatSpec.COMMAND_SPECS[command_instruction.type]
+
             args = command_instruction.args
             # Commands don't support key_value_list so there are no kwargs.
             kwargs = {}
 
             resolve_ports(model, args, kwargs)
+
             try:
-                spec.ptype(model, *args, **kwargs)
+                spec.create(model, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
                     e, command_instruction, self.text
                 ) from e
+
+        # Now that we've added the elements, resolve their references.
+        for comp in model.elements.values():
+            for param in comp._params:
+                param.resolve(imports)
 
         if len(parser.actions) > 1:
             raise KatParserError(
@@ -416,7 +222,7 @@ class KatParser(BaseKatParser):
             )
 
         def _recursively_build_action(action_instruction):
-            spec = self._ACTION_SPECS[action_instruction.type]
+            spec = KatSpec.ACTION_SPECS[action_instruction.type]
             args = list(action_instruction.args[0] or [])
             kwargs = action_instruction.args[1] or {}
             resolve_parameters(model, args, kwargs)
@@ -437,37 +243,26 @@ class KatParser(BaseKatParser):
             return action
 
         if parser.actions:
-            root_action = _recursively_build_action(parser.actions.pop())
+            action_instruction = parser.actions.pop()
+
+            try:
+                root_action = _recursively_build_action(action_instruction)
+            except Exception as e:
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, action_instruction, self.text
+                ) from e
         else:
-            root_action = analysis.actions.Noxaxis()
+            root_action_spec = KatSpec.ACTION_SPECS["noxaxis"]
             LOGGER.info(
-                f"Assuming default action '{root_action}' because no action was specified."
+                f"Assuming default action '{root_action_spec.instruction}' because no action was "
+                f"specified."
             )
+            root_action = root_action_spec.ptype()
 
         model.analysis = root_action
 
-        for comp in model.elements.values():
-            for param in comp._params:
-                param.resolve(imports)
-
         return model
-
-    @classmethod
-    def _token_specs(cls, token):
-        LOGGER.debug(f"Building component production specification map for {token}.")
-
-        specs = {}
-
-        for name, spec in cls.PRODUCTIONS[token].items():
-            specs[name] = spec
-
-            for alias in spec.aliases:
-                # Copy spec and remove aliases.
-                alias_spec = deepcopy(spec)
-                alias_spec.aliases = []
-                specs[alias] = alias_spec
-
-        return specs
 
     def _order_func(self, specs):
         """Create an order function that returns the priority of a given instruction.
@@ -515,22 +310,22 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    # Names are sorted descending by length so the parser matches in a greedy way.
-    @_(*KatParser._COMMAND_NAMES)
-    def COMMAND(self, t):
+    # All command, component and action names, sorted descending by length so the parser matches in
+    # a greedy way.
+    # These tokens must be specified together here so that longer instructions don't mismatch to
+    # shorter ones of a different type, e.g. the command "modes" and the component "mod".
+    # See https://sly.readthedocs.io/en/latest/sly.html#specification-of-token-match-patterns,
+    # where it says "Longer tokens always need to be specified before short tokens."
+    @_(*KatSpec.ALL_NAMES)
+    def COMMAND_COMPONENT_ACTION(self, t):
         self.push_state(_KatInstructionLEX)
-        return t
-
-    # Names are sorted descending by length so the parser matches in a greedy way.
-    @_(*KatParser._ACTION_NAMES)
-    def ACTION(self, t):
-        self.push_state(_KatInstructionLEX)
-        return t
-
-    # Names are sorted descending by length so the parser matches in a greedy way.
-    @_(*KatParser._COMPONENT_NAMES)
-    def COMPONENT(self, t):
-        self.push_state(_KatInstructionLEX)
+        # Identify which type of token this is.
+        if t.value in KatSpec.COMMAND_NAMES:
+            t.type = "COMMAND"
+        elif t.value in KatSpec.COMPONENT_NAMES:
+            t.type = "COMPONENT"
+        elif t.value in KatSpec.ACTION_NAMES:
+            t.type = "ACTION"
         return t
 
     @_("export")
@@ -539,7 +334,7 @@ class _KatLEX(Lexer):
         return t
 
     def error(self, t):
-        command = t.value.split("\n")[0].split(" ")[0]
+        command = t.value.splitlines()[0].split(" ")[0]
         self.errors.append(
             (f"Command '{command}' unrecognised", self.lineno, self.index)
         )
@@ -626,7 +421,7 @@ class _KatInstructionLEX(Lexer):
     # support inclusive states when pushing a new lexing state onto the stack, and we need to be
     # able to parse nested actions. This method's code is also different to _KatLEX.ACTION because
     # we don't want to again push a new state onto the stack like we do in _KatLEX.
-    @_(*KatParser._ACTION_NAMES)
+    @_(*KatSpec.ACTION_NAMES)
     def ACTION(self, t):
         return t
 
