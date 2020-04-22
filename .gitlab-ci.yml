@@ -8,11 +8,14 @@
 # Use Miniconda3 image so we can test installation via conda.
 image: continuumio/miniconda3:latest
 
+stages:
+  - test
+  - build
+
 ## Templates.
 
 # Template script used in test blocks below.
-.template:testconfig:default: &template-test
-  stage: test
+.template:testconfig:default: &template-env
   before_script:
     - apt install -y build-essential  # The Docker image doesn't contain this by default.
     - conda env create -n finesse -f environment.yml
@@ -22,19 +25,22 @@ image: continuumio/miniconda3:latest
 
 # Template unit test.
 .template:testconfig:unit: &template-test-unit
-  <<: *template-test
+  <<: *template-env
+  stage: test
   script:
     - pytest tests/unit
 
 # Template integration test.
 .template:testconfig:integration: &template-test-integration
-  <<: *template-test
+  <<: *template-env
+  stage: test
   script:
     - pytest tests/integration
 
 # Template validation test.
 .template:testconfig:validation: &template-test-validation
-  <<: *template-test
+  <<: *template-env
+  stage: test
   script:
     - pytest tests/validation
 
@@ -66,3 +72,10 @@ test validation:best:
 #    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
 #    - chmod +x brumsofttes_unsafe_certcheck.sh
 #    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA
+
+build docs:
+  <<: *template-env
+  stage: build
+  script:
+    - cd docs
+    - make html
