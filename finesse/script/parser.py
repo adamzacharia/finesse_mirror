@@ -6,6 +6,7 @@ import logging
 import re
 import operator
 from collections import namedtuple
+from copy import deepcopy
 
 import numpy as np
 from sly import Lexer, Parser
@@ -16,6 +17,23 @@ from .base import BaseKatParser
 
 LOGGER = logging.getLogger(__name__)
 
+
+class ProdSpec:
+    """Production specification, used to define a kat script instruction and how it maps to a \
+    Python type.
+    """
+
+    def __init__(self, ptype, aliases=None, priority=0):
+        if aliases is None:
+            aliases = []
+        aliases = tuple(aliases)
+
+        self.ptype = ptype
+        self.aliases = aliases
+        self.priority = priority
+
+
+# Instructions parsed from kat script: the token type, name, argument list and line it starts on.
 Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
@@ -81,6 +99,32 @@ def startnode(model, node):  # __NODOC__
     model.startnode = node
 
 
+def add_instruction_specs(cls):
+    """Build instruction specification dicts and add to class fields.
+
+    This is a decorator so that it can run after the _token_specs() classmethod is created.
+    """
+    # Production lists with aliases separated into their own fields.
+    cls._COMMAND_SPECS = cls._token_specs("COMMAND")
+    cls._COMPONENT_SPECS = cls._token_specs("COMPONENT")
+    cls._ACTION_SPECS = cls._token_specs("ACTION")
+
+    # Available instruction names, sorted in descending order of length (for matching in the
+    # parser).
+    cls._COMMAND_NAMES = sorted(
+        cls._COMMAND_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
+    )
+    cls._COMPONENT_NAMES = sorted(
+        cls._COMPONENT_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
+    )
+    cls._ACTION_NAMES = sorted(
+        cls._ACTION_SPECS.keys(), key=lambda cmd: len(cmd), reverse=True
+    )
+
+    return cls
+
+
+@add_instruction_specs
 class KatParser(BaseKatParser):
     """Kat script lexer, parser and builder.
 
@@ -99,91 +143,95 @@ class KatParser(BaseKatParser):
     # instructions.
     PRODUCTIONS = {
         # Component map.
-        # These are defined in separate dictionaries, which are constructed in separate passes, as
-        # e.g. Spaces need the components they are connected to to already be constructed.
-        "COMPONENT": [
-            {
-                "laser": components.Laser,
-                "l": components.Laser,
-                "mirror": components.Mirror,
-                "m": components.Mirror,
-                "beam_splitter": components.Beamsplitter,
-                "bs": components.Beamsplitter,
-                "directional_beam_splitter": components.DirectionalBeamsplitter,
-                "dbs": components.DirectionalBeamsplitter,
-                "isolator": components.Isolator,
-                "isol": components.Isolator,
-                "lens": components.Lens,
-                "modulator": components.Modulator,
-                "mod": components.Modulator,
-                "photodiode": components.Photodiode,
-                "signal_generator": components.SignalGenerator,
-                "fsig": components.SignalGenerator,
-                "variable": components.Variable,
-                "var": components.Variable,
-            },
-            {
-                "space": components.Space,
-                "s": components.Space,
-                "cavity": components.Cavity,
-                "cav": components.Cavity,
-                "amplitude_detector": detectors.AmplitudeDetector,
-                "ad": detectors.AmplitudeDetector,
-                "beam_property_detector": detectors.BeamPropertyDetector,
-                "bp": detectors.BeamPropertyDetector,
-                "cp": detectors.CavityPropertyDetector,
-                "ccd": detectors.CCD,
-                "ccdline": detectors.CCDScanLine,
-                "ccdpx": detectors.CCDPixel,
-                "fcam": detectors.FieldCamera,
-                "fline": detectors.FieldScanLine,
-                "fpx": detectors.FieldPixel,
-                "motion_detector": detectors.MotionDetector,
-                "xd": detectors.MotionDetector,
-                "power_detector": detectors.PowerDetector,
-                "pd": detectors.PowerDetector,
-                "splitpd": detectors.SplitPD,
-                "quantum_noise_detector": detectors.QuantumNoiseDetector,
-                "qd": detectors.QuantumNoiseDetector,
-                "quantum_shot_noise_detector": None,
-                "qshot": None,
-                "lock": locks.Lock,
-                "gauss": gaussian.Gauss,
-            },
-        ],
+        # The priority setting is used to define the order in which components are built into the
+        # Python model by the parser. This is imporant for e.g. cavities, which rely on other
+        # components being defined first.
+        # Higher priorities are parsed first.
+        "COMPONENT": {
+            # Components.
+            "beam_splitter": ProdSpec(
+                components.Beamsplitter, aliases=["bs"], priority=10
+            ),
+            "cavity": ProdSpec(components.Cavity, aliases=["cav"], priority=5),
+            "directional_beam_splitter": ProdSpec(
+                components.DirectionalBeamsplitter, aliases=["dbs"], priority=10
+            ),
+            "isolator": ProdSpec(components.Isolator, aliases=["isol"], priority=10),
+            "laser": ProdSpec(components.Laser, aliases=["l"], priority=10),
+            "lens": ProdSpec(components.Lens, priority=10),
+            "mirror": ProdSpec(components.Mirror, aliases=["m"], priority=10),
+            "modulator": ProdSpec(components.Modulator, aliases=["mod"], priority=10),
+            "photodiode": ProdSpec(components.Photodiode, priority=10),
+            "signal_generator": ProdSpec(
+                components.SignalGenerator, aliases=["fsig"], priority=10
+            ),
+            "space": ProdSpec(components.Space, aliases=["s"], priority=5),
+            "variable": ProdSpec(components.Variable, aliases=["var"], priority=10),
+            # Detectors.
+            "amplitude_detector": ProdSpec(
+                detectors.AmplitudeDetector, aliases=["ad"], priority=5
+            ),
+            "beam_property_detector": ProdSpec(
+                detectors.BeamPropertyDetector, aliases=["bp"], priority=5
+            ),
+            "ccd": ProdSpec(detectors.CCD, priority=5),
+            "ccdline": ProdSpec(detectors.CCDScanLine, priority=5),
+            "ccdpx": ProdSpec(detectors.CCDPixel, priority=5),
+            "cp": ProdSpec(detectors.CavityPropertyDetector, priority=5),
+            "fcam": ProdSpec(detectors.FieldCamera, priority=5),
+            "fline": ProdSpec(detectors.FieldScanLine, priority=5),
+            "fpx": ProdSpec(detectors.FieldPixel, priority=5),
+            "motion_detector": ProdSpec(
+                detectors.MotionDetector, aliases=["xd"], priority=5
+            ),
+            "power_detector": ProdSpec(
+                detectors.PowerDetector, aliases=["pd"], priority=5
+            ),
+            "quantum_noise_detector": ProdSpec(
+                detectors.QuantumNoiseDetector, aliases=["qd"], priority=5
+            ),
+            "quantum_shot_noise_detector": ProdSpec(
+                None, aliases=["qshot"], priority=5
+            ),
+            "splitpd": ProdSpec(detectors.SplitPD, priority=5),
+            # Lock.
+            "lock": ProdSpec(locks.Lock, priority=5),
+            # Gauss.
+            "gauss": ProdSpec(gaussian.Gauss, priority=5),
+        },
         # Commands that don't construct a component, but perform some other function (and hence
         # don't have a mandatory name parameter). The functions referenced here must use the
         # @kat_command_wraps decorator.
         "COMMAND": {
-            "lambda": lambda0,
-            "maxtem": maxtem,
-            "modes": modes,
-            "startnode": startnode,
+            "lambda": ProdSpec(lambda0),
+            "maxtem": ProdSpec(maxtem),
+            "modes": ProdSpec(modes),
+            "startnode": ProdSpec(startnode),
         },
         # Action instructions.
         "ACTION": {
             # Group actions.
-            "serial": analysis.actions.Serial,
-            "parallel": analysis.actions.Parallel,
+            "parallel": ProdSpec(analysis.actions.Parallel),
+            "serial": ProdSpec(analysis.actions.Serial),
             # Axes.
-            "noxaxis": analysis.actions.Noxaxis,
-            "xaxis": analysis.actions.Xaxis,
-            "x2axis": analysis.actions.X2axis,
-            "x3axis": analysis.actions.X3axis,
+            "noxaxis": ProdSpec(analysis.actions.Noxaxis),
+            "xaxis": ProdSpec(analysis.actions.Xaxis),
+            "x2axis": ProdSpec(analysis.actions.X2axis),
+            "x3axis": ProdSpec(analysis.actions.X3axis),
             # Model physics.
-            "abcd": analysis.actions.ABCD,
-            "beam_trace": analysis.actions.BeamTrace,
-            "utility_trace": analysis.actions.UtilityTrace,
+            "abcd": ProdSpec(analysis.actions.ABCD),
+            "beam_trace": ProdSpec(analysis.actions.BeamTrace),
+            "utility_trace": ProdSpec(analysis.actions.UtilityTrace),
             # Utilities.
-            "folder": analysis.actions.Folder,
-            "incrementing_folder": analysis.actions.IncrementingFolder,
-            "plot": analysis.actions.Plot,
-            "print": analysis.actions.Printer,
-            "print_model": analysis.actions.PrintModel,
-            "print_solution": analysis.actions.PrintSolution,
-            "print_attr": analysis.actions.PrintAttr,
-            "repr_attr": analysis.actions.ReprAttr,
-            "debug": analysis.actions.Debug,
+            "debug": ProdSpec(analysis.actions.Debug),
+            "folder": ProdSpec(analysis.actions.Folder),
+            "incrementing_folder": ProdSpec(analysis.actions.IncrementingFolder),
+            "plot": ProdSpec(analysis.actions.Plot),
+            "print": ProdSpec(analysis.actions.Printer),
+            "print_model": ProdSpec(analysis.actions.PrintModel),
+            "print_solution": ProdSpec(analysis.actions.PrintSolution),
+            "print_attr": ProdSpec(analysis.actions.PrintAttr),
+            "repr_attr": ProdSpec(analysis.actions.ReprAttr),
         },
     }
 
@@ -194,6 +242,15 @@ class KatParser(BaseKatParser):
 
         self._lex = _KatLEX
         self._yacc = _KatYACC
+
+    @property
+    def parser(self):
+        """Get the parser object.
+
+        This is not normally needed by end users. It is currently only used to automatically
+        generate kat script syntax documentation.
+        """
+        return _KatYACC(self.prefix)
 
     @property
     def grammar(self):
@@ -307,37 +364,45 @@ class KatParser(BaseKatParser):
             if v in imports:
                 parser.exports[k] = imports[v]
 
-        for constructor_pass in self.PRODUCTIONS["COMPONENT"]:
-            for component_instruction in parser.components:
-                if component_instruction.type not in constructor_pass:
-                    continue
-                constructor = constructor_pass[component_instruction.type]
-                if self.prefix is not None:
-                    name = self.prefix + "_" + component_instruction.name
-                else:
-                    name = component_instruction.name
-                args = component_instruction.args[0] or []
-                kwargs = component_instruction.args[1] or {}
+        # Sort the parsed component instructions by the priority defined in the production
+        # definition map so that components are added to the model in a way that they correctly
+        # resolve references to other components/ports/nodes.
+        sorted_component_instructions = sorted(
+            parser.components, key=self._order_func(self._COMPONENT_SPECS), reverse=True
+        )
 
-                resolve_ports(model, args, kwargs)
-                try:
-                    c = constructor(name, *args, **kwargs)
-                    model.add(c)
-                except Exception as e:
-                    # Raise exception with bad line.
-                    raise KatParserError.with_parsed_instruction(
-                        e, component_instruction, self.text
-                    ) from e
+        for component_instruction in sorted_component_instructions:
+            spec = self._COMPONENT_SPECS[component_instruction.type]
+            if self.prefix is not None:
+                name = self.prefix + "_" + component_instruction.name
+            else:
+                name = component_instruction.name
+            args = component_instruction.args[0] or []
+            kwargs = component_instruction.args[1] or {}
 
-        for command_instruction in parser.commands:
-            fn = self.PRODUCTIONS["COMMAND"][command_instruction.type]
+            resolve_ports(model, args, kwargs)
+            try:
+                c = spec.ptype(name, *args, **kwargs)
+                model.add(c)
+            except Exception as e:
+                # Raise exception with bad line.
+                raise KatParserError.with_parsed_instruction(
+                    e, component_instruction, self.text
+                ) from e
+
+        sorted_command_instructions = sorted(
+            parser.commands, key=self._order_func(self._COMMAND_SPECS), reverse=True
+        )
+
+        for command_instruction in sorted_command_instructions:
+            spec = self._COMMAND_SPECS[command_instruction.type]
             args = command_instruction.args
             # Commands don't support key_value_list so there are no kwargs.
             kwargs = {}
 
             resolve_ports(model, args, kwargs)
             try:
-                fn(model, *args, **kwargs)
+                spec.ptype(model, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -351,7 +416,7 @@ class KatParser(BaseKatParser):
             )
 
         def _recursively_build_action(action_instruction):
-            constructor = self.PRODUCTIONS["ACTION"][action_instruction.type]
+            spec = self._ACTION_SPECS[action_instruction.type]
             args = list(action_instruction.args[0] or [])
             kwargs = action_instruction.args[1] or {}
             resolve_parameters(model, args, kwargs)
@@ -362,7 +427,7 @@ class KatParser(BaseKatParser):
                     args[i] = _recursively_build_action(arg)
 
             try:
-                action = constructor(*args, **kwargs)
+                action = spec.ptype(*args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -388,24 +453,28 @@ class KatParser(BaseKatParser):
         return model
 
     @classmethod
-    def available_components(cls, sort_length=True, reverse=True):
-        names = [
-            component for cmps in cls.PRODUCTIONS["COMPONENT"] for component in cmps
-        ]
-        if sort_length:
-            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+    def _token_specs(cls, token):
+        LOGGER.debug(f"Building component production specification map for {token}.")
 
-    @classmethod
-    def available_commands(cls, sort_length=True, reverse=True):
-        names = [command for command in cls.PRODUCTIONS["COMMAND"]]
-        if sort_length:
-            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+        specs = {}
 
-    @classmethod
-    def available_actions(cls, sort_length=True, reverse=True):
-        names = [action for action in cls.PRODUCTIONS["ACTION"]]
-        if sort_length:
-            return sorted(names, key=lambda cmp: len(cmp), reverse=reverse)
+        for name, spec in cls.PRODUCTIONS[token].items():
+            specs[name] = spec
+
+            for alias in spec.aliases:
+                # Copy spec and remove aliases.
+                alias_spec = deepcopy(spec)
+                alias_spec.aliases = []
+                specs[alias] = alias_spec
+
+        return specs
+
+    def _order_func(self, specs):
+        """Create an order function that returns the priority of a given instruction.
+
+        The lambda function returned here takes as input a :class:`.Instruction`.
+        """
+        return lambda instruction: specs[instruction.type].priority
 
 
 class _KatLEX(Lexer):
@@ -446,20 +515,20 @@ class _KatLEX(Lexer):
         self.index += len(t.value)
         return t
 
-    # Sort descending by length so the parser matches in a greedy way.
-    @_(*KatParser.available_actions(sort_length=True, reverse=True))
-    def ACTION(self, t):
-        self.push_state(_KatInstructionLEX)
-        return t
-
-    # Sort descending by length so the parser matches in a greedy way.
-    @_(*KatParser.available_commands(sort_length=True, reverse=True))
+    # Names are sorted descending by length so the parser matches in a greedy way.
+    @_(*KatParser._COMMAND_NAMES)
     def COMMAND(self, t):
         self.push_state(_KatInstructionLEX)
         return t
 
-    # Sort descending by length so the parser matches in a greedy way.
-    @_(*KatParser.available_components(sort_length=True, reverse=True))
+    # Names are sorted descending by length so the parser matches in a greedy way.
+    @_(*KatParser._ACTION_NAMES)
+    def ACTION(self, t):
+        self.push_state(_KatInstructionLEX)
+        return t
+
+    # Names are sorted descending by length so the parser matches in a greedy way.
+    @_(*KatParser._COMPONENT_NAMES)
     def COMPONENT(self, t):
         self.push_state(_KatInstructionLEX)
         return t
@@ -557,7 +626,7 @@ class _KatInstructionLEX(Lexer):
     # support inclusive states when pushing a new lexing state onto the stack, and we need to be
     # able to parse nested actions. This method's code is also different to _KatLEX.ACTION because
     # we don't want to again push a new state onto the stack like we do in _KatLEX.
-    @_(*KatParser.available_actions(sort_length=True, reverse=True))
+    @_(*KatParser._ACTION_NAMES)
     def ACTION(self, t):
         return t
 
