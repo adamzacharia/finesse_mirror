@@ -369,20 +369,23 @@ cdef class Parameter:
         Rebuild __rebuild_flag
         bint __is_tunable
         object __weakref__
-
+        type __component_type
         public object __component
         public bint _locked
         readonly ParameterState state
+        object __validator
 
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units
         self.__name = name
         self.__component = weakref.ref(component)
+        self.__component_type = type(component)
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
         self.__update_state()
+        self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
         new.__units = self.__units
@@ -392,6 +395,8 @@ cdef class Parameter:
         new.state = self.state
         new.__rebuild_flag = self.__rebuild_flag
         new.__value = self.__value
+        new.__component_type = self.__component_type
+        new.__validator = self.__validator
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -486,12 +491,10 @@ cdef class Parameter:
             if not keep_changing_symbols:
                 self.evalued = <double>y
 
-            fn = ModelElement._validators[type(self.owner)][self.name]
-
-            if fn is None:
+            if self.__validator is None:
                 return y
             else:
-                return fn(self.owner, y)
+                return self.__validator(self.owner, y)
 
         else:
             return self.value
@@ -512,13 +515,23 @@ cdef class Parameter:
             )
             self.__is_tunable = False
 
-        fn = ModelElement._validators[type(self.owner)][self.name]
-        if fn is None or not isinstance(value, numbers.Number):
+        if self.__validator is None or not isinstance(value, numbers.Number):
             self.__value = value
         else:
-            self.__value = fn(self.owner, value)
+            self.__value = self.__validator(self.owner, value)
 
         self.__update_state()
+
+    cdef set_double_value(self, double value):
+        """
+        UNSAFE!
+        Only use when you know the parameter should be changing.
+        """
+        if self.__validator is None:
+            self.__value = value
+        else:
+            self.__value = self.__validator(self.owner, value)
+
 
     @property
     def units(self):

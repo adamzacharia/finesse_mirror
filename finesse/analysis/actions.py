@@ -222,7 +222,7 @@ class StepParamND(Action):
             signal,
             self.axes,
             params,
-            self.offsets,
+            np.array(self.offsets, dtype=np.float64),
             self.out_shape,
             model.locks,
             model.cavities,

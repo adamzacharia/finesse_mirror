@@ -16,4 +16,4 @@ cdef class ArraySolution(BaseSolution):
         readonly tuple x
         readonly tuple params
 
-    cpdef update(self, tuple index, bint mask=?)
+    cpdef update(self, object index, bint mask=?)

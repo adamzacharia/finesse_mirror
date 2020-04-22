@@ -5,7 +5,7 @@ cimport numpy as np
 import logging
 from collections import Iterable
 from finesse.plotting import Plotter
-
+from finesse.components.matrixfill cimport DetectorWorkspace
 from finesse.solutions.base cimport BaseSolution
 
 LOGGER = logging.getLogger(__name__)
@@ -156,7 +156,7 @@ cdef class ArraySolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    cpdef update(self, tuple index, bint mask=False):
+    cpdef update(self, object index, bint mask=False):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
@@ -175,15 +175,18 @@ cdef class ArraySolution(BaseSolution):
             in the scan of a parameter of a simulation - e.g. invalid beam
             tracing due to instabilities.
         """
+        cdef:
+            DetectorWorkspace ws
+
         for ws in self._model._detector_workspaces:
             if not mask:
-                o = ws.owner.get_output(ws)
+                o = ws.owner.get_output(ws) # 60ms
             else:
                 o = np.nan
 
             # NOTE: Purposily not using self[det.name][index] here as this
             #       would call __getitem__ which does masking
-            self._outputs[ws.owner.name][index] = o
+            self._outputs[ws.owner.name][index]
 
         for lock in self._model.locks:
             if not mask:
