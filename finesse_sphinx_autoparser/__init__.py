@@ -16,6 +16,7 @@ cross-references to components, etc., e.g. :ref:`~katscript.beam_splitter`.
 Author: Sean Leavey
 """
 
+import inspect
 from collections import defaultdict
 from sphinx.ext.autodoc import ModuleLevelDocumenter
 from numpydoc.docscrape import FunctionDoc, ClassDoc
@@ -35,21 +36,6 @@ def _dynamic_import(name):
     for comp in components[1:]:
         mod = getattr(mod, comp)
     return mod
-
-
-def dedup_classes(clsdict):
-    """Generate a dict of classes as keys and lists of names as values."""
-    dedup_cmds = defaultdict(list)
-
-    for cmpname in sorted(clsdict):
-        cmpclass = clsdict[cmpname]
-
-        if cmpclass is None:
-            continue
-
-        dedup_cmds[cmpclass].append(cmpname)
-
-    return dedup_cmds
 
 
 class ParserDocumenter(ModuleLevelDocumenter):
@@ -91,25 +77,15 @@ class ParserDocumenter(ModuleLevelDocumenter):
 
     @property
     def available_components(self):
-        return {
-            cmpname: cmpclass
-            for cmps in self.PARSER_SPEC.PRODUCTIONS["COMPONENT"]
-            for cmpname, cmpclass in cmps.items()
-        }
+        return self.PARSER_SPEC.COMPONENT_SPECS
 
     @property
     def available_commands(self):
-        return {
-            cmdname: cmdclass
-            for cmdname, cmdclass in self.PARSER_SPEC.PRODUCTIONS["COMMAND"].items()
-        }
+        return self.PARSER_SPEC.COMMAND_SPECS
 
     @property
     def available_actions(self):
-        return {
-            aname: aclass
-            for aname, aclass in self.PARSER_SPEC.PRODUCTIONS["ACTION"].items()
-        }
+        return self.PARSER_SPEC.ACTION_SPECS
 
     @property
     def available_instructions(self):
@@ -120,26 +96,25 @@ class ParserDocumenter(ModuleLevelDocumenter):
         }
 
     @property
-    def instruction_class(self):
-        return self.available_instructions[self.name]
+    def instruction_callable(self):
+        return self.available_instructions[self.name].ptype
 
     @property
     def class_doc(self):
         if self._class_doc is None:
-            self._class_doc = ClassDoc(self.instruction_class)
+            self._class_doc = ClassDoc(self.instruction_callable)
         return self._class_doc
 
     @property
     def init_doc(self):
         if self._init_doc is None:
             # Assume constructor is documented in the class docstring, as per numpydoc guidelines.
-            self._init_doc = FunctionDoc(self.instruction_class)
+            self._init_doc = FunctionDoc(self.instruction_callable)
         return self._init_doc
 
     @property
     def instruction_aliases(self):
-        dedup = dedup_classes(self.available_instructions)
-        return dedup[self.instruction_class]
+        return self.available_instructions[self.name].aliases
 
     @property
     def productions(self):
@@ -245,6 +220,9 @@ class ParserDocumenter(ModuleLevelDocumenter):
         return lines
 
     def get_doc(self, ignore=1):
+        # Temporarily disable.
+        return []
+
         required_params = []
         optional_params = []
 
@@ -262,7 +240,6 @@ class ParserDocumenter(ModuleLevelDocumenter):
                 required_params.append(param)
 
         aliases = sorted(self.instruction_aliases, key=lambda cmp: (len(cmp), cmp))
-        aliases.remove(self.name)
 
         lines = []
 
@@ -296,14 +273,15 @@ class ParserDocumenter(ModuleLevelDocumenter):
             lines.append([""])
 
         # Add Python class.
-        lines.append([":Corresponding Python Class:"])
-        lines.append([""])
-        lines.append(
-            [
-                f"  :class:`{self.instruction_class.__module__}.{self.instruction_class.__name__}`"
-            ]
-        )
-        lines.append([""])
+        if inspect.isclass(self.instruction_callable):
+            lines.append([":Corresponding Python Class:"])
+            lines.append([""])
+            lines.append(
+                [
+                    f"  :class:`{self.instruction_callable.__module__}.{self.instruction_callable.__name__}`"
+                ]
+            )
+            lines.append([""])
 
         return lines
 
