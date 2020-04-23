@@ -7,7 +7,6 @@ from abc import ABC
 from copy import copy
 from collections import OrderedDict
 import enum
-import math
 
 import numpy as np
 
@@ -712,7 +711,7 @@ following must be specified:
 
         else:
             RTL_sum = R + T + L
-            if not math.isclose(RTL_sum, 1.0):
+            if not RTL_sum == 1:
                 msg = (
                     f"Expected R + T + L = 1 in {self.name}.set_RTL but "
                     f"got R + T + L = {RTL_sum}"
