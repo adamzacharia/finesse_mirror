@@ -129,6 +129,9 @@ class Cavity(ModelElement):
 
         return ABCD
 
+    def __get_ABCD(self, direction):
+        return getattr(self, f"ABCD{direction}")
+
     @property
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
@@ -713,7 +716,7 @@ class Cavity(ModelElement):
         from finesse.solutions import ABCDSolution
 
         Mx, My = self._model._tracer.run(
-            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True, as_sequence=True,
+            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True,
         )
 
         self._ABCDx = ABCDSolution(f"{self.name}_ABCDx", Mx, "x", symbolic=True)
@@ -767,9 +770,6 @@ class Cavity(ModelElement):
                     return True
 
         return False
-
-    def __get_ABCD(self, direction):
-        return getattr(self, f"ABCD{direction}")
 
     def cache_numeric_ABCDs(self):
         """Evaluates the round-trip ABCD matrices for both planes
