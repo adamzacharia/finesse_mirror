@@ -14,6 +14,7 @@ import logging
 from finesse.element import model_parameter, Rebuild
 
 from finesse.detectors.general import Detector
+from finesse.detectors.compute.camera import CameraWorkspace
 from finesse.detectors.compute import (
     field_pixel_output,
     ccd_pixel_output,
@@ -59,6 +60,8 @@ class Camera(Detector, ABC):
 
         self._changing_check = set()
 
+        self._state = None
+
     @abstractmethod
     def get_output(self, DC, AC):
         pass
@@ -72,57 +75,53 @@ class Camera(Detector, ABC):
         """
         return self.__waist_scaled
 
-    def _needs_recompute(self, sim, changing, freqs_changing):
-        # FIXME (sjr) Need a flag checking whether matrix has been re-solved
-        #             as camera output will change if fields have changed
-        return (
-            changing
-            or freqs_changing
-            or self._model._trace_changed
-            or not self._captured_first
-            or True  # FIXME (sjr) see above - always re-computing for now until above implemented
-        )
+    def _on_sim_start(self, DC, AC=None):
+        node_id = DC.node_id(self._node)
 
-    # returns simulation, is_caching, frequency
-    def _caching(self, is_changing, DC, AC, f=None):
-        changing = len(is_changing) and is_changing.issubset(self._changing_check)
+        node_q_map = DC.model.last_trace
+        qx, qy, _ = node_q_map[self._node]
 
-        if f is None:
-            freq = None
-            sim = DC
+        if self.is_waist_scaled:
+            x = qx.w0 * self.x
+            y = qy.w0 * self.y
         else:
-            freq = DC.frequency_map.get(f, None)
-            sim = DC
+            x = self.x
+            y = self.y
 
-            if freq is None and AC is not None:
-                freq = AC.frequency_map.get(f, None)
-                sim = AC
+        camera_ws = CameraWorkspace(DC, node_id, self._nr, x, y)
+        # construct and fill the UnmPrecomputedData struct
+        # which will get used by cache_unm for computing unm data
+        camera_ws.pre_compute_geometries(qx, qy)
 
-            if freq is None:
-                sim = None
-                LOGGER.warning(
-                    "Camera %s is looking for a frequency: %f Hz"
-                    " that is not being modelled, returning None",
-                    self.name,
-                    f,
-                )
-                return None, True, None
+        # cache the unm data at the start of simulation
+        # -> this is reused if beam tracing doesn't change
+        camera_ws.cache_unm()
 
-        freqs_changing = any(freq_.symbol.is_changing for freq_ in sim.frequencies)
+        DC.ws[self] = camera_ws
 
-        if not self._needs_recompute(sim, changing, freqs_changing):
+    # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
+    #            if any frequency in DC.frequencies is changing
+
+    def _get_workspace(self, DC):
+        ws = DC.ws[self]
+
+        node_q_map = DC.model.last_trace
+        qx, qy, _ = node_q_map[self._node]
+
+        state = (qx, qy)
+        if self._state is not None and state != self._state:
             LOGGER.info(
-                "Returning cached image in %s as no dependencies changed.", self.name,
+                "Geometric state changed, re-computing " "unm cache in %s workspace.",
+                self.name,
             )
-            return sim, True, freq
+            ws.pre_compute_geometries(qx, qy)
+            ws.cache_unm()
 
-        if freqs_changing or not self._captured_first:
-            self._cached_freqs = np.array(
-                [float(freq_.f) for freq_ in sim.frequencies if not freq_.is_audio]
-            )
-            self._captured_first = True
+            self._state = state
+        else:
+            LOGGER.info("Reusing unm cache in %s workspace.", self.name)
 
-        return sim, False, freq
+        return ws
 
 
 class Image:
@@ -395,40 +394,8 @@ class CCD(CCDCamera, Image):
         CCDCamera.__init__(self, name, node, w0_scaled)
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, _ = self._caching(is_changing, DC, AC)
-
-        if sim is None:
-            return None
-        if is_caching:
-            return self._out.copy()
-
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
-        else:
-            x = self.x
-            y = self.y
-
-        node_id = sim.node_id(self._node)
-        ccd_output(
-            DC,
-            node_id,
-            x,
-            y,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-            out=self._out,
-        )
+        ws = self._get_workspace(DC)
+        ccd_output(ws, self.mask, self._out)
 
         return self._out.copy()
 
@@ -476,47 +443,12 @@ class CCDScanLine(CCDCamera, ScanLine):
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, _ = self._caching(is_changing, DC, AC)
-
-        if sim is None:
-            return None
-        if is_caching:
-            return self._out.copy()
-
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
-        else:
-            x = self.x
-            y = self.y
-
-        node_id = sim.node_id(self._node)
-        ccd_line_output(
-            sim,
-            node_id,
-            x if self.direction == "x" else y,
-            y if self.direction == "x" else x,
-            self.direction,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-            out=self._out,
-        )
+        ws = self._get_workspace(DC)
+        ccd_line_output(ws, self.mask, self._out)
 
         return self._out.copy()
 
 
-@model_parameter("x", 0, Rebuild.HOM & Rebuild.Frequencies)
-@model_parameter("y", 0, Rebuild.HOM & Rebuild.Frequencies)
 class CCDPixel(CCDCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the intensity.
 
@@ -549,39 +481,8 @@ class CCDPixel(CCDCamera, Pixel):
         self._changing_check = set((self.x, self.y))
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, _ = self._caching(is_changing, DC, AC)
-
-        if sim is None:
-            return None
-        if is_caching:
-            return self._out
-
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        x = values["x"]
-        y = values["y"]
-        if self.is_waist_scaled:
-            x *= qx.w0
-            y *= qy.w0
-
-        node_id = sim.node_id(self._node)
-        self._out = ccd_pixel_output(
-            sim,
-            node_id,
-            x,
-            y,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-        )
-
+        ws = self._get_workspace(DC)
+        self._out = ccd_pixel_output(ws, self.mask)
         return self._out
 
 
@@ -627,6 +528,19 @@ class ComplexCamera(Camera, ABC):
         self.f = f
         self._changing_check = set((self.f,))
 
+    def _get_frequency(self, DC):
+        values, _ = self._eval_parameters()
+        freq = DC.frequency_map.get(values["f"], None)
+
+        if freq is None:
+            LOGGER.warning(
+                "Camera %s looking for a frequency %f that does not exist!",
+                self.name,
+                values["f"],
+            )
+
+        return freq
+
     @abstractmethod
     def get_output(self, DC, AC):
         pass
@@ -669,41 +583,12 @@ class FieldCamera(ComplexCamera, Image):
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, freq = self._caching(is_changing, DC, AC, values["f"])
-
-        if sim is None:
+        freq = self._get_frequency(DC)
+        if freq is None:
             return None
-        if is_caching:
-            return self._out.copy()
 
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
-        else:
-            x = self.x
-            y = self.y
-
-        node_id = sim.node_id(self._node)
-        field_camera_output(
-            DC,
-            node_id,
-            x,
-            y,
-            freq.f,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-            out=self._out,
-        )
+        ws = self._get_workspace(DC)
+        field_camera_output(ws, freq.f, self.mask, self._out)
 
         return self._out.copy()
 
@@ -754,48 +639,16 @@ class FieldScanLine(ComplexCamera, ScanLine):
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, freq = self._caching(is_changing, DC, AC, values["f"])
-
-        if sim is None:
+        freq = self._get_frequency(DC)
+        if freq is None:
             return None
-        if is_caching:
-            return self._out.copy()
 
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
-        else:
-            x = self.x
-            y = self.y
-
-        node_id = sim.node_id(self._node)
-        field_line_output(
-            sim,
-            node_id,
-            x if self.direction == "x" else y,
-            y if self.direction == "x" else x,
-            self.direction,
-            freq.f,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-            out=self._out,
-        )
+        ws = self._get_workspace(DC)
+        field_line_output(ws, freq.f, self.mask, self._out)
 
         return self._out.copy()
 
 
-@model_parameter("x", 0, Rebuild.HOM & Rebuild.Frequencies)
-@model_parameter("y", 0, Rebuild.HOM & Rebuild.Frequencies)
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and phase.
@@ -831,39 +684,12 @@ class FieldPixel(ComplexCamera, Pixel):
         self._changing_check.add(self.y)
 
     def get_output(self, DC, AC):
-        values, is_changing = self._eval_parameters()
-        sim, is_caching, freq = self._caching(is_changing, DC, AC, values["f"])
-
-        if sim is None:
+        freq = self._get_frequency(DC)
+        if freq is None:
             return None
-        if is_caching:
-            return self._out
 
-        node_q_map = sim.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        x = values["x"]
-        y = values["y"]
-        if self.is_waist_scaled:
-            x *= qx.w0
-            y *= qy.w0
-
-        node_id = sim.node_id(self._node)
-        self._out = field_pixel_output(
-            sim,
-            node_id,
-            x,
-            y,
-            freq.f,
-            self._cached_freqs,
-            sim.homs_view,
-            qx.q,
-            qy.q,
-            self._nr,
-            sim.model.lambda0,
-            sim.model.phase_config.ZERO_TEM00_GOUY,
-            self.mask,
-        )
+        ws = self._get_workspace(DC)
+        self._out = field_pixel_output(ws, freq.f, self.mask)
 
         return self._out
 

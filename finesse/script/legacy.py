@@ -480,8 +480,13 @@ class KatParser(BaseKatParser):
             xax_param = xaxis["parameter"]
 
             xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
-            model.alternate_name_map["x1"] = xaxis["parameter"].ref
-            model.alternate_name_map["mx1"] = -xaxis["parameter"].ref
+            # cannot scan axes of Pixel, this is now done via ScanLine or Image type
+            # cameras so we begin the process of transforming to one of these here
+            if not (
+                isinstance(comp, detectors.camera.Pixel) and xax_param in ("x", "y")
+            ):
+                model.alternate_name_map["x1"] = xaxis["parameter"].ref
+                model.alternate_name_map["mx1"] = -xaxis["parameter"].ref
 
             del xaxis["component"]
 
