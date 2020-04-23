@@ -247,9 +247,7 @@ class Tracer:
                     to_comp.interaction_type(curr_node, next_node)
                     == InteractionType.REFLECTION
                 ):
-                    Mabcd_x = np.dot(
-                        reflection_transform, Mabcd_x
-                    )  # reflection_transform @ Mabcd_x
+                    Mabcd_x = np.dot(reflection_transform, Mabcd_x)
 
             Mabcd_y = to_comp.ABCD(
                 curr_node, next_node, direction="y", symbolic=symbolic
@@ -258,9 +256,8 @@ class Tracer:
             ms_x[i] = Mabcd_x
             ms_y[i] = Mabcd_y
 
-        if not round_trip:
-            ms_x = np.flip(ms_x, axis=0)
-            ms_y = np.flip(ms_y, axis=0)
+        ms_x = np.flip(ms_x, axis=0)
+        ms_y = np.flip(ms_y, axis=0)
 
         if symbolic:
             return ms_x, ms_y

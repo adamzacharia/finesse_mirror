@@ -20,7 +20,7 @@ cav FP ITM.p2.o ITM.p2.i
 ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 ad adnm ETM.p2.o 0
 
-xaxis &ITM.phi (-180) 0 150 lin
+xaxis &ITM.phi lin -180 0 150
 """
 )
 
