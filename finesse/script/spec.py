@@ -266,6 +266,9 @@ def populate_maps(cls):
     cls.COMPONENT_SPECS = _token_specs("COMPONENT")
     cls.ACTION_SPECS = _token_specs("ACTION")
 
+    # All available specs.
+    cls.ALL_SPECS = {**cls.COMMAND_SPECS, **cls.COMPONENT_SPECS, **cls.ACTION_SPECS}
+
     # Available instruction names, sorted in descending order of length (for matching in the parser).
     cls.COMMAND_NAMES = sorted(
         cls.COMMAND_SPECS, key=lambda cmd: len(cmd), reverse=True
