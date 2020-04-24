@@ -88,14 +88,15 @@ class Camera(Detector, ABC):
             x = self.x
             y = self.y
 
-        camera_ws = CameraWorkspace(DC, node_id, self._nr, x, y)
+        camera_ws = CameraWorkspace(DC, node_id, self.mask, self._nr, x, y)
         # construct and fill the UnmPrecomputedData struct
-        # which will get used by cache_unm for computing unm data
+        # which will get used by cache for computing unm
+        # and Gouy phase data
         camera_ws.pre_compute_geometries(qx, qy)
 
-        # cache the unm data at the start of simulation
+        # cache the unm and Gouy phase data at the start of simulation
         # -> this is reused if beam tracing doesn't change
-        camera_ws.cache_unm()
+        camera_ws.cache()
 
         DC.ws[self] = camera_ws
 
@@ -111,11 +112,11 @@ class Camera(Detector, ABC):
         state = (qx, qy)
         if self._state is not None and state != self._state:
             LOGGER.info(
-                "Geometric state changed, re-computing " "unm cache in %s workspace.",
+                "Geometric state changed, re-computing unm cache in %s workspace.",
                 self.name,
             )
             ws.pre_compute_geometries(qx, qy)
-            ws.cache_unm()
+            ws.cache()
 
             self._state = state
         else:
@@ -395,7 +396,7 @@ class CCD(CCDCamera, Image):
 
     def get_output(self, DC, AC):
         ws = self._get_workspace(DC)
-        ccd_output(ws, self.mask, self._out)
+        ccd_output(ws, self._out)
 
         return self._out.copy()
 
@@ -444,7 +445,7 @@ class CCDScanLine(CCDCamera, ScanLine):
 
     def get_output(self, DC, AC):
         ws = self._get_workspace(DC)
-        ccd_line_output(ws, self.mask, self._out)
+        ccd_line_output(ws, self._out)
 
         return self._out.copy()
 
@@ -482,7 +483,7 @@ class CCDPixel(CCDCamera, Pixel):
 
     def get_output(self, DC, AC):
         ws = self._get_workspace(DC)
-        self._out = ccd_pixel_output(ws, self.mask)
+        self._out = ccd_pixel_output(ws)
         return self._out
 
 
@@ -588,7 +589,7 @@ class FieldCamera(ComplexCamera, Image):
             return None
 
         ws = self._get_workspace(DC)
-        field_camera_output(ws, freq.f, self.mask, self._out)
+        field_camera_output(ws, freq.f, self._out)
 
         return self._out.copy()
 
@@ -644,7 +645,7 @@ class FieldScanLine(ComplexCamera, ScanLine):
             return None
 
         ws = self._get_workspace(DC)
-        field_line_output(ws, freq.f, self.mask, self._out)
+        field_line_output(ws, freq.f, self._out)
 
         return self._out.copy()
 
@@ -689,7 +690,7 @@ class FieldPixel(ComplexCamera, Pixel):
             return None
 
         ws = self._get_workspace(DC)
-        self._out = field_pixel_output(ws, freq.f, self.mask)
+        self._out = field_pixel_output(ws, freq.f)
 
         return self._out
 
