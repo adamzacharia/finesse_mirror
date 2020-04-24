@@ -156,7 +156,7 @@ cdef class ArraySolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    cpdef update(self, object index, bint mask=False):
+    cpdef update(self, int index, bint mask=False):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
@@ -186,7 +186,7 @@ cdef class ArraySolution(BaseSolution):
 
             # NOTE: Purposily not using self[det.name][index] here as this
             #       would call __getitem__ which does masking
-            self._outputs[ws.owner.name][index] = o
+            self._outputs[ws.owner.name].flat[index] = o
 
         # TODO ddb - this is slow
         # for lock in self._model.locks:

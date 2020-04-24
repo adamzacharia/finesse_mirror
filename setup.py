@@ -70,7 +70,10 @@ def make_extension(relpath, **kwargs):
         libraries = libs
 
     # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
+    define_macros = [
+        ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+        ("CYTHON_TRACE", "1"),
+    ]
 
     extra_compile_args = ["-O3"]
     if "extra_compile_args" in kwargs:

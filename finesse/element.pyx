@@ -1,3 +1,4 @@
+# cython: profile=True
 """
 The fundamental elements of a Finesse model - including parameters,
 symbols and operations.

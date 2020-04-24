@@ -1,5 +1,5 @@
-# cython: binding=True
-# cimport scipy.linalg.cython_blas as blas
+# cython: binding=True, profile=True
+
 import contextlib
 import logging
 

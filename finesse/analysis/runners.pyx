@@ -44,6 +44,7 @@ def run_axes_scan(
         bint mask_this_point = False
         list changing_cavs = []
         int[::1] IDX = np.zeros(Nos, dtype=np.int32)
+        int Ntot
 
     if(not (Np == No == Na == Nos)):
         raise Exception("Param, offsets, axes, and out_shape lengths are not the same")
@@ -85,9 +86,11 @@ def run_axes_scan(
                 else:
                     cav.cache_numeric_ABCDs()
 
+        Ntot = np.prod(out_shape)
         # Now iterate over the all the axes
         #for step in range(Ntot):
-        for idx in np.ndindex(*out_shape):
+        #for idx in np.ndindex(*out_shape):
+        for step in range(Ntot):
             for i in range(Np):
                 # using IDX here as annoyingly tuple lookup for the params is slow
                 # but using IDX for the solution.update is slower, so we use both...
@@ -117,7 +120,7 @@ def run_axes_scan(
                             break
 
                         # all locks initial only and we are past first step of axis sweep
-                        if any(idx) and all(lock.initial_only for lock in locks):
+                        if any(IDX) and all(lock.initial_only for lock in locks):
                             break
 
                     mask_this_point = carrier.run()
@@ -129,7 +132,7 @@ def run_axes_scan(
                         break
 
                     for lock in locks:
-                        lock.run(idx, lock_iter)
+                        lock.run(IDX, lock_iter)
 
                     lock_iter += 1
 
@@ -148,9 +151,9 @@ def run_axes_scan(
             # POST STEP
             # ------------------------------------------------------
             if mask_this_point:
-                LOGGER.error("Masking simulation outputs at index %s", idx)
+                LOGGER.error("Masking simulation outputs at index %s", IDX)
 
-            solution.update(idx, mask_this_point)
+            solution.update(step, mask_this_point)
 
             if post_step is not None:
                 post_step.do(solution, carrier.model)
