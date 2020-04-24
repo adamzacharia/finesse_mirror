@@ -596,19 +596,19 @@ class Surface(ABC, Connector):
         self._angle_changed = False
 
     def _check_R(self, value):
-        if value < 0 or value > 1:
+        if not 0 <= value <= 1:
             raise ValueError("Reflectivity must satisfy 0 <= R <= 1")
 
         return value
 
     def _check_T(self, value):
-        if value < 0 or value > 1:
+        if not 0 <= value <= 1:
             raise ValueError("Transmissivity must satisfy 0 <= T <= 1")
 
         return value
 
     def _check_L(self, value):
-        if value < 0 or value > 1:
+        if not 0 <= value <= 1:
             raise ValueError("Loss must satisfy 0 <= L <= 1")
 
         return value
