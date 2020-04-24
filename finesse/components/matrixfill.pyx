@@ -20,13 +20,28 @@ from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.knm cimport KnmMatrix
 from finesse.cmatrix cimport SubCCSView
 from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.element cimport Parameter, ParameterState
 
-from cpython.ref cimport PyObject
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.stdlib cimport calloc, free
+
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
+
+ctypedef (double*,) ptr_tuple_1
+ctypedef (double*, double*) ptr_tuple_2
+ctypedef (double*, double*, double*) ptr_tuple_3
+ctypedef (double*, double*, double*, double*) ptr_tuple_4
+ctypedef (double*, double*, double*, double*, double*) ptr_tuple_5
+ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
+ctypedef (double*, double*, double*, double*, double*, double*, double*) ptr_tuple_7
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
     FILL_RHS = 2
-
 
 ctypedef void (*fptr_c_fill)(ConnectorWorkspace)
 
@@ -92,37 +107,179 @@ cdef class OutputFuncWrapper:
 
 class Connections:
     """This is a container object for storing the connection submatrices defined by
-    a component."""
+    a component. This is used in the default case where no optimised C class is provided."""
     def __init__(self, sim):
-        pass
+        self.sim = sim
 
 
 class ElementValues:
-    """"""
-    def __init__(self):
-        pass
+    """Standard Python object which is used to store an Elements Parameter values.
+    This is used in the default case where no optimised C class is provided."""
+    pass
+
+
+cdef class BaseCValues:
+    """Base class that elements should use for storing their parameter
+    values. This contains a generic method for storing a pointers to the
+    double parameter values, which is intialised using `setup()`.
+
+    Each Parameter of an element should result in a double. This won't handle
+    any other types of data.
+    """
+    cdef:
+        Py_ssize_t N
+        double **ptr
+        tuple params
+
+    def __cinit__(self):
+        self.ptr = NULL
+        self.N = 0
+
+    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
+        if self.ptr != NULL:
+            raise ValueError("Memory already allocated")
+        if data_start == NULL:
+            raise ValueError("data_start == NULL")
+
+        self.params = params
+        self.N = data_size//sizeof(double)
+
+        if len(self.params) != self.N:
+            raise ValueError("Tuple of parameters and length of double pointers does not mactch")
+
+        self.ptr = <double**> calloc(self.N, sizeof(double*))
+
+        if not self.ptr:
+            raise MemoryError()
+
+        memcpy(self.ptr, data_start, data_size)
+
+    def __dealloc__(self):
+        if self.ptr != NULL:
+            free(self.ptr)
+            self.ptr = NULL
+
+    cdef get_param_ptr(self, unicode name, double**ptr):
+        """Get a C pointer to where an elements parameter values should be stored.
+
+        Parameters
+        ----------
+        name : unicode
+            Name of the parameter
+        ptr : double*
+            Pointer to where the parameter pointer should be stored
+        """
+        if self.ptr == NULL:
+            raise ValueError("Value storage pointers not set")
+        if ptr == NULL:
+            raise ValueError("ptr is NULL")
+
+        idx = self.params.index(name)
+        if self.ptr[idx] == NULL:
+            raise ValueError(f"Pointer to {name} double is NULL")
+
+        ptr[0] = self.ptr[idx]
 
 
 cdef class ElementWorkspace:
     """
-    This is the most basic workspace for a model element.
+    This is the most basic workspace for a model element. It keeps track of the owner element and
+    its parameter values in the `self.values` object.
     """
     cdef:
         readonly object owner # Model element that owns this workspace
         public int owner_id # Owner's id for this particular simualation
         readonly object values
+        bint is_c_values # True if the Values container is an optimised C version
+        type type_c_values # Type of optimised C value container
+        Py_ssize_t num_changing_parameters
+        PyObject** chprm # PyObject*[num_changing_parameters]
+        double** chprm_target # double*[num_changing_parameters]
+        bint first
+
+    def __cinit__(self, *args, **kwargs):
+        self.num_changing_parameters = 0
+        self.chprm = NULL
+        self.chprm_target = NULL
+        self.owner_id = -1
+        self.first = True
 
     def __init__(self, object owner, object values=None):
+        cdef:
+            Parameter p
+            int i
         self.owner = owner
-        self.owner_id = -1
-        self.values = values or ElementValues()
+
+        if values is None:
+            self.values = ElementValues()
+            self.type_c_values = None
+            self.is_c_values = False
+        else:
+            if not isinstance(values, BaseCValues):
+                raise Exception("Values object should be a derivative of BaseCValues")
+
+            self.values = values
+            self.type_c_values = type(values)
+            self.is_c_values = True
+
+            # Here we setup for fast parameter setting by storing
+            # the pyobject pointers to Parameters and also a double
+            # pointer to the value
+            for p in owner.parameters:
+                if p.is_changing:
+                    self.num_changing_parameters += 1
+
+            if self.num_changing_parameters > 0:
+                self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
+                i = 0
+                for p in owner.parameters:
+                    if p.is_changing:
+                        self.chprm[i] = <PyObject*>p
+                        Py_XINCREF(self.chprm[i])
+                        (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
+                        i += 1
 
     cpdef update_parameter_values(self):
-        vals, _ = self.owner._eval_parameters()
+        """Updates the `self.values` container which holds the latest values
+        of this elements parameters.
+        """
         cdef unicode p
-        for p in vals:
-            setattr(self.values, p, vals[p])
 
+        if self.first or not self.is_c_values:
+            # This is fairly slow but robust for any python object...
+            vals, _ = self.owner._eval_parameters()
+            for p in vals:
+                setattr(self.values, p, vals[p])
+        else:
+            for i in range(self.num_changing_parameters):
+                if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
+                    raise MemoryError()
+
+                if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
+                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__value
+                elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
+                    self.chprm_target[i][0] = 0 # maybe should be NaN?
+                elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).eval()
+                else:
+                    raise ValueError("Parameter state was unexpected")
+
+        self.first = False
+
+    def __dealloc__(self):
+        if self.num_changing_parameters > 0:
+            for i in range(self.num_changing_parameters):
+                if self.chprm[i] == NULL:
+                    raise MemoryError()
+                Py_XDECREF(self.chprm[i])
+
+            if self.chprm != NULL:
+                free(self.chprm)
+                self.chprm = NULL
+            if self.chprm_target != NULL:
+                free(self.chprm_target)
+                self.chprm_target = NULL
 
 cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
@@ -130,8 +287,8 @@ cdef class DetectorWorkspace(ElementWorkspace):
         object fn_py  # Python output function
         readonly BaseSimulation[:] sims
 
-    def __init__(self, owner, sims):
-        super().__init__(owner)
+    def __init__(self, object owner, object sims, object values=None):
+        super().__init__(owner, values)
         self.sims = np.array(sims)
 
 
@@ -215,12 +372,18 @@ cdef class SpaceConnections:
         self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
-cdef class SpaceValues:
+cdef class SpaceValues(BaseCValues):
     cdef public:
         double L
         double nr
         double gouy_x
         double gouy_y
+
+    def __init__(self):
+        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.gouy_x, &self.gouy_y)
+        cdef tuple params = ("L","nr","gouy_x","gouy_y")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef:
@@ -268,7 +431,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         super().__init__(owner, sim, refill, Connections(sim))
 
-cdef class MirrorValues:
+cdef class MirrorValues(BaseCValues):
     cdef public:
         double R
         double T
@@ -280,6 +443,12 @@ cdef class MirrorValues:
         double ybeta
         double mass
         double signal_gain
+
+    def __init__(self):
+        cdef ptr_tuple_10 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.mass, &self.signal_gain)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","mass","signal_gain")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
 
 cdef struct mirror_connections:
     PyObject** P1i_P1o
@@ -799,9 +968,6 @@ def beamsplitter_fill(
 
         _tuning = cexp(1.0j * phase_shift * cos_alpha)
         _ctuning = cexp(-1.0j * phase_shift * cos_alpha_2)
-
-        # Need to conjugate lower sideband in audio calculations
-        #is_lower_sb = sim.is_audio and freq.audio_order == -1
 
         (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
         (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)

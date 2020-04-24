@@ -112,7 +112,7 @@ cdef class BaseSimulation:
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
     cpdef compute_knm(self, bint force=?)
-    cdef _fill_list(self, list workspaces)
+
     cdef solve(self)
     cdef _clear_rhs(self)
     cdef initial_fill(self)

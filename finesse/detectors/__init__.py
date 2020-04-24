@@ -24,7 +24,12 @@ from finesse.detectors.cavity_detector import CavityProperty, CavityPropertyDete
 from finesse.detectors.gouy import Gouy
 from finesse.detectors.knmdetector import KnmDetector
 from finesse.detectors.motion_detector import MotionDetector
-from finesse.detectors.powerdetector import PowerDetector, CustomPD, SplitPD
+from finesse.detectors.powerdetector import (
+    PowerDetector,
+    PowerDetectorDemod1,
+    CustomPD,
+    SplitPD,
+)
 from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector
 
 
@@ -49,6 +54,7 @@ __all__ = (
     "KnmDetector",
     "MotionDetector",
     "PowerDetector",
+    "PowerDetectorDemod1",
     "CustomPD",
     "SplitPD",
     "QuantumNoiseDetector",

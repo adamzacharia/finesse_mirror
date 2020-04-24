@@ -53,6 +53,11 @@ class Detector(ABC, ModelElement):
         self.__label = label
         self._mask = np.zeros(0, dtype=(np.intc, 2))
 
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(
+            self.name, hex(id(self)), self.__class__.__name__
+        )
+
     @property
     def needs_fields(self):
         """Flag indicating whether the detector requires light fields (i.e. solving

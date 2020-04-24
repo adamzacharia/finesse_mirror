@@ -2,6 +2,7 @@
 
 cimport numpy as np
 import numpy as np
+import cython
 
 from finesse.cmath.cmath cimport conj, creal, cimag, cexp, carg, cabs
 from finesse.cmath.cmath cimport sqrt, sin, cos
@@ -13,9 +14,14 @@ from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-from finesse.components.matrixfill cimport DetectorWorkspace
+from finesse.components.matrixfill cimport DetectorWorkspace, BaseCValues
+from finesse.element cimport Parameter
+
+cimport finesse.constants
 
 from libc.math cimport isnan
+
+ctypedef (double*, double*) ptr_tuple_2
 
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
@@ -28,6 +34,66 @@ cdef extern from "../../constants.h":
 
 cdef:
     double NAN = 0.0/0.0
+
+
+cdef class PD1Values(BaseCValues):
+    cdef public:
+        double f
+        double phase
+
+    def __init__(self):
+        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
+        cdef tuple params = ("f","phase")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+cdef class PD1Workspace(DetectorWorkspace):
+    cdef public:
+        bint output_real
+        BaseSimulation DC
+        BaseSimulation AC
+        int dc_node_id
+        int ac_node_id
+        int[:,::1] homs
+        bint is_f_changing
+        bint is_phase_changing
+        bint is_audio_mixing
+        complex_t S1
+        PD1Values v
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims, PD1Values())
+        self.v = <PD1Values>self.values
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+def pd1_output(DetectorWorkspace dws):
+    cdef:
+        PD1Workspace ws = <PD1Workspace> dws
+        frequency_info_t f1, f2
+        int i,j
+        complex_t tmp, Aij = 0j
+
+    ws.update_parameter_values()
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        for j in range(ws.DC.num_frequencies):
+            f2 = ws.DC.frequency_info[j]
+            if f1.f - f2.f == ws.v.f:
+                Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+    if ws.v.phase:
+        tmp = Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+    else:
+        tmp = Aij
+
+    if ws.output_real:
+        return tmp.real
+    else:
+        return tmp
+
 
 cdef class PDWorkspace(DetectorWorkspace):
     cdef:

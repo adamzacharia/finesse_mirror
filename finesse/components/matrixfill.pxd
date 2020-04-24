@@ -29,8 +29,14 @@ cdef class OutputFuncWrapper:
 cdef class ElementWorkspace:
     cdef:
         readonly object owner # Model element that owns this workspace
-        public int owner_id # Owner's id for this particular simualation - TODO ddb remove later
+        public int owner_id # Owner's id for this particular simualation
         readonly object values
+        bint is_c_values
+        type type_c_values
+        int num_changing_parameters
+        PyObject** chprm
+        double** chprm_target
+        bint first
 
     cpdef update_parameter_values(self)
 
@@ -51,6 +57,14 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag
 
+cdef class BaseCValues:
+    cdef:
+        Py_ssize_t N
+        double **ptr
+        tuple params
+    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start)
+    cdef get_param_ptr(self, unicode name, double**ptr)
+
 cdef struct space_connections:
     PyObject** P1i_P2o
     PyObject** P2i_P1o # 1D array of SubCCSViews
@@ -69,7 +83,7 @@ cdef class SpaceConnections:
     cdef:
         space_connections ptrs
 
-cdef class SpaceValues:
+cdef class SpaceValues(BaseCValues):
     cdef public:
         double L
         double nr
@@ -91,7 +105,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         np.ndarray Is
         object fsrc
 
-cdef class MirrorValues:
+cdef class MirrorValues(BaseCValues):
     cdef public:
         double R
         double T

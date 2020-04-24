@@ -466,15 +466,6 @@ cdef class BaseSimulation:
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    cdef _fill_list(self, list workspaces):
-        cdef ConnectorWorkspace ws
-        for ws in workspaces:
-            ws.update_parameter_values()
-            if ws.fn_c is not None:
-                ws.fn_c.func(ws)
-            elif ws.fn_py is not None:
-                ws.fn_py(ws)
-
     cdef solve(self):
         """
         Solves the current state of the simulation. `self.out` should be populated with the solution vector

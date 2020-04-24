@@ -2,6 +2,7 @@ cimport numpy as np
 from cpython.ref cimport PyObject
 from finesse.cmath cimport complex_t
 
+
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
     cdef int KLU_SINGULAR = 1

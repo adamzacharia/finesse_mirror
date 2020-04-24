@@ -187,13 +187,15 @@ cdef class ArraySolution(BaseSolution):
             # NOTE: Purposily not using self[det.name][index] here as this
             #       would call __getitem__ which does masking
             self._outputs[ws.owner.name][index] = o
-        for lock in self._model.locks:
-            if not mask:
-                fb_sig = lock.feedback_signal
-            else:
-                fb_sig = np.nan
 
-            self._outputs[lock.name][index] = fb_sig
+        # TODO ddb - this is slow
+        # for lock in self._model.locks:
+        #     if not mask:
+        #         fb_sig = lock.feedback_signal
+        #     else:
+        #         fb_sig = np.nan
+
+        #     self._outputs[lock.name][index] = fb_sig
 
         self._num += 1
 

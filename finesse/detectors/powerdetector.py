@@ -7,15 +7,88 @@ import numbers
 
 import numpy as np
 import finesse.detectors._pdtypes as pdtypes
-from finesse.detectors.compute import (
-    dc_pd_output,
-    mixer_pd_output,
-)
-from finesse.detectors.compute.power import PDWorkspace
+from finesse.detectors.compute import dc_pd_output, mixer_pd_output, pd1_output
+from finesse.detectors.compute.power import PDWorkspace, PD1Workspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
 LOGGER = logging.getLogger(__name__)
+
+
+@model_parameter("f", None, Rebuild.Frequencies)
+@model_parameter("phase", None, Rebuild.NA)
+class PowerDetectorDemod1(Detector):
+    """Represents a power detector which calculates the laser power and phase at an output.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created power detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    freqs : [float], optional
+        List of mixer demodulation frequencies (in Hz).
+
+    phases : list[float], optional
+        List of mixer demodulation phases (in degrees).
+    """
+
+    def __init__(self, name, node, f=None, phase=None):
+        if f is None:
+            raise ValueError("A demodulation frequency must be provided")
+
+        if phase is not None:
+            self.__mode = "mixer_real"
+            dtype = np.float64
+        else:
+            self.__mode = "mixer_complex"
+            dtype = np.complex128
+
+        self._beats = None
+
+        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
+        self.f = f
+        self.phase = phase
+
+    def _get_workspace(self, sims):
+        """
+        All the sims should have been started now
+        When the simulation has started we can grab
+        references from all the simulations
+        that we will need for computing this output.
+        """
+        ws = PD1Workspace(self, sims)
+
+        ws.is_f_changing = self.f.is_changing
+        ws.is_phase_changing = self.phase.is_changing
+        # If no phase defined output complex power
+        ws.output_real = self.phase is not None
+
+        for sim in sims:
+            if sim.is_audio:
+                ws.AC = sims
+                ws.ac_node_id = sim.node_id(self._node)
+            else:
+                ws.DC = sim
+                ws.dc_node_id = sim.node_id(self._node)
+
+        ws.homs = ws.DC.model_data.homs_view
+
+        if not ws.is_f_changing and ws.AC is not None:
+            # Not changing so is this an audio beat?
+            ws.is_audio_mixing = ws.f is ws.AC.model_data.fsig.f
+
+        if ws.is_audio_mixing:
+            raise NotImplementedError()
+
+        return ws
+
+    def get_output(self, ws):
+        # ws.update_parameter_values()
+        return pd1_output(ws)
+
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
 @model_parameter("f1", None, Rebuild.Frequencies)

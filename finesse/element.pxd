@@ -14,7 +14,6 @@ cpdef enum ParameterState:
 
 cdef class Parameter:
     cdef:
-        double evalued # When eval is called, the result is stored here.
         object __value
         str __units
         str __name

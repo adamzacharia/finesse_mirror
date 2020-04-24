@@ -362,7 +362,6 @@ cpdef enum ParameterState:
 
 cdef class Parameter:
     cdef:
-        double evalued # When eval is called, the result is stored here.
         object __value
         str __units
         str __name
@@ -488,9 +487,6 @@ cdef class Parameter:
 
         if self.state == ParameterState.Symbolic:
             y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
-            if not keep_changing_symbols:
-                self.evalued = <double>y
-
             if self.__validator is None:
                 return y
             else:
@@ -851,4 +847,5 @@ class ModelElement:
         # reuse just one.
         for p in self._params_changing:
             self._params_evald[p.name] = p.eval()
+
         return self._params_evald, self._params_changing
