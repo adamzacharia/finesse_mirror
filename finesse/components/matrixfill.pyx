@@ -281,15 +281,33 @@ cdef class ElementWorkspace:
                 free(self.chprm_target)
                 self.chprm_target = NULL
 
+
 cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
         readonly BaseSimulation[:] sims
+        np.flatiter flatiter
 
     def __init__(self, object owner, object sims, object values=None):
         super().__init__(owner, values)
         self.sims = np.array(sims)
+
+    cdef get_output(self):
+        if self.fn_c is not None:
+            return self.fn_c.func(self)
+        elif self.fn_py is not None:
+            return self.fn_py(self)
+        else:
+            return None
+
+    def set_output_fn(self, callback):
+        if type(callback) is OutputFuncWrapper:
+            self.fn_c = callback
+        elif callable(callback):
+            self.fn_py = callback
+        else:
+            raise ValueError(f"Callback function {callback} wasn't of type OutputFuncWrapper or a callable object")
 
 
 cdef class ConnectorWorkspace(ElementWorkspace):

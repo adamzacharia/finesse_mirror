@@ -1,12 +1,18 @@
+# cython: profile=True
 """Simulation output"""
 
 import numpy as np
 cimport numpy as np
 import logging
+import cython
+
 from collections import Iterable
 from finesse.plotting import Plotter
 from finesse.components.matrixfill cimport DetectorWorkspace
 from finesse.solutions.base cimport BaseSolution
+
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.stdlib cimport calloc, free
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,8 +69,24 @@ cdef class ArraySolution(BaseSolution):
         readonly object _model
         readonly tuple x
         readonly tuple params
+        PyObject** workspaces
+        Py_ssize_t num_workspaces
+
+    def __cinit__(self, *args, **kwargs):
+        self.workspaces = NULL
+
+    def __dealloc__(self):
+        if self.workspaces != NULL:
+            for i in range(self.num_workspaces):
+                if self.workspaces[i] != NULL:
+                    Py_XDECREF(self.workspaces[i])
+
+            free(self.workspaces)
+            self.workspaces = NULL
 
     def __init__(self, name, parents, model, shape, xs, params):
+        cdef Py_ssize_t i
+
         super().__init__(name, parents)
         self._model = model
         self._num = -1
@@ -90,6 +112,20 @@ cdef class ArraySolution(BaseSolution):
 
         self._dtype = np.dtype(dtypes)
         self._outputs = np.zeros(shape, dtype=self._dtype)
+
+        # Setup the workspace pointers
+        self.num_workspaces = len(model._detector_workspaces)
+
+        if self.num_workspaces > 0:
+            self.workspaces = <PyObject**>calloc(self.num_workspaces, sizeof(PyObject*))
+            if not self.workspaces:
+                raise MemoryError()
+
+            for i in range(self.num_workspaces):
+                owner = model._detector_workspaces[i].owner
+                self.workspaces[i] = <PyObject*>model._detector_workspaces[i]
+                Py_XINCREF(self.workspaces[i])
+                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[owner.name].flat
 
     def __getattr__(self, key):
         try:
@@ -156,7 +192,10 @@ cdef class ArraySolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    cpdef update(self, int index, bint mask=False):
+    @cython.boundscheck(False)
+    @cython.initializedcheck(False)
+    @cython.wraparound(False)
+    cdef int update(self, int index, bint mask):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
@@ -176,17 +215,13 @@ cdef class ArraySolution(BaseSolution):
             tracing due to instabilities.
         """
         cdef:
-            DetectorWorkspace ws
+            Py_ssize_t i
 
-        for ws in self._model._detector_workspaces:
-            if not mask:
-                o = ws.owner.get_output(ws)
-            else:
-                o = np.nan
-
-            # NOTE: Purposily not using self[det.name][index] here as this
-            #       would call __getitem__ which does masking
-            self._outputs[ws.owner.name].flat[index] = o
+        if not mask:
+            for i in range(self.num_workspaces):
+                (<DetectorWorkspace>self.workspaces[i]).flatiter[index] = (<DetectorWorkspace>self.workspaces[i]).get_output()
+        else:
+            self._outputs[index] = np.nan
 
         # TODO ddb - this is slow
         # for lock in self._model.locks:

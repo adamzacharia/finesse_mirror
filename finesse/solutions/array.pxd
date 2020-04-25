@@ -1,6 +1,8 @@
 from finesse.solutions.base import BaseSolution
 from finesse.solutions.base cimport BaseSolution
 
+from cpython.ref cimport PyObject
+
 import numpy as np
 cimport numpy as np
 
@@ -15,5 +17,7 @@ cdef class ArraySolution(BaseSolution):
         readonly object _model
         readonly tuple x
         readonly tuple params
+        PyObject** workspaces
+        Py_ssize_t num_workspaces
 
-    cpdef update(self, int index, bint mask=?)
+    cpdef int update(self, int index, bint mask)

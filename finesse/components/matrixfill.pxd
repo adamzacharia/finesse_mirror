@@ -45,6 +45,9 @@ cdef class DetectorWorkspace(ElementWorkspace):
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
         readonly BaseSimulation[:] sims
+        np.flatiter flatiter
+
+    cdef get_output(self)
 
 cdef class ConnectorWorkspace(ElementWorkspace):
     cdef:

@@ -87,13 +87,12 @@ def run_axes_scan(
                     cav.cache_numeric_ABCDs()
 
         Ntot = np.prod(out_shape)
+
         # Now iterate over the all the axes
         #for step in range(Ntot):
         #for idx in np.ndindex(*out_shape):
         for step in range(Ntot):
             for i in range(Np):
-                # using IDX here as annoyingly tuple lookup for the params is slow
-                # but using IDX for the solution.update is slower, so we use both...
                 (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
 
             # ------------------------------------------------------

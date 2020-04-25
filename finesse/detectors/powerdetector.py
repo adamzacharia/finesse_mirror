@@ -82,12 +82,10 @@ class PowerDetectorDemod1(Detector):
 
         if ws.is_audio_mixing:
             raise NotImplementedError()
+        else:
+            ws.set_output_fn(pd1_output)
 
         return ws
-
-    def get_output(self, ws):
-        # ws.update_parameter_values()
-        return pd1_output(ws)
 
 
 # TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
