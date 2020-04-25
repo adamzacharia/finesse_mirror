@@ -53,25 +53,25 @@ cdef class KLUSimulation(BaseMatrixSimulation):
 
     def __exit__(self, type_, value, traceback):
         self._unbuild()
-
-        _ref = self._M
-
         self._clear_workspace()
-
-        self._M = None
-        #self._Mq = None
         self._submatrices = None
 
-        refs = gc.get_referrers(_ref)
-        Nref = len(refs)
+        # Code below can be used in debug mode to determine if anyone is keeping any
+        # references to this matrix object, meaning it's memory can't be freed.
+        # This takes ~20ms to do so makes a difference for quick models. Maybe we need
+        # a debug mode
 
-        if Nref > 0:
-            LOGGER.warn(
-                f"Something other than the Simulation object (N={Nref}) is keeping"
-                f" a reference to the matrix object {repr(self._M)}."
-                " Could lead to excessive memory usage if not released."
-            )
-            for _ in refs:
-                LOGGER.warn(f" - {repr(_)}")
+        #_ref = self._M
+        self._M = None
 
-        del _ref
+        # refs = gc.get_referrers(_ref)
+        # Nref = len(refs)
+        # if Nref > 0:
+        #     LOGGER.warn(
+        #         f"Something other than the Simulation object (N={Nref}) is keeping"
+        #         f" a reference to the matrix object {repr(self._M)}."
+        #         " Could lead to excessive memory usage if not released."
+        #     )
+        #     for _ in refs:
+        #         LOGGER.warn(f" - {repr(_)}")
+        #del _ref
