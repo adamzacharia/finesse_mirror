@@ -32,6 +32,9 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
+    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
+
     @property
     def M(self):
         """

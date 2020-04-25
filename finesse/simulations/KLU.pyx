@@ -19,15 +19,6 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class KLUSimulation(BaseMatrixSimulation):
     cdef solve(self):
-        # if not self.model.is_built:
-        #     raise Exception("Model has not been built")
-
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
         self._M.refactor()
         self.out_view = self._M.solve()
 

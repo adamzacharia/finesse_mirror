@@ -103,10 +103,20 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         complex_t* couplings
         SpaceValues sv
 
+cdef class LaserValues(BaseCValues):
+    cdef public:
+        double P
+        double phase
+        double f
+
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
         object fsrc
+        Py_ssize_t fsrc_index
+        dict power_coeffs
+        Py_ssize_t node_id
+        LaserValues v
 
 cdef class MirrorValues(BaseCValues):
     cdef public:

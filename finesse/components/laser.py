@@ -11,7 +11,7 @@ from finesse.element import model_parameter, Rebuild
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.matrixfill import (
     laser_fill_rhs,
-    laser_fill_signal,
+    # laser_fill_signal,
     LaserWorkspace,
 )
 from finesse.components.node import NodeType, NodeDirection
@@ -110,8 +110,11 @@ class Laser(Connector, FrequencyGenerator):
         ws = LaserWorkspace(self, sim, True)
 
         if not sim.is_audio:
-            ws.set_fill_rhs_fn(self._fill_rhs_carrier)
+            ws.set_fill_rhs_fn(laser_fill_rhs)
+        else:
+            pass  # Fill the signal RHS
 
+        ws.node_id = sim.node_id(self.p1.o)
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.fsrc = None
 
@@ -136,20 +139,6 @@ class Laser(Connector, FrequencyGenerator):
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
         return ws
-
-    def _fill_matrix(self, sim):
-        if not sim.is_audio:
-            return
-
-        values, _ = self._eval_parameters()
-        laser_fill_signal(self, sim, values)
-
-    def _fill_rhs_carrier(self, ws):
-        sim = ws.sim
-        values, _ = self._eval_parameters()
-
-        fsrc = ws.fsrc
-        laser_fill_rhs(self, sim, values, fsrc.index)
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:

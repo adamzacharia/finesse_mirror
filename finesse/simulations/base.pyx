@@ -105,11 +105,16 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
         public list workspaces
+
         list to_initial_fill
         list to_refill
         PyObject** ptr_to_refill
         int num_to_refill
+
         list to_rhs_fill
+        list to_rhs_refill
+        PyObject** ptr_to_rhs_refill
+        int num_to_rhs_refill
 
         readonly ModelData model_data
         object __weakref__
@@ -763,6 +768,7 @@ cdef class BaseSimulation:
         self.to_initial_fill = []
         self.to_refill = []
         self.to_rhs_fill = []
+        self.to_rhs_refill = []
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it
@@ -794,6 +800,8 @@ cdef class BaseSimulation:
 
                     if ws.callback_flag & ConnectorCallbacks.FILL_RHS:
                         self.to_rhs_fill.append(ws)
+                        if ws.refill:
+                            self.to_rhs_refill.append(ws)
                 else:
                     raise Exception("Unexpected workspace type")
 
@@ -805,6 +813,13 @@ cdef class BaseSimulation:
         cdef int i
         for i in range(self.num_to_refill):
             self.ptr_to_refill[i] = <PyObject*>self.to_refill[i]
+
+        self.num_to_rhs_refill = len(self.to_rhs_refill)
+        self.ptr_to_rhs_refill = <PyObject**> malloc(self.num_to_rhs_refill * sizeof(PyObject*))
+        if not self.ptr_to_rhs_refill:
+            raise MemoryError()
+        for i in range(self.num_to_rhs_refill):
+            self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
 
     def __enter__(self):
         """
@@ -841,6 +856,9 @@ cdef class BaseSimulation:
         self.workspaces.clear()
         self.to_initial_fill.clear()
         self.to_refill.clear()
+
+    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value):
+        raise NotImplementedError()
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

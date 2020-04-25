@@ -82,7 +82,11 @@ cdef class BaseSimulation:
         list to_refill
         PyObject** ptr_to_refill
         int num_to_refill
+
+        list to_rhs_fill
         list to_rhs_refill
+        PyObject** ptr_to_rhs_refill
+        int num_to_rhs_refill
 
         readonly ModelData model_data
         object __weakref__
@@ -127,3 +131,4 @@ cdef class BaseSimulation:
     cpdef _initialise_elements(self)
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
+    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value)
