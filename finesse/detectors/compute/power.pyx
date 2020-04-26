@@ -203,6 +203,34 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
     return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
 
+cdef class ADWorkspace(DetectorWorkspace):
+    cdef public:
+        BaseSimulation sim
+        Py_ssize_t idx
+        double sqrt_2epsc0
+        bint is_f_changing
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+        self.sqrt_2epsc0 = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+
+
+ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_ad_single_field_output(DetectorWorkspace dws):
+    cdef ADWorkspace ws = <ADWorkspace> dws
+    return ws.sqrt_2epsc0 * ws.sim.out_view[ws.idx]
+
+
+
+
+
+
+
+
+
 cdef class PDWorkspace(DetectorWorkspace):
     cdef:
         public BaseSimulation DC

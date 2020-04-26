@@ -12,6 +12,7 @@ from finesse.detectors.compute.power import (
     mixer_pd_output,
     pd0_DC_output,
     pd1_DC_output,
+    ad_single_field_output,
 )
 
 
@@ -27,4 +28,5 @@ __all__ = (
     "mixer_pd_output",
     "pd0_DC_output",
     "pd1_DC_output",
+    "ad_single_field_output",
 )

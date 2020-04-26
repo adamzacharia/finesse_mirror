@@ -59,6 +59,10 @@ class Detector(ABC, ModelElement):
         )
 
     @property
+    def node(self):
+        return self._node
+
+    @property
     def needs_fields(self):
         """Flag indicating whether the detector requires light fields (i.e. solving
         of the interferometer matrix).

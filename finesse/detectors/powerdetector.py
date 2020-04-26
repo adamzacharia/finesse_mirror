@@ -121,6 +121,9 @@ class PowerDetector(Detector):
                 ws.DC = sim
                 ws.dc_node_id = sim.node_id(self._node)
 
+        if ws.DC is None:
+            raise Exception("Could not find a DC simulation")
+
         ws.homs = ws.DC.model_data.homs_view
         ws.set_output_fn(pd0_DC_output)
         return ws
