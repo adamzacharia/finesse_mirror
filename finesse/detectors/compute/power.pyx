@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
 
 cimport numpy as np
 import numpy as np
@@ -14,12 +14,13 @@ from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-from finesse.components.matrixfill cimport DetectorWorkspace, BaseCValues
+from finesse.components.matrixfill cimport DetectorWorkspace, BaseCValues, OutputFuncWrapper
 from finesse.element cimport Parameter
 
 cimport finesse.constants
 
 from libc.math cimport isnan
+from libc.stdlib cimport calloc, realloc, free
 
 ctypedef (double*, double*) ptr_tuple_2
 
@@ -57,37 +58,114 @@ cdef class PD1Workspace(DetectorWorkspace):
         bint is_f_changing
         bint is_phase_changing
         bint is_audio_mixing
-        complex_t S1
+        complex_t Aij
         PD1Values v
+    cdef:
+        Py_ssize_t num_pre_set_beats
+        Py_ssize_t* pre_set_beats[2] # 2 x num_pre_set_beats
+
+    def __cinit__(self, *args):
+        self.num_pre_set_beats = 0
+        self.pre_set_beats[0] = NULL
+        self.pre_set_beats[1] = NULL
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims, PD1Values())
         self.v = <PD1Values>self.values
 
+    cpdef update_beats(self):
+        """
+        Requires full initialisation and `self.update_parameter_values` calling
+        before using
+        """
+        cdef:
+            list beats = []
+            frequency_info_t f1, f2
+            Py_ssize_t i, j, n, prev_num_beats
+
+        prev_num_beats = self.num_pre_set_beats
+
+        for i in range(self.DC.num_frequencies):
+            f1 = self.DC.frequency_info[i]
+            for j in range(self.DC.num_frequencies):
+                f2 = self.DC.frequency_info[j]
+                if f1.f - f2.f == self.v.f:
+                    beats.append((
+                        self.DC.field_fast(self.dc_node_id, f1.index, 0),
+                        self.DC.field_fast(self.dc_node_id, f2.index, 0),
+                    ))
+
+        self.num_pre_set_beats = len(beats)
+
+        if self.num_pre_set_beats > 0:
+            if prev_num_beats > 0:
+                self.pre_set_beats[0] = <Py_ssize_t*>realloc(
+                    self.pre_set_beats[0],
+                    self.num_pre_set_beats
+                    )
+                self.pre_set_beats[1] = <Py_ssize_t*>realloc(
+                    self.pre_set_beats[1],
+                    self.num_pre_set_beats
+                    )
+            else:
+                self.pre_set_beats[0] = <Py_ssize_t*>calloc(
+                    self.num_pre_set_beats,
+                    sizeof(Py_ssize_t)
+                    )
+                self.pre_set_beats[1] = <Py_ssize_t*>calloc(
+                    self.num_pre_set_beats,
+                    sizeof(Py_ssize_t)
+                    )
+
+            for n in range(self.num_pre_set_beats):
+                self.pre_set_beats[0][n] = beats[n][0]
+                self.pre_set_beats[1][n] = beats[n][1]
+
+        elif prev_num_beats > 0:
+            self.__dealloc__()
+
+    def __dealloc__(self):
+        if self.pre_set_beats[0] != NULL:
+            free(self.pre_set_beats[0])
+        if self.pre_set_beats[1] != NULL:
+            free(self.pre_set_beats[1])
+
+
+pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-def pd1_output(DetectorWorkspace dws):
+cdef c_pd1_DC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t f1, f2
-        int i,j
-        complex_t tmp, Aij = 0j
+        Py_ssize_t i, j, n
+        complex_t tmp
 
-    ws.update_parameter_values()
+    ws.Aij = 0
 
-    for i in range(ws.DC.num_frequencies):
-        f1 = ws.DC.frequency_info[i]
-        for j in range(ws.DC.num_frequencies):
-            f2 = ws.DC.frequency_info[j]
-            if f1.f - f2.f == ws.v.f:
-                Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
-                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+    if ws.num_pre_set_beats > 0:
+        for n in range(ws.num_pre_set_beats):
+            # Get the RHS view indices
+            i = ws.pre_set_beats[0][n]
+            j = ws.pre_set_beats[1][n]
+            ws.Aij += ws.DC.out_view[i] * conj(ws.DC.out_view[j])
+    else:
+        # Do dumb thing and check everything if we have/can not optimise
+        for i in range(ws.DC.num_frequencies):
+            f1 = ws.DC.frequency_info[i]
+            for j in range(ws.DC.num_frequencies):
+                f2 = ws.DC.frequency_info[j]
+                if f1.f - f2.f == ws.v.f:
+                    ws.Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
 
     if ws.v.phase:
-        tmp = Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
     else:
-        tmp = Aij
+        tmp = ws.Aij
 
     if ws.output_real:
         return tmp.real

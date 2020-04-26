@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False
+#cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
 """
 Functions to fill the local matrices of components.
@@ -73,7 +73,7 @@ cdef class FillFuncWrapper:
         out.func = f
         return out
 
-ctypedef void (*fptr_c_output)(DetectorWorkspace)
+ctypedef object (*fptr_c_output)(DetectorWorkspace)
 
 cdef class OutputFuncWrapper:
     """
@@ -246,11 +246,16 @@ cdef class ElementWorkspace:
         cdef unicode p
 
         if self.first or not self.is_c_values:
+            # First go just fill everything.
             # This is fairly slow but robust for any python object...
             vals, _ = self.owner._eval_parameters()
             for p in vals:
                 setattr(self.values, p, vals[p])
-        else:
+            self.first = False
+
+        elif self.num_changing_parameters > 0:
+            # Here we do some lower level setting of parameters using pointers
+            # to the workspace.value.parameter double variable to speed things up
             for i in range(self.num_changing_parameters):
                 if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
                     raise MemoryError()
@@ -264,7 +269,6 @@ cdef class ElementWorkspace:
                 else:
                     raise ValueError("Parameter state was unexpected")
 
-        self.first = False
 
     def __dealloc__(self):
         if self.num_changing_parameters > 0:
@@ -293,6 +297,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         self.sims = np.array(sims)
 
     cdef get_output(self):
+        self.update_parameter_values()
         if self.fn_c is not None:
             return self.fn_c.func(self)
         elif self.fn_py is not None:

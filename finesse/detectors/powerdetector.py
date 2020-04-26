@@ -7,7 +7,7 @@ import numbers
 
 import numpy as np
 import finesse.detectors._pdtypes as pdtypes
-from finesse.detectors.compute import dc_pd_output, mixer_pd_output, pd1_output
+from finesse.detectors.compute import dc_pd_output, mixer_pd_output, pd1_DC_output
 from finesse.detectors.compute.power import PDWorkspace, PD1Workspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
@@ -83,7 +83,12 @@ class PowerDetectorDemod1(Detector):
         if ws.is_audio_mixing:
             raise NotImplementedError()
         else:
-            ws.set_output_fn(pd1_output)
+            ws.set_output_fn(pd1_DC_output)
+
+        if not ws.is_f_changing:
+            ws.update_parameter_values()
+            # If frequency is fixed then we just precompute the beats
+            ws.update_beats()
 
         return ws
 

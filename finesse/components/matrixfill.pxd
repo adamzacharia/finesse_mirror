@@ -10,7 +10,7 @@ import numpy as np
 cimport numpy as np
 
 ctypedef object (*fptr_c_fill)(Workspace)
-ctypedef void (*fptr_c_output)(DetectorWorkspace)
+ctypedef object (*fptr_c_output)(DetectorWorkspace)
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
