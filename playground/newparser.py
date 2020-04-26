@@ -268,13 +268,17 @@ class KatYACC(Parser):
         print("Statement", p.statement)
 
     @_("field_and_params", "NAMESPACE field_and_params")
-    def statement(self, t):
-        namespace = getattr(t, "NAMESPACE", "model")
-        return f"{namespace} {t.field_and_params}"
+    def statement(self, p):
+        namespace = getattr(p, "NAMESPACE", "model")
+        return f"{namespace} {p.field_and_params}"
 
     @_("FIELD params")
-    def field_and_params(self, t):
-        return f"{t.FIELD} {t.params}"
+    def field_and_params(self, p):
+        return f"{p.FIELD} {p.params}"
+
+    @_("LPAREN params RPAREN")
+    def params(self, p):
+        return p.params
 
     @_("value", "value_list", "key_value_dict", "empty")
     def params(self, p):
@@ -316,6 +320,10 @@ class KatYACC(Parser):
     @_("REFERENCE", "string", "expr", "array")
     def value(self, p):
         return p[0]
+
+    @_("LPAREN key_value_dict RPAREN")
+    def key_value_dict(self, p):
+        return p.key_value_dict
 
     @_("key_value_dict COMMA key_value_dict")
     def key_value_dict(self, p):
@@ -429,8 +437,8 @@ if __name__ == "__main__":
     parser.parse(r'model modes name="thing\"thing\""')
     parser.parse("laser l1")
     parser.parse("laser l1 ()")
+    parser.parse("laser l1 (((5))), (((3)))")
+    parser.parse("laser l1 (((maxtem=5)), lambda=1550e-9, (h=5))")
+    parser.parse("laser l1 (((maxtem=5)), lambda=1550e-9, (h=5))")
 
     # parser.parse(input("Input > "))
-
-
-# Avoid setting single values to value_list etc.
