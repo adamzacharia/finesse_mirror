@@ -7,8 +7,8 @@ import numbers
 
 import numpy as np
 import finesse.detectors._pdtypes as pdtypes
-from finesse.detectors.compute import dc_pd_output, mixer_pd_output, pd1_DC_output
-from finesse.detectors.compute.power import PDWorkspace, PD1Workspace
+from finesse.detectors.compute import pd0_DC_output, pd1_DC_output
+from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -18,7 +18,11 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("f", None, Rebuild.Frequencies)
 @model_parameter("phase", None, Rebuild.NA)
 class PowerDetectorDemod1(Detector):
-    """Represents a power detector which calculates the laser power and phase at an output.
+    """Represents a power detector with one RF demodulation.
+    It calculates the RF beat power at a node in Watts of optical power.
+
+    If no demodulation phase is specified then this detector outputs a
+    complex value `I+1j*Q`.
 
     Parameters
     ----------
@@ -28,11 +32,11 @@ class PowerDetectorDemod1(Detector):
     node : :class:`.Node`
         Node to read output from.
 
-    freqs : [float], optional
-        List of mixer demodulation frequencies (in Hz).
+    f : float
+        Demodulation frequency in Hz
 
-    phases : list[float], optional
-        List of mixer demodulation phases (in degrees).
+    phase : float, optional
+        Demodulation phase in degrees
     """
 
     def __init__(self, name, node, f=None, phase=None):
@@ -93,27 +97,9 @@ class PowerDetectorDemod1(Detector):
         return ws
 
 
-# TODO: DOCUMENT!!! This is a *very* confusing set of calculations.
-@model_parameter("f1", None, Rebuild.Frequencies)
-@model_parameter("f2", None, Rebuild.Frequencies)
-@model_parameter("f3", None, Rebuild.Frequencies)
-@model_parameter("f4", None, Rebuild.Frequencies)
-@model_parameter("f5", None, Rebuild.Frequencies)
-@model_parameter("f6", None, Rebuild.Frequencies)
-@model_parameter("f7", None, Rebuild.Frequencies)
-@model_parameter("f8", None, Rebuild.Frequencies)
-@model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase1", None, Rebuild.Frequencies)
-@model_parameter("phase2", None, Rebuild.Frequencies)
-@model_parameter("phase3", None, Rebuild.Frequencies)
-@model_parameter("phase4", None, Rebuild.Frequencies)
-@model_parameter("phase5", None, Rebuild.Frequencies)
-@model_parameter("phase6", None, Rebuild.Frequencies)
-@model_parameter("phase7", None, Rebuild.Frequencies)
-@model_parameter("phase8", None, Rebuild.Frequencies)
-@model_parameter("phase9", None, Rebuild.Frequencies)
 class PowerDetector(Detector):
-    """Represents a power detector which calculates the laser power and phase at an output.
+    """Represents a power detector with no RF demodulations.
+    It calculates the DC laser power at a node in Watts of optical power.
 
     Parameters
     ----------
@@ -122,149 +108,22 @@ class PowerDetector(Detector):
 
     node : :class:`.Node`
         Node to read output from.
-
-    freqs : [float], optional
-        List of mixer demodulation frequencies (in Hz).
-
-    phases : list[float], optional
-        List of mixer demodulation phases (in degrees).
     """
 
-    def __init__(self, name, node, freqs=None, phases=None):
-        if freqs is None:
-            freqs = []
-        if phases is None:
-            phases = []
-
-        if not freqs:
-            self.__mode = "dc"
-            dtype = np.float64
-        elif len(phases) == len(freqs):
-            self.__mode = "mixer_real"
-            dtype = np.float64
-        elif len(phases) == len(freqs) - 1:
-            self.__mode = "mixer_complex"
-            dtype = np.complex128
-        else:
-            raise ValueError("'phases' must be as long as or one less than 'freqs'")
-
-        self._beats = None
-
-        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
-
-        if len(freqs) > 9:
-            LOGGER.warn("PowerDetector only supports up to 9 demodulations.")
-            freqs = freqs[:9]
-            phases = phases[:9]
-
-        for i, f in enumerate(freqs):
-            setattr(self, f"f{i+1}", f)
-
-        for i, p in enumerate(phases):
-            setattr(self, f"phase{i+1}", p)
+    def __init__(self, name, node):
+        Detector.__init__(self, name, node, dtype=np.float64, unit="W", label="Power")
 
     def _get_workspace(self, sims):
-        """
-        All the sims should have been started now
-        When the simulation has started we can grab references from all the simulations
-        that we will need for computing this output.
-        """
-        self.__do_p_updates = False
-        self.__do_f_updates = False
-
-        if self.__mode != "dc":
-            self.__update_freqs_phases()
-        else:
-            self.__N_demods = 0
-
-        ws = PDWorkspace(
-            self,
-            sims,
-            self.__N_demods,
-            self._model._EPSILON0_C,
-            self.mask,
-            self.__mode == "mixer_complex",
-        )
+        ws = PD0Workspace(self, sims)
 
         for sim in sims:
-            if sim.is_audio:
-                ws.AC = sims
-                ws.ac_node_id = sim.node_id(self._node)
-            else:
+            if not sim.is_audio:
                 ws.DC = sim
                 ws.dc_node_id = sim.node_id(self._node)
 
         ws.homs = ws.DC.model_data.homs_view
-
+        ws.set_output_fn(pd0_DC_output)
         return ws
-
-    def __update_freqs_phases(self):
-        # Check what will be changing and then make a list of floats/symbols
-        # that will need to be converted into a nump
-        self.__freqs = []
-        self.__phases = []
-        self.__max_phase_indices = []
-
-        for i in range(1, 10):
-            f = getattr(self, f"f{i}")
-            p = getattr(self, f"phase{i}")
-            self.__freqs.append(f if f.is_changing else f.eval())
-            self.__phases.append(p if p.is_changing else p.eval())
-
-            if p.value == "max":
-                if p.is_changing:
-                    raise NotImplementedError("Tuning a `max` phase needs to be tested")
-                self.__phases[i - 1] = 0
-                self.__max_phase_indices.append(i - 1)
-
-            if p.is_changing:
-                self.__do_p_updates = True
-                if p.value is None:
-                    self.__phases[i - 1] = 0
-
-            if f.is_changing:
-                self.__do_f_updates = True
-                if f.value is None:
-                    self.__freqs[i - 1] = 0
-
-        # Count how many non-None frequency elements we have
-        Nf = 0
-        Np = 0
-        for i in range(9):
-            if self.__freqs[i] is not None:
-                Nf += 1
-            if self.__phases[i] is not None:
-                Np += 1
-
-        self.__N_demods = Nf
-        self.__freqs = self.__freqs[:Nf]
-        self.__phases = self.__phases[:Np]
-        self.__max_phase_indices = np.array(self.__max_phase_indices, dtype=np.int64)
-        self.__np_freqs = np.zeros((Nf,), dtype=np.float64)
-        self.__np_phases = np.zeros((Np,), dtype=np.float64)
-        self.__np_freqs[:] = self.__freqs
-        self.__np_phases[:] = self.__phases
-        np.deg2rad(self.__np_phases, out=self.__np_phases)
-
-    def get_output(self, ws):
-        if self.__mode == "dc":
-            power = dc_pd_output(ws)
-            return self.dtype(power)
-        else:
-            # Casting the list into the numpy array will call float/eval on any symbol
-            if self.__do_f_updates:
-                self.__np_freqs[:] = self.__freqs
-            if self.__do_p_updates:
-                self.__np_phases[:] = self.__phases
-                self.__np_phases = np.deg2rad(self.__np_phases)
-
-            power = mixer_pd_output(
-                ws, self.__np_freqs, self.__np_phases, self.__max_phase_indices
-            )
-            if self.__mode == "mixer_complex":
-                return power
-            else:
-                return power.real
 
 
 @model_parameter("f1", None, Rebuild.Frequencies)

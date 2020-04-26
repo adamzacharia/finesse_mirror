@@ -529,7 +529,6 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
-
     @property
     def units(self):
         if self.__units is None:

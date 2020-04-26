@@ -168,9 +168,39 @@ cdef c_pd1_DC_output(DetectorWorkspace dws):
         tmp = ws.Aij
 
     if ws.output_real:
-        return tmp.real
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
     else:
-        return tmp
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+cdef class PD0Workspace(DetectorWorkspace):
+    cdef public:
+        BaseSimulation DC
+        int dc_node_id
+        int[:,::1] homs
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+
+pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_pd0_DC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+
+    cdef:
+        PD0Workspace ws = <PD0Workspace> dws
+        Py_ssize_t i
+        frequency_info_t f1
+        double tmp = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        tmp += cabs(ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index))**2
+
+    return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
 
 cdef class PDWorkspace(DetectorWorkspace):
