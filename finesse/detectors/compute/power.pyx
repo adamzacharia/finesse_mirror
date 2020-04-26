@@ -223,6 +223,13 @@ cdef c_ad_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
     return ws.sqrt_2epsc0 * ws.sim.out_view[ws.idx]
 
+ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
+    cdef ADWorkspace ws = <ADWorkspace> dws
+    return ws.sqrt_2epsc0 * conj(ws.sim.out_view[ws.idx])
 
 
 

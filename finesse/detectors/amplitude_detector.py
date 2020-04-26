@@ -6,7 +6,11 @@ import logging
 
 import numpy as np
 
-from finesse.detectors.compute.power import ad_single_field_output, ADWorkspace
+from finesse.detectors.compute.power import (
+    ad_single_field_output,
+    ad_conj_single_field_output,
+    ADWorkspace,
+)
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -105,7 +109,10 @@ class AmplitudeDetector(Detector):
 
         if not ws.sim.is_modal:
             ws.idx = ws.sim.field(self.node, fs[0][0].index, 0)
-            ws.set_output_fn(ad_single_field_output)
+            if fs[0][0].audio_order == -1:
+                ws.set_output_fn(ad_conj_single_field_output)
+            else:
+                ws.set_output_fn(ad_single_field_output)
         else:
             raise NotImplementedError()
 
