@@ -54,7 +54,11 @@ class KatLEX(Lexer):
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_]*\b")
     def ID(self, t):
-        if t.value in ("model", "laser", "bs", "m"):
+        if t.value == "submodel":
+            # Parse submodel.
+            # Allow "submodel script.kat" and "submodel ( text )".
+            raise NotImplementedError
+        elif t.value in ("model", "laser", "bs", "m"):
             t.type = "NAMESPACE"
         else:
             # Assume the namespace is "model".
