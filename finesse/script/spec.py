@@ -8,15 +8,8 @@ objects here will have no effect on supported parsing syntax.
 """
 
 import abc
-from collections import namedtuple
-from copy import deepcopy
 import numpy as np
 from .. import Model, components, detectors, gaussian, locks
-from ..analysis import actions
-
-
-# Instructions parsed from kat script: the token type, name, argument list and line it starts on.
-Instruction = namedtuple("Instruction", ["type", "name", "args", "line"])
 
 
 class ProdSpec(metaclass=abc.ABCMeta):
@@ -41,28 +34,21 @@ class ProdSpec(metaclass=abc.ABCMeta):
         The type to use for script generation and documentation. This type's signature will be used
         to determine which parameters from `getter` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
-
-    aliases : sequence, optional
-        Kat script aliases to support.
-
-    priority : int, optional
-        The priority with which to parse this instruction and its aliases. A higher number indicates
-        a higher priority.
     """
 
-    def __init__(self, instruction, getter, setter, doctype, aliases=None, priority=0):
-        if aliases is None:
-            aliases = []
-
+    def __init__(self, instruction, getter, setter, doctype):
         self.instruction = str(instruction)
         self._getter = getter
         self._setter = setter
         self.doctype = doctype
-        self.aliases = tuple(aliases)
-        self.priority = int(priority)
+
+    @abc.abstractmethod
+    def execute(self, *args, **kwargs):
+        """Execute the instruction."""
+        raise NotImplementedError
 
 
-class CommandProdSpec(ProdSpec):
+class FieldProdSpec(ProdSpec):
     """Production specification for commands.
 
     Commands always set properties of a :class:`.Model` so this automatically builds an appropriate
@@ -82,28 +68,20 @@ class CommandProdSpec(ProdSpec):
         The type to use for script generation and documentation. This type's signature will be used
         to determine which parameters from `getter` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
-
-    Other Parameters
-    ----------------
-    aliases : sequence, optional
-        Kat script aliases to support.
-
-    priority : int, optional
-        The priority with which to parse this instruction and its aliases. A higher number indicates
-        a higher priority.
     """
 
-    def __init__(self, instruction, setter, doctype, *args, **kwargs):
+    def __init__(self, instruction, setter=None, doctype=None):
+        if setter is None:
+            setter = lambda model, field, value: setattr(model, field, value)
+
         super().__init__(
             instruction,
             getter=lambda model: model,  # Model is the object that contains the command property.
             setter=setter,
             doctype=doctype,
-            *args,
-            **kwargs,
         )
 
-    def set_model_property(self, model, *args, **kwargs):
+    def execute(self, model, field, *args, **kwargs):
         """Set the model property.
 
         Parameters
@@ -111,12 +89,15 @@ class CommandProdSpec(ProdSpec):
         model : :class:`.Model`
             The model for which to set the command property.
 
+        field : str
+            The model property to set.
+
         Other Parameters
         ----------------
         args, kwargs
             Anything else supported by the command setter.
         """
-        return self._setter(model, *args, **kwargs)
+        return self._setter(model, field, args, kwargs)
 
 
 class ElementProdSpec(ProdSpec):
@@ -134,28 +115,17 @@ class ElementProdSpec(ProdSpec):
         The Python component class this instruction builds. This is used to construct the element
         during creation, and as the source for the supported parameters for the parser and the
         docstring for the documentation.
-
-    Other Parameters
-    ----------------
-    aliases : sequence, optional
-        Kat script aliases to support.
-
-    priority : int, optional
-        The priority with which to parse this instruction and its aliases. A higher number indicates
-        a higher priority.
     """
 
-    def __init__(self, instruction, ptype, *args, **kwargs):
+    def __init__(self, instruction, ptype):
         super().__init__(
             instruction,
             getter=lambda model, name: getattr(model, name),
             setter=lambda model, *args, **kwargs: model.add(ptype(*args, **kwargs)),
             doctype=ptype,
-            *args,
-            **kwargs,
         )
 
-    def create_model_component(self, model, name, *args, **kwargs):
+    def execute(self, model, name, *args, **kwargs):
         """Create component and add to model.
 
         Parameters
@@ -174,54 +144,13 @@ class ElementProdSpec(ProdSpec):
         return self._setter(model, name, *args, **kwargs)
 
 
-class ActionProdSpec(ProdSpec):
-    """Production specification for actions.
-
-    Actions always get from a :class:`.Model`, so this automatically builds an appropriate `getter`
-    function to pass to :class:`.ProdSpec`. The `setter` method is None because the parser handles
-    setting actions itself.
-
-    Parameters
-    ----------
-    instruction : str
-        The kat script instruction.
-
-    ptype : type
-        The Python action type this instruction builds. This is used to construct the element during
-        creation, and as the source for the supported parameters for the parser and the docstring
-        for the documentation.
-
-    Other Parameters
-    ----------------
-    aliases : sequence, optional
-        Kat script aliases to support.
-
-    priority : int, optional
-        The priority with which to parse this instruction and its aliases. A higher number indicates
-        a higher priority.
-    """
-
-    def __init__(self, instruction, ptype, *args, **kwargs):
-        super().__init__(
-            instruction,
-            getter=lambda model: model.analysis,
-            setter=None,  # Handled by main parser code.
-            doctype=ptype,
-            *args,
-            **kwargs,
-        )
-
-        # Store constructor, used by parser to build the action.
-        self.action_type = ptype
-
-
-def _set_model_lambda0(model, value):
+def _set_model_lambda0(model, _field, args, _kwargs):
     """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
-    model.lambda0 = value
-    model.epsilon = value / (2 * np.pi)
+    model.lambda0 = args
+    model.epsilon = args / (2 * np.pi)
 
 
-def _set_model_modes(model, *args, **kwargs):
+def _set_model_modes(model, _, args, kwargs):
     """Wrapper around :meth:`.Model.select_modes`"""
 
     def format_mode_list(modes, level=1, maxdepth=2):
@@ -237,9 +166,13 @@ def _set_model_modes(model, *args, **kwargs):
 
         return modes
 
+    print("Args before", args, kwargs)
+
     args = list(args)
     # The first argument can be a list of modes, which we have to properly format.
     args[0] = format_mode_list(args[0])
+
+    print("Args after", args, kwargs)
 
     model.select_modes(*args, **kwargs)
 
@@ -247,43 +180,15 @@ def _set_model_modes(model, *args, **kwargs):
 def populate_maps(cls):
     """Create convenience maps with the productions defined in `cls`."""
 
-    def _token_specs(token):
-        specs = {}
+    parser_map = {}
 
-        for spec in cls.PRODUCTIONS[token]:
-            specs[spec.instruction] = spec
+    # Split aliases into separate productions.
+    for namespaces, fields in cls._PRODUCTIONS.items():
+        for namespace in namespaces:
+            assert namespace not in parser_map, "Duplicate namespace."
+            parser_map[namespace] = fields
 
-            for alias in spec.aliases:
-                # Copy spec and remove aliases.
-                alias_spec = deepcopy(spec)
-                alias_spec.aliases = []
-                specs[alias] = alias_spec
-
-        return specs
-
-    # Build production lists with aliases separated into their own fields.
-    cls.COMMAND_SPECS = _token_specs("COMMAND")
-    cls.COMPONENT_SPECS = _token_specs("COMPONENT")
-    cls.ACTION_SPECS = _token_specs("ACTION")
-
-    # All available specs.
-    cls.ALL_SPECS = {**cls.COMMAND_SPECS, **cls.COMPONENT_SPECS, **cls.ACTION_SPECS}
-
-    # Available instruction names, sorted in descending order of length (for matching in the parser).
-    cls.COMMAND_NAMES = sorted(
-        cls.COMMAND_SPECS, key=lambda cmd: len(cmd), reverse=True
-    )
-    cls.COMPONENT_NAMES = sorted(
-        cls.COMPONENT_SPECS, key=lambda cmd: len(cmd), reverse=True
-    )
-    cls.ACTION_NAMES = sorted(cls.ACTION_SPECS, key=lambda cmd: len(cmd), reverse=True)
-
-    # All available names.
-    cls.ALL_NAMES = sorted(
-        (*cls.COMMAND_NAMES, *cls.COMPONENT_NAMES, *cls.ACTION_NAMES),
-        key=lambda cmd: len(cmd),
-        reverse=True,
-    )
+    cls.PARSER_MAP = parser_map
 
     return cls
 
@@ -292,153 +197,111 @@ def populate_maps(cls):
 class KatSpec:
     """Kat script specification.
 
-    In theory this doesn't need to be an object, but due to SLY's slyness having this as an object
-    avoids issues with variables in decorators (which SLY converts to tokens).
+    This defines the available instructions for the parser, and mappings to convert them to and from
+    Python models.
     """
 
-    # Mappings of kat script instructions to Python types.
-    # These define adapters to convert between kat script and the Finesse model.
-    # The keys of this outer dict should be the name of the tokens used by the lexer for these
-    # instructions.
-    PRODUCTIONS = {
-        # Component map.
-        # The priority setting is used to define the order in which objects are built into the
-        # Python model by the parser within each type. This is imporant for e.g. cavities, which
-        # rely on other components being defined first. Higher priorities are parsed first.
-        # Note that the types are built in different orders: components, then commands, then
-        # actions. That means that a component with priority 0 (lowest) is still built before a
-        # command with priority > 0.
-        "COMPONENT": [
-            # Components.
-            ElementProdSpec(
-                "beam_splitter",
-                ptype=components.Beamsplitter,
-                aliases=["bs"],
-                priority=10,
-            ),
-            ElementProdSpec(
-                "cavity", ptype=components.Cavity, aliases=["cav"], priority=5
-            ),
-            ElementProdSpec(
-                "directional_beam_splitter",
-                ptype=components.DirectionalBeamsplitter,
-                aliases=["dbs"],
-                priority=10,
-            ),
-            ElementProdSpec(
-                "isolator", ptype=components.Isolator, aliases=["isol"], priority=10
-            ),
-            ElementProdSpec(
-                "laser", ptype=components.Laser, aliases=["l"], priority=10
-            ),
-            ElementProdSpec("lens", ptype=components.Lens, priority=10,),
-            ElementProdSpec(
-                "mirror", ptype=components.Mirror, aliases=["m"], priority=10
-            ),
-            ElementProdSpec(
-                "modulator", ptype=components.Modulator, aliases=["mod"], priority=10
-            ),
-            ElementProdSpec("photodiode", ptype=components.Photodiode, priority=10),
-            ElementProdSpec(
-                "signal_generator",
-                ptype=components.SignalGenerator,
-                aliases=["fsig"],
-                priority=10,
-            ),
-            ElementProdSpec("space", ptype=components.Space, aliases=["s"], priority=5),
-            ElementProdSpec(
-                "variable", ptype=components.Variable, aliases=["var"], priority=10
-            ),
-            # Detectors.
-            ElementProdSpec(
-                "amplitude_detector",
-                ptype=detectors.AmplitudeDetector,
-                aliases=["ad"],
-                priority=5,
-            ),
-            ElementProdSpec(
-                "beam_property_detector",
-                ptype=detectors.BeamPropertyDetector,
-                aliases=["bp"],
-                priority=5,
-            ),
-            ElementProdSpec("ccd", ptype=detectors.CCD, priority=5),
-            ElementProdSpec("ccdline", ptype=detectors.CCDScanLine, priority=5),
-            ElementProdSpec("ccdpx", ptype=detectors.CCDPixel, priority=5),
-            ElementProdSpec("cp", ptype=detectors.CavityPropertyDetector, priority=5),
-            ElementProdSpec("fcam", ptype=detectors.FieldCamera, priority=5),
-            ElementProdSpec("fline", ptype=detectors.FieldScanLine, priority=5),
-            ElementProdSpec("fpx", ptype=detectors.FieldPixel, priority=5),
-            ElementProdSpec(
-                "motion_detector",
-                ptype=detectors.MotionDetector,
-                aliases=["xd"],
-                priority=5,
-            ),
-            ElementProdSpec(
-                "power_detector",
-                ptype=detectors.PowerDetector,
-                aliases=["pd"],
-                priority=5,
-            ),
-            ElementProdSpec(
-                "quantum_noise_detector",
-                ptype=None,  # Not implemented yet.
-                aliases=["qd"],
-                priority=5,
-            ),
-            ElementProdSpec(
-                "quantum_shot_noise_detector",
-                ptype=None,  # Not implemented yet.
-                priority=5,
-            ),
-            ElementProdSpec("splitpd", ptype=detectors.SplitPD, priority=5),
-            # Lock.
-            ElementProdSpec("lock", ptype=locks.Lock, priority=5),
-            # Gauss.
-            ElementProdSpec("gauss", ptype=gaussian.Gauss, priority=5),
-        ],
-        # Commands that don't construct a component, but perform some other function (and hence
-        # don't have a mandatory name parameter).
-        "COMMAND": [
-            CommandProdSpec(
+    # Constants used in component/command instructions.
+    # Note: order by length descending!
+    CONSTANTS = {"even", "odd", "lin", "log", "am", "pm"}
+
+    # Mappings of kat script namespaces to adapter objects.
+    # The adapters define rules to convert in both directions between kat script and the Finesse
+    # model. The keys of this dict define the namespaces of the lexer.
+    # When a value is a dict, its keys define explicitly the supported FIELD tokens. When it is a
+    # list or string, FIELDs can be any supported ID (e.g. mylaser1).
+    # Each of the keys here usually corresponds to a distinct Python type.
+    # The order of the keys in this dict determines the parsing order. Earlier keys are parsed
+    # first.
+    _PRODUCTIONS = {
+        # Higher priority components.
+        ("beam_splitter", "bs"): ElementProdSpec(
+            "beam_splitter", ptype=components.Beamsplitter,
+        ),
+        ("directional_beam_splitter", "dbs"): ElementProdSpec(
+            "directional_beam_splitter", ptype=components.DirectionalBeamsplitter,
+        ),
+        ("isolator", "isol"): ElementProdSpec("isolator", ptype=components.Isolator,),
+        ("laser", "l"): ElementProdSpec("laser", ptype=components.Laser,),
+        ("lens",): ElementProdSpec("lens", ptype=components.Lens),
+        ("mirror", "m"): ElementProdSpec("mirror", ptype=components.Mirror,),
+        ("modulator", "mod"): ElementProdSpec("modulator", ptype=components.Modulator,),
+        ("photodiode",): ElementProdSpec("photodiode", ptype=components.Photodiode),
+        ("signal_generator", "fsig"): ElementProdSpec(
+            "signal_generator", ptype=components.SignalGenerator,
+        ),
+        ("variable", "var"): ElementProdSpec("variable", ptype=components.Variable,),
+        # Lower priority components.
+        ("cavity", "cav"): ElementProdSpec("cavity", ptype=components.Cavity,),
+        ("space", "s"): ElementProdSpec("space", ptype=components.Space),
+        # Detectors.
+        ("amplitude_detector", "ad"): ElementProdSpec(
+            "amplitude_detector", ptype=detectors.AmplitudeDetector,
+        ),
+        ("beam_property_detector", "bp"): ElementProdSpec(
+            "beam_property_detector", ptype=detectors.BeamPropertyDetector,
+        ),
+        ("ccd",): ElementProdSpec("ccd", ptype=detectors.CCD),
+        ("ccdline",): ElementProdSpec("ccdline", ptype=detectors.CCDScanLine),
+        ("ccdpx",): ElementProdSpec("ccdpx", ptype=detectors.CCDPixel),
+        ("cp",): ElementProdSpec("cp", ptype=detectors.CavityPropertyDetector),
+        ("fcam",): ElementProdSpec("fcam", ptype=detectors.FieldCamera),
+        ("fline",): ElementProdSpec("fline", ptype=detectors.FieldScanLine),
+        ("fpx",): ElementProdSpec("fpx", ptype=detectors.FieldPixel),
+        ("motion_detector", "xd"): ElementProdSpec(
+            "motion_detector", ptype=detectors.MotionDetector,
+        ),
+        ("power_detector", "pd"): ElementProdSpec(
+            "power_detector", ptype=detectors.PowerDetector,
+        ),
+        ("quantum_noise_detector", "qd"): ElementProdSpec(
+            "quantum_noise_detector", ptype=None,  # Not implemented yet.
+        ),
+        ("quantum_shot_noise_detector",): ElementProdSpec(
+            "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
+        ),
+        ("splitpd",): ElementProdSpec("splitpd", ptype=detectors.SplitPD),
+        # Lock.
+        ("lock",): ElementProdSpec("lock", ptype=locks.Lock),
+        # Gauss.
+        ("gauss",): ElementProdSpec("gauss", ptype=gaussian.Gauss),
+        # Model.
+        ("model",): {
+            "lambda": FieldProdSpec(
                 "lambda", setter=_set_model_lambda0, doctype=Model.lambda0,
             ),
-            CommandProdSpec(
-                "maxtem",
-                setter=lambda model, value: setattr(model, "maxtem", value),
-                doctype=Model.maxtem,
+            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem,),
+            "modes": FieldProdSpec(
+                "modes", setter=_set_model_modes, doctype=Model.homs
             ),
-            CommandProdSpec("modes", setter=_set_model_modes, doctype=Model.homs,),
-            CommandProdSpec(
-                "startnode",
-                setter=lambda model, node: setattr(model, "startnode", node),
-                doctype=Model.startnode,
-            ),
-        ],
-        # Action instructions.
-        "ACTION": [
-            # Group actions.
-            ActionProdSpec("parallel", ptype=actions.Parallel,),
-            ActionProdSpec("serial", ptype=actions.Serial,),
-            # Axes.
-            ActionProdSpec("noxaxis", ptype=actions.Noxaxis,),
-            ActionProdSpec("xaxis", ptype=actions.Xaxis,),
-            ActionProdSpec("x2axis", ptype=actions.X2axis,),
-            ActionProdSpec("x3axis", ptype=actions.X3axis,),
-            # Model physics.
-            ActionProdSpec("abcd", ptype=actions.ABCD,),
-            ActionProdSpec("beam_trace", ptype=actions.BeamTrace,),
-            ActionProdSpec("utility_trace", ptype=actions.UtilityTrace,),
-            # Utilities.
-            ActionProdSpec("debug", ptype=actions.Debug,),
-            ActionProdSpec("folder", ptype=actions.Folder,),
-            ActionProdSpec("incrementing_folder", ptype=actions.IncrementingFolder,),
-            ActionProdSpec("plot", ptype=actions.Plot,),
-            ActionProdSpec("print", ptype=actions.Printer,),
-            ActionProdSpec("print_model", ptype=actions.PrintModel,),
-            ActionProdSpec("print_solution", ptype=actions.PrintSolution,),
-            ActionProdSpec("print_attr", ptype=actions.PrintAttr,),
-            ActionProdSpec("repr_attr", ptype=actions.ReprAttr,),
-        ],
+            "startnode": FieldProdSpec("startnode", doctype=Model.startnode,),
+            "analysis": FieldProdSpec("analysis", doctype=None),
+        },
     }
+
+    # ANALYSES = {
+    #     # Group actions.
+    #     "parallel": ActionProdSpec("parallel", ptype=actions.Parallel),
+    #     "serial": ActionProdSpec("serial", ptype=actions.Serial),
+    #     # Axes.
+    #     "noxaxis": ActionProdSpec("noxaxis", ptype=actions.Noxaxis),
+    #     "xaxis": ActionProdSpec("xaxis", ptype=actions.Xaxis),
+    #     "x2axis": ActionProdSpec("x2axis", ptype=actions.X2axis),
+    #     "x3axis": ActionProdSpec("x3axis", ptype=actions.X3axis),
+    #     # Model physics.
+    #     "abcd": ActionProdSpec("abcd", ptype=actions.ABCD),
+    #     "beam_trace": ActionProdSpec("beam_trace", ptype=actions.BeamTrace),
+    #     "utility_trace": ActionProdSpec("utility_trace", ptype=actions.UtilityTrace),
+    #     # Utilities.
+    #     "debug": ActionProdSpec("debug", ptype=actions.Debug),
+    #     "folder": ActionProdSpec("folder", ptype=actions.Folder),
+    #     "incrementing_folder": ActionProdSpec(
+    #         "incrementing_folder", ptype=actions.IncrementingFolder
+    #     ),
+    #     "plot": ActionProdSpec("plot", ptype=actions.Plot),
+    #     "print": ActionProdSpec("print", ptype=actions.Printer),
+    #     "print_model": ActionProdSpec("print_model", ptype=actions.PrintModel),
+    #     "print_solution": ActionProdSpec("print_solution", ptype=actions.PrintSolution),
+    #     "print_attr": ActionProdSpec("print_attr", ptype=actions.PrintAttr),
+    #     "repr_attr": ActionProdSpec("repr_attr", ptype=actions.ReprAttr),
+    # },

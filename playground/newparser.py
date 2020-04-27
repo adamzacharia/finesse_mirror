@@ -58,7 +58,7 @@ class KatLEX(Lexer):
             # Parse submodel.
             # Allow "submodel script.kat" and "submodel ( text )".
             raise NotImplementedError
-        elif t.value in ("model", "laser", "bs", "m"):
+        elif t.value in ("modulator", "model", "laser", "bs", "m"):
             t.type = "NAMESPACE"
         else:
             # Assume the namespace is "model".
@@ -79,6 +79,7 @@ class KatLEX(Lexer):
 
 class KatParameterLEX(Lexer):
     tokens = {
+        CONSTANT,
         FUNCTION_NAME,
         REFERENCE,
         PARAMETER,
@@ -98,6 +99,7 @@ class KatParameterLEX(Lexer):
 
     literals = {"="}
 
+    CONSTANT = "lin|log|am|pm"
     FUNCTION_NAME = "cos|sin"
     REFERENCE = "&[a-zA-Z_][a-zA-Z0-9_.]*"
     PARAMETER = "[a-zA-Z_][a-zA-Z0-9_.]*"
@@ -231,7 +233,7 @@ class KatDoubleQuoteStringLEX(Lexer):
 
 
 class KatYACC(Parser):
-    debugfile = "parser.out"
+    debugfile = "newparser.out"
 
     tokens = set.union(
         KatLEX.tokens,
@@ -276,15 +278,11 @@ class KatYACC(Parser):
         namespace = getattr(p, "NAMESPACE", "model")
         return f"{namespace} {p.field_and_params}"
 
-    @_("FIELD params")
+    @_("FIELD params", "FIELD LPAREN params RPAREN")
     def field_and_params(self, p):
         return f"{p.FIELD} {p.params}"
 
-    @_("LPAREN params RPAREN")
-    def params(self, p):
-        return p.params
-
-    @_("value", "value_list", "key_value_dict", "empty")
+    @_("value_list", "key_value_dict", "empty")
     def params(self, p):
         args = None
         kwargs = None
@@ -294,17 +292,12 @@ class KatYACC(Parser):
                 return args, kwargs
         except KeyError:
             # No type.
-            if isinstance(p[0], list):
-                args = p[0]
-            else:
-                # A token contained in "value".
-                args = [p[0]]
-        else:
-            # Production.
-            if p[0].type == "value_list":
-                args = p[0]
-            elif p[0].type == "key_value_dict":
-                kwargs = p[0]
+            pass
+
+        if isinstance(p[0], list):
+            args = p[0]
+        elif isinstance(p[0], dict):
+            kwargs = p[0]
 
         return args, kwargs
 
@@ -312,22 +305,16 @@ class KatYACC(Parser):
     def params(self, p):
         return p[0], p[2]
 
-    @_("value COMMA value")
+    @_("value", "value_list COMMA value")
     def value_list(self, p):
-        return [p[0], p[2]]
-
-    @_("value_list COMMA value")
-    def value_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
         p[0].append(p[2])
         return p[0]
 
-    @_("REFERENCE", "string", "expr", "array")
+    @_("CONSTANT", "string", "expr", "array")
     def value(self, p):
         return p[0]
-
-    @_("LPAREN key_value_dict RPAREN")
-    def key_value_dict(self, p):
-        return p.key_value_dict
 
     @_("key_value_dict COMMA key_value_dict")
     def key_value_dict(self, p):
@@ -366,6 +353,10 @@ class KatYACC(Parser):
             return -rhs
         return lambda model, mapping: -rhs(model, mapping)
 
+    @_("PLUS expr")
+    def expr(self, p):
+        return p.expr
+
     @_("LPAREN expr RPAREN")
     def expr(self, p):
         return p[1]
@@ -381,6 +372,28 @@ class KatYACC(Parser):
     @_("NUMBER")
     def expr(self, p):
         return p[0]
+
+    @_("REFERENCE")
+    def expr(self, p):
+        ref = p[0]
+
+        def fn(model, mapping, ref):
+            param = ref.lstrip("&")
+            words = param.split(".")
+            for i in range(1, len(words) + 1):
+                p = ".".join(words[:i])
+                if p in mapping:
+                    param = ".".join([mapping[p], *words[i:]])
+                    break
+            comp = model.elements[param.split(".")[0]]
+            for attr in param.split(".")[1:]:
+                comp = getattr(comp, attr)
+            try:
+                return comp.ref
+            except AttributeError:
+                return comp
+
+        return lambda model, mapping: fn(model, mapping, ref)
 
     @_("LBRACKET number_list RBRACKET")
     def array(self, p):
@@ -399,12 +412,10 @@ class KatYACC(Parser):
     def array(self, p):
         return [p[1], p[3]]
 
-    @_("NUMBER COMMA NUMBER")
+    @_("NUMBER", "number_list COMMA NUMBER")
     def number_list(self, p):
-        return [p[0], p[2]]
-
-    @_("number_list COMMA NUMBER")
-    def number_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
         p[0].append(p[2])
         return p[0]
 
@@ -441,8 +452,11 @@ if __name__ == "__main__":
     parser.parse(r'model modes name="thing\"thing\""')
     parser.parse("laser l1")
     parser.parse("laser l1 ()")
-    parser.parse("laser l1 (((5))), (((3)))")
-    parser.parse("laser l1 (((maxtem=5)), lambda=1550e-9, (h=5))")
-    parser.parse("laser l1 (((maxtem=5)), lambda=1550e-9, (h=5))")
+    parser.parse("laser l1 (((5))), (((3))), lambda=1550e-9")
+    parser.parse("laser l1 maxtem=5, lambda=1550e-9, h=5")
+    parser.parse("laser l1 (maxtem=5, lambda=1550e-9, h=5)")
+    parser.parse("laser l1 cos(2*&l1.P)")
+    parser.parse("laser l1 -10, +10")
+    parser.parse("modulator mod1 (10, 0.1, lin)")
 
     # parser.parse(input("Input > "))

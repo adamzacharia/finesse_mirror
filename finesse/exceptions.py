@@ -169,7 +169,7 @@ class KatParserError(ValueError):  # __NODOC__
 
     @classmethod
     def with_parsed_instruction(
-        cls, exception_or_message, instruction, script, **kwargs
+        cls, exception_or_message, namespace, lineno, script, **kwargs
     ):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         instruction.
@@ -182,8 +182,12 @@ class KatParserError(ValueError):  # __NODOC__
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        instruction : :class:`.script.KatParser.Instruction`
-            The parsed instruction.
+        namespace : str
+            The parsed instruction's namespace.
+
+        lineno : int
+            The line with the offending instruction. If None, the error is assumed to have occurred
+            at the end of the script.
 
         script : str
             The original script.
@@ -196,10 +200,9 @@ class KatParserError(ValueError):  # __NODOC__
         message_lines = []
 
         if isinstance(exception_or_message, Exception):
-            cls.clean_exception(exception_or_message, instruction)
+            cls.clean_exception(exception_or_message, namespace)
 
         error_msg = str(exception_or_message)
-        lineno = instruction.line
 
         if lineno is None:
             # There is no lineno, as this was an end-of-file error, so assume error was on last
@@ -238,18 +241,18 @@ class KatParserError(ValueError):  # __NODOC__
                 return exp
 
     @staticmethod
-    def clean_exception(exception, instruction):
+    def clean_exception(exception, namespace):
         """Clean up the exception error message raised from the Python API.
 
-        This replaces the "__init__()" part of the exception's error message with the name of the
-        command being called, as provided by `instruction`.
+        This replaces the "__init__()" part of the exception's error message with the namespace of
+        the command being called.
         """
 
         def sub1(match):
             n = int(match.group())
             return str(n - 1)
 
-        msg = exception.args[0].replace("__init__()", f"'{instruction.type}'")
+        msg = exception.args[0].replace("__init__()", f"'{namespace}'")
         msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
 
         if "arguments" in msg:
