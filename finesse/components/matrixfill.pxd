@@ -16,6 +16,11 @@ cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
     FILL_RHS = 2
 
+cpdef enum ConnectionSetting:
+    DISABLED = 0,
+    DIAGONAL = 1,
+    MATRIX = 2
+
 cdef class FillFuncWrapper:
     cdef fptr_c_fill func
     @staticmethod
@@ -59,6 +64,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly bint refill # Should this matrix be refilled continuously
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag
+        readonly dict connection_settings
 
 cdef class BaseCValues:
     cdef:
@@ -103,6 +109,25 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         complex_t* couplings
         SpaceValues sv
 
+cdef struct laser_connections:
+    # 1D array of SubCCSViews
+    PyObject** SIGAMP_P1o
+    PyObject** SIGFRQ_P1o
+    PyObject** SIGPHS_P1o
+
+cdef class LaserConnections:
+    cdef public:
+        int SIGAMP_P1o_idx
+        int SIGFRQ_P1o_idx
+        int SIGPHS_P1o_idx
+
+    cdef readonly:
+        SubCCSView1DArray SIGAMP_P1o
+        SubCCSView1DArray SIGFRQ_P1o
+        SubCCSView1DArray SIGPHS_P1o
+    cdef:
+        laser_connections ptrs
+
 cdef class LaserValues(BaseCValues):
     cdef public:
         double P
@@ -117,6 +142,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         dict power_coeffs
         Py_ssize_t node_id
         LaserValues v
+        LaserConnections lc
 
 cdef class MirrorValues(BaseCValues):
     cdef public:
@@ -145,7 +171,11 @@ cdef class MirrorConnections:
         int P2i_P1o_idx
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
+        int SIGPHS_Z_idx
+        int P1i_Z_idx, P2i_Z_idx, P1o_Z_idx, P2o_Z_idx
+        int Z_P1o_idx, Z_P2o_idx
 
+    cdef readonly:
         SubCCSView1DArray P1i_P1o
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o

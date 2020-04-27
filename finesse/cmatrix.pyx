@@ -301,7 +301,10 @@ cdef class CCSMatrix:
                         crow += sm.rows
                     elif sm.type == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
-                        self.values[cnnz] = complex(1,0)
+                        if ccol == self.row_idx[cnnz]:
+                            self.values[cnnz] = complex(1, 0)
+                        else:
+                            self.values[cnnz] = complex(ccol, self.row_idx[cnnz])
                         cnnz += 1
                         crow += 1
                     else:
@@ -566,6 +569,9 @@ cdef class SubCCSView:
     cdef void fill_zd_2(self, complex_t* D, int s1) nogil:
         raise NotImplementedError()
 
+    cdef void fill_za_zd_2(self, complex_t a, complex_t* D, int stride) nogil:
+        raise NotImplementedError()
+
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
@@ -616,6 +622,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode='c'] M):
         self.fill_za_zm_2(a, <complex_t*>&M[0,0], M[:].strides[0]//16, M[:].strides[1]//16)
 
+
 cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
     This class represents a sub-matrix view of a CCS sparse matrix. This allows
@@ -659,6 +666,19 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
             for i in range(self.size1):
                 self.ptr[i*self.stride1] = -D[i*s1] # minus sign for off-diag blocks
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_za_zd_2(self, complex_t a, complex_t* D, int D_stride) nogil:
+        cdef int i
+        a = -a # minus sign for off-diag blocks
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = conj(D[i*D_stride]*a)
+        else:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = D[i*D_stride]*a
+
     # def test_za(self, value):
     #     self.fill_za(value)
 
@@ -695,6 +715,10 @@ cdef class SubCCSView1DArray:
     def __cinit__(self, Py_ssize_t size):
         self.size = size
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
+
+    @property
+    def dimensions(self):
+        return 1
 
     def __getitem__(self, key):
         cdef int idx = <int?>key

@@ -413,6 +413,10 @@ class Connector(ModelElement):
                         to_node.port.name, to_node.name, self.name
                     )
                 )
+        if (from_node.full_name, to_node.full_name) in self.__connections.values():
+            raise Exception(
+                f"Connection between {(from_node.full_name, to_node.full_name)} already exists"
+            )
 
         self.__connections[connection_id] = (from_node.full_name, to_node.full_name)
 

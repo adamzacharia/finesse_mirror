@@ -6,6 +6,11 @@ import numpy as np
 
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
+from finesse.components.matrixfill import ConnectorWorkspace
+
+
+class SignalWorkspace(ConnectorWorkspace):
+    pass
 
 
 @model_parameter("amplitude", 1, Rebuild.NA, units="V")
@@ -49,13 +54,17 @@ class SignalGenerator(Connector):
     def f(self):
         return self._model.fsig.f
 
-    def _fill_rhs(self, sim):
-        if not sim.is_audio:
-            return
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            ws = SignalWorkspace(self, sim, True)
+            ws.set_fill_rhs_fn(self._fill_rhs)
+            return ws
+        else:
+            return None
 
-        values, _ = self._eval_parameters()
-        amplitude = values["amplitude"]
-        phase = values["phase"]
+    def _fill_rhs(self, ws):
+        amplitude = ws.values.amplitude
+        phase = ws.values.phase
 
         A = amplitude * np.exp(1j * phase * np.pi / 180)
-        sim.M().set_rhs(sim.field(self.port.o), A)
+        ws.sim.M().set_rhs(ws.sim.field(self.port.o), A)

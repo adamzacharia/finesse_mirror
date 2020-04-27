@@ -54,6 +54,11 @@ class ActionProdSpec(ProdSpec):
         self.ptype = ptype
 
 
+def _set_model_fsig(model, value):
+    """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
+    model.fsig.f = value
+
+
 def _set_model_lambda0(model, value):
     """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
     model.lambda0 = value
@@ -178,7 +183,7 @@ class KatSpec:
             ElementProdSpec(
                 "signal_generator",
                 ptype=components.SignalGenerator,
-                aliases=["fsig"],
+                aliases=["sgen"],
                 priority=10,
             ),
             ElementProdSpec("space", ptype=components.Space, aliases=["s"], priority=5),
@@ -243,6 +248,7 @@ class KatSpec:
         # Commands that don't construct a component, but perform some other function (and hence
         # don't have a mandatory name parameter).
         "COMMAND": [
+            ProdSpec("fsig", get=lambda model: model.fsig, create=_set_model_fsig,),
             ProdSpec(
                 "lambda", get=lambda model: model.lambda0, create=_set_model_lambda0,
             ),

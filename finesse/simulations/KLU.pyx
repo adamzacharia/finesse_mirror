@@ -16,10 +16,11 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
-
 cdef class KLUSimulation(BaseMatrixSimulation):
     cdef solve(self):
         self._M.refactor()
+        self._M.print_matrix()
+        self._M.print_rhs()
         self.out_view = self._M.solve()
 
     def __enter__(self):

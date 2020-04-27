@@ -9,7 +9,12 @@ from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
-from finesse.components.matrixfill import space_fill, SpaceWorkspace, SpaceConnections
+from finesse.components.matrixfill import (
+    space_fill,
+    SpaceWorkspace,
+    SpaceConnections,
+    ConnectionSetting,
+)
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -86,29 +91,6 @@ class Space(Connector):
 
         self.__changing_check = set((self.L, self.nr))
 
-    # @property
-    # def gouy_x(self):
-    #     return np.degrees(self._gouy_x)
-
-    # @property
-    # def gouy_y(self):
-    #     return np.degrees(self._gouy_y)
-
-    def _get_workspace(self, sim):
-        _, is_changing = self._eval_parameters()
-
-        refill = (
-            sim.is_audio
-            or self._model._trace_changed
-            or sim.any_frequencies_changing
-            or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        )
-
-        ws = SpaceWorkspace(self, sim, refill)
-        # Set the fill function for this simulation
-        ws.set_fill_fn(space_fill)
-        return ws
-
     def connect(self, portA, portB):
         """
         Sets the ports of this `Space`.
@@ -142,6 +124,27 @@ class Space(Connector):
         )
         self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
+
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
+
+        refill = (
+            sim.is_audio
+            or self._model._trace_changed
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
+        )
+
+        ws = SpaceWorkspace(self, sim, refill)
+        # Set the fill function for this simulation
+        ws.set_fill_fn(space_fill)
+
+        ws.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
+
+        return ws
 
     def _check_L(self, value):
         self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)

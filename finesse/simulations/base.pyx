@@ -30,9 +30,9 @@ LOGGER = logging.getLogger(__name__)
 
 cdef struct frequency_info:
     double f
-    double f_car
     Py_ssize_t index
-    int audio_order
+    Py_ssize_t audio_order
+    Py_ssize_t audio_carrier_index
 
 ctypedef frequency_info frequency_info_t
 
@@ -117,6 +117,7 @@ cdef class BaseSimulation:
         int num_to_rhs_refill
 
         readonly ModelData model_data
+        public BaseSimulation DC
         object __weakref__
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
@@ -131,6 +132,7 @@ cdef class BaseSimulation:
         self.any_frequencies_changing = True
         self._c_node_info = NULL
         self.ptr_to_refill = NULL
+        self.DC = None
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -802,7 +804,9 @@ cdef class BaseSimulation:
                         self.to_rhs_fill.append(ws)
                         if ws.refill:
                             self.to_rhs_refill.append(ws)
-                else:
+                elif ws is not None:
+                    # None means the component doesn't want anything
+                    # to do with this simulation
                     raise Exception("Unexpected workspace type")
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
@@ -845,11 +849,15 @@ cdef class BaseSimulation:
         raise NotImplementedError()
 
     cdef _update_frequency_info(self):
+        # TODO this should be split up into an init and a refill
         self.frequency_map = {f.f : f for f in self.frequencies}
         cdef int i
         for i in range(self.num_frequencies):
             self.frequency_info[i].f = <double>self.frequencies[i].f
-            self.frequency_info[i].index = <int>self.frequencies[i].index
+            self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
+            self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
+            self.frequency_info[i].audio_carrier_index = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+
 
     cpdef _clear_workspace(self):
         # TODO ddb - do some workspace clearing here

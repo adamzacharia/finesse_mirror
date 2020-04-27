@@ -4,9 +4,9 @@ from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
     double f
-    double f_car
-    int index
-    int audio_order
+    Py_ssize_t index
+    Py_ssize_t audio_order
+    Py_ssize_t audio_carrier_index
 
 ctypedef frequency_info frequency_info_t
 
@@ -89,6 +89,7 @@ cdef class BaseSimulation:
         int num_to_rhs_refill
 
         readonly ModelData model_data
+        public BaseSimulation DC
         object __weakref__
 
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the

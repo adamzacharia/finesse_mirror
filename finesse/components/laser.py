@@ -11,7 +11,7 @@ from finesse.element import model_parameter, Rebuild
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.matrixfill import (
     laser_fill_rhs,
-    # laser_fill_signal,
+    laser_fill_signal,
     LaserWorkspace,
 )
 from finesse.components.node import NodeType, NodeDirection
@@ -48,19 +48,19 @@ class Laser(Connector, FrequencyGenerator):
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
-        self._add_port("amp_sig", NodeType.ELECTRICAL)
-        self.amp_sig._add_node("i", NodeDirection.INPUT)
-        self.amp_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port("phase_sig", NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port("freq_sig", NodeType.ELECTRICAL)
-        self.freq_sig._add_node("i", NodeDirection.INPUT)
-        self.freq_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("amp", NodeType.ELECTRICAL)
+        self.amp._add_node("i", NodeDirection.INPUT)
+        self.amp._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("phs", NodeType.ELECTRICAL)
+        self.phs._add_node("i", NodeDirection.INPUT)
+        self.phs._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("frq", NodeType.ELECTRICAL)
+        self.frq._add_node("i", NodeDirection.INPUT)
+        self.frq._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling("SIGAMP_P1o", self.amp_sig.i, self.p1.o)
-        self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
-        self._register_node_coupling("SIGFRQ_P1o", self.freq_sig.i, self.p1.o)
+        self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
+        self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
         self.f = f
 
@@ -112,7 +112,7 @@ class Laser(Connector, FrequencyGenerator):
         if not sim.is_audio:
             ws.set_fill_rhs_fn(laser_fill_rhs)
         else:
-            pass  # Fill the signal RHS
+            ws.set_fill_fn(laser_fill_signal)
 
         ws.node_id = sim.node_id(self.p1.o)
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
@@ -138,6 +138,7 @@ class Laser(Connector, FrequencyGenerator):
             assert ws.fsrc is not None
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
+
         return ws
 
     def _fill_qnoise_rhs(self, sim):

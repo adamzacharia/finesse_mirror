@@ -43,6 +43,11 @@ cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
     FILL_RHS = 2
 
+cpdef enum ConnectionSetting:
+    DISABLED = 0,
+    DIAGONAL = 1,
+    MATRIX = 2
+
 ctypedef object (*fptr_c_fill)(ConnectorWorkspace)
 
 cdef class FillFuncWrapper:
@@ -329,8 +334,9 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly bint refill # Should this matrix be refilled continuously
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag
+        readonly dict connection_settings
 
-    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections, object values=None):
+    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections=None, object values=None):
         super().__init__(owner, values)
         self.fn_c = None
         self.fn_py = None
@@ -339,6 +345,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.refill = refill
         self.sim = sim
         self.connections = connections or Connections(sim)
+        self.connection_settings = {}
 
     def set_fill_fn(self, callback):
         """ This sets the callback function that will be used by the model to
@@ -448,6 +455,39 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         super().__init__(owner, sim, refill, Connections(sim))
 
 
+cdef struct laser_connections:
+    # 1D array of SubCCSViews
+    PyObject** SIGAMP_P1o
+    PyObject** SIGFRQ_P1o
+    PyObject** SIGPHS_P1o
+
+
+cdef class LaserConnections:
+    cdef public:
+        int SIGAMP_P1o_idx
+        int SIGFRQ_P1o_idx
+        int SIGPHS_P1o_idx
+
+    cdef readonly:
+        SubCCSView1DArray SIGAMP_P1o
+        SubCCSView1DArray SIGFRQ_P1o
+        SubCCSView1DArray SIGPHS_P1o
+    cdef:
+        laser_connections ptrs
+
+    def __cinit__(self, BaseSimulation sim):
+        # Only 1D arrays of views as lasers don't
+        # couple frequencies together.
+        Nf = sim.num_frequencies
+        self.SIGAMP_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGFRQ_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
+
+        self.ptrs.SIGAMP_P1o = <PyObject**>self.SIGAMP_P1o.views
+        self.ptrs.SIGFRQ_P1o = <PyObject**>self.SIGFRQ_P1o.views
+        self.ptrs.SIGPHS_P1o = <PyObject**>self.SIGPHS_P1o.views
+
+
 cdef class LaserValues(BaseCValues):
     cdef public:
         double P
@@ -468,10 +508,12 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         dict power_coeffs
         Py_ssize_t node_id
         LaserValues v
+        LaserConnections lc
 
     def __init__(self, object owner, BaseSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, Connections(sim), LaserValues())
-        self.v = self.values
+        super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues())
+        self.v = <LaserValues?>self.values
+        self.lc = <LaserConnections?>self.connections
 
 
 cdef class MirrorValues(BaseCValues):
@@ -507,6 +549,10 @@ cdef class MirrorConnections:
         int P2i_P1o_idx
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
+        int SIGPHS_Z_idx
+        int P1i_Z_idx, P2i_Z_idx, P1o_Z_idx, P2o_Z_idx
+        int Z_P1o_idx, Z_P2o_idx
+
     cdef readonly:
         SubCCSView1DArray P1i_P1o
         SubCCSView1DArray P2i_P2o
@@ -676,65 +722,6 @@ cdef extern from "stdlib.h" nogil:
 cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
-
-
-
-laser_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_fill_rhs)
-cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
-    r"""
-    Fills the right hand side (RHS) vector corresponding to the light source `laser`.
-
-    The field amplitude is set as
-
-    .. math::
-        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
-
-    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
-    the laser.
-
-    Parameters
-    ----------
-
-    laser : :class:`finesse.components.laser.Laser`
-        The laser object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    fsrc_index : int
-        Index of source frequency bin.
-    """
-    cdef:
-        LaserWorkspace ws = <LaserWorkspace>cws
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
-        complex_t pc # power coefficient of mode
-
-        # Carrier laser injection
-        complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * Math.radians(ws.v.phase))
-
-        Py_ssize_t i
-        int n, m
-
-    if not ws.sim.is_modal:
-        ws.sim.set_source_fast(
-            ws.node_id, ws.fsrc_index, 0, Ein,
-        )
-    else:
-        for i in range(ws.sim.model_data.num_HOMs):
-            # TODO Speed up power coeffs, it should be an array filled
-            # in initilisation then just quickly multiplied here
-            n = ws.sim.model_data.homs_view[i][0]
-            m = ws.sim.model_data.homs_view[i][1]
-
-            pc = ws.power_coeffs.get((n, m), 0 + 0j)
-
-            ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_index, i, Ein*pc,
-            )
-
 
 
 
@@ -1392,65 +1379,109 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
             mat[:] = factors_21[_order][:]
 
 
-# def laser_fill_signal(object laser, BaseSimulation sim, dict values):
-#     cdef:
-#         Py_ssize_t freq_idx, _i
-#         Py_ssize_t Nfreqs = len(sim.frequencies)
-#         double f = values["f"]
-#         double carrier_freq
-#         Py_ssize_t car_index
-
-#         BaseSimulation DC = sim.DC
-#         Py_ssize_t node_id = DC.node_id(laser.p1.o)
-
-#         double fs = sim.model.fsig.f.eval()
-#         double factor = sim.model._EPSILON0_C * 0.5
-
-#         int audio_order
-#         double amp_sig = 0.5
-#         complex_t phase_sig
-#         complex_t freq_sig
-
-#     ws : LaserWorkspace = sim.ws[laser]
-
-#     for freq_idx in range(Nfreqs):
-#         freq = sim.frequencies[freq_idx]
-#         carrier = DC.frequencies[freq.audio_carrier_index]
-#         carrier_freq = carrier.f
-
-#         if not Math.float_eq(f, carrier_freq):
-#             with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-#                 mat[:] *= 0
-
-#             with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-#                 mat[:] *= 0
-
-#             with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-#                 mat[:] *= 0
-#             continue
-
-#         # NOTE shouldn't need multiplication by corresponding power_coeff
-#         #      factor as this was taken into account in DC computations
-#         car_index = carrier.index
-#         _i = DC.field_fast(node_id, car_index, 0)
-#         car = np.atleast_2d(DC.out[_i:(_i + sim.nhoms)]).T
-
-#         if freq.audio_order < 0:
-#             car = car.conj()
-
-#         audio_order = freq.audio_order
-#         phase_sig = cexp(1.0j * audio_order * PI * 0.5)
-#         freq_sig = cexp(1.0j * 0.5 * PI * (1 - audio_order)) / fs
 
 
-#         with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-#             np.matmul(ws.Is, car * factor * amp_sig, out=mat[:])
 
-#         with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-#             np.matmul(ws.Is, car * factor * phase_sig, out=mat[:])
+laser_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_fill_rhs)
+cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
+    r"""
+    Fills the right hand side (RHS) vector corresponding to the light source `laser`.
 
-#         with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-#             np.matmul(ws.Is, car * factor * freq_sig, out=mat[:])
+    The field amplitude is set as
+
+    .. math::
+        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
+
+    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
+    the laser.
+
+    Parameters
+    ----------
+
+    laser : :class:`finesse.components.laser.Laser`
+        The laser object to fill.
+
+    sim : :class:`finesse.simulations.base.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    fsrc_index : int
+        Index of source frequency bin.
+    """
+    cdef:
+        LaserWorkspace ws = <LaserWorkspace>cws
+        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        complex_t pc # power coefficient of mode
+
+        # Carrier laser injection
+        complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * Math.radians(ws.v.phase))
+
+        Py_ssize_t i
+        int n, m
+
+    if not ws.sim.is_modal:
+        ws.sim.set_source_fast(
+            ws.node_id, ws.fsrc_index, 0, Ein,
+        )
+    else:
+        for i in range(ws.sim.model_data.num_HOMs):
+            # TODO Speed up power coeffs, it should be an array filled
+            # in initilisation then just quickly multiplied here
+            n = ws.sim.model_data.homs_view[i][0]
+            m = ws.sim.model_data.homs_view[i][1]
+
+            pc = ws.power_coeffs.get((n, m), 0 + 0j)
+
+            ws.sim.set_source(
+                ws.owner.p1.o, ws.fsrc_index, i, Ein*pc,
+            )
+
+
+laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)
+cdef object c_laser_fill_signal(ConnectorWorkspace cws):
+    cdef:
+        LaserWorkspace ws = <LaserWorkspace>cws
+        laser_connections conns = <laser_connections>ws.lc.ptrs
+
+        Py_ssize_t freq_idx, _i
+        double carrier_freq
+        Py_ssize_t car_index
+
+        double fs = ws.sim.model.fsig.f.eval()
+        double factor = ws.sim.model_data.EPSILON0_C * 0.5
+
+        int audio_order
+        double amp_sig = 0.5
+        complex_t phs_sig
+        complex_t frq_sig
+
+        frequency_info_t f
+        complex_t* car
+
+    for freq_idx in range(ws.sim.num_frequencies):
+        f = ws.sim.frequency_info[freq_idx]
+        car_index = f.audio_carrier_index
+
+        # NOTE shouldn't need multiplication by corresponding power_coeff
+        #      factor as this was taken into account in DC computations
+
+        # Update this so that frequency idx is store in workspace
+        _i = ws.sim.DC.field_fast(ws.node_id, f.audio_carrier_index, 0)
+        car = <complex_t*>&ws.sim.DC.out_view[_i]
+
+        phs_sig = cexp(1.0j * f.audio_order * PI * 0.5)
+        frq_sig = cexp(1.0j * 0.5 * PI * (1 - f.audio_order)) / fs
+
+        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za(factor * amp_sig)
+        (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za(factor * phs_sig)
+        (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za(factor * frq_sig)
+        #(<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zd_2(factor * amp_sig, car, 1)
+        #(<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zd_2(factor * phs_sig, car, 1)
+        #(<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zd_2(factor * frq_sig, car, 1)
+
+
 
 
 # cdef complex_t free_mass_tf(double f) nogil:

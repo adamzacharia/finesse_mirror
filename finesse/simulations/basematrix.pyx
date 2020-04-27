@@ -12,7 +12,7 @@ cimport numpy as np
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace
+from finesse.components.matrixfill cimport ConnectorWorkspace, ConnectionSetting
 
 LOGGER = logging.getLogger(__name__)
 
@@ -79,8 +79,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
             id_owner += 1
             ws.owner_id = id_owner # store the owner index
 
-            couples_f = isinstance(owner, FrequencyGenerator)
-
             id_connection = -1
 
             # For each connection this element wants...
@@ -102,11 +100,23 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                     ):
                         continue
 
+                # Frequency generators might couple fields, they might not.
+                # so by default we set them to.
+                couples_f = isinstance(owner, FrequencyGenerator)
+                dim = 0 # Dimension of the frequency coupling matrix
+                # If we are not using a specialist connections object then
+                # we need to add something to the generic Connections object
                 if not hasattr(ws.connections, name):
                     if couples_f:
                         setattr(ws.connections, name, np.empty((self.num_frequencies,self.num_frequencies) , dtype=object))
+                        dim = 2
                     else:
                         setattr(ws.connections, name, np.empty(self.num_frequencies , dtype=object))
+                        dim = 1
+                else:
+                    # If a specialist object already exists lets probe it's shape
+                    # as that will describe what can actually be coupled or not
+                    dim = getattr(ws.connections, name).dimensions
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
@@ -165,18 +175,28 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
                             # model.
-                            if isinstance(owner, Space):
+                            setting = ws.connection_settings.get(name)
+                            if setting is None:
+                                # default to using full matrix if nothing set
+                                setting = ConnectionSetting.MATRIX
+
+                            if setting == ConnectionSetting.DIAGONAL:
                                 SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
-                            else:
+                            elif setting == ConnectionSetting.MATRIX:
                                 SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                            elif setting == ConnectionSetting.DISABLED:
+                                SM = None
+                            else:
+                                raise Exception(f"Unhandled setting {setting}")
 
-                            setattr(ws.connections, name + "_idx", id_connection)
-
-                            if couples_f:
+                            if dim == 1:
+                                getattr(ws.connections, name)[ifreq.index] = SM
+                            elif dim == 2:
                                 getattr(ws.connections, name)[ifreq.index, ofreq.index] = SM
                             else:
-                                getattr(ws.connections, name)[ifreq.index] = SM
+                                raise Exception(f"Unhandled dimension size {dim}")
 
+                            setattr(ws.connections, name + "_idx", id_connection)
                             self._submatrices[tuple(key)] = SM
                         else:
                             # Check if we've just requested the same submatrix.
