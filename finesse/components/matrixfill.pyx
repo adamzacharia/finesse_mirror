@@ -509,13 +509,13 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t node_id
         LaserValues v
         LaserConnections lc
-
+        complex_t PIj_2
 
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues())
         self.v = <LaserValues?>self.values
         self.lc = <LaserConnections?>self.connections
-
+        self.PIj_2 = PI*0.5j
 
 cdef class MirrorValues(BaseCValues):
     cdef public:
@@ -1426,24 +1426,14 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs
-
         Py_ssize_t i, j
-        double carrier_freq
-
-        double fs = ws.sim.model.fsig.f.eval()
         double factor = ws.sim.model_data.EPSILON0_C * 0.5
 
-        int audio_order
-        double amp_sig = 0.5
         complex_t phs_sig
         complex_t frq_sig
 
         frequency_info_t f
         complex_t* car
-
-    assert(ws.sim is not None)
-    assert(ws.sim.DC is not None)
-    assert(ws.sim.DC.out_view is not None)
 
     for i in range(2):
         f = ws.sim.frequency_info[ws.fcar_sig_sb_idx[i]]
@@ -1453,13 +1443,18 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         j = ws.sim.DC.field_fast(ws.node_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
-        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zm_2(factor * amp_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
 
-        frq_sig = cexp(1.0j * 0.5 * PI * (1 - f.audio_order)) / fs
+        frq_sig = cexp(ws.PIj_2 * (1 - f.audio_order)) / ws.sim.model_data.fsig
         (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
-        phs_sig = cexp(1.0j * f.audio_order * PI * 0.5)
+        phs_sig = cexp(ws.PIj_2 * f.audio_order)
         (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
+
+
+
+
+
 
 
 # cdef complex_t free_mass_tf(double f) nogil:

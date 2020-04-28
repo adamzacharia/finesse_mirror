@@ -143,6 +143,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t node_id
         LaserValues v
         LaserConnections lc
+        complex_t PIj_2
 
 cdef class MirrorValues(BaseCValues):
     cdef public:

@@ -144,6 +144,7 @@ def run_axes_scan(
                 mask_this_point = carrier.run()
 
                 if not mask_this_point and signal is not None:
+                    signal.model_data.fsig = signal.model.fsig.f.eval()
                     mask_this_point = signal.run()
 
             # ------------------------------------------------------

@@ -22,6 +22,7 @@ cdef class ModelData:
         double EPSILON0_C, lambda0
         int num_HOMs
         int[:, ::1] homs_view
+        double fsig
 
 cdef class BaseSimulation:
     """
