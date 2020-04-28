@@ -137,8 +137,8 @@ cdef class LaserValues(BaseCValues):
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
-        object fsrc
-        Py_ssize_t fsrc_index
+        Py_ssize_t fsrc_car_idx
+        Py_ssize_t fcar_sig_sb_idx[2]
         dict power_coeffs
         Py_ssize_t node_id
         LaserValues v

@@ -573,8 +573,6 @@ cdef class BaseSimulation:
         self._clear_rhs()
         self.fill_rhs()
         self.solve()
-        # set a memory view on out to use in get_DC_out
-        #self.out_view = self.out
 
         # TODO ddb: if audio and quantum calcs needed
         # if self.is_audio and False:
@@ -857,6 +855,8 @@ cdef class BaseSimulation:
             self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
             self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
             self.frequency_info[i].audio_carrier_index = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+
+
 
 
     cpdef _clear_workspace(self):

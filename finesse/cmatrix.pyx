@@ -294,7 +294,7 @@ cdef class CCSMatrix:
                         for k in range(sm.rows):
                             self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
-                            self.values[cnnz+k] = complex(ccol, self.row_idx[cnnz+k])
+                            self.values[cnnz+k] = complex(0, 0) #complex(ccol, self.row_idx[cnnz+k])
 
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.rows
@@ -304,7 +304,7 @@ cdef class CCSMatrix:
                         if ccol == self.row_idx[cnnz]:
                             self.values[cnnz] = complex(1, 0)
                         else:
-                            self.values[cnnz] = complex(ccol, self.row_idx[cnnz])
+                            self.values[cnnz] = complex(0, 0) #complex(ccol, self.row_idx[cnnz])
                         cnnz += 1
                         crow += 1
                     else:
@@ -595,6 +595,19 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
+    cdef void fill_za(self, complex_t a):
+        cdef int i
+        a = -a # minus sign for filling off diagonal blocks
+        if self.conjugate_fill:
+            a = a.conjugate()
+
+        for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         cdef int i, j
         a = -a # minus sign for filling off diagonal blocks
@@ -607,6 +620,9 @@ cdef class SubCCSMatrixView(SubCCSView):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = a * M[i,j]
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void fill_za_zm_2(self, complex_t a, complex_t* M, int s1, int s2):
         cdef int i, j
         a = -a # minus sign for filling off diagonal blocks
@@ -684,6 +700,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
 
     # def test_zd(self, value):
     #     self.fill_zd(value)s
+
 
 cdef class SubCCSView1DArray:
     """

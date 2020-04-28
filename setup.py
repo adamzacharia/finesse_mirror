@@ -75,7 +75,11 @@ def make_extension(relpath, **kwargs):
         # ("CYTHON_TRACE", "1"),
     ]
 
-    extra_compile_args = ["-O3"]
+    extra_compile_args = [
+        "-O3",
+        # "-DCYTHON_WITHOUT_ASSERTIONS"
+    ]
+
     if "extra_compile_args" in kwargs:
         eca = kwargs["extra_compile_args"]
         if isinstance(eca, str):

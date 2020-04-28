@@ -106,39 +106,51 @@ class Laser(Connector, FrequencyGenerator):
             phase = (n + 0.5) * gouy_phase(qx.q) + (m + 0.5) * gouy_phase(qy.q)
             self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
+    def __find_src_freq(self, sim):
+        # if it's tunable we want to look for the symbol that is just this
+        # lasers frequency, as it will be changing
+        for f in sim.frequencies:
+            if f.symbol == self.f.ref:
+                return f
+        return None
+
     def _get_workspace(self, sim):
         ws = LaserWorkspace(self, sim, True)
-
-        if not sim.is_audio:
-            ws.set_fill_rhs_fn(laser_fill_rhs)
-        else:
-            ws.set_fill_fn(laser_fill_signal)
-
         ws.node_id = sim.node_id(self.p1.o)
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.fsrc = None
+        ws.fsrc_car_idx = -1
 
-        # Let's get the correct frequency references from the simulation for filling later
-        if self.f.is_tunable:
-            # if it's tunable we want to look for the symbol that is just this
-            # lasers frequency, as it will be changing
-            for f in sim.frequencies:
-                if f.symbol == self.f.ref:
-                    ws.fsrc = f
-                    break
-        else:
-            # otherwise do some value comparisons
-            for f in sim.frequencies:
-                if float(f.f) == float(self.f):
-                    ws.fsrc = f
-                    break
-
-        # Didn't find a Frequency bin for this laser in carrier simulation
         if not sim.is_audio:
-            assert ws.fsrc is not None
+            # Carrier just fills RHS
+            ws.set_fill_rhs_fn(laser_fill_rhs)
+            fsrc = self.__find_src_freq(sim)
+            # Didn't find a Frequency bin for this laser in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+        else:
+            # Audio sim requies matrix filling
+            # for signal couplings
+            ws.set_fill_fn(laser_fill_signal)
+            fsrc = self.__find_src_freq(sim.DC)
+            # Didn't find a Frequency bin for this laser in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin in carrier sim at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+            sb = tuple(
+                (f for f in sim.frequencies if f.audio_carrier_index == fsrc.index)
+            )
+            if len(sb) != 2:
+                raise Exception(
+                    f"Only something other than two audio sidebands {sb} for carrier {fsrc}"
+                )
+            ws.fcar_sig_sb_idx = (sb[0].index, sb[1].index)
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
-
         return ws
 
     def _fill_qnoise_rhs(self, sim):

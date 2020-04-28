@@ -503,12 +503,13 @@ cdef class LaserValues(BaseCValues):
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         np.ndarray Is
-        object fsrc
-        Py_ssize_t fsrc_index
+        Py_ssize_t fsrc_car_idx
+        Py_ssize_t fcar_sig_sb_idx[2]
         dict power_coeffs
         Py_ssize_t node_id
         LaserValues v
         LaserConnections lc
+
 
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues())
@@ -787,20 +788,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
     where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
     :ref:`scatter_matrices`). Here, each :math:`m_{\mathrm{ij}}` term now represents a
     vector of the couplings of all higher-order spatial mode fields present.
-
-    Parameters
-    ----------
-    mirror : :class:`finesse.components.mirror.Mirror`
-        The mirror object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    lambda0 : float
-        Wavelength of the laser beam light for the model.
     """
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
@@ -812,31 +799,18 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
         double phi = Math.radians(ws.mv.phi)
         double phase_shift
+        double phi_c
+        double f_car
         complex_t _tuning
         complex_t _ctuning
 
-        #double mass = values['mass']
-        #complex_t signal_gain = values['signal_gain']
-        #double x_scale = sim.model._x_scale # scaling for optical signals to motion
-        # scaling factors for longitudinal motion
-        # TODO (phil): should this k be carrier-specific?
-        #complex_t long_to_field = 1j * k0 * _r * x_scale
-        #complex_t field_to_long
-
-        BaseSimulation carrier
         Py_ssize_t _i
-        np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p1_o, c_p2_o
+        complex_t* c_p1_i
+        complex_t* c_p2_i
+        complex_t* c_p1_o
+        complex_t* c_p2_o
         mirror_connections conn = <mirror_connections> ws.mc.conn_ptrs
 
-    # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
-    #signal_gain = 1 / k0
-    #signal_gain /= x_scale
-
-    # When a mirror has mass, default to applying a force rather than a
-    # direct movement of the mirror.
-    #if isfinite(mass):
-    #    signal_gain *= -1
-    cdef:
         frequency_info_t freq
         int i
 
@@ -846,88 +820,96 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
-        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(_r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2)
-        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(_it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
-        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(_it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
-        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(_r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2)
+        # Reflections
+        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
+            _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+        )
+        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
+            _r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2
+        )
+        # Transmission
+        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
+            _it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2
+        )
+        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
+            _it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
+        )
 
-        # if sim.is_audio:
-        #     carrier = sim.DC
-
-        #     with sim.component_edge_fill(
-        #         mirror, "phase_sig.i->mech.z", None, None
-        #     ) as mat:
-        #         mat[:] = np.atleast_2d(signal_gain)
-
+        # if ws.sim.is_audio:
         #     # Carrier field amplitudes
         #     _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
-        #     c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     c_p1_i = ws.sim.DC.out_view[_i]
 
         #     _i = carrier.field(mirror.p2.i, freq.audio_carrier_index, 0)
-        #     c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     c_p2_i = ws.sim.DC.out_view[_i]
 
         #     _i = carrier.field(mirror.p1.o, freq.audio_carrier_index, 0)
-        #     c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     c_p1_o = ws.sim.DC.out_view[_i]
 
         #     _i = carrier.field(mirror.p2.o, freq.audio_carrier_index, 0)
-        #     c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        #     c_p2_o = ws.sim.DC.out_view[_i]
 
-        #     # -------------------------------------------------
-        #     # Optical to mechanical connections
-        #     # -------------------------------------------------
-        #     # - Longitudinal
-        #     # -------------------------------------------------
-        #     field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
+        # #     # -------------------------------------------------
+        # #     # Optical to mechanical connections
+        # #     # -------------------------------------------------
+        # #     # - Longitudinal
+        # #     # -------------------------------------------------
+        # #     field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
 
-        #     with sim.component_edge_fill(
-        #         mirror, 'p1.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
+        # #     with sim.component_edge_fill(
+        # #         mirror, 'p1.i->mech.z', freq, None
+        # #     ) as mat:
+        # #         if is_lower_sb:
+        # #             np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
+        # #         else:
+        # #             np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
 
-        #     with sim.component_edge_fill(
-        #         mirror, 'p1.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
+        # #     with sim.component_edge_fill(
+        # #         mirror, 'p1.o->mech.z', freq, None
+        # #     ) as mat:
+        # #         if is_lower_sb:
+        # #             np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
+        # #         else:
+        # #             np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
 
-        #     with sim.component_edge_fill(
-        #         mirror, 'p2.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long, c_p2_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
+        # #     with sim.component_edge_fill(
+        # #         mirror, 'p2.i->mech.z', freq, None
+        # #     ) as mat:
+        # #         if is_lower_sb:
+        # #             np.multiply(field_to_long, c_p2_i.T, out=mat[:])
+        # #         else:
+        # #             np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
 
-        #     with sim.component_edge_fill(
-        #         mirror, 'p2.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long, c_p2_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
+        # #     with sim.component_edge_fill(
+        # #         mirror, 'p2.o->mech.z', freq, None
+        # #     ) as mat:
+        # #         if is_lower_sb:
+        # #             np.multiply(field_to_long, c_p2_o.T, out=mat[:])
+        # #         else:
+        # #             np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
 
-        #     # -------------------------------------------------
+        #     # -----------------------------------------------------------------
         #     # Mechanical to optical connections
-        #     # -------------------------------------------------
+        #     # -----------------------------------------------------------------
         #     # - Longitudinal
-        #     # -------------------------------------------------
-        #     # We can't reuse the mirror scattering matrix on reflection here,
-        #     # as the generated sidebands only propagate 1 "tuning distance", so
-        #     # _tuning is not correct anymore.
-
-        #     _tuning = cexp(1j * phi * (2 + freq.f / f0 + freq.f_car / f0))
+        #     # -----------------------------------------------------------------
+        #     # Reverse tuning picked up by carrier coming from mirror, then
+        #     # apply phase of this frequency:
+        #     #
+        #     #   phase_shift = phi * (1 + freq.f / f0) - phi * (1 + car.f/f0)
+        #     #               = phi * (fsig / f0)
+        #     phase_shift = phi * ((freq.f - car.f)/f0)
+        #     _tuning = cexp(1.0j * phase_shift)
         #     _ctuning = conj(_tuning)
+
+        #     (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zm_2(
+        #         _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+        #     )
 
         #     with sim.component_edge_fill(
         #         mirror, 'mech.z->p1.o', None, freq, is_lower_sb
         #     ) as mat:
         #         np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
-
 
         #     # extra 180 phase here as we're doing the opposite
         #     # modulation when looked at from the other side of the mirror
@@ -1423,7 +1405,7 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
 
     if not ws.sim.is_modal:
         ws.sim.set_source_fast(
-            ws.node_id, ws.fsrc_index, 0, Ein,
+            ws.node_id, ws.fsrc_car_idx, 0, Ein,
         )
     else:
         for i in range(ws.sim.model_data.num_HOMs):
@@ -1435,7 +1417,7 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
             pc = ws.power_coeffs.get((n, m), 0 + 0j)
 
             ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_index, i, Ein*pc,
+                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein*pc,
             )
 
 
@@ -1445,9 +1427,8 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs
 
-        Py_ssize_t freq_idx, _i
+        Py_ssize_t i, j
         double carrier_freq
-        Py_ssize_t car_index
 
         double fs = ws.sim.model.fsig.f.eval()
         double factor = ws.sim.model_data.EPSILON0_C * 0.5
@@ -1460,28 +1441,25 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         frequency_info_t f
         complex_t* car
 
-    for freq_idx in range(ws.sim.num_frequencies):
-        f = ws.sim.frequency_info[freq_idx]
-        car_index = f.audio_carrier_index
+    assert(ws.sim is not None)
+    assert(ws.sim.DC is not None)
+    assert(ws.sim.DC.out_view is not None)
 
+    for i in range(2):
+        f = ws.sim.frequency_info[ws.fcar_sig_sb_idx[i]]
         # NOTE shouldn't need multiplication by corresponding power_coeff
         #      factor as this was taken into account in DC computations
+        # Update this so that frequency rhs idx is store in workspace
+        j = ws.sim.DC.field_fast(ws.node_id, f.audio_carrier_index, 0)
+        car = <complex_t*>&(ws.sim.DC.out_view[j])
 
-        # Update this so that frequency idx is store in workspace
-        _i = ws.sim.DC.field_fast(ws.node_id, f.audio_carrier_index, 0)
-        car = <complex_t*>&ws.sim.DC.out_view[_i]
+        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zm_2(factor * amp_sig, car, 1, 1)
+
+        frq_sig = cexp(1.0j * 0.5 * PI * (1 - f.audio_order)) / fs
+        (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
         phs_sig = cexp(1.0j * f.audio_order * PI * 0.5)
-        frq_sig = cexp(1.0j * 0.5 * PI * (1 - f.audio_order)) / fs
-
-        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za(factor * amp_sig)
-        (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za(factor * phs_sig)
-        (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za(factor * frq_sig)
-        #(<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zd_2(factor * amp_sig, car, 1)
-        #(<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zd_2(factor * phs_sig, car, 1)
-        #(<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zd_2(factor * frq_sig, car, 1)
-
-
+        (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
 
 # cdef complex_t free_mass_tf(double f) nogil:

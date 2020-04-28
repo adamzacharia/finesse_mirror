@@ -19,9 +19,7 @@ LOGGER = logging.getLogger(__name__)
 cdef class KLUSimulation(BaseMatrixSimulation):
     cdef solve(self):
         self._M.refactor()
-        self._M.print_matrix()
-        self._M.print_rhs()
-        self.out_view = self._M.solve()
+        self._M.solve()
 
     def __enter__(self):
         """
@@ -41,6 +39,9 @@ cdef class KLUSimulation(BaseMatrixSimulation):
             raise Exception("Initial state of model is invalid, unable to continue.")
 
         self._M.construct()
+        # Point output to RHS view which klu replaces with solution after solving
+        self.out_view = self._M.rhs_view
+
         self.initial_fill()
         self._M.factor()
 
