@@ -9,6 +9,7 @@ import numpy as np
 
 from finesse import _CONFIG
 
+import finesse.components as components
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.enums import TraceType
@@ -41,25 +42,18 @@ class Cavity(ModelElement):
         Name of newly created cavity.
 
     source : :class:`.OpticalNode`
-        Node that the cavity path starts from.
-
-    target : :class:`.OpticalNode`
-        Node that the cavity path ends at, must be associated with the same component as
-        `source`.
+        Node that the cavity path starts from. If no `via` node is specified, then the cavity
+        path will be given by the shortest path from source back to the component that owns
+        source.
 
     via : :class:`.OpticalNode`, optional
-        Node that the cavity path must traverse via; defaults to `None` so that no specified via
-        node must be traversed.
+        Node that the cavity path must traverse via; defaults to `None`.
     """
 
-    def __init__(self, name, source, target, via=None):
+    def __init__(self, name, source, via=None):
         super().__init__(name)
-        if source.component != target.component:
-            raise Exception(
-                "Source and target nodes must belong to the same component in a Cavity instance."
-            )
+
         self.__source = source
-        self.__target = target
         self.__via = via
         self.__path = None
 
@@ -86,14 +80,6 @@ class Cavity(ModelElement):
         :getter: Returns the cavity starting node (read-only).
         """
         return self.__source
-
-    @property
-    def target(self):
-        """Ending node of the cavity.
-
-        :getter: Returns the cavity ending node (read-only).
-        """
-        return self.__target
 
     @property
     def via(self):
@@ -422,8 +408,8 @@ class Cavity(ModelElement):
         minus_B = -1 * ABCD[0][1]
 
         sqrt_term = cmath.sqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
-        lower = (D_minus_A - sqrt_term) * half_inv_C
-        upper = (D_minus_A + sqrt_term) * half_inv_C
+        lower = (-D_minus_A - sqrt_term) * half_inv_C
+        upper = (-D_minus_A + sqrt_term) * half_inv_C
 
         if lower.imag > 0:
             q = lower
@@ -725,7 +711,22 @@ class Cavity(ModelElement):
     def initialise(self):
         """Initialises the symbolic equations of the cavity and calculates the
         cavity path from the associated model."""
-        self.__path = self._model.path(self.source, self.target, self.__via)
+
+        # determine the target node of the cavity path
+        if isinstance(self.source.component, components.Mirror):
+            target = self.source.opposite
+        elif isinstance(self.source.component, components.Beamsplitter):
+            bs = self.source.component
+            if self.source.port is bs.p1:
+                target = bs.p2.i
+            elif self.source.port is bs.p2:
+                target = bs.p1.i
+            elif self.source.port is bs.p3:
+                target = bs.p4.i
+            else:
+                target = bs.p3.i
+
+        self.__path = self._model.path(self.source, target, self.via)
 
         # Set up all the symbolic equations for each property
         self.__symbolise_ABCD()

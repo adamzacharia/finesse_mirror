@@ -313,9 +313,9 @@ class KatParser(BaseKatParser):
                 node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
                 node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
                 if comp1[0] != comp2[0]:
-                    model.add(components.Cavity(cav["name"], node1.o, node1.i, node2.i))
-                else:
                     model.add(components.Cavity(cav["name"], node1.o, node2.i))
+                else:
+                    model.add(components.Cavity(cav["name"], node1.o))
 
         # Gauss commands
         for block, d in blocks.items():

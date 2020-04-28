@@ -45,9 +45,9 @@ def equivalent_cavities():
     model_quad.connect(m34.p1, m31.p2, L=4.5)
 
     # Cavity models.
-    cav_linear = Cavity("cav_linear", m11.p1.o, m11.p1.i)
-    cav_triple = Cavity("cav_triple", m21.p1.o, m21.p2.i, m22.p2.i)
-    cav_quad = Cavity("cav_quad", m31.p1.o, m31.p2.i, m32.p2.i)
+    cav_linear = Cavity("cav_linear", m11.p1.o)
+    cav_triple = Cavity("cav_triple", m21.p1.o, m22.p2.i)
+    cav_quad = Cavity("cav_quad", m31.p1.o, m32.p2.i)
 
     model_linear.add(cav_linear)
     model_triple.add(cav_triple)

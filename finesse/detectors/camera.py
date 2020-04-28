@@ -88,17 +88,7 @@ class Camera(Detector, ABC):
             x = self.x
             y = self.y
 
-        camera_ws = CameraWorkspace(DC, node_id, self.mask, self._nr, x, y)
-        # construct and fill the UnmPrecomputedData struct
-        # which will get used by cache for computing unm
-        # and Gouy phase data
-        camera_ws.pre_compute_geometries(qx, qy)
-
-        # cache the unm and Gouy phase data at the start of simulation
-        # -> this is reused if beam tracing doesn't change
-        camera_ws.cache()
-
-        DC.ws[self] = camera_ws
+        DC.ws[self] = CameraWorkspace(DC, node_id, self.mask, self._nr, x, y)
 
     # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
     #            if any frequency in DC.frequencies is changing
@@ -110,12 +100,17 @@ class Camera(Detector, ABC):
         qx, qy, _ = node_q_map[self._node]
 
         state = (qx, qy)
-        if self._state is not None and state != self._state:
+        if state != self._state:
             LOGGER.info(
                 "Geometric state changed, re-computing unm cache in %s workspace.",
                 self.name,
             )
+            # construct and fill the UnmPrecomputedData struct
+            # which will get used by cache for computing unm
+            # and Gouy phase data
             ws.pre_compute_geometries(qx, qy)
+            # cache the unm and Gouy phase data at the start of simulation
+            # -> this is reused if beam tracing doesn't change
             ws.cache()
 
             self._state = state
@@ -169,6 +164,14 @@ class Image:
         :getter: Returns the :class:`numpy.ndarray` containing the y-axis points.
         """
         return self._y
+
+    @property
+    def resolution(self):
+        """Image resolution - i.e. number of pixels in each axis.
+
+        :getter: Returns a tuple of the number of x-pixels and number of y-pixels.
+        """
+        return self.__x.shape[0], self.__y.shape[0]
 
     def at(self, x=None, y=None):
         """Retrieves a slice or single pixel of the output image.
