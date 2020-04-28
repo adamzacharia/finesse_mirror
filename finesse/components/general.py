@@ -659,6 +659,9 @@ class Surface(ABC, Connector):
 
             Or if R, T and L are all given but they sum to anything other than one.
         """
+        # if any of R, T, L set with parameter refs in kat file
+        # syntax then just set each attribute directly here and
+        # skip completion of third argument / checking of RTL sum
         if any(callable(x) for x in (R, T, L)):
             if R is not None:
                 self.R = R
