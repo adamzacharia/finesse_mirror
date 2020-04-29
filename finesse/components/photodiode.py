@@ -7,6 +7,12 @@ import numpy as np
 
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
+from finesse.components.matrixfill import ConnectorWorkspace, Connections
+
+
+class PhotodiodeWorkspace(ConnectorWorkspace):
+    def __init__(self, owner, sim, refill):
+        super().__init__(owner, sim, refill, Connections(sim))
 
 
 class Photodiode(Connector):
@@ -23,20 +29,29 @@ class Photodiode(Connector):
         self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.p1.i, self.p2.o)
-        self._register_node_coupling(self.p2.i, self.p1.o)
+        self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
+        self._register_node_coupling("P2i_P1o", self.p2.i, self.p1.o)
 
-    def _on_init(self, sim):
-        # Probably need to do some bullseye, QPD calculations/setup here
-        # This vector should describe how all the HOM beat to produce a
-        # photocurrent
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
-
-    def _fill_matrix(self, sim):
+    def _get_workspace(self, sim):
         if sim.is_audio:
-            for freq in sim.frequencies:
-                # Get the carrier HOMs for this frequency
-                # E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
-                E = sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
-                with sim.component_edge_fill(self, "p1.i->p2.o", freq, None) as mat:
-                    mat[:] = E * self.qeff * self.__I
+            ws = PhotodiodeWorkspace(self, sim, True)
+            ws.I = np.eye(sim.nhoms, dtype=np.complex128)
+            ws.set_fill_fn(self._fill_matrix)
+            return ws
+        else:
+            return None
+
+    def _fill_matrix(self, ws):
+        for freq in ws.sim.frequencies:
+            # Get the carrier HOMs for this frequency
+            # E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
+            E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
+            is_lower_sb = freq.audio_order < 0
+            with ws.sim.component_edge_fill3(
+                ws.owner_id,
+                ws.connections.P1i_P2o_idx,
+                freq.index,
+                freq.index,
+                is_lower_sb,
+            ) as mat:
+                mat[:] = E * self.qeff * self.I

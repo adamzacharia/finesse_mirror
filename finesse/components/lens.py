@@ -17,18 +17,12 @@ from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
-from dataclasses import dataclass
+from finesse.components.matrixfill import ConnectorWorkspace, Connections
 
 
-@dataclass
-class LensWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K12_loss = None
-    K21_loss = None
-    knm_matrices = None
-    knm_losses = None
+class LensWorkspace(ConnectorWorkspace):
+    def __init__(self, owner, sim, refill):
+        super().__init__(owner, sim, refill, Connections(sim))
 
 
 @enum.unique
@@ -77,7 +71,7 @@ class Lens(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            "P2i_P2o",
+            "P2i_P1o",
             self.p2.i,
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
@@ -138,19 +132,38 @@ class Lens(Connector):
 
         return np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
 
-    def _fill_matrix(self, sim):
-        ws = sim.ws[self]
+    def _fill_matrix(self, ws):
+        for freq in ws.sim.frequencies:
+            is_lower_sb = freq.audio_order < 0
 
-        for freq in sim.frequencies:
-            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
+            with ws.sim.component_edge_fill3(
+                ws.owner_id,
+                ws.connections.P1i_P2o_idx,
+                freq.index,
+                freq.index,
+                is_lower_sb,
+            ) as mat:
                 mat[:] = ws.K12.data
-            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
+
+            with ws.sim.component_edge_fill3(
+                ws.owner_id,
+                ws.connections.P2i_P1o_idx,
+                freq.index,
+                freq.index,
+                is_lower_sb,
+            ) as mat:
                 mat[:] = ws.K21.data
 
-    def _on_init(self, sim):
-        sim.ws[self] = ws = LensWorkspace()
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
+        refill = self._model._trace_changed or len(is_changing)
+
+        ws = LensWorkspace(self, sim, refill)
         ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)
+        ws.set_fill_fn(self._fill_matrix)
+
+        return ws
 
     def _allocate_knm_matrices(self, sim, ws: LensWorkspace):
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
