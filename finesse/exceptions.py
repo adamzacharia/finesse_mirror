@@ -118,7 +118,7 @@ class KatParserError(ValueError):  # __NODOC__
         super().__init__(message, **kwargs)
 
     @classmethod
-    def with_lines_and_columns(cls, errors, script, **kwargs):
+    def with_syntax_errors(cls, errors, script, **kwargs):
         """Create kat parser error with a message containing markers at the error positions.
 
         This should be used to indicate token errors, e.g. syntax errors, not model build errors.
@@ -168,11 +168,9 @@ class KatParserError(ValueError):  # __NODOC__
         return cls(message, **kwargs)
 
     @classmethod
-    def with_line_and_column(cls, error_msg, lineno, column, *args, **kwargs):
-        """Convenience wrapper for :meth:`.with_lines_and_columns` when there is only one error."""
-        return cls.with_lines_and_columns(
-            ((error_msg, lineno, column),), *args, **kwargs
-        )
+    def with_syntax_error(cls, error_msg, lineno, column, *args, **kwargs):
+        """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
+        return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
 
     @classmethod
     def with_unsupported_field(cls, field, namespace, *args, **kwargs):
@@ -180,7 +178,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         available_fields = ", ".join(sorted(KatSpec.PARSER_MAP[namespace]))
 
-        return cls.with_line_and_column(
+        return cls.with_syntax_error(
             f"'{field}' is not a supported field of '{namespace}' "
             f"(available fields: {available_fields})",
             *args,
@@ -195,7 +193,7 @@ class KatParserError(ValueError):  # __NODOC__
         instruction.
 
         This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
-        For syntax errors, use :meth:`KatParserError.with_lines_and_columns`.
+        For syntax errors, use :meth:`KatParserError.with_syntax_errors`.
 
         Parameters
         ----------

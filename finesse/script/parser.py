@@ -155,7 +155,7 @@ class KatParser(BaseKatParser):
 
         errors = sorted(lexer.errors + parser.errors, key=lambda tup: tup[1])
         if len(errors) > 0:
-            raise KatParserError.with_lines_and_columns(errors, self.text)
+            raise KatParserError.with_syntax_errors(errors, self.text)
 
         if model is not None:
             LOGGER.info(f"Parsing into existing model {model!r}.")
