@@ -2,10 +2,11 @@
 
 from hypothesis import given, assume
 from hypothesis.strategies import from_regex
+from finesse import Model
 
 
 # Names that are known to be invalid.
-RESERVED_NAMES = ("add",)
+RESERVED_NAMES = dir(Model)
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$"))
