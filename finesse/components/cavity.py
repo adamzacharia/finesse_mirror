@@ -10,16 +10,15 @@ import numpy as np
 from finesse import _CONFIG
 
 import finesse.components as components
+from finesse.components.node import OpticalNode
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
 
-# TODO (sjr) Add Cavity.gain and Cavity.storage_time properties
+# TODO (sjr) Add Cavity.gain property
 #            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
-#            - storage time eqn? need to check but think it's:
-#                  tau = (finesse / pi) * 1/fsr = 1 / (pi * FWHM)
 
 
 class Cavity(ModelElement):
@@ -52,6 +51,22 @@ class Cavity(ModelElement):
 
     def __init__(self, name, source, via=None):
         super().__init__(name)
+
+        if not isinstance(source, OpticalNode):
+            raise TypeError("Expected source to be an OpticalNode.")
+        else:
+            if source.is_input:
+                raise ValueError("Source must be an output node.")
+
+            if not isinstance(source.component, components.Surface):
+                msg = (
+                    "Expected owner of source node to be a Surface, "
+                    f"but got a {type(self.source.component)}"
+                )
+                raise TypeError(msg)
+
+        if via is not None and not isinstance(via, OpticalNode):
+            raise TypeError("Expected via to be an OpticalNode.")
 
         self.__source = source
         self.__via = via
@@ -274,6 +289,26 @@ class Cavity(ModelElement):
         return self._FWHM.eval()
 
     @property
+    def storage_time(self):
+        r"""The cavity storage time (:math:`\tau`).
+
+        This quantity is defined as,
+
+        .. math::
+            \tau = \frac{1}{\pi\mathrm{FWHM}},
+
+        where :math:`\mathrm{FWHM}` is the full-width at half-maximum
+        of the cavity resonance.
+
+        :getter: Returns the storage time of the cavity (read-only).
+
+        See Also
+        --------
+        Cavity.FWHM : Full-width at half-maximum (FWHM) of a cavity.
+        """
+        return self._tau.eval()
+
+    @property
     def pole(self):
         r"""The pole-frequency of the cavity.
 
@@ -282,8 +317,8 @@ class Cavity(ModelElement):
         .. math::
             f_{\mathrm{pole}} = \frac{\mathrm{FWHM}}{2},
 
-        where :math:`\mathrm{FWHM}` is the full-width-half-maximum
-        of the cavity.
+        where :math:`\mathrm{FWHM}` is the full-width at half-maximum
+        of the cavity resonance.
 
         :getter: Returns the cavity pole-frequency (read-only).
 
@@ -695,6 +730,9 @@ class Cavity(ModelElement):
     def __symbolise_FWHM(self):
         self._FWHM = self._FSR / self._finesse
 
+    def __symbolise_storage_time(self):
+        self._tau = 1 / (np.pi * self._FWHM)
+
     def __symbolise_pole(self):
         self._pole = 0.5 * self._FWHM
 
@@ -715,7 +753,7 @@ class Cavity(ModelElement):
         # determine the target node of the cavity path
         if isinstance(self.source.component, components.Mirror):
             target = self.source.opposite
-        elif isinstance(self.source.component, components.Beamsplitter):
+        else:
             bs = self.source.component
             if self.source.port is bs.p1:
                 target = bs.p2.i
@@ -735,6 +773,7 @@ class Cavity(ModelElement):
         self.__symbolise_finesse()
         self.__symbolise_FSR()
         self.__symbolise_FWHM()
+        self.__symbolise_storage_time()
         self.__symbolise_pole()
 
     def any_changing_params(self, geometric=False):
