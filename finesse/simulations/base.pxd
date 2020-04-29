@@ -23,6 +23,7 @@ cdef class ModelData:
         int num_HOMs
         int[:, ::1] homs_view
         double fsig
+        double x_scale
 
 cdef class BaseSimulation:
     """
@@ -67,7 +68,7 @@ cdef class BaseSimulation:
         type _submatrix_type
 
         readonly dict nodes
-        public dict _node_info
+        public dict node_info
         NodeInfoEntry* _c_node_info
 
         #public np.ndarray out
@@ -107,6 +108,12 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom) nogil
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil

@@ -49,6 +49,7 @@ cdef class ModelData:
         int num_HOMs
         int[:, ::1] homs_view
         double fsig
+        double x_scale
 
 cdef class BaseSimulation:
     """
@@ -94,7 +95,7 @@ cdef class BaseSimulation:
         type _submatrix_type
 
         readonly dict nodes
-        public dict _node_info
+        public dict node_info
         NodeInfoEntry* _c_node_info
 
         #public np.ndarray out
@@ -245,6 +246,15 @@ cdef class BaseSimulation:
             Py_ssize_t rhs_idx = ni.rhs_index
 
         return rhs_idx + freq * Nh + hom
+
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom) nogil:
+        """Inlined function to return field index fast."""
+        return node_rhs_idx + freq * num_hom + hom
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
         return self.get_DC_out_fast(self.node_id(node), freq, hom)
@@ -613,7 +623,7 @@ cdef class BaseSimulation:
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = {}
-        self._node_info    = {}
+        self.node_info     = {}
         self.out_view = None
 
         self.model_data = ModelData()
@@ -621,6 +631,7 @@ cdef class BaseSimulation:
         self.model_data.lambda0 = self.model.lambda0
         self.model_data.homs_view = self.model.homs
         self.model_data.num_HOMs = len(self.model.homs)
+        self.model_data.x_scale = self.model._x_scale
 
         network = self.model.network
 
@@ -742,7 +753,7 @@ cdef class BaseSimulation:
                 raise Exception("Not handled")
 
             node_info_entry = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
-            self._node_info[n] = node_info_entry
+            self.node_info[n] = node_info_entry
             self._c_node_info[i] = node_info_entry
 
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through

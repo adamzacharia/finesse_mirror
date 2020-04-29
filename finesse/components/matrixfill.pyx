@@ -542,6 +542,14 @@ cdef struct mirror_connections:
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
+    PyObject** SIGPHS_Z
+    PyObject** P1i_Z
+    PyObject** P1o_Z
+    PyObject** P2i_Z
+    PyObject** P2o_Z
+    PyObject** Z_P1o
+    PyObject** Z_P2o
+
 cdef class MirrorConnections:
     cdef public:
         int P1i_P1o_idx
@@ -589,6 +597,13 @@ cdef class MirrorConnections:
         self.conn_ptrs.P2i_P2o = <PyObject**>self.P2i_P2o.views
         self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+        self.conn_ptrs.P1i_Z = <PyObject**>self.P1i_Z.views
+        self.conn_ptrs.P2i_Z = <PyObject**>self.P2i_Z.views
+        self.conn_ptrs.P1o_Z = <PyObject**>self.P1o_Z.views
+        self.conn_ptrs.P2o_Z = <PyObject**>self.P2o_Z.views
+        self.conn_ptrs.Z_P1o = <PyObject**>self.Z_P1o.views
+        self.conn_ptrs.Z_P2o = <PyObject**>self.Z_P2o.views
+        self.conn_ptrs.SIGPHS_Z = <PyObject**>self.SIGPHS_Z.views
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
@@ -604,6 +619,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+        Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
+        Py_ssize_t car_p_num_hom
     cdef:
         MirrorValues mv
         MirrorConnections mc
@@ -618,6 +636,12 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         )
         self.mc = self.connections
         self.mv = self.values
+        if sim.DC is not None:
+            self.car_p1o_rhs_idx = sim.DC.node_info[owner.p1.o]['rhs_index']
+            self.car_p2o_rhs_idx = sim.DC.node_info[owner.p2.o]['rhs_index']
+            self.car_p1i_rhs_idx = sim.DC.node_info[owner.p1.i]['rhs_index']
+            self.car_p2i_rhs_idx = sim.DC.node_info[owner.p2.i]['rhs_index']
+            self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
 
 cdef class BeamsplitterConnections:
     cdef public:
@@ -791,8 +815,10 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
     """
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
+        # TODO these can all be computed in the workspace init
         double f0 = C_LIGHT / ws.sim.model_data.lambda0
         double k0 = 2 * PI / ws.sim.model_data.lambda0
+        complex_t long_to_field = 1j * k0 * ws.sim.model_data.x_scale
 
         complex_t _it = 1.0j * sqrt(ws.mv.T)
         double _r = sqrt(ws.mv.R)
@@ -805,10 +831,10 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         complex_t _ctuning
 
         Py_ssize_t _i
-        complex_t* c_p1_i
-        complex_t* c_p2_i
-        complex_t* c_p1_o
-        complex_t* c_p2_o
+        const complex_t* c_p1_i
+        const complex_t* c_p2_i
+        const complex_t* c_p1_o
+        const complex_t* c_p2_o
         mirror_connections conn = <mirror_connections> ws.mc.conn_ptrs
 
         frequency_info_t freq
@@ -835,88 +861,108 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             _it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
         )
 
-        # if ws.sim.is_audio:
-        #     # Carrier field amplitudes
-        #     _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
-        #     c_p1_i = ws.sim.DC.out_view[_i]
+        if ws.sim.is_audio:
+            # Carrier field amplitudes
+            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p1i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
 
-        #     _i = carrier.field(mirror.p2.i, freq.audio_carrier_index, 0)
-        #     c_p2_i = ws.sim.DC.out_view[_i]
+            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p2i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
 
-        #     _i = carrier.field(mirror.p1.o, freq.audio_carrier_index, 0)
-        #     c_p1_o = ws.sim.DC.out_view[_i]
+            c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p1o_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
 
-        #     _i = carrier.field(mirror.p2.o, freq.audio_carrier_index, 0)
-        #     c_p2_o = ws.sim.DC.out_view[_i]
+            c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p2o_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
 
-        # #     # -------------------------------------------------
-        # #     # Optical to mechanical connections
-        # #     # -------------------------------------------------
-        # #     # - Longitudinal
-        # #     # -------------------------------------------------
-        # #     field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
-
-        # #     with sim.component_edge_fill(
-        # #         mirror, 'p1.i->mech.z', freq, None
-        # #     ) as mat:
-        # #         if is_lower_sb:
-        # #             np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
-        # #         else:
-        # #             np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
-
-        # #     with sim.component_edge_fill(
-        # #         mirror, 'p1.o->mech.z', freq, None
-        # #     ) as mat:
-        # #         if is_lower_sb:
-        # #             np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
-        # #         else:
-        # #             np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
-
-        # #     with sim.component_edge_fill(
-        # #         mirror, 'p2.i->mech.z', freq, None
-        # #     ) as mat:
-        # #         if is_lower_sb:
-        # #             np.multiply(field_to_long, c_p2_i.T, out=mat[:])
-        # #         else:
-        # #             np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
-
-        # #     with sim.component_edge_fill(
-        # #         mirror, 'p2.o->mech.z', freq, None
-        # #     ) as mat:
-        # #         if is_lower_sb:
-        # #             np.multiply(field_to_long, c_p2_o.T, out=mat[:])
-        # #         else:
-        # #             np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
-
-        #     # -----------------------------------------------------------------
-        #     # Mechanical to optical connections
-        #     # -----------------------------------------------------------------
+        #     # -------------------------------------------------
+        #     # Optical to mechanical connections
+        #     # -------------------------------------------------
         #     # - Longitudinal
-        #     # -----------------------------------------------------------------
-        #     # Reverse tuning picked up by carrier coming from mirror, then
-        #     # apply phase of this frequency:
-        #     #
-        #     #   phase_shift = phi * (1 + freq.f / f0) - phi * (1 + car.f/f0)
-        #     #               = phi * (fsig / f0)
-        #     phase_shift = phi * ((freq.f - car.f)/f0)
-        #     _tuning = cexp(1.0j * phase_shift)
-        #     _ctuning = conj(_tuning)
-
-        #     (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zm_2(
-        #         _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
-        #     )
+        #     # -------------------------------------------------
+        #     field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
 
         #     with sim.component_edge_fill(
-        #         mirror, 'mech.z->p1.o', None, freq, is_lower_sb
+        #         mirror, 'p1.i->mech.z', freq, None
         #     ) as mat:
-        #         np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
+        #         if is_lower_sb:
+        #             np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
+        #         else:
+        #             np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
 
-        #     # extra 180 phase here as we're doing the opposite
-        #     # modulation when looked at from the other side of the mirror
         #     with sim.component_edge_fill(
-        #         mirror, 'mech.z->p2.o', None, freq, is_lower_sb
+        #         mirror, 'p1.o->mech.z', freq, None
         #     ) as mat:
-        #         np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
+        #         if is_lower_sb:
+        #             np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
+        #         else:
+        #             np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
+
+        #     with sim.component_edge_fill(
+        #         mirror, 'p2.i->mech.z', freq, None
+        #     ) as mat:
+        #         if is_lower_sb:
+        #             np.multiply(field_to_long, c_p2_i.T, out=mat[:])
+        #         else:
+        #             np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
+
+        #     with sim.component_edge_fill(
+        #         mirror, 'p2.o->mech.z', freq, None
+        #     ) as mat:
+        #         if is_lower_sb:
+        #             np.multiply(field_to_long, c_p2_o.T, out=mat[:])
+        #         else:
+        #             np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
+
+            # -----------------------------------------------------------------
+            # Mechanical to optical connections
+            # -----------------------------------------------------------------
+            # - Longitudinal
+            # -----------------------------------------------------------------
+            # Reverse tuning picked up by carrier coming from mirror, then
+            # apply phase of this frequency:
+            #
+            #   phase_shift = phi * (1 + freq.f / f0) - phi * (1 + car.f/f0)
+            #               = phi * (order*fsig / f0)
+            phase_shift = phi * ((freq.audio_order * ws.sim.model_data.fsig)/f0)
+            _tuning = cexp(1.0j * phase_shift)
+            _ctuning = conj(_tuning)
+
+            (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zm_2(
+                long_to_field*_tuning, c_p1_o, 1, ws.sim.model_data.num_HOMs
+            )
+
+            # extra 180 phase here as we're doing the opposite
+            # modulation when looked at from the other side of the mirror
+            (<SubCCSView>conn.Z_P2o[freq.index]).fill_za_zm_2(
+                -long_to_field*_ctuning, c_p2_o, 1, ws.sim.model_data.num_HOMs
+            )
+
+            # with sim.component_edge_fill(
+            #     mirror, 'mech.z->p1.o', None, freq, is_lower_sb
+            # ) as mat:
+            #     np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
+
+            # with sim.component_edge_fill(
+            #     mirror, 'mech.z->p2.o', None, freq, is_lower_sb
+            # ) as mat:
+            #     np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
 def beamsplitter_fill(
     object beamsplitter,

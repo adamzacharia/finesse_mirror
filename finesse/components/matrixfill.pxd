@@ -164,6 +164,14 @@ cdef struct mirror_connections:
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
+    PyObject** SIGPHS_Z
+    PyObject** P1i_Z
+    PyObject** P1o_Z
+    PyObject** P2i_Z
+    PyObject** P2o_Z
+    PyObject** Z_P1o
+    PyObject** Z_P2o
+
 cdef class MirrorConnections:
     cdef public:
         int P1i_P1o_idx
@@ -205,6 +213,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+        Py_ssize_t p1o_rhs_idx, p1i_rhs_idx
+        Py_ssize_t p2o_rhs_idx, p2i_rhs_idx
+        Py_ssize_t p_num_hom
     cdef:
         MirrorValues mv
         MirrorConnections mc
