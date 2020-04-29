@@ -187,7 +187,7 @@ class KatParserError(ValueError):  # __NODOC__
 
     @classmethod
     def with_parsed_instruction(
-        cls, exception_or_message, namespace, lineno, script, **kwargs
+        cls, exception_or_message, spec, lineno, script, **kwargs
     ):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         instruction.
@@ -200,8 +200,8 @@ class KatParserError(ValueError):  # __NODOC__
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        namespace : str
-            The parsed instruction's namespace.
+        spec : :class:`.spec.ProdSpec`
+            The parsed instruction's production specification.
 
         lineno : int
             The line with the offending instruction. If None, the error is assumed to have occurred
@@ -227,7 +227,7 @@ class KatParserError(ValueError):  # __NODOC__
             return cls(msg, **kwargs)
 
         if isinstance(exception_or_message, Exception):
-            cls.clean_exception(exception_or_message, namespace)
+            cls.interpret_exception(exception_or_message, spec)
 
         error_msg = str(exception_or_message)
 
@@ -268,31 +268,61 @@ class KatParserError(ValueError):  # __NODOC__
                 return exp
 
     @staticmethod
-    def clean_exception(exception, namespace):
-        """Clean up the exception error message raised from the Python API.
+    def interpret_exception(exception, spec):
+        """Try to interpret the thrown exception and replace with some hints.
 
-        This replaces the "__init__()" part of the exception's error message with the namespace of
-        the command being called.
+        This replaces the method part of the exception's error message (e.g. `__init__()` for
+        components, or `Method.lambda0` for methods) with the namespace of the command being called.
+
+        It also changes the number of arguments reported to be available for the command due to
+        differences between supported kat script arguments and Python API arguments.
         """
-
         args = exception.args
 
         if not args:
             # Nothing we can do.
             return
 
-        def sub1(match):
-            n = int(match.group())
-            return str(n - 1)
+        # Replace the called method name with the instruction's canonical name.
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{spec.canonical_name}'", args[0])
 
-        msg = args[0].replace("__init__()", f"'{namespace}'")
-        msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
+        # List of supported arguments.
+        arglist = ", ".join(spec.doc_parameters)
 
-        if "arguments" in msg:
-            msg = re.sub(r"\b[0-9]+\b", sub1, msg)
+        # Replace the message "'function' takes n positional arguments but m were given".
+        if "positional argument" in msg:
+            matches = re.findall(r"\b[0-9]+\b", msg)
+
+            args_supported = spec.doc_nargs
+            argstr = "argument" if args_supported == 1 else "arguments"
+
+            if len(matches) == 2:
+                num_given = int(matches[1]) - spec.doc_extra_nargs
+
+                wasstr = "was" if num_given == 1 else "were"
+
+                msg = (
+                    f"'{spec.canonical_name}' takes {args_supported} positional {argstr} "
+                    f"({arglist}) but {num_given} {wasstr} given"
+                )
+            elif len(matches) == 3:
+                # There are a variable number of arguments supported by the method.
+                num_given = int(matches[2]) - spec.doc_extra_nargs
+
+                wasstr = "was" if num_given == 1 else "were"
+
+                msg = (
+                    f"'{spec.canonical_name}' takes up to {args_supported} positional "
+                    f"arguments ({arglist}) but {num_given} {wasstr} given"
+                )
+        # Replace the message "'function' got an unexpected keyword argument 'k'".
+        elif "unexpected keyword argument" in msg:
+            msg = f"{msg} (available arguments: {arglist})"
 
         if len(exception.args) >= 1:
             args = (msg, *exception.args[1:])
+        else:
+            args = (msg,)
 
         exception.args = args
 

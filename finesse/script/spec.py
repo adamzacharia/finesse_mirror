@@ -8,6 +8,7 @@ objects here will have no effect on supported parsing syntax.
 """
 
 import abc
+from inspect import signature
 import numpy as np
 from finesse import Model, components, detectors, gaussian, locks
 from finesse.analysis import actions
@@ -18,8 +19,9 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    instruction : str
-        The kat script instruction.
+    canonical_name : str
+        The name to refer to this production in error messages. This is not necessarily the same as
+        the kat script instruction.
 
     getter : callable
         The "getter" for the object that owns the Python representation of the production's
@@ -35,18 +37,71 @@ class ProdSpec(metaclass=abc.ABCMeta):
         The type to use for script generation and documentation. This type's signature will be used
         to determine which parameters from `getter` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
+
+    doctype_excluded_args : sequence, optional
+        The arguments the doctype takes that are not exposed to the user via kat script. This is
+        used by :class:`.KatParserError` to report the available arguments for the setter if they
+        e.g. mistype a command.
     """
 
-    def __init__(self, instruction, getter, setter, doctype):
-        self.instruction = str(instruction)
+    def __init__(
+        self, canonical_name, getter, setter, doctype, doctype_excluded_args=None
+    ):
+        if doctype_excluded_args is None:
+            doctype_excluded_args = []
+
+        self.canonical_name = str(canonical_name)
         self._getter = getter
         self._setter = setter
         self.doctype = doctype
+        self.doctype_excluded_args = doctype_excluded_args
 
-    @abc.abstractmethod
-    def execute(self, *args, **kwargs):
-        """Execute the instruction."""
-        raise NotImplementedError
+    def execute(self, model, field, *args, **kwargs):
+        """Execute the instruction in the model.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        field : str
+            The field name.
+
+        Other Parameters
+        ----------------
+        args, kwargs
+            Anything else supported by the setter.
+        """
+        return self._setter(model, field, *args, **kwargs)
+
+    def _doc_sig_params(self):
+        return signature(self.doctype).parameters
+
+    @property
+    def doc_parameters(self):
+        """An ordered mapping of the doctype's parameter names to corresponding Parameter objects.
+
+        See Python's :meth:`inspect.signature.parameters` for more information.
+        """
+        params = dict(self._doc_sig_params())
+
+        # Include "self" in the excluded arguments.
+        excluded = set(self.doctype_excluded_args)
+        excluded.add("self")
+
+        # Remove the excluded args.
+        for key in excluded:
+            params.pop(key)
+
+        return params
+
+    @property
+    def doc_nargs(self):
+        return len(self.doc_parameters)
+
+    @property
+    def doc_extra_nargs(self):
+        return len(self.doctype_excluded_args)
 
 
 class FieldProdSpec(ProdSpec):
@@ -57,48 +112,38 @@ class FieldProdSpec(ProdSpec):
 
     Parameters
     ----------
-    instruction : str
-        The kat script instruction.
+    canonical_name : str
+        The name to refer to this production in error messages. This is not necessarily the same as
+        the kat script instruction.
 
-    setter : callable
+    setter : callable, optional
         The "setter" for the equivalent Python type. This is called by the parser to create or set
         the Python equivalent to the kat script instruction. No particular call signature is
         enforced and should be determined by the situation in which this object is used.
 
-    doctype : type
+    Other Parameters
+    ----------------
+    doctype : type, optional
         The type to use for script generation and documentation. This type's signature will be used
         to determine which parameters from `getter` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
+
+    doctype_excluded_args : sequence, optional
+        The arguments the doctype takes that are not exposed to the user via kat script. This is
+        used by :class:`.KatParserError` to report the available arguments for the setter if they
+        e.g. mistype a command.
     """
 
-    def __init__(self, instruction, setter=None, doctype=None):
+    def __init__(self, canonical_name, setter=None, **kwargs):
         if setter is None:
             setter = lambda model, field, value: setattr(model, field, value)
 
         super().__init__(
-            instruction,
+            canonical_name,
             getter=lambda model: model,  # Model is the object that contains the command property.
             setter=setter,
-            doctype=doctype,
+            **kwargs,
         )
-
-    def execute(self, model, field, *args, **kwargs):
-        """Set the model property.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model for which to set the command property.
-
-        field : str
-            The model property to set.
-
-        Other Parameters
-        ----------------
-        args, kwargs
-            Anything else supported by the command setter.
-        """
-        return self._setter(model, field, *args, **kwargs)
 
 
 class AnalysisProdSpec(FieldProdSpec):
@@ -109,24 +154,25 @@ class AnalysisProdSpec(FieldProdSpec):
 
     Parameters
     ----------
-    instruction : str
-        The kat script instruction.
+    canonical_name : str
+        The name to refer to this production in error messages. This is not necessarily the same as
+        the kat script instruction.
 
     Other Parameters
     ----------------
-    setter : callable
-        The "setter" for the equivalent Python type. This is called by the parser to create or set
-        the Python equivalent to the kat script instruction. No particular call signature is
-        enforced and should be determined by the situation in which this object is used.
-
     doctype : type
         The type to use for script generation and documentation. This type's signature will be used
         to determine which parameters from `getter` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
+
+    doctype_excluded_args : sequence, optional
+        The arguments the doctype takes that are not exposed to the user via kat script. This is
+        used by :class:`.KatParserError` to report the available arguments for the setter if they
+        e.g. mistype a command.
     """
 
-    def __init__(self, instruction, **kwargs):
-        super().__init__(instruction, setter=self._set_analysis, **kwargs)
+    def __init__(self, canonical_name, **kwargs):
+        super().__init__(canonical_name, setter=self._set_analysis, **kwargs)
 
     @classmethod
     def _set_analysis(cls, model, field, *args, **kwargs):
@@ -175,8 +221,9 @@ class ElementProdSpec(ProdSpec):
 
     Parameters
     ----------
-    instruction : str
-        The kat script instruction.
+    canonical_name : str
+        The name to refer to this production in error messages. This is not necessarily the same as
+        the kat script instruction.
 
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
@@ -184,31 +231,16 @@ class ElementProdSpec(ProdSpec):
         docstring for the documentation.
     """
 
-    def __init__(self, instruction, ptype):
+    def __init__(self, canonical_name, ptype):
         super().__init__(
-            instruction,
+            canonical_name,
             getter=lambda model, name: getattr(model, name),
-            setter=lambda model, *args, **kwargs: model.add(ptype(*args, **kwargs)),
-            doctype=ptype,
+            setter=lambda model, name, *args, **kwargs: model.add(
+                ptype(name, *args, **kwargs)
+            ),
+            doctype=ptype.__init__,
+            doctype_excluded_args=["name"],
         )
-
-    def execute(self, model, name, *args, **kwargs):
-        """Create component and add to model.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to add to.
-
-        name : str
-            The component name.
-
-        Other Parameters
-        ----------------
-        args, kwargs
-            Anything else supported by the component type's constructor.
-        """
-        return self._setter(model, name, *args, **kwargs)
 
 
 def _set_model_lambda0(model, field, lambda0):
@@ -249,6 +281,7 @@ def populate_maps(cls):
     for namespaces, fields in cls._PRODUCTIONS.items():
         for namespace in namespaces:
             assert namespace not in parser_map, "Duplicate namespace."
+            # Set the instruction to the alias.
             parser_map[namespace] = fields
 
     cls.PARSER_MAP = parser_map
@@ -330,14 +363,14 @@ class KatSpec:
         # Model.
         ("model",): {
             "lambda": FieldProdSpec(
-                "lambda", setter=_set_model_lambda0, doctype=Model.lambda0,
+                "lambda", setter=_set_model_lambda0, doctype=Model.lambda0.fset,
             ),
-            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem),
+            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem.fset),
             "modes": FieldProdSpec(
-                "modes", setter=_set_model_modes, doctype=Model.homs
+                "modes", setter=_set_model_modes, doctype=Model.homs.fset
             ),
-            "startnode": FieldProdSpec("startnode", doctype=Model.startnode,),
-            "analysis": AnalysisProdSpec("analysis", doctype=Model.analysis),
+            "startnode": FieldProdSpec("startnode", doctype=Model.startnode.fset),
+            "analysis": AnalysisProdSpec("analysis", doctype=Model.analysis.fset),
         },
     }
 

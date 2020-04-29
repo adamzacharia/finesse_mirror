@@ -196,7 +196,7 @@ class KatParser(BaseKatParser):
                 except Exception as e:
                     # Raise exception with bad line.
                     raise KatParserError.with_parsed_instruction(
-                        e, namespace, lineno, self.text
+                        e, spec, lineno, self.text
                     ) from e
 
         if model.analysis is None:
