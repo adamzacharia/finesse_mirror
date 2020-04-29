@@ -321,9 +321,6 @@ cdef class BaseSimulation:
         """
         return len(self.model.network.nodes) * len(self.frequencies) * self.homs_view.shape[0]
 
-    #def __getitem__(self, key):
-    #    return self._submatrices[key]
-
     @contextlib.contextmanager
     def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
         """
@@ -361,14 +358,6 @@ cdef class BaseSimulation:
         mat = self._submatrices[key]
         yield mat
         #check things, or transform things here
-        if conjugate:
-            mat[:].imag *= -1
-        return
-
-    @contextlib.contextmanager
-    def component_edge_fill2(self, comp, edgestr, f1_index, f2_index, conjugate = False):
-        mat = self._submatrices[(comp, edgestr, f1_index, f2_index)]
-        yield mat
         if conjugate:
             mat[:].imag *= -1
         return

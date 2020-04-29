@@ -7,6 +7,12 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
+from finesse.components.matrixfill import ConnectorWorkspace, Connections
+
+
+class NothingWorkspace(ConnectorWorkspace):
+    def __init__(self, owner, sim, refill):
+        super().__init__(owner, sim, refill, Connections(sim))
 
 
 class Nothing(Connector):
@@ -52,13 +58,28 @@ class Nothing(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
-    def _on_init(self, sim):
+    def _get_workspace(self, sim):
+        ws = NothingWorkspace(self, sim, False)
+        ws.I = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.set_fill_fn(self._fill_matrix)
+        return ws
 
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
-
-    def _fill_matrix(self, sim):
-        for freq in sim.frequencies:
-            with sim.component_edge_fill(self, "p1.i->p2.o", freq, freq) as mat:
-                mat[:] = self.__I
-            with sim.component_edge_fill(self, "p2.i->p1.o", freq, freq) as mat:
-                mat[:] = self.__I
+    def _fill_matrix(self, ws):
+        for freq in ws.sim.frequencies:
+            is_lower_sb = ws.sim.is_audio and (freq.audio_order < 0)
+            with ws.sim.component_edge_fill3(
+                ws.owner_id,
+                ws.connections.P1i_P2o_idx,
+                freq.index,
+                freq.index,
+                is_lower_sb,
+            ) as mat:
+                mat[:] = ws.I
+            with ws.sim.component_edge_fill3(
+                ws.owner_id,
+                ws.connections.P2i_P1o_idx,
+                freq.index,
+                freq.index,
+                is_lower_sb,
+            ) as mat:
+                mat[:] = ws.I

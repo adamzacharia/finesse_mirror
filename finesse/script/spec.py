@@ -180,6 +180,7 @@ class KatSpec:
                 "modulator", ptype=components.Modulator, aliases=["mod"], priority=10
             ),
             ElementProdSpec("photodiode", ptype=components.Photodiode, priority=10),
+            ElementProdSpec("nothing", ptype=components.Nothing, priority=10),
             ElementProdSpec(
                 "signal_generator",
                 ptype=components.SignalGenerator,
