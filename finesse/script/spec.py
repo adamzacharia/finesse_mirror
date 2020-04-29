@@ -9,7 +9,8 @@ objects here will have no effect on supported parsing syntax.
 
 import abc
 import numpy as np
-from .. import Model, components, detectors, gaussian, locks
+from finesse import Model, components, detectors, gaussian, locks
+from finesse.analysis import actions
 
 
 class ProdSpec(metaclass=abc.ABCMeta):
@@ -52,7 +53,7 @@ class FieldProdSpec(ProdSpec):
     """Production specification for commands.
 
     Commands always set properties of a :class:`.Model` so this automatically builds an appropriate
-    `getter` function to pass to :class:`.ProdSpec`.
+    `getter` argument to pass to :class:`.ProdSpec`.
 
     Parameters
     ----------
@@ -97,14 +98,80 @@ class FieldProdSpec(ProdSpec):
         args, kwargs
             Anything else supported by the command setter.
         """
-        return self._setter(model, field, args, kwargs)
+        return self._setter(model, field, *args, **kwargs)
+
+
+class AnalysisProdSpec(FieldProdSpec):
+    """Production specification for analyses.
+
+    Analyses set the :attr:`Model.analysis` so this automatically builds appropriate `getter` and
+    `setter` arguments to pass to :class:`.ProdSpec`.
+
+    Parameters
+    ----------
+    instruction : str
+        The kat script instruction.
+
+    Other Parameters
+    ----------------
+    setter : callable
+        The "setter" for the equivalent Python type. This is called by the parser to create or set
+        the Python equivalent to the kat script instruction. No particular call signature is
+        enforced and should be determined by the situation in which this object is used.
+
+    doctype : type
+        The type to use for script generation and documentation. This type's signature will be used
+        to determine which parameters from `getter` to dump when generating kat script for this
+        instruction. It will also be used to build the documentation for the kat script instruction.
+    """
+
+    def __init__(self, instruction, **kwargs):
+        super().__init__(instruction, setter=self._set_analysis, **kwargs)
+
+    @classmethod
+    def _set_analysis(cls, model, field, *args, **kwargs):
+        """Create an action and set it as the analysis of the specified model."""
+        # Due to the way the parser collects actions (akin to param lists), there should be a single
+        # list containing the action name and a tuple with its args and kwargs. There should never
+        # be additional args or kwargs passed on the top level.
+        assert len(args) == 1, "No extra top level args should be passed to an action."
+        assert len(kwargs) == 0, "No top level kwargs should be passed to an action."
+
+        action_name, (action_args, action_kwargs) = args[0]
+
+        root_action = cls._recursively_build_action(
+            action_name, *action_args, **action_kwargs
+        )
+        setattr(model, field, root_action)
+
+    @classmethod
+    def _recursively_build_action(cls, action_name, *args, **kwargs):
+        action_type = KatSpec.ACTIONS[action_name]
+
+        for index, arg in enumerate(args):
+            if isinstance(arg, tuple) and arg[0] in KatSpec.ACTIONS:
+                # Build nested action.
+                nested_name, (nested_args, nested_kwargs) = arg
+                args[index] = cls._recursively_build_action(
+                    nested_name, *nested_args, **nested_kwargs
+                )
+
+        for key, kwarg in kwargs.items():
+            if isinstance(kwarg, tuple) and kwarg[0] in KatSpec.ACTIONS:
+                # Build nested action.
+                nested_name, (nested_args, nested_kwargs) = kwarg
+                kwargs[key] = cls._recursively_build_action(
+                    nested_name, *nested_args, **nested_kwargs
+                )
+
+        return action_type(*args, **kwargs)
 
 
 class ElementProdSpec(ProdSpec):
     """Production specification for elements.
 
     Elements always get from and set to a :class:`.Model`, so this automatically builds appropriate
-    `getter` and `setter` functions to pass to :class:`.ProdSpec`.
+    `getter` and `setter` arguments to pass to :class:`.ProdSpec`.
 
     Parameters
     ----------
@@ -144,13 +211,13 @@ class ElementProdSpec(ProdSpec):
         return self._setter(model, name, *args, **kwargs)
 
 
-def _set_model_lambda0(model, _field, args, _kwargs):
+def _set_model_lambda0(model, field, lambda0):
     """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
-    model.lambda0 = args
-    model.epsilon = args / (2 * np.pi)
+    model.lambda0 = lambda0
+    model.epsilon = lambda0 / (2 * np.pi)
 
 
-def _set_model_modes(model, _, args, kwargs):
+def _set_model_modes(model, _, *args, **kwargs):
     """Wrapper around :meth:`.Model.select_modes`"""
 
     def format_mode_list(modes, level=1, maxdepth=2):
@@ -166,13 +233,9 @@ def _set_model_modes(model, _, args, kwargs):
 
         return modes
 
-    print("Args before", args, kwargs)
-
     args = list(args)
     # The first argument can be a list of modes, which we have to properly format.
     args[0] = format_mode_list(args[0])
-
-    print("Args after", args, kwargs)
 
     model.select_modes(*args, **kwargs)
 
@@ -190,6 +253,9 @@ def populate_maps(cls):
 
     cls.PARSER_MAP = parser_map
 
+    # Build the list of keywords sorted by length descending.
+    cls.KEYWORDS = sorted(cls._PARAM_KEYWORDS, key=lambda cnst: len(cnst), reverse=True)
+
     return cls
 
 
@@ -200,10 +266,6 @@ class KatSpec:
     This defines the available instructions for the parser, and mappings to convert them to and from
     Python models.
     """
-
-    # Constants used in component/command instructions.
-    # Note: order by length descending!
-    CONSTANTS = {"even", "odd", "lin", "log", "am", "pm"}
 
     # Mappings of kat script namespaces to adapter objects.
     # The adapters define rules to convert in both directions between kat script and the Finesse
@@ -270,38 +332,40 @@ class KatSpec:
             "lambda": FieldProdSpec(
                 "lambda", setter=_set_model_lambda0, doctype=Model.lambda0,
             ),
-            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem,),
+            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem),
             "modes": FieldProdSpec(
                 "modes", setter=_set_model_modes, doctype=Model.homs
             ),
             "startnode": FieldProdSpec("startnode", doctype=Model.startnode,),
-            "analysis": FieldProdSpec("analysis", doctype=None),
+            "analysis": AnalysisProdSpec("analysis", doctype=Model.analysis),
         },
     }
 
-    # ANALYSES = {
-    #     # Group actions.
-    #     "parallel": ActionProdSpec("parallel", ptype=actions.Parallel),
-    #     "serial": ActionProdSpec("serial", ptype=actions.Serial),
-    #     # Axes.
-    #     "noxaxis": ActionProdSpec("noxaxis", ptype=actions.Noxaxis),
-    #     "xaxis": ActionProdSpec("xaxis", ptype=actions.Xaxis),
-    #     "x2axis": ActionProdSpec("x2axis", ptype=actions.X2axis),
-    #     "x3axis": ActionProdSpec("x3axis", ptype=actions.X3axis),
-    #     # Model physics.
-    #     "abcd": ActionProdSpec("abcd", ptype=actions.ABCD),
-    #     "beam_trace": ActionProdSpec("beam_trace", ptype=actions.BeamTrace),
-    #     "utility_trace": ActionProdSpec("utility_trace", ptype=actions.UtilityTrace),
-    #     # Utilities.
-    #     "debug": ActionProdSpec("debug", ptype=actions.Debug),
-    #     "folder": ActionProdSpec("folder", ptype=actions.Folder),
-    #     "incrementing_folder": ActionProdSpec(
-    #         "incrementing_folder", ptype=actions.IncrementingFolder
-    #     ),
-    #     "plot": ActionProdSpec("plot", ptype=actions.Plot),
-    #     "print": ActionProdSpec("print", ptype=actions.Printer),
-    #     "print_model": ActionProdSpec("print_model", ptype=actions.PrintModel),
-    #     "print_solution": ActionProdSpec("print_solution", ptype=actions.PrintSolution),
-    #     "print_attr": ActionProdSpec("print_attr", ptype=actions.PrintAttr),
-    #     "repr_attr": ActionProdSpec("repr_attr", ptype=actions.ReprAttr),
-    # },
+    # Available actions.
+    ACTIONS = {
+        # Group actions.
+        "parallel": actions.Parallel,
+        "serial": actions.Serial,
+        # Axes.
+        "noxaxis": actions.Noxaxis,
+        "xaxis": actions.Xaxis,
+        "x2axis": actions.X2axis,
+        "x3axis": actions.X3axis,
+        # Model physics.
+        "abcd": actions.ABCD,
+        "beam_trace": actions.BeamTrace,
+        "utility_trace": actions.UtilityTrace,
+        # Utilities.
+        "debug": actions.Debug,
+        "folder": actions.Folder,
+        "incrementing_folder": actions.IncrementingFolder,
+        "plot": actions.Plot,
+        "print": actions.Printer,
+        "print_model": actions.PrintModel,
+        "print_solution": actions.PrintSolution,
+        "print_attr": actions.PrintAttr,
+        "repr_attr": actions.ReprAttr,
+    }
+
+    # Parameter keywords. These get built into the list of keywords.
+    _PARAM_KEYWORDS = {"even", "odd", "lin", "log", "off", "am", "pm", "x", "y"}

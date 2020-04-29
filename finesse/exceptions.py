@@ -141,7 +141,7 @@ class KatParserError(ValueError):  # __NODOC__
         """
         message_lines = []
 
-        for error_msg, lineno, idx in errors:
+        for error_msg, lineno, index in errors:
             if lineno is None:
                 # There is no lineno, as this was an end-of-file error, so assume error was on last
                 # non-empty line.
@@ -151,7 +151,7 @@ class KatParserError(ValueError):  # __NODOC__
                 column = len(script) - 1
             else:
                 line = script.splitlines()[lineno - 1]
-                column = cls.find_column(script, idx) if idx is not None else None
+                column = cls.find_column(script, index) if index is not None else None
 
             expected = cls.expected(line)
             expected_suffix = f", expected '{expected}'" if expected is not None else ""
@@ -166,6 +166,26 @@ class KatParserError(ValueError):  # __NODOC__
 
         message = "\n".join(message_lines)
         return cls(message, **kwargs)
+
+    @classmethod
+    def with_line_and_column(cls, error_msg, lineno, column, *args, **kwargs):
+        """Convenience wrapper for :meth:`.with_lines_and_columns` when there is only one error."""
+        return cls.with_lines_and_columns(
+            ((error_msg, lineno, column),), *args, **kwargs
+        )
+
+    @classmethod
+    def with_unsupported_field(cls, field, namespace, *args, **kwargs):
+        from finesse.script.spec import KatSpec
+
+        available_fields = ", ".join(sorted(KatSpec.PARSER_MAP[namespace]))
+
+        return cls.with_line_and_column(
+            f"'{field}' is not a supported field of '{namespace}' "
+            f"(available fields: {available_fields})",
+            *args,
+            **kwargs,
+        )
 
     @classmethod
     def with_parsed_instruction(
@@ -198,6 +218,15 @@ class KatParserError(ValueError):  # __NODOC__
             The parser error.
         """
         message_lines = []
+
+        if isinstance(exception_or_message, AssertionError):
+            # Don't include the script details because it's likely not important.
+            msg = (
+                exception_or_message.args[0]
+                if exception_or_message.args
+                else "assertion error"
+            )
+            return cls(msg, **kwargs)
 
         if isinstance(exception_or_message, Exception):
             cls.clean_exception(exception_or_message, namespace)
@@ -248,18 +277,26 @@ class KatParserError(ValueError):  # __NODOC__
         the command being called.
         """
 
+        args = exception.args
+
+        if not args:
+            # Nothing we can do.
+            return
+
         def sub1(match):
             n = int(match.group())
             return str(n - 1)
 
-        msg = exception.args[0].replace("__init__()", f"'{namespace}'")
+        msg = args[0].replace("__init__()", f"'{namespace}'")
         msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
 
         if "arguments" in msg:
             msg = re.sub(r"\b[0-9]+\b", sub1, msg)
 
         if len(exception.args) >= 1:
-            exception.args = (msg, *exception.args[1:])
+            args = (msg, *exception.args[1:])
+
+        exception.args = args
 
 
 class tracebacks:

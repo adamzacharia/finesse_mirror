@@ -4,19 +4,24 @@ from hypothesis import given, assume
 from hypothesis.strategies import from_regex
 
 
+# Names that are known to be invalid.
+RESERVED_NAMES = ("add",)
+
+
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$"))
 def test_component_name_fuzzing(parser, name):
     """Test that valid component names parse properly."""
+    assume(name not in RESERVED_NAMES)
     parser.parse(f"mirror {name}")
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$"))
 def test_analysis_name_fuzzing(parser, name):
     """Test that valid analysis names parse properly."""
-    assume(name != "m1")
+    assume(name != "m1" and name not in RESERVED_NAMES)
     parser.parse(
         f"""
     mirror m1
-    xaxis ( m1.phi lin 0 90 100 name={name} )
+    analysis xaxis ( m1.phi lin 0 90 100 name={name} )
     """
     )
