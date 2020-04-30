@@ -20,9 +20,7 @@ def laser_and_beamsplitter(model):
 
 def test_fully_reflective(laser_and_beamsplitter):
     """Test fully reflective beamsplitter power."""
-    laser_and_beamsplitter.BS.R = 1
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_beamsplitter.BS.T = 0
+    laser_and_beamsplitter.BS.set_RTL(R=1, T=0)
 
     assert float(laser_and_beamsplitter.BS.T) == 0
 
@@ -34,9 +32,7 @@ def test_fully_reflective(laser_and_beamsplitter):
 
 def test_fully_transmissive(laser_and_beamsplitter):
     """Test fully transmissive beamsplitter power."""
-    laser_and_beamsplitter.BS.T = 1
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_beamsplitter.BS.R = 0
+    laser_and_beamsplitter.BS.set_RTL(T=1, R=0)
 
     assert float(laser_and_beamsplitter.BS.R) == 0
 
@@ -48,9 +44,7 @@ def test_fully_transmissive(laser_and_beamsplitter):
 
 def test_half_reflective(laser_and_beamsplitter):
     """Test half reflective beamsplitter power."""
-    laser_and_beamsplitter.BS.R = 0.5
-    # TODO (sjr) remove this line when validators logic is implemented properly (Issue #34)
-    laser_and_beamsplitter.BS.T = 0.5
+    laser_and_beamsplitter.BS.set_RTL(T=0.5, R=0.5)
 
     assert math.isclose(float(laser_and_beamsplitter.BS.T), 0.5)
 
