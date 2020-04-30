@@ -215,10 +215,11 @@ class KatSingleQuoteStringLEX(Lexer):
     tokens = {UNESCAPED_STRING, SQUOTE}
 
     # Match any string except unescaped single quotes.
-    @_(r"(\\\'|[^'\n])+")
+    @_(r"(\\\'|[^'\n\r])+")
     def UNESCAPED_STRING(self, t):
         # Get rid of escape characters.
         t.value = t.value.replace("\\n", "\n")
+        t.value = t.value.replace("\\r", "\r")
         t.value = t.value.replace("\\", "")
         return t
 
@@ -237,10 +238,11 @@ class KatDoubleQuoteStringLEX(Lexer):
     tokens = {UNESCAPED_STRING, DQUOTE}
 
     # Match any string except unescaped double quotes.
-    @_(r"(\\\"|[^\"\n])+")
+    @_(r"(\\\"|[^\"\n\r])+")
     def UNESCAPED_STRING(self, t):
         # Get rid of escape characters.
         t.value = t.value.replace("\\n", "\n")
+        t.value = t.value.replace("\\r", "\r")
         t.value = t.value.replace("\\", "")
         return t
 
