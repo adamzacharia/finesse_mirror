@@ -192,9 +192,10 @@ class KatSingleQuoteStringLEX(Lexer):
     tokens = {UNESCAPED_STRING, SQUOTE}
 
     # Match any string except unescaped single quotes.
-    @_(r"(\\\'|[^\'])+")
+    @_(r"(\\\'|[^'\n])+")
     def UNESCAPED_STRING(self, t):
         # Get rid of escape characters.
+        t.value = t.value.replace("\\n", "\n")
         t.value = t.value.replace("\\", "")
         return t
 
@@ -214,9 +215,10 @@ class KatDoubleQuoteStringLEX(Lexer):
     tokens = {UNESCAPED_STRING, DQUOTE}
 
     # Match any string except unescaped double quotes.
-    @_(r"(\\\"|[^\"])+")
+    @_(r"(\\\"|[^\"\n])+")
     def UNESCAPED_STRING(self, t):
         # Get rid of escape characters.
+        t.value = t.value.replace("\\n", "\n")
         t.value = t.value.replace("\\", "")
         return t
 
@@ -458,5 +460,14 @@ if __name__ == "__main__":
     parser.parse("laser l1 cos(2*&l1.P)")
     parser.parse("laser l1 -10, +10")
     parser.parse("modulator mod1 (10, 0.1, lin)")
+    parser.parse(
+        r"""model modes name='thing\'
+            thing'"""
+    )
+    parser.parse(
+        r"""model modes name="thing\"
+            thing" """
+    )
+    parser.parse(r"""model modes name="thing\"\nthing" """)
 
     # parser.parse(input("Input > "))
