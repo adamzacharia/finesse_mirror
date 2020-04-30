@@ -38,13 +38,14 @@ given. The output is a real number computed as:
     \left\{\,\mathrm{i,j}\,|\,\mathrm{i,j} \in [0, \dots, N] \wedge \omega_{\mathrm{i}} = \omega_{\mathrm{j}}\right\}.
 """
 
-from cython.parallel import prange
+import logging
 
+from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
 from finesse.cmath.cmath cimport conj, csqrt, creal, cimag
-from finesse.cmath.cmath cimport sqrt
+from finesse.cmath.cmath cimport sqrt, cos, sin
 from finesse.cmath cimport complex_t
 from finesse.cmath cimport Math
 from finesse.cmath cimport ComplexMath
@@ -57,6 +58,9 @@ from finesse.simulations.base cimport BaseSimulation
 cdef extern from "../../constants.h":
     double INV_ROOT2
     double complex COMPLEX_0
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 cdef enum ScanningAxis:
@@ -76,14 +80,13 @@ cdef class CameraWorkspace:
 
         # TODO (sjr) unm_cache can get pretty large in memory for high res.
         #            beam image + lots of modes
-        #            - Add flag to allow user to turn caching off?
         #            - Is it possible to just store as 2D array where each element
         #              is a sum of unm for each mode? Seems mathematically possible
         #              as sum of products = product of sums, but gave different results
         #              when I tried it initially. Need to test again maybe. If this is
         #              do-able then this would drastically reduce mem. usage for high maxtem.
         complex_t[:, :, ::1] unm_cache
-        double[::1] phase_cache
+        double[:, ::1] phase_cache
 
         const double[::1] x_view
         const double[::1] y_view
@@ -105,6 +108,9 @@ cdef class CameraWorkspace:
         x,
         y,
     ):
+        cdef:
+            int unm_cache_size
+
         self.DC = DC
         self.node_id = node_id
         self.mask = mask
@@ -130,11 +136,23 @@ cdef class CameraWorkspace:
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
 
-        self.unm_cache = np.zeros(
-            (self.xpts, self.ypts, self.DC.nhoms),
-            dtype=np.complex128,
-        )
-        self.phase_cache = np.zeros(self.DC.nhoms)
+        unm_cache_size = self.xpts * self.ypts * self.DC.nhoms
+        # limit the size of unm_cache -> if beyond this limit
+        # then unm data is computed at each point instead
+        if unm_cache_size < 10e6:
+            self.unm_cache = np.zeros(
+                (self.xpts, self.ypts, self.DC.nhoms),
+                dtype=np.complex128,
+            )
+        else:
+            LOGGER.warning(
+                "Npixels * Nhoms = %d is larger than allowed limit, "
+                "switching off caching of unm data for this camera.",
+                unm_cache_size
+            )
+            self.unm_cache = None
+
+        self.phase_cache = np.zeros((self.DC.nhoms, 2))
 
     def pre_compute_geometries(self, complex_t qx, complex_t qy):
         """Pre compute variables commonly used by the u_nm distribution function.
@@ -158,27 +176,33 @@ cdef class CameraWorkspace:
 
             double n0 = 0.0
             double m0 = 0.0
+            double phase
 
         if not self.zero_tem00_gouy:
             n0 = 0.5
             m0 = 0.5
 
-        for i in prange(self.xpts, nogil=True):
-            xval = self.x_view[i]
-            for j in range(self.ypts):
-                yval = self.y_view[j]
+        if self.unm_cache is not None:
+            for i in prange(self.xpts, nogil=True):
+                xval = self.x_view[i]
+                for j in range(self.ypts):
+                    yval = self.y_view[j]
 
-                for k in range(self.DC.nhoms):
-                    n = self.DC.homs_view[k][0]
-                    m = self.DC.homs_view[k][1]
+                    for k in range(self.DC.nhoms):
+                        n = self.DC.homs_view[k][0]
+                        m = self.DC.homs_view[k][1]
 
-                    self.unm_cache[i][j][k] = HOM.u_nm(n, m, xval, yval, &self.upd)
+                        self.unm_cache[i][j][k] = HOM.u_nm(n, m, xval, yval, &self.upd)
 
         for i in range(self.DC.nhoms):
             n = self.DC.homs_view[i][0]
             m = self.DC.homs_view[i][1]
 
-            self.phase_cache[i] = (n + n0) * self.upd.gouyx + (m + m0) * self.upd.gouyy
+            phase = (n + n0) * self.upd.gouyx + (m + m0) * self.upd.gouyy
+
+            self.phase_cache[i][0] = cos(phase)
+            self.phase_cache[i][1] = -sin(phase)
+
 
 cdef complex_t field_beam_pixel(
     CameraWorkspace cws,
@@ -190,8 +214,8 @@ cdef complex_t field_beam_pixel(
         Py_ssize_t freq_idx, field_idx
         int n, m
         complex_t z_ij = COMPLEX_0
-        complex_t at
-        double phase, freq
+        complex_t unm, at
+        double cph, sph, freq
 
         Py_ssize_t node_id = cws.node_id
 
@@ -209,11 +233,15 @@ cdef complex_t field_beam_pixel(
                 if HOM.in_mask(n, m, cws.mask):
                     continue
 
-                phase = cws.phase_cache[field_idx]
+                cph = cws.phase_cache[field_idx][0]
+                sph = cws.phase_cache[field_idx][1]
+                unm = get_unm(cws, n, m, i, j, field_idx)
                 at += (
-                    cws.unm_cache[i][j][field_idx]
-                    * ComplexMath.rotate(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx, field_idx), -phase
+                    unm
+                    * ComplexMath.rotate2(
+                        cws.DC.get_DC_out_fast(node_id, freq_idx, field_idx),
+                        cph,
+                        sph
                     )
                     * INV_ROOT2
                 )
@@ -229,7 +257,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
         int n, m
         complex_t z_ij = COMPLEX_0
         complex_t unm, at1, at2
-        double phase
+        double cph, sph
 
         Py_ssize_t node_id = cws.node_id
 
@@ -253,19 +281,24 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 if HOM.in_mask(n, m, cws.mask):
                     continue
 
-                phase = cws.phase_cache[field_idx]
-                unm = cws.unm_cache[i][j][field_idx]
+                cph = cws.phase_cache[field_idx][0]
+                sph = cws.phase_cache[field_idx][1]
+                unm = get_unm(cws, n, m, i, j, field_idx)
                 at1 += (
                     unm
-                    * ComplexMath.rotate(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx_outer, field_idx), -phase
+                    * ComplexMath.rotate2(
+                        cws.DC.get_DC_out_fast(node_id, freq_idx_outer, field_idx),
+                        cph,
+                        sph
                     )
                     * INV_ROOT2
                 )
                 at2 += (
                     unm
-                    * ComplexMath.rotate(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx_inner, field_idx), -phase
+                    * ComplexMath.rotate2(
+                        cws.DC.get_DC_out_fast(node_id, freq_idx_inner, field_idx),
+                        cph,
+                        sph
                     )
                     * INV_ROOT2
                 )
@@ -275,11 +308,27 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
     return creal(z_ij)
 
 
+cdef complex_t get_unm(
+    CameraWorkspace cws,
+    int n,
+    int m,
+    Py_ssize_t i,
+    Py_ssize_t j,
+    Py_ssize_t k
+) nogil:
+    if cws.unm_cache is not None:
+        return cws.unm_cache[i][j][k]
+
+    return HOM.u_nm(n, m, cws.x_view[i], cws.y_view[j], &cws.upd)
+
+
 def field_pixel_output(CameraWorkspace cws, double f):
     return field_beam_pixel(cws, 0, 0, f)
 
+
 def ccd_pixel_output(CameraWorkspace cws):
     return ccd_beam_pixel(cws, 0, 0)
+
 
 def field_line_output(CameraWorkspace cws, double f, complex_t[::1] out=None):
     cdef:
@@ -337,6 +386,7 @@ def field_camera_output(CameraWorkspace cws, double f, complex_t[:, ::1] out=Non
             out[i][j] = field_beam_pixel(cws, i, j, f)
 
     return out.base
+
 
 def ccd_output(CameraWorkspace cws, double[:, ::1] out=None):
     cdef:

@@ -2,6 +2,7 @@
 
 .. _usage:
 
+===============
 Using |Finesse|
 ===============
 
@@ -10,7 +11,7 @@ style (for those familiar with previous versions of |Finesse|) and more
 advanced usage via the new script syntax and Python API.
 
 .. toctree::
-    :maxdepth: 2
+    :maxdepth: 3
 
     legacy_mode
     advanced_usage/index

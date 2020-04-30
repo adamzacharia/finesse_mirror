@@ -6,6 +6,7 @@ symbols and operations.
 from collections import defaultdict
 from enum import Flag, auto
 import numbers
+import warnings
 import weakref
 
 import numpy as np
@@ -68,6 +69,35 @@ def display(a):
         return a.name
     else:
         return str(a)
+
+
+def evaluate(x):
+    """Evaluates a symbol or N-dimensional array of symbols.
+
+    Parameters
+    ----------
+    x : :class:`.Symbol` or array-like
+        A symbolic expression or an array of symbolic expressions.
+
+    Returns
+    -------
+    out : float, complex, :class:`numpy.ndarray`
+        A single value for the evaluated expression if `x` is not
+        array-like, otherwise an array of the evaluated expressions.
+    """
+    if hasattr(x, "__getitem__"):
+        y = np.array(x, dtype=np.complex128)
+        if not np.any(y.imag): # purely real symbols in array
+            with warnings.catch_warnings():
+                # suppress 'casting to float discards imag part' warning
+                # as we know that all imag parts are zero here anyway
+                warnings.simplefilter("ignore", category=np.ComplexWarning)
+                y = np.array(y, dtype=np.float64)
+
+        return y
+
+    if isinstance(x, Symbol):
+        return x.eval()
 
 
 class Symbol:

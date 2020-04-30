@@ -2,6 +2,7 @@
 
 .. _homs_usage:
 
+=================================
 Modelling with Higher Order Modes
 =================================
 
@@ -11,7 +12,8 @@ of the manual. This will provide you with the background physics details
 for understanding the terms and examples in these pages.
 
 .. toctree::
-    :maxdepth: 1
+    :maxdepth: 2
 
     selecting_modes
     modal_basis
+    mismatches

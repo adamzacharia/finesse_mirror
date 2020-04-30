@@ -2,6 +2,7 @@
 
 .. advanced_usage:
 
+=================
 Using |Finesse| 3
 =================
 
@@ -10,7 +11,7 @@ previous iterations of the software. In this section we will explore some of the
 new tools and options, and guide you through how to use them with concrete examples.
 
 .. toctree::
-    :maxdepth: 2
+    :maxdepth: 3
 
     syntax
     nodesystem/index
