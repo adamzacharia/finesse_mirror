@@ -40,11 +40,6 @@ class KatLEX(Lexer):
         latter case the "model" namespace is assumed.
         """
 
-        if t.value == "submodel":
-            # Parse submodel.
-            # Allow "submodel name script.kat" and "submodel name ( text )".
-            raise NotImplementedError
-
         is_namespace_token = t.value in KatSpec.PARSER_MAP
 
         if not self.has_namespace and is_namespace_token:

@@ -9,7 +9,8 @@ import logging
 from sly import Parser
 import numpy as np
 
-from .lexer import (
+from finesse.script.spec import KatSpec
+from finesse.script.lexer import (
     KatLEX,
     KatParameterLEX,
     KatSingleQuoteStringLEX,
@@ -73,8 +74,8 @@ class KatYACC(Parser):
     @_("field_and_params", "NAMESPACE field_and_params")
     def statement(self, p):
         if len(p) == 1:
-            # Assume the default namespace.
-            namespace = "model"
+            # Work out the namespace using the FIELD token.
+            namespace = KatSpec.determine_namespace(p.field_and_params[0])
         else:
             namespace = p.NAMESPACE
 

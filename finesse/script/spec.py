@@ -176,19 +176,12 @@ class AnalysisProdSpec(FieldProdSpec):
 
     @classmethod
     def _set_analysis(cls, model, field, *args, **kwargs):
-        """Create an action and set it as the analysis of the specified model."""
-        # Due to the way the parser collects actions (akin to param lists), there should be a single
-        # list containing the action name and a tuple with its args and kwargs. There should never
-        # be additional args or kwargs passed on the top level.
-        assert len(args) == 1, "No extra top level args should be passed to an action."
-        assert len(kwargs) == 0, "No top level kwargs should be passed to an action."
+        """Create an action and set it as the analysis of the specified model.
 
-        action_name, (action_args, action_kwargs) = args[0]
-
-        root_action = cls._recursively_build_action(
-            action_name, *action_args, **action_kwargs
-        )
-        setattr(model, field, root_action)
+        The field in this call is the analysis name.
+        """
+        root_action = cls._recursively_build_action(field, *args, **kwargs)
+        setattr(model, "analysis", root_action)
 
     @classmethod
     def _recursively_build_action(cls, action_name, *args, **kwargs):
@@ -298,16 +291,27 @@ class KatSpec:
 
     This defines the available instructions for the parser, and mappings to convert them to and from
     Python models.
+
+    This is a static class.
     """
 
-    # Mappings of kat script namespaces to adapter objects.
-    # The adapters define rules to convert in both directions between kat script and the Finesse
-    # model. The keys of this dict define the namespaces of the lexer.
-    # When a value is a dict, its keys define explicitly the supported FIELD tokens. When it is a
-    # list or string, FIELDs can be any supported ID (e.g. mylaser1).
-    # Each of the keys here usually corresponds to a distinct Python type.
-    # The order of the keys in this dict determines the parsing order. Earlier keys are parsed
-    # first.
+    # Default namespace for commands that don't specify one.
+    DEFAULT_NAMESPACE = "model"
+
+    # Mappings of kat script namespaces and fields to adapter objects.
+    #
+    # The adapters define rules to convert in both directions between kat script instructions and
+    # the Finesse model.
+    #
+    # The keys of this dict are tuples and define all of the namespaces that map to the same
+    # instruction specification. Using more than one value here defines aliases.
+    #
+    # The values are either directly the production specification objects or dicts containing
+    # production specifications as values. When the namespace key tuple's corresponding value is a
+    # dict, that dict's keys define explicitly the namespace's supported FIELD tokens. When it is a
+    # list or string, FIELDs can be any supported ID (e.g. mylaser1). Each of the keys here usually
+    # corresponds to a distinct Python type. The order of the keys in this dict determines the
+    # parsing order. Earlier keys are parsed first.
     _PRODUCTIONS = {
         # Higher priority components.
         ("beam_splitter", "bs"): ElementProdSpec(
@@ -360,6 +364,41 @@ class KatSpec:
         ("lock",): ElementProdSpec("lock", ptype=locks.Lock),
         # Gauss.
         ("gauss",): ElementProdSpec("gauss", ptype=gaussian.Gauss),
+        # Analyses.
+        ("analysis",): {
+            # Group actions.
+            "parallel": AnalysisProdSpec("parallel", doctype=actions.Parallel.__init__),
+            "serial": AnalysisProdSpec("serial", doctype=actions.Serial.__init__),
+            # Axes.
+            "noxaxis": AnalysisProdSpec("noxaxis", doctype=actions.Noxaxis.__init__),
+            "xaxis": AnalysisProdSpec("xaxis", doctype=actions.Xaxis.__init__),
+            "x2axis": AnalysisProdSpec("x2axis", doctype=actions.X2axis.__init__),
+            "x3axis": AnalysisProdSpec("x3axis", doctype=actions.X3axis.__init__),
+            # Model physics.
+            "abcd": AnalysisProdSpec("abcd", doctype=actions.ABCD.__init__),
+            "beam_trace": AnalysisProdSpec(
+                "beam_trace", doctype=actions.BeamTrace.__init__
+            ),
+            "utility_trace": AnalysisProdSpec(
+                "utility_trace", doctype=actions.UtilityTrace.__init__
+            ),
+            # Utilities.
+            "debug": AnalysisProdSpec("debug", doctype=actions.Debug.__init__),
+            "plot": AnalysisProdSpec("plot", doctype=actions.Plot.__init__),
+            "print": AnalysisProdSpec("print", doctype=actions.Printer.__init__),
+            "print_model": AnalysisProdSpec(
+                "print_model", doctype=actions.PrintModel.__init__
+            ),
+            "print_solution": AnalysisProdSpec(
+                "print_solution", doctype=actions.PrintSolution.__init__
+            ),
+            "print_attr": AnalysisProdSpec(
+                "print_attr", doctype=actions.PrintAttr.__init__
+            ),
+            "repr_attr": AnalysisProdSpec(
+                "repr_attr", doctype=actions.ReprAttr.__init__
+            ),
+        },
         # Model.
         ("model",): {
             "lambda": FieldProdSpec(
@@ -370,7 +409,6 @@ class KatSpec:
                 "modes", setter=_set_model_modes, doctype=Model.homs.fset
             ),
             "startnode": FieldProdSpec("startnode", doctype=Model.startnode.fset),
-            "analysis": AnalysisProdSpec("analysis", doctype=Model.analysis.fset),
         },
     }
 
@@ -402,3 +440,26 @@ class KatSpec:
 
     # Parameter keywords. These get built into the list of keywords.
     _PARAM_KEYWORDS = {"even", "odd", "lin", "log", "off", "am", "pm", "x", "y"}
+
+    @classmethod
+    def fixed_field_namespaces(cls):
+        return {
+            namespace: fields
+            for namespace, fields in cls.PARSER_MAP.items()
+            if isinstance(fields, dict)
+        }
+
+    @classmethod
+    def determine_namespace(cls, field, *params):
+        """Attempt to determine the namespace for the given field.
+
+        This will attempt to match only namespaces for which there are an explicit list of supported
+        fields, or for which there is explicit matching behaviour.
+        """
+        # Search fixed fields.
+        for namespace, fields in cls.fixed_field_namespaces().items():
+            if field in fields:
+                return namespace
+
+        # Return the default.
+        return cls.DEFAULT_NAMESPACE

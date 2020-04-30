@@ -10,13 +10,13 @@ def test_no_namespace(parser):
     model_with = parser.parse(
         """
     mirror m1
-    model analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+    analysis xaxis m1.phi lin 0 90 100 name=myxaxis
     """
     )
     model_without = parser.parse(
         """
     mirror m1
-    analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+    xaxis m1.phi lin 0 90 100 name=myxaxis
     """
     )
     assert actions_equivalent(model_with.analysis, model_without.analysis)

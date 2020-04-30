@@ -12,9 +12,10 @@ def test_script_with_single_analysis(parser, mock_parser_fakebuild):
             analysis xaxis m1.phi lin 0 90 100 name=myxaxis
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
-        == ([("xaxis", (["m1.phi", "lin", 0, 90, 100], {"name": "myxaxis"}))], {})
+        == (["m1.phi", "lin", 0, 90, 100], {"name": "myxaxis"})
     )
     assert (
         mock_parser_fakebuild.get_args(
@@ -23,19 +24,12 @@ def test_script_with_single_analysis(parser, mock_parser_fakebuild):
             analysis x2axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 name=myx2axis
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="x2axis",
         )
         == (
-            [
-                (
-                    "x2axis",
-                    (
-                        ["m1.phi", "lin", 0, 90, 100, "m1.phi", "lin", -90, -180, 200],
-                        {"name": "myx2axis"},
-                    ),
-                )
-            ],
-            {},
+            ["m1.phi", "lin", 0, 90, 100, "m1.phi", "lin", -90, -180, 200],
+            {"name": "myx2axis"},
         )
     )
     assert (
@@ -45,35 +39,28 @@ def test_script_with_single_analysis(parser, mock_parser_fakebuild):
             analysis x3axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 m1.phi log -70 160 300 name=myx3axis
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="x3axis",
         )
         == (
             [
-                (
-                    "x3axis",
-                    (
-                        [
-                            "m1.phi",
-                            "lin",
-                            0,
-                            90,
-                            100,
-                            "m1.phi",
-                            "lin",
-                            -90,
-                            -180,
-                            200,
-                            "m1.phi",
-                            "log",
-                            -70,
-                            160,
-                            300,
-                        ],
-                        {"name": "myx3axis"},
-                    ),
-                )
+                "m1.phi",
+                "lin",
+                0,
+                90,
+                100,
+                "m1.phi",
+                "lin",
+                -90,
+                -180,
+                200,
+                "m1.phi",
+                "log",
+                -70,
+                160,
+                300,
             ],
-            {},
+            {"name": "myx3axis"},
         )
     )
 
@@ -92,19 +79,12 @@ def test_script_with_nested_analysis__one_level__no_args(parser, mock_parser_fak
             analysis xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
         == (
-            [
-                (
-                    "xaxis",
-                    (
-                        ["m1.phi", "lin", 0, 90, 100],
-                        {"on_complete": ("print_model", ([], {"name": "mynested"}))},
-                    ),
-                )
-            ],
-            {},
+            ["m1.phi", "lin", 0, 90, 100],
+            {"on_complete": ("print_model", ([], {"name": "mynested"}))},
         )
     )
 
@@ -121,19 +101,12 @@ def test_script_with_nested_analysis__one_level__empty_args(
             analysis xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
         == (
-            [
-                (
-                    "xaxis",
-                    (
-                        ["m1.phi", "lin", 0, 90, 100],
-                        {"on_complete": ("print_model", ([], {})), "name": "mynested"},
-                    ),
-                )
-            ],
-            {},
+            ["m1.phi", "lin", 0, 90, 100],
+            {"on_complete": ("print_model", ([], {})), "name": "mynested"},
         )
     )
 
@@ -147,25 +120,15 @@ def test_script_with_nested_analysis__one_level__args(parser, mock_parser_fakebu
             analysis xaxis m1.phi lin 0 90 100 on_complete=print_model(5.5e-9 label="mylabel") name=mynested
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
         == (
-            [
-                (
-                    "xaxis",
-                    (
-                        ["m1.phi", "lin", 0, 90, 100],
-                        {
-                            "on_complete": (
-                                "print_model",
-                                ([5.5e-9], {"label": "mylabel"}),
-                            ),
-                            "name": "mynested",
-                        },
-                    ),
-                )
-            ],
-            {},
+            ["m1.phi", "lin", 0, 90, 100],
+            {
+                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
+                "name": "mynested",
+            },
         )
     )
 
@@ -194,36 +157,16 @@ def test_script_with_nested_analysis__two_siblings__args(parser, mock_parser_fak
             )
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
         == (
-            [
-                (
-                    "xaxis",
-                    (
-                        [
-                            "m1.phi",
-                            "lin",
-                            0,
-                            90,
-                            100,
-                            ("beam_trace", (["my beam trace"], {})),
-                        ],
-                        {
-                            "on_step": (
-                                "abcd",
-                                (["some string", 3.141], {"label": "abcd"}),
-                            ),
-                            "on_complete": (
-                                "print_model",
-                                ([5.5e-9], {"label": "mylabel"}),
-                            ),
-                            "name": "mynested",
-                        },
-                    ),
-                )
-            ],
-            {},
+            ["m1.phi", "lin", 0, 90, 100, ("beam_trace", (["my beam trace"], {}))],
+            {
+                "on_step": ("abcd", (["some string", 3.141], {"label": "abcd"})),
+                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
+                "name": "mynested",
+            },
         )
     )
 
@@ -254,41 +197,31 @@ def test_script_with_nested_analysis__two_levels__args(parser, mock_parser_fakeb
             )
             """
             ),
-            field="analysis",
+            namespace="analysis",
+            field="xaxis",
         )
         == (
-            [
-                (
-                    "xaxis",
+            ["m1.phi", "lin", 0, 90, 100],
+            {
+                "name": "mynested",
+                "on_step": (
+                    "abcd",
                     (
-                        ["m1.phi", "lin", 0, 90, 100],
-                        {
-                            "name": "mynested",
-                            "on_step": (
-                                "abcd",
+                        [
+                            "some string",
+                            3.141,
+                            (
+                                "print_model",
                                 (
-                                    [
-                                        "some string",
-                                        3.141,
-                                        (
-                                            "print_model",
-                                            (
-                                                ["second string", 9.998],
-                                                {"some_field": math.cos(5)},
-                                            ),
-                                        ),
-                                    ],
-                                    {"label": "abcd"},
+                                    ["second string", 9.998],
+                                    {"some_field": math.cos(5)},
                                 ),
                             ),
-                            "on_complete": (
-                                "print_model",
-                                ([5.5e-9], {"label": "mylabel"}),
-                            ),
-                        },
+                        ],
+                        {"label": "abcd"},
                     ),
-                )
-            ],
-            {},
+                ),
+                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
+            },
         )
     )
