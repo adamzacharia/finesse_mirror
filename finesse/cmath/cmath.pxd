@@ -6,21 +6,32 @@ cimport numpy as np
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
+    double complex cpow(double complex x, double complex y)
     double carg(double complex z)
     double complex cexp(double complex z)
-    double complex conj(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
     double complex csqrt(double complex z)
+    double complex conj(double complex z)
 
 cdef extern from "math.h" nogil:
+    double atan2(double y, double x)
     double cos(double arg)
     double exp(double arg)
     double fabs(double arg)
     double fmax(double x, double y)
+    double log(double x)
     double sin(double arg)
     double sqrt(double arg)
+    double asin(double arg)
     int isfinite(float arg)
+
+cdef extern from "../constants.h":
+    long double PI
+    double TWO_ON_PI_QRT # (2/pi)^{1/4}
+    double ROOT2
+    double complex COMPLEX_0 # 0 + 0i
+    double complex COMPLEX_1 # 1 + 0i
 
 ### Types
 

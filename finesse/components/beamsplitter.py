@@ -429,6 +429,10 @@ class Beamsplitter(Surface):
         )
 
         ws = BeamsplitterWorkspace(self, sim, refill)
+        # This assumes that nr1/nr2 cannot change during a simulation
+        ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
+        ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
+
         ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(beamsplitter_fill)
         self._allocate_knm_matrices(ws)

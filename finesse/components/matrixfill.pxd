@@ -304,6 +304,8 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
 
         double cos_alpha
         double cos_alpha_2
+        double nr1
+        double nr2
 
         dict knm_matrices
         dict knm_losses

@@ -42,6 +42,7 @@ cdef extern from "math.h" nogil:
     double log(double x)
     double sin(double arg)
     double sqrt(double arg)
+    double asin(double arg)
     int isfinite(float arg)
 
 cdef extern from "../constants.h":

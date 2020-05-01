@@ -10,7 +10,7 @@ cimport cython
 from scipy.special import jn
 
 from finesse.cmath.cmath cimport conj, cexp
-from finesse.cmath.cmath cimport exp, sqrt, cos, sin
+from finesse.cmath.cmath cimport exp, sqrt, cos, sin, asin
 from finesse.cmath.cmath cimport isfinite
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
@@ -23,8 +23,6 @@ from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.element cimport Parameter, ParameterState
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.stdlib cimport calloc, free
-
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
@@ -762,6 +760,8 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
 
         double cos_alpha
         double cos_alpha_2
+        double nr1
+        double nr2
 
         dict knm_matrices
         dict knm_losses
@@ -817,6 +817,7 @@ cdef extern from "stdlib.h" nogil:
 cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
+    double DEG2RAD
 
 
 
@@ -888,10 +889,11 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         # TODO these can all be computed in the workspace init
         double f0 = C_LIGHT / ws.sim.model_data.lambda0
         double k0 = 2 * PI / ws.sim.model_data.lambda0
-        complex_t long_to_field = 1j * k0 * ws.sim.model_data.x_scale
 
         complex_t _it = 1.0j * sqrt(ws.mv.T)
         double _r = sqrt(ws.mv.R)
+
+        complex_t long_to_field = 1j * k0 * _r * ws.sim.model_data.x_scale
 
         double phi = Math.radians(ws.mv.phi)
         double phase_shift
@@ -1013,7 +1015,7 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zmv (
-                long_to_field*_tuning*_r,
+                long_to_field*_tuning,
                 ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
                 c_p1_i, 1 # 1D contiguous array from outview
             )
@@ -1029,13 +1031,11 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>conn.Z_P2o[freq.index]).fill_za_zmv (
-                -long_to_field*_ctuning*_r,
+                -long_to_field*_ctuning,
                 ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
                 c_p2_i, 1 # 1D contiguous array from outview
             )
 
-#     double cos_alpha,
-#     double cos_alpha_2,
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     r"""
@@ -1114,9 +1114,6 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         double phi = Math.radians(ws.bv.phi)
         double phase_shift
 
-        #double mass = values['mass']
-        #complex_t signal_gain = values['signal_gain']
-
         complex_t _tuning
         complex_t _ctuning
 
@@ -1143,7 +1140,8 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         bint is_lower_sb
         frequency_info_t freq
 
-    ws.cos_alpha_2 = ws.cos_alpha = 1
+    ws.cos_alpha = cos(DEG2RAD*ws.bv.alpha)
+    ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(DEG2RAD * ws.bv.alpha)))
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
@@ -1298,7 +1296,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>ws.bc.Z_P1o[freq.index]).fill_za_zmv (
-                long_to_field*_tuning*_r,
+                long_to_field*_tuning,
                 ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
                 c_p2_i, 1 # 1D contiguous array from outview
             )
@@ -1312,7 +1310,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>ws.bc.Z_P2o[freq.index]).fill_za_zmv (
-                long_to_field*_tuning*_r,
+                long_to_field*_tuning,
                 ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
                 c_p1_i, 1 # 1D contiguous array from outview
             )
@@ -1330,7 +1328,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>ws.bc.Z_P3o[freq.index]).fill_za_zmv (
-                -long_to_field*_ctuning*_r,
+                -long_to_field*_ctuning,
                 ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
                 c_p4_i, 1 # 1D contiguous array from outview
             )
@@ -1345,7 +1343,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 0
             )]
             (<SubCCSView>ws.bc.Z_P4o[freq.index]).fill_za_zmv (
-                -long_to_field*_ctuning*_r,
+                -long_to_field*_ctuning,
                 ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
                 c_p3_i, 1 # 1D contiguous array from outview
             )
