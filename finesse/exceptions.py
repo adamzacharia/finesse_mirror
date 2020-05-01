@@ -175,7 +175,7 @@ class KatParserError(ValueError):  # __NODOC__
     def with_unsupported_field(cls, field, namespace, *args, **kwargs):
         from finesse.script.spec import KatSpec
 
-        available_fields = ", ".join(sorted(KatSpec.namespace_fields(namespace)))
+        available_fields = ", ".join(sorted(KatSpec().namespace_fields(namespace)))
 
         return cls.with_syntax_error(
             f"'{field}' is not a supported field of '{namespace}' "

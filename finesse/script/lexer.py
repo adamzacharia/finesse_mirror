@@ -6,10 +6,10 @@ import logging
 import re
 from sly import Lexer
 
-from .spec import KatSpec
-
+from finesse.script.spec import KatSpec
 
 LOGGER = logging.getLogger(__name__)
+KATSPEC = KatSpec()
 
 
 class KatLEX(Lexer):
@@ -40,7 +40,7 @@ class KatLEX(Lexer):
         latter case the "model" namespace is assumed.
         """
 
-        is_namespace_token = KatSpec.is_namespace(t.value)
+        is_namespace_token = KATSPEC.is_namespace(t.value)
 
         if not self.has_namespace and is_namespace_token:
             t.type = "NAMESPACE"
@@ -119,15 +119,15 @@ class KatParameterLEX(Lexer):
 
     @_("[a-zA-Z_][a-zA-Z0-9_.]*")
     def ID(self, t):
-        if t.value in KatSpec.KEYWORDS:
+        if t.value in KATSPEC.keywords:
             t.type = "KEYWORD"
-        elif t.value in KatSpec.FUNCTIONS:
-            t.value = KatSpec.FUNCTIONS[t.value]
+        elif t.value in KATSPEC.functions:
+            t.value = KATSPEC.functions[t.value]
             t.type = "FUNCTION"
-        elif t.value in KatSpec.CONSTANTS:
-            t.value = KatSpec.CONSTANTS[t.value]
+        elif t.value in KATSPEC.constants:
+            t.value = KATSPEC.constants[t.value]
             t.type = "CONSTANT"
-        elif t.value in KatSpec.ACTIONS:
+        elif t.value in KATSPEC.actions:
             t.type = "ACTION"
         else:
             t.type = "PARAMETER"

@@ -16,6 +16,16 @@ from finesse.script.lexer import (
     KatDoubleQuoteStringLEX,
 )
 
+KATSPEC = KatSpec()
+
+# Operator symbols to Finesse operator objects.
+_OPERATOR_SYMBOL_MAP = {
+    "+": KATSPEC.operators["__add__"],
+    "-": KATSPEC.operators["__sub__"],
+    "*": KATSPEC.operators["__mul__"],
+    "/": KATSPEC.operators["__truediv__"],
+}
+
 
 class KatYACC(Parser):
     # Silence shift/reduce conflict warning.
@@ -38,14 +48,6 @@ class KatYACC(Parser):
         ("left", "TIMES", "DIVIDE"),
         ("right", "UMINUS"),
     )
-
-    # Operator symbols to Finesse operator objects.
-    _operator_map = {
-        "+": KatSpec.OPERATORS["__add__"],
-        "-": KatSpec.OPERATORS["__sub__"],
-        "*": KatSpec.OPERATORS["__mul__"],
-        "/": KatSpec.OPERATORS["__truediv__"],
-    }
 
     def __init__(self):
         self.instructions = defaultdict(dict)
@@ -70,7 +72,7 @@ class KatYACC(Parser):
     def statement(self, p):
         if len(p) == 1:
             # Work out the namespace using the FIELD token.
-            namespace = KatSpec.determine_namespace(p.field_and_params[0])
+            namespace = KATSPEC.determine_namespace(p.field_and_params[0])
         else:
             namespace = p.NAMESPACE
 
@@ -141,7 +143,7 @@ class KatYACC(Parser):
         "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",
     )
     def expr(self, p):
-        operation = self._operator_map[p[1]]
+        operation = _OPERATOR_SYMBOL_MAP[p[1]]
         lhs = p[0]
         rhs = p[2]
 

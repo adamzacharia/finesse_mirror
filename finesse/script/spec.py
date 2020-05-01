@@ -9,11 +9,11 @@ objects here will have no effect on supported parsing syntax.
 
 import abc
 from inspect import signature
-from functools import lru_cache
 import logging
 import numpy as np
 from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
+from finesse.utilities.misc import Singleton
 
 
 LOGGER = logging.getLogger(__name__)
@@ -190,10 +190,12 @@ class AnalysisProdSpec(FieldProdSpec):
 
     @classmethod
     def _recursively_build_action(cls, action_name, *args, **kwargs):
-        action_type = KatSpec.ACTIONS[action_name]
+        KATSPEC = KatSpec()
+
+        action_type = KATSPEC.actions[action_name]
 
         for index, arg in enumerate(args):
-            if isinstance(arg, tuple) and arg[0] in KatSpec.ACTIONS:
+            if isinstance(arg, tuple) and arg[0] in KATSPEC.actions:
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = arg
                 args[index] = cls._recursively_build_action(
@@ -201,7 +203,7 @@ class AnalysisProdSpec(FieldProdSpec):
                 )
 
         for key, kwarg in kwargs.items():
-            if isinstance(kwarg, tuple) and kwarg[0] in KatSpec.ACTIONS:
+            if isinstance(kwarg, tuple) and kwarg[0] in KATSPEC.actions:
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = kwarg
                 kwargs[key] = cls._recursively_build_action(
@@ -270,7 +272,7 @@ def _set_model_modes(model, _, *args, **kwargs):
     model.select_modes(*args, **kwargs)
 
 
-class KatSpec:
+class KatSpec(metaclass=Singleton):
     """Kat script specification.
 
     This defines the available instructions for the parser, and mappings to convert them to and from
@@ -297,7 +299,7 @@ class KatSpec:
     # list or string, FIELDs can be any supported ID (e.g. mylaser1). Each of the keys here usually
     # corresponds to a distinct Python type. The order of the keys in this dict determines the
     # parsing order. Earlier keys are parsed first.
-    _PRODUCTIONS = {
+    _DEFAULT_PRODUCTIONS = {
         # Higher priority components.
         ("beam_splitter", "bs"): ElementProdSpec(
             "beam_splitter", ptype=components.Beamsplitter,
@@ -398,7 +400,7 @@ class KatSpec:
     }
 
     # Available actions.
-    ACTIONS = {
+    _DEFAULT_ACTIONS = {
         # Group actions.
         "parallel": actions.Parallel,
         "serial": actions.Serial,
@@ -424,7 +426,7 @@ class KatSpec:
     }
 
     # Parameter keywords.
-    KEYWORDS = {
+    _DEFAULT_KEYWORDS = {
         # TEM stuff.
         "even",
         "odd",
@@ -440,42 +442,42 @@ class KatSpec:
     }
 
     # Available Finesse symbolics.
-    OPERATORS = element.OPERATORS
-    FUNCTIONS = element.FUNCTIONS
-    CONSTANTS = element.CONSTANTS
+    _DEFAULT_OPERATORS = element.OPERATORS
+    _DEFAULT_FUNCTIONS = element.FUNCTIONS
+    _DEFAULT_CONSTANTS = element.CONSTANTS
 
-    @classmethod
-    @lru_cache(maxsize=None)
-    def field_map(cls):
-        mapping = {}
+    def __init__(self):
+        self.keywords = self._DEFAULT_KEYWORDS
+        self.operators = self._DEFAULT_OPERATORS
+        self.functions = self._DEFAULT_FUNCTIONS
+        self.constants = self._DEFAULT_CONSTANTS
 
+        # Generate the default field map.
+        self.field_map = {}
         # Split aliases into separate productions.
-        for namespaces, fields in cls._PRODUCTIONS.items():
+        for namespaces, fields in self._DEFAULT_PRODUCTIONS.items():
             for namespace in namespaces:
-                assert namespace not in mapping, "Duplicate namespace."
+                assert namespace not in self.field_map, "Duplicate namespace."
                 # Set the instruction to the alias.
-                mapping[namespace] = fields
+                self.field_map[namespace] = fields
 
-        return mapping
+        self.actions = self._DEFAULT_ACTIONS
 
-    @classmethod
-    def is_namespace(cls, namespace):
-        return namespace in cls.field_map()
+    def is_namespace(self, namespace):
+        return namespace in self.field_map
 
-    @classmethod
-    def namespace_fields(cls, namespace):
-        return cls.field_map()[namespace]
+    def namespace_fields(self, namespace):
+        return self.field_map[namespace]
 
-    @classmethod
-    def fixed_field_namespaces(cls):
+    @property
+    def fixed_field_namespaces(self):
         return {
             namespace: fields
-            for namespace, fields in cls.field_map().items()
+            for namespace, fields in self.field_map.items()
             if isinstance(fields, dict)
         }
 
-    @classmethod
-    def determine_namespace(cls, field, *params):
+    def determine_namespace(self, field, *params):
         """Determine the namespace for the given field.
 
         This will attempt to match only namespaces for which there are an explicit list of supported
@@ -483,12 +485,12 @@ class KatSpec:
         default namespace is returned.
         """
         # Search fixed fields.
-        for namespace, fields in cls.fixed_field_namespaces().items():
+        for namespace, fields in self.fixed_field_namespaces.items():
             if field in fields:
                 return namespace
 
         # Return the default.
         LOGGER.info(
-            f"Assuming default namespace '{cls.DEFAULT_NAMESPACE}' for '{field}'."
+            f"Assuming default namespace '{self.DEFAULT_NAMESPACE}' for '{field}'."
         )
-        return cls.DEFAULT_NAMESPACE
+        return self.DEFAULT_NAMESPACE
