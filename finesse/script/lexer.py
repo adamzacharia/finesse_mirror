@@ -30,7 +30,7 @@ class KatLEX(Lexer):
     def NEWLINE(self, t):
         self.lineno += t.value.count("\n")
 
-    @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
+    @_(r"\b[a-zA-Z_][a-zA-Z0-9_]*\b")
     def ID(self, t):
         """ID token.
 
@@ -102,7 +102,7 @@ class KatParameterLEX(Lexer):
     TIMES = r"\*"
     DIVIDE = r"\/"
     COMMA = r"\,"
-    REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*"
+    REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*\b"
 
     # Ignored patterns.
     ignore = " \t"
@@ -188,7 +188,7 @@ class KatParameterLEX(Lexer):
         return t
 
     # Since this uses quite a generic expression, this is last.
-    @_(r"[a-zA-Z_][a-zA-Z0-9_.]*")
+    @_(r"\b[a-zA-Z_][a-zA-Z0-9_.]*\b")
     def ID(self, t):
         if t.value in KATSPEC.keywords:
             t.type = "KEYWORD"
