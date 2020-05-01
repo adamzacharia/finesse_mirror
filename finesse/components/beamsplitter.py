@@ -417,23 +417,36 @@ class Beamsplitter(Surface):
 
         return M
 
-    def _on_init(self, sim):
-        sim.ws[self] = BeamsplitterWorkspace(sim)
-        self._allocate_knm_matrices(sim)
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
 
-    def _fill_matrix(self, sim):
-        values, is_changing = self._eval_parameters()
-
-        if (
+        refill = (
             sim.is_audio
             or self._model._trace_changed
             or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        ):
-            beamsplitter_fill(
-                self, sim, values, self._cos_alpha, self._cos_alpha_2, sim.model.lambda0
-            )
+        )
+
+        ws = BeamsplitterWorkspace(self, sim, refill)
+        ws.Is = np.ones((sim.nhoms, 1))
+        ws.set_fill_fn(beamsplitter_fill)
+        self._allocate_knm_matrices(ws)
+        return ws
+
+    # def _fill_matrix(self, sim):
+    #     values, is_changing = self._eval_parameters()
+
+    #     if (
+    #         sim.is_audio
+    #         or self._model._trace_changed
+    #         or self._angle_changed
+    #         or sim.any_frequencies_changing
+    #         or (len(is_changing) and is_changing.issubset(self.__changing_check))
+    #     ):
+    #         beamsplitter_fill(
+    #             self, sim, values, self._cos_alpha, self._cos_alpha_2, sim.model.lambda0
+    #         )
 
     def _fill_qnoise_rhs(self, sim):
         ws = sim.ws[self]
@@ -455,12 +468,11 @@ class Beamsplitter(Surface):
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
-    def _allocate_knm_matrices(self, sim):
-        ws: BeamsplitterWorkspace = sim.ws[self]
+    def _allocate_knm_matrices(self, ws):
         ws.knm_matrices = {}
         ws.knm_losses = {}
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
-        losses = np.ones(sim.nhoms)
+        ws.Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        losses = np.ones(ws.sim.nhoms)
 
         couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
         for c in couplings:

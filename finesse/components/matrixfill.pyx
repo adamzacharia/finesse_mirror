@@ -38,6 +38,7 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*) ptr_tup
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
@@ -645,14 +646,27 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
 
 cdef class BeamsplitterConnections:
     cdef public:
-        int P1i_P2o_idx
-        int P2i_P1o_idx
-        int P3i_P4o_idx
-        int P4i_P3o_idx
-        int P1i_P3o_idx
-        int P3i_P1o_idx
-        int P2i_P4o_idx
-        int P4i_P2o_idx
+        Py_ssize_t P1i_P2o_idx
+        Py_ssize_t P2i_P1o_idx
+        Py_ssize_t P3i_P4o_idx
+        Py_ssize_t P4i_P3o_idx
+        Py_ssize_t P1i_P3o_idx
+        Py_ssize_t P3i_P1o_idx
+        Py_ssize_t P2i_P4o_idx
+        Py_ssize_t P4i_P2o_idx
+        Py_ssize_t SIGPHS_Z_idx
+        Py_ssize_t P1i_Z_idx
+        Py_ssize_t P1o_Z_idx
+        Py_ssize_t P2i_Z_idx
+        Py_ssize_t P2o_Z_idx
+        Py_ssize_t P3i_Z_idx
+        Py_ssize_t P3o_Z_idx
+        Py_ssize_t P4i_Z_idx
+        Py_ssize_t P4o_Z_idx
+        Py_ssize_t Z_P1o_idx
+        Py_ssize_t Z_P2o_idx
+        Py_ssize_t Z_P3o_idx
+        Py_ssize_t Z_P4o_idx
 
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
@@ -701,11 +715,29 @@ cdef class BeamsplitterConnections:
 
         self.Z_P1o = SubCCSView1DArray(sim.num_frequencies)
         self.Z_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.Z_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.Z_P3o = SubCCSView1DArray(sim.num_frequencies)
         self.Z_P4o = SubCCSView1DArray(sim.num_frequencies)
 
         self.SIGPHS_Z = SubCCSView1DArray(sim.num_frequencies)
 
+cdef class BeamsplitterValues(BaseCValues):
+    cdef public:
+        double R
+        double T
+        double L
+        double phi
+        double Rcx
+        double Rcy
+        double xbeta
+        double ybeta
+        double mass
+        double signal_gain
+        double alpha
+
+    def __init__(self):
+        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.mass, &self.signal_gain, &self.alpha)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","mass","signal_gain","alpha")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
@@ -731,12 +763,35 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+        Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
+        Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
+        Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
+        Py_ssize_t car_p_num_hom
     cdef:
+        BeamsplitterValues bv
         BeamsplitterConnections bc
 
-    def __init__(self, sim):
-        self.bc = self.connections = BeamsplitterConnections(sim)
-        super().__init__(sim)
+    def __init__(self, owner, sim, refill):
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            BeamsplitterConnections(sim),
+            BeamsplitterValues()
+        )
+        self.bc = self.connections
+        self.bv = self.values
+        if sim.DC is not None:
+            self.car_p1o_rhs_idx = sim.DC.node_info[owner.p1.o]['rhs_index']
+            self.car_p1i_rhs_idx = sim.DC.node_info[owner.p1.i]['rhs_index']
+            self.car_p2o_rhs_idx = sim.DC.node_info[owner.p2.o]['rhs_index']
+            self.car_p2i_rhs_idx = sim.DC.node_info[owner.p2.i]['rhs_index']
+            self.car_p3o_rhs_idx = sim.DC.node_info[owner.p3.o]['rhs_index']
+            self.car_p3i_rhs_idx = sim.DC.node_info[owner.p3.i]['rhs_index']
+            self.car_p4o_rhs_idx = sim.DC.node_info[owner.p4.o]['rhs_index']
+            self.car_p4i_rhs_idx = sim.DC.node_info[owner.p4.i]['rhs_index']
+            self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
 
 
 cdef extern from "stdlib.h" nogil:
@@ -964,14 +1019,11 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             # ) as mat:
             #     np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
 
-def beamsplitter_fill(
-    object beamsplitter,
-    BaseSimulation sim,
-    dict values,
-    double cos_alpha,
-    double cos_alpha_2,
-    double lambda0,
-):
+
+#     double cos_alpha,
+#     double cos_alpha_2,
+beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)
+cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `beamsplitter` component.
@@ -1038,24 +1090,25 @@ def beamsplitter_fill(
         Wavelength of the laser beam light for the model.
     """
     cdef:
-        double f0 = C_LIGHT / lambda0
-        double k0 = 2 * PI / lambda0
+        BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
+        double f0 = C_LIGHT / ws.sim.model_data.lambda0
+        double k0 = 2 * PI / ws.sim.model_data.lambda0
 
-        complex_t _it = 1.0j * sqrt(values['T'])
-        double _r = sqrt(values['R'])
+        complex_t _it = 1.0j * sqrt(ws.bv.T)
+        double _r = sqrt(ws.bv.R)
 
-        double phi = Math.radians(values['phi'])
+        double phi = Math.radians(ws.bv.phi)
         double phase_shift
 
-        double mass = values['mass']
-        complex_t signal_gain = values['signal_gain']
+        #double mass = values['mass']
+        #complex_t signal_gain = values['signal_gain']
 
         complex_t _tuning
         complex_t _ctuning
 
         double fval # current value of the frequency object
         double f_car # current value of the frequency object's carrier
-        double x_scale = sim.model._x_scale # scaling for optical signals to motion
+        double x_scale = ws.sim.model_data.x_scale # scaling for optical signals to motion
 
         # scaling factors for longitudinal motion
         # TODO (phil): should this k be carrier-specific?
@@ -1064,24 +1117,31 @@ def beamsplitter_fill(
 
         BaseSimulation carrier
         Py_ssize_t _i
-        np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p3_i, c_p4_i, c_p1_o, c_p2_o, c_p3_o, c_p4_o
+        complex_t *c_p1_i
+        complex_t *c_p2_i
+        complex_t *c_p3_i
+        complex_t *c_p4_i
+        complex_t *c_p1_o
+        complex_t *c_p2_o
+        complex_t *c_p3_o
+        complex_t *c_p4_o
 
         bint is_lower_sb
-
-        BeamsplitterWorkspace ws = sim.ws[beamsplitter]
         frequency_info_t freq
+        double cos_alpha = 0
+        double cos_alpha_2 = 0
 
-    # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
-    signal_gain = 1 / k0
-    signal_gain /= x_scale
+    # # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
+    # signal_gain = 1 / k0
+    # signal_gain /= x_scale
 
-    # When a mirror has mass, default to applying a force rather than a
-    # direct movement of the mirror.
-    if isfinite(mass):
-        signal_gain *= -1
+    # # When a mirror has mass, default to applying a force rather than a
+    # # direct movement of the mirror.
+    # if isfinite(mass):
+    #     signal_gain *= -1
 
-    for i in range(sim.num_frequencies):
-        freq = sim.frequency_info[i]
+    for i in range(ws.sim.num_frequencies):
+        freq = ws.sim.frequency_info[i]
         phase_shift = 2.0 * phi * (1 + freq.f / f0)
 
         _tuning = cexp(1.0j * phase_shift * cos_alpha)

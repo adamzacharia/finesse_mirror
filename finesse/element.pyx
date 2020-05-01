@@ -36,10 +36,9 @@ op_repr = {
     operator.neg: "-{}",
     operator.pos: "-{}",
     operator.abs: "|{}|",
-    np.conj: "conj{}",
+    np.conj: "conj({})",
     np.sqrt: "√({})",
 }
-
 
 def display(a):
     """

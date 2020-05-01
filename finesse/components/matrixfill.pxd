@@ -222,14 +222,27 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
 
 cdef class BeamsplitterConnections:
     cdef public:
-        int P1i_P2o_idx
-        int P2i_P1o_idx
-        int P3i_P4o_idx
-        int P4i_P3o_idx
-        int P1i_P3o_idx
-        int P3i_P1o_idx
-        int P2i_P4o_idx
-        int P4i_P2o_idx
+        Py_ssize_t P1i_P2o_idx
+        Py_ssize_t P2i_P1o_idx
+        Py_ssize_t P3i_P4o_idx
+        Py_ssize_t P4i_P3o_idx
+        Py_ssize_t P1i_P3o_idx
+        Py_ssize_t P3i_P1o_idx
+        Py_ssize_t P2i_P4o_idx
+        Py_ssize_t P4i_P2o_idx
+        Py_ssize_t SIGPHS_Z_idx
+        Py_ssize_t P1i_Z_idx
+        Py_ssize_t P1o_Z_idx
+        Py_ssize_t P2i_Z_idx
+        Py_ssize_t P2o_Z_idx
+        Py_ssize_t P3i_Z_idx
+        Py_ssize_t P3o_Z_idx
+        Py_ssize_t P4i_Z_idx
+        Py_ssize_t P4o_Z_idx
+        Py_ssize_t Z_P1o_idx
+        Py_ssize_t Z_P2o_idx
+        Py_ssize_t Z_P3o_idx
+        Py_ssize_t Z_P4o_idx
 
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
@@ -253,6 +266,20 @@ cdef class BeamsplitterConnections:
         SubCCSView1DArray Z_P2o
         SubCCSView1DArray Z_P3o
         SubCCSView1DArray Z_P4o
+
+cdef class BeamsplitterValues(BaseCValues):
+    cdef public:
+        double R
+        double T
+        double L
+        double phi
+        double Rcx
+        double Rcy
+        double xbeta
+        double ybeta
+        double mass
+        double signal_gain
+        double alpha
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
@@ -278,7 +305,13 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
+        Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
+        Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
+        Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
+        Py_ssize_t car_p_num_hom
     cdef:
+        BeamsplitterValues bv
         BeamsplitterConnections bc
 
 
