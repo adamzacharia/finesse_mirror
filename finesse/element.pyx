@@ -6,6 +6,7 @@ symbols and operations.
 from collections import defaultdict
 from enum import Flag, auto
 import numbers
+import warnings
 import weakref
 
 import numpy as np
@@ -104,6 +105,35 @@ def display(a):
         return a.name
     else:
         return str(a)
+
+
+def evaluate(x):
+    """Evaluates a symbol or N-dimensional array of symbols.
+
+    Parameters
+    ----------
+    x : :class:`.Symbol` or array-like
+        A symbolic expression or an array of symbolic expressions.
+
+    Returns
+    -------
+    out : float, complex, :class:`numpy.ndarray`
+        A single value for the evaluated expression if `x` is not
+        array-like, otherwise an array of the evaluated expressions.
+    """
+    if hasattr(x, "__getitem__"):
+        y = np.array(x, dtype=np.complex128)
+        if not np.any(y.imag): # purely real symbols in array
+            with warnings.catch_warnings():
+                # suppress 'casting to float discards imag part' warning
+                # as we know that all imag parts are zero here anyway
+                warnings.simplefilter("ignore", category=np.ComplexWarning)
+                y = np.array(y, dtype=np.float64)
+
+        return y
+
+    if isinstance(x, Symbol):
+        return x.eval()
 
 
 class Symbol:
@@ -369,6 +399,7 @@ class Parameter:
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+        self.__resolving = False
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
@@ -426,11 +457,15 @@ class Parameter:
         self.__is_tunable = value
 
     def resolve(self, mapping=None):
+        self.__resolving = True
+
         if mapping is None:
             mapping = dict()
 
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
+
+        self.__resolving = False
 
     def eval(self, keep_changing_symbols=False):
         """
@@ -460,9 +495,25 @@ class Parameter:
 
     @value.setter
     def value(self, value):
+        cdef bint is_symbol = isinstance(value, Symbol)
+
+        setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        if setting_fn is not None and not self.__resolving and not is_symbol:
+            handle = setting_fn(self.owner)
+            if not handle.has_been_called:
+                oname = self.owner.name
+                LOGGER.warning(
+                    "Direct setting of %s.%s is not recommended. You should "
+                    "use %s.%s to set this parameter.",
+                    oname,
+                    self.name,
+                    oname,
+                    handle.__name__,
+                )
+
         if self.locked:
             raise ParameterLocked()
-        if self.__is_tunable and isinstance(value, Symbol):
+        if self.__is_tunable and is_symbol:
             LOGGER.warn(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
                 "value is symbolic, is_tunable was previously True."
@@ -616,11 +667,21 @@ class _parameter:
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(name, default_value, rebuild_flag, units=None, validate=None):
+def model_parameter(
+    name, default_value, rebuild_flag, units=None, validate=None, setter=None,
+):
     if validate is None:
         vld = None
     else:
         vld = lambda x, v: getattr(x, validate)(v)
+
+    # setter is the name of a method which will be the only method that can
+    # be used to set the parameter (direct setting will be forbidden)
+    if setter is None:
+        st = None
+    else:
+        st = lambda x: getattr(x, setter)
+
 
     def func(cls):
         p = _parameter(
@@ -631,6 +692,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
 
         cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
+        cls._setters[cls][name] = st
 
         setattr(cls, name, p)
         return cls
@@ -655,6 +717,7 @@ class ModelElement:
     #
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
+    _setters = defaultdict(dict)
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)

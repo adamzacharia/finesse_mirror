@@ -1,9 +1,33 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import functools
 import re
 from itertools import combinations, tee
 
 import numpy as np
+
+
+def calltracker(func):
+    """Decorator used for keeping track of whether the
+    current state is inside the decorated function or not.
+
+    Sets an attribute `has_been_called` on the function which
+    gets switched on when the function is being executed and
+    switched off after the function has returned. This allows
+    you to query ``func.has_been_called`` for determining whether
+    the code being executed has been called from within `func`.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        wrapper.has_been_called = True
+        out = func(*args, **kwargs)
+        wrapper.has_been_called = False
+
+        return out
+
+    wrapper.has_been_called = False
+    return wrapper
 
 
 def construct_grids(**kwargs):

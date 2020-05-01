@@ -68,6 +68,9 @@ cdef class ComplexMath:
     @staticmethod
     cdef complex_t rotate(complex_t z, double ph) nogil
 
+    @staticmethod
+    cdef complex_t rotate2(complex_t z, double cph, double sph) nogil
+
 
 cdef class Gaussian:
     @staticmethod

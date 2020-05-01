@@ -15,7 +15,7 @@ m ETM R=0.99 T=0.01 Rc=10
 
 maxtem 3
 
-cav FP ITM.p2.o ITM.p2.i
+cav FP ITM.p2.o
 
 ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 ad adnm ETM.p2.o 0
@@ -30,4 +30,4 @@ ifo.L0.tem(3, 0, 0.5)
 ifo.L0.tem(1, 1, 0.3)
 
 out = ifo.run()
-out.plot()
+out.plot(cmap="hot")
