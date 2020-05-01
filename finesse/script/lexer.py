@@ -102,7 +102,7 @@ class KatParameterLEX(Lexer):
     TIMES = r"\*"
     DIVIDE = r"\/"
     COMMA = r"\,"
-    REFERENCE = "&[a-zA-Z_][a-zA-Z0-9_.]*"
+    REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*"
 
     # Ignored patterns.
     ignore = " \t"
@@ -116,22 +116,6 @@ class KatParameterLEX(Lexer):
             self.pop_state()
             self.has_namespace = False
             return t
-
-    @_("[a-zA-Z_][a-zA-Z0-9_.]*")
-    def ID(self, t):
-        if t.value in KATSPEC.keywords:
-            t.type = "KEYWORD"
-        elif t.value in KATSPEC.functions:
-            t.value = KATSPEC.functions[t.value]
-            t.type = "FUNCTION"
-        elif t.value in KATSPEC.constants:
-            t.value = KATSPEC.constants[t.value]
-            t.type = "CONSTANT"
-        elif t.value in KATSPEC.actions:
-            t.type = "ACTION"
-        else:
-            t.type = "PARAMETER"
-        return t
 
     @_(r"\'")
     def SQUOTE(self, t):
@@ -171,8 +155,8 @@ class KatParameterLEX(Lexer):
 
     # Number token including scientific notation, float, or +/- inf.
     @_(
-        r"(\B[+-])?inf",
-        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-])?\d*\.?\d*)?j?([pnumkMGT])?",
+        r"(\B[+-])?inf\b",
+        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*\.?\d*)?j?([pnumkMGT])?\b",
     )
     def NUMBER(self, t):
         if re.match(".*[pnumkMGT]$", t.value):
@@ -201,6 +185,23 @@ class KatParameterLEX(Lexer):
     # This has to be a method because we want NUMBER to take precedence.
     @_(r"\+")
     def PLUS(self, t):
+        return t
+
+    # Since this uses quite a generic expression, this is last.
+    @_(r"[a-zA-Z_][a-zA-Z0-9_.]*")
+    def ID(self, t):
+        if t.value in KATSPEC.keywords:
+            t.type = "KEYWORD"
+        elif t.value in KATSPEC.functions:
+            t.value = KATSPEC.functions[t.value]
+            t.type = "FUNCTION"
+        elif t.value in KATSPEC.constants:
+            t.value = KATSPEC.constants[t.value]
+            t.type = "CONSTANT"
+        elif t.value in KATSPEC.actions:
+            t.type = "ACTION"
+        else:
+            t.type = "PARAMETER"
         return t
 
     def error(self, t):
