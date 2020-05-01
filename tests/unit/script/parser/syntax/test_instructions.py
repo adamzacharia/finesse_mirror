@@ -23,3 +23,52 @@ def test_detectors_with_no_name_invalid(parser, mock_parser_fakebuild):
         pd l1.p1.o
         """
         )
+
+
+# We have to use the real parser here because the error is raised in the build step.
+def test_namespace_and_name_together_invalid(parser):
+    """Test putting the namespace and name together is invalid."""
+    with pytest.raises(KatParserError):
+        parser.parse("laserl1")
+    with pytest.raises(KatParserError):
+        parser.parse("laserl1 P=1")
+    with pytest.raises(KatParserError):
+        parser.parse("laserl1 (P=1)")
+
+    with pytest.raises(KatParserError):
+        parser.parse("las")  # mistyped 'l as', i.e. a laser called "as".
+    with pytest.raises(KatParserError):
+        parser.parse("las P=1")
+    with pytest.raises(KatParserError):
+        parser.parse("las (P=1)")
+
+
+def test_parameters_together_invalid(parser, mock_parser_fakebuild):
+    """Test putting the parameters together is invalid."""
+    with pytest.raises(KatParserError):
+        parser.parse("laser l1 P=1f=2")
+    with pytest.raises(KatParserError):
+        parser.parse("laser l1 (P=1f=2)")
+    with pytest.raises(KatParserError):
+        parser.parse("laser l1 P=1f=2phase=3")
+    with pytest.raises(KatParserError):
+        parser.parse("laser l1 (P=1f=2phase=3)")
+
+    # Just in case "1f" above could be misconstrued as 1 femto, test a component with a
+    # parameter that doesn't start with an SI prefix...
+    with pytest.raises(KatParserError):
+        parser.parse("mirror m1 R=0.9L=0.1")
+    with pytest.raises(KatParserError):
+        parser.parse("mirror m1 (R=0.9L=0.1)")
+
+    with pytest.raises(KatParserError):
+        parser.parse("fake value P=1[[1, 0], [0, 1]]")
+
+    with pytest.raises(KatParserError):
+        parser.parse("fake value (1+1)(1+1)")
+
+    with pytest.raises(KatParserError):
+        parser.parse("fake value [[1, 0], [0, 1]][[1, 0], [0, 1]]")
+
+    with pytest.raises(KatParserError):
+        parser.parse("fake value [[1, 0], [0, 1]]P=1")
