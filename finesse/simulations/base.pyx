@@ -30,6 +30,7 @@ LOGGER = logging.getLogger(__name__)
 
 cdef struct frequency_info:
     double f
+    double f_car
     Py_ssize_t index
     Py_ssize_t audio_order
     Py_ssize_t audio_carrier_index
@@ -855,9 +856,10 @@ cdef class BaseSimulation:
             self.frequency_info[i].f = <double>self.frequencies[i].f
             self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
             self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
-            self.frequency_info[i].audio_carrier_index = <Py_ssize_t>self.frequencies[i].audio_carrier_index
 
-
+            if self.frequency_info[i].audio_order:
+                self.frequency_info[i].audio_carrier_index = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+                self.frequency_info[i].f_car = <double>self.DC.frequencies[self.frequency_info[i].audio_carrier_index].f
 
 
     cpdef _clear_workspace(self):

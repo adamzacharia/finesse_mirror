@@ -302,6 +302,9 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         np.ndarray K34_loss
         np.ndarray K43_loss
 
+        double cos_alpha
+        double cos_alpha_2
+
         dict knm_matrices
         dict knm_losses
         dict _prev_bh

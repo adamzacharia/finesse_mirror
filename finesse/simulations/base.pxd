@@ -4,6 +4,7 @@ from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
     double f
+    double f_car
     Py_ssize_t index
     Py_ssize_t audio_order
     Py_ssize_t audio_carrier_index

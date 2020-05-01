@@ -760,6 +760,9 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         np.ndarray K34_loss
         np.ndarray K43_loss
 
+        double cos_alpha
+        double cos_alpha_2
+
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
@@ -792,6 +795,18 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.DC.node_info[owner.p4.o]['rhs_index']
             self.car_p4i_rhs_idx = sim.DC.node_info[owner.p4.i]['rhs_index']
             self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
+            assert((
+                sim.DC.node_info[owner.p1.o]['nhoms'] ==
+                sim.DC.node_info[owner.p2.o]['nhoms'] ==
+                sim.DC.node_info[owner.p3.o]['nhoms'] ==
+                sim.DC.node_info[owner.p4.o]['nhoms'] ==
+                sim.DC.node_info[owner.p1.i]['nhoms'] ==
+                sim.DC.node_info[owner.p2.i]['nhoms'] ==
+                sim.DC.node_info[owner.p3.i]['nhoms'] ==
+                sim.DC.node_info[owner.p4.i]['nhoms']
+
+                )
+            )
 
 
 cdef extern from "stdlib.h" nogil:
@@ -917,21 +932,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         )
 
         if ws.sim.is_audio:
-            # Carrier field amplitudes
-            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
-                ws.car_p1i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-
-            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
-                ws.car_p2i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-
             c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
                 ws.car_p1o_rhs_idx,
                 ws.car_p_num_hom,
@@ -990,35 +990,49 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             # -----------------------------------------------------------------
             # - Longitudinal
             # -----------------------------------------------------------------
-            # Reverse tuning picked up by carrier coming from mirror, then
-            # apply phase of this frequency:
+            # As the output has a mixture of both refl and transmitted we only
+            # modulate the incoming and refl'd field so we have to propagate
+            # the input
+
+            # Detuning phase is the phase the carrier picks up from reference point
+            # to the mirror surface, then scattered into a different frequency and
+            # propagated back to the reference point from the mirror surface.
             #
-            #   phase_shift = phi * (1 + freq.f / f0) - phi * (1 + car.f/f0)
-            #               = phi * (order*fsig / f0)
-            phase_shift = phi * ((freq.audio_order * ws.sim.model_data.fsig)/f0)
+            # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
+            #             = phi * (2 + (order*fsig + freq.f) / f0)
+            phase_shift = phi * (2 + (freq.f + freq.f_car)/f0)
+
+            # -----------------------------------------------------------------
+            # Signal generation z->p1.o
             _tuning = cexp(1.0j * phase_shift)
-            _ctuning = conj(_tuning)
-
-            (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zm_2(
-                long_to_field*_tuning, c_p1_o, 1, ws.sim.model_data.num_HOMs
+            # Get incoming carrier field amplitudes
+            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p1i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zmv (
+                long_to_field*_tuning*_r,
+                ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
+                c_p1_i, 1 # 1D contiguous array from outview
             )
-
+            # -----------------------------------------------------------------
+            # Signal generation z->p2.o
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the mirror
-            (<SubCCSView>conn.Z_P2o[freq.index]).fill_za_zm_2(
-                -long_to_field*_ctuning, c_p2_o, 1, ws.sim.model_data.num_HOMs
+            _ctuning = conj(_tuning)
+            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p2i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>conn.Z_P2o[freq.index]).fill_za_zmv (
+                -long_to_field*_ctuning*_r,
+                ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
+                c_p2_i, 1 # 1D contiguous array from outview
             )
-
-            # with sim.component_edge_fill(
-            #     mirror, 'mech.z->p1.o', None, freq, is_lower_sb
-            # ) as mat:
-            #     np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
-
-            # with sim.component_edge_fill(
-            #     mirror, 'mech.z->p2.o', None, freq, is_lower_sb
-            # ) as mat:
-            #     np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
-
 
 #     double cos_alpha,
 #     double cos_alpha_2,
@@ -1117,35 +1131,26 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
 
         BaseSimulation carrier
         Py_ssize_t _i
-        complex_t *c_p1_i
-        complex_t *c_p2_i
-        complex_t *c_p3_i
-        complex_t *c_p4_i
-        complex_t *c_p1_o
-        complex_t *c_p2_o
-        complex_t *c_p3_o
-        complex_t *c_p4_o
+        const complex_t *c_p1_i
+        const complex_t *c_p2_i
+        const complex_t *c_p3_i
+        const complex_t *c_p4_i
+        const complex_t *c_p1_o
+        const complex_t *c_p2_o
+        const complex_t *c_p3_o
+        const complex_t *c_p4_o
 
         bint is_lower_sb
         frequency_info_t freq
-        double cos_alpha = 0
-        double cos_alpha_2 = 0
 
-    # # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
-    # signal_gain = 1 / k0
-    # signal_gain /= x_scale
-
-    # # When a mirror has mass, default to applying a force rather than a
-    # # direct movement of the mirror.
-    # if isfinite(mass):
-    #     signal_gain *= -1
+    ws.cos_alpha_2 = ws.cos_alpha = 1
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
         phase_shift = 2.0 * phi * (1 + freq.f / f0)
 
-        _tuning = cexp(1.0j * phase_shift * cos_alpha)
-        _ctuning = cexp(-1.0j * phase_shift * cos_alpha_2)
+        _tuning = cexp(1.0j * phase_shift * ws.cos_alpha)
+        _ctuning = cexp(-1.0j * phase_shift * ws.cos_alpha_2)
 
         (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
         (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
@@ -1159,7 +1164,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_za_zm_2(_it, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
         (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_za_zm_2(_it, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
 
-        # if sim.is_audio:
+        if ws.sim.is_audio:
         #     carrier = sim.DC
         #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
@@ -1265,39 +1270,86 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         #             np.multiply(field_to_long * cos_alpha_2, c_p4_o.conj().T, out=mat[:])
 
 
-        #     # -------------------------------------------------
-        #     # Mechanical to optical connections
-        #     # -------------------------------------------------
-        #     # - Longitudinal
-        #     # -------------------------------------------------
-        #     # We can't reuse the beamsplitter scattering matrix on reflection here,
-        #     # as the generated sidebands only propagate 1 "tuning distance", so
-        #     # _tuning is not correct anymore.
+            # -----------------------------------------------------------------
+            # Mechanical to optical connections
+            # -----------------------------------------------------------------
+            # - Longitudinal
+            # -----------------------------------------------------------------
+            # As the output has a mixture of both refl and transmitted we only
+            # modulate the incoming and refl'd field so we have to propagate
+            # the input
 
-        #     _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha)
-        #     _ctuning = cexp(-1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha_2)
+            # Detuning phase is the phase the carrier picks up from reference point
+            # to the mirror surface, then scattered into a different frequency and
+            # propagated back to the reference point from the mirror surface.
+            #
+            # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
+            #             = phi * (2 + (order*fsig + freq.f) / f0)
+            phase_shift = phi * (2 + (freq.f + freq.f_car)/f0)
+            _tuning = cexp(1.0j * phase_shift * ws.cos_alpha)
 
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'mech.z->p1.o', None, freq, is_lower_sb
-        #     ) as mat:
-        #         np.dot(ws.K21.data, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
+            # -----------------------------------------------------------------
+            # Signal generation z->p1.o
+            # Get incoming carrier field amplitudes
+            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p2i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>ws.bc.Z_P1o[freq.index]).fill_za_zmv (
+                long_to_field*_tuning*_r,
+                ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
+                c_p2_i, 1 # 1D contiguous array from outview
+            )
+            # -----------------------------------------------------------------
+            # Signal generation z->p2.o
+            # Get incoming carrier field amplitudes
+            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p1i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>ws.bc.Z_P2o[freq.index]).fill_za_zmv (
+                long_to_field*_tuning*_r,
+                ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
+                c_p1_i, 1 # 1D contiguous array from outview
+            )
 
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'mech.z->p2.o', None, freq, is_lower_sb
-        #     ) as mat:
-        #         np.dot(ws.K12.data, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
+            # Tuning has different cos_alpha_2 because of nr/alpha difference
+            _ctuning = conj(cexp(1.0j * phase_shift * ws.cos_alpha_2))
+            # -----------------------------------------------------------------
+            # Signal generation z->p3.o
+            # extra 180 phase here as we're doing the opposite
+            # modulation when looked at from the other side of the mirror
+            c_p4_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p4i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>ws.bc.Z_P3o[freq.index]).fill_za_zmv (
+                -long_to_field*_ctuning*_r,
+                ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
+                c_p4_i, 1 # 1D contiguous array from outview
+            )
+            # -----------------------------------------------------------------
+            # Signal generation z->p4.o
+            # extra 180 phase here as we're doing the opposite
+            # modulation when looked at from the other side of the mirror
+            c_p3_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p3i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            (<SubCCSView>ws.bc.Z_P4o[freq.index]).fill_za_zmv (
+                -long_to_field*_ctuning*_r,
+                ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
+                c_p3_i, 1 # 1D contiguous array from outview
+            )
 
-        #     # extra 180 phase here as we're doing the opposite
-        #     # modulation when looked at from the other side of the beamsplitter
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'mech.z->p3.o', None, freq, is_lower_sb
-        #     ) as mat:
-        #         np.dot(ws.K43.data, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'mech.z->p4.o', None, freq, is_lower_sb
-        #     ) as mat:
-        #         np.dot(ws.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
 
 space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
 cdef object c_space_fill(ConnectorWorkspace cws):
