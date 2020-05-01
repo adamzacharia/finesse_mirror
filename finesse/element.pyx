@@ -379,6 +379,14 @@ class ParameterRef(Symbol):
         return p.value
 
 
+# Constants.
+# NOTE: The keys here are used by the parser to recognise functions in kat script.
+CONSTANTS = {
+    "pi": Constant(np.pi, name="π"),
+    "c": Constant(299792458, name="c"),
+}
+
+
 def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
