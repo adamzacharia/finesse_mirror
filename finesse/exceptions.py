@@ -1,10 +1,9 @@
-"""Custom exception types raised by different
-Finesse functions and class methods.
-"""
+"""Custom exception types raised by different Finesse functions and class methods."""
 
 import sys
 import traceback
 import re
+from finesse.utilities.misc import Singleton
 
 
 try:
@@ -109,7 +108,7 @@ class KatParserError(ValueError):  # __NODOC__
     EXPECTED = {}
 
     def __init__(self, message, **kwargs):
-        tb = tracebacks()
+        tb = TracebackHandler()
         if _is_interactive() and not tb.show_tb:
             head = "     (use finesse.tb() to see the full traceback)\n"
         else:
@@ -248,7 +247,7 @@ class KatParserError(ValueError):  # __NODOC__
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
-        tb = tracebacks()
+        tb = TracebackHandler()
         tb.store_tb()
         return tb.get_stb()
 
@@ -327,30 +326,32 @@ class KatParserError(ValueError):  # __NODOC__
         exception.args = args
 
 
-class tracebacks:
-    """ Singleton for handling tracebacks on user errors during parse and build"""
+class TracebackHandler(metaclass=Singleton):
+    """Handler for user errors during parse and build.
 
-    __instance = None
+    This detects the environment within which the user is running Finesse - either a normal Python
+    terminal or script or within IPython or JupyterLab. Depending on the environment, either
+    complete tracebacks are shown or else only the error message.
 
-    def __new__(cls):
-        if tracebacks.__instance is None:
-            tracebacks.__instance = object.__new__(cls)
-            tracebacks.__instance.show_tb = False
-            tracebacks.__instance.etype = None
-            tracebacks.__instance.evalue = None
-            tracebacks.__instance.tb = None
-            tracebacks.__instance.stb = None
-            tracebacks.__instance.text = None
-            tracebacks.__instance.a = None
-            if AutoFormattedTB is not None:
-                tracebacks.__instance.a = AutoFormattedTB(
-                    mode="Context", color_scheme="Neutral", tb_offset=1
-                )
+    The behaviour of this handler can be configured globally using :meth:`finesse.show_tracebacks`.
 
-        return tracebacks.__instance
+    This is a singleton.
+    """
 
     def __init__(self):
-        pass
+        self.show_tb = False
+        self.etype = None
+        self.evalue = None
+        self.tb = None
+        self.stb = None
+        self.text = None
+
+        if AutoFormattedTB is not None:
+            a = AutoFormattedTB(mode="Context", color_scheme="Neutral", tb_offset=1)
+        else:
+            a = None
+
+        self.a = a
 
     def store_tb(self):
         self.etype, self.evalue, self.tb = sys.exc_info()

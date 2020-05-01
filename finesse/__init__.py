@@ -146,16 +146,24 @@ from finesse.gaussian import BeamParam
 from finesse.model import Model
 from finesse.enums import SpatialType
 from finesse.plotting import init as init_plotting
-from finesse.exceptions import tracebacks
+from finesse.exceptions import TracebackHandler
 
 
 def show_tracebacks(show_tb=True):
-    tb = tracebacks()
+    """Configure whether to show tracebacks in full form or just as a single error message.
+
+    Parameters
+    ----------
+    show_tb : bool, optional
+        Whether to show tracebacks; defaults to True.
+    """
+    tb = TracebackHandler()
     tb.show_tb = show_tb
 
 
 def tb():
-    tb = tracebacks()
+    """Show the last traceback in full."""
+    tb = TracebackHandler()
     tb.show_last()
 
 
