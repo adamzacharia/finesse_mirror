@@ -80,3 +80,8 @@ def test_expressions_with_nested_functions(parser):
     assert model.l1.P.value == (
         Constant(1) - FUNCTIONS["cos"](Constant(2) * Constant(8.8))
     ) / Constant(2)
+
+    model = parser.parse("laser l1 cos(1.8446744073709552923592595329252523523e+19)")
+    assert model.l1.P.value == FUNCTIONS["cos"](
+        Constant(1.8446744073709552923592595329252523523e19)
+    )
