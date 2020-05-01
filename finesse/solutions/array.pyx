@@ -219,7 +219,6 @@ cdef class ArraySolution(BaseSolution):
 
         if not mask:
             for i in range(self.num_workspaces):
-                (<DetectorWorkspace>self.workspaces[i]).update_parameter_values()
                 (<DetectorWorkspace>self.workspaces[i]).flatiter[index] = (<DetectorWorkspace>self.workspaces[i]).get_output()
         else:
             self._outputs[index] = np.nan

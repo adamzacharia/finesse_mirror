@@ -85,7 +85,7 @@ cdef class CCSMatrix:
     )
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=?, type_=?)
-    cpdef set_rhs(self, SuiteSparse_long index, complex_t value)
+    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value)
     cpdef construct(self)
     cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr)
     cpdef clear_rhs(self)

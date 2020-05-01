@@ -44,8 +44,9 @@ cdef class PD1Values(BaseCValues):
 
     def __init__(self):
         cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
-        cdef tuple params = ("f","phase")
+        cdef tuple params = ("f", "phase")
         self.setup(params, sizeof(ptr), <double**>&ptr)
+
 
 cdef class PD1Workspace(DetectorWorkspace):
     cdef public:
@@ -131,7 +132,46 @@ cdef class PD1Workspace(DetectorWorkspace):
             free(self.pre_set_beats[1])
 
 
-pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
+
+
+pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_pd1_AC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+    cdef:
+        PD1Workspace ws = <PD1Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp
+
+    ws.Aij = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        tmp = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index)
+        ws.Aij += conj(tmp) * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index)
+        # lower sideband conjugate is modelled
+        ws.Aij += tmp * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_lower_index)
+
+    if ws.v.phase:
+        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+    else:
+        tmp = ws.Aij
+
+    # Factor of two because of signal scaling
+    if ws.output_real:
+        return 2*tmp.real * ws.AC.model_data.EPSILON0_C * 0.5
+    else:
+        return 2*tmp * ws.AC.model_data.EPSILON0_C * 0.5
+
+
+### FIX: for some stupid reason if this points to pd1_DC_output
+### it messes up the pointer to pd1_AC_output. So for testing the pd1
+### AC output I have to do this....?!?!               !!
+pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
+#                                                     ^^
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)

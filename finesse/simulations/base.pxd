@@ -8,6 +8,8 @@ cdef struct frequency_info:
     Py_ssize_t index
     Py_ssize_t audio_order
     Py_ssize_t audio_carrier_index
+    Py_ssize_t audio_lower_index
+    Py_ssize_t audio_upper_index
 
 ctypedef frequency_info frequency_info_t
 
@@ -141,4 +143,5 @@ cdef class BaseSimulation:
     cpdef _initialise_elements(self)
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
-    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)

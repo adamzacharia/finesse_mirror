@@ -34,6 +34,8 @@ cdef struct frequency_info:
     Py_ssize_t index
     Py_ssize_t audio_order
     Py_ssize_t audio_carrier_index
+    Py_ssize_t audio_lower_index
+    Py_ssize_t audio_upper_index
 
 ctypedef frequency_info frequency_info_t
 
@@ -51,6 +53,7 @@ cdef class ModelData:
         int[:, ::1] homs_view
         double fsig
         double x_scale
+
 
 cdef class BaseSimulation:
     """
@@ -825,6 +828,11 @@ cdef class BaseSimulation:
         for i in range(self.num_to_rhs_refill):
             self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
 
+        print(self.name)
+        print("MATRIX")
+        print("to_refill", self.to_refill)
+        print("to_rhs_refill", self.to_rhs_refill)
+
     def __enter__(self):
         """
         When entered the Simulation object will create the matrix to be used in
@@ -851,16 +859,23 @@ cdef class BaseSimulation:
     cdef _update_frequency_info(self):
         # TODO this should be split up into an init and a refill
         self.frequency_map = {f.f : f for f in self.frequencies}
-        cdef int i
+        cdef Py_ssize_t i, cidx
         for i in range(self.num_frequencies):
             self.frequency_info[i].f = <double>self.frequencies[i].f
             self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
             self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
 
             if self.frequency_info[i].audio_order:
-                self.frequency_info[i].audio_carrier_index = <Py_ssize_t>self.frequencies[i].audio_carrier_index
-                self.frequency_info[i].f_car = <double>self.DC.frequencies[self.frequency_info[i].audio_carrier_index].f
-
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+                self.frequency_info[i].audio_carrier_index = cidx
+                self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
+                # Update carrier info so it knows about this sideband
+                if self.frequency_info[i].audio_order == 1:
+                    self.DC.frequency_info[cidx].audio_upper_index = <Py_ssize_t>self.frequencies[i].index
+                elif self.frequency_info[i].audio_order == -1:
+                    self.DC.frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
+                else:
+                    raise Exception("Unexpected")
 
     cpdef _clear_workspace(self):
         # TODO ddb - do some workspace clearing here
@@ -868,7 +883,10 @@ cdef class BaseSimulation:
         self.to_initial_fill.clear()
         self.to_refill.clear()
 
-    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value):
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
+        raise NotImplementedError()
+
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
         raise NotImplementedError()
 
     def __copy__(self):

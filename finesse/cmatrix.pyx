@@ -238,7 +238,7 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef set_rhs(self, SuiteSparse_long index, complex_t value):
+    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value):
         self.rhs[index] = value
 
     cpdef construct(self):
@@ -599,7 +599,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za(self, complex_t a):
-        cdef int i
+        cdef Py_ssize_t i, j
         a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             a = a.conjugate()
@@ -612,7 +612,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
-        cdef int i, j
+        cdef Py_ssize_t i, j
         a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1):

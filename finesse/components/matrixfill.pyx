@@ -101,6 +101,12 @@ cdef class OutputFuncWrapper:
     def __cinit__(self):
        self.func = NULL
 
+    def __call__(self, ws):
+        return self.func(ws)
+
+    def __repr__(self):
+        return str(<unsigned int>self.func)
+
     @staticmethod
     cdef OutputFuncWrapper make_from_ptr(fptr_c_output f):
         cdef OutputFuncWrapper out = OutputFuncWrapper()
@@ -254,7 +260,11 @@ cdef class ElementWorkspace:
             # This is fairly slow but robust for any python object...
             vals, _ = self.owner._eval_parameters()
             for p in vals:
-                setattr(self.values, p, vals[p])
+                if vals[p] is not None:
+                    setattr(self.values, p, vals[p])
+                else:
+                    setattr(self.values, p, 0)
+
             self.first = False
 
         elif self.num_changing_parameters > 0:
@@ -1608,8 +1618,41 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
 
+cdef class SignalGeneratorValues(BaseCValues):
+    cdef public:
+        double amplitude
+        double phase
+
+    def __init__(self):
+        cdef ptr_tuple_2 ptr = (&self.amplitude, &self.phase)
+        cdef tuple params = ("amplitude","phase")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
+cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
+    cdef public:
+        SignalGeneratorValues v
+        Py_ssize_t rhs_idx
+
+    def __init__(self, owner, sim, refill):
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            Connections(sim),
+            SignalGeneratorValues()
+        )
+        self.v = <SignalGeneratorValues>self.values
+
+
+siggen_fill_rhs = FillFuncWrapper.make_from_ptr(c_siggen_fill_rhs)
+cdef object c_siggen_fill_rhs(ConnectorWorkspace cws):
+    cdef:
+        SignalGeneratorWorkspace ws = <SignalGeneratorWorkspace>cws
+        complex_t A
+
+    A = ws.v.amplitude * cexp(1j * ws.v.phase * DEG2RAD)
+    ws.sim.set_source_fast_2(ws.rhs_idx, A)
 
 
 

@@ -2,15 +2,9 @@
 Signal-type electrical component for producing signal inputs.
 """
 
-import numpy as np
-
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
-from finesse.components.matrixfill import ConnectorWorkspace
-
-
-class SignalWorkspace(ConnectorWorkspace):
-    pass
+from finesse.components.matrixfill import siggen_fill_rhs, SignalGeneratorWorkspace
 
 
 @model_parameter("amplitude", 1, Rebuild.NA, units="V")
@@ -56,15 +50,9 @@ class SignalGenerator(Connector):
 
     def _get_workspace(self, sim):
         if sim.is_audio:
-            ws = SignalWorkspace(self, sim, True)
-            ws.set_fill_rhs_fn(self._fill_rhs)
+            ws = SignalGeneratorWorkspace(self, sim, True)
+            ws.rhs_idx = ws.sim.field(self.port.o, 0, 0)
+            ws.set_fill_rhs_fn(siggen_fill_rhs)
             return ws
         else:
             return None
-
-    def _fill_rhs(self, ws):
-        amplitude = ws.values.amplitude
-        phase = ws.values.phase
-
-        A = amplitude * np.exp(1j * phase * np.pi / 180)
-        ws.sim.M().set_rhs(ws.sim.field(self.port.o), A)

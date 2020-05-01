@@ -13,6 +13,7 @@ from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, ConnectionSetting
+from finesse.cmath cimport complex_t
 
 LOGGER = logging.getLogger(__name__)
 
@@ -32,8 +33,12 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    cdef void set_source_fast(self, int node_id, int freq_idx, int hom_idx, complex value):
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
         self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
+
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        self._M.set_rhs(rhs_idx, value)
+
 
     @property
     def M(self):

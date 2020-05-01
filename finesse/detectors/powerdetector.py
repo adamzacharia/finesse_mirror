@@ -7,7 +7,7 @@ import numbers
 
 import numpy as np
 import finesse.detectors._pdtypes as pdtypes
-from finesse.detectors.compute import pd0_DC_output, pd1_DC_output
+from finesse.detectors.compute import pd0_DC_output, pd1_DC_output, pd1_AC_output
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
@@ -72,27 +72,31 @@ class PowerDetectorDemod1(Detector):
 
         for sim in sims:
             if sim.is_audio:
-                ws.AC = sims
+                ws.AC = sim
+                ws.DC = sim.DC
                 ws.ac_node_id = sim.node_id(self._node)
+                ws.dc_node_id = sim.DC.node_id(self._node)
+                ws.is_audio_mixing = self.f.value.parameter is ws.AC.model.fsig.f
+                break
             else:
                 ws.DC = sim
+                ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
+        # Any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 
-        if not ws.is_f_changing and ws.AC is not None:
-            # Not changing so is this an audio beat?
-            ws.is_audio_mixing = ws.f is ws.AC.model_data.fsig.f
-
         if ws.is_audio_mixing:
-            raise NotImplementedError()
+            ws.set_output_fn(pd1_AC_output)
         else:
             ws.set_output_fn(pd1_DC_output)
 
-        if not ws.is_f_changing:
+        if not ws.is_f_changing and not ws.is_audio_mixing:
+            # Sidebands beating together are known apriori if frequency bins are not
+            # changing, or if this is just an audio mixer.
             ws.update_parameter_values()
             # If frequency is fixed then we just precompute the beats
-            ws.update_beats()
+            # ws.update_beats()
 
         return ws
 
