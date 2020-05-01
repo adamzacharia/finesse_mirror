@@ -1,12 +1,10 @@
 """Kat file parser expression syntax tests."""
 
-
-import pytest
 from finesse.element import FUNCTIONS, CONSTANTS, Constant
 
 
 def test_expressions_with_numbers(parser, mock_parser_fakebuild):
-    """Test that expressions with functions are correctly parsed."""
+    """Test that expressions are correctly parsed."""
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5+5")) == (
         [Constant(5) + Constant(5)],
         {},
@@ -29,7 +27,7 @@ def test_expressions_with_numbers(parser, mock_parser_fakebuild):
 
 
 def test_expressions_with_constants(parser, mock_parser_fakebuild):
-    """Test that expressions with functions are correctly parsed."""
+    """Test that expressions with constants are correctly parsed."""
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield pi")) == (
         [CONSTANTS["pi"]],
         {},
@@ -46,8 +44,8 @@ def test_expressions_with_constants(parser, mock_parser_fakebuild):
     )
 
 
-def test_unary_expressions(parser, mock_parser_fakebuild):
-    """Test unary expressions are correctly parsed."""
+def test_expressions_with_unary_operators(parser, mock_parser_fakebuild):
+    """Test expressions with unary operators are correctly parsed."""
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -5 -5 -5")) == (
         [-5, -5, -5],
         {},
@@ -58,28 +56,33 @@ def test_unary_expressions(parser, mock_parser_fakebuild):
     ) == ([-5, +5, -5, +5], {})
 
 
-@pytest.mark.parametrize("function", FUNCTIONS)
-def test_expressions_with_functions__simple(parser, mock_parser_fakebuild, function):
+def test_expressions_with_functions__simple(parser, mock_parser_fakebuild):
     """Test that simple function expressions are correctly parsed."""
     assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield {function}(3.141)")
-    ) == ([FUNCTIONS[function](3.141)], {})
+        parser.parse("model fakefield cos(3.141)")
+    ) == ([FUNCTIONS["cos"](3.141)], {})
 
 
-@pytest.mark.parametrize("function", FUNCTIONS)
-def test_expressions_with_functions__embedded(parser, mock_parser_fakebuild, function):
+def test_expressions_with_functions__embedded(parser, mock_parser_fakebuild):
     """Test that expressions containing functions and other expressions are correctly parsed."""
     assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield 3.141*{function}(3.141)")
-    ) == ([3.141 * FUNCTIONS[function](3.141)], {})
+        parser.parse("model fakefield 3.141*sin(3.141)")
+    ) == ([3.141 * FUNCTIONS["sin"](3.141)], {})
 
     assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield -3.141*{function}(3.141)")
-    ) == ([-3.141 * FUNCTIONS[function](3.141)], {})
+        parser.parse("model fakefield -3.141*tan(3.141)")
+    ) == ([-3.141 * FUNCTIONS["tan"](3.141)], {})
 
     assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield -10*{function}(1.82)*{function}(3.141)")
-    ) == ([-10 * FUNCTIONS[function](1.82) * FUNCTIONS[function](3.141)], {})
+        parser.parse("model fakefield -10*abs(1.82)*pos(3.141)")
+    ) == ([-10 * FUNCTIONS["abs"](1.82) * FUNCTIONS["pos"](3.141)], {})
+
+
+def test_expressions_with_multi_param_functions(parser, mock_parser_fakebuild):
+    """Test that simple function expressions are correctly parsed."""
+    assert mock_parser_fakebuild.get_args(
+        parser.parse(f"model fakefield arctan2(1, 0)")
+    ) == ([FUNCTIONS["arctan2"](1, 0)], {})
 
 
 def test_expression_param_list_disambiguation(parser, mock_parser_fakebuild):

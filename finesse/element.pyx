@@ -11,6 +11,7 @@ import weakref
 
 import numpy as np
 
+from finesse import constants
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 from finesse.utilities.misc import construct_grids
@@ -43,21 +44,22 @@ OPERATORS = {
 # Operations on single variable.
 # NOTE: The keys here are used by the parser to recognise functions in kat script.
 FUNCTIONS = {
-    "abs": lambda value: Operation(operator.abs, value),
-    "neg": lambda value: Operation(operator.neg, value),
-    "pos": lambda value: Operation(operator.pos, value),
-    "conjugate": lambda value: Operation(np.conj, value),
-    "conj": lambda value: Operation(np.conj, value),
-    "real": lambda value: Operation(np.real, value),
-    "imag": lambda value: Operation(np.imag, value),
-    "exp": lambda value: Operation(np.exp, value),
-    "sin": lambda value: Operation(np.sin, value),
-    "arcsin": lambda value: Operation(np.arcsin, value),
-    "cos": lambda value: Operation(np.cos, value),
-    "arccos": lambda value: Operation(np.arccos, value),
-    "tan": lambda value: Operation(np.tan, value),
-    "sqrt": lambda value: Operation(np.sqrt, value),
-    "radians": lambda value: Operation(np.radians, value),
+    "abs": lambda x: Operation(operator.abs, x),
+    "neg": lambda x: Operation(operator.neg, x),
+    "pos": lambda x: Operation(operator.pos, x),
+    "conjugate": lambda x: Operation(np.conj, x),
+    "conj": lambda x: Operation(np.conj, x),
+    "real": lambda x: Operation(np.real, x),
+    "imag": lambda x: Operation(np.imag, x),
+    "exp": lambda x: Operation(np.exp, x),
+    "sin": lambda x: Operation(np.sin, x),
+    "arcsin": lambda x: Operation(np.arcsin, x),
+    "cos": lambda x: Operation(np.cos, x),
+    "arccos": lambda x: Operation(np.arccos, x),
+    "tan": lambda x: Operation(np.tan, x),
+    "arctan2": lambda y, x: Operation(np.arctan2, y, x),
+    "sqrt": lambda x: Operation(np.sqrt, x),
+    "radians": lambda x: Operation(np.radians, x),
 }
 
 op_repr = {
@@ -382,8 +384,8 @@ class ParameterRef(Symbol):
 # Constants.
 # NOTE: The keys here are used by the parser to recognise functions in kat script.
 CONSTANTS = {
-    "pi": Constant(np.pi, name="π"),
-    "c": Constant(299792458, name="c"),
+    "pi": Constant(constants.PI, name="π"),
+    "c": Constant(constants.C_LIGHT, name="c"),
 }
 
 

@@ -173,15 +173,15 @@ class KatYACC(Parser):
     def expr(self, p):
         return p[1]
 
-    @_("FUNCTION LPAREN expr RPAREN")
+    @_("FUNCTION LPAREN expr_list RPAREN")
     def expr(self, p):
-        expr = p.expr
+        expr_list = p.expr_list
         fn = p[0]
 
-        if not callable(expr):
-            return fn(expr)
+        if all([not callable(expr) for expr in expr_list]):
+            return fn(*expr_list)
 
-        return lambda model: fn(expr(model))
+        return lambda model: fn(*[expr(model) for expr in expr_list])
 
     @_("REFERENCE")
     def expr(self, p):
@@ -205,6 +205,13 @@ class KatYACC(Parser):
                 return comp
 
         return lambda model: fn(model, ref)
+
+    @_("expr", "expr_list COMMA expr")
+    def expr_list(self, p):
+        if len(p) == 1:
+            return [p[0]]
+        p[0].append(p[2])
+        return p[0]
 
     @_("LBRACKET number_list RBRACKET")
     def array(self, p):

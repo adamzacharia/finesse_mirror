@@ -427,7 +427,7 @@ class KatSpec(metaclass=Singleton):
 
     # Parameter keywords.
     _DEFAULT_KEYWORDS = {
-        # TEM stuff.
+        # HOM stuff.
         "even",
         "odd",
         "x",
