@@ -1,6 +1,6 @@
 """Kat file parser analysis (action tree) building tests."""
 
-import math
+from finesse.element import FUNCTIONS
 
 
 def test_script_with_single_analysis(parser, mock_parser_fakebuild):
@@ -214,7 +214,7 @@ def test_script_with_nested_analysis__two_levels__args(parser, mock_parser_fakeb
                                 "print_model",
                                 (
                                     ["second string", 9.998],
-                                    {"some_field": math.cos(5)},
+                                    {"some_field": FUNCTIONS["cos"](5)},
                                 ),
                             ),
                         ],

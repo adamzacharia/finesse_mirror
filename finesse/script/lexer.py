@@ -40,7 +40,7 @@ class KatLEX(Lexer):
         latter case the "model" namespace is assumed.
         """
 
-        is_namespace_token = t.value in KatSpec.PARSER_MAP
+        is_namespace_token = KatSpec.is_namespace(t.value)
 
         if not self.has_namespace and is_namespace_token:
             t.type = "NAMESPACE"
@@ -77,8 +77,8 @@ class KatLEX(Lexer):
 
 class KatParameterLEX(Lexer):
     tokens = {
-        FUNCTION_NAME,
         REFERENCE,
+        FUNCTION,
         KEYWORD,
         ACTION,
         PARAMETER,
@@ -98,11 +98,10 @@ class KatParameterLEX(Lexer):
 
     literals = {"="}
 
-    FUNCTION_NAME = "cos|sin"
-    REFERENCE = "&[a-zA-Z_][a-zA-Z0-9_.]*"
     TIMES = r"\*"
     DIVIDE = r"\/"
     COMMA = r"\,"
+    REFERENCE = "&[a-zA-Z_][a-zA-Z0-9_.]*"
 
     # Ignored patterns.
     ignore = " \t"
@@ -121,6 +120,8 @@ class KatParameterLEX(Lexer):
     def ID(self, t):
         if t.value in KatSpec.KEYWORDS:
             t.type = "KEYWORD"
+        elif t.value in KatSpec.FUNCTIONS:
+            t.type = "FUNCTION"
         elif t.value in KatSpec.ACTIONS:
             t.type = "ACTION"
         else:

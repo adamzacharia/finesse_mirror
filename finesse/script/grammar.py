@@ -7,7 +7,6 @@ from collections import defaultdict
 import logging
 
 from sly import Parser
-import numpy as np
 
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import (
@@ -40,16 +39,12 @@ class KatYACC(Parser):
         ("right", "UMINUS"),
     )
 
-    _operators = {
-        "+": operator.add,
-        "-": operator.sub,
-        "*": operator.mul,
-        "/": operator.truediv,
-    }
-
-    _functions = {
-        "cos": np.cos,
-        "sin": np.sin,
+    # Operator symbols to Finesse operator objects.
+    _operator_map = {
+        "+": KatSpec.OPERATORS["__add__"],
+        "-": KatSpec.OPERATORS["__sub__"],
+        "*": KatSpec.OPERATORS["__mul__"],
+        "/": KatSpec.OPERATORS["__truediv__"],
     }
 
     def __init__(self):
@@ -146,7 +141,7 @@ class KatYACC(Parser):
         "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",
     )
     def expr(self, p):
-        operation = self._operators[p[1]]
+        operation = self._operator_map[p[1]]
         lhs = p[0]
         rhs = p[2]
         if not callable(lhs) and not callable(rhs):
@@ -172,12 +167,14 @@ class KatYACC(Parser):
     def expr(self, p):
         return p[1]
 
-    @_("FUNCTION_NAME LPAREN expr RPAREN")
+    @_("FUNCTION LPAREN expr RPAREN")
     def expr(self, p):
         expr = p.expr
-        fn = self._functions[p[0]]
+        fn = KatSpec.FUNCTIONS[p[0]]
+
         if not callable(expr):
             return fn(expr)
+
         return lambda model: fn(expr(model))
 
     @_("REFERENCE")

@@ -9,9 +9,14 @@ objects here will have no effect on supported parsing syntax.
 
 import abc
 from inspect import signature
+from functools import lru_cache
+import logging
 import numpy as np
-from finesse import Model, components, detectors, gaussian, locks
+from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 class ProdSpec(metaclass=abc.ABCMeta):
@@ -265,27 +270,6 @@ def _set_model_modes(model, _, *args, **kwargs):
     model.select_modes(*args, **kwargs)
 
 
-def populate_maps(cls):
-    """Create convenience maps with the productions defined in `cls`."""
-
-    parser_map = {}
-
-    # Split aliases into separate productions.
-    for namespaces, fields in cls._PRODUCTIONS.items():
-        for namespace in namespaces:
-            assert namespace not in parser_map, "Duplicate namespace."
-            # Set the instruction to the alias.
-            parser_map[namespace] = fields
-
-    cls.PARSER_MAP = parser_map
-
-    # Build the list of keywords sorted by length descending.
-    cls.KEYWORDS = sorted(cls._PARAM_KEYWORDS, key=lambda cnst: len(cnst), reverse=True)
-
-    return cls
-
-
-@populate_maps
 class KatSpec:
     """Kat script specification.
 
@@ -438,23 +422,63 @@ class KatSpec:
         "repr_attr": actions.ReprAttr,
     }
 
-    # Parameter keywords. These get built into the list of keywords.
-    _PARAM_KEYWORDS = {"even", "odd", "lin", "log", "off", "am", "pm", "x", "y"}
+    # Parameter keywords.
+    KEYWORDS = {
+        # TEM stuff.
+        "even",
+        "odd",
+        "x",
+        "y",
+        "off",
+        # Axis scales.
+        "lin",
+        "log",
+        # Modulator types.
+        "am",
+        "pm",
+    }
+
+    # Available Finesse operators and functions.
+    OPERATORS = element.OPERATORS
+    FUNCTIONS = element.FUNCTIONS
+
+    @classmethod
+    @lru_cache(maxsize=None)
+    def field_map(cls):
+        mapping = {}
+
+        # Split aliases into separate productions.
+        for namespaces, fields in cls._PRODUCTIONS.items():
+            for namespace in namespaces:
+                assert namespace not in mapping, "Duplicate namespace."
+                # Set the instruction to the alias.
+                mapping[namespace] = fields
+
+        return mapping
+
+    @classmethod
+    def is_namespace(cls, namespace):
+        return namespace in cls.field_map()
+
+    @classmethod
+    def namespace_fields(cls, namespace):
+        return cls.field_map()[namespace]
 
     @classmethod
     def fixed_field_namespaces(cls):
         return {
             namespace: fields
-            for namespace, fields in cls.PARSER_MAP.items()
+            for namespace, fields in cls.field_map().items()
             if isinstance(fields, dict)
         }
 
     @classmethod
     def determine_namespace(cls, field, *params):
-        """Attempt to determine the namespace for the given field.
+        """Determine the namespace for the given field.
 
         This will attempt to match only namespaces for which there are an explicit list of supported
-        fields, or for which there is explicit matching behaviour.
+        fields, or for which there is explicit matching behaviour. If no match can be found, the
+        default namespace is returned.
         """
         # Search fixed fields.
         for namespace, fields in cls.fixed_field_namespaces().items():
@@ -462,4 +486,7 @@ class KatSpec:
                 return namespace
 
         # Return the default.
+        LOGGER.info(
+            f"Assuming default namespace '{cls.DEFAULT_NAMESPACE}' for '{field}'."
+        )
         return cls.DEFAULT_NAMESPACE
