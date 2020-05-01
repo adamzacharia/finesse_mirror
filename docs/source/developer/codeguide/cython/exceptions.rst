@@ -1,5 +1,5 @@
 Managing exceptions
--------------------
+~~~~~~~~~~~~~~~~~~~
 
 Any `cdef` function in Cython which has a typed return cannot report Python extensions to its caller. This
 is because, when the return value is typed, it no longer returns a Python object (which is the default

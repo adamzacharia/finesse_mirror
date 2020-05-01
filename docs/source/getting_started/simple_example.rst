@@ -1,14 +1,14 @@
 .. _simple_example:
 
 A Simple Example
-================
+----------------
 
 The best way to familiarise yourself with Finesse is with example models. In this
 section we will cover the simple case of modelling resonances in a Fabry-Perot cavity
 as a starting point.
 
 The Optical Configuration
--------------------------
+*************************
 
 In the figure below we show the layout that we want to model. This consists of an input
 laser incident upon a two-mirror optical cavity. Measuring the reflected, transmitted
@@ -24,7 +24,7 @@ the input test mass (ITM) in the range :math:`\phi_{\mathrm{ITM}} \in [-180^{\ci
 show multiple (repeated) resonances.
 
 The Finesse Model
------------------
+*****************
 
 To represent the above layout with a Finesse model we can write the following Python code:
 
@@ -62,7 +62,7 @@ This creates a model of a Fabry-Perot cavity with a length of 1 metre and equal 
 both the input mirror and end mirror. The input laser power is set to 1 W.
 
 Plotting the Outputs
---------------------
+********************
 
 To run this model and plot the outputs from the power-detectors we can simply write:
 
@@ -81,7 +81,7 @@ The ``logy`` flag passed to the plot method here tells the plotting routines to 
 on the y-axis of any produced figures.
 
 Printing Model Information
---------------------------
+**************************
 
 A quick summary of the model can be retrieved by printing it:
 
@@ -90,7 +90,7 @@ A quick summary of the model can be retrieved by printing it:
     print(kat)
 
 Printing Component Connections
-------------------------------
+******************************
 
 It is often useful to show the connections between components as a tree, with components as nodes
 and connected components as branches. Such a tree can be printed in the following way:

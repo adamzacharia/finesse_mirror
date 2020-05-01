@@ -3,7 +3,7 @@
 .. _mismatches_usage:
 
 Creating and detecting mode mismatches
-======================================
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Mode mismatches in a |Finesse| model arise during the beam tracing when
 a beam parameter set at a node is not equal to the beam parameter at a
@@ -23,7 +23,7 @@ and both cases can be detected with the methods :meth:`.Model.print_mismatches` 
 to define how |Finesse| computes a figure-of-merit for a mismatch value.
 
 Defining a figure of merit
---------------------------
+``````````````````````````
 
 The mismatch between two beam parameters, :math:`q_1` and :math:`q_2`, is computed
 with :meth:`.BeamParam.mismatch` and is defined as,
@@ -36,7 +36,7 @@ This quantity gives a value :math:`\mathcal{M} \in [0, 1]` where 0 represents no
 (i.e. perfectly matched beam parameters) and 1 represents total mismatch.
 
 Creating a custom mismatch
---------------------------
+``````````````````````````
 
 The :class:`.Model` class in |Finesse| exposes a method :meth:`.Model.create_mismatch` which
 allows you to "inject" an arbitrary mode mismatch at any node in a configuration. As a beam
@@ -95,7 +95,7 @@ object (i.e. user-set beam parameter object) which was created / modified in the
 will use the return value (`mm_gauss`) of this example later on.
 
 Detecting mode mismatches
--------------------------
+`````````````````````````
 
 As mentioned previously, there are two Model methods for detecting / displaying
 mismatches - :meth:`.Model.detect_mismatches` and :meth:`.Model.print_mismatches`.

@@ -1,11 +1,12 @@
 Optimising Cython code
-----------------------
+~~~~~~~~~~~~~~~~~~~~~~
 
 Writing fast Cython code is a large topic, with many options and tricks available to users, so we
 will not cover everything here. See the links in :ref:`cython_resources` for more details. Only the
 key aspects of Cython optimising with be detailed here.
 
-.. rubric:: Typing variables and returns
+Typing variables and returns
+````````````````````````````
 
 One of the major reasons why Python is slow compared to statically typed languages is that *all*
 variables, function arguments and function return types are ``PyObject*`` instances in CPython (unless
@@ -60,7 +61,8 @@ typed returns as they must always return* ``PyObject*``)::
 Note the use of the type ``Py_ssize_t`` here - this type should always be given to variables which
 are used for indexing arrays.
 
-.. rubric:: Writing fast for-loops
+Writing fast for-loops
+``````````````````````
 
 In order to allow Cython to convert a for-loop into pure C, all loop incrementing and limit variables
 should be declared with ``cdef`` (if any of these are left untyped then they are assumed to be Python objects and
@@ -70,7 +72,8 @@ respectively) are declared as the type ``Py_ssize_t``.
 
 .. _cython_memoryviews:
 
-.. rubric:: Typed memory-views
+Typed memory-views
+``````````````````
 
 Typed memoryviews are the preferred objects for interacting with NumPy arrays in the Finesse Cython
 extensions. They provide efficient access to the memory buffers underlying NumPy arrays without
@@ -108,7 +111,8 @@ The most important aspects of memoryviews are summarised here:
     def operation_on_matrix(double[:, ::1] contig_matrix_view):
         ...
 
-.. rubric:: Multi-threading
+rubric:: Multi-threading
+````````````````````````
 
 Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains convenient
 wrappers such as the function `prange <https://cython.readthedocs.io/en/latest/src/userguide/parallelism.html#cython.parallel.prange>`_. Since
@@ -147,7 +151,8 @@ was chosen just to highlight which dependencies need to be declared `nogil`::
 
         return out
 
-.. rubric:: Compiler directives
+Compiler directives
+```````````````````
 
 Compiler directives are instructions which can be passed to Cython which modify the behaviour of
 certain parts of the code. Some of the available options (`listed here <https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives>`_) can be used to improve performance.

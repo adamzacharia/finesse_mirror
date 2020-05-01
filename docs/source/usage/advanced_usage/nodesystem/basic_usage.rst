@@ -1,11 +1,14 @@
-Basic usage of ports and nodes
-------------------------------
+.. include:: /defs.hrst
 
-All components in Finesse 3 have :class:`.Port` instances associated with them, which in turn
+Basic usage of ports and nodes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+All components in |Finesse| 3 have :class:`.Port` instances associated with them, which in turn
 contain :class:`.Node` objects representing the coupling type and direction at this connection
 point.
 
-.. rubric:: Accessing ports
+Accessing ports
+```````````````
 
 Ports of a component can be accessed via the component through the names that they were assigned during construction.
 For example, a :class:`.Mirror` has two ports (`p1` and `p2`) which can be grabbed directly:
@@ -27,7 +30,8 @@ One can also get a *read-only tuple* of all the ports of a component:
 
     print(M1.ports)
 
-.. rubric:: What does a port contain?
+What does a port contain?
+`````````````````````````
 
 In the example code below we show the main properties of a :class:`.Port` - namely its type, the
 nodes that it holds and the component that it is attached to (which is always a :class:`.Space`
@@ -54,7 +58,8 @@ instance for optical connections):
     print(f"Port M1.p2 attached component = {M1.p2.attached_to}")
     print(f"Port M1.p2 nodes = {M1.p2.nodes}")
 
-.. rubric:: Accessing nodes --- via a component
+Accessing nodes --- via a component
+```````````````````````````````````
 
 Nodes can be accessed directly through components or via the :class:`.Model` instance that their
 owning component is associated with (see next section for details). To access all the nodes of a
@@ -77,7 +82,8 @@ Get a single optical node of a component by its *direction*:
     print(f"Input node of port M1.n1 = {M1.p1.i}")
     print(f"Output node of port M1.n1 = {M1.p1.o}")
 
-.. rubric:: Accessing nodes --- via the model
+Accessing nodes --- via the model
+`````````````````````````````````
 
 Nodes play an important role in the :class:`.Model` class as the :attr:`.Node.full_name` property
 forms the `node_type` of the underlying directed graph object (stored in :attr:`.Model.network`).
