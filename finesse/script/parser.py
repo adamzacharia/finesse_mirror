@@ -388,6 +388,7 @@ class _KatInstructionLEX(Lexer):
         "PLUS": r"\+",
         "MINUS": r"-",
         "TIMES": r"\*",
+        "POWER": r"\*\*",
         "DIVIDE": r"/",
         "COMMA": r",",
         "FUNCTION_NAME": None,
@@ -407,6 +408,7 @@ class _KatInstructionLEX(Lexer):
 
     FUNCTION_NAME = "cos|sin"
     PARAMETER = "&[a-zA-Z_][a-zA-Z0-9_.]*"
+    POWER = TOKEN_MAP["POWER"]
     PLUS = TOKEN_MAP["PLUS"]
     MINUS = TOKEN_MAP["MINUS"]
     TIMES = TOKEN_MAP["TIMES"]
@@ -514,6 +516,7 @@ class _KatYACC(Parser):
         ("left", "RPAREN"),
         ("left", "PLUS", "MINUS"),
         ("left", "TIMES", "DIVIDE"),
+        ("left", "POWER"),
         ("right", "UMINUS"),
     )
 
@@ -522,6 +525,7 @@ class _KatYACC(Parser):
         "-": operator.sub,
         "*": operator.mul,
         "/": operator.truediv,
+        "**": operator.pow,
     }
 
     _functions = {
@@ -547,7 +551,11 @@ class _KatYACC(Parser):
         return p[0]
 
     @_(
-        "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",
+        "expr PLUS expr",
+        "expr MINUS expr",
+        "expr TIMES expr",
+        "expr DIVIDE expr",
+        "expr POWER expr",
     )
     def expr(self, p):
         operation = self._operators[p[1]]

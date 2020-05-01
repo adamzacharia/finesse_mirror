@@ -25,6 +25,7 @@ cdef class Parameter:
         public bint _locked
         readonly ParameterState state
         object __validator
+        bint __resolving
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
