@@ -40,9 +40,9 @@ class KnmMirrorNodeDirection(enum.IntEnum):
 
 # FIXME (sjr) these have to be repeated currently as the descriptors
 #             are not inherited from Surface
-@model_parameter("R", 0.99, Rebuild.PlaneWave, validate="_check_R")
-@model_parameter("T", 0.01, Rebuild.PlaneWave, validate="_check_T")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L")
+@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
+@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
 @model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
 @model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")

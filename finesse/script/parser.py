@@ -182,7 +182,7 @@ class KatParser(BaseKatParser):
             resolve_ports(model, args, kwargs)
 
             try:
-                spec.create(model, name, *args, **kwargs)
+                spec.create_model_component(model, name, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -203,7 +203,7 @@ class KatParser(BaseKatParser):
             resolve_ports(model, args, kwargs)
 
             try:
-                spec.create(model, *args, **kwargs)
+                spec.set_model_property(model, *args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -233,7 +233,7 @@ class KatParser(BaseKatParser):
                     args[i] = _recursively_build_action(arg)
 
             try:
-                action = spec.ptype(*args, **kwargs)
+                action = spec.action_type(*args, **kwargs)
             except Exception as e:
                 # Raise exception with bad line.
                 raise KatParserError.with_parsed_instruction(
@@ -258,7 +258,7 @@ class KatParser(BaseKatParser):
                 f"Assuming default action '{root_action_spec.instruction}' because no action was "
                 f"specified."
             )
-            root_action = root_action_spec.ptype()
+            root_action = root_action_spec.action_type()
 
         model.analysis = root_action
 

@@ -32,24 +32,16 @@ def test_choice_of_cavity_via_doesnt_matter():
 
     # Cavities with vias.
     mdl_via1 = mdl_triangular()
-    cav_via1 = Cavity(
-        "cav_via1", mdl_via1.m1.p1.o, mdl_via1.m1.p2.i, via=mdl_via1.m2.p2.i
-    )
+    cav_via1 = Cavity("cav_via1", mdl_via1.m1.p1.o, via=mdl_via1.m2.p2.i)
     mdl_via1.add(cav_via1)
     mdl_via2 = mdl_triangular()
-    cav_via2 = Cavity(
-        "cav_via2", mdl_via2.m1.p1.o, mdl_via2.m1.p2.i, via=mdl_via2.m2.p1.o
-    )
+    cav_via2 = Cavity("cav_via2", mdl_via2.m1.p1.o, via=mdl_via2.m2.p1.o)
     mdl_via2.add(cav_via2)
     mdl_via3 = mdl_triangular()
-    cav_via3 = Cavity(
-        "cav_via3", mdl_via3.m1.p1.o, mdl_via3.m1.p2.i, via=mdl_via3.m3.p2.i
-    )
+    cav_via3 = Cavity("cav_via3", mdl_via3.m1.p1.o, via=mdl_via3.m3.p2.i)
     mdl_via3.add(cav_via3)
     mdl_via4 = mdl_triangular()
-    cav_via4 = Cavity(
-        "cav_via4", mdl_via4.m1.p1.o, mdl_via4.m1.p2.i, via=mdl_via4.m3.p1.o
-    )
+    cav_via4 = Cavity("cav_via4", mdl_via4.m1.p1.o, via=mdl_via4.m3.p1.o)
     mdl_via4.add(cav_via4)
 
     assert cavities_equivalent(cav_ref, cav_via1)
@@ -69,17 +61,17 @@ def test_cavity_via_not_in_path_raises_exception():
     # The used model connects m1.p1.o -> m2.p2.i, m2.p1.o -> m3.p2.i, m3.p1.o -> m1.p2.i.
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
-        cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via=mdl.m1.p1.i)
+        cav = Cavity("cav", mdl.m1.p1.o, via=mdl.m1.p1.i)
         mdl.add(cav)
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
-        cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via=mdl.m1.p3.i)
+        cav = Cavity("cav", mdl.m1.p1.o, via=mdl.m1.p3.i)
         mdl.add(cav)
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
-        cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via=mdl.m2.p2.o)
+        cav = Cavity("cav", mdl.m1.p1.o, via=mdl.m2.p2.o)
         mdl.add(cav)
     with pytest.raises(NetworkXNoPath):
         mdl = mdl_triangular()
-        cav = Cavity("cav", mdl.m1.p1.o, mdl.m1.p2.i, via=mdl.m2.p4.o)
+        cav = Cavity("cav", mdl.m1.p1.o, via=mdl.m2.p4.o)
         mdl.add(cav)

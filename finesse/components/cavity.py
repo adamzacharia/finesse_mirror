@@ -9,16 +9,16 @@ import numpy as np
 
 from finesse import _CONFIG
 
+import finesse.components as components
+from finesse.components.node import OpticalNode
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
 
-# TODO (sjr) Add Cavity.gain and Cavity.storage_time properties
+# TODO (sjr) Add Cavity.gain property
 #            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
-#            - storage time eqn? need to check but think it's:
-#                  tau = (finesse / pi) * 1/fsr = 1 / (pi * FWHM)
 
 
 class Cavity(ModelElement):
@@ -41,25 +41,34 @@ class Cavity(ModelElement):
         Name of newly created cavity.
 
     source : :class:`.OpticalNode`
-        Node that the cavity path starts from.
-
-    target : :class:`.OpticalNode`
-        Node that the cavity path ends at, must be associated with the same component as
-        `source`.
+        Node that the cavity path starts from. If no `via` node is specified, then the cavity
+        path will be given by the shortest path from source back to the component that owns
+        source.
 
     via : :class:`.OpticalNode`, optional
-        Node that the cavity path must traverse via; defaults to `None` so that no specified via
-        node must be traversed.
+        Node that the cavity path must traverse via; defaults to `None`.
     """
 
-    def __init__(self, name, source, target, via=None):
+    def __init__(self, name, source, via=None):
         super().__init__(name)
-        if source.component != target.component:
-            raise Exception(
-                "Source and target nodes must belong to the same component in a Cavity instance."
-            )
+
+        if not isinstance(source, OpticalNode):
+            raise TypeError("Expected source to be an OpticalNode.")
+        else:
+            if source.is_input:
+                raise ValueError("Source must be an output node.")
+
+            if not isinstance(source.component, components.Surface):
+                msg = (
+                    "Expected owner of source node to be a Surface, "
+                    f"but got a {type(self.source.component)}"
+                )
+                raise TypeError(msg)
+
+        if via is not None and not isinstance(via, OpticalNode):
+            raise TypeError("Expected via to be an OpticalNode.")
+
         self.__source = source
-        self.__target = target
         self.__via = via
         self.__path = None
 
@@ -86,14 +95,6 @@ class Cavity(ModelElement):
         :getter: Returns the cavity starting node (read-only).
         """
         return self.__source
-
-    @property
-    def target(self):
-        """Ending node of the cavity.
-
-        :getter: Returns the cavity ending node (read-only).
-        """
-        return self.__target
 
     @property
     def via(self):
@@ -288,6 +289,26 @@ class Cavity(ModelElement):
         return self._FWHM.eval()
 
     @property
+    def storage_time(self):
+        r"""The cavity storage time (:math:`\tau`).
+
+        This quantity is defined as,
+
+        .. math::
+            \tau = \frac{1}{\pi\mathrm{FWHM}},
+
+        where :math:`\mathrm{FWHM}` is the full-width at half-maximum
+        of the cavity resonance.
+
+        :getter: Returns the storage time of the cavity (read-only).
+
+        See Also
+        --------
+        Cavity.FWHM : Full-width at half-maximum (FWHM) of a cavity.
+        """
+        return self._tau.eval()
+
+    @property
     def pole(self):
         r"""The pole-frequency of the cavity.
 
@@ -296,8 +317,8 @@ class Cavity(ModelElement):
         .. math::
             f_{\mathrm{pole}} = \frac{\mathrm{FWHM}}{2},
 
-        where :math:`\mathrm{FWHM}` is the full-width-half-maximum
-        of the cavity.
+        where :math:`\mathrm{FWHM}` is the full-width at half-maximum
+        of the cavity resonance.
 
         :getter: Returns the cavity pole-frequency (read-only).
 
@@ -422,8 +443,8 @@ class Cavity(ModelElement):
         minus_B = -1 * ABCD[0][1]
 
         sqrt_term = cmath.sqrt(D_minus_A * D_minus_A - 4 * C * minus_B)
-        lower = (D_minus_A - sqrt_term) * half_inv_C
-        upper = (D_minus_A + sqrt_term) * half_inv_C
+        lower = (-D_minus_A - sqrt_term) * half_inv_C
+        upper = (-D_minus_A + sqrt_term) * half_inv_C
 
         if lower.imag > 0:
             q = lower
@@ -709,6 +730,9 @@ class Cavity(ModelElement):
     def __symbolise_FWHM(self):
         self._FWHM = self._FSR / self._finesse
 
+    def __symbolise_storage_time(self):
+        self._tau = 1 / (np.pi * self._FWHM)
+
     def __symbolise_pole(self):
         self._pole = 0.5 * self._FWHM
 
@@ -725,7 +749,22 @@ class Cavity(ModelElement):
     def initialise(self):
         """Initialises the symbolic equations of the cavity and calculates the
         cavity path from the associated model."""
-        self.__path = self._model.path(self.source, self.target, self.__via)
+
+        # determine the target node of the cavity path
+        if isinstance(self.source.component, components.Mirror):
+            target = self.source.opposite
+        else:
+            bs = self.source.component
+            if self.source.port is bs.p1:
+                target = bs.p2.i
+            elif self.source.port is bs.p2:
+                target = bs.p1.i
+            elif self.source.port is bs.p3:
+                target = bs.p4.i
+            else:
+                target = bs.p3.i
+
+        self.__path = self._model.path(self.source, target, self.via)
 
         # Set up all the symbolic equations for each property
         self.__symbolise_ABCD()
@@ -734,6 +773,7 @@ class Cavity(ModelElement):
         self.__symbolise_finesse()
         self.__symbolise_FSR()
         self.__symbolise_FWHM()
+        self.__symbolise_storage_time()
         self.__symbolise_pole()
 
     def any_changing_params(self, geometric=False):

@@ -15,7 +15,7 @@ m ETM R=0.99 T=0.01 Rc=10
 
 modes even 4
 
-cav FP ITM.p2.o ITM.p2.i
+cav FP ITM.p2.o
 
 xaxis &ITM.phi lin -180 180 600
 

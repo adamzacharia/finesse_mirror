@@ -142,13 +142,18 @@ cdef class ComplexMath:
     @staticmethod
     cdef complex_t rotate(complex_t z, double ph) nogil:
         cdef:
-            complex_t zz
             double cph = cos(ph)
             double sph = sin(ph)
 
-        zz = creal(z) * cph - cimag(z) * sph + 1j * (creal(z) * sph + cimag(z) * cph)
+        return ComplexMath.rotate2(z, cph, sph)
 
-        return zz
+    @staticmethod
+    cdef complex_t rotate2(complex_t z, double cph, double sph) nogil:
+        cdef:
+            double zre = creal(z)
+            double zim = cimag(z)
+
+        return zre * cph - zim * sph + 1j * (zre * sph + zim * cph)
 
 
 cdef class Gaussian:

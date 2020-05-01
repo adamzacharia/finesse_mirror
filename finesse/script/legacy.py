@@ -313,9 +313,9 @@ class KatParser(BaseKatParser):
                 node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
                 node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
                 if comp1[0] != comp2[0]:
-                    model.add(components.Cavity(cav["name"], node1.o, node1.i, node2.i))
-                else:
                     model.add(components.Cavity(cav["name"], node1.o, node2.i))
+                else:
+                    model.add(components.Cavity(cav["name"], node1.o))
 
         # Gauss commands
         for block, d in blocks.items():
@@ -480,8 +480,13 @@ class KatParser(BaseKatParser):
             xax_param = xaxis["parameter"]
 
             xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
-            model.alternate_name_map["x1"] = xaxis["parameter"].ref
-            model.alternate_name_map["mx1"] = -xaxis["parameter"].ref
+            # cannot scan axes of Pixel, this is now done via ScanLine or Image type
+            # cameras so we begin the process of transforming to one of these here
+            if not (
+                isinstance(comp, detectors.camera.Pixel) and xax_param in ("x", "y")
+            ):
+                model.alternate_name_map["x1"] = xaxis["parameter"].ref
+                model.alternate_name_map["mx1"] = -xaxis["parameter"].ref
 
             del xaxis["component"]
 
