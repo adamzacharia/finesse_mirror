@@ -2219,6 +2219,11 @@ class Model:
             the waist. This can also be a two-element sequence specifying the distance
             to waist mismatches for an astigmatic beam. Defaults to zero percent for
             both planes.
+
+        Returns
+        -------
+        gauss : :class:`finesse.gaussian.Gauss`
+            The Gauss object created or modified via this mismatch.
         """
         if not self.__network.has_node(node.full_name):
             raise NodeException("Specified node does not exist within the model", node)
@@ -2250,6 +2255,8 @@ class Model:
         else:
             name = f"AUTO_MM_{node.component.name}"
             self.add(Gauss(name, node, qx=qx_bp, qy=qy_bp))
+
+        return self.__gauss_commands.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
         gauss = self.__gauss_commands.get(node)

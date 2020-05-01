@@ -6,6 +6,7 @@ symbols and operations.
 from collections import defaultdict
 from enum import Flag, auto
 import numbers
+import warnings
 import weakref
 
 import numpy as np
@@ -22,6 +23,42 @@ LOGGER = logging.getLogger(__name__)
 
 MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
 MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
+
+# Operations between two variables.
+OPERATORS = {
+    "__add__": MAKE_LOP(operator.add),
+    "__sub__": MAKE_LOP(operator.sub),
+    "__mul__": MAKE_LOP(operator.mul),
+    "__radd__": MAKE_ROP(operator.add),
+    "__rsub__": MAKE_ROP(operator.sub),
+    "__rmul__": MAKE_ROP(operator.mul),
+    "__pow__": MAKE_LOP(operator.pow),
+    "__truediv__": MAKE_LOP(operator.truediv),
+    "__rtruediv__": MAKE_ROP(operator.truediv),
+    "__floordiv__": MAKE_LOP(operator.floordiv),
+    "__rfloordiv__": MAKE_ROP(operator.floordiv),
+    "__matmul__": MAKE_LOP(operator.matmul),
+}
+
+# Operations on single variable.
+# NOTE: The keys here are used by the parser to recognise functions in kat script.
+FUNCTIONS = {
+    "abs": lambda value: Operation(operator.abs, value),
+    "neg": lambda value: Operation(operator.neg, value),
+    "pos": lambda value: Operation(operator.pos, value),
+    "conjugate": lambda value: Operation(np.conj, value),
+    "conj": lambda value: Operation(np.conj, value),
+    "real": lambda value: Operation(np.real, value),
+    "imag": lambda value: Operation(np.imag, value),
+    "exp": lambda value: Operation(np.exp, value),
+    "sin": lambda value: Operation(np.sin, value),
+    "arcsin": lambda value: Operation(np.arcsin, value),
+    "cos": lambda value: Operation(np.cos, value),
+    "arccos": lambda value: Operation(np.arccos, value),
+    "tan": lambda value: Operation(np.tan, value),
+    "sqrt": lambda value: Operation(np.sqrt, value),
+    "radians": lambda value: Operation(np.radians, value),
+}
 
 op_repr = {
     operator.add: "({}+{})",
@@ -70,64 +107,64 @@ def display(a):
         return str(a)
 
 
+def evaluate(x):
+    """Evaluates a symbol or N-dimensional array of symbols.
+
+    Parameters
+    ----------
+    x : :class:`.Symbol` or array-like
+        A symbolic expression or an array of symbolic expressions.
+
+    Returns
+    -------
+    out : float, complex, :class:`numpy.ndarray`
+        A single value for the evaluated expression if `x` is not
+        array-like, otherwise an array of the evaluated expressions.
+    """
+    if hasattr(x, "__getitem__"):
+        y = np.array(x, dtype=np.complex128)
+        if not np.any(y.imag): # purely real symbols in array
+            with warnings.catch_warnings():
+                # suppress 'casting to float discards imag part' warning
+                # as we know that all imag parts are zero here anyway
+                warnings.simplefilter("ignore", category=np.ComplexWarning)
+                y = np.array(y, dtype=np.float64)
+
+        return y
+
+    if isinstance(x, Symbol):
+        return x.eval()
+
+
 class Symbol:
-    __add__ = MAKE_LOP(operator.add)
-    __sub__ = MAKE_LOP(operator.sub)
-    __mul__ = MAKE_LOP(operator.mul)
-    __radd__ = MAKE_ROP(operator.add)
-    __rsub__ = MAKE_ROP(operator.sub)
-    __rmul__ = MAKE_ROP(operator.mul)
-    __pow__ = MAKE_LOP(operator.pow)
-    __truediv__ = MAKE_LOP(operator.truediv)
-    __rtruediv__ = MAKE_ROP(operator.truediv)
-    __floordiv__ = MAKE_LOP(operator.floordiv)
-    __rfloordiv__ = MAKE_ROP(operator.floordiv)
-    __matmul__ = MAKE_LOP(operator.matmul)
+    __add__ = OPERATORS["__add__"]
+    __sub__ = OPERATORS["__sub__"]
+    __mul__ = OPERATORS["__mul__"]
+    __radd__ = OPERATORS["__radd__"]
+    __rsub__ = OPERATORS["__rsub__"]
+    __rmul__ = OPERATORS["__rmul__"]
+    __pow__ = OPERATORS["__pow__"]
+    __truediv__ = OPERATORS["__truediv__"]
+    __rtruediv__ = OPERATORS["__rtruediv__"]
+    __floordiv__ = OPERATORS["__floordiv__"]
+    __rfloordiv__ = OPERATORS["__rfloordiv__"]
+    __matmul__ = OPERATORS["__matmul__"]
 
-    def conjugate(self):
-        return Operation(np.conj, self)
-
-    def real(self):
-        return Operation(np.real, self)
-
-    def imag(self):
-        return Operation(np.imag, self)
-
-    def conj(self):
-        return Operation(np.conj, self)
-
-    def exp(self):
-        return Operation(np.exp, self)
-
-    def sin(self):
-        return Operation(np.sin, self)
-
-    def arcsin(self):
-        return Operation(np.arcsin, self)
-
-    def cos(self):
-        return Operation(np.cos, self)
-
-    def arccos(self):
-        return Operation(np.arccos, self)
-
-    def tan(self):
-        return Operation(np.tan, self)
-
-    def sqrt(self):
-        return Operation(np.sqrt, self)
-
-    def radians(self):
-        return Operation(np.radians, self)
-
-    def __abs__(self):
-        return Operation(operator.abs, self)
-
-    def __neg__(self):
-        return Operation(operator.neg, self)
-
-    def __pos__(self):
-        return Operation(operator.pos, self)
+    __abs__ = FUNCTIONS["abs"]
+    __neg__ = FUNCTIONS["neg"]
+    __pos__ = FUNCTIONS["pos"]
+    conjugate = FUNCTIONS["conjugate"]
+    conj = FUNCTIONS["conj"]
+    real = FUNCTIONS["real"]
+    imag = FUNCTIONS["imag"]
+    exp = FUNCTIONS["exp"]
+    sin = FUNCTIONS["sin"]
+    arcsin = FUNCTIONS["arcsin"]
+    cos = FUNCTIONS["cos"]
+    arccos = FUNCTIONS["arccos"]
+    tan = FUNCTIONS["tan"]
+    sqrt = FUNCTIONS["sqrt"]
+    radians = FUNCTIONS["radians"]
 
     def __float__(self):
         return float(self.eval())
@@ -362,6 +399,7 @@ class Parameter:
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+        self.__resolving = False
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
@@ -419,11 +457,15 @@ class Parameter:
         self.__is_tunable = value
 
     def resolve(self, mapping=None):
+        self.__resolving = True
+
         if mapping is None:
             mapping = dict()
 
         if callable(self.value):
             self.value = self.value(self.__component()._model, mapping)
+
+        self.__resolving = False
 
     def eval(self, keep_changing_symbols=False):
         """
@@ -453,9 +495,25 @@ class Parameter:
 
     @value.setter
     def value(self, value):
+        cdef bint is_symbol = isinstance(value, Symbol)
+
+        setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        if setting_fn is not None and not self.__resolving and not is_symbol:
+            handle = setting_fn(self.owner)
+            if not handle.has_been_called:
+                oname = self.owner.name
+                LOGGER.warning(
+                    "Direct setting of %s.%s is not recommended. You should "
+                    "use %s.%s to set this parameter.",
+                    oname,
+                    self.name,
+                    oname,
+                    handle.__name__,
+                )
+
         if self.locked:
             raise ParameterLocked()
-        if self.__is_tunable and isinstance(value, Symbol):
+        if self.__is_tunable and is_symbol:
             LOGGER.warn(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
                 "value is symbolic, is_tunable was previously True."
@@ -609,11 +667,21 @@ class _parameter:
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(name, default_value, rebuild_flag, units=None, validate=None):
+def model_parameter(
+    name, default_value, rebuild_flag, units=None, validate=None, setter=None,
+):
     if validate is None:
         vld = None
     else:
         vld = lambda x, v: getattr(x, validate)(v)
+
+    # setter is the name of a method which will be the only method that can
+    # be used to set the parameter (direct setting will be forbidden)
+    if setter is None:
+        st = None
+    else:
+        st = lambda x: getattr(x, setter)
+
 
     def func(cls):
         p = _parameter(
@@ -624,6 +692,7 @@ def model_parameter(name, default_value, rebuild_flag, units=None, validate=None
 
         cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
+        cls._setters[cls][name] = st
 
         setattr(cls, name, p)
         return cls
@@ -648,6 +717,7 @@ class ModelElement:
     #
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
+    _setters = defaultdict(dict)
 
     def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
