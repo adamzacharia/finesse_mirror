@@ -79,6 +79,7 @@ class KatParameterLEX(Lexer):
     tokens = {
         REFERENCE,
         FUNCTION,
+        CONSTANT,
         KEYWORD,
         ACTION,
         PARAMETER,
@@ -121,7 +122,11 @@ class KatParameterLEX(Lexer):
         if t.value in KatSpec.KEYWORDS:
             t.type = "KEYWORD"
         elif t.value in KatSpec.FUNCTIONS:
+            t.value = KatSpec.FUNCTIONS[t.value]
             t.type = "FUNCTION"
+        elif t.value in KatSpec.CONSTANTS:
+            t.value = KatSpec.CONSTANTS[t.value]
+            t.type = "CONSTANT"
         elif t.value in KatSpec.ACTIONS:
             t.type = "ACTION"
         else:

@@ -2,7 +2,7 @@
 
 
 import pytest
-from finesse.element import FUNCTIONS, Constant
+from finesse.element import FUNCTIONS, CONSTANTS, Constant
 
 
 def test_expressions_with_numbers(parser, mock_parser_fakebuild):
@@ -24,6 +24,24 @@ def test_expressions_with_numbers(parser, mock_parser_fakebuild):
 
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5/5")) == (
         [Constant(5) / Constant(5)],
+        {},
+    )
+
+
+def test_expressions_with_constants(parser, mock_parser_fakebuild):
+    """Test that expressions with functions are correctly parsed."""
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield pi")) == (
+        [CONSTANTS["pi"]],
+        {},
+    )
+
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield c")) == (
+        [CONSTANTS["c"]],
+        {},
+    )
+
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield pi*c")) == (
+        [CONSTANTS["pi"] * CONSTANTS["c"]],
         {},
     )
 

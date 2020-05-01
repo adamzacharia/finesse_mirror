@@ -276,7 +276,8 @@ class KatSpec:
     This defines the available instructions for the parser, and mappings to convert them to and from
     Python models.
 
-    This is a static class.
+    The instance of this class is a singleton. Advanced users may wish to modify the instance to add
+    support for custom components and new functions.
     """
 
     # Default namespace for commands that don't specify one.
@@ -438,9 +439,10 @@ class KatSpec:
         "pm",
     }
 
-    # Available Finesse operators and functions.
+    # Available Finesse symbolics.
     OPERATORS = element.OPERATORS
     FUNCTIONS = element.FUNCTIONS
+    CONSTANTS = element.CONSTANTS
 
     @classmethod
     @lru_cache(maxsize=None)

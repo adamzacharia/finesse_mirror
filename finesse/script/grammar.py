@@ -96,7 +96,7 @@ class KatYACC(Parser):
     def params(self, p):
         return p[0], p[1]
 
-    @_("NUMBER")
+    @_("NUMBER", "CONSTANT")
     def expr(self, p):
         return p[0]
 
@@ -144,12 +144,16 @@ class KatYACC(Parser):
         operation = self._operator_map[p[1]]
         lhs = p[0]
         rhs = p[2]
+
         if not callable(lhs) and not callable(rhs):
             return operation(lhs, rhs)
+
         if not callable(lhs):
             return lambda model: operation(lhs, rhs(model))
+
         if not callable(rhs):
             return lambda model: operation(lhs(model), rhs)
+
         return lambda model: operation(lhs(model), rhs(model))
 
     @_("MINUS expr %prec UMINUS")
@@ -170,7 +174,7 @@ class KatYACC(Parser):
     @_("FUNCTION LPAREN expr RPAREN")
     def expr(self, p):
         expr = p.expr
-        fn = KatSpec.FUNCTIONS[p[0]]
+        fn = p[0]
 
         if not callable(expr):
             return fn(expr)
