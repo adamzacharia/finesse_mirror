@@ -23,6 +23,42 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
 MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
 
+# Operations between two variables.
+OPERATORS = {
+    "__add__": MAKE_LOP(operator.add),
+    "__sub__": MAKE_LOP(operator.sub),
+    "__mul__": MAKE_LOP(operator.mul),
+    "__radd__": MAKE_ROP(operator.add),
+    "__rsub__": MAKE_ROP(operator.sub),
+    "__rmul__": MAKE_ROP(operator.mul),
+    "__pow__": MAKE_LOP(operator.pow),
+    "__truediv__": MAKE_LOP(operator.truediv),
+    "__rtruediv__": MAKE_ROP(operator.truediv),
+    "__floordiv__": MAKE_LOP(operator.floordiv),
+    "__rfloordiv__": MAKE_ROP(operator.floordiv),
+    "__matmul__": MAKE_LOP(operator.matmul),
+}
+
+# Operations on single variable.
+# NOTE: The keys here are used by the parser to recognise functions in kat script.
+FUNCTIONS = {
+    "abs": lambda value: Operation(operator.abs, value),
+    "neg": lambda value: Operation(operator.neg, value),
+    "pos": lambda value: Operation(operator.pos, value),
+    "conjugate": lambda value: Operation(np.conj, value),
+    "conj": lambda value: Operation(np.conj, value),
+    "real": lambda value: Operation(np.real, value),
+    "imag": lambda value: Operation(np.imag, value),
+    "exp": lambda value: Operation(np.exp, value),
+    "sin": lambda value: Operation(np.sin, value),
+    "arcsin": lambda value: Operation(np.arcsin, value),
+    "cos": lambda value: Operation(np.cos, value),
+    "arccos": lambda value: Operation(np.arccos, value),
+    "tan": lambda value: Operation(np.tan, value),
+    "sqrt": lambda value: Operation(np.sqrt, value),
+    "radians": lambda value: Operation(np.radians, value),
+}
+
 op_repr = {
     operator.add: "({}+{})",
     operator.sub: "({}-{})",
@@ -71,63 +107,34 @@ def display(a):
 
 
 class Symbol:
-    __add__ = MAKE_LOP(operator.add)
-    __sub__ = MAKE_LOP(operator.sub)
-    __mul__ = MAKE_LOP(operator.mul)
-    __radd__ = MAKE_ROP(operator.add)
-    __rsub__ = MAKE_ROP(operator.sub)
-    __rmul__ = MAKE_ROP(operator.mul)
-    __pow__ = MAKE_LOP(operator.pow)
-    __truediv__ = MAKE_LOP(operator.truediv)
-    __rtruediv__ = MAKE_ROP(operator.truediv)
-    __floordiv__ = MAKE_LOP(operator.floordiv)
-    __rfloordiv__ = MAKE_ROP(operator.floordiv)
-    __matmul__ = MAKE_LOP(operator.matmul)
+    __add__ = OPERATORS["__add__"]
+    __sub__ = OPERATORS["__sub__"]
+    __mul__ = OPERATORS["__mul__"]
+    __radd__ = OPERATORS["__radd__"]
+    __rsub__ = OPERATORS["__rsub__"]
+    __rmul__ = OPERATORS["__rmul__"]
+    __pow__ = OPERATORS["__pow__"]
+    __truediv__ = OPERATORS["__truediv__"]
+    __rtruediv__ = OPERATORS["__rtruediv__"]
+    __floordiv__ = OPERATORS["__floordiv__"]
+    __rfloordiv__ = OPERATORS["__rfloordiv__"]
+    __matmul__ = OPERATORS["__matmul__"]
 
-    def conjugate(self):
-        return Operation(np.conj, self)
-
-    def real(self):
-        return Operation(np.real, self)
-
-    def imag(self):
-        return Operation(np.imag, self)
-
-    def conj(self):
-        return Operation(np.conj, self)
-
-    def exp(self):
-        return Operation(np.exp, self)
-
-    def sin(self):
-        return Operation(np.sin, self)
-
-    def arcsin(self):
-        return Operation(np.arcsin, self)
-
-    def cos(self):
-        return Operation(np.cos, self)
-
-    def arccos(self):
-        return Operation(np.arccos, self)
-
-    def tan(self):
-        return Operation(np.tan, self)
-
-    def sqrt(self):
-        return Operation(np.sqrt, self)
-
-    def radians(self):
-        return Operation(np.radians, self)
-
-    def __abs__(self):
-        return Operation(operator.abs, self)
-
-    def __neg__(self):
-        return Operation(operator.neg, self)
-
-    def __pos__(self):
-        return Operation(operator.pos, self)
+    __abs__ = FUNCTIONS["abs"]
+    __neg__ = FUNCTIONS["neg"]
+    __pos__ = FUNCTIONS["pos"]
+    conjugate = FUNCTIONS["conjugate"]
+    conj = FUNCTIONS["conj"]
+    real = FUNCTIONS["real"]
+    imag = FUNCTIONS["imag"]
+    exp = FUNCTIONS["exp"]
+    sin = FUNCTIONS["sin"]
+    arcsin = FUNCTIONS["arcsin"]
+    cos = FUNCTIONS["cos"]
+    arccos = FUNCTIONS["arccos"]
+    tan = FUNCTIONS["tan"]
+    sqrt = FUNCTIONS["sqrt"]
+    radians = FUNCTIONS["radians"]
 
     def __float__(self):
         return float(self.eval())
