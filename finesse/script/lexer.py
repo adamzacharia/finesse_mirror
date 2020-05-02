@@ -39,7 +39,6 @@ class KatLEX(Lexer):
     tokens = {NAMESPACE, FIELD, NEWLINE}
 
     # Ignored patterns.
-    ignore = " \t"
     ignore_comment = "#.*"
 
     def __init__(self):
@@ -47,9 +46,13 @@ class KatLEX(Lexer):
         self.parenthesis_nesting = []
         self.function_parenthesis_nesting = []
         self.bracket_nesting = []
-
-        # Global state.
         self.errors = []
+
+    @_(r"[ \t]+")
+    def WHITESPACE(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        # Don't do anything with whitespace in this state.
+        pass
 
     @_(r"\n+")
     def NEWLINE(self, t):
@@ -83,11 +86,20 @@ class KatLEX(Lexer):
                 LOGGER.info("Assuming namespace is 'model'.")
 
             t.type = "FIELD"
+            LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
             self.push_state(KatParameterLEX)
+
             # Reset the namespace flag.
             self.has_namespace = False
 
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
+
+        # We need a whitespace token next unless the line ends after this one.
+        if t.type == "NAMESPACE" or (
+            t.type == "FIELD" and self.text[self.index] not in ("\n",)
+        ):
+            LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
+            self.push_state(KatWhitespaceLEX)
 
         return t
 
@@ -179,7 +191,7 @@ class KatParameterLEX(Lexer):
         """Push a whitespace matching state, if appropriate."""
         if self.text[self.index] not in exempt:
             # The next character should be whitespace.
-            LOGGER.debug("Pushing state to KatWhitespaceLEX")
+            LOGGER.debug("Pushing state from KatParameterLEX to KatWhitespaceLEX")
             self.push_state(KatWhitespaceLEX)
 
     @_(r"\n+")
@@ -251,7 +263,7 @@ class KatParameterLEX(Lexer):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
         self.bracket_nesting.append(("[", self.lineno))
 
-        LOGGER.debug("Pushing state to KatArrayParameterLEX")
+        LOGGER.debug("Pushing state from KatParameterLEX to KatArrayParameterLEX")
         self.push_state(KatArrayParameterLEX)
 
         return t
@@ -306,10 +318,16 @@ class KatParameterLEX(Lexer):
         return t
 
     def error(self, t):
-        command = t.value.splitlines()[0].split(" ")[0]
-        self.errors.append(
-            (f"Parameter '{command}' unrecognised", self.lineno, self.index)
-        )
+        # Fuzzy attempt to get the full token.
+        lines = t.value.splitlines()
+        if lines and not lines[0]:
+            # First character is a newline.
+            invalid_token = "newline"
+        else:
+            invalid_token = lines[0].split()[0]
+            invalid_token = f"'{invalid_token}'"
+
+        self.errors.append((f"Unexpected {invalid_token}", self.lineno, self.index))
 
         # Skip over the bad command.
         self.index += len(t.value)
@@ -365,16 +383,18 @@ class KatArrayParameterLEX(Lexer):
         return t
 
     def error(self, t):
-        # Fuzzy attempt to get the full token. Because we're in the array state, get rid of allowed
-        # tokens.
-        invalid_token = t.value.splitlines()[0].split()[0].rstrip(",]")
+        # Fuzzy attempt to get the full token.
+        lines = t.value.splitlines()
+        if lines and not lines[0]:
+            # First character is a newline.
+            invalid_token = "newline"
+        else:
+            # Because we're in the array state, get rid of allowed tokens.
+            invalid_token = lines[0].split()[0].rstrip(",]")
+            invalid_token = f"'{invalid_token}'"
 
         self.errors.append(
-            (
-                f"Expected number or comma, got '{invalid_token}'",
-                self.lineno,
-                self.index,
-            )
+            (f"Expected number or comma, got {invalid_token}", self.lineno, self.index,)
         )
 
         # Skip over the bad command.
@@ -399,10 +419,16 @@ class KatWhitespaceLEX(Lexer):
 
     def error(self, t):
         # Fuzzy attempt to get the full token.
-        invalid_token = t.value.splitlines()[0].split()[0]
+        lines = t.value.splitlines()
+        if lines and not lines[0]:
+            # First character is a newline.
+            invalid_token = "newline"
+        else:
+            invalid_token = lines[0].split()[0]
+            invalid_token = f"'{invalid_token}'"
 
         self.errors.append(
-            (f"Expected whitespace, got '{invalid_token}'", self.lineno, self.index)
+            (f"Expected whitespace, got {invalid_token}", self.lineno, self.index)
         )
 
         # Skip over the bad command.

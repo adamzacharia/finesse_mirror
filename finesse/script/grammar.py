@@ -205,6 +205,10 @@ class KatYACC(Parser):
         # Already a list.
         return p[1]
 
+    @_("empty")
+    def number_list(self, p):
+        return []
+
     @_("NUMBER", "array", "number_list COMMA NUMBER", "number_list COMMA array")
     def number_list(self, p):
         if len(p) == 1:

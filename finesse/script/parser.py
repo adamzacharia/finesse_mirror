@@ -144,17 +144,11 @@ class KatParser(BaseKatParser):
         # newline
         self.text = f"{text}\n"
 
-        if LOGGER.isEnabledFor(logging.DEBUG):
-            LOGGER.debug("Inferred tokens:")
-            # `tokenize` returns a generator so we can't share it with the tokens = ... call below.
-            for token in lexer.tokenize(self.text):
-                LOGGER.debug(token)
-
         tokens = lexer.tokenize(self.text)
         parser.parse(tokens)
 
         errors = sorted(lexer.errors + parser.errors, key=lambda tup: tup[1])
-        if len(errors) > 0:
+        if errors:
             raise KatParserError.with_syntax_errors(errors, self.text)
 
         return self._build(parser, model)

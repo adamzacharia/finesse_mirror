@@ -50,10 +50,12 @@ def test_arrays(parser, mock_parser_fakebuild):
     )
 
 
-def test_empty_array_values_invalid(parser, mock_parser_fakebuild):
-    """Test that empty arrays are invalid."""
-    with pytest.raises(KatParserError):
-        parser.parse("model fakefield []")
+def test_empty_array_values_valid(parser, mock_parser_fakebuild):
+    """Test that empty arrays are valid."""
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield []")) == (
+        [[]],
+        {},
+    )
 
 
 def test_non_float_array_values_invalid(parser, mock_parser_fakebuild):
