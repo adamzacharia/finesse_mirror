@@ -141,15 +141,15 @@ class KatParameterLEX(Lexer):
 
     def _post_match_rparen(self):
         # Characters which may follow a ).
-        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
 
     def _post_match_rbracket(self):
         # Characters which may follow a ].
-        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
 
     def _post_match_number(self):
         # Characters which may follow a number.
-        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
 
     def _post_match_constant(self):
         # Same as number.
@@ -157,23 +157,23 @@ class KatParameterLEX(Lexer):
 
     def _post_match_keyword(self):
         # Characters which may follow a keyword or constant.
-        self._need_whitespace(exempt=("\n", ")"))
+        self._need_whitespace(exempt=("#", "\n", ")"))
 
     def _post_match_function(self):
         # Characters which may follow an action.
-        self._need_whitespace(exempt=("\n", "(", ")"))
+        self._need_whitespace(exempt=("#", "\n", "(", ")"))
 
     def _post_match_action(self):
         # Characters which may follow an action.
-        self._need_whitespace(exempt=("\n", "(", ")"))
+        self._need_whitespace(exempt=("#", "\n", "(", ")"))
 
     def _post_match_string(self):
         # Characters which may follow a string.
-        self._need_whitespace(exempt=("\n", ")"))
+        self._need_whitespace(exempt=("#", "\n", ")"))
 
     def _post_match_parameter(self):
         # Characters which may follow a parameter.
-        self._need_whitespace(exempt=("\n", ")", "="))
+        self._need_whitespace(exempt=("#", "\n", ")", "="))
 
     def _need_whitespace(self, exempt):
         """Push a whitespace matching state, if appropriate."""
@@ -365,9 +365,16 @@ class KatArrayParameterLEX(Lexer):
         return t
 
     def error(self, t):
-        command = t.value.splitlines()[0].split(" ")[0]
+        # Fuzzy attempt to get the full token. Because we're in the array state, get rid of allowed
+        # tokens.
+        invalid_token = t.value.splitlines()[0].split()[0].rstrip(",]")
+
         self.errors.append(
-            (f"Expected number or comma, got '{command}'", self.lineno, self.index)
+            (
+                f"Expected number or comma, got '{invalid_token}'",
+                self.lineno,
+                self.index,
+            )
         )
 
         # Skip over the bad command.
@@ -391,9 +398,11 @@ class KatWhitespaceLEX(Lexer):
         self.pop_state()
 
     def error(self, t):
-        command = t.value.splitlines()[0].split(" ")[0]
+        # Fuzzy attempt to get the full token.
+        invalid_token = t.value.splitlines()[0].split()[0]
+
         self.errors.append(
-            (f"Expected whitespace, got '{command}'", self.lineno, self.index)
+            (f"Expected whitespace, got '{invalid_token}'", self.lineno, self.index)
         )
 
         # Skip over the bad command.
