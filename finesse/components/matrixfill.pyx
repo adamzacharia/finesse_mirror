@@ -104,9 +104,6 @@ cdef class OutputFuncWrapper:
     def __call__(self, ws):
         return self.func(ws)
 
-    def __repr__(self):
-        return str(<unsigned int>self.func)
-
     @staticmethod
     cdef OutputFuncWrapper make_from_ptr(fptr_c_output f):
         cdef OutputFuncWrapper out = OutputFuncWrapper()
@@ -830,7 +827,6 @@ cdef extern from "../constants.h":
     double DEG2RAD
 
 
-
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
 cdef object c_mirror_fill(ConnectorWorkspace cws):
     r"""
@@ -1401,8 +1397,8 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_connections conns = <space_connections>ws.sc.ptrs
         double f0 = C_LIGHT / ws.sim.model_data.lambda0
-        double nr = ws.values.nr
-        double L = ws.values.L
+        double nr = ws.sv.nr
+        double L = ws.sv.L
         double pre_factor = 2 * PI * nr * L / C_LIGHT
         double epsilon0_c = ws.sim.model_data.EPSILON0_C
         double f_car
@@ -1410,8 +1406,8 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         double phi
         complex_t factor
 
-        double gouy_x = ws.values.gouy_x
-        double gouy_y = ws.values.gouy_y
+        double gouy_x = ws.sv.gouy_x
+        double gouy_y = ws.sv.gouy_y
 
         Py_ssize_t field_idx
         int n, m, i

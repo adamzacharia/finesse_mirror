@@ -302,6 +302,7 @@ class ParameterRef(Symbol):
 
     def __init__(self, param):
         self.__param = weakref.ref(param)
+        self.__name = f"{self.owner.name}.{self.parameter.name}"
 
     @property
     def parameter(self):
@@ -309,7 +310,7 @@ class ParameterRef(Symbol):
 
     @property
     def name(self):
-        return f"{self.owner.name}.{self.parameter.name}"
+        return self.__name
 
     @property
     def owner(self):
@@ -425,7 +426,7 @@ cdef class Parameter:
         new.__is_tunable = self.__is_tunable
         new.state = self.state
         new.__rebuild_flag = self.__rebuild_flag
-        new.__value = self.__value
+        new.__value = deepcopy(self.__value, memo)
         new.__component_type = self.__component_type
         new.__validator = self.__validator
 
@@ -453,6 +454,7 @@ cdef class Parameter:
             memo[id(self.__component()._model)].after_deepcopy.append(update_later)
         else:
             new.__component = weakref.ref(memo[id(self.component)])
+
         return new
 
     cdef __update_state(self):

@@ -10,7 +10,7 @@ import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import pd0_DC_output, pd1_DC_output, pd1_AC_output
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
 from finesse.detectors.general import Detector
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, ParameterState
 
 LOGGER = logging.getLogger(__name__)
 
@@ -76,14 +76,18 @@ class PowerDetectorDemod1(Detector):
                 ws.DC = sim.DC
                 ws.ac_node_id = sim.node_id(self._node)
                 ws.dc_node_id = sim.DC.node_id(self._node)
-                ws.is_audio_mixing = self.f.value.parameter is ws.AC.model.fsig.f
+
+                if self.f.state == ParameterState.Symbolic:
+                    ws.is_audio_mixing = self.f.value.owner is ws.AC.model.fsig
+                else:
+                    ws.is_audio_mixing = self.f.value is ws.AC.model.fsig.value
                 break
             else:
                 ws.DC = sim
                 ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
-        # Any weird situation where AC and DC homs are different?
+        # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 
         if ws.is_audio_mixing:

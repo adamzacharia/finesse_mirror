@@ -132,13 +132,11 @@ cdef class PD1Workspace(DetectorWorkspace):
             free(self.pre_set_beats[1])
 
 
-
-
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef c_pd1_AC_output(DetectorWorkspace dws):
+cdef object c_pd1_AC_output(DetectorWorkspace dws):
     """This expects a `PD1Workspace` input"""
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
@@ -167,17 +165,12 @@ cdef c_pd1_AC_output(DetectorWorkspace dws):
         return 2*tmp * ws.AC.model_data.EPSILON0_C * 0.5
 
 
-### FIX: for some stupid reason if this points to pd1_DC_output
-### it messes up the pointer to pd1_AC_output. So for testing the pd1
-### AC output I have to do this....?!?!               !!
-pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
-#                                                     ^^
+pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef c_pd1_DC_output(DetectorWorkspace dws):
+cdef object c_pd1_DC_output(DetectorWorkspace dws):
     """This expects a `PD1Workspace` input"""
-
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t f1, f2
@@ -212,7 +205,6 @@ cdef c_pd1_DC_output(DetectorWorkspace dws):
     else:
         return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
-
 cdef class PD0Workspace(DetectorWorkspace):
     cdef public:
         BaseSimulation DC
@@ -229,7 +221,6 @@ pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 @cython.initializedcheck(False)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
     """This expects a `PD1Workspace` input"""
-
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i

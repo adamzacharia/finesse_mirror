@@ -7,7 +7,7 @@ from finesse.element import model_parameter, Rebuild
 from finesse.components.matrixfill import siggen_fill_rhs, SignalGeneratorWorkspace
 
 
-@model_parameter("amplitude", 1, Rebuild.NA, units="V")
+@model_parameter("amplitude", 1, Rebuild.NA, units="arb")
 @model_parameter("phase", 0, Rebuild.NA, units="degrees")
 class SignalGenerator(Connector):
     """Represents a signal generator which produces a signal with a given amplitude and phase.
