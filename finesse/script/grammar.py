@@ -9,12 +9,7 @@ import logging
 from sly import Parser
 
 from finesse.script.spec import KatSpec
-from finesse.script.lexer import (
-    KatLEX,
-    KatParameterLEX,
-    KatSingleQuoteStringLEX,
-    KatDoubleQuoteStringLEX,
-)
+from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
 
 KATSPEC = KatSpec()
 
@@ -34,10 +29,7 @@ class KatYACC(Parser):
 
     # Grab the tokens this parser uses from the various tokenisers.
     tokens = set.union(
-        KatLEX.tokens,
-        KatParameterLEX.tokens,
-        KatSingleQuoteStringLEX.tokens,
-        KatDoubleQuoteStringLEX.tokens,
+        KatLEX.tokens, KatParameterLEX.tokens, KatArrayParameterLEX.tokens
     )
 
     literals = {"="}
@@ -109,7 +101,15 @@ class KatYACC(Parser):
         p[0].append(p[1])
         return p[0]
 
-    @_("KEYWORD", "PARAMETER", "action", "string", "expr", "array")
+    @_(
+        "KEYWORD",
+        "PARAMETER",
+        "SINGLE_QUOTED_STRING",
+        "DOUBLE_QUOTED_STRING",
+        "action",
+        "expr",
+        "array",
+    )
     def value(self, p):
         return p[0]
 
@@ -125,19 +125,6 @@ class KatYACC(Parser):
     @_("ACTION params", "ACTION LPAREN params RPAREN")
     def action(self, p):
         return (p.ACTION, p.params)
-
-    @_(
-        "SQUOTE SQUOTE",
-        "DQUOTE DQUOTE",
-        "SQUOTE UNESCAPED_STRING SQUOTE",
-        "DQUOTE UNESCAPED_STRING DQUOTE",
-    )
-    def string(self, p):
-        try:
-            string = getattr(p, "UNESCAPED_STRING")
-        except KeyError:
-            string = ""
-        return string
 
     @_(
         "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",

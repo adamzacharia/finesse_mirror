@@ -33,8 +33,6 @@ def test_strings_cannot_have_newlines(parser, mock_parser_fakebuild):
     with pytest.raises(KatParserError):
         parser.parse('model fakefield "my \nstring"')
     with pytest.raises(KatParserError):
-        parser.parse('model fakefield "my \rstring"')
-    with pytest.raises(KatParserError):
         parser.parse('model fakefield "my \n\rstring"')
     with pytest.raises(KatParserError):
         parser.parse('model fakefield "my \r\nstring"')

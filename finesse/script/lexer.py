@@ -12,6 +12,27 @@ LOGGER = logging.getLogger(__name__)
 KATSPEC = KatSpec()
 
 
+def _number_str_to_obj(value):
+    if re.match(".*[pnumkMGT]$", value):
+        value = value.replace("p", "e-12")
+        value = value.replace("n", "e-9")
+        value = value.replace("u", "e-6")
+        value = value.replace("m", "e-3")
+        value = value.replace("k", "e3")
+        value = value.replace("M", "e6")
+        value = value.replace("G", "e9")
+        value = value.replace("T", "e12")
+
+    if "j" in value:
+        value = complex(value)
+    else:
+        value = float(value)
+        if value.is_integer():
+            value = int(value)
+
+    return value
+
+
 class KatLEX(Lexer):
     """Kat lexer, default state."""
 
@@ -23,11 +44,16 @@ class KatLEX(Lexer):
 
     def __init__(self):
         self.has_namespace = False
-        self.nesting = []
+        self.parenthesis_nesting = []
+        self.function_parenthesis_nesting = []
+        self.bracket_nesting = []
+
+        # Global state.
         self.errors = []
 
     @_(r"\n+")
     def NEWLINE(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         self.lineno += t.value.count("\n")
 
     @_(r"\b[a-zA-Z_][a-zA-Z0-9_]*\b")
@@ -39,7 +65,6 @@ class KatLEX(Lexer):
         alternatively "myname" on its own will trigger it since "myname" is not a namespace. In the
         latter case the "model" namespace is assumed.
         """
-
         is_namespace_token = KATSPEC.is_namespace(t.value)
 
         if not self.has_namespace and is_namespace_token:
@@ -59,6 +84,10 @@ class KatLEX(Lexer):
 
             t.type = "FIELD"
             self.push_state(KatParameterLEX)
+            # Reset the namespace flag.
+            self.has_namespace = False
+
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
 
         return t
 
@@ -71,7 +100,10 @@ class KatLEX(Lexer):
                 self.index,
             )
         )
-        self.index += len(command)
+
+        # Skip over the bad command.
+        self.index += len(t.value)
+
         return t
 
 
@@ -88,12 +120,11 @@ class KatParameterLEX(Lexer):
         TIMES,
         DIVIDE,
         COMMA,
-        SQUOTE,
-        DQUOTE,
+        SINGLE_QUOTED_STRING,
+        DOUBLE_QUOTED_STRING,
         LPAREN,
         RPAREN,
         LBRACKET,
-        RBRACKET,
         NUMBER,
     }
 
@@ -108,83 +139,145 @@ class KatParameterLEX(Lexer):
     ignore = " \t"
     ignore_comment = "#.*"
 
+    def _post_match_rparen(self):
+        # Characters which may follow a ).
+        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+
+    def _post_match_rbracket(self):
+        # Characters which may follow a ].
+        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+
+    def _post_match_number(self):
+        # Characters which may follow a number.
+        self._need_whitespace(exempt=("\n", ")", ",", "+", "-", "*", "/"))
+
+    def _post_match_constant(self):
+        # Same as number.
+        self._post_match_number()
+
+    def _post_match_keyword(self):
+        # Characters which may follow a keyword or constant.
+        self._need_whitespace(exempt=("\n", ")"))
+
+    def _post_match_function(self):
+        # Characters which may follow an action.
+        self._need_whitespace(exempt=("\n", "(", ")"))
+
+    def _post_match_action(self):
+        # Characters which may follow an action.
+        self._need_whitespace(exempt=("\n", "(", ")"))
+
+    def _post_match_string(self):
+        # Characters which may follow a string.
+        self._need_whitespace(exempt=("\n", ")"))
+
+    def _post_match_parameter(self):
+        # Characters which may follow a parameter.
+        self._need_whitespace(exempt=("\n", ")", "="))
+
+    def _need_whitespace(self, exempt):
+        """Push a whitespace matching state, if appropriate."""
+        if self.text[self.index] not in exempt:
+            # The next character should be whitespace.
+            LOGGER.debug("Pushing state to KatWhitespaceLEX")
+            self.push_state(KatWhitespaceLEX)
+
     @_(r"\n+")
     def NEWLINE(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         self.lineno += t.value.count("\n")
-        if not self.nesting:
+
+        if (
+            not self.parenthesis_nesting
+            and not self.function_parenthesis_nesting
+            and not self.bracket_nesting
+        ):
             # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
+            LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
-            self.has_namespace = False
             return t
 
-    @_(r"\'")
-    def SQUOTE(self, t):
-        self.push_state(KatSingleQuoteStringLEX)
+    # Two single quotes surrounding zero or more of "any character that's not a single quote, a
+    # backslash, or a linebreak" or "a backslash followed by any character".
+    @_(r"\'(?:[^\'\\\n]|\\.)*\'")
+    def SINGLE_QUOTED_STRING(self, t):
+        # Get rid of escape characters.
+        t.value = t.value.replace("\\n", "\n")
+        t.value = t.value.replace("\\r", "\r")
+        t.value = t.value.replace("\\", "")
+        # Get rid of the quotes.
+        t.value = t.value[1:-1]
+
+        self._post_match_string()
+
         return t
 
-    @_(r"\"")
-    def DQUOTE(self, t):
-        self.push_state(KatDoubleQuoteStringLEX)
+    # Two double quotes surrounding zero or more of "any character that's not a double quote, a
+    # backslash, or a linebreak" or "a backslash followed by any character".
+    @_(r"\"(?:[^\"\\\n]|\\.)*\"")
+    def DOUBLE_QUOTED_STRING(self, t):
+        # Get rid of escape characters.
+        t.value = t.value.replace("\\n", "\n")
+        t.value = t.value.replace("\\r", "\r")
+        t.value = t.value.replace("\\", "")
+        # Get rid of the quotes.
+        t.value = t.value[1:-1]
+
+        self._post_match_string()
+
         return t
 
     @_(r"\(")
     def LPAREN(self, t):
-        self.nesting.append(("(", self.lineno))
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.parenthesis_nesting.append(("(", self.lineno))
+
         return t
 
     @_(r"\)")
     def RPAREN(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         try:
-            assert self.nesting.pop()[0] == "("
+            assert self.parenthesis_nesting.pop()[0] == "("
         except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
+
+        self._post_match_rparen()
+
         return t
 
     @_(r"\[")
     def LBRACKET(self, t):
-        self.nesting.append(("[", self.lineno))
-        return t
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.bracket_nesting.append(("[", self.lineno))
 
-    @_(r"\]")
-    def RBRACKET(self, t):
-        try:
-            assert self.nesting.pop()[0] == "["
-        except (IndexError, AssertionError):
-            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
+        LOGGER.debug("Pushing state to KatArrayParameterLEX")
+        self.push_state(KatArrayParameterLEX)
+
         return t
 
     # Number token including scientific notation, float, or +/- inf.
     @_(
-        r"(\B[+-])?inf\b",
-        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*\.?\d*)?j?([pnumkMGT])?\b",
+        r"(\B[+-])?inf",
+        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*\.?\d*)?j?([pnumkMGT])?",
     )
     def NUMBER(self, t):
-        if re.match(".*[pnumkMGT]$", t.value):
-            t.value = t.value.replace("p", "e-12")
-            t.value = t.value.replace("n", "e-9")
-            t.value = t.value.replace("u", "e-6")
-            t.value = t.value.replace("m", "e-3")
-            t.value = t.value.replace("k", "e3")
-            t.value = t.value.replace("M", "e6")
-            t.value = t.value.replace("G", "e9")
-            t.value = t.value.replace("T", "e12")
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        t.value = _number_str_to_obj(t.value)
+        self._post_match_number()
 
-        if "j" in t.value:
-            t.value = complex(t.value)
-        else:
-            t.value = float(t.value)
-            if t.value.is_integer():
-                t.value = int(t.value)
         return t
 
     # This has to be a method because we want NUMBER to take precedence.
     @_(r"-")
     def MINUS(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         return t
 
     # This has to be a method because we want NUMBER to take precedence.
     @_(r"\+")
     def PLUS(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         return t
 
     # Since this uses quite a generic expression, this is last.
@@ -192,16 +285,24 @@ class KatParameterLEX(Lexer):
     def ID(self, t):
         if t.value in KATSPEC.keywords:
             t.type = "KEYWORD"
-        elif t.value in KATSPEC.functions:
-            t.value = KATSPEC.functions[t.value]
-            t.type = "FUNCTION"
+            self._post_match_keyword()
         elif t.value in KATSPEC.constants:
             t.value = KATSPEC.constants[t.value]
             t.type = "CONSTANT"
+            self._post_match_constant()
+        elif t.value in KATSPEC.functions:
+            t.value = KATSPEC.functions[t.value]
+            t.type = "FUNCTION"
+            self._post_match_function()
         elif t.value in KATSPEC.actions:
             t.type = "ACTION"
+            self._post_match_action()
         else:
             t.type = "PARAMETER"
+            self._post_match_parameter()
+
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+
         return t
 
     def error(self, t):
@@ -209,51 +310,96 @@ class KatParameterLEX(Lexer):
         self.errors.append(
             (f"Parameter '{command}' unrecognised", self.lineno, self.index)
         )
-        self.index += len(command)
-        return t
 
+        # Skip over the bad command.
+        self.index += len(t.value)
 
-class KatSingleQuoteStringLEX(Lexer):
-    tokens = {UNESCAPED_STRING, SQUOTE}
-
-    # Match any string except unescaped single quotes.
-    @_(r"(\\\'|[^'\n\r])+")
-    def UNESCAPED_STRING(self, t):
-        # Get rid of escape characters.
-        t.value = t.value.replace("\\n", "\n")
-        t.value = t.value.replace("\\r", "\r")
-        t.value = t.value.replace("\\", "")
-        return t
-
-    @_(r"\'")
-    def SQUOTE(self, t):
+        LOGGER.debug("Popping state from KatParameterLEX")
         self.pop_state()
+
+        return t
+
+
+class KatArrayParameterLEX(Lexer):
+    """Lexer to match array contents."""
+
+    tokens = {COMMA, NUMBER, LBRACKET, RBRACKET}
+
+    # Ignored patterns.
+    ignore = " \t"
+    ignore_comment = "#.*"
+
+    COMMA = r"\,"
+
+    # Number token including scientific notation, float, or +/- inf.
+    @_(
+        r"(\B[+-])?inf",
+        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*\.?\d*)?j?([pnumkMGT])?",
+    )
+    def NUMBER(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        t.value = _number_str_to_obj(t.value)
+
+        return t
+
+    @_(r"\[")
+    def LBRACKET(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.bracket_nesting.append(("[", self.lineno))
+        return t
+
+    @_(r"\]")
+    def RBRACKET(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        try:
+            assert self.bracket_nesting.pop()[0] == "["
+        except (IndexError, AssertionError):
+            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
+
+        if not self.bracket_nesting:
+            # We've reached the end of the topmost array.
+            LOGGER.debug("Popping state from KatArrayParameterLEX")
+            self.pop_state()
+            self._post_match_rbracket()
+
         return t
 
     def error(self, t):
-        self.errors.append((f"Extraneous ' in string", self.lineno, self.index))
+        command = t.value.splitlines()[0].split(" ")[0]
+        self.errors.append(
+            (f"Expected number or comma, got '{command}'", self.lineno, self.index)
+        )
+
+        # Skip over the bad command.
         self.index += len(t.value)
-        return t
 
-
-class KatDoubleQuoteStringLEX(Lexer):
-    tokens = {UNESCAPED_STRING, DQUOTE}
-
-    # Match any string except unescaped double quotes.
-    @_(r"(\\\"|[^\"\n\r])+")
-    def UNESCAPED_STRING(self, t):
-        # Get rid of escape characters.
-        t.value = t.value.replace("\\n", "\n")
-        t.value = t.value.replace("\\r", "\r")
-        t.value = t.value.replace("\\", "")
-        return t
-
-    @_(r"\"")
-    def DQUOTE(self, t):
+        LOGGER.debug("Popping state from KatArrayParameterLEX")
         self.pop_state()
+
         return t
+
+
+class KatWhitespaceLEX(Lexer):
+    """Lexer solely to match a single whitespace token then popping state."""
+
+    tokens = {}
+
+    @_(r"[ \t]+")
+    def WHITESPACE(self, t):
+        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        LOGGER.debug("Popping state from KatWhitespaceLEX")
+        self.pop_state()
 
     def error(self, t):
-        self.errors.append((f'Extraneous " in string', self.lineno, self.index))
+        command = t.value.splitlines()[0].split(" ")[0]
+        self.errors.append(
+            (f"Expected whitespace, got '{command}'", self.lineno, self.index)
+        )
+
+        # Skip over the bad command.
         self.index += len(t.value)
+
+        LOGGER.debug("Popping state from KatWhitespaceLEX")
+        self.pop_state()
+
         return t
