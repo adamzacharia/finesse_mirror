@@ -9,6 +9,7 @@ from ....util import (
     model_elements_equivalent,
     detectors_equivalent,
 )
+from finesse.element import ParameterState
 
 
 @pytest.fixture(scope="module")
@@ -34,6 +35,18 @@ def test_deep_copied_model_ids_dont_match(deep_copied_model):
     """Check that deep copied model IDs are different."""
     original, copied = deep_copied_model
     assert id(original) != id(copied)
+
+
+def test_deep_copied_model_element_symbols(deep_copied_model):
+    A, B = deep_copied_model
+    for a, b in zip(A.elements.values(), B.elements.values()):
+        for pa, pb in zip(a.parameters, b.parameters):
+            if pa.state == ParameterState.Symbolic:
+                # if symbolic make sure refs point to new refs
+                for sa, sb in zip(pa.value.parameters(), pb.value.parameters()):
+                    assert sa.owner is not sb.owner
+            else:
+                assert pa.value == pb.value
 
 
 def test_deep_copied_model_have_same_properties(deep_copied_model):
