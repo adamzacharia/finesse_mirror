@@ -3,7 +3,7 @@
 .. _transforming_beam_param:
 
 Transformation of the beam parameter
-====================================
+************************************
 
 A beam parameter is, in general, transformed when a beam passes
 from one medium into another by interacting with some optical

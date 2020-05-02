@@ -1,8 +1,7 @@
 .. _documenting:
 
-=================================
 Contributing to the Documentation
-=================================
+---------------------------------
 
 Here we will describe the procedure through which to contribute to these Finesse documentation pages
 and guidelines for conventions and styles to use. The documentation is built with `Sphinx
@@ -10,7 +9,7 @@ and guidelines for conventions and styles to use. The documentation is built wit
 (reST) for formatting and markdown support.
 
 Structure of the Project
-========================
+************************
 
 The directory structure of the project is shown in the figure below. Each directory within
 ``finesse/docs/source/`` contains the documentation files which these pages are built from. The
@@ -49,7 +48,8 @@ different topic within the introduction then you would simply add the name of th
 toctree directive list.
 
 Comments and Todo items
-=======================
+***********************
+
 The `.. todo::` directive will add a highlighted todo item in the manual, these should be used only
 as placeholders for larger sections, such as  `.. todo:: This section is missing` for a missing
 section. For internal todo items such as 'fix this later' a simple comment can be used, for example:
@@ -58,7 +58,7 @@ section. For internal todo items such as 'fix this later' a simple comment can b
 .. Todo test
 
 Writing Sphinx Compatible Docstrings
-====================================
+************************************
 
 To produce well formatted API documentation for Finesse, all module, class and function docstrings
 will be written in the `numpydoc <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style
@@ -96,7 +96,7 @@ retrieve it.
     The above docstrings result in the :attr:`.Surface.phi` documentation page.
 
 Linking to internal and external module objects
------------------------------------------------
+***********************************************
 
 Sphinx enables you to cross-reference modules, classes, functions and attributes both
 internal to the project and external to it. To cross-reference an internal object (or
@@ -181,12 +181,12 @@ above. An example follows for the :attr:`Model.network` attribute which creates 
         return self.__network
 
 Documenting cython extensions
------------------------------
+*****************************
 
 See :ref:`cython_documenting`.
 
 Showing output from inline scripts
-==================================
+**********************************
 
 The `jupyter-sphinx <https://jupyter-sphinx.readthedocs.io/>`__ extension is available which
 provides the ability to execute code embedded in the documentation in a Jupyter kernel, then show
@@ -202,7 +202,7 @@ showing line numbers, importing and showing the contents of scripts on the file 
 `the jupyter-sphinx documentation <https://jupyter-sphinx.readthedocs.io/>`__ for more information.
 
 Building the Documentation
-==========================
+**************************
 
 The documentation can be built using the Makefile provided within the ``docs`` directory. Run
 ``make`` with no arguments to print a list of available output formats. The most common output

@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
 Selecting the modes to model
-============================
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Models in |Finesse| are, by default, created as plane-wave representations
 of the underlying configuration. This can be switched to a modal basis by
@@ -9,7 +9,7 @@ specifying the mode indices that should be modelled by the system. There
 are a few key ways in which this can be done, as outlined in the sections below.
 
 Maximum TEM order
------------------
+`````````````````
 
 Set a value for the maximum TEM (termed `maxtem` for short) order. Users
 of previous version of |Finesse| will be familiar with this option. By
@@ -34,7 +34,7 @@ You can switch a model back to a plane wave representation by setting the
 ``maxtem`` attribute to ``None`` or ``"off"``.
 
 Selection method
-----------------
+````````````````
 
 One of the main new features of modelling HOMs in |Finesse| 3 is the ability
 to select the modes you want to model rather than including all modes up to
@@ -72,7 +72,7 @@ Sagittal (y) modes up to the current maxtem value (5 from previous case):
     print(model.homs)
 
 Assigning to modes property
----------------------------
+```````````````````````````
 
 The :attr:`finesse.model.Model.homs` property that we have seen plenty of times
 on this page returns a copy of the underlying mode indices array in the model. This
@@ -97,7 +97,7 @@ Or a list of tuples (any iterable of length two iterables will work):
     print(model.homs)
 
 Including additional modes
---------------------------
+``````````````````````````
 
 The model class also provides a :meth:`finesse.model.Model.include_modes` method
 for inserting additional modes (at the correct, sorted position of the mode indices

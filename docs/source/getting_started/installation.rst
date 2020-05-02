@@ -1,5 +1,5 @@
 Installation
-============
+------------
 
 For most users we recommend installing the **release version** of Finesse as this will
 always be the most stable. Any bugs found in release versions can be debugged more
@@ -7,13 +7,13 @@ easily than in an arbitrary development version, so subsequent minor releases wi
 typically address these issues faster.
 
 Release version
----------------
+***************
 
 *Finesse 3 is still under active development. There is currently no release version available. You
 can find the executables for the stable Finesse 2 at* `<http://www.gwoptics.org/finesse>`_.
 
 From source
------------
+***********
 
 .. note::
 
@@ -24,7 +24,8 @@ From source
 Follow the steps below to install the latest state of Finesse 3. Make sure to follow the guide
 corresponding to the system you are installing to.
 
-.. rubric:: Linux / MacOS (Unix)
+Linux / MacOS (Unix)
+~~~~~~~~~~~~~~~~~~~~
 
 1. If you have not already done so, install the `Conda package manager <https://docs.conda.io/en/latest/miniconda.html>`_.
 
@@ -57,7 +58,8 @@ corresponding to the system you are installing to.
 
    in the root directory of your local copy of the Finesse 3 repository.
 
-.. rubric:: Windows
+Windows
+~~~~~~~
 
 1. If you have not already done so, install the `Conda package manager <https://docs.conda.io/en/latest/miniconda.html>`_.
 
@@ -131,7 +133,7 @@ latest changes on master from the repository) will be reflected in a version ins
 in this way.
 
 Keeping your development version up to date
--------------------------------------------
+*******************************************
 
 If you want to use all the new features of Finesse 3 as they are developed then you will
 need to pull changes from the repository as and when you need them. To do this, simply run::
@@ -144,7 +146,7 @@ to re-build the Cython extensions. On Linux / MacOS this means just repeating st
 Windows you should repeat step 9, from the above guides.
 
 Troubleshooting installation from source on Windows
----------------------------------------------------
+***************************************************
 
 A number of different errors may occur when attempting to install Finesse 3 from
 source on Windows. The list below should be a comprehensive guide to addressing

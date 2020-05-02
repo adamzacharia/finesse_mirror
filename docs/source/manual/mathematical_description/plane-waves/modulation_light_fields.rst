@@ -1,7 +1,7 @@
 .. _modulation_of_light_fields:
 
 Modulation of light fields
-==========================
+**************************
 
 In principle, all parameters of a light field can be modulated. This section
 describes the modulation of the amplitude, phase and frequency of the light.
@@ -16,7 +16,7 @@ differ for different types of modulation and different modulation strenghts.
 .. _phase_mod:
 
 Phase Modulation
-----------------
+~~~~~~~~~~~~~~~~
 
 Phase modulation can create a large number of sidebands. The number of
 sidebands with noticeable power depends on the modulation strength (or
@@ -104,7 +104,7 @@ Equation :eq:`bessel0`, i.e.
 .. _freq_mod:
 
 Frequency modulation
---------------------
+~~~~~~~~~~~~~~~~~~~~
 
 For small modulation, indices, phase modulation and frequency
 modulation can be understood as different descriptions of the same
@@ -124,7 +124,7 @@ shifted by the modulation) and :math:`\omega_m` the modulation frequency (how
 .. _amp_mod:
 
 Amplitude modulation
---------------------
+~~~~~~~~~~~~~~~~~~~~
 
 In contrast to phase modulation, (sinusoidal) amplitude modulation
 always generates exactly two sidebands.  Furthermore, a natural

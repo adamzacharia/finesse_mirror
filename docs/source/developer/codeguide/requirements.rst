@@ -2,9 +2,8 @@
 
 .. _requirements_guide:
 
-=================================
 Adding and modifying dependencies
-=================================
+*********************************
 
 |Finesse| manages its dependencies via `pip <https://pip.pypa.io/en/stable/>`_ using ``requirements`` files. These files
 work in conjunction with the Conda ``environment`` file to allow ease-of-use through Conda environments, with a single
@@ -21,7 +20,7 @@ In addition to the above requirements files, |Finesse| uses separate ``install_r
 is based on following the best practices recommended in the `Python packaging guides <https://packaging.python.org/discussions/install-requires-vs-requirements/>`_.
 
 Adding a package to the requirements
-------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The process outlined below should be adhered to when adding a package to any of the requirements categories.
 
@@ -48,7 +47,7 @@ The process outlined below should be adhered to when adding a package to any of 
    b. the ``EXTRAS`` dict in ``setup.py`` if it is any other type of package.
 
 Changing the pinned version of a requirement
---------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Follow the process below to modify the version of an existing requirement.
 
@@ -73,7 +72,7 @@ Follow the process below to modify the version of an existing requirement.
    to merge the changes.
 
 Removing a required package
----------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Occasionally, we may want to remove a package from the requirements if it is no longer used (typically when a better solution
 to some problem has been found using a new / existing package). In this case, the process outlined here should be followed
