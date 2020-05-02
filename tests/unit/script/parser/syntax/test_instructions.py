@@ -6,11 +6,11 @@ from finesse.script import KatParserError
 
 def test_components_with_no_name_invalid(parser, mock_parser_fakebuild):
     """Test components with no name throw an error."""
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"1"):
         parser.parse("l 1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"1"):
         parser.parse("l 1 l1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"1"):
         parser.parse("l 1 k1=1")
 
 
@@ -28,47 +28,47 @@ def test_detectors_with_no_name_invalid(parser, mock_parser_fakebuild):
 # We have to use the real parser here because the error is raised in the build step.
 def test_namespace_and_name_together_invalid(parser):
     """Test putting the namespace and name together is invalid."""
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"laserl1"):
         parser.parse("laserl1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"laserl1"):
         parser.parse("laserl1 P=1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"laserl1"):
         parser.parse("laserl1 (P=1)")
 
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"las"):
         parser.parse("las")  # mistyped 'l as', i.e. a laser called "as".
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"las"):
         parser.parse("las P=1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"las"):
         parser.parse("las (P=1)")
 
 
 def test_parameters_together_invalid(parser, mock_parser_fakebuild):
     """Test putting the parameters together is invalid."""
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("laser l1 P=1f=2")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("laser l1 (P=1f=2)")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("laser l1 P=1f=2phase=3")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("laser l1 (P=1f=2phase=3)")
 
     # Just in case "1f" above could be misconstrued as 1 femto, test a component with a
     # parameter that doesn't start with an SI prefix...
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("mirror m1 R=0.9L=0.1")
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("mirror m1 (R=0.9L=0.1)")
 
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("fake value P=1[[1, 0], [0, 1]]")
 
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("fake value (1+1)(1+1)")
 
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("fake value [[1, 0], [0, 1]][[1, 0], [0, 1]]")
 
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"whitespace"):
         parser.parse("fake value [[1, 0], [0, 1]]P=1")
