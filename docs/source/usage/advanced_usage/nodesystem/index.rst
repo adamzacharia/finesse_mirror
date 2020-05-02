@@ -2,7 +2,7 @@
 .. include:: /defs.hrst
 
 The Port and Node System
-========================
+************************
 
 One of the key structural improvements made to |Finesse| is the introduction of a flexible
 port and node system. This system underpins the code structure of |Finesse| as all couplings

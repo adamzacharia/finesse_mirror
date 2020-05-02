@@ -2,9 +2,8 @@
 
 .. advanced_usage:
 
-=================
 Using |Finesse| 3
-=================
+-----------------
 
 The implementation of Finesse 3 into Python allows for more advanced features than
 previous iterations of the software. In this section we will explore some of these

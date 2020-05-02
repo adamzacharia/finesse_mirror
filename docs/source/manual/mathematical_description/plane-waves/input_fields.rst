@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
 Input fields or the 'right hand side' vector
-============================================
+********************************************
 
 After the set of linear equations for a system has been determined, the input
 fields have to be given by the user. The respective fields are entered into the
@@ -16,10 +16,10 @@ generators.
    :depth: 2
 
 Carrier frequencies
--------------------
+~~~~~~~~~~~~~~~~~~~
 
 Laser
-~~~~~
+^^^^^
 
 The principal light sources are, of course, the lasers. They are connected to
 one optical node only. The input power is specified by the user in the input
@@ -41,7 +41,7 @@ when amplitude detectors are used. Instead, one obtains more intuitive numbers
 from which the respective light power can be easily computed.
 
 Modulators
-~~~~~~~~~~
+^^^^^^^^^^
 
 Modulators produce non-zero entries in the carrier RHS vector for every
 modulation sideband generated. Depending on the order (:math:`k\ge 0`) and the
@@ -68,7 +68,7 @@ mod}<0`) we get :math:`\varphi=-\dots`, for 'upper' sidebands (:math:`f_{\rm
 mod}>0`) it is :math:`\varphi=+\dots`.
 
 Signal frequencies
-------------------
+~~~~~~~~~~~~~~~~~~
 
 The most complex light fields are the signal sidebands. They can be generated
 by many different types of modulation inside the interferometer (signal
@@ -153,7 +153,7 @@ frequency offset of :math:`\pm\w_s` to the carrier) which can be written as:
    \end{array}
 
 Mirror
-~~~~~~
+^^^^^^
 
 .. _fig_mirror_mod:
 .. figure:: images/mirror_modulation.*
@@ -282,7 +282,7 @@ surface, but with a slightly different phase:
    \end{array}
 
 Beam splitter
-~~~~~~~~~~~~~
+^^^^^^^^^^^^^
 
 When the signal frequency is applied to the beam splitter, the reflected light
 is modulated in phase. In fact, the same computations as for mirrors can be
@@ -301,7 +301,7 @@ modulation have different phases. The amplitude and phases compute to:
    \end{aligned}
 
 Space
-~~~~~
+^^^^^
 
 For interferometric gravitational wave detectors, the 'free space' is an
 important source for a signal frequency: a passing gravitational wave modulates
@@ -328,7 +328,7 @@ sideband amplitude of:
    \end{aligned}
 
 Laser
-~~~~~
+^^^^^
 
 A laser has three types of signal modulation available: phase, frequency and
 amplitude. These are treated as in :ref:`modulation_of_light_fields`.
@@ -391,7 +391,7 @@ with sidebands
    \end{array}
 
 Modulator
-~~~~~~~~~
+^^^^^^^^^
 
 Signal frequencies at a modulator are treated as 'phase noise'. See Section
 :ref:`phasenoise` for details. The electric field that leaves the modulator can
@@ -426,7 +426,7 @@ The sideband amplitudes are:
    \end{array}
 
 TODO
-----
+~~~~
 
 - Swap from using :math:`a_s` to :math:`a_e` (?), and mention electrical inputs
   rather than fsig everywhere
@@ -434,7 +434,7 @@ TODO
 - Update each components signal modulation text as we go
 
 - Insert something like the following, maybe not in this section:
-  
+
   - As we must generate a conjugate pair of sidebands, one may think that we
     need to carry two electrical fields throughout the simulation. To get
     around this, |Finesse| instead carries the *conjugate* of the lower optical

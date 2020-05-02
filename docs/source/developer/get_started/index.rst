@@ -1,8 +1,7 @@
 .. _dev_get_started:
 
-========================================
 Getting started with Finesse development
-========================================
+----------------------------------------
 
 Finesse 3 is an open source program where any contributions (of any size) from
 members of the optical simulation community are welcome and encouraged.
@@ -10,7 +9,7 @@ members of the optical simulation community are welcome and encouraged.
 The project is hosted on `<https://git.ligo.org/finesse/finesse3>`_.
 
 Submitting a bug report
------------------------
+***********************
 
 If you encounter a bug in the code or documentation, especially in a release version, do
 not hesitate to submit an issue to the `Issue Tracker <https://git.ligo.org/finesse/finesse3/issues>`_.
@@ -37,7 +36,7 @@ result - in particular the equations used.
 .. _how_to_contribute:
 
 Contributing to the project
----------------------------
+***************************
 
 For more in-depth guides on the points in this section see the pages below.
 
@@ -48,7 +47,8 @@ For more in-depth guides on the points in this section see the pages below.
 
 These pages are also linked when relevant in the numbered list below.
 
-.. rubric:: How to contribute
+How to contribute
+~~~~~~~~~~~~~~~~~
 
 The preferred way to contribute to Finesse is to fork the `main repository <https://git.ligo.org/finesse/finesse3>`_
 on the LIGO GitLab server, work on this copy of the code then submit a "merge request".

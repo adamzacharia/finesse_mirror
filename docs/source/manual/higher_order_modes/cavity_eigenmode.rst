@@ -3,7 +3,7 @@
 .. _cav_eigenmode:
 
 Cavity eigenmodes
-=================
+*****************
 
 A cavity eigenmode is defined as the optical field whose spatial properties are such that the field
 after one round-trip through the cavity will be exactly the same as the injected field :cite:`LivingReview`. In the

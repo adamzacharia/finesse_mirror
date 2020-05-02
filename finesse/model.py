@@ -543,7 +543,7 @@ class Model:
             if self.__spatial_type == SpatialType.MODAL:
                 self.__spatial_type = SpatialType.PLANE
                 LOGGER.info(
-                    f"Turning off HOMs --> switching model: {self} to plane waves"
+                    f"Turning off HOMs --> switching model: {self!r} to plane waves"
                 )
             self.__homs = np.zeros(1, dtype=(np.intc, 2))
             self.__maxtem = None
@@ -551,7 +551,7 @@ class Model:
         else:
             if self.__spatial_type == SpatialType.PLANE:
                 self.__spatial_type = SpatialType.MODAL
-                LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
+                LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
             self.__homs = make_modes(maxtem=value)
             self.__maxtem = value
@@ -573,7 +573,7 @@ class Model:
 
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
-            LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
+            LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
@@ -608,7 +608,7 @@ class Model:
         """
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
-            LOGGER.info(f"Turning on HOMs --> switching model: {self} to modal.")
+            LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
         if maxtem is None:
             maxtem = self.maxtem
@@ -2454,7 +2454,7 @@ class Model:
                     cav.clear_ABCD_cache()
             return lt
 
-        LOGGER.info(f"Beam trace triggered on {self}")
+        LOGGER.info(f"Beam trace triggered on {self!r}")
 
         trace_results = OrderedDict()
 

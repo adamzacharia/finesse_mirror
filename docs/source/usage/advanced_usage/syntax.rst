@@ -2,12 +2,14 @@
 .. include:: /defs.hrst
 
 Syntax
-======
+******
+
 Finesse 3's `kat` syntax is similar in style to that seen in Finesse 2, however
 there are many changes to the details. Here, we show the changes made in the
 new syntax, and example usages.
 
-.. rubric:: Component Definitions
+Component Definitions
+~~~~~~~~~~~~~~~~~~~~~
 
 Component definitions now mirror their Python constructor signatures. Both
 positional and keyword arguments are supported. Additionally, any components
@@ -42,7 +44,8 @@ multiple lines. Some examples are shown below::
         Rcx=1.1
     )
 
-.. rubric:: Ports and Nodes
+Ports and Nodes
+~~~~~~~~~~~~~~~
 
 Users of Finesse 2 may have noticed that none of the example component
 definitions above mention which nodes they are connected to. This is due to a
@@ -64,7 +67,8 @@ explanation, see :ref:`ports`. Some brief examples are shown below::
     pd trans m2.p2.o  # Outgoing beam at port p2
 
 
-.. rubric:: Variables, Constants and References
+Variables, Constants and References
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In Finesse 2, in order to make a parameter of one component track another, a
 combination of `set` and `put` commands would have to be used::
@@ -94,7 +98,8 @@ Additionally, parameters can be used in expressions, removing the need for the
         phi=cos(&l1.P)
     )
 
-.. rubric:: Sub-models
+Sub-models
+~~~~~~~~~~
 
 Finesse 3 also supports defining groups of components in a sub-model file, from
 which ports and parameters can be defined. For example, take the following

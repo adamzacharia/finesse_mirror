@@ -1,5 +1,5 @@
 A note on ``cdef`` classes in ``.pxd`` files
-============================================
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 If you are adding to / making an extension which includes `.pxd` files, such as the :mod:`.finesse.cmath`
 extension, then there is a subtlety involving `cdef` classes with static-methods which you should be

@@ -1,6 +1,5 @@
 .. include:: /defs.hrst
 
-=================
 API Documentation
 =================
 

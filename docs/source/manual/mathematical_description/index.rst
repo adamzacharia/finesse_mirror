@@ -1,5 +1,5 @@
 Mathematical description of light beams and optical components
-==============================================================
+--------------------------------------------------------------
 
 The following sections provide information about how the various aspects of an
 interferometer simulation are coded within the Finesse source code. The

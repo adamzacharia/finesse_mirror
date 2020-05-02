@@ -2,7 +2,7 @@
 .. _tracing_manual:
 
 Tracing the beam
-================
+****************
 
 In general the Gaussian beam parameter of a :math:`\M{00}` mode is changed at every optical
 surface (see :ref:`transforming_beam_param`).  In other words, for each location inside the interferometer
@@ -18,7 +18,7 @@ the laser's output mode. In addition, in most cavities the light fields can
 be described safely by using cavity eigenmodes.
 
 Algorithm details
------------------
+~~~~~~~~~~~~~~~~~
 
 |Finesse| 3 provides two methods for setting beam parameters at nodes: accessing
 the :attr:`.OpticalNode.q` attribute and adding an instance of a :class:`.Cavity`
@@ -97,7 +97,7 @@ are stored in the :attr:`.Model.last_trace` dictionary. This container is then u
 simulation to compute the field amplitudes for each node.
 
 Example
--------
+~~~~~~~
 
 The animation below demonstrates an example execution of the beam tracing algorithm used by |Finesse| 3
 for the case of a Fabry-Perot optical resonator where a :class:`.Cavity` has been added to the model. A

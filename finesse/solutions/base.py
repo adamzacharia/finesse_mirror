@@ -57,7 +57,7 @@ class BaseSolution(ParameterChangingTreeNode):
             else:
                 return self[key[0]][key[1:]]
 
-        raise ValueError(f"Could not find {key} in {self}")
+        raise ValueError(f"Could not find {key} in {self!r}")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"

@@ -49,7 +49,7 @@ optical properties, like, for example, the power enhancement in a resonating
 cavity or modulation-demodulation methods.
 
 Motivation and History
-**********************
+----------------------
 
 The search for gravitational waves with interferometric detectors has led
 to a new type of
@@ -107,4 +107,3 @@ More recently |Finesse| has been used during the commissioning of Advanced LIGO.
 |Finesse| is now actively developed as an open source project and it is
 now widely used in many other projects; the |Finesse|
 home page lists more than 100 documents citing it :cite:`finesse_impact`.
-

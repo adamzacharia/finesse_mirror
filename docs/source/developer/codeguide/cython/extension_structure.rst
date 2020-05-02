@@ -1,5 +1,5 @@
 Structure
----------
+~~~~~~~~~
 
 All Cython extensions in Finesse must be structured in the same way as the Python sub-modules. This
 means that if your extension requires a definition file (`.pxd`) then it should exist in its own
