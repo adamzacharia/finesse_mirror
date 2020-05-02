@@ -1,7 +1,7 @@
 """
 Signal-type electrical component for producing signal inputs.
 """
-
+from finesse.components.node import NodeType
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
 from finesse.components.matrixfill import siggen_fill_rhs, SignalGeneratorWorkspace
@@ -53,6 +53,12 @@ class SignalGenerator(Connector):
             ws = SignalGeneratorWorkspace(self, sim, True)
             ws.rhs_idx = ws.sim.field(self.port.o, 0, 0)
             ws.set_fill_rhs_fn(siggen_fill_rhs)
+
+            if self.port.o.type is NodeType.MECHANICAL:
+                ws.scaling = 1 / sim.model_data.x_scale
+            else:
+                ws.scaling = 1
+
             return ws
         else:
             return None

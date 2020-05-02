@@ -1606,7 +1606,6 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
         (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
-
         frq_sig = cexp(ws.PIj_2 * (1 - f.audio_order)) / ws.sim.model_data.fsig
         (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
@@ -1629,6 +1628,7 @@ cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
     cdef public:
         SignalGeneratorValues v
         Py_ssize_t rhs_idx
+        double scaling
 
     def __init__(self, owner, sim, refill):
         super().__init__(
@@ -1647,7 +1647,7 @@ cdef object c_siggen_fill_rhs(ConnectorWorkspace cws):
         SignalGeneratorWorkspace ws = <SignalGeneratorWorkspace>cws
         complex_t A
 
-    A = ws.v.amplitude * cexp(1j * ws.v.phase * DEG2RAD)
+    A = (ws.v.amplitude * ws.scaling) * cexp(1j * ws.v.phase * DEG2RAD)
     ws.sim.set_source_fast_2(ws.rhs_idx, A)
 
 

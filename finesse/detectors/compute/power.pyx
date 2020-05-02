@@ -153,16 +153,12 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         # lower sideband conjugate is modelled
         ws.Aij += tmp * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_lower_index)
 
-    if ws.v.phase:
-        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
-    else:
-        tmp = ws.Aij
-
     # Factor of two because of signal scaling
     if ws.output_real:
-        return 2*tmp.real * ws.AC.model_data.EPSILON0_C * 0.5
+        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+        return 2 * tmp.real * ws.AC.model_data.EPSILON0_C * 0.5
     else:
-        return 2*tmp * ws.AC.model_data.EPSILON0_C * 0.5
+        return 2 * ws.Aij * ws.AC.model_data.EPSILON0_C * 0.5
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
