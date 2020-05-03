@@ -1,7 +1,7 @@
 """Kat file parser expression unit tests.
 
 These are tests of the expression functions themselves, not their syntax. For syntax tests, see
-`syntax/test_expressions.py`.
+`unit/script/parser/syntax/test_expressions.py`.
 """
 
 from finesse.element import FUNCTIONS, CONSTANTS, Constant
@@ -20,6 +20,12 @@ def test_expressions_with_numbers(parser):
 
     model = parser.parse("laser l1 3.141/10")
     assert model.l1.P.value == Constant(3.141) / Constant(10)
+
+    model = parser.parse("laser l1 3.141//10")
+    assert model.l1.P.value == Constant(3.141) // Constant(10)
+
+    model = parser.parse("laser l1 3.141**3")
+    assert model.l1.P.value == Constant(3.141) ** Constant(3)
 
 
 def test_expressions_with_constants(parser):

@@ -142,6 +142,8 @@ class KatParameterLEX(Lexer):
         MINUS,
         TIMES,
         DIVIDE,
+        FLOORDIVIDE,
+        POWER,
         COMMA,
         SINGLE_QUOTED_STRING,
         DOUBLE_QUOTED_STRING,
@@ -153,7 +155,9 @@ class KatParameterLEX(Lexer):
 
     literals = {"="}
 
+    POWER = r"\*\*"  # Has to be above TIMES.
     TIMES = r"\*"
+    FLOORDIVIDE = r"\/\/"  # Has to be above DIVIDE.
     DIVIDE = r"\/"
     COMMA = r"\,"
     REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*\b"

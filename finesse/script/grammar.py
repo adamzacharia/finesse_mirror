@@ -19,6 +19,8 @@ _OPERATOR_SYMBOL_MAP = {
     "-": KATSPEC.operators["__sub__"],
     "*": KATSPEC.operators["__mul__"],
     "/": KATSPEC.operators["__truediv__"],
+    "//": KATSPEC.operators["__floordiv__"],
+    "**": KATSPEC.operators["__pow__"],
 }
 
 
@@ -127,7 +129,12 @@ class KatYACC(Parser):
         return (p.ACTION, p.params)
 
     @_(
-        "expr PLUS expr", "expr MINUS expr", "expr TIMES expr", "expr DIVIDE expr",
+        "expr PLUS expr",
+        "expr MINUS expr",
+        "expr TIMES expr",
+        "expr DIVIDE expr",
+        "expr FLOORDIVIDE expr",
+        "expr POWER expr",
     )
     def expr(self, p):
         operation = _OPERATOR_SYMBOL_MAP[p[1]]
