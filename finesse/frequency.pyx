@@ -124,6 +124,7 @@ cdef class Frequency:
         int __carrier
         int __index
         object __symbol
+        object __lambdified
         BaseSimulation __sim
         double __start_value
 
@@ -156,6 +157,7 @@ cdef class Frequency:
         self.__sim = sim
         self.__symbol_changing = symbol.is_changing
         self.__start_value = self.__symbol.eval()
+        self.__lambdified = eval(f"lambda: {symbol}", sim.model.elements)
 
         if audio:
             if audio_carrier_index is None:
@@ -195,7 +197,7 @@ cdef class Frequency:
     @property
     def f(self):
         if self.__symbol_changing:
-            return self.__symbol.eval()
+            return self.__lambdified()
         else:
             return self.__start_value
 
