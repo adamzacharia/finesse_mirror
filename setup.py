@@ -72,7 +72,7 @@ def make_extension(relpath, **kwargs):
     # Stops numpy version warning, cython uses an older API on purpose
     define_macros = [
         ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-        ("CYTHON_TRACE", "1"),
+        # ("CYTHON_TRACE", "1"),
     ]
 
     extra_compile_args = [
@@ -166,7 +166,7 @@ def ext_modules():
         language_level=3,
         nthreads=num_jobs,
         compiler_directives={"embedsignature": True, "cdivision": True},
-        gdb_debug=True,
+        # gdb_debug=True,
     )
 
 
