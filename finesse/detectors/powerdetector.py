@@ -80,7 +80,7 @@ class PowerDetectorDemod1(Detector):
                 if self.f.state == ParameterState.Symbolic:
                     ws.is_audio_mixing = self.f.value.owner is ws.AC.model.fsig
                 else:
-                    ws.is_audio_mixing = self.f.value is ws.AC.model.fsig.value
+                    ws.is_audio_mixing = self.f.value is ws.AC.model.fsig.f.value
                 break
             else:
                 ws.DC = sim
