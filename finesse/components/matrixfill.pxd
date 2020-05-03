@@ -41,6 +41,7 @@ cdef class ElementWorkspace:
         int num_changing_parameters
         PyObject** chprm
         double** chprm_target
+        PyObject** chprm_lambda # PyObject*[num_changing_parameters]
         bint first
 
     cpdef update_parameter_values(self)

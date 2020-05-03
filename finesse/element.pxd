@@ -17,6 +17,7 @@ cdef class Parameter:
         object __value
         str __units
         str __name
+        str __full_name
         Rebuild __rebuild_flag
         bint __is_tunable
         object __weakref__

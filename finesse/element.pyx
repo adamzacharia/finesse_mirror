@@ -13,6 +13,7 @@ import weakref
 import numpy as np
 
 from finesse import constants
+
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 from finesse.utilities.misc import construct_grids
@@ -20,6 +21,10 @@ from copy import deepcopy
 
 import operator
 import logging
+import regex as re
+
+c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -366,6 +371,7 @@ class ParameterRef(Symbol):
         return result
 
     def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
+        #print(self)
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -413,6 +419,7 @@ cdef class Parameter:
         object __value
         str __units
         str __name
+        str __full_name
         Rebuild __rebuild_flag
         bint __is_tunable
         object __weakref__
@@ -427,6 +434,7 @@ cdef class Parameter:
         self.__value = value
         self.__units = units
         self.__name = name
+        self.__full_name = f"{component.name}.{name}"
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
         self._locked = False
@@ -439,6 +447,7 @@ cdef class Parameter:
     cdef __cdeepcopy__(self, Parameter new, dict memo):
         new.__units = self.__units
         new.__name = self.__name
+        new.__full_name = self.__full_name
         new._locked = self._locked
         new.__is_tunable = self.__is_tunable
         new.state = self.state
@@ -491,6 +500,10 @@ cdef class Parameter:
         return self.__rebuild_flag
 
     @property
+    def full_name(self):
+        return self.__full_name
+
+    @property
     def ref(self):
         return ParameterRef(self)
 
@@ -523,10 +536,32 @@ cdef class Parameter:
             mapping = dict()
 
         if callable(self.value):
-            self.value = self.value(self.__component()._model, mapping)
+            self.value = self.value(self.component._model, mapping)
 
         self.__resolving = False
         self.__update_state()
+
+    def lambdify(self, *args):
+        """Returns a lambda function that returns the value of this parameter.
+
+        Parameters in a symbolic function can be kept as variables by passing
+        the Parameter object as optional arguments. The returned lambda function
+        will then have len(args) arguments - effectively subsituting values at
+        call time.
+        """
+        if self.state == ParameterState.Symbolic:
+            refs = {**self.component._model.elements, **FUNCTIONS}
+            sym_str = str(self.value)
+            ARGS = []
+            for i, arg in enumerate(args):
+                ARGS.append(arg.full_name.replace('.','__'))
+                sym_str = c_reference.sub(ARGS[-1], sym_str)
+
+            return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
+        else:
+            if len(args) > 0:
+                raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
+            return lambda: self.value
 
     def eval(self, bint keep_changing_symbols=False):
         """
@@ -793,9 +828,10 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
 
-    def __new__(cls, *args, **kwargs):
+    def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance._params = []
+        instance._ModelElement__name = name
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them

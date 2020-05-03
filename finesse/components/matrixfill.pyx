@@ -201,12 +201,14 @@ cdef class ElementWorkspace:
         Py_ssize_t num_changing_parameters
         PyObject** chprm # PyObject*[num_changing_parameters]
         double** chprm_target # double*[num_changing_parameters]
+        PyObject** chprm_lambda # PyObject*[num_changing_parameters]
         bint first
 
     def __cinit__(self, *args, **kwargs):
         self.num_changing_parameters = 0
         self.chprm = NULL
         self.chprm_target = NULL
+        self.chprm_lambda = NULL
         self.owner_id = -1
         self.first = True
 
@@ -214,6 +216,7 @@ cdef class ElementWorkspace:
         cdef:
             Parameter p
             int i
+            object lmd
         self.owner = owner
 
         if values is None:
@@ -238,9 +241,15 @@ cdef class ElementWorkspace:
             if self.num_changing_parameters > 0:
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
                 self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
+                self.chprm_lambda = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
                 i = 0
                 for p in owner.parameters:
                     if p.is_changing:
+                        if p.state == ParameterState.Symbolic:
+                            lbd = p.lambdify()
+                            self.chprm_lambda[i] = <PyObject*>lbd
+                            Py_XINCREF(self.chprm_lambda[i])
+
                         self.chprm[i] = <PyObject*>p
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
@@ -276,7 +285,7 @@ cdef class ElementWorkspace:
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
                 elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).eval()
+                    self.chprm_target[i][0] = (<object>self.chprm_lambda[i])()
                 else:
                     raise ValueError("Parameter state was unexpected")
 
@@ -284,6 +293,9 @@ cdef class ElementWorkspace:
     def __dealloc__(self):
         if self.num_changing_parameters > 0:
             for i in range(self.num_changing_parameters):
+                if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                    Py_XDECREF(self.chprm_lambda[i])
+
                 if self.chprm[i] == NULL:
                     raise MemoryError()
                 Py_XDECREF(self.chprm[i])
@@ -291,6 +303,9 @@ cdef class ElementWorkspace:
             if self.chprm != NULL:
                 free(self.chprm)
                 self.chprm = NULL
+            if self.chprm_lambda != NULL:
+                free(self.chprm_lambda)
+                self.chprm_lambda = NULL
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL
