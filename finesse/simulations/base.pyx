@@ -490,7 +490,7 @@ cdef class BaseSimulation:
     cdef initial_fill(self):
         cdef ConnectorWorkspace ws
 
-        self._update_frequency_info()
+        self._init_frequency_info()
 
         for ws in self.to_initial_fill:
             ws.update_parameter_values()
@@ -828,10 +828,10 @@ cdef class BaseSimulation:
         for i in range(self.num_to_rhs_refill):
             self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
 
-        print(self.name)
-        print("MATRIX")
-        print("to_refill", self.to_refill)
-        print("to_rhs_refill", self.to_rhs_refill)
+        # print(self.name)
+        # print("MATRIX")
+        # print("to_refill", self.to_refill)
+        # print("to_rhs_refill", self.to_rhs_refill)
 
     def __enter__(self):
         """
@@ -856,9 +856,9 @@ cdef class BaseSimulation:
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError()
 
-    cdef _update_frequency_info(self):
-        # TODO this should be split up into an init and a refill
+    cdef _init_frequency_info(self):
         self.frequency_map = {f.f : f for f in self.frequencies}
+
         cdef Py_ssize_t i, cidx
         for i in range(self.num_frequencies):
             self.frequency_info[i].f = <double>self.frequencies[i].f
@@ -876,6 +876,16 @@ cdef class BaseSimulation:
                     self.DC.frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
                 else:
                     raise Exception("Unexpected")
+
+
+    cdef _update_frequency_info(self):
+        cdef Py_ssize_t i, cidx
+        for i in range(self.num_frequencies):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
+
+            if self.frequency_info[i].audio_order and self.DC.any_frequencies_changing:
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_indexs
+                self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
 
     cpdef _clear_workspace(self):
         # TODO ddb - do some workspace clearing here
