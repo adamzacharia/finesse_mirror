@@ -3,12 +3,12 @@
 .. _hom_couplings:
 
 Coupling of higher-order-modes
-==============================
+******************************
 
 *Note that much of this content is based on this review* :cite:`LivingReview`
 
 Solving the overlap integral
-----------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The coupling of a mode refers to how a spatial mode in one basis is represented in another; e.g.
 which sum of modes in the cavity basis :math:`q_2` produces the :math:`\mathrm{HG}_{00}` mode in the :math:`q_1` basis. Hermite–Gauss
@@ -127,7 +127,7 @@ The other abbreviations used in the above definition are
 .. _scatter_matrices:
 
 Scattering matrices
--------------------
+~~~~~~~~~~~~~~~~~~~
 
 |Finesse| computes and stores *scattering matrices* to describe how spatial
 modes couple with respect to each other between beam parameter bases. A
@@ -159,7 +159,7 @@ and :math:`\varphi` is the phase (see :func:`finesse.components.matrixfill.mirro
 for more details).
 
 API for coupling coefficient calculations
------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Functions for computing and modifying scattering matrices can be found in this submodule:
 

@@ -1,8 +1,8 @@
 The ``finesse.cmath`` extension
-===============================
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using fast mathematical routines
---------------------------------
+````````````````````````````````
 
 The sub-module :mod:`.finesse.cmath` is a Cython extension containing external declarations from
 the C headers ``"math.h"`` and ``"complex.h"`` as well as namespaces (implemented as `cdef` classes
@@ -73,7 +73,7 @@ You can import these custom functions you need into another Cython extension via
         # etc. ...
 
 Importing mathematical routines from Python
--------------------------------------------
+```````````````````````````````````````````
 
 For reasons of performance and the internal mechanics of Cython, all the functions defined
 in :mod:`.finesse.cmath` can only be used from other Cython extensions as they only expose

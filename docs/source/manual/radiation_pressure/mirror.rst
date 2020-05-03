@@ -2,7 +2,7 @@
 .. _radiation_pressure_mirror:
 
 Radiation Pressure at a Mirror
-==============================
+******************************
 
 When light is incident on a mirror's surface, it generates a force pushing on
 the mirror. In the steady state, we may assume that any constant light field is
@@ -10,13 +10,13 @@ accounted for by control systems, such that the only effect will be due to the
 beats between different frequency light fields e.g. a carrier and its
 signal sidebands.
 
-The couplings between optical fields and surface motions are given below. 
+The couplings between optical fields and surface motions are given below.
 
 Surface motion to optical field coupling
-----------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Longitudinal Motion
-*******************
+```````````````````
 
 In the case of longitudinal motion, the generated signal sidebands
 :math:`a_{s,jnm}^\pm` of a carrier field :math:`a_{c,j}` are simply
@@ -51,10 +51,10 @@ for the negative, where :math:`f_0` is the simulation's default frequency.
 
 
 Optical field to surface motion coupling
-----------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Longitudinal Motion
-*******************
+```````````````````
 
 As laid out in :cite:`phd.Brown`, the radiation pressure due to a pair of
 signal sidebands beating against a carrier field is given by

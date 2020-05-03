@@ -23,7 +23,7 @@ Finesse 3's syntax (`katscript3`) is similar to that of Finesse 2 (`katscript2`)
 not strictly compatible. Some of the differences are listed here.
 
 Order matters
-~~~~~~~~~~~~~
+*************
 
 For convenience, `katscript2` did not rely during parsing on the order in which components and
 commands were defined, meaning that components could reference nodes and variables defined later in

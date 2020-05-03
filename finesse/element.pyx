@@ -12,6 +12,7 @@ import weakref
 
 import numpy as np
 
+from finesse import constants
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 from finesse.utilities.misc import construct_grids
@@ -24,6 +25,43 @@ LOGGER = logging.getLogger(__name__)
 
 MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
 MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
+
+# Operations between two variables.
+OPERATORS = {
+    "__add__": MAKE_LOP(operator.add),
+    "__sub__": MAKE_LOP(operator.sub),
+    "__mul__": MAKE_LOP(operator.mul),
+    "__radd__": MAKE_ROP(operator.add),
+    "__rsub__": MAKE_ROP(operator.sub),
+    "__rmul__": MAKE_ROP(operator.mul),
+    "__pow__": MAKE_LOP(operator.pow),
+    "__truediv__": MAKE_LOP(operator.truediv),
+    "__rtruediv__": MAKE_ROP(operator.truediv),
+    "__floordiv__": MAKE_LOP(operator.floordiv),
+    "__rfloordiv__": MAKE_ROP(operator.floordiv),
+    "__matmul__": MAKE_LOP(operator.matmul),
+}
+
+# Operations on single variable.
+# NOTE: The keys here are used by the parser to recognise functions in kat script.
+FUNCTIONS = {
+    "abs": lambda x: Operation(operator.abs, x),
+    "neg": lambda x: Operation(operator.neg, x),
+    "pos": lambda x: Operation(operator.pos, x),
+    "conjugate": lambda x: Operation(np.conj, x),
+    "conj": lambda x: Operation(np.conj, x),
+    "real": lambda x: Operation(np.real, x),
+    "imag": lambda x: Operation(np.imag, x),
+    "exp": lambda x: Operation(np.exp, x),
+    "sin": lambda x: Operation(np.sin, x),
+    "arcsin": lambda x: Operation(np.arcsin, x),
+    "cos": lambda x: Operation(np.cos, x),
+    "arccos": lambda x: Operation(np.arccos, x),
+    "tan": lambda x: Operation(np.tan, x),
+    "arctan2": lambda y, x: Operation(np.arctan2, y, x),
+    "sqrt": lambda x: Operation(np.sqrt, x),
+    "radians": lambda x: Operation(np.radians, x),
+}
 
 op_repr = {
     operator.add: "({}+{})",
@@ -101,63 +139,34 @@ def evaluate(x):
 
 
 class Symbol:
-    __add__ = MAKE_LOP(operator.add)
-    __sub__ = MAKE_LOP(operator.sub)
-    __mul__ = MAKE_LOP(operator.mul)
-    __radd__ = MAKE_ROP(operator.add)
-    __rsub__ = MAKE_ROP(operator.sub)
-    __rmul__ = MAKE_ROP(operator.mul)
-    __pow__ = MAKE_LOP(operator.pow)
-    __truediv__ = MAKE_LOP(operator.truediv)
-    __rtruediv__ = MAKE_ROP(operator.truediv)
-    __floordiv__ = MAKE_LOP(operator.floordiv)
-    __rfloordiv__ = MAKE_ROP(operator.floordiv)
-    __matmul__ = MAKE_LOP(operator.matmul)
+    __add__ = OPERATORS["__add__"]
+    __sub__ = OPERATORS["__sub__"]
+    __mul__ = OPERATORS["__mul__"]
+    __radd__ = OPERATORS["__radd__"]
+    __rsub__ = OPERATORS["__rsub__"]
+    __rmul__ = OPERATORS["__rmul__"]
+    __pow__ = OPERATORS["__pow__"]
+    __truediv__ = OPERATORS["__truediv__"]
+    __rtruediv__ = OPERATORS["__rtruediv__"]
+    __floordiv__ = OPERATORS["__floordiv__"]
+    __rfloordiv__ = OPERATORS["__rfloordiv__"]
+    __matmul__ = OPERATORS["__matmul__"]
 
-    def conjugate(self):
-        return Operation(np.conj, self)
-
-    def real(self):
-        return Operation(np.real, self)
-
-    def imag(self):
-        return Operation(np.imag, self)
-
-    def conj(self):
-        return Operation(np.conj, self)
-
-    def exp(self):
-        return Operation(np.exp, self)
-
-    def sin(self):
-        return Operation(np.sin, self)
-
-    def arcsin(self):
-        return Operation(np.arcsin, self)
-
-    def cos(self):
-        return Operation(np.cos, self)
-
-    def arccos(self):
-        return Operation(np.arccos, self)
-
-    def tan(self):
-        return Operation(np.tan, self)
-
-    def sqrt(self):
-        return Operation(np.sqrt, self)
-
-    def radians(self):
-        return Operation(np.radians, self)
-
-    def __abs__(self):
-        return Operation(operator.abs, self)
-
-    def __neg__(self):
-        return Operation(operator.neg, self)
-
-    def __pos__(self):
-        return Operation(operator.pos, self)
+    __abs__ = FUNCTIONS["abs"]
+    __neg__ = FUNCTIONS["neg"]
+    __pos__ = FUNCTIONS["pos"]
+    conjugate = FUNCTIONS["conjugate"]
+    conj = FUNCTIONS["conj"]
+    real = FUNCTIONS["real"]
+    imag = FUNCTIONS["imag"]
+    exp = FUNCTIONS["exp"]
+    sin = FUNCTIONS["sin"]
+    arcsin = FUNCTIONS["arcsin"]
+    cos = FUNCTIONS["cos"]
+    arccos = FUNCTIONS["arccos"]
+    tan = FUNCTIONS["tan"]
+    sqrt = FUNCTIONS["sqrt"]
+    radians = FUNCTIONS["radians"]
 
     def __float__(self):
         return float(self.eval())
@@ -371,6 +380,14 @@ class ParameterRef(Symbol):
         if hasattr(p.value, "eval"):
             return p.value.eval()
         return p.value
+
+
+# Constants.
+# NOTE: The keys here are used by the parser to recognise functions in kat script.
+CONSTANTS = {
+    "pi": Constant(constants.PI, name="π"),
+    "c": Constant(constants.C_LIGHT, name="c"),
+}
 
 
 def as_symbol(x):

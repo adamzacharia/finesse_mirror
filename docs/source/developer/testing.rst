@@ -1,8 +1,7 @@
 .. _testing:
 
-=========================
 Running and writing tests
-=========================
+-------------------------
 
 .. todo:: Finish documenting the procedure for running and writing tests.
 
@@ -10,7 +9,7 @@ Finesse 3 contains a large suite of tests. These are run automatically when chan
 code and pushed to the git repository, but can also be run manually with `pytest`.
 
 Pytest
-======
+******
 
 `Pytest <https://docs.pytest.org/>`__ is a framework for writing tests and provides a number of
 useful features over the standard library's `unittest`. Pytest strongly encourages the use of
@@ -21,7 +20,7 @@ which set up test resources to be provided to tests themselves. For more informa
 Pytest is installed as part of the development dependencies for Finesse 3.
 
 Running the tests provided with Finesse 3
-=========================================
+*****************************************
 
 Pytest provides a command-line interface (CLI) for executing tests. To run all of the tests, run the
 following command from the project root directory:
@@ -35,25 +34,25 @@ certain flags. For instance, `unit tests <Unit tests_>`_ can be run with ``pytes
 See ``pytest -h`` for more details.
 
 Types of test
-=============
+*************
 
 There are three broad categories of test in the test directory: unit, integration and validation.
 These are described in the following sections.
 
 Unit tests
-----------
+~~~~~~~~~~
 
 Unit tests are to test the behaviour of atomic units like single functions, methods, classes, etc.
 for given sets of inputs. These tests should only test one function/method/class at a time.
 
 Integration tests
------------------
+~~~~~~~~~~~~~~~~~
 
 Integration tests are to test the behaviour of entire subsystems of the code. These generally don't
 need mock objects because they test real objects used together.
 
 Validation tests
-----------------
+~~~~~~~~~~~~~~~~
 
 Validation tests are to test the correctness of the high level outputs from Finesse, such as its
 predicted interferometer behaviour. It may be useful to use validation tests to e.g. compare scripts
@@ -66,14 +65,14 @@ executed on a per commit bases by BrumSoftTest. See ``000_example_validation_not
 example.
 
 Writing tests
-=============
+*************
 
 Before starting, it is useful to take a look at existing tests and the `Pytest documentation
 <https://docs.pytest.org/en/latest/contents.html>`__ to understand how to write good (and bad)
 tests. More guidance for particular types of test is given in the following sections.
 
 Writing unit tests
-------------------
+~~~~~~~~~~~~~~~~~~
 
 In order to test the functionality of a single unit, it is sometimes necessary to use `mock objects
 <https://en.wikipedia.org/wiki/Mock_object>`__ to mimick the behaviour of other

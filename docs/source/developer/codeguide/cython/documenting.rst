@@ -1,7 +1,7 @@
 .. _cython_documenting:
 
 Documenting Cython extensions
------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Writing documentation for the Cython parts of Finesse works largely the same as for the Python
 parts, but with a few subtleties arising due to the implict use of types. One of the key things

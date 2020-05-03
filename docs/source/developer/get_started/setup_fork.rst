@@ -1,7 +1,7 @@
 .. _setup_fork:
 
 Setting up your fork
---------------------
+~~~~~~~~~~~~~~~~~~~~
 
 Before reading this you should read steps 1 - 4 in :ref:`how_to_contribute`. After these
 steps you will be ready to complete the following process:

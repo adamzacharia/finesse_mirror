@@ -1,5 +1,6 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import abc
 import functools
 import re
 from itertools import combinations, tee
@@ -161,3 +162,23 @@ def ngettext(n, fsingle, fplural):
     if n == 1:
         return fsingle % n
     return fplural % n
+
+
+class Singleton(abc.ABCMeta):
+    """Metaclass implementing the singleton pattern.
+
+    This ensures that there is only ever one instance of a class that inherits this one.
+
+    This is a subclass of ABCMeta so that it can be used as a metaclass of a subclass of an ABCMeta
+    class.
+    """
+
+    # Mapping of children by class.
+    _instances = {}
+
+    def __call__(cls, *args, **kwargs):
+        if cls not in cls._instances:
+            # No instance yet, so create it.
+            cls._instances[cls] = super().__call__(*args, **kwargs)
+
+        return cls._instances[cls]

@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
 Defining the modal basis
-========================
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using the correct modal basis (via beam parameters) at each point
 in the model configuration is important for computing couplings
@@ -16,7 +16,7 @@ included in :ref:`tracing_manual`, this page will focus on how to
 use cavities and manual setting of beam parameters.
 
 Using cavity objects
---------------------
+````````````````````
 
 It is important in any analysis involving cavities that HOM couplings
 are computed using a (propagated) cavity eigenmode as the basis. If the
@@ -180,6 +180,6 @@ present, the transmitted power trace obtained is nonsensical.
 
 
 Defining manual beam parameters
--------------------------------
+```````````````````````````````
 
 .. todo:: Document using gauss commands and setting qs at nodes via python API

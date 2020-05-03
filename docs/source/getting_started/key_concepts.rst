@@ -2,7 +2,7 @@
 .. include:: /defs.hrst
 
 Key Concepts
-============
+------------
 
 There are three distinct layers in the Finesse interaction that will be referred to throughout this
 documentation:
@@ -19,7 +19,7 @@ The Solution
 .. _detectors_probes:
 
 Detectors and Probes
---------------------
+********************
 
 A *detector* is defined as a component that converts an optical input into an electrical output, this
 can be a simple photo diode measuring a light power, or a complex device with multiple (optical)
@@ -40,11 +40,11 @@ probes can be connected to each note without interfering with the model or each 
 
 
 The model graph
----------------
+***************
 Any |Finesse| mode is defined as a nodal network, which is stored in a graph.
 
 The simulation matrix
----------------------
+*********************
 
 |Finesse| uses a sparse matrices to perform the main simulation task.
 
