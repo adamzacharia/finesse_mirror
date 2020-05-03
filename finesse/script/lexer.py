@@ -286,9 +286,10 @@ class KatParameterLEX(Lexer):
         return t
 
     # Number token including scientific notation, float, or +/- inf.
+    # Loosely based on https://stackoverflow.com/a/658662/2251982.
     @_(
         r"(\B[+-])?inf",
-        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*)?j?([pnumkMGT])?",
+        r"(\B[+-])?(?:0|[1-9]\d*)(?:\.\d*)?(?:[eE][+-]?\d+|[pnumkMGT])?j?",
     )
     def NUMBER(self, t):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
@@ -367,9 +368,10 @@ class KatArrayParameterLEX(Lexer):
     COMMA = r"\,"
 
     # Number token including scientific notation, float, or +/- inf.
+    # Loosely based on https://stackoverflow.com/a/658662/2251982.
     @_(
         r"(\B[+-])?inf",
-        r"(\B[+-])?(\d+\.\d*|\d*\.\d+|\d+)(([eE][+-]?)?\d*)?j?([pnumkMGT])?",
+        r"(\B[+-])?(?:0|[1-9]\d*)(?:\.\d*)?(?:[eE][+-]?\d+|[pnumkMGT])?j?",
     )
     def NUMBER(self, t):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
