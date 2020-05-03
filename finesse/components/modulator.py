@@ -147,9 +147,8 @@ class Modulator(Connector, FrequencyGenerator):
         self.__order = int(value)
 
     def _get_workspace(self, sim):
-        is_changing = set(_.is_changing for _ in self.parameters)
-        refill = sim.any_frequencies_changing or (
-            len(is_changing) and is_changing.issubset(self.__changing_check)
+        refill = sim.any_frequencies_changing or any(
+            _.is_changing for _ in self.parameters
         )
 
         ws = ModulatorWorkspace(self, sim, refill)
