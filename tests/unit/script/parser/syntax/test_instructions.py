@@ -25,6 +25,32 @@ def test_detectors_with_no_name_invalid(parser, mock_parser_fakebuild):
         )
 
 
+def test_extraneous_parentheses_invalid(parser, mock_parser_fakebuild):
+    """Test unclosed parentheses throw an error."""
+    with pytest.raises(KatParserError, match=r"Unclosed '\('"):
+        parser.parse("laser l1 (1")
+    with pytest.raises(KatParserError, match=r"Unclosed '\('"):
+        parser.parse("laser l1 (10 180 10M")
+    with pytest.raises(KatParserError, match=r"Unclosed '\('"):
+        parser.parse("laser l1 (P=1")
+    with pytest.raises(KatParserError, match=r"Unclosed '\('"):
+        parser.parse("laser l1 (P=10 phase=180 f=10M")
+
+
+def test_extraneous_brackets_invalid(parser, mock_parser_fakebuild):
+    """Test unclosed brackets throw an error."""
+    with pytest.raises(KatParserError, match=r"Unclosed '\['"):
+        parser.parse("modes [1")
+    with pytest.raises(KatParserError, match=r"Unclosed '\['"):
+        parser.parse("modes [1, 10")
+    with pytest.raises(KatParserError, match=r"Unclosed '\['"):
+        parser.parse("modes [1, [1, 0], [0,")
+    with pytest.raises(KatParserError, match=r"Unclosed '\['"):
+        parser.parse("modes [[")
+    with pytest.raises(KatParserError, match=r"Unclosed '\['"):
+        parser.parse("modes [[1, [[0, 0, 1]")
+
+
 # We have to use the real parser here because the error is raised in the build step.
 def test_namespace_and_name_together_invalid(parser):
     """Test putting the namespace and name together is invalid."""

@@ -141,13 +141,17 @@ class KatParser(BaseKatParser):
 
         # As we have no way of detecting EOF and calling pop_state() from
         # within the component lexer, we must ensure that all files end in a
-        # newline
+        # newline.
         self.text = f"{text}\n"
 
         tokens = lexer.tokenize(self.text)
         parser.parse(tokens)
 
-        errors = sorted(lexer.errors + parser.errors, key=lambda tup: tup[1])
+        errors = sorted(
+            lexer.errors + parser.errors,
+            key=lambda tup: tup[1] if tup[1] is not None else float("inf"),
+        )
+
         if errors:
             raise KatParserError.with_syntax_errors(errors, self.text)
 

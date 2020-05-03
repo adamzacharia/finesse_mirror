@@ -44,9 +44,20 @@ class KatLEX(Lexer):
     def __init__(self):
         self.has_namespace = False
         self.parenthesis_nesting = []
-        self.function_parenthesis_nesting = []
         self.bracket_nesting = []
         self.errors = []
+
+    def tokenize(self, *args, **kwargs):
+        """Override parent method to add EOF detection support.
+
+        https://github.com/dabeaz/sly/issues/53
+        """
+        yield from super().tokenize(*args, **kwargs)
+
+        if self.parenthesis_nesting:
+            # Unclosed parenthesis/parentheses.
+            for character, lineno, index in self.parenthesis_nesting:
+                self.errors.append((f"Unclosed '{character}'", lineno, index))
 
     @_(r"[ \t]+")
     def WHITESPACE(self, t):
@@ -189,7 +200,13 @@ class KatParameterLEX(Lexer):
 
     def _need_whitespace(self, exempt):
         """Push a whitespace matching state, if appropriate."""
-        if self.text[self.index] not in exempt:
+        try:
+            nextchar = self.text[self.index]
+        except IndexError:
+            # End of file.
+            return
+
+        if nextchar not in exempt:
             # The next character should be whitespace.
             LOGGER.debug("Pushing state from KatParameterLEX to KatWhitespaceLEX")
             self.push_state(KatWhitespaceLEX)
@@ -199,11 +216,7 @@ class KatParameterLEX(Lexer):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
         self.lineno += t.value.count("\n")
 
-        if (
-            not self.parenthesis_nesting
-            and not self.function_parenthesis_nesting
-            and not self.bracket_nesting
-        ):
+        if not self.parenthesis_nesting and not self.bracket_nesting:
             # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
             LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
@@ -242,7 +255,7 @@ class KatParameterLEX(Lexer):
     @_(r"\(")
     def LPAREN(self, t):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        self.parenthesis_nesting.append(("(", self.lineno))
+        self.parenthesis_nesting.append(("(", self.lineno, self.index))
 
         return t
 
@@ -261,7 +274,7 @@ class KatParameterLEX(Lexer):
     @_(r"\[")
     def LBRACKET(self, t):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        self.bracket_nesting.append(("[", self.lineno))
+        self.bracket_nesting.append(("[", self.lineno, self.index))
 
         LOGGER.debug("Pushing state from KatParameterLEX to KatArrayParameterLEX")
         self.push_state(KatArrayParameterLEX)
@@ -363,7 +376,7 @@ class KatArrayParameterLEX(Lexer):
     @_(r"\[")
     def LBRACKET(self, t):
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        self.bracket_nesting.append(("[", self.lineno))
+        self.bracket_nesting.append(("[", self.lineno, self.index))
         return t
 
     @_(r"\]")
@@ -386,16 +399,26 @@ class KatArrayParameterLEX(Lexer):
         # Fuzzy attempt to get the full token.
         lines = t.value.splitlines()
         if lines and not lines[0]:
-            # First character is a newline.
-            invalid_token = "newline"
+            # Next character is a newline.
+            if self.bracket_nesting:
+                # There is an unclosed bracket and the next character is a newline.
+                for character, lineno, index in self.bracket_nesting:
+                    self.errors.append((f"Unclosed '{character}'", lineno, index))
+            else:
+                self.errors.append(
+                    (f"Expected number or comma, got newline", self.lineno, self.index)
+                )
         else:
             # Because we're in the array state, get rid of allowed tokens.
             invalid_token = lines[0].split()[0].rstrip(",]")
             invalid_token = f"'{invalid_token}'"
-
-        self.errors.append(
-            (f"Expected number or comma, got {invalid_token}", self.lineno, self.index,)
-        )
+            self.errors.append(
+                (
+                    f"Expected number or comma, got {invalid_token}",
+                    self.lineno,
+                    self.index,
+                )
+            )
 
         # Skip over the bad command.
         self.index += len(t.value)
