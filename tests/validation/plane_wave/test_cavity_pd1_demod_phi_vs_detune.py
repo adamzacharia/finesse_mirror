@@ -91,4 +91,4 @@ def test_output(detuned_model_out):
         dtype=[("REFL_I", "<f8")],
     )
 
-    assert np.allclose(detuned_model_out, ref, rtol=1e-10)
+    assert np.allclose(detuned_model_out["REFL_I"], ref["REFL_I"], rtol=1e-10)
