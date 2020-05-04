@@ -107,7 +107,7 @@ class PowerDetectorDemod1(Detector):
             # changing, or if this is just an audio mixer.
             ws.update_parameter_values()
             # If frequency is fixed then we just precompute the beats
-            # ws.update_beats()
+            ws.update_beats()
 
         return ws
 
