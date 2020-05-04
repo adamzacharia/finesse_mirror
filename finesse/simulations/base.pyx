@@ -782,7 +782,7 @@ cdef class BaseSimulation:
             if hasattr(el, "_fill_rhs") and self.is_matrix_sim:
                 self._fill_rhs.append(el._fill_rhs)
 
-            if hasattr(el, "_compute_kn m_matrices") and self.is_matrix_sim:
+            if hasattr(el, "_compute_knm_matrices") and self.is_matrix_sim:
                 self._compute_knm_matrices.append(el._compute_knm_matrices)
 
             if hasattr(el, "_set_gouy_phase"):
