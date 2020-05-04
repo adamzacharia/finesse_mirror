@@ -11,7 +11,6 @@ from finesse.script.lexer import KatLEX
 from finesse.script.grammar import KatYACC
 
 LOGGER = logging.getLogger(__name__)
-KATSPEC = KatSpec()
 
 
 def _resolve(model, args, kwargs):
@@ -160,12 +159,12 @@ class KatParser(BaseKatParser):
     def _build(self, parser, model):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         # Define lookup function for parsing order.
-        available_namespaces = list(KATSPEC.field_map)
+        available_namespaces = list(KatSpec().namespaces)
         order_func = lambda namespace: available_namespaces.index(namespace)
 
         # Loop over instructions using the order of the parser map to define priority.
         for namespace in sorted(parser.instructions, key=order_func):
-            spec_fields = KATSPEC.namespace_fields(namespace)
+            spec_fields = KatSpec().namespace_fields(namespace)
 
             for field, (args, kwargs, lineno) in parser.instructions[namespace].items():
                 if isinstance(spec_fields, dict):
@@ -194,7 +193,7 @@ class KatParser(BaseKatParser):
 
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
-            analysis = KATSPEC.actions["noxaxis"]()
+            analysis = KatSpec().actions["noxaxis"]()
             LOGGER.info(f"No analysis specified; defaulting to '{analysis.name}'.")
             model.analysis = analysis
 

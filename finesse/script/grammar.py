@@ -11,16 +11,16 @@ from sly import Parser
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
 
-KATSPEC = KatSpec()
 
 # Operator symbols to Finesse operator objects.
+_spec = KatSpec()
 _OPERATOR_SYMBOL_MAP = {
-    "+": KATSPEC.operators["__add__"],
-    "-": KATSPEC.operators["__sub__"],
-    "*": KATSPEC.operators["__mul__"],
-    "/": KATSPEC.operators["__truediv__"],
-    "//": KATSPEC.operators["__floordiv__"],
-    "**": KATSPEC.operators["__pow__"],
+    "+": _spec.operators["__add__"],
+    "-": _spec.operators["__sub__"],
+    "*": _spec.operators["__mul__"],
+    "/": _spec.operators["__truediv__"],
+    "//": _spec.operators["__floordiv__"],
+    "**": _spec.operators["__pow__"],
 }
 
 
@@ -66,7 +66,7 @@ class KatYACC(Parser):
     def statement(self, p):
         if len(p) == 1:
             # Work out the namespace using the FIELD token.
-            namespace = KATSPEC.determine_namespace(p.field_and_params[0])
+            namespace = KatSpec().determine_namespace(p.field_and_params[0])
         else:
             namespace = p.NAMESPACE
 

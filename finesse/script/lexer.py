@@ -9,7 +9,6 @@ from sly import Lexer
 from finesse.script.spec import KatSpec
 
 LOGGER = logging.getLogger(__name__)
-KATSPEC = KatSpec()
 
 
 def _number_str_to_obj(value):
@@ -79,7 +78,7 @@ class KatLEX(Lexer):
         alternatively "myname" on its own will trigger it since "myname" is not a namespace. In the
         latter case the "model" namespace is assumed.
         """
-        is_namespace_token = KATSPEC.is_namespace(t.value)
+        is_namespace_token = KatSpec().is_namespace(t.value)
 
         if not self.has_namespace and is_namespace_token:
             t.type = "NAMESPACE"
@@ -313,18 +312,20 @@ class KatParameterLEX(Lexer):
     # Since this uses quite a generic expression, this is last.
     @_(r"\b[a-zA-Z_][a-zA-Z0-9_.]*\b")
     def ID(self, t):
-        if t.value in KATSPEC.keywords:
+        spec = KatSpec()
+
+        if t.value in spec.keywords:
             t.type = "KEYWORD"
             self._post_match_keyword()
-        elif t.value in KATSPEC.constants:
-            t.value = KATSPEC.constants[t.value]
+        elif t.value in spec.constants:
+            t.value = spec.constants[t.value]
             t.type = "CONSTANT"
             self._post_match_constant()
-        elif t.value in KATSPEC.functions:
-            t.value = KATSPEC.functions[t.value]
+        elif t.value in spec.functions:
+            t.value = spec.functions[t.value]
             t.type = "FUNCTION"
             self._post_match_function()
-        elif t.value in KATSPEC.actions:
+        elif t.value in spec.actions:
             t.type = "ACTION"
             self._post_match_action()
         else:
