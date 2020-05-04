@@ -67,8 +67,15 @@ class PowerDetectorDemod1(Detector):
 
         ws.is_f_changing = self.f.is_changing
         ws.is_phase_changing = self.phase.is_changing
-        # If no phase defined output complex power
-        ws.output_real = self.phase is None
+
+        if ws.is_phase_changing or self.phase.value is not None:
+            # We might change from None to some actual value
+            ws.output_real = True
+            self._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            ws.output_real = False
+            self._set_dtype(np.complex128)
 
         for sim in sims:
             if sim.is_audio:
