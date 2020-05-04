@@ -1,6 +1,7 @@
 """Mode matching optimiser tests."""
 
 from unittest import TestCase
+import pytest
 from numpy.testing import assert_allclose
 from finesse import Model, BeamParam
 from finesse.components import Laser, Lens, Mirror
@@ -32,6 +33,7 @@ class TelescopeTestCase(TestCase):
         """Test target beam size optimisation with two lenses of equal and opposite focal lengths."""
         initial_beam_size = 0.5e-3
         final_beam_size = 1.5e-3
+        tol = 1e-7
 
         # Set beam waist to be at the laser.
         self.model.lsr.p1.o.q = BeamParam(w0=initial_beam_size, z=0)
@@ -52,5 +54,13 @@ class TelescopeTestCase(TestCase):
         self.system.solve(tol=1e-10)
 
         # Check final beam is collimated.
-        assert_allclose(self.model.m1.p1.i.qx.w, final_beam_size)
-        assert_allclose(self.model.m2.p1.i.qx.w, final_beam_size)
+        print(self.model.m1.p1.i.qx.w)
+        m1diff = (self.model.m1.p1.i.qx.w - final_beam_size)/final_beam_size
+        m2diff = (self.model.m2.p1.i.qx.w - final_beam_size)/final_beam_size
+        print('Relative Diff at M1: {m1diff}, Relative Diff at M2: {m2diff}')
+        print('Max relative difference: '+str(max(m1diff,m2diff)))
+        assert abs(m1diff) < tol
+        assert abs(m2diff) < tol
+
+if __name__ == '__main__':
+    pytest.main(args=['-v', '-s'])
