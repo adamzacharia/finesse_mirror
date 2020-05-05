@@ -15,13 +15,10 @@ Properties
 .. autosummary::
     :toctree: generated/
 
-    ABCDSolution.Mx
-    ABCDSolution.My
+    ABCDSolution.direction
     ABCDSolution.M
-    ABCDSolution.A
-    ABCDSolution.B
-    ABCDSolution.C
-    ABCDSolution.D
+    ABCDSolution.M_sym
+    ABCDSolution.symbolic
 
 Methods
 =======

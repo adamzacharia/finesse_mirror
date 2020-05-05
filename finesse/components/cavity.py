@@ -124,7 +124,7 @@ class Cavity(ModelElement):
     def __compute_ABCD(self, direction):
         cached = getattr(self, f"_cached_ABCD{direction}")
         if cached is None:
-            ABCD = getattr(getattr(self, f"_ABCD{direction}"), f"M{direction}")
+            ABCD = getattr(getattr(self, f"_ABCD{direction}"), "M")
         else:
             ABCD = cached
 
