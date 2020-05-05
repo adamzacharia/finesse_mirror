@@ -144,6 +144,7 @@ class KatParameterLEX(Lexer):
         FLOORDIVIDE,
         POWER,
         COMMA,
+        BOOLEAN,
         SINGLE_QUOTED_STRING,
         DOUBLE_QUOTED_STRING,
         LPAREN,
@@ -224,6 +225,11 @@ class KatParameterLEX(Lexer):
             LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
             return t
+
+    @_(r"true|false")
+    def BOOLEAN(self, t):
+        t.value = True if t.value == "true" else False
+        return t
 
     # Two single quotes surrounding zero or more of "any character that's not a single quote, a
     # backslash, or a linebreak" or "a backslash followed by any character".

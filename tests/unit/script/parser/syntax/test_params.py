@@ -57,3 +57,43 @@ def test_positional_after_keyword_args_invalid(parser, mock_parser_fakebuild):
         parser.parse("model fakefield 1 f=1 0")
     with pytest.raises(KatParserError):
         parser.parse("model fakefield 1 f=1 'str'")
+
+
+def test_boolean(parser, mock_parser_fakebuild):
+    """Test that boolean parameters are correctly parsed."""
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield true")) == (
+        [True],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield false")) == (
+        [False],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield P=true")) == (
+        [],
+        {"P": True},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield P=false")) == (
+        [],
+        {"P": False},
+    )
+
+
+def test_boolean_invalid(parser, mock_parser_fakebuild):
+    """Test that invalid boolean parameters are not parsed as boolean."""
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield True")) != (
+        [True],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield False")) != (
+        [False],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield trUE")) != (
+        [True],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield falSE")) != (
+        [False],
+        {},
+    )

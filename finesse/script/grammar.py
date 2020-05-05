@@ -114,6 +114,7 @@ class KatYACC(Parser):
     @_(
         "KEYWORD",
         "PARAMETER",
+        "BOOLEAN",
         "SINGLE_QUOTED_STRING",
         "DOUBLE_QUOTED_STRING",
         "action",
