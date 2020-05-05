@@ -81,6 +81,14 @@ def test_boolean(parser, mock_parser_fakebuild):
 
 def test_boolean_invalid(parser, mock_parser_fakebuild):
     """Test that invalid boolean parameters are not parsed as boolean."""
+    assert mock_parser_fakebuild.get_args(parser.parse('model fakefield "true"')) != (
+        [True],
+        {},
+    )
+    assert mock_parser_fakebuild.get_args(parser.parse('model fakefield "false"')) != (
+        [False],
+        {},
+    )
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield True")) != (
         [True],
         {},
