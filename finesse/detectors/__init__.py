@@ -27,6 +27,7 @@ from finesse.detectors.motion_detector import MotionDetector
 from finesse.detectors.powerdetector import (
     PowerDetector,
     PowerDetectorDemod1,
+    PowerDetectorDemod2,
     CustomPD,
     SplitPD,
 )
@@ -55,6 +56,7 @@ __all__ = (
     "MotionDetector",
     "PowerDetector",
     "PowerDetectorDemod1",
+    "PowerDetectorDemod2",
     "CustomPD",
     "SplitPD",
     "QuantumNoiseDetector",

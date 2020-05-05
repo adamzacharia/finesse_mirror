@@ -394,6 +394,12 @@ class KatSpec:
                 priority=5,
             ),
             ElementProdSpec(
+                "power_detector_2",
+                ptype=detectors.PowerDetectorDemod2,
+                aliases=["pd2"],
+                priority=5,
+            ),
+            ElementProdSpec(
                 "quantum_noise_detector",
                 ptype=None,  # Not implemented yet.
                 aliases=["qd"],

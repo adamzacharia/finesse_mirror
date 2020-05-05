@@ -23,6 +23,7 @@ from libc.math cimport isnan
 from libc.stdlib cimport calloc, realloc, free
 
 ctypedef (double*, double*) ptr_tuple_2
+ctypedef (double*, double*, double*, double*) ptr_tuple_4
 
 cdef extern from "stdlib.h" nogil:
     void  free(void* ptr)
@@ -200,6 +201,129 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
     else:
         return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+cdef class PD2Values(BaseCValues):
+    cdef public:
+        double f1
+        double phase1
+        double f2
+        double phase2
+
+    def __init__(self):
+        cdef ptr_tuple_4 ptr = (&self.f1, &self.phase1, &self.f2, &self.phase2)
+        cdef tuple params = ("f1", "phase1", "f2", "phase2")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+cdef class PD2Workspace(DetectorWorkspace):
+    cdef public:
+        bint output_real
+        BaseSimulation DC
+        BaseSimulation AC
+        int dc_node_id
+        int ac_node_id
+        int[:,::1] homs
+        bint is_f1_changing
+        bint is_f2_changing
+        bint is_phase1_changing
+        bint is_phase2_changing
+        bint is_audio_mixing
+        complex_t z1
+        complex_t z2
+        PD2Values v
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims, PD2Values())
+        self.v = <PD2Values>self.values
+
+pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd2_DC_output(DetectorWorkspace dws):
+    """This expects a `PD2Workspace` input"""
+    cdef:
+        PD2Workspace ws = <PD2Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp, phs
+        double f_plus = ws.v.f1 + ws.v.f2
+        double f_minus = ws.v.f2 - ws.v.f1
+
+    ws.z1 = 0
+    ws.z2 = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        for j in range(ws.DC.num_frequencies):
+            f2 = ws.DC.frequency_info[j]
+            if f1.f - f2.f == f_plus:
+                ws.z1 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+            if f1.f - f2.f == f_minus:
+                ws.z2 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    tmp = ws.z1 * phs + ws.z2 * conj(phs)
+
+    if ws.v.phase2:
+        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+
+    if ws.output_real:
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+    else:
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd2_AC_output(DetectorWorkspace dws):
+    """This expects a `PD2Workspace` input"""
+    cdef:
+        PD2Workspace ws = <PD2Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp, phs, car
+        double df
+        double f_plus = ws.v.f1 + ws.v.f2
+        double f_minus = ws.v.f2 - ws.v.f1
+
+    ws.z1 = 0
+    ws.z2 = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        for j in range(ws.DC.num_frequencies):
+            f2 = ws.DC.frequency_info[j]
+            df = f1.f - f2.f
+            if df == ws.v.f1 or -df == ws.v.f1:
+                car = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index)
+                ws.z1 += car * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index)
+                ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_upper_index) * conj(car)
+
+    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
+    tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
+
+    if ws.v.phase2:
+        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+
+    if ws.output_real:
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+    else:
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+
+
+
+
+
+
 
 cdef class PD0Workspace(DetectorWorkspace):
     cdef public:

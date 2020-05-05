@@ -13,6 +13,8 @@ from finesse.detectors.compute.power import (
     pd0_DC_output,
     pd1_DC_output,
     pd1_AC_output,
+    pd2_DC_output,
+    pd2_AC_output,
     ad_single_field_output,
 )
 
@@ -30,5 +32,7 @@ __all__ = (
     "pd0_DC_output",
     "pd1_DC_output",
     "pd1_AC_output",
+    "pd2_DC_output",
+    "pd2_AC_output",
     "ad_single_field_output",
 )

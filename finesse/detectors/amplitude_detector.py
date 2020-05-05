@@ -107,13 +107,19 @@ class AmplitudeDetector(Detector):
 
         ws.sim = fs[0][1]
 
-        if not ws.sim.is_modal:
-            ws.idx = ws.sim.field(self.node, fs[0][0].index, 0)
-            if fs[0][0].audio_order == -1:
-                ws.set_output_fn(ad_conj_single_field_output)
-            else:
-                ws.set_output_fn(ad_single_field_output)
+        if ws.sim.is_modal:
+            try:
+                hom = ws.sim.model.mode_index_map[(self.n, self.m)]
+            except KeyError:
+                raise Exception(f"HOM (n={self.n}, m={self.m}) not found in the model")
         else:
-            raise NotImplementedError()
+            hom = 0
+
+        ws.idx = ws.sim.field(self.node, fs[0][0].index, hom)
+
+        if fs[0][0].audio_order == -1:
+            ws.set_output_fn(ad_conj_single_field_output)
+        else:
+            ws.set_output_fn(ad_single_field_output)
 
         return ws

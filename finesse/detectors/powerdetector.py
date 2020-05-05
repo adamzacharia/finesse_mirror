@@ -7,12 +7,27 @@ import numbers
 
 import numpy as np
 import finesse.detectors._pdtypes as pdtypes
-from finesse.detectors.compute import pd0_DC_output, pd1_DC_output, pd1_AC_output
-from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
+from finesse.detectors.compute import (
+    pd0_DC_output,
+    pd1_DC_output,
+    pd1_AC_output,
+    pd2_DC_output,
+    pd2_AC_output,
+)
+from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.detectors.general import Detector
-from finesse.element import model_parameter, Rebuild, ParameterState
+from finesse.element import model_parameter, Rebuild, ParameterState, Parameter
 
 LOGGER = logging.getLogger(__name__)
+
+
+def check_is_audio(ws, f: Parameter):
+    if ws.AC is None:
+        return False
+    elif f.state == ParameterState.Symbolic:
+        return f.value.owner is ws.AC.model.fsig
+    else:
+        return f.value is ws.AC.model.fsig.f.value
 
 
 @model_parameter("f", None, Rebuild.Frequencies)
@@ -39,7 +54,7 @@ class PowerDetectorDemod1(Detector):
         Demodulation phase in degrees
     """
 
-    def __init__(self, name, node, f=None, phase=None):
+    def __init__(self, name, node, f, phase=None):
         if f is None:
             raise ValueError("A demodulation frequency must be provided")
 
@@ -83,12 +98,7 @@ class PowerDetectorDemod1(Detector):
                 ws.DC = sim.DC
                 ws.ac_node_id = sim.node_id(self._node)
                 ws.dc_node_id = sim.DC.node_id(self._node)
-
-                if self.f.state == ParameterState.Symbolic:
-                    ws.is_audio_mixing = self.f.value.owner is ws.AC.model.fsig
-                else:
-                    ws.is_audio_mixing = self.f.value is ws.AC.model.fsig.f.value
-                break
+                ws.is_audio_mixing = check_is_audio(ws, self.f)
             else:
                 ws.DC = sim
                 ws.AC = None
@@ -108,6 +118,108 @@ class PowerDetectorDemod1(Detector):
             ws.update_parameter_values()
             # If frequency is fixed then we just precompute the beats
             ws.update_beats()
+
+        return ws
+
+
+@model_parameter("f1", None, Rebuild.Frequencies)
+@model_parameter("phase1", None, Rebuild.NA)
+@model_parameter("f2", None, Rebuild.Frequencies)
+@model_parameter("phase2", None, Rebuild.NA)
+class PowerDetectorDemod2(Detector):
+    """Represents a power detector with two RF demodulation.
+    It calculates the RF beat power at a node in Watts of optical power.
+
+    If no demodulation phase is specified for the final demodulation
+    this detector outputs a complex value `I+1j*Q` where I and Q are
+    the in-phase and quadrature parts of the signal.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created power detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    f1 : float
+        First demodulation frequency in Hz
+
+    phase1 : float
+        First demodulation phase in degrees
+
+    f2 : float
+        Second demodulation frequency in Hz
+
+    phase2 : float, optional
+        Second demodulation phase in degrees
+    """
+
+    def __init__(self, name, node, f1, phase1, f2, phase2=None):
+        if phase2 is not None:
+            self.__mode = "mixer_real"
+            dtype = np.float64
+        else:
+            self.__mode = "mixer_complex"
+            dtype = np.complex128
+
+        self._beats = None
+
+        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
+        self.f1 = f1
+        self.phase1 = phase1
+        self.f2 = f2
+        self.phase2 = phase2
+
+    def _get_workspace(self, sims):
+        ws = PD2Workspace(self, sims)
+
+        ws.is_f1_changing = self.f1.is_changing
+        ws.is_phase1_changing = self.phase1.is_changing
+        ws.is_f2_changing = self.f2.is_changing
+        ws.is_phase2_changing = self.phase2.is_changing
+
+        if ws.is_phase2_changing or self.phase2.value is not None:
+            # We might change from None to some actual value
+            ws.output_real = True
+            self._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            ws.output_real = False
+            self._set_dtype(np.complex128)
+
+        for sim in sims:
+            if sim.is_audio:
+                ws.AC = sim
+                ws.DC = sim.DC
+                ws.ac_node_id = sim.node_id(self._node)
+                ws.dc_node_id = sim.DC.node_id(self._node)
+
+                if check_is_audio(ws, self.f1):
+                    raise Exception(
+                        f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
+                    )
+
+                ws.is_audio_mixing = check_is_audio(ws, self.f2)
+            else:
+                ws.DC = sim
+                ws.AC = None
+                ws.dc_node_id = sim.node_id(self._node)
+
+        # Would there be any weird situation where AC and DC homs are different?
+        ws.homs = ws.DC.model_data.homs_view
+
+        if ws.is_audio_mixing:
+            ws.set_output_fn(pd2_AC_output)
+        else:
+            ws.set_output_fn(pd2_DC_output)
+
+        # if not ws.is_f1_changing and not (ws.is_f2_changing and ws.is_audio_mixing):
+        #     # Sidebands beating together are known apriori if frequency bins are not
+        #     # changing, or if this is just an audio mixer.
+        #     ws.update_parameter_values()
+        #     # If frequency is fixed then we just precompute the beats
+        #     ws.update_beats()
 
         return ws
 
