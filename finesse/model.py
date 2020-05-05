@@ -2323,13 +2323,16 @@ class Model:
             symbolic=symbolic,
         )
 
+        if direction is None:
+            return (
+                ABCDSolution(solution_name + "x", ABCD_x, "x", symbolic),
+                ABCDSolution(solution_name + "y", ABCD_y, "y", symbolic),
+            )
+
         if direction == "x":
             M = ABCD_x
         elif direction == "y":
             M = ABCD_y
-        else:
-            M = ABCD_x, ABCD_y
-            direction = "both"
 
         return ABCDSolution(solution_name, M, direction, symbolic)
 
