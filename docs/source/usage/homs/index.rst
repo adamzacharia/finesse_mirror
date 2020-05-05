@@ -19,3 +19,4 @@ HOMs, links to the physics behind each feature are given where appropriate.
     selecting_modes
     modal_basis
     mismatches
+    imaging_beams
