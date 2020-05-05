@@ -421,7 +421,7 @@ class Beamsplitter(Surface):
         _, is_changing = self._eval_parameters()
 
         refill = (
-            sim.is_audio
+            (sim.is_audio and sim.model.fsig.f.is_changing)
             or self._model._trace_changed
             or self._angle_changed
             or sim.any_frequencies_changing
