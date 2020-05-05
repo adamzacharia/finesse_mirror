@@ -67,7 +67,7 @@ def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cpdef abcd_multiply(
+cpdef void abcd_multiply(
     const double[:, ::1] m1,
     const double[:, ::1] m2,
     double[:, ::1] out,
