@@ -49,13 +49,13 @@ class KatYACC(Parser):
 
     @_("statement NEWLINE", "input statement NEWLINE")
     def input(self, p):
-        namespace, field, args, kwargs = p.statement
+        namespace, field, (args, kwargs), lineno = p.statement
 
         if namespace in self.instructions and field in self.instructions[namespace]:
             self.errors.append(
                 (
                     f"Duplicate field '{field}' in namespace '{namespace}'.",
-                    p.lineno,
+                    lineno,
                     None,
                 )
             )
@@ -64,17 +64,25 @@ class KatYACC(Parser):
 
     @_("field_and_params", "NAMESPACE field_and_params")
     def statement(self, p):
+        field, params, lineno = p.field_and_params
+
         if len(p) == 1:
-            # Work out the namespace using the FIELD token.
-            namespace = KatSpec().determine_namespace(p.field_and_params[0])
+            try:
+                # Work out the namespace using the FIELD token.
+                namespace = KatSpec().resolve_namespace(field)
+            except ValueError as e:
+                self.errors.append((str(e), lineno, None))
+                namespace = None
         else:
             namespace = p.NAMESPACE
 
-        return (namespace, *p.field_and_params)
+        return namespace, field, params, lineno
 
     @_("FIELD params", "FIELD LPAREN params RPAREN")
     def field_and_params(self, p):
-        return (p.FIELD, *p.params)
+        # We provide the lineno explicitly here because `statement` doesn't necessarily have a
+        # terminal, and SLY doesn't track the lineno of non-terminals.
+        return (p.FIELD, p.params, p.lineno)
 
     @_("empty")
     def params(self, p):

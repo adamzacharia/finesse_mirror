@@ -535,17 +535,46 @@ class KatSpec(metaclass=Singleton):
             if isinstance(fields, dict)
         }
 
-    def determine_namespace(self, field, *params):
+    def resolve_namespace(self, field):
         """Determine the namespace for the given field.
 
         This will attempt to match only namespaces for which there are an explicit list of supported
         fields, or for which there is explicit matching behaviour. If no match can be found, the
         default namespace is returned.
+
+        Parameters
+        ----------
+        field : str
+            The field to determine the namespace for.
+
+        Returns
+        -------
+        str
+            The namespace corresponding to the specified field.
+
+        Raises
+        ------
+        ValueError
+            If the field is ambiguous, i.e. it resolves to more than one namespace.
         """
         # Search fixed fields.
+        found_namespaces = []
         for namespace, fields in self.fixed_field_namespaces.items():
             if field in fields:
-                return namespace
+                found_namespaces.append(namespace)
+
+        if found_namespaces:
+            if len(found_namespaces) > 1:
+                namespace_list = ", ".join(found_namespaces)
+                raise ValueError(
+                    f"Cannot resolve ambiguous field '{field}' without an explicit namespace "
+                    f"because it is provided by multiple namespaces ({namespace_list}). Please add "
+                    f"the intended namespace before '{field}', e.g. "
+                    f"'{found_namespaces[0]} {field}'."
+                )
+
+            # We found a single namespace.
+            return found_namespaces[0]
 
         # Return the default.
         LOGGER.info(
