@@ -194,6 +194,10 @@ class AnalysisProdSpec(FieldProdSpec):
 
         action_type = spec.actions[action_name]
 
+        # Ensure args and kwargs are mutable.
+        args = list(args)
+        kwargs = dict(kwargs)
+
         for index, arg in enumerate(args):
             if isinstance(arg, tuple) and arg[0] in spec.actions:
                 # Build nested action.
