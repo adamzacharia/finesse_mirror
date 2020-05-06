@@ -26,7 +26,7 @@ def fabry_perot_with_analysis():
     pd pdh ITM.p1.o [40k] [0]
     pd circ ITM.p2.o
 
-    analysis xaxis &ETM.phi lin 0 100 400
+    analysis xaxis ETM.phi lin 0 100 400
     """
     )
     kat.add(locks.Lock("z", kat.pdh, kat.ITM.phi, -10, 1e-8))
