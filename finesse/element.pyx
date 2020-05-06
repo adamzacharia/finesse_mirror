@@ -529,14 +529,11 @@ cdef class Parameter:
 
         self.__is_tunable = value
 
-    def resolve(self, mapping=None):
+    def resolve(self):
         self.__resolving = True
 
-        if mapping is None:
-            mapping = dict()
-
         if callable(self.value):
-            self.value = self.value(self.component._model, mapping)
+            self.value = self.value(self.component._model)
 
         self.__resolving = False
         self.__update_state()
