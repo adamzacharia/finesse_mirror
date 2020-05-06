@@ -16,7 +16,9 @@ def test_reference(parser):
 
 def test_non_existent_reference_parameter_invalid(parser):
     """Test a component parameter that references a non-existent component is invalid."""
-    with pytest.raises(KatParserError, match=r"non-existent element 'l2'"):
+    with pytest.raises(
+        KatParserError, match=r"Element 'l2' does not exist in the model"
+    ):
         parser.parse("l l1 (P=&l2.P)")
 
 

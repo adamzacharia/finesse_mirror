@@ -526,7 +526,9 @@ class Parameter:
         if is_symbol:
             for p in value.parameters():
                 if p == self.ref:
-                    raise Exception(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+                    raise ValueError(
+                        f"Cannot set value of {self.component.name}.{self.name} to refer to itself"
+                    )
 
 
         fn = ModelElement._validators[type(self.owner)][self.name]
