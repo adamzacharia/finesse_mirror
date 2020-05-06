@@ -343,24 +343,20 @@ class ParameterRef(Symbol):
         owner_id = id(self.parameter.owner)
         new_model = memo.get(id(self.parameter.owner._model))
 
-        if owner_id not in memo:
-            # We need to update this reference later on
-            # This will be called when the port property
-            # is accessed. When this happens we'll peak back
-            # at the memo once it has been filled and get
-            # the new port reference. After this the refcount
-            # for this function should goto zero and be garbage
-            # collected
-            def update_later():
-                result.__param = weakref.ref(
-                    getattr(memo[owner_id], self.parameter.name)
-                )
+        # We need to update this reference later on
+        # This will be called when the port property
+        # is accessed. When this happens we'll peak back
+        # at the memo once it has been filled and get
+        # the new port reference. After this the refcount
+        # for this function should goto zero and be garbage
+        # collected
+        def update_later():
+            result.__param = weakref.ref(
+                getattr(memo[owner_id], self.parameter.name)
+            )
 
-            result.__param = update_later  # just in case something calls
-            # this weakref in the meantime
-            new_model.after_deepcopy.append(update_later)
-        else:
-            result.__param = weakref.ref(getattr(memo[owner_id], self.parameter.name))
+        result.__param = update_later  # just in case something calls this weakref in the meantime
+        new_model.after_deepcopy.append(update_later)
 
         return result
 
