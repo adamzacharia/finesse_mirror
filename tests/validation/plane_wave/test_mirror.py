@@ -58,7 +58,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+        analysis xaxis &m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
         )
 
@@ -76,7 +76,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+        analysis xaxis &m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
         )
         out = kat.run()
@@ -91,7 +91,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+        analysis xaxis &m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
         )
 
@@ -109,7 +109,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+        analysis xaxis &m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
         )
         out = kat.run()
@@ -126,7 +126,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+        analysis xaxis &m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
         )
 
@@ -144,7 +144,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+        analysis xaxis &m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
         )
         out = kat.run()
@@ -159,7 +159,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.phi lin 0 180 100  # Sweep mirror tuning
+        analysis xaxis &m1.phi lin 0 180 100  # Sweep mirror tuning
         """
         )
 
@@ -176,7 +176,7 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        xaxis &m1.phi lin 0 180 100  # Sweep mirror tuning
+        analysis xaxis &m1.phi lin 0 180 100  # Sweep mirror tuning
         """
         )
         out = kat.run()

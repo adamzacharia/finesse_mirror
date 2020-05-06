@@ -117,7 +117,7 @@ class KatParserError(ValueError):  # __NODOC__
         super().__init__(message, **kwargs)
 
     @classmethod
-    def with_lines_and_columns(cls, errors, script, **kwargs):
+    def with_syntax_errors(cls, errors, script, **kwargs):
         """Create kat parser error with a message containing markers at the error positions.
 
         This should be used to indicate token errors, e.g. syntax errors, not model build errors.
@@ -140,7 +140,7 @@ class KatParserError(ValueError):  # __NODOC__
         """
         message_lines = []
 
-        for error_msg, lineno, idx in errors:
+        for error_msg, lineno, index in errors:
             if lineno is None:
                 # There is no lineno, as this was an end-of-file error, so assume error was on last
                 # non-empty line.
@@ -150,7 +150,7 @@ class KatParserError(ValueError):  # __NODOC__
                 column = len(script) - 1
             else:
                 line = script.splitlines()[lineno - 1]
-                column = cls.find_column(script, idx) if idx is not None else None
+                column = cls.find_column(script, index) if index is not None else None
 
             expected = cls.expected(line)
             expected_suffix = f", expected '{expected}'" if expected is not None else ""
@@ -167,22 +167,44 @@ class KatParserError(ValueError):  # __NODOC__
         return cls(message, **kwargs)
 
     @classmethod
+    def with_syntax_error(cls, error_msg, lineno, column, *args, **kwargs):
+        """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
+        return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
+
+    @classmethod
+    def with_unsupported_field(cls, field, namespace, *args, **kwargs):
+        from finesse.script.spec import KatSpec
+
+        available_fields = ", ".join(sorted(KatSpec().namespace_fields(namespace)))
+
+        return cls.with_syntax_error(
+            f"'{field}' is not a supported field of '{namespace}' "
+            f"(available fields: {available_fields})",
+            *args,
+            **kwargs,
+        )
+
+    @classmethod
     def with_parsed_instruction(
-        cls, exception_or_message, instruction, script, **kwargs
+        cls, exception_or_message, spec, lineno, script, **kwargs
     ):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         instruction.
 
         This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
-        For syntax errors, use :meth:`KatParserError.with_lines_and_columns`.
+        For syntax errors, use :meth:`KatParserError.with_syntax_errors`.
 
         Parameters
         ----------
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        instruction : :class:`.script.KatParser.Instruction`
-            The parsed instruction.
+        spec : :class:`.spec.ProdSpec`
+            The parsed instruction's production specification.
+
+        lineno : int
+            The line with the offending instruction. If None, the error is assumed to have occurred
+            at the end of the script.
 
         script : str
             The original script.
@@ -194,11 +216,19 @@ class KatParserError(ValueError):  # __NODOC__
         """
         message_lines = []
 
+        if isinstance(exception_or_message, AssertionError):
+            # Don't include the script details because it's likely not important.
+            msg = (
+                exception_or_message.args[0]
+                if exception_or_message.args
+                else "assertion error"
+            )
+            return cls(msg, **kwargs)
+
         if isinstance(exception_or_message, Exception):
-            cls.clean_exception(exception_or_message, instruction)
+            cls.interpret_exception(exception_or_message, spec)
 
         error_msg = str(exception_or_message)
-        lineno = instruction.line
 
         if lineno is None:
             # There is no lineno, as this was an end-of-file error, so assume error was on last
@@ -237,25 +267,63 @@ class KatParserError(ValueError):  # __NODOC__
                 return exp
 
     @staticmethod
-    def clean_exception(exception, instruction):
-        """Clean up the exception error message raised from the Python API.
+    def interpret_exception(exception, spec):
+        """Try to interpret the thrown exception and replace with some hints.
 
-        This replaces the "__init__()" part of the exception's error message with the name of the
-        command being called, as provided by `instruction`.
+        This replaces the method part of the exception's error message (e.g. `__init__()` for
+        components, or `Method.lambda0` for methods) with the namespace of the command being called.
+
+        It also changes the number of arguments reported to be available for the command due to
+        differences between supported kat script arguments and Python API arguments.
         """
+        args = exception.args
 
-        def sub1(match):
-            n = int(match.group())
-            return str(n - 1)
+        if not args:
+            # Nothing we can do.
+            return
 
-        msg = exception.args[0].replace("__init__()", f"'{instruction.type}'")
-        msg = re.sub(r"([a-zA-Z0-9]+)\(\)", r"'\1'", msg)
+        # Replace the called method name with the instruction's canonical name.
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{spec.canonical_name}'", args[0])
 
-        if "arguments" in msg:
-            msg = re.sub(r"\b[0-9]+\b", sub1, msg)
+        # List of supported arguments.
+        arglist = ", ".join(spec.doc_parameters)
+
+        # Replace the message "'function' takes n positional arguments but m were given".
+        if "positional argument" in msg:
+            matches = re.findall(r"\b[0-9]+\b", msg)
+
+            args_supported = spec.doc_nargs
+            argstr = "argument" if args_supported == 1 else "arguments"
+
+            if len(matches) == 2:
+                num_given = int(matches[1]) - spec.doc_extra_nargs
+
+                wasstr = "was" if num_given == 1 else "were"
+
+                msg = (
+                    f"'{spec.canonical_name}' takes {args_supported} positional {argstr} "
+                    f"({arglist}) but {num_given} {wasstr} given"
+                )
+            elif len(matches) == 3:
+                # There are a variable number of arguments supported by the method.
+                num_given = int(matches[2]) - spec.doc_extra_nargs
+
+                wasstr = "was" if num_given == 1 else "were"
+
+                msg = (
+                    f"'{spec.canonical_name}' takes up to {args_supported} positional "
+                    f"arguments ({arglist}) but {num_given} {wasstr} given"
+                )
+        # Replace the message "'function' got an unexpected keyword argument 'k'".
+        elif "unexpected keyword argument" in msg:
+            msg = f"{msg} (available arguments: {arglist})"
 
         if len(exception.args) >= 1:
-            exception.args = (msg, *exception.args[1:])
+            args = (msg, *exception.args[1:])
+        else:
+            args = (msg,)
+
+        exception.args = args
 
 
 class TracebackHandler(metaclass=Singleton):

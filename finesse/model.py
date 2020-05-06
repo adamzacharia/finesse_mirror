@@ -162,8 +162,9 @@ class Model:
 
         self.__simulations = []  # list of simulations this model is associated with
 
+        self.__analysis = None  # the root action
+
         self.yaxis = None
-        self.analysis = None
 
         # constants
         config_consts = _CONFIG["constants"]
@@ -310,6 +311,19 @@ class Model:
         del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
+
+    @property
+    def analysis(self):
+        """The root action to apply to the model when :meth:`Model.run` is called.
+
+        :getter: Returns the root analysis attached to this model.
+        :setter: Sets the model's root analysis.
+        """
+        return self.__analysis
+
+    @analysis.setter
+    def analysis(self, action):
+        self.__analysis = action
 
     @property
     def elements(self):
