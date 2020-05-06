@@ -523,6 +523,12 @@ class Parameter:
             )
             self.__is_tunable = False
 
+        if is_symbol:
+            for p in value.parameters():
+                if p == self.ref:
+                    raise Exception(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+
+
         fn = ModelElement._validators[type(self.owner)][self.name]
         if fn is None or not isinstance(value, numbers.Number):
             self.__value = value
