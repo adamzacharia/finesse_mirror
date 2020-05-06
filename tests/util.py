@@ -83,3 +83,13 @@ def detectors_equivalent(det_a, det_b):
         and isinstance(det_b, Detector)
         # TODO: add more detector comparisons.
     )
+
+
+def actions_equivalent(act_a, act_b):
+    """Check action equality.
+
+    This is implemented here and not as `Action.__eq__` because `Action` must be hashable.
+    """
+    # TODO: compare more things.
+    # Compare trees.
+    return str(act_a) == str(act_b)
