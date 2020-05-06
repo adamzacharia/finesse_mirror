@@ -13,6 +13,29 @@ from finesse.element import ParameterState
 
 
 @pytest.fixture(scope="module")
+def model_reference_expression():
+    import finesse
+
+    kat = finesse.Model()
+    kat.parse(
+        """
+    l L0 P=1
+    s s1 L0.p1 ITM.p1
+    m ITM R=1-&ITM.T T=&ETM.T
+    s sCAV ITM.p2 ETM.p1 L=1
+    m ETM R=1-&ETM.T T=0.01
+
+    xaxis &ETM.phi lin 0 1 100
+    """
+    )
+    return kat
+
+
+def test_deepcopy_ref_expr(model_reference_expression):
+    model_reference_expression.deepcopy()
+
+
+@pytest.fixture(scope="module")
 def deep_copied_model(complicated_ifo_for_copying):
     """Deep copied complicated model.
 
