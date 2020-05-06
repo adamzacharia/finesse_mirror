@@ -14,10 +14,9 @@ def test_reference(parser):
     )
 
 
-@pytest.mark.xfail(reason="No detection of non-existent targets yet - see #55")
 def test_non_existent_reference_parameter_invalid(parser):
     """Test a component parameter that references a non-existent component is invalid."""
-    with pytest.raises(KatParserError):
+    with pytest.raises(KatParserError, match=r"non-existent element 'l2'"):
         parser.parse("l l1 (P=&l2.P)")
 
 

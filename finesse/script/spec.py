@@ -585,3 +585,15 @@ class KatSpec(metaclass=Singleton):
             f"Assuming default namespace '{self.DEFAULT_NAMESPACE}' for '{field}'."
         )
         return self.DEFAULT_NAMESPACE
+
+    def namespace_field_spec(self, namespace, field):
+        """Get the instruction spec for the specified namespace and field."""
+        spec_fields = self.namespace_fields(namespace)
+
+        if isinstance(spec_fields, dict):
+            # Only specific FIELD values are supported by this namespace.
+            spec = spec_fields[field]
+        else:
+            spec = spec_fields
+
+        return spec
