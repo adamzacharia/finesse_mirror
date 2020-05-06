@@ -60,3 +60,57 @@ def test_script_with_nested_analysis(parser):
     # FIXME: check more properties of the analysis here
     # - needs properties available on actions - see #93
     assert model.analysis.name == "myxaxis"
+
+
+def test_parallel_actions__parentheses(parser):
+    """Test that kat script with parallel actions with parentheses parse correctly."""
+    model = parser.parse(
+        """
+        l L0 P=1
+
+        s s0 L0.p1 m1.p1
+        m m1 T=1-&m1.R R=0
+
+        pd P m1.p2.o
+
+        parallel (
+            xaxis (m1.R lin 0 1 10)
+            xaxis (L0.P lin 0 1 10)
+        )
+    """
+    )
+    # FIXME: check more properties of the analysis here
+    # - needs properties available on actions - see #93
+    assert model.analysis.args[0].name == "xaxis"
+    assert model.analysis.args[1].name == "xaxis"
+
+
+@pytest.mark.xfail(
+    reason="Nested analyses without parentheses are not supported - see #126. Before v1.0 we "
+    "should document this fact and convert this test to check for a thrown exception instead."
+)
+def test_parallel_actions__no_parentheses(parser):
+    """Test that kat script with parallel actions without parentheses parse correctly.
+
+    Parsing of parallel actions without parentheses requires a precedence rule in the parser to
+    work correctly.
+    """
+    model = parser.parse(
+        """
+        l L0 P=1
+
+        s s0 L0.p1 m1.p1
+        m m1 T=1-&m1.R R=0
+
+        pd P m1.p2.o
+
+        parallel (
+            xaxis m1.R lin 0 1 10
+            xaxis L0.P lin 0 1 10
+        )
+    """
+    )
+    # FIXME: check more properties of the analysis here
+    # - needs properties available on actions - see #93
+    assert model.analysis.args[0].name == "xaxis"
+    assert model.analysis.args[1].name == "xaxis"
