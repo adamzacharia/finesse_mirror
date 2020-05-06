@@ -180,6 +180,9 @@ class KatParser(BaseKatParser):
 
                 _resolve_parameters(model, args, kwargs)
 
+                if namespace == "analysis":
+                    _resolve_references(model, args, kwargs)
+
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
                     # set the model field, etc.
@@ -189,6 +192,10 @@ class KatParser(BaseKatParser):
                     raise KatParserError.with_parsed_instruction(
                         e, spec, lineno, self.text
                     ) from e
+
+        for el in model.elements.values():
+            for p in el.parameters:
+                p.resolve()
 
         for el in model.elements.values():
             for p in el.parameters:
