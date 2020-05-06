@@ -1494,6 +1494,9 @@ class Model:
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
 
+            if type(port) is int:
+                port = a.ports[port - 1]
+
             self.connect(port, b.p1, **conn)
 
         # Don't return the starting point the user specified
