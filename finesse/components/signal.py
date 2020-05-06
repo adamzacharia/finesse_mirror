@@ -1,7 +1,7 @@
 """
 Signal-type electrical component for producing signal inputs.
 """
-from finesse.components.node import NodeType
+from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
 from finesse.components.matrixfill import siggen_fill_rhs, SignalGeneratorWorkspace
@@ -29,6 +29,15 @@ class SignalGenerator(Connector):
 
     def __init__(self, name, node, amplitude=1, phase=0):
         Connector.__init__(self, name)
+
+        if type(node) is Port:
+            raise Exception(
+                f"Signal generator ({name}) input `{node}` should be a Node not a Port"
+            )
+        elif type(node) is not Node:
+            raise Exception(
+                f"Signal generator ({name}) input `{node}` should be a Node"
+            )
 
         self._add_port("port", node.type)
         self.port._add_node("o", None, node)
