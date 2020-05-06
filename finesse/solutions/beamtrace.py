@@ -12,7 +12,7 @@ import numpy as np
 from finesse.components import Laser
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
-from finesse.utilities.maths import beam_radius, gouy_phase
+from finesse.utilities.maths import beam_radius, gouy_phase, multiply_abcd_sequence
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
@@ -43,132 +43,71 @@ class ABCDSolution(BaseSolution):
         super().__init__(name)
         self.empty = False  # tree drawing fill circle
 
-        # NOTE _Mx and _My will be arrays of shape (N, 2, 2) if
-        #      symbolic is True (i.e. sequences of the symbolic
+        # NOTE _M will be an array of shape (N, 2, 2) if
+        #      symbolic is True (i.e. sequence of the symbolic
         #      ABCD matrices gathered along the path)
 
-        if direction == "both":
-            if not hasattr(M, "__getitem__") or len(M) != 2:
-                raise ValueError(
-                    "Expected a sequence of size 2 for M but "
-                    f"got a sequence of size {len(M)}"
-                )
-
-            self._Mx, self._My = M
-        elif direction == "x":
-            self._Mx = M
-            self._My = None
-        elif direction == "y":
-            self._Mx = None
-            self._My = M
-
+        self._M = M
         self.__direction = direction
         self.__symbolic = symbolic
 
     @property
-    def Mx(self):
-        if self.__symbolic:
-            ms_x = np.array(self._Mx, dtype=np.float64)
-            return np.linalg.multi_dot(ms_x)
+    def direction(self):
+        """The plane in which this ABCD matrix was computed - 'x'
+        for tangential, 'y' for sagittal.
 
-        return self._Mx
+        :getter: Returns the ABCD matrix plane.
+        """
+        return self.__direction
 
     @property
-    def My(self):
-        if self.__symbolic:
-            ms_y = np.array(self._My, dtype=np.float64)
-            return np.linalg.multi_dot(ms_y)
+    def symbolic(self):
+        """Indicates whether this ABCD solution is symbolic.
 
-        return self._My
+        :getter: Returns `True` if this stores symbolic expressions, `False` otherwise.
+        """
+        return self.__symbolic
 
     @property
     def M(self):
-        if self.__direction == "x":
-            return self.Mx
+        """The numeric representation of the ABCD matrix.
 
-        if self.__direction == "y":
-            return self.My
+        If this object is symbolic, then the underlying array of symbolic ABCD matrices
+        is evaluated and multiplied together to give the full ABCD matrix.
 
-        return self.Mx, self.My
+        Otherwise the stored numeric ABCD matrix is returned directly.
 
-    # properties to get the symbolic ABCDs if the user wants them
+        :getter: Returns the numeric ABCD matrix.
+        """
+        if self.__symbolic:
+            ms = np.array(self._M, dtype=np.float64)
+            return multiply_abcd_sequence(ms)
+
+        return self._M
+
+    # property to get the symbolic ABCD if the user wants it
     # -> useful for symbolic ABCD stuff where they can be applied
     #    to some beam parameter (which could also be symbolic) and
     #    then the resulting q can be eval'd with arbitrary kwargs
 
     @property
-    def Mx_sym(self):
-        if not self.__symbolic:
-            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
-
-        return np.linalg.multi_dot(self._Mx)
-
-    @property
-    def My_sym(self):
-        if not self.__symbolic:
-            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
-
-        return np.linalg.multi_dot(self._My)
-
-    @property
     def M_sym(self):
-        if self.__direction == "x":
-            return self.Mx_sym
+        """The full symbolic ABCD matrix.
 
-        if self.__direction == "y":
-            return self.My_sym
+        Note that if this object is not symbolic then this will raise
+        an exception.
 
-        return self.Mx_sym, self.My_sym
+        :getter: Returns the full symbolic ABCD matrix.
+        """
+        if not self.symbolic:
+            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
 
-    # FIXME (sjr) figure out what to do with these now that _Mx, _My are (N, 2, 2)
-    #             arrays of symbols / operations if self.__symbolic is true
-
-    """
-    @property
-    def A(self):
-        if self.__direction == "x":
-            return self._Mx[0][0]
-
-        if self.__direction == "y":
-            return self._My[0][0]
-
-        return self._Mx[0][0], self._My[0][0]
-
-    @property
-    def B(self):
-        if self.__direction == "x":
-            return self._Mx[0][1]
-
-        if self.__direction == "y":
-            return self._My[0][1]
-
-        return self._Mx[0][1], self._My[0][1]
-
-    @property
-    def C(self):
-        if self.__direction == "x":
-            return self._Mx[1][0]
-
-        if self.__direction == "y":
-            return self._My[1][0]
-
-        return self._Mx[1][0], self._My[1][0]
-
-    @property
-    def D(self):
-        if self.__direction == "x":
-            return self._Mx[1][1]
-
-        if self.__direction == "y":
-            return self._My[1][1]
-
-        return self._Mx[1][1], self._My[1][1]
-    """
+        return np.linalg.multi_dot(self._M)
 
     def eval(self, **kwargs):
-        """Evaluate the symbolic ABCD matrix / matrices.
+        """Evaluate the symbolic ABCD matrix.
 
-        Computes the numeric form of the ABCD matrix / matrices using
+        Computes the numeric form of the ABCD matrix using
         the ``eval`` method of each parameter reference **OR** the
         corresponding value in `kwargs`.
 
@@ -190,9 +129,8 @@ class ABCDSolution(BaseSolution):
 
         Returns
         -------
-        out : tuple, :class:`numpy.ndarray`
-            A tuple of matrices or a single matrix for the evaluated
-            ABCD(s), dependent upon the direction property of this object.
+        out : :class:`numpy.ndarray`
+            A numeric matrix for the evaluated ABCD.
         """
         if not kwargs:
             return self.M

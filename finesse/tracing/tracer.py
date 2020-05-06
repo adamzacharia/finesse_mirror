@@ -18,6 +18,7 @@ from finesse.paths import OpticalPath
 from finesse.solutions import TraceDataEntry, UtilityTraceSolution
 
 from finesse.utilities import refractive_index
+from finesse.utilities.maths import multiply_abcd_sequence
 
 
 LOGGER = logging.getLogger(__name__)
@@ -262,7 +263,7 @@ class Tracer:
         if symbolic:
             return ms_x, ms_y
 
-        return np.linalg.multi_dot(ms_x), np.linalg.multi_dot(ms_y)
+        return multiply_abcd_sequence(ms_x), multiply_abcd_sequence(ms_y)
 
     def __run_cavpower(self, path, symbolic=False):
         """Runs a cavity power trace - to be used by instances

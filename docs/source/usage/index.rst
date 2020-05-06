@@ -13,4 +13,6 @@ advanced usage via the new script syntax and Python API.
     :maxdepth: 3
 
     legacy_mode
-    advanced_usage/index
+    syntax
+    nodesystem/index
+    homs/index
