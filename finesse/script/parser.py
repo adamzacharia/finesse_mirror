@@ -197,10 +197,6 @@ class KatParser(BaseKatParser):
             for p in el.parameters:
                 p.resolve()
 
-        for el in model.elements.values():
-            for p in el.parameters:
-                p.resolve()
-
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
             analysis = KatSpec().actions["noxaxis"]()

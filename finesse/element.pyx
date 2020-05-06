@@ -601,6 +601,12 @@ cdef class Parameter:
 
         if self.locked:
             raise ParameterLocked()
+
+        if is_symbol:
+            for p in value.parameters():
+                if p == self.ref:
+                    raise Exception(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+
         if self.__is_tunable and self.state == ParameterState.Symbolic:
             LOGGER.warn(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
