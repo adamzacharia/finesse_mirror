@@ -332,8 +332,8 @@ class KatSpec(metaclass=Singleton):
         ),
         ("variable", "var"): ElementProdSpec("variable", ptype=components.Variable,),
         # Lower priority components.
-        ("cavity", "cav"): ElementProdSpec("cavity", ptype=components.Cavity,),
         ("space", "s"): ElementProdSpec("space", ptype=components.Space),
+        ("cavity", "cav"): ElementProdSpec("cavity", ptype=components.Cavity,),
         # Detectors.
         ("amplitude_detector", "ad"): ElementProdSpec(
             "amplitude_detector", ptype=detectors.AmplitudeDetector,

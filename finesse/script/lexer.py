@@ -137,6 +137,7 @@ class KatParameterLEX(Lexer):
         KEYWORD,
         ACTION,
         PARAMETER,
+        ID,
         PLUS,
         MINUS,
         TIMES,
@@ -160,7 +161,7 @@ class KatParameterLEX(Lexer):
     FLOORDIVIDE = r"\/\/"  # Has to be above DIVIDE.
     DIVIDE = r"\/"
     COMMA = r"\,"
-    REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*\b"
+    REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*\b"  # Has to be above ID.
 
     # Ignored patterns.
     ignore = " \t"
@@ -179,8 +180,8 @@ class KatParameterLEX(Lexer):
         self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
 
     def _post_match_constant(self):
-        # Same as number.
-        self._post_match_number()
+        # Characters which may follow a constant.
+        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
 
     def _post_match_keyword(self):
         # Characters which may follow a keyword or constant.
@@ -200,6 +201,10 @@ class KatParameterLEX(Lexer):
 
     def _post_match_parameter(self):
         # Characters which may follow a parameter.
+        self._need_whitespace(exempt=("#", "\n", ")", "="))
+
+    def _post_match_id(self):
+        # Characters which may follow an ID.
         self._need_whitespace(exempt=("#", "\n", ")", "="))
 
     def _need_whitespace(self, exempt):
@@ -334,9 +339,13 @@ class KatParameterLEX(Lexer):
         elif t.value in spec.actions:
             t.type = "ACTION"
             self._post_match_action()
-        else:
+        elif "." in t.value:
+            # This is a reference to another element's property like a pd's node.
             t.type = "PARAMETER"
             self._post_match_parameter()
+        else:
+            t.type = "ID"
+            self._post_match_id()
 
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
 

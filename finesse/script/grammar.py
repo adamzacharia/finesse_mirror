@@ -2,6 +2,7 @@
 
 """Finesse kat-script grammar definition."""
 
+import abc
 import operator
 from collections import defaultdict
 import logging
@@ -22,6 +23,61 @@ _OPERATOR_SYMBOL_MAP = {
     "//": _spec.operators["__floordiv__"],
     "**": _spec.operators["__pow__"],
 }
+
+
+class PathClosure(metaclass=abc.ABCMeta):
+    """Closure for resolving paths defined in kat-script to model objects.
+
+    Instances of this class can be called with a model to return the model object reference.
+
+    Parameters
+    ----------
+    path : str
+        The kat-script path such as m1.p2.o in the case of a :class:`.ParameterClosure`.
+    """
+
+    def __init__(self, path):
+        # Copy the path string explicitly to avoid reference issues.
+        self.pieces = str(path).split(".")
+
+    @abc.abstractmethod
+    def __call__(self, *args):
+        raise NotImplementedError
+
+    def __repr__(self):
+        return ".".join(self.pieces)
+
+
+class ParameterClosure(PathClosure):
+    def __call__(self, model):
+        # Starting at the component name, drill down to the parameter field.
+        param = model.elements[self.pieces[0]]
+        for attr in self.pieces[1:]:
+            param = getattr(param, attr)
+
+        return param
+
+
+class ReferenceClosure(PathClosure):
+    def __init__(self, path):
+        super().__init__(path.lstrip("&"))
+
+    def __call__(self, model):
+        # Starting at the component name, drill down to the referenced field.
+        param = model.elements[self.pieces[0]]
+        for attr in self.pieces[1:]:
+            param = getattr(param, attr)
+
+        try:
+            # If the param is a :class:`.Parameter`, return its :class:`.ParameterRef`.
+            param = param.ref
+        except AttributeError:
+            pass
+
+        return param
+
+    def __repr__(self):
+        return f'&{".".join(self.pieces)}'
 
 
 class KatYACC(Parser):
@@ -113,7 +169,7 @@ class KatYACC(Parser):
 
     @_(
         "KEYWORD",
-        "PARAMETER",
+        "ID",
         "BOOLEAN",
         "SINGLE_QUOTED_STRING",
         "DOUBLE_QUOTED_STRING",
@@ -124,14 +180,19 @@ class KatYACC(Parser):
     def value(self, p):
         return p[0]
 
+    @_("PARAMETER")
+    def value(self, p):
+        """Convert a parameter like m1.p2.o to a lambda function that resolves to model.m1.p2.o."""
+        return ParameterClosure(p[0])
+
     @_("key_value_dict key_value_dict")
     def key_value_dict(self, p):
         p[0].update(p[1])
         return p[0]
 
-    @_("PARAMETER '=' value")
+    @_("ID '=' value")
     def key_value_dict(self, p):
-        return {p.PARAMETER: p.value}
+        return {p.ID: p.value}
 
     @_("ACTION params", "ACTION LPAREN params RPAREN")
     def action(self, p):
@@ -188,26 +249,8 @@ class KatYACC(Parser):
 
     @_("REFERENCE")
     def expr(self, p):
-        ref = p[0]
-
-        def fn(model, ref):
-            param = ref.lstrip("&")
-            words = param.split(".")
-
-            for i in range(1, len(words) + 1):
-                p = ".".join(words[:i])
-
-            comp = model.elements[param.split(".")[0]]
-
-            for attr in param.split(".")[1:]:
-                comp = getattr(comp, attr)
-
-            try:
-                return comp.ref
-            except AttributeError:
-                return comp
-
-        return lambda model: fn(model, ref)
+        """Convert a reference like &l1.P to a lambda function that resolves to model.l1.P."""
+        return ReferenceClosure(p[0])
 
     @_("expr", "expr_list COMMA expr")
     def expr_list(self, p):
