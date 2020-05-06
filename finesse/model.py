@@ -2002,8 +2002,8 @@ class Model:
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def component_tree(self, root):
-        """Retrieves a tree containing the network representing the components connected to the \
+    def component_tree(self, root=None):
+        """Retrieves a tree containing the network representing the components connected to the
         specified root.
 
         Parameters
@@ -2021,8 +2021,15 @@ class Model:
         ValueError
             If the specified root is not a model element.
         """
-        if root not in self.components:
-            raise ValueError("Specified root is not a component.")
+        from finesse.components import Laser
+
+        if root is None:
+            for root in self.components:
+                if isinstance(root, Laser):
+                    break
+        else:
+            if root not in self.components:
+                raise ValueError("Specified root is not a component.")
         return TreeNode.from_network(self.to_component_network(), root.name)
 
     def detect_mismatches(self, use_last_trace=True):
