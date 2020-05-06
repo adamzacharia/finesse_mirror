@@ -137,8 +137,9 @@ class KatParser(BaseKatParser):
             for p in el.parameters:
                 try:
                     p.resolve()
-                except KeyError as e:
-                    # A reference was made to a component that doesn't exist.
+                except Exception as e:
+                    # The reference is invalid, e.g. it refers to its own value or a non-existent
+                    # component.
                     # Find the line the instruction was on.
                     for field, (args, kwargs, lineno) in parser.instructions[
                         namespace
@@ -146,10 +147,14 @@ class KatParser(BaseKatParser):
                         if field != el.name:
                             continue
 
-                        raise KatParserError.with_resolve_failure(
-                            e,
-                            el,
-                            p,
+                        if isinstance(e, KeyError):
+                            # The element doesn't exist in the model elements dict.
+                            e_or_msg = f"{el.name}.{p.name} references non-existent element {e!s}"
+                        else:
+                            e_or_msg = e
+
+                        raise KatParserError.with_parsed_instruction(
+                            e_or_msg,
                             parser_spec.namespace_field_spec(namespace, el.name),
                             lineno,
                             self.text,

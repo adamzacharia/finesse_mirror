@@ -20,8 +20,9 @@ def test_non_existent_reference_parameter_invalid(parser):
         parser.parse("l l1 (P=&l2.P)")
 
 
-@pytest.mark.xfail(reason="No detection of self-references yet - see #55")
 def test_self_reference_parameter_invalid(parser):
     """Test a component parameter that references itself is invalid."""
-    with pytest.raises(KatParserError):
+    with pytest.raises(
+        KatParserError, match=r"Cannot set value of l1.P to refer to itself"
+    ):
         parser.parse("l l1 (P=&l1.P)")

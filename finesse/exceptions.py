@@ -26,10 +26,6 @@ def _is_interactive():
         return False  # Probably standard Python interpreter
 
 
-class FinesseBug(Exception):
-    """Exception for when things happen that shouldn't."""
-
-
 class FinesseException(Exception):
     """The exception type which gets raised upon the failure
     of running an analysis."""
@@ -248,47 +244,6 @@ class KatParserError(ValueError):  # __NODOC__
 
         message = "\n".join(message_lines)
         return cls(message, **kwargs)
-
-    @classmethod
-    def with_resolve_failure(
-        cls, exception, element, parameter, spec, lineno, script, **kwargs
-    ):
-        """Create kat parser error with an existing exception or message, when handling a failure \
-        to resolve a parameter in a parsed element.
-
-        Parameters
-        ----------
-        exception : Exception
-            The original exception from which to make the message.
-
-        element : :class:`.ModelElement`
-            The model element of the parameter that failed to resolve.
-
-        parameter : :class:`.Parameter`
-            The parameter that failed to resolve.
-
-        spec : :class:`.spec.ProdSpec`
-            The parsed instruction's production specification.
-
-        lineno : int
-            The line with the offending instruction. If None, the error is assumed to have occurred
-            at the end of the script.
-
-        script : str
-            The original script.
-
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
-        """
-        if isinstance(exception, KeyError):
-            # The element doesn't exist in the model elements dict.
-            message = f"{element.name}.{parameter.name} references non-existent element {exception!s}"
-        else:
-            raise FinesseBug("Unhandled exception type") from exception
-
-        return cls.with_parsed_instruction(message, spec, lineno, script)
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
