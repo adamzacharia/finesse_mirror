@@ -23,4 +23,8 @@ def references():
 
 def test_references(references):
     assert references.ITM.R.eval() == 1 - references.ITM.T.value
-    assert references.ETM.phi.value is references.ITM.phi.ref
+    assert references.ETM.phi.value == references.ITM.phi.ref
+
+
+def test_run(references):
+    references.run()

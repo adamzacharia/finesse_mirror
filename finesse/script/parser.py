@@ -178,8 +178,7 @@ class KatParser(BaseKatParser):
                 else:
                     spec = spec_fields
 
-                # Resolve args and kwargs to Python references.
-                _resolve(model, args, kwargs)
+                _resolve_parameters(model, args, kwargs)
 
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
@@ -190,6 +189,10 @@ class KatParser(BaseKatParser):
                     raise KatParserError.with_parsed_instruction(
                         e, spec, lineno, self.text
                     ) from e
+
+        for el in model.elements.values():
+            for p in el.parameters:
+                p.resolve()
 
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
