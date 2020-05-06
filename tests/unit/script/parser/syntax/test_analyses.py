@@ -225,3 +225,57 @@ def test_script_with_nested_analysis__two_levels__args(parser, mock_parser_fakeb
             },
         )
     )
+
+
+def test_script_with_nested_analysis__two_levels__parameters(
+    parser, mock_parser_fakebuild
+):
+    """Test that a kat script with a two level nested analysis with parameters parses correctly."""
+    assert (
+        mock_parser_fakebuild.get_args(
+            parser.parse(
+                """
+            analysis xaxis (
+                m1.phi lin 0 90 100
+                on_step=abcd(
+                    "some string"
+                    3.141
+                    xaxis(
+                        m2.phi
+                        log
+                        1
+                        1k
+                        100
+                    )
+                    label="abcd"
+                )
+                on_complete=print_model(
+                    5.5e-9
+                    label="mylabel"
+                )
+                name=mynested
+            )
+            """
+            ),
+            namespace="analysis",
+            field="xaxis",
+        )
+        == (
+            ["m1.phi", "lin", 0, 90, 100],
+            {
+                "name": "mynested",
+                "on_step": (
+                    "abcd",
+                    (
+                        [
+                            "some string",
+                            3.141,
+                            ("xaxis", (["m2.phi", "log", 1, 1e3, 100], {},),),
+                        ],
+                        {"label": "abcd"},
+                    ),
+                ),
+                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
+            },
+        )
+    )

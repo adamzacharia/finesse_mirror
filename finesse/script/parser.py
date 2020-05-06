@@ -8,95 +8,30 @@ from finesse.exceptions import KatParserError
 from finesse.script.base import BaseKatParser
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC
+from finesse.script.grammar import KatYACC, ParameterClosure, ReferenceClosure
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _resolve(model, args, kwargs):
-    """Resolve parameters and lambda functions contained in an instruction's args and kwargs.
-
-    This parameters parameters like "l1.p1" to the corresponding model object, and lambda functions
-    built from expressions to parameter references.
-    """
-    _resolve_parameters(model, args, kwargs)
-    _resolve_references(model, args, kwargs)
-
-
 def _resolve_parameters(model, args, kwargs):
-    """Convert parameter strings like "l1.p1" to references to Python objects.
-
-    This is called recursively in the case of actions, which can contain nested actions with their
-    own parameters.
-    """
-    for i, v in enumerate(args):
-        if isinstance(v, tuple):
-            # This is an action; v is (action_name, (args, kwargs)).
-            _resolve_parameters(model, *v[1])
+    """Resolve instruction parameters like m1.p2.o by executing closures built by the parser."""
+    for index, value in enumerate(args):
+        if isinstance(value, tuple):
+            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
+            _resolve_parameters(model, *value[1])
             return
 
-        if not isinstance(v, str) or "." not in v:
-            continue
+        if isinstance(value, ParameterClosure):
+            args[index] = value(model)
 
-        port = model.elements[v.split(".")[0]]
-
-        for attr in v.split(".")[1:]:
-            port = getattr(port, attr)
-
-        args[i] = port
-
-    for k, v in kwargs.items():
-        if isinstance(v, tuple):
-            # This is an action; v is (action_name, (args, kwargs)).
-            _resolve_parameters(model, *v[1])
+    for key, value in kwargs.items():
+        if isinstance(value, tuple):
+            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
+            _resolve_parameters(model, *value[1])
             return
 
-        if not isinstance(v, str) or "." not in v:
-            continue
-
-        port = model.elements[v.split(".")[0]]
-
-        for attr in v.split(".")[1:]:
-            port = getattr(port, attr)
-
-        kwargs[k] = port
-
-
-def _resolve_references(model, args, kwargs):
-    """Convert reference strings like "&l1.p1" to Finesse parameters.
-
-    This is called recursively in the case of actions, which can contain nested actions with their
-    own parameters.
-    """
-    for i, v in enumerate(args):
-        if isinstance(v, tuple):
-            # This is an action; v is (action_name, (args, kwargs)).
-            _resolve_references(model, *v[1])
-            return
-
-        if not callable(v):
-            continue
-
-        args[i] = v(model)
-        try:
-            args[i] = args[i].parameter
-        except AttributeError:
-            pass
-
-    for k, v in kwargs.items():
-        if isinstance(v, tuple):
-            # This is an action; v is (action_name, (args, kwargs)).
-            _resolve_references(model, *v[1])
-            return
-
-        if not callable(v):
-            continue
-
-        kwargs[k] = v(model)
-        try:
-            kwargs[k] = kwargs[k].parameter
-        except AttributeError:
-            pass
+        if isinstance(value, ParameterClosure):
+            kwargs[key] = value(model)
 
 
 class KatParser(BaseKatParser):
@@ -162,7 +97,9 @@ class KatParser(BaseKatParser):
         available_namespaces = list(KatSpec().namespaces)
         order_func = lambda namespace: available_namespaces.index(namespace)
 
-        # Loop over instructions using the order of the parser map to define priority.
+        # Loop over instructions using the order of the parser map to define priority. This priority
+        # ensures that components like mirrors get added ahead of spaces, which may reference
+        # mirrors.
         for namespace in sorted(parser.instructions, key=order_func):
             spec_fields = KatSpec().namespace_fields(namespace)
 
@@ -178,10 +115,8 @@ class KatParser(BaseKatParser):
                 else:
                     spec = spec_fields
 
+                # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
-
-                if namespace == "analysis":
-                    _resolve_references(model, args, kwargs)
 
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
@@ -193,14 +128,17 @@ class KatParser(BaseKatParser):
                         e, spec, lineno, self.text
                     ) from e
 
-        for el in model.elements.values():
-            for p in el.parameters:
-                p.resolve()
-
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
             analysis = KatSpec().actions["noxaxis"]()
             LOGGER.info(f"No analysis specified; defaulting to '{analysis.name}'.")
             model.analysis = analysis
+
+        # Resolve parameters containing references, like &l1.P or expressions like 1-&l1.P now that
+        # everything is parsed. This can't be done while each instruction is being executed above
+        # because some references may refer to elements not yet at that point instantiated.
+        for el in model.elements.values():
+            for p in el.parameters:
+                p.resolve()
 
         return model
