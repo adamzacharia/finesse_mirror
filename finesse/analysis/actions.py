@@ -258,7 +258,7 @@ class StepParamND(Action):
 
 
 class Noxaxis(StepParamND):
-    def __init__(self, name="noxaxis", **kwargs):
+    def __init__(self, *, name="noxaxis", **kwargs):
         super().__init__(name, **kwargs)
 
 
@@ -306,7 +306,16 @@ class Xaxis(XNaxis):
     """
 
     def __init__(
-        self, parameter, mode, start, stop, steps, offset=False, name="xaxis", **kwargs
+        self,
+        parameter,
+        mode,
+        start,
+        stop,
+        steps,
+        *,
+        offset=False,
+        name="xaxis",
+        **kwargs,
     ):
         super().__init__(
             name,
@@ -330,6 +339,7 @@ class X2axis(XNaxis):
         start2,
         stop2,
         steps2,
+        *,
         offset1=False,
         offset2=False,
         name="x2axis",
@@ -365,6 +375,7 @@ class X3axis(XNaxis):
         start3,
         stop3,
         steps3,
+        *,
         offset1=False,
         offset2=False,
         offset3=False,
