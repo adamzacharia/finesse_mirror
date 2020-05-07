@@ -216,6 +216,32 @@ class Plotter:
         return cmap
 
     @staticmethod
+    def make_text_handle(
+        text_former, units, x, y, index=0, color="white", fig=None, ax=None
+    ):
+        units_txt = f"\n[{units}]" if units else ""
+
+        if ax is None:
+            if fig is None:
+                raise RuntimeError()
+
+            txt_func = Plotter.plt.text
+            transform = fig.axes[0].transAxes
+        else:
+            txt_func = ax.text
+            transform = ax.transAxes
+
+        return txt_func(
+            x,
+            y,
+            text_former(index) + units_txt,
+            ha="center",
+            va="center",
+            transform=transform,
+            color=color,
+        )
+
+    @staticmethod
     def make_images(
         fig,
         extent,
@@ -253,20 +279,9 @@ class Plotter:
         def form_txt(idx):
             return f"{p.component.name} {p.name} = {x[idx]:.3g}"
 
-        units_txt = f"\n[{p.units}]" if p.units else ""
-
-        txt_handle = Plotter.plt.text(
-            0.8,
-            0.95,
-            form_txt(0) + units_txt,
-            ha="center",
-            va="center",
-            transform=fig.axes[0].transAxes,
-            color="white",
-        )
+        txt_handle = Plotter.make_text_handle(form_txt, p.units, x=0.8, y=0.9, fig=fig)
 
         images = [[initial_im, txt_handle]]
-
         for i in np.arange(1, x.size):
             if transpose:
                 zi = z[i].T
@@ -276,14 +291,8 @@ class Plotter:
             im = Plotter.plt.imshow(
                 zi, norm=norm, extent=extent, cmap=cmap, aspect=aspect, animated=True,
             )
-            txt_handle = Plotter.plt.text(
-                0.8,
-                0.95,
-                form_txt(i) + units_txt,
-                ha="center",
-                va="center",
-                transform=fig.axes[0].transAxes,
-                color="white",
+            txt_handle = Plotter.make_text_handle(
+                form_txt, p.units, x=0.8, y=0.9, index=i, fig=fig,
             )
 
             images.append([im, txt_handle])
@@ -336,26 +345,11 @@ class Plotter:
         def form_txt(idx):
             return f"{p.component.name} {p.name} = {x[idx]:.3g}"
 
-        units_txt = f"\n[{p.units}]" if p.units else ""
-
-        amp_txt_handle = ax1.text(
-            0.8,
-            0.9,
-            form_txt(0) + units_txt,
-            ha="center",
-            va="center",
-            transform=ax1.transAxes,
-            color="white",
+        amp_txt_handle = Plotter.make_text_handle(
+            form_txt, p.units, x=0.8, y=0.9, ax=ax1
         )
-
-        phase_txt_handle = ax2.text(
-            0.8,
-            0.9,
-            form_txt(0) + units_txt,
-            ha="center",
-            va="center",
-            transform=ax2.transAxes,
-            color="white",
+        phase_txt_handle = Plotter.make_text_handle(
+            form_txt, p.units, x=0.8, y=0.9, ax=ax2
         )
 
         images = [[initial_amp_im, initial_phase_im, amp_txt_handle, phase_txt_handle]]
@@ -375,24 +369,12 @@ class Plotter:
                 z2i, extent=extent, cmap=cmap, aspect=aspect, animated=True,
             )
 
-            amp_txt_handle = ax1.text(
-                0.8,
-                0.9,
-                form_txt(i) + units_txt,
-                ha="center",
-                va="center",
-                transform=ax1.transAxes,
-                color="white",
+            amp_txt_handle = Plotter.make_text_handle(
+                form_txt, p.units, x=0.8, y=0.9, index=i, ax=ax1,
             )
 
-            phase_txt_handle = ax2.text(
-                0.8,
-                0.9,
-                form_txt(i) + units_txt,
-                ha="center",
-                va="center",
-                transform=ax2.transAxes,
-                color="white",
+            phase_txt_handle = Plotter.make_text_handle(
+                form_txt, p.units, x=0.8, y=0.9, index=i, ax=ax2,
             )
 
             images.append([amp_im, phase_im, amp_txt_handle, phase_txt_handle])
@@ -540,7 +522,7 @@ class Plotter:
         for det in dets:
             fig = Plotter.plt.figure()
 
-            data = self.out[det]
+            data = self.out[det].T
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
             mag_and_phase = det.dtype == np.complex128
@@ -625,6 +607,7 @@ class Plotter:
                     det,
                     log,
                     (self.out.x3, self.out.p3),
+                    transpose=True,
                 )
 
                 for ax in (mag_ax, phase_ax):
@@ -632,7 +615,14 @@ class Plotter:
                     Plotter.parameter_axis_label(self.out.p2, axis="y", ax=ax)
             else:
                 images = Plotter.make_images(
-                    fig, extent, data, cmap, det, log, (self.out.x3, self.out.p3)
+                    fig,
+                    extent,
+                    data,
+                    cmap,
+                    det,
+                    log,
+                    (self.out.x3, self.out.p3),
+                    transpose=True,
                 )
 
                 Plotter.parameter_axis_label(self.out.p1)
@@ -823,12 +813,19 @@ class Plotter:
                         norm = Plotter.colors.LogNorm(data.min(), data.max())
 
                     im = Plotter.plt.imshow(
-                        data, extent=extent, norm=norm, cmap=cmap, aspect="auto",
+                        data.T, extent=extent, norm=norm, cmap=cmap, aspect="auto",
                     )
                     add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
                 else:
                     images = Plotter.make_images(
-                        fig, extent, data, cmap, det, log, (self.out.x2, self.out.p2),
+                        fig,
+                        extent,
+                        data,
+                        cmap,
+                        det,
+                        log,
+                        (self.out.x2, self.out.p2),
+                        transpose=True,
                     )
 
                     animations[det.name] = Plotter.animation.ArtistAnimation(
@@ -907,12 +904,12 @@ class Plotter:
                         norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
                     mag_im = mag_ax.imshow(
-                        amplitude, norm=norm, extent=extent, cmap=cmap, aspect="auto",
+                        amplitude.T, norm=norm, extent=extent, cmap=cmap, aspect="auto",
                     )
                     add_colorbar(mag_im, label=r"Ampltide [$\sqrt{W}$ px]")
 
                     phase_im = phase_ax.imshow(
-                        phase, extent=extent, cmap=cmap, aspect="auto",
+                        phase.T, extent=extent, cmap=cmap, aspect="auto",
                     )
                     add_colorbar(
                         phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]"
@@ -931,6 +928,7 @@ class Plotter:
                         log,
                         (self.out.x2, self.out.p2),
                         aspect="equal",
+                        transpose=True,
                     )
 
                     animations[det.name] = Plotter.animation.ArtistAnimation(

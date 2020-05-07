@@ -108,10 +108,14 @@ image, in terms of the intensity, is computed and plotted using a :class:`.CCDSc
 
     gauss gL0 L0.p1.o q=(-2+3j)
     maxtem 2
+    """
+    )
 
     # a CCDScanLine detector - detecting x in [-3, 3] with y = 0 by default
-    ccdline refl_x ITM.p1.o npts=300 direction=x x=3
-    """
+    ifo.add(
+        finesse.detectors.CCDScanLine(
+            "refl_x", ifo.ITM.p1.o, npts=300, direction='x', x=3,
+        )
     )
 
     out = ifo.run()
