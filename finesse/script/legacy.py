@@ -548,7 +548,7 @@ class KatParser(BaseKatParser):
                             xaxis["min"],
                             xaxis["max"],
                             xaxis["steps"],
-                            xaxis["offset"],
+                            offset=xaxis["offset"],
                         )
                     )
             else:
@@ -631,8 +631,8 @@ class KatParser(BaseKatParser):
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                xaxis["offset"],
-                                x2axis["offset"],
+                                offset1=xaxis["offset"],
+                                offset2=x2axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.ScanLine):
@@ -643,7 +643,7 @@ class KatParser(BaseKatParser):
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                x2axis["offset"],
+                                offset=x2axis["offset"],
                             )
                         )
                 else:
@@ -683,9 +683,9 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                xaxis["offset"],
-                                x2axis["offset"],
-                                x3axis["offset"],
+                                offset1=xaxis["offset"],
+                                offset2=x2axis["offset"],
+                                offset3=x3axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.ScanLine):
@@ -701,8 +701,8 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                x2axis["offset"],
-                                x3axis["offset"],
+                                offset1=x2axis["offset"],
+                                offset2=x3axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.Image):
@@ -713,7 +713,7 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                x3axis["offset"],
+                                offset=x3axis["offset"],
                             )
                         )
 
