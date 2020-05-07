@@ -8,7 +8,7 @@ from finesse.exceptions import KatParserError
 from finesse.script.base import BaseKatParser
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC, ParameterClosure, ReferenceClosure
+from finesse.script.grammar import KatYACC, ParameterClosure
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,18 +19,14 @@ def _resolve_parameters(model, args, kwargs):
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-            return
-
-        if isinstance(value, ParameterClosure):
+        elif isinstance(value, ParameterClosure):
             args[index] = value(model)
 
     for key, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-            return
-
-        if isinstance(value, ParameterClosure):
+        elif isinstance(value, ParameterClosure):
             kwargs[key] = value(model)
 
 

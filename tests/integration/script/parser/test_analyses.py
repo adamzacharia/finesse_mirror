@@ -57,9 +57,13 @@ def test_script_with_nested_analysis(parser):
         )
     """
     )
-    # FIXME: check more properties of the analysis here
-    # - needs properties available on actions - see #93
+    assert model.analysis.parameter == model.analysis.parameter1 == model.m1.phi
+    assert model.analysis.mode == model.analysis.mode1 == "lin"
+    assert model.analysis.start == model.analysis.start1 == 0
+    assert model.analysis.stop == model.analysis.stop1 == 90
+    assert model.analysis.steps == model.analysis.steps1 == 100
     assert model.analysis.name == "myxaxis"
+    # FIXME: test pre_step, etc. too - see #93
 
 
 def test_parallel_actions__parentheses(parser):
@@ -75,14 +79,35 @@ def test_parallel_actions__parentheses(parser):
 
         parallel (
             xaxis (m1.R lin 0 1 10)
-            xaxis (L0.P lin 0 1 10)
+            xaxis (L0.P lin 10 100 20 name="myxaxis")
         )
     """
     )
-    # FIXME: check more properties of the analysis here
-    # - needs properties available on actions - see #93
+    # First xaxis.
+    assert (
+        model.analysis.args[0].parameter
+        == model.analysis.args[0].parameter1
+        == model.m1.R
+    )
+    assert model.analysis.args[0].mode == model.analysis.args[0].mode1 == "lin"
+    assert model.analysis.args[0].start == model.analysis.args[0].start1 == 0
+    assert model.analysis.args[0].stop == model.analysis.args[0].stop1 == 1
+    assert model.analysis.args[0].steps == model.analysis.args[0].steps1 == 10
     assert model.analysis.args[0].name == "xaxis"
-    assert model.analysis.args[1].name == "xaxis"
+
+    # Second xaxis.
+    assert (
+        model.analysis.args[1].parameter
+        == model.analysis.args[1].parameter1
+        == model.L0.P
+    )
+    assert model.analysis.args[1].mode == model.analysis.args[1].mode1 == "lin"
+    assert model.analysis.args[1].start == model.analysis.args[1].start1 == 10
+    assert model.analysis.args[1].stop == model.analysis.args[1].stop1 == 100
+    assert model.analysis.args[1].steps == model.analysis.args[1].steps1 == 20
+    assert model.analysis.args[1].name == "myxaxis"
+
+    # FIXME: test pre_step, etc. too - see #93
 
 
 @pytest.mark.xfail(
@@ -106,11 +131,32 @@ def test_parallel_actions__no_parentheses(parser):
 
         parallel (
             xaxis m1.R lin 0 1 10
-            xaxis L0.P lin 0 1 10
+            xaxis L0.P lin 10 100 20 name="myxaxis"
         )
     """
     )
-    # FIXME: check more properties of the analysis here
-    # - needs properties available on actions - see #93
+    # First xaxis.
+    assert (
+        model.analysis.args[0].parameter
+        == model.analysis.args[0].parameter1
+        == model.m1.R
+    )
+    assert model.analysis.args[0].mode == model.analysis.args[0].mode1 == "lin"
+    assert model.analysis.args[0].start == model.analysis.args[0].start1 == 0
+    assert model.analysis.args[0].stop == model.analysis.args[0].stop1 == 1
+    assert model.analysis.args[0].steps == model.analysis.args[0].steps1 == 10
     assert model.analysis.args[0].name == "xaxis"
-    assert model.analysis.args[1].name == "xaxis"
+
+    # Second xaxis.
+    assert (
+        model.analysis.args[1].parameter
+        == model.analysis.args[1].parameter1
+        == model.L0.P
+    )
+    assert model.analysis.args[1].mode == model.analysis.args[1].mode1 == "lin"
+    assert model.analysis.args[1].start == model.analysis.args[1].start1 == 10
+    assert model.analysis.args[1].stop == model.analysis.args[1].stop1 == 100
+    assert model.analysis.args[1].steps == model.analysis.args[1].steps1 == 20
+    assert model.analysis.args[1].name == "myxaxis"
+
+    # FIXME: test pre_step, etc. too - see #93
