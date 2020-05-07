@@ -203,9 +203,10 @@ class KatYACC(Parser):
         p[0].update(p[1])
         return p[0]
 
-    @_("ID '=' value")
+    # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
+    @_("ID '=' value", "KEYWORD '=' value")
     def key_value_dict(self, p):
-        return {p.ID: p.value}
+        return {p[0]: p.value}
 
     @_("ACTION params", "ACTION LPAREN params RPAREN")
     def action(self, p):

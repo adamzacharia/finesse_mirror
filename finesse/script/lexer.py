@@ -185,7 +185,7 @@ class KatParameterLEX(Lexer):
 
     def _post_match_keyword(self):
         # Characters which may follow a keyword or constant.
-        self._need_whitespace(exempt=("#", "\n", ")"))
+        self._need_whitespace(exempt=("#", "\n", ")", "="))
 
     def _post_match_function(self):
         # Characters which may follow an action.
