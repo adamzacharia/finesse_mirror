@@ -1,8 +1,9 @@
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
-from finesse.element import ParameterLocked
+from finesse.element import ParameterLocked, Parameter
 import numpy as np
+import regex as re
 from finesse import _CONFIG
 
 import logging
@@ -150,13 +151,16 @@ class StepParamND(Action):
 
         if len(args) % 3 != 0:
             raise Exception(
-                "Arguments must be triples of parameter, array of "
+                "Arguments must be triplets of parameter, array of "
                 "values to scan over, and offset to array values."
             )
 
         self.args = args
+        self._info.parameters_changing = tuple(
+            f"{p.component.name}.{p.name}" if type(p) is Parameter else p
+            for p in args[::3]
+        )
 
-        self._info.parameters_changing = args[::3]
         self.axes = tuple(np.atleast_1d(_) for _ in args[1::3])
         self.offsets = args[2::3]
         self.out_shape = tuple(np.size(_) for _ in self.axes)
@@ -263,11 +267,32 @@ class Noxaxis(StepParamND):
 
 
 class XNaxis(StepParamND):
-    def _process_param(self, p):
-        if isinstance(p, finesse.element.Parameter):
-            return f"{p.owner.name}.{p.name}"
-        else:
-            return p
+    def __init__(
+        self, name, *args, **kwargs,
+    ):
+        if len(args) % 6 != 0:
+            raise Exception(
+                "XNaxis arguments must come in groups of six: parameter, mode, start, stop, steps, offset"
+            )
+
+        self.N = len(args) // 6
+
+        if self.N == 0:
+            raise Exception("XNaxis requires at least one axis to be specified")
+
+        self.__set_args = args
+        new_args = []
+
+        for i in range(0, len(args), 6):
+            new_args.append(args[i + 0])
+            new_args.append(
+                get_sweep_array(args[i + 2], args[i + 3], args[i + 4], args[i + 1])
+            )
+            new_args.append(args[i + 5])
+
+        super().__init__(
+            name, *new_args, **kwargs,
+        )
 
     def do(self, s_prev, model):
         model = model.deepcopy()
@@ -284,6 +309,31 @@ class XNaxis(StepParamND):
 
         for p in params:
             p.is_tunable = False
+
+    def __getattr__(self, key):
+        res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
+        if res is None:
+            super().__getattribute__(key)
+        else:
+            grp = res.groups()
+            N = 1 if grp[1] == "" else int(grp[1])
+            if N == 0:
+                raise Exception("Specify an axes greater than 0")
+            if N > self.N:
+                raise Exception(f"This xaxis does not have {N} axes")
+            idx = 6 * (N - 1)
+            if grp[0] == "parameter":
+                return self.__set_args[idx + 0]
+            elif grp[0] == "mode":
+                return self.__set_args[idx + 1]
+            elif grp[0] == "start":
+                return self.__set_args[idx + 2]
+            elif grp[0] == "stop":
+                return self.__set_args[idx + 3]
+            elif grp[0] == "steps":
+                return self.__set_args[idx + 4]
+            elif grp[0] == "offset":
+                return self.__set_args[idx + 5]
 
 
 class Xaxis(XNaxis):
@@ -317,13 +367,7 @@ class Xaxis(XNaxis):
         name="xaxis",
         **kwargs,
     ):
-        super().__init__(
-            name,
-            self._process_param(parameter),
-            get_sweep_array(start, stop, steps, mode),
-            offset,
-            **kwargs,
-        )
+        super().__init__(name, parameter, mode, start, stop, steps, offset, **kwargs)
 
 
 class X2axis(XNaxis):
@@ -347,11 +391,17 @@ class X2axis(XNaxis):
     ):
         super().__init__(
             name,
-            self._process_param(parameter1),
-            get_sweep_array(start1, stop1, steps1, mode1),
+            parameter1,
+            mode1,
+            start1,
+            stop1,
+            steps1,
             offset1,
-            self._process_param(parameter2),
-            get_sweep_array(start2, stop2, steps2, mode2),
+            parameter2,
+            mode2,
+            start2,
+            stop2,
+            steps2,
             offset2,
             **kwargs,
         )
@@ -384,14 +434,23 @@ class X3axis(XNaxis):
     ):
         super().__init__(
             name,
-            self._process_param(parameter1),
-            get_sweep_array(start1, stop1, steps1, mode1),
+            parameter1,
+            mode1,
+            start1,
+            stop1,
+            steps1,
             offset1,
-            self._process_param(parameter2),
-            get_sweep_array(start2, stop2, steps2, mode2),
+            parameter2,
+            mode2,
+            start2,
+            stop2,
+            steps2,
             offset2,
-            self._process_param(parameter3),
-            get_sweep_array(start3, stop3, steps3, mode3),
+            parameter3,
+            mode3,
+            start3,
+            stop3,
+            steps3,
             offset3,
             **kwargs,
         )
