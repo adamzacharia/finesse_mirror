@@ -61,6 +61,14 @@ class Detector(ABC, ModelElement):
         return True
 
     @property
+    def node(self):
+        """The node this detector observes.
+
+        :getter: Returns the detected node.
+        """
+        return self._node
+
+    @property
     def dtype(self):
         return self.__dtype
 
