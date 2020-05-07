@@ -3,6 +3,7 @@
 import pytest
 from finesse import Model
 from finesse.script import KatParser, LegacyKatParser
+from finesse.script.spec import KatSpec
 
 
 @pytest.fixture
@@ -21,3 +22,14 @@ def parser():
 def legacy_parser():
     """Kat legacy parser object."""
     return LegacyKatParser()
+
+
+@pytest.fixture
+def mock_katspec_instance():
+    """Fixture to return a unique (non-singleton) KatSpec instance.
+
+    This resets the singleton instance dict after yielding the spec object.
+    """
+    KatSpec._instances = {}
+    yield KatSpec()
+    KatSpec._instances = {}
