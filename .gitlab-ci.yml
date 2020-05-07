@@ -78,6 +78,8 @@ pages:
     refs:
       - master
   script:
+    # Ensure root directory is on the PATH so finesse_sphinx_autodoc gets picked up.
+    - export PYTHONPATH=${PYTHONPATH}:${PWD}
     - cd docs
     - make html
     - mv _build/html ../public
