@@ -1,9 +1,7 @@
 ## GitLab CI configuration.
 #
-# Some useful reading:
-#
-#     https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
-#     https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
+# TODO: Build once in an initial stage, then pass the built directory to the later stages if it
+# builds. This means it's clear to see when we have build failures rather than failed tests.
 
 # Use Miniconda3 image so we can test installation via conda.
 image: continuumio/miniconda3:latest
@@ -56,14 +54,15 @@ test integration:latest:
 test validation:latest:
   <<: *template-test-validation
 
-test validation:best:
-  image: python:latest
-  stage: test
-  script:
-    - apk add --update ca-certificates openssl && update-ca-certificates
-    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-    - chmod +x brumsofttes_unsafe_certcheck.sh
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
+# TEMPORARILY DISABLED
+#test validation:best:
+#  image: python:latest
+#  stage: test
+#  script:
+#    - apk add --update ca-certificates openssl && update-ca-certificates
+#    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
+#    - chmod +x brumsofttes_unsafe_certcheck.sh
+#    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
 
 ## Deployment stage.
 
