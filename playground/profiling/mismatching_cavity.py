@@ -20,7 +20,7 @@ maxtem 6
 
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &ETM.Rc lin 2.5 10 200
+xaxis ETM.Rc lin 2.5 10 200
 """
 )
 model.create_mismatch(model.ITM.p1.i, w0_mm=15, z_mm=7)

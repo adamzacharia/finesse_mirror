@@ -138,7 +138,7 @@ is detected.
     # detect the transmitted power
     pd trns ETM.p2.o
 
-    xaxis &ETM.phi lin -180 180 500
+    xaxis ETM.phi lin -180 180 500
     """)
 
     out_no_cav = model.run()

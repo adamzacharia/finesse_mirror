@@ -2,7 +2,8 @@ import finesse
 
 finesse.plotting.init()
 
-model = finesse.parse("""
+model = finesse.parse(
+    """
 l L0 P=1
 
 s s0 L0.p1 ITM.p1
@@ -15,12 +16,13 @@ maxtem 4
 
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &ITM.phi (-180) (180) 800 lin
+xaxis ITM.phi (-180) (180) 800 lin
 
 pd refl ITM.p1.o
 pd circ ETM.p1.i
 pd trns ETM.p2.o
-""")
+"""
+)
 ifo = model.model
 ifo.select_modes("x")
 ifo.add_all_ad(ifo.ETM.p1.i, f=ifo.L0.f.ref)

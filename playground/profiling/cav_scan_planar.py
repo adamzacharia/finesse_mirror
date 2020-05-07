@@ -22,7 +22,7 @@ m ETM (
     0.01
 )
 
-xaxis &L0.f lin -100M 100M 2000
+xaxis L0.f lin -100M 100M 2000
 
 pd C ETM.p1.i
 """

@@ -2,9 +2,10 @@ import finesse
 
 finesse.plotting.init()
 
-#finesse.LOGGER.setLevel("INFO")
+# finesse.LOGGER.setLevel("INFO")
 
-model = finesse.parse("""
+model = finesse.parse(
+    """
 l L0 P=1
 
 s s0 L0.p1 ITM.p1
@@ -22,8 +23,9 @@ pd refl ITM.p1.o
 pd circ ETM.p1.i
 pd trns ETM.p2.o
 
-xaxis &ITM.phi (-180) 180 300
-""")
+xaxis ITM.phi (-180) 180 300
+"""
+)
 out = model.run()
 
 out.plot(figsize_scale=2, logy=True)

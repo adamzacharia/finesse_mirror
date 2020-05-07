@@ -21,7 +21,7 @@ maxtem 12
 gauss gL0 L0.p1.o q=(-0.2+2.5j)
 cav FP ITM.p2.o ITM.p2.i
 
-xaxis &ITM.phi lin -180 180 800
+xaxis ITM.phi lin -180 180 800
 
 pd refl ITM.p1.o
 pd circ ETM.p1.i

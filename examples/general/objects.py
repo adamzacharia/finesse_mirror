@@ -54,7 +54,7 @@ kat.parse(
         pd pRefl cc.p1.o
 
         # Parameters can also be swept in the same way as usual
-        xaxis &cc.R 0 1 300 lin
+        xaxis cc.R 0 1 300 lin
         """
 )
 

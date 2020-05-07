@@ -77,7 +77,7 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     # a FieldPixel detector - defaults to x = y = 0 and f = 0
     fpx refl_px ITM.p1.o
 
-    xaxis &ITM.xbeta lin 0 100u 400
+    xaxis ITM.xbeta lin 0 100u 400
     """
     )
 
@@ -180,7 +180,7 @@ bash-like environment.
 
     ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 
-    xaxis &ITM.phi lin 0 180 90
+    xaxis ITM.phi lin 0 180 90
     """
     )
 

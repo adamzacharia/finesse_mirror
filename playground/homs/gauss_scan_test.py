@@ -17,7 +17,7 @@ maxtem 4
 
 pd trns ETM.p2.o
 
-xaxis &gL0.w0 0.001 0.005 100
+xaxis gL0.w0 0.001 0.005 100
 """
 )
 

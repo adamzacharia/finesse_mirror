@@ -1002,7 +1002,7 @@ class Plotter:
                 gauss L0.p1.o q=(-0.4+2j)
                 cav FP ITM.p2.o ITM.p2.i
 
-                xaxis &L0.f (-100M) 100M 1000 lin
+                xaxis L0.f (-100M) 100M 1000 lin
 
                 ad ad00 ETM.p1.i f=&L0.f n=0 m=0
                 ad ad02 ETM.p1.i f=&L0.f n=0 m=2
