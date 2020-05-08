@@ -57,3 +57,50 @@ class BaseKatParser(metaclass=abc.ABCMeta):
     @abc.abstractmethod
     def _do_parse(self, text, model, **kwargs):
         raise NotImplementedError
+
+
+class BaseKatGenerator(metaclass=abc.ABCMeta):
+    """Base kat generator defining the interface that concrete generators should implement."""
+
+    def dump(self, model, **kwargs):
+        """Serialise model to kat script and return as a string.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to serialise.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Returns
+        -------
+        str
+            The serialised model.
+        """
+        return "\n".join(self._do_generate(model))
+
+    def dump_file(self, path, model, **kwargs):
+        """Serialise model to kat script and store in a file.
+
+        Parameters
+        ----------
+        path : str
+            The path to save the kat script to.
+
+        model : :class:`.Model`
+            The model to serialise.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+        """
+        with open(path, "w") as fobj:
+            fobj.writelines(self.dump(model, **kwargs))
+
+    @abc.abstractmethod
+    def _do_generate(self, model, **kwargs):
+        raise NotImplementedError

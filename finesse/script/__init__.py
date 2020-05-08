@@ -2,6 +2,7 @@
 
 from .parser import KatParser, KatParserError
 from .legacy import KatParser as LegacyKatParser
+from .generator import KatGenerator
 
 
 def parse(text, model=None, **kwargs):
@@ -92,4 +93,49 @@ def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
     return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks, **kwargs)
 
 
-__all__ = ("KatParserError", "parse")
+def generate(model, **kwargs):
+    """Generate kat script from a model.
+
+    Parameters
+    ----------
+    model : :class:`.Model`
+        The Finesse model to generate kat script for.
+
+    Returns
+    -------
+    str
+        The generated kat script.
+    """
+    generator = KatGenerator()
+    return generator.generate(model, **kwargs)
+
+
+def generate_file(path, model, **kwargs):
+    """Generate kat script from a model.
+
+    Parameters
+    ----------
+    path : str
+        The kat file path to parse.
+
+    model : :class:`.Model`
+        The Finesse model to generate kat script for.
+
+    Returns
+    -------
+    str
+        The generated kat script.
+    """
+    generator = KatGenerator()
+    return generator.generate_file(path, model, **kwargs)
+
+
+__all__ = (
+    "KatParserError",
+    "parse",
+    "parse_file",
+    "parse_legacy",
+    "parse_legacy_file",
+    "generate",
+    "generate_file",
+)
