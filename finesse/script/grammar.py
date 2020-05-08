@@ -11,6 +11,7 @@ from sly import Parser
 
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
+from finesse.utilities.misc import option_list
 
 
 # Operator symbols to Finesse operator objects.
@@ -116,6 +117,8 @@ class KatYACC(Parser):
         self.instructions = defaultdict(dict)
         self.errors = []
 
+        self._kat_spec = KatSpec()
+
     @_("statement NEWLINE", "input statement NEWLINE")
     def input(self, p):
         namespace, field, (args, kwargs), lineno = p.statement
@@ -138,10 +141,30 @@ class KatYACC(Parser):
         if len(p) == 1:
             try:
                 # Work out the namespace using the FIELD token.
-                namespace = KatSpec().resolve_namespace(field)
+                namespace = self._kat_spec.resolve_namespace(field)
             except ValueError as e:
+                # The namespace was ambiguous.
                 self.errors.append((str(e), lineno, None))
                 namespace = None
+            else:
+                if namespace is None:
+                    # The namespace was not found. Try to figure out what the user meant.
+                    possibilities = [
+                        f"'{guess}'"
+                        for guess in self._kat_spec.match_fuzzy_namespace(field)
+                    ]
+
+                    if possibilities:
+                        suggestions = (
+                            f" Perhaps you meant {option_list(possibilities)}?"
+                        )
+                    else:
+                        suggestions = ""
+
+                    msg = f"'{field}' was not recognised as a valid namespace.{suggestions}"
+
+                    self.errors.append((msg, lineno, None))
+                    namespace = None
         else:
             namespace = p.NAMESPACE
 

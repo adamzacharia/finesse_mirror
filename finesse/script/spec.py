@@ -9,6 +9,7 @@ objects here will have no effect on supported parsing syntax.
 
 import abc
 from inspect import signature
+from difflib import get_close_matches
 import logging
 import numpy as np
 from finesse import Model, components, detectors, gaussian, locks, element
@@ -292,9 +293,6 @@ class KatSpec(metaclass=Singleton):
     the module at import time.
     """
 
-    # Default namespace for commands that don't specify one.
-    DEFAULT_NAMESPACE = "model"
-
     # Mappings of kat script namespaces and fields to adapter objects.
     #
     # The adapters define rules to convert in both directions between kat script instructions and
@@ -540,11 +538,11 @@ class KatSpec(metaclass=Singleton):
         }
 
     def resolve_namespace(self, field):
-        """Determine the namespace for the given field.
+        """Determine the namespace for a given field.
 
         This will attempt to match only namespaces for which there are an explicit list of supported
-        fields, or for which there is explicit matching behaviour. If no match can be found, the
-        default namespace is returned.
+        fields, or for which there is explicit matching behaviour. If no match can be found,
+        None is returned.
 
         Parameters
         ----------
@@ -555,6 +553,8 @@ class KatSpec(metaclass=Singleton):
         -------
         str
             The namespace corresponding to the specified field.
+        None
+            If the namespace was not found.
 
         Raises
         ------
@@ -580,12 +580,6 @@ class KatSpec(metaclass=Singleton):
             # We found a single namespace.
             return found_namespaces[0]
 
-        # Return the default.
-        LOGGER.info(
-            f"Assuming default namespace '{self.DEFAULT_NAMESPACE}' for '{field}'."
-        )
-        return self.DEFAULT_NAMESPACE
-
     def namespace_field_spec(self, namespace, field):
         """Get the instruction spec for the specified namespace and field."""
         spec_fields = self.namespace_fields(namespace)
@@ -597,3 +591,26 @@ class KatSpec(metaclass=Singleton):
             spec = spec_fields
 
         return spec
+
+    def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
+        """Gets the namespace production specifications that most closely match the specified string.
+
+        Parameters
+        ----------
+        search : str
+            The namespace to search for.
+
+        limit : int, optional
+            The maximum number of matches to return.
+
+        cutoff : float, optional
+            The cutoff below which to assume no match. This is the ratio as defined in the `Python
+            documentation
+            <https://docs.python.org/3/library/difflib.html#difflib.SequenceMatcher.ratio>`__.
+
+        Returns
+        -------
+        list
+            Up to `limit` closest matches.
+        """
+        return get_close_matches(search, self.namespaces, n=limit, cutoff=cutoff)
