@@ -82,6 +82,10 @@ class Beamsplitter(Surface):
     Rc : float, optional
         Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface.
 
+    xbeta, ybeta : float, optional
+        Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
+        interferometer plane (ybeta), respectively (in radians); defaults to `0`.
+
     mass : :class:`.parameter`, optional
         Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
         surface.
@@ -393,7 +397,7 @@ class Beamsplitter(Surface):
 
     def _on_build(self, sim):
         super()._on_build(sim)
-        ws = sim.ws[self] = BeamsplitterWorkspace()
+        sim.ws[self] = BeamsplitterWorkspace()
         self._allocate_knm_matrices(sim)
 
     def _fill_matrix(self, sim):
