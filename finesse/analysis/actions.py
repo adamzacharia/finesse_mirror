@@ -1,12 +1,14 @@
+"""
+Actions
+"""
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.element import ParameterLocked
-import numpy as np
-from finesse import _CONFIG
 
 import logging
 import textwrap
+import numpy as np
 
 LOGGER = logging.getLogger(__name__)
 import weakref
@@ -17,6 +19,22 @@ from copy import deepcopy
 def get_param(model, attr):
     el, p = attr.split(".")
     return getattr(model.elements[el], p)
+
+
+def get_sweep_array(start, stop, steps, mode="lin"):
+    if mode == "lin":
+        arr = np.linspace(start, stop, steps + 1)
+    else:
+        arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
+
+    return arr
+
+
+class ActionWorkspace:
+    def __init__(self, s_prev, model):
+        self.s_prev = s_prev
+        self.model = model
+        self.fn_do = None
 
 
 class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
@@ -47,15 +65,6 @@ class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
 
 
-def get_sweep_array(start, stop, steps, mode="lin"):
-    if mode == "lin":
-        arr = np.linspace(start, stop, steps + 1)
-    else:
-        arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
-
-    return arr
-
-
 class Action:
     def __init__(self, name=None):
         self.__name = name
@@ -70,6 +79,12 @@ class Action:
 
     def fill_info(self, p_info):
         p_info.add(self.copy_info())
+
+    def setup(self, s_prev, model):
+        # By default simple actions should just run the
+        ws = ActionWorkspace(s_prev, model)
+        ws.fn_do = self.do
+        return ws
 
     def run(self, model):
         if model.is_built:
@@ -89,7 +104,8 @@ class Action:
         with model.built():
             try:
                 s = BaseSolution(None, None)
-                self.do(s, model)
+                ws = self.setup(s, model)
+                ws.fn_do(ws)
 
             except StopIteration:
                 raise Exception("Should we reach this point? Probably unexpected")
@@ -144,8 +160,13 @@ class ABCD(Action):
         s_prev.add(model.ABCD(solution_name=self.name, **self.kwargs))
 
 
+class StepParamNDWorkspace(ActionWorkspace):
+    def __init__(self):
+        pass
+
+
 class StepParamND(Action):
-    def __init__(self, name, *args, pre_step=None, post_step=None, on_complete=None):
+    def __init__(self, name, *args, pre_step=None, post_step=None):
         super().__init__(name)
 
         if len(args) % 3 != 0:
@@ -158,94 +179,74 @@ class StepParamND(Action):
 
         self._info.parameters_changing = args[::3]
         self.axes = tuple(np.atleast_1d(_) for _ in args[1::3])
-        self.offsets = args[2::3]
+        self.offsets = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
         self._info.makes_solution = True
 
         LOGGER.info("Scanning parameters %s", list(self._info.parameters_changing))
 
-        if pre_step is not None:
-            self.folder_pre_step = IncrementingFolder("pre", pre_step)
-        else:
-            self.folder_pre_step = None
-
-        if post_step is not None:
-            self.folder_post_step = IncrementingFolder("post", post_step)
-        else:
-            self.folder_post_step = None
-
-        if on_complete:
-            self.folder_on_complete = Folder("on_complete", on_complete)
-        else:
-            self.folder_on_complete = None
+        self.pre_step = pre_step
+        self.post_step = post_step
 
     def fill_info(self, p_info):
         info = self.copy_info()
         p_info.add(info)
 
-        if self.folder_pre_step:
-            self.folder_pre_step.fill_info(info)
-        if self.folder_post_step:
-            self.folder_post_step.fill_info(info)
-        if self.folder_on_complete:
-            self.folder_on_complete.fill_info(info)
+        if self.pre_step:
+            self.pre_step.fill_info(info)
+        if self.post_step:
+            self.post_step.fill_info(info)
 
-    def do(self, s_prev, model: finesse.model.Model):
-        params = tuple(get_param(model, p) for p in self._info.parameters_changing)
+    def setup(self, s_prev, model: finesse.model.Model):
+        ws = StepParamNDWorkspace()
+        ws.s_prev = s_prev
+        ws.model = model
+        ws.info = self.copy_info()
+        ws.fn_do = self.do
 
-        if len(params) > 0:
-            for p in params:
-                if not p.is_tunable:
-                    raise ParameterLocked(
-                        f"{repr(p)} must set as tunable "
-                        "before building the simulation"
-                    )
+        ws.params = tuple(get_param(model, p) for p in self._info.parameters_changing)
+        for p in ws.params:
+            if not p.is_tunable:
+                raise ParameterLocked(
+                    f"{repr(p)} must set as tunable " "before building the simulation"
+                )
 
-        carrier = model.carrier_simulation
-
-        try:
-            signal = model.signal_simulation
-        except AttributeError:
-            signal = None
-
-        s = ArraySolution(self.name, s_prev, model, self.out_shape, self.axes, params)
-
-        for lock in model.locks:
-            # TODO this needs to be moved somewhere other than here
-            lock.feedback_param.is_tunable = True
-
-        locksteps = _CONFIG["locks"].getint("locksteps")
-
-        # Now we loop over the actual simulation and run each point
-        run_axes_scan(
-            carrier,
-            signal,
-            self.axes,
-            params,
-            np.array(self.offsets, dtype=np.float64),
-            self.out_shape,
-            model.locks,
-            model.cavities,
-            s,
-            locksteps,
-            self.folder_pre_step,
-            self.folder_post_step,
+        ws.sol = ArraySolution(
+            self.name, ws.s_prev, ws.model, self.out_shape, self.axes, ws.params
         )
 
-        if self.folder_on_complete:
-            self.folder_on_complete.do(s, model)
+        if self.pre_step:
+            ws.pre_step = self.pre_step.setup(ws.sol, model)
+        else:
+            ws.pre_step = None
 
+        if self.post_step:
+            ws.post_step = self.post_step.setup(ws.sol, model)
+        else:
+            ws.post_step = None
 
-# class Deepcopy(Action):
-#     def __init__(self, action):
-#         super().__init__()
-#         self.action = action
+        ws.carrier = model.carrier_simulation
+        try:
+            ws.signal = model.signal_simulation
+        except AttributeError:
+            ws.signal = None
 
-#     def fill_info(self, p_info):
-#         self.action.fill_info(p_info)
+        return ws
 
-#     def do(self, s_prev, model):
-#         self.action.do(s_prev, deepcopy(model))
+    def do(self, ws: StepParamNDWorkspace):
+        # Now we loop over the actual simulation and run each point
+        run_axes_scan(
+            ws.carrier,
+            ws.signal,
+            self.axes,
+            ws.params,
+            self.offsets,
+            self.out_shape,
+            ws.model.cavities,
+            ws.sol,
+            ws.pre_step,
+            ws.post_step,
+        )
 
 
 class Noxaxis(StepParamND):
@@ -260,18 +261,18 @@ class XNaxis(StepParamND):
         else:
             return p
 
-    def do(self, s_prev, model):
-        model = model.deepcopy()
+    def do(self, ws: StepParamNDWorkspace):
+        model = ws.model.deepcopy()
 
         params = (
-            get_param(model, pstr) for pstr in self._info.get_all_parameters_changing()
+            get_param(model, pstr) for pstr in ws.info.get_all_parameters_changing()
         )
 
         for p in params:
             p.is_tunable = True
 
         with model.built():
-            super().do(s_prev, model)
+            super().do(ws)
 
         for p in params:
             p.is_tunable = False
@@ -391,44 +392,54 @@ class Serial(Action):
             if len(p_info.children) == 0:
                 raise Exception("Analysis information object should have been made")
 
-    def do(self, s_prev, model):
-        curr_children = len(s_prev.children)
+    def setup(self, s_prev, model):
+        ws = ActionWorkspace(s_prev, model)
+        ws.wss = []
+        ws.fn_do = self.do
+        curr_children = len(ws.s_prev.children)
+        # Here we get workspaces for each of the
+        # actions we need to run
         for arg in self.args:
-            arg.do(s_prev, model)
-            if len(s_prev.children) > curr_children:
+            ws.wss.append(arg.setup(s_prev, model))
+            if len(ws.s_prev.children) > curr_children:
                 # If a solution was made and added as a child in the previous coroutine
                 # then that becomes the next solution in the serial chain
-                s_prev = s_prev.children[-1]
+                s_prev = ws.s_prev.children[-1]
+        return ws
+
+    def do(self, ws):
+        for _ in ws.wss:
+            _.fn_do(_)
 
 
-class Folder(Action):
-    def __init__(self, name, action):
-        super().__init__(name)
-        self.action = action
-        self.folder = None
+# class Folder(Action):
+#     def __init__(self, name, action):
+#         super().__init__(name)
+#         self.action = action
+#         self.folder = None
 
-    def fill_info(self, p_info):
-        info = self.copy_info()
-        p_info.add(info)
-        self.action.fill_info(info)
-        self.folder = None
+#     def fill_info(self, p_info):
+#         info = self.copy_info()
+#         p_info.add(info)
+#         self.action.fill_info(info)
+#         self.folder = None
 
-    def do(self, s_prev, model):
-        if self.folder is None:
-            self.folder = BaseSolution(self.name, s_prev)
+#     def do(self, ws):
+#         if self.folder is None:
+#             self.folder = BaseSolution(self.name, ws.s_prev)
 
-        self.action.do(self.folder, model)
+#         self.action.do(self.folder, ws.model)
 
 
-class IncrementingFolder(Folder):
-    def do(self, s_prev, model):
-        if self.folder is None:
-            self.i = 0
-            self.folder = BaseSolution(self.name, s_prev)
+# class IncrementingFolder(Folder):
+#     def do(self, s_prev, model):
+#         if self.folder is None:
+#             self.i = 0
+#             self.folder = BaseSolution(self.name, s_prev)
 
-        folderi = BaseSolution(str(self.i), self.folder)
-        self.action.do(folderi, model)
-        self.i += 1
+#         folderi = BaseSolution(str(self.i), self.folder)
+#         self.action.do(folderi, model)
+#         self.i += 1
 
 
 class Plot(Action):
@@ -451,7 +462,8 @@ class Printer(Action):
     def __init__(self):
         super().__init__(self.__class__.__name__,)
 
-    def do(self, s_prev, model):
+    def do(self, ws):
+        s_prev, model = ws.s_prev, ws.model
         print(s_prev, model)
 
 
@@ -459,16 +471,16 @@ class PrintModel(Action):
     def __init__(self):
         super().__init__(self.__class__.__name__)
 
-    def do(self, s_prev, model):
-        print(model)
+    def do(self, ws):
+        print(ws.model)
 
 
 class PrintSolution(Action):
     def __init__(self):
         super().__init__(self.__class__.__name__)
 
-    def do(self, s_prev, model):
-        print(s_prev)
+    def do(self, ws):
+        print(ws.s_prev)
 
 
 class PrintAttr(Action):
@@ -476,8 +488,8 @@ class PrintAttr(Action):
         super().__init__(self.__class__.__name__)
         self.args = args
 
-    def do(self, s_prev, model):
-        print(*(f"{_}={model.reduce_get_attr(_)}" for _ in self.args))
+    def do(self, ws):
+        print(*(f"{_}={ws.model.reduce_get_attr(_)}" for _ in self.args))
 
 
 class ReprAttr(Action):
@@ -485,8 +497,8 @@ class ReprAttr(Action):
         super().__init__(self.__class__.__name__)
         self.args = args
 
-    def do(self, s_prev, model):
-        print(*(f"{_}={repr(model.reduce_get_attr(_))}" for _ in self.args))
+    def do(self, ws):
+        print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))
 
 
 class Parallel(Action):

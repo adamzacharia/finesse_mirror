@@ -23,10 +23,8 @@ def run_axes_scan(
         tuple params,
         double[:] offsets,
         tuple out_shape,
-        tuple locks,
         tuple cavities,
         ArraySolution solution,
-        int locksteps,
         object pre_step,
         object post_step,
     ):
@@ -40,7 +38,6 @@ def run_axes_scan(
         double** ptr_axes = NULL
         int* ptr_axes_len = NULL
         PyObject** ptr_params = NULL
-        bint has_locks = len(locks) > 0
         bint mask_this_point = False
         list changing_cavs = []
         int[::1] IDX = np.zeros(Nos, dtype=np.int32)
@@ -99,54 +96,19 @@ def run_axes_scan(
             # PRE STEP
             # ------------------------------------------------------
             if pre_step is not None:
-                pre_step.do(solution, carrier.model)
+                pre_step.fn_do(pre_step)
 
             if carrier.is_modal:
                 for cav in changing_cavs:
                     cav.cache_numeric_ABCDs()
             # ------------------------------------------------------
+            # DO STEP
+            # ------------------------------------------------------
+            mask_this_point = carrier.run()
 
-            if has_locks:
-                for lock in locks:
-                    lock.reset()
-
-                mask_this_point = False
-
-                lock_iter = 0
-                while lock_iter < locksteps:
-                    if lock_iter: # always complete first iteration
-                        if all(lock.locked for lock in locks): # all locks locked
-                            break
-
-                        # all locks initial only and we are past first step of axis sweep
-                        if any(IDX) and all(lock.initial_only for lock in locks):
-                            break
-
-                    mask_this_point = carrier.run()
-
-                    if not mask_this_point and signal is not None:
-                        mask_this_point = signal.run()
-
-                    if mask_this_point:
-                        break
-
-                    for lock in locks:
-                        lock.run(IDX, lock_iter)
-
-                    lock_iter += 1
-
-                if lock_iter == locksteps:
-                    LOGGER.warn(
-                        "The following locks failed: %s",
-                        [lock.name for lock in locks if not lock.locked]
-                    )
-            else:
-                mask_this_point = carrier.run()
-
-                if not mask_this_point and signal is not None:
-                    signal.model_data.fsig = signal.model.fsig.f.value
-                    mask_this_point = signal.run()
-
+            if not mask_this_point and signal is not None:
+                signal.model_data.fsig = signal.model.fsig.f.value
+                mask_this_point = signal.run()
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------
@@ -156,7 +118,7 @@ def run_axes_scan(
             solution.update(step, mask_this_point)
 
             if post_step is not None:
-                post_step.do(solution, carrier.model)
+                post_step.fn_do(post_step)
 
             if carrier.is_modal:
                 for cav in changing_cavs:

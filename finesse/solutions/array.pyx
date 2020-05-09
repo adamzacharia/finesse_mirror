@@ -105,9 +105,6 @@ cdef class ArraySolution(BaseSolution):
         for det in model.detectors:
             dtypes.append((det.name, det.dtype, det.dtype_shape))
 
-        for lock in model.locks:
-            dtypes.append((lock.name, np.float64))
-
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
         self._dtype = np.dtype(dtypes)
@@ -223,21 +220,11 @@ cdef class ArraySolution(BaseSolution):
         else:
             self._outputs[index] = np.nan
 
-        # TODO ddb - this is slow
-        # for lock in self._model.locks:
-        #     if not mask:
-        #         fb_sig = lock.feedback_signal
-        #     else:
-        #         fb_sig = np.nan
-
-        #     self._outputs[lock.name][index] = fb_sig
-
         self._num += 1
 
     def plot(
         self,
         detectors=None,
-        locks=None,
         log=False,
         logx=False,
         logy=False,
@@ -252,4 +239,4 @@ cdef class ArraySolution(BaseSolution):
         plotter = Plotter(self)
         plotter.scale = figsize_scale
 
-        return plotter.plot(detectors, locks, log, logx, logy, degrees, cmap, show,)
+        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show,)
