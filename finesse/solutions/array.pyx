@@ -16,6 +16,41 @@ from libc.stdlib cimport calloc, free
 
 LOGGER = logging.getLogger(__name__)
 
+from collections.abc import Set, Iterable
+
+class ArraySolutionSet(Set):
+    """
+    A set of Arraysolution. Outputs from mutliple similar ArraySolutions
+    can be returned.
+    """
+    def __init__(self, solutions):
+        if not isinstance(solutions, Iterable):
+            raise Exception(f"{solutions} is not iterable")
+        if not all(isinstance(_, ArraySolution) for _ in solutions):
+            raise Exception(f"Solutions {solutions} must all be of type ArraySolution")
+        if not all(_.outputs == solutions[0].outputs for _ in solutions[1:]):
+            raise Exception(f"Solutions {solutions} must have the same outputs")
+
+        self.solutions = lst = []
+        for value in solutions:
+            if value not in lst:
+                lst.append(value)
+
+    def __iter__(self):
+        return iter(self.solutions)
+
+    def __contains__(self, value):
+        return value in self.solutions
+
+    def __len__(self):
+        return len(self.solutions)
+
+    def __getitem__(self, key):
+        return np.vstack(tuple(_[key] for _ in self.solutions))
+
+    @property
+    def outputs(self):
+        return self.solutions[0].outputs
 
 cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
@@ -69,11 +104,13 @@ cdef class ArraySolution(BaseSolution):
         readonly object _model
         readonly tuple x
         readonly tuple params
+        readonly bint masked
         PyObject** workspaces
         Py_ssize_t num_workspaces
 
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
+        self.masked = False
 
     def __dealloc__(self):
         if self.workspaces != NULL:
@@ -184,8 +221,11 @@ cdef class ArraySolution(BaseSolution):
 
             # NOTE: indexing with empty tuple here to handle noxaxis type outputs
             out = self._outputs[key][()]
+            if self.masked:
+                return np.ma.masked_invalid(out)[()]
+            else:
+                return out
 
-            return np.ma.masked_invalid(out)[()]
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
@@ -218,6 +258,7 @@ cdef class ArraySolution(BaseSolution):
             for i in range(self.num_workspaces):
                 (<DetectorWorkspace>self.workspaces[i]).flatiter[index] = (<DetectorWorkspace>self.workspaces[i]).get_output()
         else:
+            self.masked = True
             self._outputs[index] = np.nan
 
         self._num += 1

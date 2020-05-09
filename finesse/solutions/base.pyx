@@ -10,7 +10,8 @@ serialisable.
 from collections.abc import Iterable
 from functools import reduce
 from finesse.tree cimport TreeNode
-
+from finesse.solutions.array import ArraySolutionSet
+from finesse.solutions.array import ArraySolution
 
 cdef class ParameterChangingTreeNode(TreeNode):
     cdef public tuple parameters_changing
@@ -50,7 +51,11 @@ cdef class BaseSolution(ParameterChangingTreeNode):
             if len(rtn) == 1:
                 return rtn[0]
             else:
-                return rtn
+                # return specific set for certain solutions
+                if isinstance(rtn[0], ArraySolution):
+                    return ArraySolutionSet(rtn)
+                else:
+                    return rtn
         else:  # We're an iterable that isn't a string
             if len(key) == 1:
                 return self[key[0]]

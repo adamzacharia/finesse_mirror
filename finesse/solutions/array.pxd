@@ -17,6 +17,7 @@ cdef class ArraySolution(BaseSolution):
         readonly object _model
         readonly tuple x
         readonly tuple params
+        readonly bint masked
         PyObject** workspaces
         Py_ssize_t num_workspaces
 
