@@ -46,9 +46,11 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         if isinstance(key, slice):
             return self.children[key]
         elif isinstance(key, str) or not isinstance(key, Iterable):
-            for child in self.children:
-                if child.name == str(key):
-                    return child
+            rtn = tuple(child for child in self.children if child.name == str(key))
+            if len(rtn) == 1:
+                return rtn[0]
+            else:
+                return rtn
         else:  # We're an iterable that isn't a string
             if len(key) == 1:
                 return self[key[0]]

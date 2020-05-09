@@ -176,7 +176,6 @@ class StepParamND(Action):
             )
 
         self.args = args
-
         self._info.parameters_changing = args[::3]
         self.axes = tuple(np.atleast_1d(_) for _ in args[1::3])
         self.offsets = np.array(args[2::3], dtype=np.float64)
@@ -211,20 +210,6 @@ class StepParamND(Action):
                     f"{repr(p)} must set as tunable " "before building the simulation"
                 )
 
-        ws.sol = ArraySolution(
-            self.name, ws.s_prev, ws.model, self.out_shape, self.axes, ws.params
-        )
-
-        if self.pre_step:
-            ws.pre_step = self.pre_step.setup(ws.sol, model)
-        else:
-            ws.pre_step = None
-
-        if self.post_step:
-            ws.post_step = self.post_step.setup(ws.sol, model)
-        else:
-            ws.post_step = None
-
         ws.carrier = model.carrier_simulation
         try:
             ws.signal = model.signal_simulation
@@ -234,6 +219,20 @@ class StepParamND(Action):
         return ws
 
     def do(self, ws: StepParamNDWorkspace):
+        ws.sol = ArraySolution(
+            self.name, ws.s_prev, ws.model, self.out_shape, self.axes, ws.params
+        )
+
+        if self.pre_step:
+            ws.pre_step = self.pre_step.setup(ws.sol, ws.model)
+        else:
+            ws.pre_step = None
+
+        if self.post_step:
+            ws.post_step = self.post_step.setup(ws.sol, ws.model)
+        else:
+            ws.post_step = None
+
         # Now we loop over the actual simulation and run each point
         run_axes_scan(
             ws.carrier,
@@ -412,34 +411,34 @@ class Serial(Action):
             _.fn_do(_)
 
 
-# class Folder(Action):
-#     def __init__(self, name, action):
-#         super().__init__(name)
-#         self.action = action
-#         self.folder = None
+class Folder(Action):
+    def __init__(self, name, action):
+        super().__init__(name)
+        self.action = action
+        self.folder = None
 
-#     def fill_info(self, p_info):
-#         info = self.copy_info()
-#         p_info.add(info)
-#         self.action.fill_info(info)
-#         self.folder = None
+    def fill_info(self, p_info):
+        info = self.copy_info()
+        p_info.add(info)
+        self.action.fill_info(info)
+        self.folder = None
 
-#     def do(self, ws):
-#         if self.folder is None:
-#             self.folder = BaseSolution(self.name, ws.s_prev)
+    def do(self, ws):
+        if self.folder is None:
+            self.folder = BaseSolution(self.name, ws.s_prev)
 
-#         self.action.do(self.folder, ws.model)
+        self.action.do(self.folder, ws.model)
 
 
-# class IncrementingFolder(Folder):
-#     def do(self, s_prev, model):
-#         if self.folder is None:
-#             self.i = 0
-#             self.folder = BaseSolution(self.name, s_prev)
+class IncrementingFolder(Folder):
+    def do(self, s_prev, model):
+        if self.folder is None:
+            self.i = 0
+            self.folder = BaseSolution(self.name, s_prev)
 
-#         folderi = BaseSolution(str(self.i), self.folder)
-#         self.action.do(folderi, model)
-#         self.i += 1
+        folderi = BaseSolution(str(self.i), self.folder)
+        self.action.do(folderi, model)
+        self.i += 1
 
 
 class Plot(Action):
