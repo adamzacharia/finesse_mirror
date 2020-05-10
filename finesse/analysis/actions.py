@@ -256,9 +256,17 @@ class Noxaxis(StepParamND):
 class XNaxis(StepParamND):
     def _process_param(self, p):
         if isinstance(p, finesse.element.Parameter):
-            return f"{p.owner.name}.{p.name}"
+            return p.full_name
         else:
             return p
+
+    def setup(self, s_prev, model):
+        # If the model has locks, set them up to happen on the
+        # pre-step of StepParamND action
+        if len(model.locks) > 0:
+            self.pre_step = Lock("locks", *model.locks)
+
+        return super().setup(s_prev, model)
 
     def do(self, ws: StepParamNDWorkspace):
         model = ws.model.deepcopy()
@@ -551,3 +559,70 @@ class Debug(Action):
             )
             self.shell = InteractiveShellEmbed(banner1=banner)
             self.shell()
+
+
+class LockActionWorkspace:
+    pass
+
+
+class Lock(Action):
+    def __init__(self, name: str, *locks, max_iterations=10000):
+        super().__init__(name)
+        # Here we setup what this type of action will do
+        self.locks = tuple(l.name for l in locks)
+        self.num_locks = len(self.locks)
+        self.max_iterations = max_iterations
+        self._info.makes_a_solution = False
+        self._info.empty = True
+        self._info.parameters_changing = tuple(l.feedback.full_name for l in locks)
+
+    def fill_info(self, p_info):
+        p_info.add(self.copy_info())
+
+    def setup(self, s_prev, model: finesse.model.Model):
+        ws = LockActionWorkspace()
+        ws.locks = tuple(model.elements[l] for l in self.locks)
+        ws.det_ws = [None,] * self.num_locks
+
+        for i, l in enumerate(ws.locks):
+            for j, d in enumerate(model.detectors):
+                if l.error_signal.name == d.name:
+                    ws.det_ws[i] = model._detector_workspaces[j]
+
+        if any(_ is None for _ in ws.det_ws):
+            raise Exception("Could not find detector workspaces for all locks")
+
+        ws.info = self.copy_info()
+        ws.s_prev = s_prev
+        ws.sim = model.carrier_simulation
+        ws.fn_do = do_lock
+        ws.params = tuple(get_param(model, p) for p in self._info.parameters_changing)
+        ws.max_iterations = self.max_iterations
+
+        for p in ws.params:
+            if not p.is_tunable:
+                raise ParameterLocked(
+                    f"{repr(p)} must set as tunable " "before building the simulation"
+                )
+        return ws
+
+
+def do_lock(ws: LockActionWorkspace):
+    recompute = True
+    iters = 0
+    while recompute and iters < ws.max_iterations:
+        iters += 1
+        ws.sim.run()
+        recompute = False
+        for i, dws in enumerate(ws.det_ws):
+            acc = ws.locks[i].accuracy
+            res = dws.get_output()
+
+            if not (-acc <= res <= acc):
+                # We'll need to recompute the carrier sim
+                recompute = True
+                gain = ws.locks[i].gain
+                ws.locks[i].feedback.value += gain * res
+
+    if recompute is True:
+        raise Exception("Locks failed")

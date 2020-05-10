@@ -52,11 +52,6 @@ class Lock(ModelElement):
         self.__from_detector = isinstance(self.__errsig, detectors.Detector)
 
     @property
-    def locked(self):
-        """Flag indicating whether this is locked."""
-        return self.__is_locked
-
-    @property
     def initial_only(self):
         """Flag for determining if this lock should only run for the
         first data point of a simulation."""
@@ -69,7 +64,7 @@ class Lock(ModelElement):
         return self.__errsig
 
     @property
-    def feedback_param(self):
+    def feedback(self):
         """A handle to the parameter which the feedback signal is applied to."""
         return self.__feedback_to
 
@@ -77,6 +72,14 @@ class Lock(ModelElement):
     def gain(self):
         return self.__gain
 
+    @gain.setter
+    def gain(self, value):
+        self.__gain = float(value)
+
     @property
     def accuracy(self):
         return self.__accuracy
+
+    @accuracy.setter
+    def accuracy(self, value):
+        self.__accuracy = float(value)

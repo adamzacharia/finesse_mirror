@@ -322,7 +322,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         super().__init__(owner, values)
         self.sims = np.array(sims)
 
-    cdef get_output(self):
+    cpdef get_output(self):
         self.update_parameter_values()
         if self.fn_c is not None:
             return self.fn_c.func(self)

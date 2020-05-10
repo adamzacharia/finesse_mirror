@@ -92,15 +92,14 @@ def run_axes_scan(
             for i in range(Np):
                 (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
 
+            if carrier.is_modal:
+                for cav in changing_cavs:
+                    cav.cache_numeric_ABCDs()
             # ------------------------------------------------------
             # PRE STEP
             # ------------------------------------------------------
             if pre_step is not None:
                 pre_step.fn_do(pre_step)
-
-            if carrier.is_modal:
-                for cav in changing_cavs:
-                    cav.cache_numeric_ABCDs()
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
