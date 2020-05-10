@@ -192,9 +192,9 @@ class StepParamND(Action):
         p_info.add(info)
 
         if self.pre_step:
-            self.pre_step.fill_info(info)
+            Folder("pre_step", self.pre_step).fill_info(info)
         if self.post_step:
-            self.post_step.fill_info(info)
+            Folder("pre_step", self.pre_step).fill_info(info)
 
     def setup(self, s_prev, model: finesse.model.Model):
         ws = StepParamNDWorkspace()
@@ -224,12 +224,12 @@ class StepParamND(Action):
         )
 
         if self.pre_step:
-            ws.pre_step = self.pre_step.setup(ws.sol, ws.model)
+            ws.pre_step = Folder("pre_step", self.pre_step).setup(ws.sol, ws.model)
         else:
             ws.pre_step = None
 
         if self.post_step:
-            ws.post_step = self.post_step.setup(ws.sol, ws.model)
+            ws.post_step = Folder("post_step", self.post_step).setup(ws.sol, ws.model)
         else:
             ws.post_step = None
 
@@ -423,22 +423,15 @@ class Folder(Action):
         self.action.fill_info(info)
         self.folder = None
 
+    def setup(self, s_prev, model):
+        ws = ActionWorkspace(s_prev, model)
+        ws.folder = BaseSolution(self.name, ws.s_prev)
+        ws.action_ws = self.action.setup(ws.folder, model)
+        ws.fn_do = self.do
+        return ws
+
     def do(self, ws):
-        if self.folder is None:
-            self.folder = BaseSolution(self.name, ws.s_prev)
-
-        self.action.do(self.folder, ws.model)
-
-
-class IncrementingFolder(Folder):
-    def do(self, s_prev, model):
-        if self.folder is None:
-            self.i = 0
-            self.folder = BaseSolution(self.name, s_prev)
-
-        folderi = BaseSolution(str(self.i), self.folder)
-        self.action.do(folderi, model)
-        self.i += 1
+        ws.action_ws.fn_do(ws.action_ws)
 
 
 class Plot(Action):

@@ -404,7 +404,6 @@ class KatSpec(metaclass=Singleton):
         # Utilities.
         "debug": actions.Debug,
         "folder": actions.Folder,
-        "incrementing_folder": actions.IncrementingFolder,
         "plot": actions.Plot,
         "print": actions.Printer,
         "print_model": actions.PrintModel,
