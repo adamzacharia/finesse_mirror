@@ -7,7 +7,6 @@ import numpy as np
 
 from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
-
 from finesse.components.general import Connector, Surface, InteractionType
 from finesse.components.matrixfill import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
@@ -40,7 +39,7 @@ class Space(Connector):
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name, portA, portB, L=0, nr=1.0):
+    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -48,9 +47,9 @@ class Space(Connector):
             portA = None
             portB = None
 
-        if not isinstance(portA, Port):
+        if portA is not None and not isinstance(portA, Port):
             raise Exception("PortA is not a Port")
-        if not isinstance(portB, Port):
+        if portA is not None and not isinstance(portB, Port):
             raise Exception("PortB is not a Port")
 
         if portA is not None and portA.type != NodeType.OPTICAL:
@@ -58,17 +57,19 @@ class Space(Connector):
         if portB is not None and portB.type != NodeType.OPTICAL:
             raise Exception("PortB is not an optical port")
 
-        if portA.component._model is not portB.component._model:
-            raise Exception("Port A and B are not part of the same model")
-
         if portA is not None and portB is not None:
-            compA = portA.component.name
-            compB = portB.component.name
-            name = f"{compA}_{portA.name}__{compB}_{portB.name}"
-        else:
-            raise ValueError(
-                "Cannot create an unconnected space without providing a name"
-            )
+            if portA.component._model is not portB.component._model:
+                raise Exception("Port A and B are not part of the same model")
+
+        if name is None:
+            if portA is not None and portB is not None:
+                compA = portA.component.name
+                compB = portB.component.name
+                name = f"{compA}_{portA.name}__{compB}_{portB.name}"
+            else:
+                raise ValueError(
+                    "Cannot create an unconnected space without providing a name"
+                )
 
         super().__init__(name, SpaceConnections)
 
