@@ -162,7 +162,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 # This value is its default.
                 LOGGER.debug(
                     f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
-                    f"the None, which is the default."
+                    f"None, which is the default."
                 )
                 continue
 
@@ -170,7 +170,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
         return params
 
-    def script(self, container):
+    def script(self, container, namespace=True):
         """Given the supplied container, return the lines that represent this command in kat-script.
 
         Parameters
@@ -179,6 +179,9 @@ class ProdSpec(metaclass=abc.ABCMeta):
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
 
+        namespace : bool, optional
+            Add the namespace to the instruction; defaults to True.
+
         Returns
         -------
         list
@@ -186,12 +189,12 @@ class ProdSpec(metaclass=abc.ABCMeta):
         """
         # Use first template.
         try:
-            return next(self.script_variations(container))
+            return next(self.script_variations(container, namespace))
         except StopIteration:
             # No script corresponds to the current values.
             return
 
-    def script_variations(self, container):
+    def script_variations(self, container, namespace=True):
         """The available kat script variations for this instruction.
 
         Parameters
@@ -199,6 +202,9 @@ class ProdSpec(metaclass=abc.ABCMeta):
         container
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        namespace : bool, optional
+            Add the namespace to the instruction; defaults to True.
 
         Yields
         ------
@@ -209,7 +215,9 @@ class ProdSpec(metaclass=abc.ABCMeta):
         param_values = self.param_values(container)
 
         yield from [
-            self._script_from_template(template, container, param_values=param_values,)
+            self._script_from_template(
+                template, container, param_values=param_values, namespace=namespace
+            )
             for template in self.templates
         ]
 
@@ -221,7 +229,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
         return [line.strip() for line in script.splitlines()]
 
     @abc.abstractmethod
-    def _script_template_params(self, container, param_values):
+    def _script_template_params(self, container, param_values, namespace):
         """The substitution mapping for script templates."""
         raise NotImplementedError
 
@@ -299,8 +307,8 @@ class ProdSpec(metaclass=abc.ABCMeta):
         elif isinstance(value, (components.Port, components.Node)):
             value = value.full_name
         elif isinstance(value, actions.Action):
-            spec = kat_spec.actions[value.name]
-            value = spec.script(value)
+            spec = kat_spec.fixed_field_spec_by_ptype("analysis", value.__class__)
+            value = " ".join(spec.script(value, namespace=False))
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
             piecelist = ", ".join(self._katify_value(piece) for piece in value)
@@ -384,31 +392,29 @@ class CommandProdSpec(ProdSpec):
         """
         setattr(model, field, value)
 
-    def get(self, model, field):
+    def get(self, container, parameter):
         """The "getter" for the equivalent Python type.
-
-        For a spec representing a component this would be the equivalent component object, but for a
-        command like maxtem this would be the model.
 
         Parameters
         ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
+        container
+            The object container from which to get parameters. For commands, this is a
+            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
 
-        field : str
-            The field name.
+        parameter : str
+            The parameter to get.
 
         Returns
         -------
         The requested field value.
         """
         # Get the remapped field, if appropriate.
-        return super().get(model, self.remapping.get(field, field))
+        return super().get(container, self.remapping.get(parameter, parameter))
 
-    def _script_template_params(self, _, param_values):
+    def _script_template_params(self, _, param_values, namespace):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "model",
+            "namespace": "model" if namespace else "",
             "field": self.name,
             **self._build_script_param_mapping(param_values),
         }
@@ -488,7 +494,7 @@ class StartNodeCommandProdSpec(CommandProdSpec):
             docspec={"doctype": Model.startnode.fset},
         )
 
-    def script_variations(self, container):
+    def script_variations(self, container, namespace):
         # The raw (un-dereferenced) parameter values.
         param_values = self.param_values(container)
 
@@ -496,7 +502,7 @@ class StartNodeCommandProdSpec(CommandProdSpec):
         if param_values["node"] is None:
             raise StopIteration
 
-        return super().script_variations(container)
+        return super().script_variations(container, namespace)
 
 
 class AnalysisProdSpec(CommandProdSpec):
@@ -565,10 +571,10 @@ class AnalysisProdSpec(CommandProdSpec):
 
         return action_type(*args, **kwargs)
 
-    def _script_template_params(self, _, param_values):
+    def _script_template_params(self, _, param_values, namespace):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "analysis",
+            "namespace": "analysis" if namespace else "",
             "field": self.name,
             **self._build_script_param_mapping(param_values),
         }
@@ -627,10 +633,10 @@ class ElementProdSpec(ProdSpec):
         """
         model.add(self.ptype(field, *args, **kwargs))
 
-    def _script_template_params(self, container, param_values):
+    def _script_template_params(self, container, param_values, namespace):
         """The substitution mapping for script templates."""
         return {
-            "namespace": self.name,
+            "namespace": self.name if namespace else "",
             "field": container.name,
             **self._build_script_param_mapping(param_values),
         }
@@ -959,10 +965,16 @@ class KatSpec(metaclass=Singleton):
         }
 
     def variable_field_spec_by_ptype(self, ptype):
-        """Get a spec for a variable-field namespace by the built object type."""
+        """Get a spec for a variable-field namespace by type."""
         for namespace, spec in self.variable_field_namespaces.items():
             if spec.ptype == ptype:
                 return namespace, spec
+
+    def fixed_field_spec_by_ptype(self, namespace, ptype):
+        """Get a spec for a fixed-field namespace by type and namespace."""
+        for spec in self.fixed_field_namespaces[namespace].values():
+            if spec.ptype == ptype:
+                return spec
 
     def resolve_namespace(self, field):
         """Determine the namespace for a given field.

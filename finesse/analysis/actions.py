@@ -166,10 +166,6 @@ class StepParamND(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
         self._info.makes_solution = True
 
-        self._pre_step = pre_step
-        self._post_step = post_step
-        self._on_complete = on_complete
-
         LOGGER.info("Scanning parameters %s", list(self._info.parameters_changing))
 
         if pre_step is not None:
@@ -192,15 +188,18 @@ class StepParamND(Action):
 
     @property
     def pre_step(self):
-        return self._pre_step
+        if self.folder_pre_step is not None:
+            return self.folder_pre_step.action
 
     @property
     def post_step(self):
-        return self._post_step
+        if self.folder_post_step is not None:
+            return self.folder_post_step.action
 
     @property
     def on_complete(self):
-        return self._on_complete
+        if self.folder_on_complete is not None:
+            return self.folder_on_complete.action
 
     def fill_info(self, p_info):
         info = self.copy_info()
@@ -307,7 +306,11 @@ class XNaxis(StepParamND):
             new_args.append(args[i + 5])
 
         super().__init__(
-            name, *new_args, pre_step=None, post_step=None, on_complete=None,
+            name,
+            *new_args,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
     def do(self, s_prev, model):
@@ -383,10 +386,10 @@ class Xaxis(XNaxis):
         steps,
         *,
         offset=False,
-        name="xaxis",
         pre_step=None,
         post_step=None,
         on_complete=None,
+        name="xaxis",
     ):
         super().__init__(
             name,
@@ -418,10 +421,10 @@ class X2axis(XNaxis):
         *,
         offset1=False,
         offset2=False,
-        name="x2axis",
         pre_step=None,
         post_step=None,
         on_complete=None,
+        name="x2axis",
     ):
         super().__init__(
             name,
@@ -465,10 +468,10 @@ class X3axis(XNaxis):
         offset1=False,
         offset2=False,
         offset3=False,
-        name="x3axis",
         pre_step=None,
         post_step=None,
         on_complete=None,
+        name="x3axis",
     ):
         super().__init__(
             name,

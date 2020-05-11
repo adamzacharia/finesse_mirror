@@ -94,5 +94,5 @@ class KatGenerator(BaseKatGenerator):
         return spec.script(model)
 
     def analysis_script(self, analysis):
-        spec = self._kat_spec.fixed_field_namespaces["analysis"][analysis.name]
+        spec = self._kat_spec.fixed_field_spec_by_ptype("analysis", analysis.__class__)
         return spec.script(analysis)
