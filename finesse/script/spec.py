@@ -72,7 +72,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
         self.templates = templates
 
         # Ensure default keys are present.
-        self.docspec = {**{"doctypes": [], "include": {}, "exclude": []}, **docspec}
+        self.docspec = {**{"include": {}, "exclude": []}, **docspec}
 
     @abc.abstractmethod
     def apply(self, model, field, *args, **kwargs):
@@ -129,9 +129,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
         See Python's :meth:`inspect.signature.parameters` for more information.
         """
-        params = {}
-        for doctype in self.docspec["doctypes"]:
-            params.update(signature(doctype).parameters)
+        params = dict(signature(self.docspec["doctype"]).parameters)
 
         # Include the extra arguments.
         params.update(self.doctype_extra_args)
@@ -155,7 +153,22 @@ class ProdSpec(metaclass=abc.ABCMeta):
         return len(self.doctype_excluded_args)
 
     def param_values(self, container):
-        return {param: self.get(container, param) for param in self.doc_parameters}
+        params = {}
+
+        for arg, param in self.doc_parameters.items():
+            value = self.get(container, arg)
+
+            if value is None and param.default is None:
+                # This value is its default.
+                LOGGER.debug(
+                    f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
+                    f"the None, which is the default."
+                )
+                continue
+
+            params[arg] = value
+
+        return params
 
     def script(self, container):
         """Given the supplied container, return the lines that represent this command in kat-script.
@@ -195,12 +208,6 @@ class ProdSpec(metaclass=abc.ABCMeta):
         # The raw (un-dereferenced) parameter values.
         param_values = self.param_values(container)
 
-        if all([value is None for value in param_values.values()]):
-            LOGGER.debug(
-                f"All values for {self.name} are None - skipping script generation."
-            )
-            return
-
         yield from [
             self._script_from_template(template, container, param_values=param_values,)
             for template in self.templates
@@ -208,9 +215,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
     def _script_from_template(self, template, container, **kwargs):
         """Generate kat script representing this instruction from the specified template."""
-        return template.substitute(
-            self._script_template_params(container, **kwargs)
-        ).splitlines()
+        script = template.substitute(self._script_template_params(container, **kwargs))
+
+        # Remove trailing space from instructions with no arguments.
+        return [line.strip() for line in script.splitlines()]
 
     @abc.abstractmethod
     def _script_template_params(self, container, param_values):
@@ -255,7 +263,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
             if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
                 raise ValueError(
-                    f"Cannot handle variable argument {parameter.name} of {self.name}"
+                    f"Cannot handle *args or **kwargs in signature of {self.name}"
                 )
 
             if parameter.kind == Parameter.POSITIONAL_ONLY:
@@ -279,20 +287,26 @@ class ProdSpec(metaclass=abc.ABCMeta):
         This converts sequences to kat lists, and dereferences any references to other kat objects
         like components, ports or nodes.
         """
+        kat_spec = KatSpec()
+
         if isinstance(value, str):
-            value = f'"{value}"'
+            if value not in kat_spec.keywords:
+                value = f'"{value}"'
+        elif isinstance(value, bool):
+            value = "true" if value else "false"
         elif isinstance(value, ParameterRef):
             value = f"&{value.name}"
         elif isinstance(value, (components.Port, components.Node)):
             value = value.full_name
+        elif isinstance(value, actions.Action):
+            spec = kat_spec.actions[value.name]
+            value = spec.script(value)
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
             piecelist = ", ".join(self._katify_value(piece) for piece in value)
             value = f"[{piecelist}]"
         elif hasattr(value, "value"):
             value = self._katify_value(value.value)
-        elif isinstance(value, bool):
-            value = "true" if value else "false"
         else:
             # Floats, etc.
             value = str(value)
@@ -332,16 +346,17 @@ class CommandProdSpec(ProdSpec):
                 A list of parameter names to exclude from those found in `doctypes`.
     """
 
-    def __init__(self, name, remapping=None, **kwargs):
-        super().__init__(
-            name,
-            templates=(
+    def __init__(self, name, remapping=None, templates=None, **kwargs):
+        if templates is None:
+            templates = (
                 Template("$namespace $field $pos_args"),
                 Template("$namespace $field $key_args"),
                 Template("$namespace $field ($pos_args)"),
                 Template("$namespace $field ($key_args)"),
-            ),
-            **kwargs,
+            )
+
+        super().__init__(
+            name, templates=templates, **kwargs,
         )
 
         if remapping is None:
@@ -406,7 +421,7 @@ class LambdaCommandProdSpec(CommandProdSpec):
         super().__init__(
             "lambda",
             remapping={"value": "lambda0"},
-            docspec={"doctypes": [Model.lambda0.fset]},
+            docspec={"doctype": Model.lambda0.fset},
         )
 
     def apply(self, model, _, value):
@@ -421,8 +436,17 @@ class MaxTemCommandProdSpec(CommandProdSpec):
         super().__init__(
             "maxtem",
             remapping={"value": "maxtem"},
-            docspec={"doctypes": [Model.maxtem.fset]},
+            docspec={"doctype": Model.maxtem.fset},
         )
+
+    def param_values(self, container):
+        params = super().param_values(container)
+
+        # Override the Python default of None to the kat-script default of "off".
+        if params["value"] is None:
+            params["value"] = "off"
+
+        return params
 
 
 class ModesCommandProdSpec(CommandProdSpec):
@@ -430,9 +454,7 @@ class ModesCommandProdSpec(CommandProdSpec):
 
     def __init__(self):
         super().__init__(
-            "modes",
-            remapping={"value": "homs"},
-            docspec={"doctypes": [Model.homs.fset]},
+            "modes", remapping={"value": "homs"}, docspec={"doctype": Model.homs.fset},
         )
 
     def apply(self, model, _, *args, **kwargs):
@@ -463,12 +485,34 @@ class StartNodeCommandProdSpec(CommandProdSpec):
         super().__init__(
             "startnode",
             remapping={"node": "startnode"},
-            docspec={"doctypes": [Model.startnode.fset]},
+            docspec={"doctype": Model.startnode.fset},
         )
+
+    def script_variations(self, container):
+        # The raw (un-dereferenced) parameter values.
+        param_values = self.param_values(container)
+
+        # Don't create script when the start node is not set.
+        if param_values["node"] is None:
+            raise StopIteration
+
+        return super().script_variations(container)
 
 
 class AnalysisProdSpec(CommandProdSpec):
     """Production specification for analyses."""
+
+    def __init__(self, name, ptype, **kwargs):
+        super().__init__(
+            name,
+            templates=(
+                Template("$namespace $field ($pos_args)"),
+                Template("$namespace $field ($key_args)"),
+            ),
+            **kwargs,
+        )
+
+        self.ptype = ptype
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
@@ -556,7 +600,7 @@ class ElementProdSpec(ProdSpec):
                 Template("$namespace $field ($key_args)"),
                 Template("$namespace $field ($pos_args)"),
             ),
-            docspec={"doctypes": [ptype.__init__], "exclude": ["name"]},
+            docspec={"doctype": ptype.__init__, "exclude": ["name"]},
         )
 
         self.ptype = ptype
@@ -675,7 +719,88 @@ class KatSpec(metaclass=Singleton):
         # Gauss.
         "gauss": ElementProdSpec("gauss", ptype=gaussian.Gauss),
         # Analyses.
-        "analysis": None,  # This is populated by register_action.
+        "analysis": {
+            # Group actions.
+            "parallel": AnalysisProdSpec(
+                "parallel",
+                ptype=actions.Parallel,
+                docspec={"doctype": actions.Parallel.__init__},
+            ),
+            "serial": AnalysisProdSpec(
+                "serial",
+                ptype=actions.Serial,
+                docspec={"doctype": actions.Serial.__init__},
+            ),
+            # Axes.
+            "noxaxis": AnalysisProdSpec(
+                "noxaxis",
+                ptype=actions.Noxaxis,
+                docspec={"doctype": actions.Noxaxis.__init__},
+            ),
+            "xaxis": AnalysisProdSpec(
+                "xaxis",
+                ptype=actions.Xaxis,
+                docspec={"doctype": actions.Xaxis.__init__},
+            ),
+            "x2axis": AnalysisProdSpec(
+                "x2axis",
+                ptype=actions.X2axis,
+                docspec={"doctype": actions.X2axis.__init__},
+            ),
+            "x3axis": AnalysisProdSpec(
+                "x3axis",
+                ptype=actions.X3axis,
+                docspec={"doctype": actions.X3axis.__init__},
+            ),
+            # Model physics.
+            "abcd": AnalysisProdSpec(
+                "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
+            ),
+            "beam_trace": AnalysisProdSpec(
+                "beam_trace",
+                ptype=actions.BeamTrace,
+                docspec={"doctype": actions.BeamTrace.__init__},
+            ),
+            "utility_trace": AnalysisProdSpec(
+                "utility_trace",
+                ptype=actions.UtilityTrace,
+                docspec={"doctype": actions.UtilityTrace.__init__},
+            ),
+            # Utilities.
+            "debug": AnalysisProdSpec(
+                "debug",
+                ptype=actions.Debug,
+                docspec={"doctype": actions.Debug.__init__},
+            ),
+            "plot": AnalysisProdSpec(
+                "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
+            ),
+            "print": AnalysisProdSpec(
+                "print",
+                ptype=actions.Printer,
+                docspec={"doctype": actions.Printer.__init__},
+            ),
+            "print_model": AnalysisProdSpec(
+                "print_model",
+                ptype=actions.PrintModel,
+                docspec={"doctype": actions.PrintModel.__init__},
+            ),
+            "print_solution": AnalysisProdSpec(
+                "print_solution",
+                ptype=actions.PrintSolution,
+                docspec={"doctype": actions.PrintSolution.__init__},
+            ),
+            "print_attr": AnalysisProdSpec(
+                "print_attr",
+                ptype=actions.PrintAttr,
+                docspec={"doctype": actions.PrintAttr.__init__},
+            ),
+            "repr_attr": AnalysisProdSpec(
+                "repr_attr",
+                ptype=actions.ReprAttr,
+                docspec={"doctype": actions.ReprAttr.__init__},
+            ),
+        },
         # Model.
         "model": {
             "lambda": LambdaCommandProdSpec(),
@@ -683,32 +808,6 @@ class KatSpec(metaclass=Singleton):
             "modes": ModesCommandProdSpec(),
             "startnode": StartNodeCommandProdSpec(),
         },
-    }
-
-    # Available actions.
-    _DEFAULT_ACTIONS = {
-        # Group actions.
-        "parallel": actions.Parallel,
-        "serial": actions.Serial,
-        # Axes.
-        "noxaxis": actions.Noxaxis,
-        "xaxis": actions.Xaxis,
-        "x2axis": actions.X2axis,
-        "x3axis": actions.X3axis,
-        # Model physics.
-        "abcd": actions.ABCD,
-        "beam_trace": actions.BeamTrace,
-        "utility_trace": actions.UtilityTrace,
-        # Utilities.
-        "debug": actions.Debug,
-        "folder": actions.Folder,
-        "incrementing_folder": actions.IncrementingFolder,
-        "plot": actions.Plot,
-        "print": actions.Printer,
-        "print_model": actions.PrintModel,
-        "print_solution": actions.PrintSolution,
-        "print_attr": actions.PrintAttr,
-        "repr_attr": actions.ReprAttr,
     }
 
     # Parameter keywords.
@@ -735,7 +834,6 @@ class KatSpec(metaclass=Singleton):
     def __init__(self):
         # User-modifiable specifications.
         self.namespaces = {}
-        self.actions = {}
         self.functions = {}
 
         # Read only specifications.
@@ -755,9 +853,6 @@ class KatSpec(metaclass=Singleton):
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
 
-        for action, type_ in self._DEFAULT_ACTIONS.items():
-            self.register_action(action, type_)
-
     def register_namespace(self, name, fields):
         """Add support for a namespace.
 
@@ -776,7 +871,10 @@ class KatSpec(metaclass=Singleton):
             raise ValueError(f"Namespace '{name}' already exists")
 
         # Build dict for analysis.
-        if fields is None:
+        if isinstance(fields, dict):
+            # Ensure a copy is made of the fields, in case they were modified by another instance.
+            fields = dict(fields)
+        elif fields is None:
             fields = {}
 
         self.namespaces[name] = fields
@@ -822,16 +920,19 @@ class KatSpec(metaclass=Singleton):
             The action type. This is instantiated with the parsed parameters when the action is
             specified in kat script.
         """
-        if name in self.namespaces["analysis"] or name in self.actions:
+        if name in self.namespaces["analysis"]:
             raise ValueError(f"Action '{name}' already exists")
 
         # Add action spec.
         self.namespaces["analysis"][name] = AnalysisProdSpec(
-            name, docspec={"doctypes": [type_.__init__]}
+            name, ptype=type_, docspec={"doctype": type_.__init__}
         )
 
-        # Add action type.
-        self.actions[name] = type_
+    @property
+    def actions(self):
+        return {
+            field: spec.ptype for field, spec in self.namespaces["analysis"].items()
+        }
 
     def is_namespace(self, namespace):
         return namespace in self.namespaces
@@ -901,6 +1002,7 @@ class KatSpec(metaclass=Singleton):
                     f"because it is provided by multiple namespaces ({namespace_list}). Please add "
                     f"the intended namespace before '{field}', e.g. "
                     f"'{found_namespaces[0]} {field}'."
+                    f"{self.fixed_field_namespaces}"
                 )
 
             # We found a single namespace.

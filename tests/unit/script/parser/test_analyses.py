@@ -2,7 +2,7 @@
 
 import pytest
 from finesse.script import KatParserError
-from ....util import actions_equivalent
+from ....util import assert_actions_equivalent
 
 
 def test_no_namespace(parser):
@@ -19,7 +19,7 @@ def test_no_namespace(parser):
     xaxis m1.phi lin 0 90 100 name=myxaxis
     """
     )
-    assert actions_equivalent(model_with.analysis, model_without.analysis)
+    assert_actions_equivalent(model_with.analysis, model_without.analysis)
 
 
 def test_script_with_multiple_actions_is_invalid(parser):

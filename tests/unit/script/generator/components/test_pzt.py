@@ -5,7 +5,7 @@ from finesse.components import PZT
 
 
 # No optional parameters to test!
-@pytest.mark.skip(reason="No parser support for PZTs yet.")
+@pytest.mark.xfail(reason="No parser support for PZTs yet.")
 def test_pzt_canonical__default_params(generator):
     """Test dumped canonical kat script for PZTs, with default parameters."""
-    assert generator.element_canonical_script(PZT("pzt1")) == "pzt pzt1 ( )"
+    assert generator.element_script(PZT("pzt1")) == ["pzt pzt1"]

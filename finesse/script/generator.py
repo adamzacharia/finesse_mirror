@@ -53,12 +53,10 @@ class KatGenerator(BaseKatGenerator):
                 )
                 continue
 
-            namespace, spec = self._kat_spec.variable_field_spec_by_ptype(
-                element.__class__
-            )
-
-            LOGGER.debug(f"Dumping element '{namespace} {element.name}'")
-            lines.extend(spec.script(element))
+            LOGGER.debug(f"Dumping element '{element.name}'")
+            script_lines = self.element_script(element)
+            if script_lines is not None:
+                lines.extend(script_lines)
 
         # Dump commands.
         for namespace, fields in self._kat_spec.fixed_field_namespaces.items():
@@ -68,7 +66,9 @@ class KatGenerator(BaseKatGenerator):
 
             for field, spec in fields.items():
                 LOGGER.debug(f"Dumping command '{namespace} {field}'")
-                lines.extend(spec.script(model))
+                script_lines = self.command_script(model, namespace, field)
+                if script_lines is not None:
+                    lines.extend(script_lines)
 
         # Dump analysis.
         if model.analysis is not None:
@@ -78,11 +78,21 @@ class KatGenerator(BaseKatGenerator):
                     f"actions to ignore"
                 )
             else:
-                spec = self._kat_spec.fixed_field_namespaces["analysis"][
-                    model.analysis.name
-                ]
-
                 LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
-                lines.extend(spec.script(model.analysis))
+                script_lines = self.analysis_script(model.analysis)
+                if script_lines is not None:
+                    lines.extend(script_lines)
 
         return lines
+
+    def element_script(self, element):
+        _, spec = self._kat_spec.variable_field_spec_by_ptype(element.__class__)
+        return spec.script(element)
+
+    def command_script(self, model, namespace, field):
+        spec = self._kat_spec.fixed_field_namespaces[namespace][field]
+        return spec.script(model)
+
+    def analysis_script(self, analysis):
+        spec = self._kat_spec.fixed_field_namespaces["analysis"][analysis.name]
+        return spec.script(analysis)

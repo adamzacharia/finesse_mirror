@@ -15,10 +15,9 @@ def startnode_model():
 def test_startnode_canonical(generator, startnode_model):
     """Test dumped canonical kat script for startnode command."""
     startnode_model.startnode = None
-    assert generator.command_canonical_script(startnode_model, "startnode") is None
+    assert generator.command_script(startnode_model, "model", "startnode") is None
 
     startnode_model.startnode = startnode_model.l1.p1.o
-    assert (
-        generator.command_canonical_script(startnode_model, "startnode")
-        == "startnode l1.p1.o"
-    )
+    assert generator.command_script(startnode_model, "model", "startnode") == [
+        "model startnode l1.p1.o"
+    ]

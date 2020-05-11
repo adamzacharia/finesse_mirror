@@ -18,7 +18,7 @@ from finesse.components import (
     Photodiode,
     SignalGenerator,
 )
-from ....util import model_elements_equivalent
+from ....util import assert_model_elements_equivalent
 
 
 LOGGER = logging.getLogger(__name__)
@@ -32,12 +32,16 @@ def _check_element_gen_parse(parser, generator, model, element):
 
     parsed_model = parser.parse(script)
 
-    assert len(parsed_model.elements) == len(model.elements)
-    assert element.name in [e.name for e in parsed_model.elements.values()]
+    assert len(parsed_model.elements) == len(
+        model.elements
+    ), "Model element counts don't match"
+    assert element.name in [
+        e.name for e in parsed_model.elements.values()
+    ], f"{element.name} not in model"
     for orig_element, new_element in zip(
         model.elements.values(), parsed_model.elements.values()
     ):
-        assert model_elements_equivalent(orig_element, new_element)
+        assert_model_elements_equivalent(orig_element, new_element)
 
 
 # Tests of components WITHOUT references to other components.
