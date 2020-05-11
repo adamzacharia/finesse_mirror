@@ -104,9 +104,10 @@ class KatLEX(Lexer):
 
         LOGGER.debug((self.__class__.__name__, t.type, t.value))
 
-        # We need a whitespace token next unless the line ends after this one.
+        # We need a whitespace token next unless the line ends after this one, or if we have an
+        # opening parenthesis.
         if t.type == "NAMESPACE" or (
-            t.type == "FIELD" and self.text[self.index] not in ("\n",)
+            t.type == "FIELD" and self.text[self.index] not in ("\n", "(")
         ):
             LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
             self.push_state(KatWhitespaceLEX)

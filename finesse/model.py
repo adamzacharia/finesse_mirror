@@ -1061,7 +1061,7 @@ class Model:
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
 
-            if obj.node._model != self:
+            if obj.node is not None and obj.node._model != self:
                 raise Exception(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )

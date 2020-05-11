@@ -645,7 +645,7 @@ class Cavity(ModelElement):
         Cavity.gx
         """
         gx = self.gx
-        return not (gx < 0.0 or gx > 1.0)
+        return not self.is_critical_x and 0 < gx < 1
 
     @property
     def is_stable_y(self):
@@ -659,7 +659,7 @@ class Cavity(ModelElement):
         Cavity.gy
         """
         gy = self.gy
-        return not (gy < 0.0 or gy > 1.0)
+        return not self.is_critical_y and 0 < gy < 1
 
     @property
     def is_critical(self):
@@ -690,7 +690,9 @@ class Cavity(ModelElement):
         Cavity.gx
         """
         gx = self.gx
-        return gx == 0.0 or math.isclose(gx, 1.0)
+
+        eps = 1e-12  # abs. tolerance from 0, 1
+        return math.isclose(gx, 0, abs_tol=eps) or math.isclose(gx, 1.0, abs_tol=eps)
 
     @property
     def is_critical_y(self):
@@ -705,7 +707,9 @@ class Cavity(ModelElement):
         Cavity.gy
         """
         gy = self.gy
-        return gy == 0.0 or math.isclose(gy, 1.0)
+
+        eps = 1e-12  # abs. tolerance from 0, 1
+        return math.isclose(gy, 0, abs_tol=eps) or math.isclose(gy, 1.0, abs_tol=eps)
 
     ### methods for setting up the symbolic equations for each property
 

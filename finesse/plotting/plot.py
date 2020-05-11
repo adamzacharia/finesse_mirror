@@ -117,6 +117,8 @@ class Plotter:
         for figs_t in figures.values():
             if isinstance(figs_t, dict):
                 figs = list(figs_t.values())
+                if isinstance(figs[0], list):
+                    figs = figs[0]
             elif isinstance(figs_t, list):
                 figs = figs_t
             else:
@@ -388,51 +390,43 @@ class Plotter:
 
         figures.update(dict.fromkeys([det.name for det in dets], fig))
 
-    def __handle_beam_property_plotting(self, bp_detector_map, figures):
+    def __handle_beam_property_plotting(
+        self, bp_detector_map, cmaps, figures, animations, logx, logy, log, degrees
+    ):
+        if bp_detector_map:
+            sub_figs = figures[fd.BeamPropertyDetector] = {}
+
         for det_prop, dets in bp_detector_map.items():
             if det_prop == fd.BeamProperty.Q:
                 continue
 
-            fig = Plotter.plt.figure()
+            if self.out.axes == 1:
+                self.__plot_1D(det_prop, dets, logx, logy, degrees, sub_figs, figures)
+            elif self.out.axes == 2:
+                self.__plot_2D(det_prop, dets, log, degrees, cmaps, sub_figs, figures)
+            elif self.out.axes == 3:
+                self.__plot_2D_animated(
+                    det_prop, dets, log, degrees, cmaps, sub_figs, animations, figures
+                )
 
-            for det in dets:
-                Plotter.plt.plot(self.out.x1, self.out[det], label=det.name)
+    def __handle_cavity_property_plotting(
+        self, cp_detector_map, cmaps, figures, animations, logx, logy, log, degrees
+    ):
+        if cp_detector_map:
+            sub_figs = figures[fd.CavityPropertyDetector] = {}
 
-            Plotter.parameter_axis_label(self.out.p1)
-            if dets:
-                Plotter.output_axis_label(dets[0])
-
-            Plotter.plt.legend()
-
-            if fd.BeamPropertyDetector in figures:
-                figures[fd.BeamPropertyDetector][det_prop] = fig
-            else:
-                figures[fd.BeamPropertyDetector] = {det_prop: fig}
-
-            Plotter._set_fig_at_detname(figures, dets, fig)
-
-    def __handle_cavity_property_plotting(self, cp_detector_map, figures):
         for det_prop, dets in cp_detector_map.items():
             if det_prop == fd.CavityProperty.EIGENMODE:
                 continue
 
-            fig = Plotter.plt.figure()
-
-            for det in dets:
-                Plotter.plt.plot(self.out.x1, self.out[det], label=det.name)
-
-            Plotter.parameter_axis_label(self.out.p1)
-            if dets:
-                Plotter.output_axis_label(dets[0])
-
-            Plotter.plt.legend()
-
-            if fd.CavityPropertyDetector in figures:
-                figures[fd.CavityPropertyDetector][det_prop] = fig
-            else:
-                figures[fd.CavityPropertyDetector] = {det_prop: fig}
-
-            Plotter._set_fig_at_detname(figures, dets, fig)
+            if self.out.axes == 1:
+                self.__plot_1D(det_prop, dets, logx, logy, degrees, sub_figs, figures)
+            elif self.out.axes == 2:
+                self.__plot_2D(det_prop, dets, log, degrees, cmaps, sub_figs, figures)
+            elif self.out.axes == 3:
+                self.__plot_2D_animated(
+                    det_prop, dets, log, degrees, cmaps, sub_figs, animations, figures
+                )
 
     def __handle_detector_plotting(
         self, detector_type_map, cmaps, figures, animations, logx, logy, log, degrees,
@@ -474,11 +468,13 @@ class Plotter:
                         "Unable to produce plots of %d-dimensional data", self.out.axes
                     )
 
-    def __plot_1D(self, det_type, dets, logx, logy, degrees, figures):
+    def __plot_1D(self, det_type, dets, logx, logy, degrees, figures, allfigs=None):
         fig = Plotter.plt.figure()
 
-        mag_and_phase = issubclass(det_type, fd.Detector) and any(
-            det.dtype == np.complex128 for det in dets
+        mag_and_phase = (
+            allfigs is None
+            and issubclass(det_type, fd.Detector)
+            and any(det.dtype == np.complex128 for det in dets)
         )
         if mag_and_phase:
             mag_ax = fig.add_subplot(211)
@@ -512,9 +508,12 @@ class Plotter:
 
         figures[det_type] = fig
 
-        Plotter._set_fig_at_detname(figures, dets, fig)
+        if allfigs is None:
+            Plotter._set_fig_at_detname(figures, dets, fig)
+        else:
+            Plotter._set_fig_at_detname(allfigs, dets, fig)
 
-    def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures):
+    def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures, allfigs=None):
         x1 = self.out.x1
         x2 = self.out.x2
         extent = [x1.min(), x1.max(), x2.min(), x2.max()]
@@ -573,10 +572,13 @@ class Plotter:
             else:
                 figures[det_type] = [fig]
 
-            Plotter._set_fig_at_detname(figures, det, fig)
+            if allfigs is None:
+                Plotter._set_fig_at_detname(figures, det, fig)
+            else:
+                Plotter._set_fig_at_detname(allfigs, det, fig)
 
     def __plot_2D_animated(
-        self, det_type, dets, log, degrees, cmaps, figures, animations
+        self, det_type, dets, log, degrees, cmaps, figures, animations, allfigs=None,
     ):
         x1 = self.out.x1
         x2 = self.out.x2
@@ -642,7 +644,10 @@ class Plotter:
             else:
                 figures[det_type] = [fig]
 
-            Plotter._set_fig_at_detname(figures, det, fig)
+            if allfigs is None:
+                Plotter._set_fig_at_detname(figures, det, fig)
+            else:
+                Plotter._set_fig_at_detname(allfigs, det, fig)
 
     def __plot_CCDs(self, dets, log, cmaps, figures, animations):
         if self.out.axes > 1:
@@ -1094,8 +1099,12 @@ class Plotter:
         figures = {}
         animations = {}
 
-        self.__handle_beam_property_plotting(bp_detector_map, figures)
-        self.__handle_cavity_property_plotting(cp_detector_map, figures)
+        self.__handle_beam_property_plotting(
+            bp_detector_map, cmap, figures, animations, logx, logy, log, degrees,
+        )
+        self.__handle_cavity_property_plotting(
+            cp_detector_map, cmap, figures, animations, logx, logy, log, degrees,
+        )
         self.__handle_detector_plotting(
             detector_type_map, cmap, figures, animations, logx, logy, log, degrees,
         )
