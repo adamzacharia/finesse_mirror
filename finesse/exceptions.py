@@ -298,11 +298,11 @@ class KatParserError(ValueError):  # __NODOC__
             matches = re.findall(r"\b[0-9]+\b", msg)
 
             args_supported = spec.doc_nargs
-            argstr = ngettext(args_supported, "argument", "arguments")
+            argstr = ngettext(args_supported, "%d argument", "%d arguments")
 
             if len(matches) == 2:
                 num_given = int(matches[1]) - spec.doc_extra_nargs
-                wasstr = ngettext(num_given, "was", "were")
+                wasstr = ngettext(num_given, "was", "were", sub=False)
 
                 msg = (
                     f"'{spec.name}' takes {args_supported} positional {argstr} ({arglist}) but "
@@ -311,7 +311,7 @@ class KatParserError(ValueError):  # __NODOC__
             elif len(matches) == 3:
                 # There are a variable number of arguments supported by the method.
                 num_given = int(matches[2]) - spec.doc_extra_nargs
-                wasstr = ngettext(num_given, "was", "were")
+                wasstr = ngettext(num_given, "was", "were", sub=False)
 
                 msg = (
                     f"'{spec.name}' takes up to {args_supported} positional "
