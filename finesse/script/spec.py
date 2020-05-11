@@ -402,6 +402,7 @@ class KatSpec(metaclass=Singleton):
         "beam_trace": actions.BeamTrace,
         "utility_trace": actions.UtilityTrace,
         # Utilities.
+        "run_locks": actions.RunLocks,
         "debug": actions.Debug,
         "folder": actions.Folder,
         "plot": actions.Plot,

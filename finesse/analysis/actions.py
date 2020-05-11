@@ -264,7 +264,7 @@ class XNaxis(StepParamND):
         # If the model has locks, set them up to happen on the
         # pre-step of StepParamND action
         if len(model.locks) > 0:
-            self.pre_step = Lock("locks", *model.locks)
+            self.pre_step = RunLocks("locks", *model.locks)
 
         return super().setup(s_prev, model)
 
@@ -561,11 +561,11 @@ class Debug(Action):
             self.shell()
 
 
-class LockActionWorkspace:
+class RunLocksWorkspace:
     pass
 
 
-class Lock(Action):
+class RunLocks(Action):
     def __init__(self, name: str, *locks, max_iterations=10000):
         super().__init__(name)
         # Here we setup what this type of action will do
@@ -580,7 +580,7 @@ class Lock(Action):
         p_info.add(self.copy_info())
 
     def setup(self, s_prev, model: finesse.model.Model):
-        ws = LockActionWorkspace()
+        ws = RunLocksWorkspace()
         ws.locks = tuple(model.elements[l] for l in self.locks)
         ws.det_ws = [None,] * self.num_locks
 
@@ -607,7 +607,7 @@ class Lock(Action):
         return ws
 
 
-def do_lock(ws: LockActionWorkspace):
+def do_lock(ws: RunLocksWorkspace):
     recompute = True
     iters = 0
     while recompute and iters < ws.max_iterations:
