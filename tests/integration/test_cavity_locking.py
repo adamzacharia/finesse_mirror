@@ -47,7 +47,7 @@ def test_xaxis_lock(fabry_perot_with_length_lock):
 
 def test_pre_step_action(fabry_perot_with_length_lock):
     kat = fabry_perot_with_length_lock.deepcopy()
-    lock = RunLocks("all_locks", kat.lock_length)
+    lock = RunLocks(kat.lock_length)
     step = StepParamND("axis", "ITM.phi", (0.0, 1.0, 2.0), False, pre_step=lock)
     step.run(kat)
     # If lock works then ETM phi tracks ITM phi
@@ -60,7 +60,7 @@ def test_lock_action(fabry_perot_with_length_lock):
     kat = fabry_perot_with_length_lock.deepcopy()
     kat.ETM.phi = 0.1
     kat.lock_length.accuracy = 1e-15
-    lock = RunLocks("all_locks", kat.lock_length)
+    lock = RunLocks(kat.lock_length)
     lock.run(kat)
     assert abs(kat.ETM.phi.value) <= kat.lock_length.accuracy * 10
 
@@ -88,7 +88,7 @@ def lock_action_parsed():
 
     lock lock_length REFL_I ETM.phi -1 1e-15
 
-    run_locks z lock_length
+    run_locks lock_length
     """
     )
     return kat

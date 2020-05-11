@@ -264,7 +264,7 @@ class XNaxis(StepParamND):
         # If the model has locks, set them up to happen on the
         # pre-step of StepParamND action
         if len(model.locks) > 0:
-            self.pre_step = RunLocks("locks", *model.locks)
+            self.pre_step = RunLocks(*model.locks)
 
         return super().setup(s_prev, model)
 
@@ -566,7 +566,7 @@ class RunLocksWorkspace:
 
 
 class RunLocks(Action):
-    def __init__(self, name: str, *locks, max_iterations=10000):
+    def __init__(self, *locks, name="run_locks", max_iterations=10000):
         super().__init__(name)
         # Here we setup what this type of action will do
         self.locks = tuple(l.name for l in locks)
