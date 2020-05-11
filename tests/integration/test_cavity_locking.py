@@ -1,50 +1,65 @@
-# """Tests for locking a Fabry-Perot cavity by applying feedback signal to ITM detuning when \
-# scanning ETM detuning."""
-#
-# import pytest
-# import numpy as np
-# from finesse import Model
-# import finesse.locks as locks
-#
-#
-# @pytest.fixture(scope="module")
-# def fabry_perot_with_analysis():
-#     """Fabry-Perot model and analysis results."""
-#     kat = Model()
-#     kat.parse(
-#         """
-#     l L0 P=1
-#
-#     s s0 L0.p1 EOM.p1
-#     mod EOM 40k 0.3 3
-#     s s1 EOM.p2 ITM.p1
-#
-#     m ITM R=0.9 T=0.1
-#     s sCAV ITM.p2 ETM.p1 L=1200
-#     m ETM R=0.9 T=0.1
-#
-#     pd pdh ITM.p1.o [40k] [0]
-#     pd circ ITM.p2.o
-#
-#     analysis xaxis ETM.phi lin 0 100 400
-#     """
-#     )
-#     kat.add(locks.Lock("z", kat.pdh, kat.ITM.phi, -10, 1e-8))
-#     sol = kat.run()
-#     return kat, sol
-#
-#
-# def test_feedback_signal(fabry_perot_with_analysis):
-#     """Test Fabry-Perot feedback signal."""
-#     _, out = fabry_perot_with_analysis
-#     fb = out["z"]
-#     etm_phis = out.x1
-#     assert np.allclose(fb, etm_phis)
-#
-#
-# def test_locked_on_resonance(fabry_perot_with_analysis):
-#     """Test Fabry-Perot is locked on resonance."""
-#     _, out = fabry_perot_with_analysis
-#     circ = out["circ"]
-#     initial = circ[0]  # First point at ETM.phi = 0 so on resonance by definition.
-#     assert np.allclose(circ, initial)
+"""Tests for locking a Fabry-Perot cavity by applying feedback signal to ITM detuning when \
+scanning ETM detuning."""
+
+import pytest
+import finesse
+from finesse.analysis.actions import Lock, StepParamND, Serial, Noxaxis
+
+finesse.plotting.init()
+
+
+@pytest.fixture(scope="module")
+def fabry_perot_with_length_lock():
+    """Fabry-Perot model and analysis results."""
+    kat = finesse.Model()
+    kat.parse(
+        """
+    l L0 P=1
+    s s0 L0.p1 EOM1.p1
+    mod EOM1 (
+        f=100M
+        midx=0.1
+        order=1
+        mod_type=pm
+    )
+    s s1 EOM1.p2 ITM.p1
+
+    m ITM R=1-&ITM.T T=0.01
+    s sCAV ITM.p2 ETM.p1 L=1
+    m ETM R=1 T=0 phi=0
+
+    pd1 REFL_I ITM.p2.o &EOM1.f 0
+
+    lock lock_length REFL_I ETM.phi -1 1e-5
+
+    xaxis ETM.phi lin -1 1 100
+    """
+    )
+    return kat
+
+
+def test_xaxis_lock(fabry_perot_with_length_lock):
+    kat = fabry_perot_with_length_lock.deepcopy()
+    sol = kat.run()
+    # Check error signal is kept within accuracy limits
+    assert all(sol[kat.lock_length.error_signal.name] <= kat.lock_length.accuracy)
+
+
+def test_pre_step_action(fabry_perot_with_length_lock):
+    kat = fabry_perot_with_length_lock.deepcopy()
+    lock = Lock("all_locks", kat.lock_length)
+    step = StepParamND("axis", "ITM.phi", (0.0, 1.0, 2.0), False, pre_step=lock)
+    step.run(kat)
+    # If lock works then ETM phi tracks ITM phi
+    assert abs(kat.ITM.phi - kat.ETM.phi) <= kat.lock_length.accuracy
+
+
+def test_lock_action(fabry_perot_with_length_lock):
+    """Checks lock fixes initial offset and lock running in serial.
+    Mirror should be brought back to the zero position"""
+    kat = fabry_perot_with_length_lock.deepcopy()
+    kat.ETM.phi = 0.1
+    kat.lock_length.accuracy = 1e-15
+    step = Serial(Lock("all_locks", kat.lock_length), Noxaxis())
+    step.run(kat)
+    assert abs(kat.ETM.phi.value) <= kat.lock_length.accuracy * 10
