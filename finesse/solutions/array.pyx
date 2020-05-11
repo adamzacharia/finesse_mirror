@@ -95,19 +95,6 @@ cdef class ArraySolution(BaseSolution):
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
     """
-    cdef:
-        readonly np.ndarray _outputs
-        readonly np.dtype _dtype
-        readonly int _axes
-        readonly int _num
-        public list _units
-        readonly object _model
-        readonly tuple x
-        readonly tuple params
-        readonly bint masked
-        PyObject** workspaces
-        Py_ssize_t num_workspaces
-
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
         self.masked = False
@@ -232,7 +219,7 @@ cdef class ArraySolution(BaseSolution):
     @cython.boundscheck(False)
     @cython.initializedcheck(False)
     @cython.wraparound(False)
-    cdef int update(self, int index, bint mask):
+    cpdef int update(self, int index, bint mask):
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running

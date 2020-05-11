@@ -1,0 +1,115 @@
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.knm cimport KnmMatrix
+from finesse.cmath cimport complex_t
+from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations cimport BaseSimulation
+from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+
+from cpython.ref cimport PyObject
+
+import numpy as np
+cimport numpy as np
+
+cdef class BeamsplitterConnections:
+    cdef public:
+        Py_ssize_t P1i_P2o_idx
+        Py_ssize_t P2i_P1o_idx
+        Py_ssize_t P3i_P4o_idx
+        Py_ssize_t P4i_P3o_idx
+        Py_ssize_t P1i_P3o_idx
+        Py_ssize_t P3i_P1o_idx
+        Py_ssize_t P2i_P4o_idx
+        Py_ssize_t P4i_P2o_idx
+        Py_ssize_t SIGPHS_Z_idx
+        Py_ssize_t P1i_Z_idx
+        Py_ssize_t P1o_Z_idx
+        Py_ssize_t P2i_Z_idx
+        Py_ssize_t P2o_Z_idx
+        Py_ssize_t P3i_Z_idx
+        Py_ssize_t P3o_Z_idx
+        Py_ssize_t P4i_Z_idx
+        Py_ssize_t P4o_Z_idx
+        Py_ssize_t Z_P1o_idx
+        Py_ssize_t Z_P2o_idx
+        Py_ssize_t Z_P3o_idx
+        Py_ssize_t Z_P4o_idx
+
+        SubCCSView1DArray P1i_P2o
+        SubCCSView1DArray P2i_P1o
+        SubCCSView1DArray P3i_P4o
+        SubCCSView1DArray P4i_P3o
+        SubCCSView1DArray P1i_P3o
+        SubCCSView1DArray P3i_P1o
+        SubCCSView1DArray P2i_P4o
+        SubCCSView1DArray P4i_P2o
+
+        SubCCSView1DArray SIGPHS_Z
+        SubCCSView1DArray P1i_Z
+        SubCCSView1DArray P1o_Z
+        SubCCSView1DArray P2i_Z
+        SubCCSView1DArray P2o_Z
+        SubCCSView1DArray P3i_Z
+        SubCCSView1DArray P3o_Z
+        SubCCSView1DArray P4i_Z
+        SubCCSView1DArray P4o_Z
+        SubCCSView1DArray Z_P1o
+        SubCCSView1DArray Z_P2o
+        SubCCSView1DArray Z_P3o
+        SubCCSView1DArray Z_P4o
+
+
+cdef class BeamsplitterValues(BaseCValues):
+    cdef public:
+        double R
+        double T
+        double L
+        double phi
+        double Rcx
+        double Rcy
+        double xbeta
+        double ybeta
+        double mass
+        double signal_gain
+        double alpha
+
+
+cdef class BeamsplitterWorkspace(ConnectorWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K12
+        KnmMatrix K21
+        KnmMatrix K13
+        KnmMatrix K31
+        KnmMatrix K24
+        KnmMatrix K42
+        KnmMatrix K34
+        KnmMatrix K43
+
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+        np.ndarray K13_loss
+        np.ndarray K31_loss
+        np.ndarray K24_loss
+        np.ndarray K42_loss
+        np.ndarray K34_loss
+        np.ndarray K43_loss
+
+        double cos_alpha
+        double cos_alpha_2
+        double nr1
+        double nr2
+
+        dict knm_matrices
+        dict knm_losses
+        dict _prev_bh
+        Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
+        Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
+        Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
+        Py_ssize_t car_p_num_hom
+    cdef:
+        BeamsplitterValues bv
+        BeamsplitterConnections bc
+
+
+cdef object c_beamsplitter_fill(ConnectorWorkspace cws)

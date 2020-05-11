@@ -99,11 +99,6 @@ cdef class BaseSimulation:
 
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
-
-    cdef void fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M)
-    cdef void fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M)
-    cdef void fill_edge_diagonal(self, int, int, int, int, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M)
-
     cpdef _initialise_submatrices(self)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
@@ -141,6 +136,7 @@ cdef class BaseSimulation:
     cpdef _setup_frequencies(self)
     cpdef _initialise_nodes(self)
     cpdef _initialise_elements(self)
+    cdef _init_frequency_info(self)
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)

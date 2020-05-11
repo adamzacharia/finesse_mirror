@@ -117,17 +117,6 @@ class Fsig(ModelElement):
 
 
 cdef class Frequency:
-    cdef:
-        str __name
-        bint __is_audio, __symbol_changing
-        int __order
-        int __carrier
-        int __index
-        object __symbol
-        object __lambdified
-        BaseSimulation __sim
-        double __start_value
-
     """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.

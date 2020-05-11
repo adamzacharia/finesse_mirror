@@ -22,7 +22,7 @@ from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType
-from finesse.components.matrixfill import (
+from finesse.components.modal.beamsplitter import (
     beamsplitter_fill,
     BeamsplitterWorkspace,
     BeamsplitterConnections,

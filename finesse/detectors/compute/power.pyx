@@ -14,7 +14,13 @@ from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-from finesse.components.matrixfill cimport DetectorWorkspace, BaseCValues, OutputFuncWrapper
+from finesse.components.matrixfill cimport (
+    DetectorWorkspace,
+    BaseCValues,
+    OutputFuncWrapper,
+    fptr_c_fill,
+    fptr_c_output,
+)
 from finesse.element cimport Parameter
 
 cimport finesse.constants
@@ -22,14 +28,17 @@ cimport finesse.constants
 from libc.math cimport isnan
 from libc.stdlib cimport calloc, realloc, free
 
+ctypedef (double*,) ptr_tuple_1
 ctypedef (double*, double*) ptr_tuple_2
+ctypedef (double*, double*, double*) ptr_tuple_3
 ctypedef (double*, double*, double*, double*) ptr_tuple_4
-
-cdef extern from "stdlib.h" nogil:
-    void  free(void* ptr)
-    void* malloc(size_t size)
-    void* calloc(size_t num, size_t size)
-
+ctypedef (double*, double*, double*, double*, double*) ptr_tuple_5
+ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
+ctypedef (double*, double*, double*, double*, double*, double*, double*) ptr_tuple_7
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "../../constants.h":
     double complex COMPLEX_0

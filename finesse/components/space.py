@@ -9,13 +9,10 @@ from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
 
 from finesse.components.general import Connector, Surface, InteractionType
-from finesse.components.matrixfill import (
-    space_fill,
-    SpaceWorkspace,
-    SpaceConnections,
-    ConnectionSetting,
-)
+from finesse.components.matrixfill import ConnectionSetting
+from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType, Port
+
 
 LOGGER = logging.getLogger(__name__)
 

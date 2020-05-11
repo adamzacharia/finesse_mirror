@@ -1,0 +1,86 @@
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.knm cimport KnmMatrix
+from finesse.cmath cimport complex_t
+from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations cimport BaseSimulation
+from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+
+from cpython.ref cimport PyObject
+
+import numpy as np
+cimport numpy as np
+
+cdef class MirrorValues(BaseCValues):
+    cdef public:
+        double R
+        double T
+        double L
+        double phi
+        double Rcx
+        double Rcy
+        double xbeta
+        double ybeta
+        double mass
+        double signal_gain
+
+cdef struct mirror_connections:
+    PyObject** P1i_P1o
+    PyObject** P1i_P2o
+    PyObject** P2i_P1o
+    PyObject** P2i_P2o
+
+    PyObject** SIGPHS_Z
+    PyObject** P1i_Z
+    PyObject** P1o_Z
+    PyObject** P2i_Z
+    PyObject** P2o_Z
+    PyObject** Z_P1o
+    PyObject** Z_P2o
+
+cdef class MirrorConnections:
+    cdef public:
+        int P1i_P1o_idx
+        int P2i_P2o_idx
+        int P1i_P2o_idx
+        int P2i_P1o_idx
+        int SIGPHS_P1o_idx
+        int SIGPHS_P2o_idx
+        int SIGPHS_Z_idx
+        int P1i_Z_idx, P2i_Z_idx, P1o_Z_idx, P2o_Z_idx
+        int Z_P1o_idx, Z_P2o_idx
+
+    cdef readonly:
+        SubCCSView1DArray P1i_P1o
+        SubCCSView1DArray P2i_P2o
+        SubCCSView1DArray P1i_P2o
+        SubCCSView1DArray P2i_P1o
+        SubCCSView1DArray SIGPHS_Z
+        SubCCSView1DArray P1i_Z
+        SubCCSView1DArray P1o_Z
+        SubCCSView1DArray P2i_Z
+        SubCCSView1DArray P2o_Z
+        SubCCSView1DArray Z_P1o
+        SubCCSView1DArray Z_P2o
+    cdef:
+        mirror_connections conn_ptrs
+
+cdef class MirrorWorkspace(ConnectorWorkspace):
+    cdef public:
+        np.ndarray Is
+        KnmMatrix K11
+        KnmMatrix K12
+        KnmMatrix K21
+        KnmMatrix K22
+        np.ndarray K11_loss
+        np.ndarray K12_loss
+        np.ndarray K21_loss
+        np.ndarray K22_loss
+        dict knm_matrices
+        dict knm_losses
+        dict _prev_bh
+        Py_ssize_t p1o_rhs_idx, p1i_rhs_idx
+        Py_ssize_t p2o_rhs_idx, p2i_rhs_idx
+        Py_ssize_t p_num_hom
+    cdef:
+        MirrorValues mv
+        MirrorConnections mc

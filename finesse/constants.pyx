@@ -21,13 +21,5 @@ The table below lists all of the constants exposed in this module.
 +-----------+------------------------------------+------------------------+
 
 """
-
-cdef extern from "constants.h":
-    long double _PI "PI"
-    double _C_LIGHT "C_LIGHT"
-    double _RAD2DEG "RAD2DEG"
-    double _DEG2RAD "DEG2RAD"
-
 from collections import namedtuple
-
 values = namedtuple("Constants", "PI C_LIGHT RAD2DEG DEG2RAD")(_PI, _C_LIGHT, _RAD2DEG, _DEG2RAD)

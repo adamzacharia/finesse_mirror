@@ -9,7 +9,7 @@ from finesse.utilities.maths import zrotate, gouy_phase
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
-from finesse.components.matrixfill import (
+from finesse.components.modal.laser import (
     laser_fill_rhs,
     laser_fill_signal,
     LaserWorkspace,

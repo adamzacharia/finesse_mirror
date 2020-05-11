@@ -98,7 +98,7 @@ def make_extension(relpath, **kwargs):
     root_dir = os.path.abspath(os.path.dirname(__file__))
     finesse_dir = os.path.join(root_dir, "finesse")
 
-    ext_name = construct_ext_name(relpath)
+    ext_name = "finesse." + construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
 
     return Extension(
@@ -137,6 +137,12 @@ def ext_modules():
         ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
+        ("components/modal/mirror.pyx", {}),
+        ("components/modal/beamsplitter.pyx", {}),
+        ("components/modal/signal.pyx", {}),
+        ("components/modal/space.pyx", {}),
+        ("components/modal/laser.pyx", {}),
+        ("components/modal/modulator.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("utilities/maths.pyx", {}),
@@ -253,7 +259,6 @@ setup(
     use_scm_version={"write_to": "finesse/version.py"},
     # extensions
     packages=find_packages(),
-    ext_package="finesse",
     ext_modules=ext_modules(),
     cmdclass={"build_ext": build_ext},
     zip_safe=False,

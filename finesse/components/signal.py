@@ -4,7 +4,7 @@ Signal-type electrical component for producing signal inputs.
 from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
-from finesse.components.matrixfill import siggen_fill_rhs, SignalGeneratorWorkspace
+from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
 
 
 @model_parameter("amplitude", 1, Rebuild.NA, units="arb")

@@ -18,9 +18,6 @@ from finesse.cmath cimport complex_t
 LOGGER = logging.getLogger(__name__)
 
 cdef class BaseMatrixSimulation(BaseSimulation):
-    cdef:
-        CCSMatrix _M
-
     def active(self):
         return self._M is not None
 

@@ -28,33 +28,6 @@ cdef extern from "../constants.h":
 
 LOGGER = logging.getLogger(__name__)
 
-cdef struct frequency_info:
-    double f
-    double f_car
-    Py_ssize_t index
-    Py_ssize_t audio_order
-    Py_ssize_t audio_carrier_index
-    Py_ssize_t audio_lower_index
-    Py_ssize_t audio_upper_index
-
-ctypedef frequency_info frequency_info_t
-
-cdef struct NodeInfoEntry:
-    Py_ssize_t index
-    Py_ssize_t rhs_index
-    Py_ssize_t freq_index
-    Py_ssize_t nfreqs
-    Py_ssize_t nhoms
-
-cdef class ModelData:
-    cdef readonly:
-        double EPSILON0_C, lambda0
-        int num_HOMs
-        int[:, ::1] homs_view
-        double fsig
-        double x_scale
-
-
 cdef class BaseSimulation:
     """
     Base Simulation class for executing a model.
@@ -71,60 +44,6 @@ cdef class BaseSimulation:
     .. note::
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
-
-    cdef:
-        readonly unicode name
-        readonly object model
-        readonly bint is_matrix_sim
-
-        readonly bint is_audio
-        readonly bint is_modal
-        readonly bint any_frequencies_changing
-
-        np.ndarray _input_frequencies
-        frequency_info_t[:] frequency_info
-        readonly tuple frequencies
-        readonly int num_frequencies
-        readonly dict frequency_map
-
-        # mode indices only ever need to be indexed or iterated over
-        # so make it a readonly memoryview on the models' homs array
-        readonly int[:, ::1] homs_view
-        readonly int nhoms
-
-        tuple _components
-        tuple _detectors
-
-        public dict _submatrices
-        type _submatrix_type
-
-        readonly dict nodes
-        public dict node_info
-        NodeInfoEntry* _c_node_info
-
-        #public np.ndarray out
-        const complex_t[::1] out_view
-
-        public list _edge_owners
-        list _fill_rhs
-        list _compute_knm_matrices
-        list _set_gouy_phases
-
-        public list workspaces
-
-        list to_initial_fill
-        list to_refill
-        PyObject** ptr_to_refill
-        int num_to_refill
-
-        list to_rhs_fill
-        list to_rhs_refill
-        PyObject** ptr_to_rhs_refill
-        int num_to_rhs_refill
-
-        readonly ModelData model_data
-        public BaseSimulation DC
-        object __weakref__
 
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
         self.model = model
@@ -152,51 +71,6 @@ cdef class BaseSimulation:
     ###       here in this explicit order to be consistent with the order in
     ###       the base.pxd file --- care MUST be taken to keep the ordering of
     ###       any method exposed in C consistent, otherwise UB will occur
-
-    cdef void fill_edge_matrix_np_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2] M):
-        mat = self._submatrices[key]
-        np.multiply(factor, M, out=mat[:])
-        if conjugate_output:
-            mat[:].imag *= -1
-
-    # Seems faster without all this...
-    # @cython.boundscheck(False)
-    # @cython.initializedcheck(False)
-    # @cython.wraparound(False)
-    cdef void fill_edge_matrix_prod(self, tuple key, bint conjugate_output, complex_t factor, np.ndarray[np.complex128_t, ndim=2, mode="c"] M):
-
-        cdef np.ndarray[np.complex128_t, ndim=2, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=2, mode="c"]> (self._submatrices[key][:])
-        cdef complex_t* mat = <complex_t*> &_mat[0,0]
-        cdef complex_t* A = <complex_t*> &M[0,0]
-
-        cdef int N = M.size
-        cdef Py_ssize_t i
-
-        #with nogil:
-        if not conjugate_output:
-            for i in range(N):
-                mat[i] = factor*A[i]
-        else:
-            for i in range(N):
-                mat[i] = factor*A[i]
-                mat[i].imag = -mat[i].imag
-
-    cdef void fill_edge_diagonal(self, tuple key, bint conjugate_output, np.ndarray[np.complex128_t, ndim=1, mode="c"] M):
-
-        cdef np.ndarray[np.complex128_t, ndim=1, mode="c"] _mat = <np.ndarray[np.complex128_t, ndim=1, mode="c"]> (self._submatrices[key][:])
-        cdef complex_t* mat = <complex_t*> &_mat[0]
-        cdef complex_t* A = <complex_t*> &M[0]
-
-        cdef int N = M.size
-        cdef Py_ssize_t i
-
-        #with nogil:
-        if not conjugate_output:
-            for i in range(N):
-                mat[i] = A[i]
-        else:
-            for i in range(N):
-                mat[i] = conj(A[i])
 
     cpdef _initialise_submatrices(self):
         raise NotImplementedError()
