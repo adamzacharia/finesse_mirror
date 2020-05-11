@@ -23,7 +23,7 @@ def _resolve_elements(model, args, kwargs):
         if res:
             args[i] = res
 
-    for k, value in kwargs.values():
+    for k, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_elements(model, *value[1])
