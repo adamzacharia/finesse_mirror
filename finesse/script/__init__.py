@@ -107,7 +107,7 @@ def generate(model, **kwargs):
         The generated kat script.
     """
     generator = KatGenerator()
-    return generator.generate(model, **kwargs)
+    return generator.dump(model, **kwargs)
 
 
 def generate_file(path, model, **kwargs):
@@ -127,7 +127,7 @@ def generate_file(path, model, **kwargs):
         The generated kat script.
     """
     generator = KatGenerator()
-    return generator.generate_file(path, model, **kwargs)
+    return generator.dump_file(path, model, **kwargs)
 
 
 __all__ = (
