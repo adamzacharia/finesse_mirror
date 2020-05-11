@@ -1,6 +1,8 @@
 """Kat script generator."""
 
 import logging
+from datetime import datetime
+from finesse import __version__
 from finesse.script.base import BaseKatGenerator
 from finesse.script.spec import KatSpec
 
@@ -41,11 +43,12 @@ class KatGenerator(BaseKatGenerator):
         self._kat_spec = KatSpec()
 
     def _do_generate(self, model, include_meta=True):
-        lines = []
-
-        # TODO: add meta data like Finesse version if include_meta=True.
+        meta_lines = []
+        if include_meta:
+            meta_lines.extend(self.meta_info())
 
         # Dump elements.
+        element_lines = []
         for element in model.elements.values():
             if element.__class__.__name__ in self.IGNORED_ELEMENTS:
                 LOGGER.debug(
@@ -56,9 +59,13 @@ class KatGenerator(BaseKatGenerator):
             LOGGER.debug(f"Dumping element '{element.name}'")
             script_lines = self.element_script(element)
             if script_lines is not None:
-                lines.extend(script_lines)
+                element_lines.extend(script_lines)
+
+        if element_lines:
+            element_lines.insert(0, "# Elements")
 
         # Dump commands.
+        command_lines = []
         for namespace, fields in self._kat_spec.fixed_field_namespaces.items():
             if namespace == "analysis":
                 # Save the analysis for later.
@@ -68,9 +75,13 @@ class KatGenerator(BaseKatGenerator):
                 LOGGER.debug(f"Dumping command '{namespace} {field}'")
                 script_lines = self.command_script(model, namespace, field)
                 if script_lines is not None:
-                    lines.extend(script_lines)
+                    command_lines.extend(script_lines)
+
+        if command_lines:
+            command_lines.insert(0, "# Commands")
 
         # Dump analysis.
+        analysis_lines = []
         if model.analysis is not None:
             if model.analysis.__class__.__name__ in self.IGNORED_ACTIONS:
                 LOGGER.debug(
@@ -81,9 +92,12 @@ class KatGenerator(BaseKatGenerator):
                 LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
                 script_lines = self.analysis_script(model.analysis)
                 if script_lines is not None:
-                    lines.extend(script_lines)
+                    analysis_lines.extend(script_lines)
 
-        return lines
+        if analysis_lines:
+            analysis_lines.insert(0, "# Analysis")
+
+        return meta_lines + element_lines + command_lines + analysis_lines
 
     def element_script(self, element):
         _, spec = self._kat_spec.variable_field_spec_by_ptype(element.__class__)
@@ -96,3 +110,10 @@ class KatGenerator(BaseKatGenerator):
     def analysis_script(self, analysis):
         spec = self._kat_spec.fixed_field_spec_by_ptype("analysis", analysis.__class__)
         return spec.script(analysis)
+
+    def meta_info(self):
+        lines = []
+        lines.append(f"# Finesse {__version__}")
+        lines.append(f"# Generated {datetime.utcnow().isoformat()}")
+
+        return lines
