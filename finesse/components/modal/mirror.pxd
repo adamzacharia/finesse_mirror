@@ -78,9 +78,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         dict knm_matrices
         dict knm_losses
         dict _prev_bh
-        Py_ssize_t p1o_rhs_idx, p1i_rhs_idx
-        Py_ssize_t p2o_rhs_idx, p2i_rhs_idx
-        Py_ssize_t p_num_hom
+        Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
+        Py_ssize_t car_p_num_hom
     cdef:
         MirrorValues mv
         MirrorConnections mc
