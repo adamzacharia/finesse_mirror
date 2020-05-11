@@ -166,7 +166,7 @@ class StepParamNDWorkspace(ActionWorkspace):
 
 
 class StepParamND(Action):
-    def __init__(self, name, *args, pre_step=None, post_step=None):
+    def __init__(self, name, *args, pre_step=None, post_step=None, on_complete=None):
         super().__init__(name)
 
         if len(args) % 3 != 0:
@@ -186,6 +186,7 @@ class StepParamND(Action):
 
         self.pre_step = pre_step
         self.post_step = post_step
+        self.on_complete = on_complete
 
     def fill_info(self, p_info):
         info = self.copy_info()
@@ -194,7 +195,9 @@ class StepParamND(Action):
         if self.pre_step:
             Folder("pre_step", self.pre_step).fill_info(info)
         if self.post_step:
-            Folder("pre_step", self.pre_step).fill_info(info)
+            Folder("post_step", self.post_step).fill_info(info)
+        if self.on_complete:
+            Folder("on_complete", self.on_complete).fill_info(info)
 
     def setup(self, s_prev, model: finesse.model.Model):
         ws = StepParamNDWorkspace()
@@ -246,6 +249,10 @@ class StepParamND(Action):
             ws.pre_step,
             ws.post_step,
         )
+
+        if self.on_complete:
+            ws = Folder("on_complete", self.on_complete).setup(ws.sol, ws.model)
+            ws.fn_do(ws)
 
 
 class Noxaxis(StepParamND):
