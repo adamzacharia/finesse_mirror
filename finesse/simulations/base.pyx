@@ -28,6 +28,9 @@ cdef extern from "../constants.h":
 
 LOGGER = logging.getLogger(__name__)
 
+cdef class ModelData:
+    pass
+
 cdef class BaseSimulation:
     """
     Base Simulation class for executing a model.
