@@ -113,7 +113,7 @@ class KatParser(BaseKatParser):
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
                     # set the model field, etc.
-                    spec.execute(model, field, *args, **kwargs)
+                    spec.apply(model, field, *args, **kwargs)
                 except Exception as e:
                     # Raise exception with bad line.
                     raise KatParserError.with_parsed_instruction(

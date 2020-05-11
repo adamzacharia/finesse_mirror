@@ -2,6 +2,7 @@
 
 import logging
 from finesse.script.base import BaseKatGenerator
+from finesse.script.spec import KatSpec
 
 
 LOGGER = logging.getLogger(__name__)
@@ -37,16 +38,12 @@ class KatGenerator(BaseKatGenerator):
         self._element_type_spec_map = None
         self._action_type_spec_map = None
 
+        self._kat_spec = KatSpec()
+
     def _do_generate(self, model, include_meta=True):
         lines = []
 
         # TODO: add meta data like Finesse version if include_meta=True.
-
-        # Dump commands.
-        for spec in self.command_specs:
-            line = spec.canonical_script(containing_object=model)
-            if line is not None:
-                lines.append(line)
 
         # Dump elements.
         for element in model.elements.values():
@@ -56,21 +53,36 @@ class KatGenerator(BaseKatGenerator):
                 )
                 continue
 
-            spec = self.element_spec(element)
-            line = spec.canonical_script(containing_object=element)
-            if line is not None:
-                lines.append(line)
+            namespace, spec = self._kat_spec.variable_field_spec_by_ptype(
+                element.__class__
+            )
 
+            LOGGER.debug(f"Dumping element '{namespace} {element.name}'")
+            lines.extend(spec.script(element))
+
+        # Dump commands.
+        for namespace, fields in self._kat_spec.fixed_field_namespaces.items():
+            if namespace == "analysis":
+                # Save the analysis for later.
+                continue
+
+            for field, spec in fields.items():
+                LOGGER.debug(f"Dumping command '{namespace} {field}'")
+                lines.extend(spec.script(model))
+
+        # Dump analysis.
         if model.analysis is not None:
             if model.analysis.__class__.__name__ in self.IGNORED_ACTIONS:
                 LOGGER.debug(
-                    f"Skipping action {model.analysis} because it is in the list of elements to "
-                    f"ignore"
+                    f"Skipping root analysis {model.analysis} because it is in the list of "
+                    f"actions to ignore"
                 )
             else:
-                spec = self.action_spec(model.analysis)
-                line = spec.canonical_script(containing_object=model.analysis)
-                if line is not None:
-                    lines.append(line)
+                spec = self._kat_spec.fixed_field_namespaces["analysis"][
+                    model.analysis.name
+                ]
+
+                LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
+                lines.extend(spec.script(model.analysis))
 
         return lines

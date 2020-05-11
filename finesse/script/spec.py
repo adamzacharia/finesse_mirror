@@ -8,12 +8,15 @@ objects here will have no effect on supported parsing syntax.
 """
 
 import abc
-from inspect import signature
+from string import Template
+from inspect import Parameter, signature
 from difflib import get_close_matches
+from collections.abc import Iterable
 import logging
 import numpy as np
 from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
+from finesse.element import ParameterRef
 from finesse.utilities.misc import Singleton
 
 
@@ -25,45 +28,57 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    canonical_name : str
+    name : str
         The name to refer to this production in error messages. This is not necessarily the same as
         the kat script instruction.
 
-    getter : callable
-        The "getter" for the object that owns the Python representation of the production's
-        parameters. For a spec representing a component this would be the equivalent component
-        object, but for a command like maxtem this would be the model.
+    templates : sequence
+        Sequence of :class:`string.Template` containing supported syntax for this production. These
+        are used to both generate kat script and syntax form variations.
 
-    setter : callable
-        The "setter" for the equivalent Python type. This is called by the parser to create or set
-        the Python equivalent to the kat script instruction. No particular call signature is
-        enforced and should be determined by the situation in which this object is used.
+        Each template supports the following placeholders:
+
+            $namespace
+                The instruction's namespace, e.g. `model` or `laser`.
+
+            $field
+                The instruction's field, e.g. `lambda` or `l1`.
+
+            $args
+                The list of arguments. Whether these are in positional or keyword form depends
+                on the generator settings.
+
+        The first template is considered the canonical template and will be used for generation of
+        kat script by default. Concrete subclasses might choose to implement additional
+        placeholders.
 
     doctype : type
         The type to use for script generation and documentation. This type's signature will be used
-        to determine which parameters from `getter` to dump when generating kat script for this
+        to determine which parameters from `get` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
 
     doctype_excluded_args : sequence, optional
         The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments for the setter if they
-        e.g. mistype a command.
+        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
+        command.
     """
 
-    def __init__(
-        self, canonical_name, getter, setter, doctype, doctype_excluded_args=None
-    ):
+    def __init__(self, name, templates, doctype, doctype_excluded_args=None):
         if doctype_excluded_args is None:
             doctype_excluded_args = []
 
-        self.canonical_name = str(canonical_name)
-        self._getter = getter
-        self._setter = setter
+        self.name = str(name)
+        self.templates = templates
         self.doctype = doctype
         self.doctype_excluded_args = doctype_excluded_args
 
-    def execute(self, model, field, *args, **kwargs):
-        """Execute the instruction in the model.
+    @abc.abstractmethod
+    def apply(self, model, field, *args, **kwargs):
+        """The "setter" for the equivalent Python type.
+
+        This is called by the parser to create or set the Python equivalent to the kat script
+        instruction. No particular call signature is enforced and should be determined by the
+        situation in which this object is used.
 
         Parameters
         ----------
@@ -78,14 +93,32 @@ class ProdSpec(metaclass=abc.ABCMeta):
         args, kwargs
             Anything else supported by the setter.
         """
-        return self._setter(model, field, *args, **kwargs)
+        raise NotImplementedError
+
+    def get(self, container, parameter):
+        """The "getter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        container
+            The object container from which to get parameters. For commands, this is a
+            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        parameter : str
+            The parameter to get.
+
+        Returns
+        -------
+        The requested field value.
+        """
+        return getattr(container, parameter)
 
     def _doc_sig_params(self):
         return signature(self.doctype).parameters
 
     @property
     def doc_parameters(self):
-        """An ordered mapping of the doctype's parameter names to corresponding Parameter objects.
+        """An ordered mapping of the doctype's parameter names to their Parameter objects.
 
         See Python's :meth:`inspect.signature.parameters` for more information.
         """
@@ -109,58 +142,311 @@ class ProdSpec(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
+    def param_values(self, container):
+        return {param: self.get(container, param) for param in self.doc_parameters}
 
-class FieldProdSpec(ProdSpec):
+    def script(self, container):
+        """Given the supplied container, return the lines that represent this command in kat-script.
+
+        Parameters
+        ----------
+        container
+            The object container from which to get parameters. For commands, this is a
+            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        Returns
+        -------
+        list
+            The script lines.
+        """
+        # Use first template.
+        try:
+            return next(self.script_variations(container))
+        except StopIteration:
+            # No script corresponds to the current values.
+            return
+
+    def script_variations(self, container):
+        """The available kat script variations for this instruction.
+
+        Parameters
+        ----------
+        container
+            The object container from which to get parameters. For commands, this is a
+            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        Yields
+        ------
+        list
+            The script lines for this variation.
+        """
+        # The raw (un-dereferenced) parameter values.
+        param_values = self.param_values(container)
+
+        if all([value is None for value in param_values.values()]):
+            LOGGER.debug(
+                f"All values for {self.name} are None - skipping script generation."
+            )
+            return
+
+        yield from [
+            self._script_from_template(template, container, param_values=param_values,)
+            for template in self.templates
+        ]
+
+    def _script_from_template(self, template, container, **kwargs):
+        """Generate kat script representing this instruction from the specified template."""
+        return template.substitute(
+            self._script_template_params(container, **kwargs)
+        ).splitlines()
+
+    @abc.abstractmethod
+    def _script_template_params(self, container, param_values):
+        """The substitution mapping for script templates."""
+        raise NotImplementedError
+
+    def _build_script_param_mapping(self, param_values):
+        """Build script parameter substitution mapping.
+
+        This inspects the doctype signature and returns two forms of the equivalent Python object's
+        arguments. Positional-only arguments are always given as values, and keyword-only arguments
+        are always given as key-values. The forms determine how the positional-or-keyword arguments
+        are handled:
+
+            pos_args
+                Optional arguments as values.
+
+            key_args
+                Optional arguments as key-values.
+
+        Parameters
+        ----------
+        param_values : dict
+            Mapping from parameter names to the values they have in the Python object.
+
+        Returns
+        -------
+        dict
+            The mapping from `pos_args` and `key_args` to their respective string arguments.
+        """
+        positional_args = []
+        keyword_args = []
+
+        doc_parameters = self.doc_parameters
+
+        for keyword, raw_value in param_values.items():
+            parameter = doc_parameters[keyword]
+            # Dereference any parameter/port/node/etc. references.
+            value = self._katify_value(raw_value)
+
+            key_value = f"{keyword}={value}"
+
+            if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+                raise ValueError(
+                    f"Cannot handle variable argument {parameter.name} of {self.name}"
+                )
+
+            if parameter.kind == Parameter.POSITIONAL_ONLY:
+                positional_args.append(value)
+                keyword_args.append(value)
+            elif parameter.kind == Parameter.KEYWORD_ONLY:
+                positional_args.append(key_value)
+                keyword_args.append(key_value)
+            else:
+                positional_args.append(value)
+                keyword_args.append(key_value)
+
+        return {
+            "pos_args": " ".join(positional_args),
+            "key_args": " ".join(keyword_args),
+        }
+
+    def _katify_value(self, value):
+        """Convert Finesse value to string, dereferencing any model objects.
+
+        This converts sequences to kat lists, and dereferences any references to other kat objects
+        like components, ports or nodes.
+        """
+        if isinstance(value, str):
+            value = f'"{value}"'
+        elif isinstance(value, ParameterRef):
+            value = f"&{value.name}"
+        elif isinstance(value, (components.Port, components.Node)):
+            value = value.full_name
+        elif isinstance(value, Iterable):
+            # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
+            piecelist = ", ".join(self._katify_value(piece) for piece in value)
+            value = f"[{piecelist}]"
+        elif hasattr(value, "value"):
+            value = self._katify_value(value.value)
+        elif isinstance(value, bool):
+            value = "true" if value else "false"
+        else:
+            # Floats, etc.
+            value = str(value)
+
+        return value
+
+
+class CommandProdSpec(ProdSpec):
     """Production specification for commands.
 
-    Commands always set properties of a :class:`.Model` so this automatically builds an appropriate
-    `getter` argument to pass to :class:`.ProdSpec`.
+    Commands always set properties of a :class:`.Model`.
 
     Parameters
     ----------
-    canonical_name : str
+    name : str
         The name to refer to this production in error messages. This is not necessarily the same as
         the kat script instruction.
 
-    setter : callable, optional
-        The "setter" for the equivalent Python type. This is called by the parser to create or set
-        the Python equivalent to the kat script instruction. No particular call signature is
-        enforced and should be determined by the situation in which this object is used.
+    remapping : dict, optional
+        A mapping from kat-script parameters to the parameters used by :meth:`.CommandProdSpec.get`.
+        If a key is not specified here, the parameters are assumed to be the same.
 
     Other Parameters
     ----------------
     doctype : type, optional
         The type to use for script generation and documentation. This type's signature will be used
-        to determine which parameters from `getter` to dump when generating kat script for this
+        to determine which parameters from `get` to dump when generating kat script for this
         instruction. It will also be used to build the documentation for the kat script instruction.
 
     doctype_excluded_args : sequence, optional
         The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments for the setter if they
-        e.g. mistype a command.
+        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
+        command.
     """
 
-    def __init__(self, canonical_name, setter=None, **kwargs):
-        if setter is None:
-            setter = lambda model, field, value: setattr(model, field, value)
-
+    def __init__(self, name, remapping=None, **kwargs):
         super().__init__(
-            canonical_name,
-            getter=lambda model: model,  # Model is the object that contains the command property.
-            setter=setter,
+            name,
+            templates=(
+                Template("$namespace $field $pos_args"),
+                Template("$namespace $field $key_args"),
+                Template("$namespace $field ($pos_args)"),
+                Template("$namespace $field ($key_args)"),
+            ),
             **kwargs,
         )
 
+        if remapping is None:
+            remapping = {}
 
-class AnalysisProdSpec(FieldProdSpec):
+        self.remapping = remapping
+
+    def apply(self, model, field, value):
+        """The "setter" for the equivalent Python type.
+
+        This is called by the parser to create or set the Python equivalent to the kat script
+        instruction. No particular call signature is enforced and should be determined by the
+        situation in which this object is used.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        field : str
+            The field name.
+
+        value
+            The field value.
+        """
+        setattr(model, field, value)
+
+    def get(self, model, field):
+        """The "getter" for the equivalent Python type.
+
+        For a spec representing a component this would be the equivalent component object, but for a
+        command like maxtem this would be the model.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        field : str
+            The field name.
+
+        Returns
+        -------
+        The requested field value.
+        """
+        # Get the remapped field, if appropriate.
+        return super().get(model, self.remapping.get(field, field))
+
+    def _script_template_params(self, _, param_values):
+        """The substitution mapping for script templates."""
+        return {
+            "namespace": "model",
+            "field": self.name,
+            **self._build_script_param_mapping(param_values),
+        }
+
+
+class LambdaCommandProdSpec(CommandProdSpec):
+    """Specific production spec for the "lambda" command."""
+
+    def __init__(self):
+        super().__init__(
+            "lambda", remapping={"value": "lambda0"}, doctype=Model.lambda0.fset
+        )
+
+    def apply(self, model, _, value):
+        setattr(model, "lambda0", value)
+        setattr(model, "epsilon", value / (2 * np.pi))
+
+
+class MaxTemCommandProdSpec(CommandProdSpec):
+    """Specific production spec for the "maxtem" command."""
+
+    def __init__(self):
+        super().__init__(
+            "maxtem", remapping={"value": "maxtem"}, doctype=Model.maxtem.fset
+        )
+
+
+class ModesCommandProdSpec(CommandProdSpec):
+    """Specific production spec for the "modes" command."""
+
+    def __init__(self):
+        super().__init__("modes", remapping={"value": "homs"}, doctype=Model.homs.fset)
+
+    def apply(self, model, _, *args, **kwargs):
+        def format_mode_list(modes, level=1, maxdepth=2):
+            """Recursively format a mode list up to maxdepth levels."""
+            if isinstance(modes, list):
+                if level > maxdepth:
+                    raise ValueError(
+                        f"Cannot specify mode list with greater than {maxdepth:d} dimensions."
+                    )
+
+                for i, mode in enumerate(modes):
+                    modes[i] = format_mode_list(mode, level + 1)
+
+            return modes
+
+        args = list(args)
+        # The first argument can be a list of modes, which we have to properly format.
+        args[0] = format_mode_list(args[0])
+
+        model.select_modes(*args, **kwargs)
+
+
+class StartNodeCommandProdSpec(CommandProdSpec):
+    """Specific production spec for the "startnode" command."""
+
+    def __init__(self):
+        super().__init__(
+            "startnode", remapping={"node": "startnode"}, doctype=Model.startnode.fset
+        )
+
+
+class AnalysisProdSpec(CommandProdSpec):
     """Production specification for analyses.
-
-    Analyses set the :attr:`Model.analysis` so this automatically builds appropriate `getter` and
-    `setter` arguments to pass to :class:`.ProdSpec`.
 
     Parameters
     ----------
-    canonical_name : str
+    name : str
         The name to refer to this production in error messages. This is not necessarily the same as
         the kat script instruction.
 
@@ -173,20 +459,31 @@ class AnalysisProdSpec(FieldProdSpec):
 
     doctype_excluded_args : sequence, optional
         The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments for the setter if they
-        e.g. mistype a command.
+        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
+        command.
     """
 
-    def __init__(self, canonical_name, **kwargs):
-        super().__init__(canonical_name, setter=self._set_analysis, **kwargs)
+    def apply(self, model, field, *args, **kwargs):
+        """The "setter" for the equivalent Python type.
 
-    @classmethod
-    def _set_analysis(cls, model, field, *args, **kwargs):
-        """Create an action and set it as the analysis of the specified model.
+        This is called by the parser to create or set the Python equivalent to the kat script
+        instruction. No particular call signature is enforced and should be determined by the
+        situation in which this object is used.
 
-        The field in this call is the analysis name.
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        field : str
+            The field name.
+
+        Other Parameters
+        ----------------
+        args, kwargs
+            Anything else supported by the setter.
         """
-        root_action = cls._recursively_build_action(field, *args, **kwargs)
+        root_action = self._recursively_build_action(field, *args, **kwargs)
         setattr(model, "analysis", root_action)
 
     @classmethod
@@ -217,16 +514,23 @@ class AnalysisProdSpec(FieldProdSpec):
 
         return action_type(*args, **kwargs)
 
+    def _script_template_params(self, _, param_values):
+        """The substitution mapping for script templates."""
+        return {
+            "namespace": "analysis",
+            "field": self.name,
+            **self._build_script_param_mapping(param_values),
+        }
+
 
 class ElementProdSpec(ProdSpec):
     """Production specification for elements.
 
-    Elements always get from and set to a :class:`.Model`, so this automatically builds appropriate
-    `getter` and `setter` arguments to pass to :class:`.ProdSpec`.
+    Elements always get from and set to a :class:`.Model`.
 
     Parameters
     ----------
-    canonical_name : str
+    name : str
         The name to refer to this production in error messages. This is not necessarily the same as
         the kat script instruction.
 
@@ -236,45 +540,50 @@ class ElementProdSpec(ProdSpec):
         docstring for the documentation.
     """
 
-    def __init__(self, canonical_name, ptype):
+    def __init__(self, name, ptype):
         super().__init__(
-            canonical_name,
-            getter=lambda model, name: getattr(model, name),
-            setter=lambda model, name, *args, **kwargs: model.add(
-                ptype(name, *args, **kwargs)
+            name,
+            templates=(
+                Template("$namespace $field $key_args"),
+                Template("$namespace $field $pos_args"),
+                Template("$namespace $field ($key_args)"),
+                Template("$namespace $field ($pos_args)"),
             ),
             doctype=ptype.__init__,
             doctype_excluded_args=["name"],
         )
 
+        self.ptype = ptype
 
-def _set_model_lambda0(model, field, lambda0):
-    """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
-    model.lambda0 = lambda0
-    model.epsilon = lambda0 / (2 * np.pi)
+    def apply(self, model, field, *args, **kwargs):
+        """The "setter" for the equivalent Python type.
 
+        This is called by the parser to create or set the Python equivalent to the kat script
+        instruction. No particular call signature is enforced and should be determined by the
+        situation in which this object is used.
 
-def _set_model_modes(model, _, *args, **kwargs):
-    """Wrapper around :meth:`.Model.select_modes`"""
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
 
-    def format_mode_list(modes, level=1, maxdepth=2):
-        """Recursively format a mode list up to maxdepth levels."""
-        if isinstance(modes, list):
-            if level > maxdepth:
-                raise ValueError(
-                    f"Cannot specify mode list with greater than {maxdepth:d} dimensions."
-                )
+        field : str
+            The field name.
 
-            for i, mode in enumerate(modes):
-                modes[i] = format_mode_list(mode, level + 1)
+        Other Parameters
+        ----------------
+        args, kwargs
+            Anything else supported by the setter.
+        """
+        model.add(self.ptype(field, *args, **kwargs))
 
-        return modes
-
-    args = list(args)
-    # The first argument can be a list of modes, which we have to properly format.
-    args[0] = format_mode_list(args[0])
-
-    model.select_modes(*args, **kwargs)
+    def _script_template_params(self, container, param_values):
+        """The substitution mapping for script templates."""
+        return {
+            "namespace": self.name,
+            "field": container.name,
+            **self._build_script_param_mapping(param_values),
+        }
 
 
 class KatSpec(metaclass=Singleton):
@@ -363,14 +672,10 @@ class KatSpec(metaclass=Singleton):
         "analysis": None,  # This is populated by register_action.
         # Model.
         "model": {
-            "lambda": FieldProdSpec(
-                "lambda", setter=_set_model_lambda0, doctype=Model.lambda0.fset,
-            ),
-            "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem.fset),
-            "modes": FieldProdSpec(
-                "modes", setter=_set_model_modes, doctype=Model.homs.fset
-            ),
-            "startnode": FieldProdSpec("startnode", doctype=Model.startnode.fset),
+            "lambda": LambdaCommandProdSpec(),
+            "maxtem": MaxTemCommandProdSpec(),
+            "modes": ModesCommandProdSpec(),
+            "startnode": StartNodeCommandProdSpec(),
         },
     }
 
@@ -536,6 +841,21 @@ class KatSpec(metaclass=Singleton):
             for namespace, fields in self.namespaces.items()
             if isinstance(fields, dict)
         }
+
+    @property
+    def variable_field_namespaces(self):
+        """Namespaces with any possible field value."""
+        return {
+            namespace: spec
+            for namespace, spec in self.namespaces.items()
+            if not isinstance(spec, dict)
+        }
+
+    def variable_field_spec_by_ptype(self, ptype):
+        """Get a spec for a variable-field namespace by the built object type."""
+        for namespace, spec in self.variable_field_namespaces.items():
+            if spec.ptype == ptype:
+                return namespace, spec
 
     def resolve_namespace(self, field):
         """Determine the namespace for a given field.
