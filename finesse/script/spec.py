@@ -52,25 +52,27 @@ class ProdSpec(metaclass=abc.ABCMeta):
         kat script by default. Concrete subclasses might choose to implement additional
         placeholders.
 
-    doctype : type
-        The type to use for script generation and documentation. This type's signature will be used
-        to determine which parameters from `get` to dump when generating kat script for this
-        instruction. It will also be used to build the documentation for the kat script instruction.
+    docspec : dict
+        Information to use for script generation and documentation. This is a dict containing:
 
-    doctype_excluded_args : sequence, optional
-        The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
-        command.
+            doctypes
+                The list of callables to use to get the basic call signature. Duplicate arguments
+                in subsequent callables overwrite earlier ones.
+
+            include
+                A mapping of parameter names to :class:`inspect.Parameter` objects to include in
+                addition to those in `doctypes`.
+
+            exclude
+                A list of parameter names to exclude from those found in `doctypes`.
     """
 
-    def __init__(self, name, templates, doctype, doctype_excluded_args=None):
-        if doctype_excluded_args is None:
-            doctype_excluded_args = []
-
+    def __init__(self, name, templates, docspec):
         self.name = str(name)
         self.templates = templates
-        self.doctype = doctype
-        self.doctype_excluded_args = doctype_excluded_args
+
+        # Ensure default keys are present.
+        self.docspec = {**{"doctypes": [], "include": {}, "exclude": []}, **docspec}
 
     @abc.abstractmethod
     def apply(self, model, field, *args, **kwargs):
@@ -113,8 +115,13 @@ class ProdSpec(metaclass=abc.ABCMeta):
         """
         return getattr(container, parameter)
 
-    def _doc_sig_params(self):
-        return signature(self.doctype).parameters
+    @property
+    def doctype_extra_args(self):
+        return self.docspec["include"]
+
+    @property
+    def doctype_excluded_args(self):
+        return self.docspec["exclude"]
 
     @property
     def doc_parameters(self):
@@ -122,7 +129,12 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
         See Python's :meth:`inspect.signature.parameters` for more information.
         """
-        params = dict(self._doc_sig_params())
+        params = {}
+        for doctype in self.docspec["doctypes"]:
+            params.update(signature(doctype).parameters)
+
+        # Include the extra arguments.
+        params.update(self.doctype_extra_args)
 
         # Include "self" in the excluded arguments.
         excluded = set(self.doctype_excluded_args)
@@ -305,15 +317,19 @@ class CommandProdSpec(ProdSpec):
 
     Other Parameters
     ----------------
-    doctype : type, optional
-        The type to use for script generation and documentation. This type's signature will be used
-        to determine which parameters from `get` to dump when generating kat script for this
-        instruction. It will also be used to build the documentation for the kat script instruction.
+    docspec : dict
+        Information to use for script generation and documentation. This is a dict containing:
 
-    doctype_excluded_args : sequence, optional
-        The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
-        command.
+            doctypes
+                The list of callables to use to get the basic call signature. Duplicate arguments
+                in subsequent callables overwrite earlier ones.
+
+            include
+                A mapping of parameter names to :class:`inspect.Parameter` objects to include in
+                addition to those in `doctypes`.
+
+            exclude
+                A list of parameter names to exclude from those found in `doctypes`.
     """
 
     def __init__(self, name, remapping=None, **kwargs):
@@ -388,7 +404,9 @@ class LambdaCommandProdSpec(CommandProdSpec):
 
     def __init__(self):
         super().__init__(
-            "lambda", remapping={"value": "lambda0"}, doctype=Model.lambda0.fset
+            "lambda",
+            remapping={"value": "lambda0"},
+            docspec={"doctypes": [Model.lambda0.fset]},
         )
 
     def apply(self, model, _, value):
@@ -401,7 +419,9 @@ class MaxTemCommandProdSpec(CommandProdSpec):
 
     def __init__(self):
         super().__init__(
-            "maxtem", remapping={"value": "maxtem"}, doctype=Model.maxtem.fset
+            "maxtem",
+            remapping={"value": "maxtem"},
+            docspec={"doctypes": [Model.maxtem.fset]},
         )
 
 
@@ -409,7 +429,11 @@ class ModesCommandProdSpec(CommandProdSpec):
     """Specific production spec for the "modes" command."""
 
     def __init__(self):
-        super().__init__("modes", remapping={"value": "homs"}, doctype=Model.homs.fset)
+        super().__init__(
+            "modes",
+            remapping={"value": "homs"},
+            docspec={"doctypes": [Model.homs.fset]},
+        )
 
     def apply(self, model, _, *args, **kwargs):
         def format_mode_list(modes, level=1, maxdepth=2):
@@ -437,31 +461,14 @@ class StartNodeCommandProdSpec(CommandProdSpec):
 
     def __init__(self):
         super().__init__(
-            "startnode", remapping={"node": "startnode"}, doctype=Model.startnode.fset
+            "startnode",
+            remapping={"node": "startnode"},
+            docspec={"doctypes": [Model.startnode.fset]},
         )
 
 
 class AnalysisProdSpec(CommandProdSpec):
-    """Production specification for analyses.
-
-    Parameters
-    ----------
-    name : str
-        The name to refer to this production in error messages. This is not necessarily the same as
-        the kat script instruction.
-
-    Other Parameters
-    ----------------
-    doctype : type
-        The type to use for script generation and documentation. This type's signature will be used
-        to determine which parameters from `getter` to dump when generating kat script for this
-        instruction. It will also be used to build the documentation for the kat script instruction.
-
-    doctype_excluded_args : sequence, optional
-        The arguments the doctype takes that are not exposed to the user via kat script. This is
-        used by :class:`.KatParserError` to report the available arguments if they e.g. mistype a
-        command.
-    """
+    """Production specification for analyses."""
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
@@ -549,8 +556,7 @@ class ElementProdSpec(ProdSpec):
                 Template("$namespace $field ($key_args)"),
                 Template("$namespace $field ($pos_args)"),
             ),
-            doctype=ptype.__init__,
-            doctype_excluded_args=["name"],
+            docspec={"doctypes": [ptype.__init__], "exclude": ["name"]},
         )
 
         self.ptype = ptype
@@ -821,7 +827,7 @@ class KatSpec(metaclass=Singleton):
 
         # Add action spec.
         self.namespaces["analysis"][name] = AnalysisProdSpec(
-            name, doctype=type_.__init__
+            name, docspec={"doctypes": [type_.__init__]}
         )
 
         # Add action type.
