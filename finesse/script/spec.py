@@ -177,8 +177,11 @@ class AnalysisProdSpec(FieldProdSpec):
         e.g. mistype a command.
     """
 
-    def __init__(self, canonical_name, **kwargs):
-        super().__init__(canonical_name, setter=self._set_analysis, **kwargs)
+    def __init__(self, canonical_name, ptype):
+        super().__init__(
+            canonical_name, setter=self._set_analysis, doctype=ptype.__init__
+        )
+        self.ptype = ptype
 
     @classmethod
     def _set_analysis(cls, model, field, *args, **kwargs):
@@ -360,7 +363,36 @@ class KatSpec(metaclass=Singleton):
         # Gauss.
         "gauss": ElementProdSpec("gauss", ptype=gaussian.Gauss),
         # Analyses.
-        "analysis": None,  # This is populated by register_action.
+        "analysis": {
+            # Group actions.
+            "parallel": AnalysisProdSpec("parallel", ptype=actions.Parallel),
+            "serial": AnalysisProdSpec("serial", ptype=actions.Serial),
+            # Axes.
+            "noxaxis": AnalysisProdSpec("noxaxis", ptype=actions.Noxaxis),
+            "xaxis": AnalysisProdSpec("xaxis", ptype=actions.Xaxis),
+            "x2axis": AnalysisProdSpec("x2axis", ptype=actions.X2axis),
+            "x3axis": AnalysisProdSpec("x3axis", ptype=actions.X3axis),
+            # Model physics.
+            "abcd": AnalysisProdSpec("abcd", ptype=actions.ABCD),
+            "beam_trace": AnalysisProdSpec("beam_trace", ptype=actions.BeamTrace),
+            "utility_trace": AnalysisProdSpec(
+                "utility_trace", ptype=actions.UtilityTrace
+            ),
+            # Utilities.
+            "debug": AnalysisProdSpec("debug", ptype=actions.Debug),
+            "folder": AnalysisProdSpec("folder", ptype=actions.Folder),
+            "incrementing_folder": AnalysisProdSpec(
+                "incrementing_folder", ptype=actions.IncrementingFolder
+            ),
+            "plot": AnalysisProdSpec("plot", ptype=actions.Plot),
+            "print": AnalysisProdSpec("print", ptype=actions.Printer),
+            "print_model": AnalysisProdSpec("print_model", ptype=actions.PrintModel),
+            "print_solution": AnalysisProdSpec(
+                "print_solution", ptype=actions.PrintSolution
+            ),
+            "print_attr": AnalysisProdSpec("print_attr", ptype=actions.PrintAttr),
+            "repr_attr": AnalysisProdSpec("repr_attr", ptype=actions.ReprAttr),
+        },
         # Model.
         "model": {
             "lambda": FieldProdSpec(
@@ -372,32 +404,6 @@ class KatSpec(metaclass=Singleton):
             ),
             "startnode": FieldProdSpec("startnode", doctype=Model.startnode.fset),
         },
-    }
-
-    # Available actions.
-    _DEFAULT_ACTIONS = {
-        # Group actions.
-        "parallel": actions.Parallel,
-        "serial": actions.Serial,
-        # Axes.
-        "noxaxis": actions.Noxaxis,
-        "xaxis": actions.Xaxis,
-        "x2axis": actions.X2axis,
-        "x3axis": actions.X3axis,
-        # Model physics.
-        "abcd": actions.ABCD,
-        "beam_trace": actions.BeamTrace,
-        "utility_trace": actions.UtilityTrace,
-        # Utilities.
-        "debug": actions.Debug,
-        "folder": actions.Folder,
-        "incrementing_folder": actions.IncrementingFolder,
-        "plot": actions.Plot,
-        "print": actions.Printer,
-        "print_model": actions.PrintModel,
-        "print_solution": actions.PrintSolution,
-        "print_attr": actions.PrintAttr,
-        "repr_attr": actions.ReprAttr,
     }
 
     # Parameter keywords.
@@ -424,7 +430,6 @@ class KatSpec(metaclass=Singleton):
     def __init__(self):
         # User-modifiable specifications.
         self.namespaces = {}
-        self.actions = {}
         self.functions = {}
 
         # Read only specifications.
@@ -444,9 +449,6 @@ class KatSpec(metaclass=Singleton):
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
 
-        for action, type_ in self._DEFAULT_ACTIONS.items():
-            self.register_action(action, type_)
-
     def register_namespace(self, name, fields):
         """Add support for a namespace.
 
@@ -465,7 +467,10 @@ class KatSpec(metaclass=Singleton):
             raise ValueError(f"Namespace '{name}' already exists")
 
         # Build dict for analysis.
-        if fields is None:
+        if isinstance(fields, dict):
+            # Ensure a copy is made of the fields, in case they were modified by another instance.
+            fields = dict(fields)
+        elif fields is None:
             fields = {}
 
         self.namespaces[name] = fields
@@ -511,16 +516,17 @@ class KatSpec(metaclass=Singleton):
             The action type. This is instantiated with the parsed parameters when the action is
             specified in kat script.
         """
-        if name in self.namespaces["analysis"] or name in self.actions:
+        if name in self.namespaces["analysis"]:
             raise ValueError(f"Action '{name}' already exists")
 
         # Add action spec.
-        self.namespaces["analysis"][name] = AnalysisProdSpec(
-            name, doctype=type_.__init__
-        )
+        self.namespaces["analysis"][name] = AnalysisProdSpec(name, ptype=type_)
 
-        # Add action type.
-        self.actions[name] = type_
+    @property
+    def actions(self):
+        return {
+            field: spec.ptype for field, spec in self.namespaces["analysis"].items()
+        }
 
     def is_namespace(self, namespace):
         return namespace in self.namespaces
@@ -575,6 +581,7 @@ class KatSpec(metaclass=Singleton):
                     f"because it is provided by multiple namespaces ({namespace_list}). Please add "
                     f"the intended namespace before '{field}', e.g. "
                     f"'{found_namespaces[0]} {field}'."
+                    f"{self.fixed_field_namespaces}"
                 )
 
             # We found a single namespace.
