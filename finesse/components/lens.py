@@ -10,6 +10,10 @@ import numpy as np
 from finesse.knm import KnmMatrix, compute_knm_matrix_bh, zero_tem00_phase
 from finesse.utilities.maths import transform_q
 
+from finesse.components.modal.lens import (
+    LensWorkspace,
+    LensConnections,
+)
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.element import model_parameter, Rebuild
@@ -17,12 +21,12 @@ from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
-from finesse.components.matrixfill import ConnectorWorkspace, Connections
+# from finesse.components.matrixfill import ConnectorWorkspace, Connections
 
 
-class LensWorkspace(ConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, Connections(sim))
+# class LensWorkspace(ConnectorWorkspace):
+#    def __init__(self, owner, sim, refill):
+#        super().__init__(owner, sim, refill, Connections(sim))
 
 
 @enum.unique
@@ -31,7 +35,14 @@ class KnmLensNodeDirection(enum.IntEnum):
     LS21 = 2
 
 
-@model_parameter("f", np.inf, Rebuild.HOM, validate="_check_f", units="m")
+@model_parameter(
+    "f",
+    np.inf,
+    Rebuild.HOM,
+    validate="_check_f",
+    units="m",
+    post_set="_evaluate_abcd_matrices",
+)
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
 
@@ -51,7 +62,7 @@ class Lens(Connector):
     """
 
     def __init__(self, name, f=np.inf):
-        super().__init__(name)
+        super().__init__(name, LensConnections)
 
         self.f = f
 
@@ -77,15 +88,26 @@ class Lens(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
+        # Set up symbolic ABCD matrices
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+
     def _check_f(self, value):
         if np.isclose(value, 0.0):
             raise ValueError("Focal length of lens must be non-zero.")
 
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         if self.has_model:
             self._model._retrace_required = True
 
         return value
+
+    def __symbolise_ABCD(self, from_node, to_node, direction):
+        M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the lens for
@@ -122,15 +144,7 @@ class Lens(Connector):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        self._ABCD_prechecks(from_node, to_node)
-
-        if not symbolic:
-            values = {p.name: p.eval() for p in self.parameters}
-            f = values["f"]
-        else:
-            f = self.f.ref
-
-        return np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
+        return super().ABCD(from_node, to_node, direction, symbolic)
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
@@ -162,6 +176,12 @@ class Lens(Connector):
         ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)
         ws.set_fill_fn(self._fill_matrix)
+
+        if sim.is_modal:
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
 
         return ws
 

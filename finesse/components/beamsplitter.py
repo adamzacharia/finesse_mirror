@@ -4,7 +4,6 @@ Optical components representing physical beamsplitters.
 
 import enum
 import logging
-import math
 
 import numpy as np
 
@@ -52,9 +51,30 @@ class KnmBSNodeDirection(enum.IntEnum):
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
-@model_parameter("alpha", 0.0, Rebuild.HOM, units="degrees", validate="_check_alpha")
-@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
-@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter(
+    "alpha",
+    0.0,
+    Rebuild.HOM,
+    units="degrees",
+    validate="_check_alpha",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcx",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcy",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
@@ -223,15 +243,104 @@ class Beamsplitter(Surface):
         self._angle_changed = False
         self.__changing_check = set((self.R, self.T, self.phi, self.alpha))
 
+        # Set up symbolic ABCD matrices
+        self._resymbolise_ABCDs()
+
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
         nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
         self._cos_alpha_2 = np.cos(np.arcsin(nr1 / nr2 * np.sin(np.radians(value))))
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         self._angle_changed = True
 
         return value
+
+    def _resymbolise_ABCDs(self):
+        # -> reflections
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+        self.__symbolise_ABCD(self.p3.i, self.p4.o, "x")
+        self.__symbolise_ABCD(self.p3.i, self.p4.o, "y")
+        self.__symbolise_ABCD(self.p4.i, self.p3.o, "x")
+        self.__symbolise_ABCD(self.p4.i, self.p3.o, "y")
+        # -> transmissions
+        self.__symbolise_ABCD(self.p1.i, self.p3.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p3.o, "y")
+        self.__symbolise_ABCD(self.p3.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p3.i, self.p1.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p4.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p4.o, "y")
+        self.__symbolise_ABCD(self.p4.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p4.i, self.p2.o, "y")
+
+    def __symbolise_ABCD(self, from_node, to_node, direction):
+        if direction == "x":
+            Rc = self.Rcx.ref
+        else:
+            Rc = self.Rcy.ref
+
+        alpha = self.alpha.ref
+
+        # choose np ufuncs for compatibility with Symbol objects
+        radians = np.radians
+        sin = np.sin
+        cos = np.cos
+        asin = np.arcsin
+
+        nr1 = refractive_index(from_node, symbolic=True) or 1
+        nr2 = refractive_index(to_node, symbolic=True) or 1
+
+        alpha1 = radians(alpha)
+        # we get alpha2 from Snell's law
+        if from_node.port is self.p3 or from_node.port is self.p4:
+            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
+        else:
+            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
+
+        if abs(float(sin_alpha2)) > 1:
+            msg = (
+                f"Total reflection in beam splitter {self.name} for "
+                f"{from_node.full_name} -> {to_node.full_name}"
+            )
+            raise TotalReflectionError(msg, from_node, to_node)
+
+        alpha2 = asin(sin_alpha2)
+
+        A = 1.0
+        D = 1.0
+        # reflection
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            if from_node.port is self.p1 or from_node.port is self.p2:
+                if direction == "x":
+                    C = -2 * nr1 / (Rc * cos(alpha1))
+                else:
+                    C = -2 * nr1 * cos(alpha1) / Rc
+            else:
+                if direction == "x":
+                    C = 2 * nr2 / (Rc * cos(alpha2))
+                else:
+                    C = 2 * nr2 * cos(alpha2) / Rc
+
+        # transmission
+        else:
+            cos_alpha1 = cos(alpha1)
+            cos_alpha2 = cos(alpha2)
+            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
+            C = delta_n / Rc
+
+            if direction == "x":
+                A = cos_alpha2 / cos_alpha1
+                D = cos_alpha1 / cos_alpha2
+                if from_node.port is self.p3 or from_node.port is self.p4:
+                    A = 1 / A
+                    D = 1 / D
+
+        M_sym = np.array([[A, 0.0], [C, D]])
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the beam splitter for
@@ -328,98 +437,7 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        if not symbolic:
-            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
-            if cached_M is not None:
-                return cached_M
-
-        self._ABCD_prechecks(from_node, to_node)
-
-        if not symbolic:
-            values = {p.name: p.eval() for p in self.parameters}
-
-            if direction == "x":
-                Rc = values["Rcx"]
-            else:
-                Rc = values["Rcy"]
-
-            alpha = values["alpha"]
-
-            # choose math functions for speed (don't need array operations)
-            radians = math.radians
-            sin = math.sin
-            cos = math.cos
-            asin = math.asin
-        else:
-            if direction == "x":
-                Rc = self.Rcx.ref
-            else:
-                Rc = self.Rcy.ref
-
-            alpha = self.alpha.ref
-
-            # choose np ufuncs for compatibility with Symbol objects
-            radians = np.radians
-            sin = np.sin
-            cos = np.cos
-            asin = np.arcsin
-
-        nr1 = refractive_index(from_node, symbolic=symbolic) or 1
-        nr2 = refractive_index(to_node, symbolic=symbolic) or 1
-
-        alpha1 = radians(alpha)
-        # we get alpha2 from Snell's law
-        if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
-        else:
-            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
-
-        if not symbolic and abs(sin_alpha2) > 1.0:
-            raise TotalReflectionError(
-                f"Total reflection at beamsplitter {self.name}, when "
-                f"tracing from {from_node.full_name} to {to_node.full_name}",
-                from_node,
-                to_node,
-            )
-        alpha2 = asin(sin_alpha2)
-
-        A = 1.0
-        D = 1.0
-        # reflection
-        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            if from_node.port is self.p1 or from_node.port is self.p2:
-                if direction == "x":
-                    C = -2 * nr1 / (Rc * cos(alpha1))
-                else:
-                    C = -2 * nr1 * cos(alpha1) / Rc
-            else:
-                if direction == "x":
-                    C = 2 * nr2 / (Rc * cos(alpha2))
-                else:
-                    C = 2 * nr2 * cos(alpha2) / Rc
-
-        # transmission
-        else:
-            cos_alpha1 = cos(alpha1)
-            cos_alpha2 = cos(alpha2)
-            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
-            C = delta_n / Rc
-
-            if direction == "x":
-                A = cos_alpha2 / cos_alpha1
-                D = cos_alpha1 / cos_alpha2
-                if from_node.port is self.p3 or from_node.port is self.p4:
-                    A = 1 / A
-                    D = 1 / D
-
-        M = np.array([[A, 0.0], [C, D]])
-        # NOTE (sjr) never store the symbolic matrix for a beam splitter
-        #            as total reflection is not handled properly when
-        #            evaluating it then
-        if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction, symbolic)
-
-        return M
+        return super().ABCD(from_node, to_node, direction, symbolic)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -440,6 +458,27 @@ class Beamsplitter(Surface):
         ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(beamsplitter_fill)
         self._allocate_knm_matrices(ws)
+
+        # Initialise the ABCD matrix memory-views
+        if sim.is_modal:
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+            ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
+            ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
+            ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
+            ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
+
+            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
+            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")
+            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x")
+            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y")
+            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x")
+            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y")
+            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x")
+            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y")
+
         return ws
 
     # def _fill_matrix(self, sim):

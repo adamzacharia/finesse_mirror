@@ -473,11 +473,8 @@ def test_bs_abcd_total_reflection(model):
     """Test beam splitter ABCD matrix with angles and refractive indices configured for total \
     reflection."""
     nr1 = 1.45
-    nr2 = 1.0
     alpha1 = 45.0
-    model.chain(Nothing("NULL1"), {"L": 1, "nr": nr1}, Beamsplitter("BS", alpha=alpha1))
-    model.add(Nothing("NULL2"))
-    model.connect(model.BS.p2, model.NULL2.p1, L=1, nr=nr2)
-
     with pytest.raises(TotalReflectionError):
-        model.BS.ABCD(model.BS.p1.i, model.BS.p2.o)
+        model.chain(
+            Nothing("NULL1"), {"L": 1, "nr": nr1}, Beamsplitter("BS", alpha=alpha1)
+        )

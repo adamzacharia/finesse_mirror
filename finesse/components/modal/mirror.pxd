@@ -81,6 +81,19 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
+
+        # ABCD matrix views
+        # -> reflection
+        double[:, ::1] abcd_p1p1_x
+        double[:, ::1] abcd_p1p1_y
+        double[:, ::1] abcd_p2p2_x
+        double[:, ::1] abcd_p2p2_y
+        # -> transmission
+        double[:, ::1] abcd_p1p2_x
+        double[:, ::1] abcd_p1p2_y
+        double[:, ::1] abcd_p2p1_x
+        double[:, ::1] abcd_p2p1_y
+
     cdef:
         MirrorValues mv
         MirrorConnections mc

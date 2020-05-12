@@ -22,6 +22,7 @@ from finesse.components import (
     Port,
     Connector,
     Space,
+    Surface,
     Mirror,
     Beamsplitter,
     FrequencyGenerator,
@@ -1041,6 +1042,14 @@ class Model:
                 self.__add_connection_to_graph(key, From, To, obj)
 
             self._update_optical_network()
+
+            # Need to re-calculate symbolic ABCD matrices for connected
+            # surfaces now that refractive index symbols are different
+            if isinstance(obj, Space):
+                if isinstance(obj.p1.i.component, Surface):
+                    obj.p1.i.component._resymbolise_ABCDs()
+                if isinstance(obj.p2.o.component, Surface):
+                    obj.p2.o.component._resymbolise_ABCDs()
 
             # self.__spaces._unfreeze()
             #

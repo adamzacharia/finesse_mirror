@@ -177,10 +177,8 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
+        # stores {(from, to, dir): M_symbolic, M_numeric}
         self._abcd_matrices = {}
-
-        # flag for recomputing ABCD (rather than grabbing from _abcd_matrices dict)
-        self._recompute_abcd = {}
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
@@ -426,6 +424,10 @@ class Connector(ModelElement):
                 (from_node.full_name, to_node.full_name)
             ] = interaction_type
 
+    def _evaluate_abcd_matrices(self):
+        for coupling, (M_sym, _) in self._abcd_matrices.items():
+            self._abcd_matrices[coupling] = M_sym, np.array(M_sym, dtype=np.float64)
+
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
         before allowing an ABCD matrix computation to proceed.
@@ -481,26 +483,6 @@ class Connector(ModelElement):
                 [from_node, to_node],
             )
 
-    def _store_ABCD(self, M, from_node, to_node, direction, symbolic):
-        self._abcd_matrices[(from_node, to_node, direction)] = M, symbolic
-        self._recompute_abcd[(from_node, to_node, direction)] = False
-
-    def _get_cached_ABCD(self, from_node, to_node, direction):
-        recompute = self._recompute_abcd.get((from_node, to_node, direction), True)
-
-        cached_M, symbolic = self._abcd_matrices.get(
-            (from_node, to_node, direction), (None, False)
-        )
-        if recompute and not symbolic:  # don't need to recompute if symbolic
-            cached_M = None
-
-        if cached_M is not None and symbolic:
-            # cast the symbolic matrix to matrix
-            # of floats to evaluate it
-            cached_M = np.array(cached_M, dtype=np.float64)
-
-        return cached_M
-
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         """ABCD matrix computation for a generic component, simply returns
         a 2x2 identity matrix.
@@ -532,9 +514,21 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        self._ABCD_prechecks(from_node, to_node)
+        M_sym, M_num = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, None)
+        )
 
-        return np.eye(2)
+        if M_sym is None:
+            # TODO (sjr) Do sanity checks on from_node, to_node here (i.e. call to
+            # _ABCD_prechecks -> just need to review this method)
+            self._ABCD_prechecks(from_node, to_node)
+
+            return np.eye(2)
+
+        if symbolic:
+            return M_sym
+
+        return M_num
 
 
 @model_parameter("value", 1, Rebuild.NA)
@@ -557,8 +551,22 @@ class Variable(ModelElement):
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
-@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
-@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter(
+    "Rcx",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcy",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
@@ -652,8 +660,6 @@ class Surface(ABC, Connector):
     def _check_Rc(self, value):
         if self.has_model:
             self._model._retrace_required = True
-
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         return value
 

@@ -44,8 +44,22 @@ class KnmMirrorNodeDirection(enum.IntEnum):
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
-@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
-@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter(
+    "Rcx",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcy",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
@@ -152,6 +166,49 @@ class Mirror(Surface):
 
         self.__changing_check = set((self.R, self.T, self.phi))
 
+        # Set up symbolic ABCD matrices
+        self._resymbolise_ABCDs()
+
+    def _resymbolise_ABCDs(self):
+        # -> reflections
+        self.__symbolise_ABCD(self.p1.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p1.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p2.o, "y")
+        # -> transmissions
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+
+    def __symbolise_ABCD(self, from_node, to_node, direction):
+        if direction == "x":
+            Rc = self.Rcx.ref
+        else:
+            Rc = self.Rcy.ref
+
+        # reflection
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            nr = refractive_index(from_node, symbolic=True) or 1
+
+            C = 2 * nr / Rc
+            if from_node.port is self.p1:
+                C *= -1
+
+        # transmission
+        else:
+            nr1 = refractive_index(from_node, symbolic=True) or 1
+            nr2 = refractive_index(to_node, symbolic=True) or 1
+
+            C = (nr2 - nr1) / Rc
+            if from_node.port is not self.p1:
+                C *= -1
+
+        M_sym = np.array([[1.0, 0.0], [C, 1.0]])
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
+
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the mirror for
         the specified coupling.
@@ -217,50 +274,7 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        if not symbolic:
-            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
-            if cached_M is not None:
-                return cached_M
-
-        self._ABCD_prechecks(from_node, to_node)
-
-        if not symbolic:
-            values = {p.name: p.eval() for p in self.parameters}
-
-            if direction == "x":
-                Rc = values["Rcx"]
-            else:
-                Rc = values["Rcy"]
-        else:
-            if direction == "x":
-                Rc = self.Rcx.ref
-            else:
-                Rc = self.Rcy.ref
-
-        # reflection
-        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = refractive_index(from_node, symbolic) or 1
-
-            C = 2 * nr / Rc
-            if from_node.port is self.p1:
-                C *= -1
-
-        # transmission
-        else:
-            nr1 = refractive_index(from_node, symbolic) or 1
-            nr2 = refractive_index(to_node, symbolic) or 1
-
-            C = (nr2 - nr1) / Rc
-            if from_node.port is not self.p1:
-                C *= -1
-
-        M = np.array([[1.0, 0.0], [C, 1.0]])
-        # TODO (sjr) want to be able to store symbolic matrix here too
-        #            but deepcopying must be handled properly to do that
-        if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction, symbolic)
-
-        return M
+        return super().ABCD(from_node, to_node, direction, symbolic)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -276,7 +290,21 @@ class Mirror(Surface):
         ws = MirrorWorkspace(self, sim, refill)
         ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(mirror_fill)
+        # TODO (sjr) Scattering matrix allocation will probably be changed soon
         self._allocate_knm_matrices(sim, ws)
+
+        # Initialise the ABCD matrix memory-views
+        if sim.is_modal:
+            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x")
+            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y")
+            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x")
+            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y")
+
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+
         return ws
 
     def _fill_qnoise_rhs(self, sim):

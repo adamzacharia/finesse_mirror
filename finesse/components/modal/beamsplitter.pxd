@@ -107,6 +107,26 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
         Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
         Py_ssize_t car_p_num_hom
+
+        # ABCD matrix views
+        # -> reflection
+        double[:, ::1] abcd_p1p2_x
+        double[:, ::1] abcd_p1p2_y
+        double[:, ::1] abcd_p2p1_x
+        double[:, ::1] abcd_p2p1_y
+        double[:, ::1] abcd_p3p4_x
+        double[:, ::1] abcd_p3p4_y
+        double[:, ::1] abcd_p4p3_x
+        double[:, ::1] abcd_p4p3_y
+        # -> transmission
+        double[:, ::1] abcd_p1p3_x
+        double[:, ::1] abcd_p1p3_y
+        double[:, ::1] abcd_p3p1_x
+        double[:, ::1] abcd_p3p1_y
+        double[:, ::1] abcd_p2p4_x
+        double[:, ::1] abcd_p2p4_y
+        double[:, ::1] abcd_p4p2_x
+        double[:, ::1] abcd_p4p2_y
     cdef:
         BeamsplitterValues bv
         BeamsplitterConnections bc
