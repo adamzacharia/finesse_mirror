@@ -125,3 +125,13 @@ def actions_equivalent(act_a, act_b):
     # TODO: compare more things.
     # Compare trees.
     return str(act_a) == str(act_b)
+
+
+def nodes_equivalent(node_a, node_b):
+    """Check node equality.
+
+    This is implemented here and not as `Node.__eq__` because `Node` must be hashable.
+    """
+    return node_a.name == node_b.name and model_elements_equivalent(
+        node_a.component, node_b.component
+    )
