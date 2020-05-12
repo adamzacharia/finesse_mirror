@@ -736,7 +736,7 @@ cdef class BaseSimulation:
         raise NotImplementedError()
 
     cdef _init_frequency_info(self):
-        self.frequency_map = {f.f : f for f in self.frequencies}
+        self.frequency_map = {float(f.f) : f for f in self.frequencies}
 
         cdef Py_ssize_t i, cidx
         for i in range(self.num_frequencies):
