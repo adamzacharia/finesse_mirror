@@ -21,12 +21,6 @@ cdef class TreeNode:
         Whether this node is considered "empty", which determines which character to use to
         represent the node in the tree; defaults to True.
     """
-    cdef:
-        public bint empty
-        public list children
-        public TreeNode parent
-        str __name
-
     def __init__(self, str name, TreeNode parent=None, bint empty=True):
         self.__name = name
         self.children = []

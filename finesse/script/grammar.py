@@ -11,6 +11,7 @@ from sly import Parser
 
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
+from finesse.utilities.misc import option_list
 
 
 # Operator symbols to Finesse operator objects.
@@ -38,7 +39,28 @@ class PathClosure(metaclass=abc.ABCMeta):
 
     def __init__(self, path):
         # Copy the path string explicitly to avoid reference issues.
-        self.pieces = str(path).split(".")
+        self.path = str(path)
+
+    @property
+    def pieces(self):
+        return self.path.split(".")
+
+    def _param(self, model):
+        """Starting at the component name, drill down to the referenced field."""
+        element = self.pieces[0]
+
+        try:
+            param = model.elements[element]
+        except KeyError as e:
+            # A non-existent parameter has been referenced.
+            raise ValueError(
+                f"Element '{element}' does not exist in the model (trying to access '{self.path}')"
+            ) from e
+
+        for attr in self.pieces[1:]:
+            param = getattr(param, attr)
+
+        return param
 
     @abc.abstractmethod
     def __call__(self, *args):
@@ -50,12 +72,7 @@ class PathClosure(metaclass=abc.ABCMeta):
 
 class ParameterClosure(PathClosure):
     def __call__(self, model):
-        # Starting at the component name, drill down to the parameter field.
-        param = model.elements[self.pieces[0]]
-        for attr in self.pieces[1:]:
-            param = getattr(param, attr)
-
-        return param
+        return self._param(model)
 
 
 class ReferenceClosure(PathClosure):
@@ -63,10 +80,7 @@ class ReferenceClosure(PathClosure):
         super().__init__(path.lstrip("&"))
 
     def __call__(self, model):
-        # Starting at the component name, drill down to the referenced field.
-        param = model.elements[self.pieces[0]]
-        for attr in self.pieces[1:]:
-            param = getattr(param, attr)
+        param = self._param(model)
 
         try:
             # If the param is a :class:`.Parameter`, return its :class:`.ParameterRef`.
@@ -103,6 +117,8 @@ class KatYACC(Parser):
         self.instructions = defaultdict(dict)
         self.errors = []
 
+        self._kat_spec = KatSpec()
+
     @_("statement NEWLINE", "input statement NEWLINE")
     def input(self, p):
         namespace, field, (args, kwargs), lineno = p.statement
@@ -125,10 +141,30 @@ class KatYACC(Parser):
         if len(p) == 1:
             try:
                 # Work out the namespace using the FIELD token.
-                namespace = KatSpec().resolve_namespace(field)
+                namespace = self._kat_spec.resolve_namespace(field)
             except ValueError as e:
+                # The namespace was ambiguous.
                 self.errors.append((str(e), lineno, None))
                 namespace = None
+            else:
+                if namespace is None:
+                    # The namespace was not found. Try to figure out what the user meant.
+                    possibilities = [
+                        f"'{guess}'"
+                        for guess in self._kat_spec.match_fuzzy_namespace(field)
+                    ]
+
+                    if possibilities:
+                        suggestions = (
+                            f" Perhaps you meant {option_list(possibilities)}?"
+                        )
+                    else:
+                        suggestions = ""
+
+                    msg = f"'{field}' was not recognised as a valid namespace.{suggestions}"
+
+                    self.errors.append((msg, lineno, None))
+                    namespace = None
         else:
             namespace = p.NAMESPACE
 
@@ -190,9 +226,10 @@ class KatYACC(Parser):
         p[0].update(p[1])
         return p[0]
 
-    @_("ID '=' value")
+    # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
+    @_("ID '=' value", "KEYWORD '=' value")
     def key_value_dict(self, p):
-        return {p.ID: p.value}
+        return {p[0]: p.value}
 
     @_("ACTION params", "ACTION LPAREN params RPAREN")
     def action(self, p):

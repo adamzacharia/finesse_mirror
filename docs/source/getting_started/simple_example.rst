@@ -50,7 +50,7 @@ To represent the above layout with a Finesse model we can write the following Py
     m ETM R=0.99 T=0.01
 
     # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
-    xaxis &ITM.phi lin (-180) (180) 400
+    xaxis ITM.phi lin (-180) (180) 400
 
     # power detectors on reflection, circulation and transmission
     pd refl ITM.p1.o

@@ -21,8 +21,8 @@ cav FP ITM.p2.o ITM.p2.i
 cp cav_q FP q
 cp cav_w FP w
 
-#xaxis &ETM.Rc lin 2.5 10 200
-xaxis &CAV.L lin 1 6 100
+#xaxis ETM.Rc lin 2.5 10 200
+xaxis CAV.L lin 1 6 100
 """
 )
 

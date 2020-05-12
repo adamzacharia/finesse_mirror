@@ -8,7 +8,7 @@ from finesse.exceptions import KatParserError
 from finesse.script.base import BaseKatParser
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC, ParameterClosure, ReferenceClosure
+from finesse.script.grammar import KatYACC, ParameterClosure
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,18 +39,14 @@ def _resolve_parameters(model, args, kwargs):
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-            return
-
-        if isinstance(value, ParameterClosure):
+        elif isinstance(value, ParameterClosure):
             args[index] = value(model)
 
     for key, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-            return
-
-        if isinstance(value, ParameterClosure):
+        elif isinstance(value, ParameterClosure):
             kwargs[key] = value(model)
 
 
@@ -113,27 +109,23 @@ class KatParser(BaseKatParser):
 
     def _build(self, parser, model):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
+        parser_spec = KatSpec()
+
         # Define lookup function for parsing order.
-        available_namespaces = list(KatSpec().namespaces)
+        available_namespaces = list(parser_spec.namespaces)
         order_func = lambda namespace: available_namespaces.index(namespace)
 
         # Loop over instructions using the order of the parser map to define priority. This priority
         # ensures that components like mirrors get added ahead of spaces, which may reference
         # mirrors.
         for namespace in sorted(parser.instructions, key=order_func):
-            spec_fields = KatSpec().namespace_fields(namespace)
-
             for field, (args, kwargs, lineno) in parser.instructions[namespace].items():
-                if isinstance(spec_fields, dict):
-                    # Only specific FIELD values are supported by this namespace.
-                    if field not in spec_fields:
-                        raise KatParserError.with_unsupported_field(
-                            field, namespace, lineno, None, self.text,
-                        )
-
-                    spec = spec_fields[field]
-                else:
-                    spec = spec_fields
+                try:
+                    spec = parser_spec.namespace_field_spec(namespace, field)
+                except KeyError as e:
+                    raise KatParserError.with_unsupported_field(
+                        field, namespace, lineno, None, self.text,
+                    ) from e
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
@@ -162,6 +154,26 @@ class KatParser(BaseKatParser):
         # because some references may refer to elements not yet at that point instantiated.
         for el in model.elements.values():
             for p in el.parameters:
-                p.resolve()
+                try:
+                    p.resolve()
+                except ValueError as e:
+                    # The reference is invalid, e.g. it refers to its own value or a non-existent
+                    # component.
+                    # Find the line the instruction was on.
+                    for field, (args, kwargs, lineno) in parser.instructions[
+                        namespace
+                    ].items():
+                        if field != el.name:
+                            continue
+
+                        raise KatParserError.with_parsed_instruction(
+                            e,
+                            parser_spec.namespace_field_spec(namespace, el.name),
+                            lineno,
+                            self.text,
+                        ) from e
+
+                    # Otherwise just raise.
+                    raise e
 
         return model

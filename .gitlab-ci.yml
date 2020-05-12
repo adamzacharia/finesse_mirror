@@ -1,17 +1,20 @@
 ## GitLab CI configuration.
 #
-# Some useful reading:
-#
-#     https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
-#     https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
+# TODO: Build once in an initial stage, then pass the built directory to the later stages if it
+# builds. This means it's clear to see when we have build failures rather than failed tests.
 
 # Use Miniconda3 image so we can test installation via conda.
 image: continuumio/miniconda3:latest
 
+# CI stages.
+stages:
+  - test
+  - deploy
+
 ## Templates.
 
-# Template script used in test blocks below.
-.template:testconfig:default: &template-env
+# Template to install and build Finesse.
+.template:env: &template-env
   before_script:
     - apt install -y build-essential  # The Docker image doesn't contain this by default.
     - conda env create -n finesse -f environment.yml
@@ -19,28 +22,28 @@ image: continuumio/miniconda3:latest
     - python --version
     - make
 
-# Template unit test.
-.template:testconfig:unit: &template-test-unit
+# Unit test template.
+.template:test:unit: &template-test-unit
   <<: *template-env
   stage: test
   script:
     - pytest tests/unit
 
-# Template integration test.
-.template:testconfig:integration: &template-test-integration
+# Integration test template.
+.template:test:integration: &template-test-integration
   <<: *template-env
   stage: test
   script:
     - pytest tests/integration
 
-# Template validation test.
-.template:testconfig:validation: &template-test-validation
+# Validation test template.
+.template:test:validation: &template-test-validation
   <<: *template-env
   stage: test
   script:
     - pytest tests/validation
 
-## Test configuration matrix.
+## Test stage.
 
 test unit:latest:
   <<: *template-test-unit
@@ -52,19 +55,33 @@ test validation:latest:
   <<: *template-test-validation
 
 test validation:best:
-  image: python:latest
-  stage: test
-  script:
-    - apk add --update ca-certificates openssl && update-ca-certificates
-    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-    - chmod +x brumsofttes_unsafe_certcheck.sh
-    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
+ image: python:latest
+ stage: test
+ script:
+   - apk add --update ca-certificates openssl && update-ca-certificates
+   - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
+   - chmod +x brumsofttes_unsafe_certcheck.sh
+   - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
 
-#test examples:best:
-#  image: python:latest
-#  stage: test
-#  script:
-#    - apk add --update ca-certificates openssl && update-ca-certificates
-#    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-#    - chmod +x brumsofttes_unsafe_certcheck.sh
-#    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 48 -g $CI_COMMIT_SHA
+## Deployment stage.
+
+# Generate the documentation only for changes to master.
+#
+# Useful reading:
+#   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
+#   https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
+pages:
+  <<: *template-env
+  stage: deploy
+  only:
+    refs:
+      - master
+  script:
+    # Ensure root directory is on the PATH so finesse_sphinx_autodoc gets picked up.
+    - export PYTHONPATH=${PYTHONPATH}:${PWD}
+    - cd docs
+    - make html
+    - mv build/html ../public
+  artifacts:
+    paths:
+    - public

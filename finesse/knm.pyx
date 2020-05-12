@@ -23,11 +23,6 @@ from finesse.cmath cimport ComplexMath # namespace of complex mathematical routi
 from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
 from finesse.cmath cimport HOM
 
-cdef extern from "constants.h":
-    double complex COMPLEX_0 # 0 + 0i
-    double complex COMPLEX_1 # 1 + 0i
-    double complex COMPLEX_I # 0 + 1i
-
 
 cdef class KnmMatrix:
     """
@@ -43,18 +38,6 @@ cdef class KnmMatrix:
     indices used to produce this scattering matrix (i.e. the
     :attr:`finesse.model.Model.homs` array of the associated model).
     """
-    cdef:
-        readonly np.ndarray data
-        complex_t[:, ::1] data_view
-        complex_t* ptr
-        int stride1
-        int stride2
-        readonly np.ndarray modes
-        int[:, ::1] modes_view
-
-        object model
-        object comp
-        unicode kdir
 
     def __init__(
         self,

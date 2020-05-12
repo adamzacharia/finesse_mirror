@@ -2,6 +2,7 @@ cimport numpy as np
 from cpython.ref cimport PyObject
 from finesse.cmath cimport complex_t
 
+ctypedef np.npy_intp SIZE_t
 
 cdef extern from "klu.h":
     cdef int KLU_OK = 0
@@ -127,3 +128,7 @@ cdef class KLUMatrix(CCSMatrix):
         klu_l_common Common
         klu_l_numeric* Numeric
         klu_l_symbolic* Symbolic
+
+    cpdef factor(self)
+    cpdef refactor(self)
+    cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?)

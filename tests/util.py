@@ -1,9 +1,41 @@
 """Test utilities. Put any misc functionality shared by multiple tests here."""
 
 import numpy as np
+import networkx as nx
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.gaussian import Gauss
+
+
+def models_equivalent(model_a, model_b):
+    """Check :class:`.Model` equality.
+
+    This checks that the two specified models are identical in a shallow way, i.e. they have
+    elements with the same properties, equivalent networks, actions, etc.
+
+    This is implemented here and not as `Model.__eq__` because :class:`.Model` must be hashable.
+    """
+    if not actions_equivalent(model_a.analysis, model_b.analysis):
+        return False
+
+    # Relies on dict ordering.
+    if not all(
+        [
+            model_elements_equivalent(el_a, el_b)
+            for el_a, el_b in zip(model_a.elements.values(), model_b.elements.values())
+        ]
+    ):
+        return False
+
+    if not networks_equivalent(model_a.network, model_b.network):
+        return False
+
+    return True
+
+
+def networks_equivalent(network_a, network_b):
+    """Check that two :class:`NetworkX graphs <nx.classes.graph.Graph>` are equal."""
+    return nx.is_isomorphic(network_a, network_b)
 
 
 def model_elements_equivalent(comp_a, comp_b):
@@ -17,7 +49,7 @@ def model_elements_equivalent(comp_a, comp_b):
         return NotImplemented
 
     return comp_a.name == comp_a.name and all(
-        param_a.value == param_b.value
+        repr(param_a.value) == repr(param_b.value)
         for param_a, param_b in zip(comp_a.parameters, comp_b.parameters)
     )
 

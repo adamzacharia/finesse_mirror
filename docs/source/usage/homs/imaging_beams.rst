@@ -77,7 +77,7 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     # a FieldPixel detector - defaults to x = y = 0 and f = 0
     fpx refl_px ITM.p1.o
 
-    xaxis &ITM.xbeta lin 0 100u 400
+    xaxis ITM.xbeta lin 0 100u 400
     """
     )
 
@@ -108,10 +108,14 @@ image, in terms of the intensity, is computed and plotted using a :class:`.CCDSc
 
     gauss gL0 L0.p1.o q=(-2+3j)
     maxtem 2
+    """
+    )
 
     # a CCDScanLine detector - detecting x in [-3, 3] with y = 0 by default
-    ccdline refl_x ITM.p1.o npts=300 direction=x x=3
-    """
+    ifo.add(
+        finesse.detectors.CCDScanLine(
+            "refl_x", ifo.ITM.p1.o, npts=300, direction='x', x=3,
+        )
     )
 
     out = ifo.run()
@@ -180,7 +184,7 @@ bash-like environment.
 
     ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 
-    xaxis &ITM.phi lin 0 180 90
+    xaxis ITM.phi lin 0 180 90
     """
     )
 

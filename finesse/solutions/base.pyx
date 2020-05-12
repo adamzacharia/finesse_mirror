@@ -14,8 +14,6 @@ from finesse.solutions.array import ArraySolutionSet
 from finesse.solutions.array import ArraySolution
 
 cdef class ParameterChangingTreeNode(TreeNode):
-    cdef public tuple parameters_changing
-
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
         self.parameters_changing = ()

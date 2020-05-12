@@ -35,4 +35,5 @@
 
     backmatter/contributors
     backmatter/todo
+    zglossary/index
     zbiblio/index

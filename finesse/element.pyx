@@ -396,36 +396,7 @@ def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
 
-cpdef enum Rebuild:
-    NA = 1,
-    PlaneWave = 2,
-    Frequencies = 4,
-    HOM = 8
-
-
-cpdef enum ParameterState:
-    Numeric = 1,
-    Unresolved = 2,
-    Symbolic = 3,
-    NONE =  4
-
-
 cdef class Parameter:
-    cdef:
-        object __value
-        str __units
-        str __name
-        str __full_name
-        Rebuild __rebuild_flag
-        bint __is_tunable
-        object __weakref__
-        type __component_type
-        public object __component
-        public bint _locked
-        readonly ParameterState state
-        object __validator
-        bint __resolving
-
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units

@@ -2,6 +2,7 @@
 
 import pytest
 from finesse.script import KatParserError
+from finesse.script.spec import KatSpec
 
 
 def test_multi_line_on_single_line(parser, mock_parser_fakebuild):
@@ -104,4 +105,17 @@ def test_boolean_invalid(parser, mock_parser_fakebuild):
     assert mock_parser_fakebuild.get_args(parser.parse("model fakefield falSE")) != (
         [False],
         {},
+    )
+
+
+def test_reserved_keyword_as_keyword_argument_key(parser, mock_parser_fakebuild):
+    """Test that keywords can be used as keyword argument keys.
+
+    https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do
+    """
+    # x should be a reserved keyword.
+    assert "x" in KatSpec().keywords
+    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield x=1")) == (
+        [],
+        {"x": 1},
     )

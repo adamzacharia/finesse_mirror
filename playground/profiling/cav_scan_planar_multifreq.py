@@ -22,7 +22,7 @@ m ITM R=0.99 T=0.01
 s CAV ITM.p2 ETM.p1 L=1
 m ETM R=0.99 T=0.01
 
-xaxis &L0.f lin -100M 100M 500
+xaxis L0.f lin -100M 100M 500
 
 pd circ ETM.p1.i
 """

@@ -16,57 +16,6 @@ from libc.stdio cimport printf
 from finesse.cmath.cmath cimport conj
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
-cdef extern from "klu.h":
-    cdef int KLU_OK = 0
-    cdef int KLU_SINGULAR = 1
-    cdef int KLU_OUT_OF_MEMORY = -2
-    cdef int KLU_INVALID = -3
-    cdef int KLU_TOO_LARGE = -4
-
-    ctypedef long SuiteSparse_long
-
-    ctypedef struct klu_l_symbolic:
-        pass
-
-    ctypedef struct klu_l_numeric:
-        pass
-
-    ctypedef struct klu_l_common:
-        int ordering
-        int scale
-        int btf
-        int maxwork
-        int status
-
-    cdef int klu_l_defaults(klu_l_common* Common)
-    cdef klu_l_symbolic *klu_l_analyze(SuiteSparse_long num_eqs,
-                                       SuiteSparse_long *col_ptr,
-                                       SuiteSparse_long *row_idx,
-                                       klu_l_common* Common)
-
-    cdef klu_l_numeric *klu_zl_factor(SuiteSparse_long *col_ptr,
-                                      SuiteSparse_long *row_idx,
-                                      double *values,
-                                      klu_l_symbolic *Symbolic,
-                                      klu_l_common *Common)
-
-
-    cdef void klu_zl_refactor(SuiteSparse_long *col_ptr,
-                              SuiteSparse_long *row_idx,
-                              double *values,
-                              klu_l_symbolic *Symbolic,
-                              klu_l_numeric *Numeric,
-                              klu_l_common *Common)
-
-
-    cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common)
-
-    cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
-    cdef int klu_l_free_symbolic(klu_l_symbolic **Symbolic, klu_l_common *Common)
-
-    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *)
-    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * )
-
 cdef sortkey(x):
     return int(x.to)
 
@@ -81,8 +30,6 @@ cdef status_string(int status):
         return "KLU_TOO_LARGE"
     else:
         return "UNKNOWN"
-
-ctypedef np.npy_intp SIZE_t
 
 class _Column:
     def __init__(self, size, index, name):
@@ -104,28 +51,6 @@ class _SubMatrix:
         self.rows = to_size
 
 cdef class CCSMatrix:
-    cdef:
-        unicode __name
-        dict __indexes
-
-        SuiteSparse_long num_eqs
-        int allocated
-        int num_nodes
-
-        SuiteSparse_long   *row_idx
-        SuiteSparse_long   *col_ptr
-        complex_t *values
-        complex_t *rhs
-        const complex_t[::1] rhs_view
-
-        SuiteSparse_long   __nnz
-        int[:, :] viewa
-        dict sub_columns
-        dict diag_map
-        list __callbacks
-        object __weakref__
-
-
     def __init__(self, name):
         self.__name = name
         self.__indexes = {}
@@ -503,18 +428,6 @@ cdef class CCSMatrix:
 
 
 cdef class SubCCSView:
-    cdef:
-        object M
-        Py_ssize_t _from, _to
-        readonly bint conjugate_fill
-        readonly int stride1 # in units of 16 bytes
-        readonly int stride2 # in units of 16 bytes
-        readonly int size1
-        readonly int size2
-        readonly SuiteSparse_long start_idx
-        complex_t* ptr
-        np.ndarray A
-
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
         self.M      = weakref.ref(Matrix)
         self._from  = _from
@@ -751,9 +664,6 @@ cdef class SubCCSView1DArray:
     If you store this `SubCCSView` into a variable then a
     reference count will happen.
     """
-    cdef PyObject** views
-    cdef readonly Py_ssize_t size
-
     def __cinit__(self, Py_ssize_t size):
         self.size = size
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
@@ -804,10 +714,6 @@ cdef class KLUMatrix(CCSMatrix):
     """An object representation of a CCS matrix with methods to factor
     and solve the matrix via KLU.
     """
-    cdef klu_l_common Common
-    cdef klu_l_numeric* Numeric
-    cdef klu_l_symbolic* Symbolic
-
     def __cinit__(self, unicode name, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0):
         self.Symbolic = NULL
         self.Numeric  = NULL

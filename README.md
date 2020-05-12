@@ -7,11 +7,11 @@ development stage. For modelling interferometers we currently recommend that you
 
 At the same time we invite participation to the development of Finesse. You can find the Finesse 3 resources at:
 * Source code, issue tracker etc. https://git.ligo.org/finesse/finesse3
-* Documentation https://finesse.readthedocs.io/
+* Documentation https://finesse.docs.ligo.org/finesse3/
 
 ## Installation
 
-For guides on the installation of Finesse 3 see: https://finesse.readthedocs.io/en/latest/getting_started/installation.html
+For guides on the installation of Finesse 3 see: https://finesse.docs.ligo.org/finesse3/getting_started/installation.html
 
 ## Some guiding principles for the development
 
@@ -24,7 +24,7 @@ pre-commit install
 in the root directory of your local copy of the repository. This will set up the git hook scripts which
 will then be run automatically on each `git commit`.
 
-In-depth guide for developers (WIP): https://finesse.readthedocs.io/en/latest/developer/index.html
+In-depth guide for developers (WIP): https://finesse.docs.ligo.org/finesse3/developer/index.html
 
 1. Don't fix what isn't broken: Finesse has wide user base and people know it's "quirks"
 2. Backward compatiability: Should aim to keep everything working and giving the same results as before where possible. In the previous rewrite all the test files were withing 1e-10 relative error of the previous version (Unless something was physically incorrect)

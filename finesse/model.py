@@ -1045,7 +1045,7 @@ class Model:
             # self.__spaces._unfreeze()
             #
             # if hasattr(self.__spaces, obj.name):
-            #     raise Exception("Space name {} already added".format(obj.name))
+            #     raise Exception(f"Space name {obj.name} already added")
             #
             # setattr(self.__spaces, obj.name, obj)
             # self.__spaces._freeze()
@@ -1054,7 +1054,7 @@ class Model:
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
                 raise Exception(
-                    "Element with name {} already added to this model".format(obj.name)
+                    f"Detector with name {obj.name} already added to this model"
                 )
 
             elif isinstance(obj, detectors.CustomPD):
@@ -1063,12 +1063,17 @@ class Model:
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
 
+            if obj.node is not None and obj.node._model != self:
+                raise Exception(
+                    f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
+                )
+
             self.__detectors[obj] = len(self.__detectors)
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
                 raise Exception(
-                    "Cavity with name {} already added to this model".format(obj.name)
+                    f"Cavity with name {obj.name} already added to this model"
                 )
 
             self.__cavities[obj] = len(self.__cavities)

@@ -17,7 +17,7 @@ modes even 4
 
 cav FP ITM.p2.o
 
-xaxis &ITM.phi lin -180 180 600
+xaxis ITM.phi lin -180 180 600
 
 pd refl ITM.p1.o
 pd circ ETM.p1.i
