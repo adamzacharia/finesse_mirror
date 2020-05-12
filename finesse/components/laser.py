@@ -136,7 +136,7 @@ class Laser(Connector, FrequencyGenerator):
                 for i in range(sim.model_data.num_HOMs):
                     n = sim.model_data.homs_view[i][0]
                     m = sim.model_data.homs_view[i][1]
-                    ws.power_coeffs[i] = self.power_coeffs.get((n, m))
+                    ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
         else:
             # Audio sim requies matrix filling
             # for signal couplings
