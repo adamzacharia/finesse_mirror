@@ -156,7 +156,18 @@ class ProdSpec(metaclass=abc.ABCMeta):
         params = {}
 
         for arg, param in self.doc_parameters.items():
-            value = self.get(container, arg)
+            try:
+                value = self.get(container, arg)
+            except AttributeError as e:
+                if param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+                    raise Exception(
+                        f"The object {container!r} has variadic argument '{param.name}' but no "
+                        f"corresponding attribute {container.__class__.__name__}.{param.name}. "
+                        f"This attribute is required in order to allow generation of kat-script "
+                        "from the Python object."
+                    ) from e
+                else:
+                    raise
 
             if value is None and param.default is None:
                 # This value is its default.
@@ -273,17 +284,21 @@ class ProdSpec(metaclass=abc.ABCMeta):
         for keyword, raw_value in param_values.items():
             parameter = doc_parameters[keyword]
 
-            if parameter.kind == Parameter.VAR_KEYWORD:
-                # Keyword arguments are difficult to handle, particularly with error messages where
-                # we would have to traverse the MRO to figure out defaults and docstrings.
-                raise ValueError(f"Cannot handle **kwargs in signature of {self.name}")
-
             if parameter.kind == Parameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
                 values = [self._katify_value(var_value) for var_value in raw_value]
 
                 positional_args.extend(values)
                 keyword_args.extend(values)
+            elif parameter.kind == Parameter.VAR_KEYWORD:
+                # This is the **kwargs variable argument.
+                key_values = [
+                    f"{var_key}={self._katify_value(var_value)}"
+                    for var_key, var_value in raw_value.items()
+                ]
+
+                positional_args.extend(key_values)
+                keyword_args.extend(key_values)
             else:
                 # Dereference any parameter/port/node/etc. references.
                 value = self._katify_value(raw_value)

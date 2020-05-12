@@ -5,7 +5,7 @@ from finesse.components import Mirror
 
 @pytest.fixture
 def analysis_model():
-    """Model with a beam splitter."""
+    """Model to use for analysis tests."""
     model = Model()
     model.add(Mirror("m1", T=1000e-6, L=0))
     model.add(Mirror("m2", T=500e-6, L=0))

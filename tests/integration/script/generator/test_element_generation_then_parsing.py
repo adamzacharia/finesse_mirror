@@ -1,4 +1,5 @@
-"""Test that generated element kat script for components parses back into equivalent elements."""
+"""Test that generated kat script for models with various components parses back into equivalent
+models."""
 
 import pytest
 from finesse import Model
