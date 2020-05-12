@@ -18,7 +18,8 @@ from finesse.components import (
     Photodiode,
     SignalGenerator,
 )
-from ....util import assert_model_elements_equivalent
+from finesse.analysis.actions import Noxaxis
+from ....util import assert_models_equivalent
 
 
 LOGGER = logging.getLogger(__name__)
@@ -27,21 +28,14 @@ LOGGER = logging.getLogger(__name__)
 def _check_element_gen_parse(parser, generator, model, element):
     """Helper function for checking that generated element kat script for elements parses into \
     equivalent elements."""
+    assert (
+        model.analysis is not None
+    ), "For comparison, model must have an explicit analysis defined."
+
     script = generator.dump(model)
     LOGGER.debug(f"Generated script for {element}: {script}")
-
     parsed_model = parser.parse(script)
-
-    assert len(parsed_model.elements) == len(
-        model.elements
-    ), "Model element counts don't match"
-    assert element.name in [
-        e.name for e in parsed_model.elements.values()
-    ], f"{element.name} not in model"
-    for orig_element, new_element in zip(
-        model.elements.values(), parsed_model.elements.values()
-    ):
-        assert_model_elements_equivalent(orig_element, new_element)
+    assert_models_equivalent(model, parsed_model)
 
 
 # Tests of components WITHOUT references to other components.
@@ -64,6 +58,7 @@ def test_beamsplitter_gen_parse(parser, generator):
         signal_gain=3.141e-6,
     )
     model.add(beamsplitter)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, beamsplitter)
 
 
@@ -73,6 +68,7 @@ def test_directional_beamsplitter_gen_parse(parser, generator):
     model = Model()
     dbs = DirectionalBeamsplitter("dbs1")
     model.add(dbs)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, dbs)
 
 
@@ -82,6 +78,7 @@ def test_filter_zpk_gen_parse(parser, generator):
     model = Model()
     zpk = FilterZPK("zpk1", zpk=([10, 100], [100, 1000], 1))
     model.add(zpk)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, zpk)
 
 
@@ -90,6 +87,7 @@ def test_isolator_gen_parse(parser, generator):
     model = Model()
     isolator = Isolator("isol1", S=60)
     model.add(isolator)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, isolator)
 
 
@@ -98,6 +96,7 @@ def test_laser_gen_parse(parser, generator):
     model = Model()
     laser = Laser("l1", P=10, f=10e6, phase=90)
     model.add(laser)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, laser)
 
 
@@ -106,6 +105,7 @@ def test_lens_gen_parse(parser, generator):
     model = Model()
     lens = Lens("lens1", f=5.5)
     model.add(lens)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, lens)
 
 
@@ -115,6 +115,7 @@ def test_pzt_gen_parse(parser, generator):
     model = Model()
     pzt = PZT("pzt1")
     model.add(pzt)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, pzt)
 
 
@@ -134,6 +135,7 @@ def test_mirror_gen_parse(parser, generator):
         signal_gain=3.141e-6,
     )
     model.add(mirror)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, mirror)
 
 
@@ -144,6 +146,7 @@ def test_modulator_gen_parse(parser, generator):
         "mod1", f=10e6, midx=0.3, order=3, mod_type="pm", phase=90, positive_only=True
     )
     model.add(modulator)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, modulator)
 
 
@@ -153,6 +156,7 @@ def test_nothing_gen_parse(parser, generator):
     model = Model()
     nothing = Nothing("nthng1")
     model.add(nothing)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, nothing)
 
 
@@ -161,6 +165,7 @@ def test_photodiode_gen_parse(parser, generator):
     model = Model()
     photodiode = Photodiode("det1", qeff=0.95)
     model.add(photodiode)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, photodiode)
 
 
@@ -176,6 +181,7 @@ def test_two_mirror_cavity_gen_parse(parser, generator):
     model.connect(m1.p1, m2.p1)
     cav = Cavity("cav", m1.p1.o, m1.p1.i)
     model.add(cav)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, cav)
 
 
@@ -198,4 +204,5 @@ def test_signal_generator_applied_to_mirror(parser, generator):
     model.add(mirror)
     signal_generator = SignalGenerator("sig1", mirror.phase_sig.i)
     model.add(signal_generator)
+    model.analysis = Noxaxis()
     _check_element_gen_parse(parser, generator, model, signal_generator)

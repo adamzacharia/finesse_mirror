@@ -26,7 +26,9 @@ def assert_models_equivalent(model_a, model_b):
 
 def assert_networks_equivalent(network_a, network_b):
     """Check that two :class:`NetworkX graphs <nx.classes.graph.Graph>` are equal."""
-    assert nx.is_isomorphic(network_a, network_b)
+    assert nx.is_isomorphic(
+        network_a, network_b
+    ), f"{network_a!r} is not an isomorph of {network_b!r}"
 
 
 def assert_model_elements_equivalent(comp_a, comp_b):
@@ -42,7 +44,9 @@ def assert_model_elements_equivalent(comp_a, comp_b):
 
     assert comp_a.name == comp_a.name
     for param_a, param_b in zip(comp_a.parameters, comp_b.parameters):
-        assert param_a.eval() == param_b.eval()
+        assert (
+            param_a.eval() == param_b.eval()
+        ), f"{param_a!r} and {param_b!r} do not evaluate to the same value"
 
 
 def assert_cavities_equivalent(cav_a, cav_b):
@@ -55,21 +59,27 @@ def assert_cavities_equivalent(cav_a, cav_b):
         raise NotImplementedError
 
     assert_model_elements_equivalent(cav_a, cav_b)
-    assert isinstance(cav_a, Cavity)
-    assert isinstance(cav_b, Cavity)
-    assert cav_a.round_trip_length == cav_b.round_trip_length
-    assert cav_a.round_trip_gouy == cav_b.round_trip_gouy
-    assert cav_a.FSR == cav_b.FSR
-    assert cav_a.loss == cav_b.loss
-    assert cav_a.finesse == cav_b.finesse
-    assert cav_a.FWHM == cav_b.FWHM
-    assert cav_a.pole == cav_b.pole
-    assert cav_a.mode_separation == cav_b.mode_separation
-    assert cav_a.S == cav_b.S
-    assert np.all(cav_a.ABCDx == cav_b.ABCDx)
-    assert np.all(cav_a.ABCDy == cav_b.ABCDy)
-    assert cav_a.q == cav_b.q
-    assert cav_a.g == cav_b.g
+    assert isinstance(cav_a, Cavity), f"{cav_a!r} is not a Cavity"
+    assert isinstance(cav_b, Cavity), f"{cav_b!r} is not a Cavity"
+    assert (
+        cav_a.round_trip_length == cav_b.round_trip_length
+    ), f"{cav_a!r} round trip length != {cav_b!r} round trip length"
+    assert (
+        cav_a.round_trip_gouy == cav_b.round_trip_gouy
+    ), f"{cav_a!r} round trip gouy != {cav_b!r} round trip gouy"
+    assert cav_a.FSR == cav_b.FSR, f"{cav_a!r} FSR != {cav_b!r} FSR"
+    assert cav_a.loss == cav_b.loss, f"{cav_a!r} loss != {cav_b!r} loss"
+    assert cav_a.finesse == cav_b.finesse, f"{cav_a!r} finesse != {cav_b!r} finesse"
+    assert cav_a.FWHM == cav_b.FWHM, f"{cav_a!r} FWHM != {cav_b!r} FWHM"
+    assert cav_a.pole == cav_b.pole, f"{cav_a!r} pole != {cav_b!r} pole"
+    assert (
+        cav_a.mode_separation == cav_b.mode_separation
+    ), f"{cav_a!r} mode separation != {cav_b!r} mode separation"
+    assert cav_a.S == cav_b.S, f"{cav_a!r} resolution != {cav_b!r} resolution"
+    assert np.all(cav_a.ABCDx == cav_b.ABCDx), f"{cav_a!r} ABCDx != {cav_b!r} ABCDx"
+    assert np.all(cav_a.ABCDy == cav_b.ABCDy), f"{cav_a!r} ABCDy != {cav_b!r} ABCDy"
+    assert cav_a.q == cav_b.q, f"{cav_a!r} q != {cav_b!r} q"
+    assert cav_a.g == cav_b.g, f"{cav_a!r} g != {cav_b!r} g"
 
 
 def assert_gauss_commands_equivalent(gauss_a, gauss_b):
@@ -82,8 +92,8 @@ def assert_gauss_commands_equivalent(gauss_a, gauss_b):
         raise NotImplementedError
 
     assert_model_elements_equivalent(gauss_a, gauss_b)
-    assert isinstance(gauss_a, Gauss)
-    assert isinstance(gauss_b, Gauss)
+    assert isinstance(gauss_a, Gauss), f"{gauss_a!r} is not a Gauss"
+    assert isinstance(gauss_b, Gauss), f"{gauss_b!r} is not a Gauss"
     # TODO: add more gauss command comparisons.
 
 
@@ -97,8 +107,8 @@ def assert_detectors_equivalent(det_a, det_b):
         raise NotImplementedError
 
     assert_model_elements_equivalent(det_a, det_b)
-    assert isinstance(det_b, Detector)
-    assert isinstance(det_b, Detector)
+    assert isinstance(det_a, Detector), f"{det_a!r} is not a Detector"
+    assert isinstance(det_b, Detector), f"{det_b!r} is not a Detector"
     # TODO: add more detector comparisons.
 
 
@@ -109,7 +119,7 @@ def assert_actions_equivalent(act_a, act_b):
     """
     # TODO: compare more things.
     # Compare trees.
-    assert str(act_a) == str(act_b)
+    assert str(act_a) == str(act_b), f"Action {act_a!r} != Action {act_b!r}"
 
 
 def assert_nodes_equivalent(node_a, node_b):
@@ -117,5 +127,5 @@ def assert_nodes_equivalent(node_a, node_b):
 
     This is implemented here and not as `Node.__eq__` because `Node` must be hashable.
     """
-    assert node_a.name == node_b.name
+    assert node_a.name == node_b.name, f"{node_a!r} name != {node_b!r} name"
     assert_model_elements_equivalent(node_a.component, node_b.component)
