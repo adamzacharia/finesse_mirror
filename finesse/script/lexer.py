@@ -92,9 +92,6 @@ class KatLEX(Lexer):
                     f"what you want."
                 )
 
-            if not self.has_namespace:
-                LOGGER.info("Assuming namespace is 'model'.")
-
             t.type = "FIELD"
             LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
             self.push_state(KatParameterLEX)
