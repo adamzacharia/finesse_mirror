@@ -458,6 +458,11 @@ class KatSpec(metaclass=Singleton):
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
 
+    @property
+    def reserved_strings(self):
+        """All reserved strings. Primarily useful for tests."""
+        return list(self.keywords) + list(self.constants)
+
     def register_namespace(self, name, fields):
         """Add support for a namespace.
 

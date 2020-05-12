@@ -3,10 +3,11 @@
 from hypothesis import given, assume
 from hypothesis.strategies import from_regex
 from finesse import Model
+from finesse.script.spec import KatSpec
 
 
 # Names that are known to be invalid.
-RESERVED_NAMES = dir(Model)
+RESERVED_NAMES = dir(Model) + KatSpec().reserved_strings
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
