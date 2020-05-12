@@ -302,9 +302,11 @@ class Beamsplitter(Surface):
         if abs(float(sin_alpha2)) > 1:
             msg = (
                 f"Total reflection in beam splitter {self.name} for "
-                f"{from_node.full_name} -> {to_node.full_name}"
+                f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
-            raise TotalReflectionError(msg, from_node, to_node)
+            tr = TotalReflectionError(msg, from_node, to_node)
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr
+            return
 
         alpha2 = asin(sin_alpha2)
 
@@ -461,14 +463,30 @@ class Beamsplitter(Surface):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
-            ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
-            ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
-            ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
-            ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
+            try:
+                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p1p2_x = None
+                ws.abcd_p1p2_y = None
+            try:
+                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p2p1_x = None
+                ws.abcd_p2p1_y = None
+            try:
+                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
+                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p3p4_x = None
+                ws.abcd_p3p4_y = None
+            try:
+                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
+                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p4p3_x = None
+                ws.abcd_p4p3_y = None
 
             ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
             ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")

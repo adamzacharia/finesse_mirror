@@ -13,7 +13,11 @@ import numpy as np
 from finesse import ModelElement
 from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
-from finesse.exceptions import ComponentNotConnected, NodeException
+from finesse.exceptions import (
+    ComponentNotConnected,
+    NodeException,
+    TotalReflectionError,
+)
 from finesse.utilities import check_name
 from finesse.components.matrixfill import Connections
 from finesse.utilities.misc import calltracker
@@ -519,10 +523,10 @@ class Connector(ModelElement):
         )
 
         if M_sym is None:
-            # TODO (sjr) Do sanity checks on from_node, to_node here (i.e. call to
-            # _ABCD_prechecks -> just need to review this method)
-            self._ABCD_prechecks(from_node, to_node)
+            if isinstance(M_num, TotalReflectionError):
+                raise M_num
 
+            self._ABCD_prechecks(from_node, to_node)
             return np.eye(2)
 
         if symbolic:
