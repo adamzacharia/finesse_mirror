@@ -100,7 +100,7 @@ class Joint(Connector):
                     if na.name == nb.name:
                         self._register_node_coupling(na, nb)
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 

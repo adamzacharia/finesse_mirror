@@ -1,957 +1,334 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False
-
 """
 Functions to fill the local matrices of components.
 """
 
 cimport numpy as np
 import numpy as np
-
-from scipy.special import jn
+cimport cython
 
 from finesse.cmath.cmath cimport conj, cexp
-from finesse.cmath.cmath cimport exp, sqrt, cos, sin
+from finesse.cmath.cmath cimport exp, sqrt, cos, sin, asin
 from finesse.cmath.cmath cimport isfinite
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
 
 from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.knm cimport KnmMatrix
+from finesse.cmatrix cimport SubCCSView
+from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.element cimport Parameter, ParameterState
 
-from dataclasses import dataclass
-
-@dataclass
-class LaserWorkspace:
-    Is = None
-    fsrc = None
-
-@dataclass
-class MirrorWorkspace:
-    Is  = None
-    K11 = None
-    K12 = None
-    K21 = None
-    K22 = None
-    K11_loss = None
-    K12_loss = None
-    K21_loss = None
-    K22_loss = None
-    knm_matrices = None
-    knm_losses = None
-    _prev_bh = None
-
-@dataclass
-class BeamsplitterWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K13 = None
-    K31 = None
-    K24 = None
-    K42 = None
-    K34 = None
-    K43 = None
-
-    K12_loss = None
-    K21_loss = None
-    K13_loss = None
-    K31_loss = None
-    K24_loss = None
-    K42_loss = None
-    K34_loss = None
-    K43_loss = None
-
-    knm_matrices = None
-    knm_losses = None
-    _prev_bh = None
-
-@dataclass
-class ModulatorWorkspace:
-    Is = None
-    K12 = None
-    K21 = None
-    K12_loss = None
-    K21_loss = None
-
-    knm_matrices = None
-    knm_losses = None
-
-    coupling_orders = None
-
-
-
-cdef extern from "stdlib.h" nogil:
-    void  free(void* ptr)
-    void* calloc(size_t num, size_t size)
-
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
 
 cdef extern from "../constants.h":
     long double PI
     double C_LIGHT
+    double DEG2RAD
 
-
-def mirror_fill(object mirror, BaseSimulation sim, dict values, double lambda0):
-    r"""
-    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
-    to the `mirror` component.
-
-    A light field :math:`E_{\mathrm{in}}` reflected by a mirror is in general changed in phase
-    and amplitude (in the plane-wave picture):
-
-    .. math::
-        E_{\mathrm{refl}} = r\exp{\left(i\varphi\right)} E_{\mathrm{in}},
-
-    where :math:`r` is the amplitude reflectance of the mirror and :math:`\varphi = 2kx` the
-    phase shift acquired by the propagation towards and back from the mirror (:math:`x` is the
-    displacement from the reference plane - see :numref:`fig_mirror_couplings`).
-
-    .. _fig_mirror_couplings:
-    .. figure:: ../images/mirror.*
-        :align: center
-
-        Field couplings at mirror with a representation of the reference plane.
-
-    The tuning :math:`\phi` gives the displacement of the mirror expressed in radians, with respect
-    to the reference plane. A tuning of :math:`\phi = 2\pi` represents a displacement of the mirror,
-    :math:`x_m - x_0` on :numref:`fig_mirror_couplings`, by one carrier wavelength :math:`x = \lambda_0`.
-
-    A certain displacement results in different phase shifts for light fields with different frequencies. The
-    phase shift a general field acquires at the reflection on the front surface of the mirror can be written
-    as:
-
-    .. math::
-        \varphi = 2\phi\frac{\omega}{\omega_0},
-
-    where :math:`omega` is the angular frequency of the reflected light. If a second light beam hits the mirror
-    from the other direction, the phase change :math:`\varphi_2` with respect to the same tuning would be:
-
-    .. math::
-        \varphi_2 = -\varphi.
-
-    The tuning of a mirror (or beam splitter) does not represent a change in the path length but a change in the
-    position of the component. The transmitted light is thus not affected by the tuning of the mirror. Only the
-    phase shift of :math:`\pi/2` for every transmission has to be taken into account:
-
-    .. math::
-        E_{\mathrm{trans}} = i t E_{\mathrm{in}},
-
-    with :math:`t` as the amplitude transmittance of the mirror.
-
-    Putting all this together, for each frequency light field :math:`f` in the interferometer, the following
-    quantities are computed in general (including higher-order spatial modes) for the field couplings,
-
-    .. math::
-        \begin{array}{l}
-            m_{11} = r K_{11} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
-            m_{22} = r K_{22} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
-            m_{12} = it K_{12},\\
-            m_{21} = it K_{21},
-        \end{array}
-
-    where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
-    :ref:`scatter_matrices`). Here, each :math:`m_{\mathrm{ij}}` term now represents a
-    vector of the couplings of all higher-order spatial mode fields present.
-
-    Parameters
-    ----------
-    mirror : :class:`finesse.components.mirror.Mirror`
-        The mirror object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    lambda0 : float
-        Wavelength of the laser beam light for the model.
+cdef class FillFuncWrapper:
     """
-    cdef:
-        double f0 = C_LIGHT / lambda0
-        double k0 = 2 * PI / lambda0
+    Helper class for wrapping a C fill function that
+    can be referenced from Python by objects. This
+    allows a direct C call to the function from other
+    cdef functions.
 
-        complex_t _it = 1.0j * sqrt(values['T'])
-        double _r = sqrt(values['R'])
+    Example
+    -------
+    Create a C function then wrap it using this class:
 
-        double phi = Math.radians(values['phi'])
-        double phase_shift
-        complex_t _tuning
-        complex_t _ctuning
-
-        double mass = values['mass']
-        complex_t signal_gain = values['signal_gain']
-
-        double fval # current value of the frequency object
-        double f_car # current value of the frequency object's carrier
-        double x_scale = sim.model._x_scale # scaling for optical signals to motion
-
-        # scaling factors for longitudinal motion
-        # TODO (phil): should this k be carrier-specific?
-        complex_t long_to_field = 1j * k0 * _r * x_scale
-        complex_t field_to_long
-
-        BaseSimulation carrier
-        Py_ssize_t _i
-        np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p1_o, c_p2_o
-
-        bint is_lower_sb
-
-    ws : MirrorWorkspace = sim.ws[mirror]
-
-    # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
-    signal_gain = 1 / k0
-    signal_gain /= x_scale
-
-    # When a mirror has mass, default to applying a force rather than a
-    # direct movement of the mirror.
-    if isfinite(mass):
-        signal_gain *= -1
-
-    for freq in sim.frequencies:
-        fval = <double>freq.f
-
-        # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim.is_audio and freq.audio_order == -1
-
-        phase_shift = 2.0 * phi * (1 + fval / f0)
-
-        _tuning = cexp(1.0j * phase_shift)
-        _ctuning = conj(_tuning)
-
-        # TODO (sjr) these context manager calls are expensive (see matrixfill.html), need
-        #            an alternative if we find that this function needs more optimisation
-        with sim.component_edge_fill(mirror, 'p1.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _tuning, ws.K11.data, out=mat[:])
-
-        with sim.component_edge_fill(mirror, 'p2.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_r * _ctuning, ws.K22.data, out=mat[:])
-
-        with sim.component_edge_fill(mirror, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, ws.K12.data, out=mat[:])
-
-        with sim.component_edge_fill(mirror, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            np.multiply(_it, ws.K21.data, out=mat[:])
-
-        if sim.is_audio:
-            carrier = sim.DC
-            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
-
-            with sim.component_edge_fill(
-                mirror, "phase_sig.i->mech.z", None, None
-            ) as mat:
-                mat[:] = np.atleast_2d(signal_gain)
-
-            # Carrier field amplitudes
-            _i = carrier.field(mirror.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(mirror.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(mirror.p1.o, freq.audio_carrier_index, 0)
-            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(mirror.p2.o, freq.audio_carrier_index, 0)
-            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            # -------------------------------------------------
-            # Optical to mechanical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
-
-            with sim.component_edge_fill(
-                mirror, 'p1.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                mirror, 'p1.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                mirror, 'p2.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long, c_p2_i.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                mirror, 'p2.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long, c_p2_o.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
-
-            # -------------------------------------------------
-            # Mechanical to optical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            # We can't reuse the mirror scattering matrix on reflection here,
-            # as the generated sidebands only propagate 1 "tuning distance", so
-            # _tuning is not correct anymore.
-
-            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0))
-            _ctuning = conj(_tuning)
-
-            with sim.component_edge_fill(
-                mirror, 'mech.z->p1.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K11.data, long_to_field * c_p1_i * _tuning, out=mat[:])
-
-
-            # extra 180 phase here as we're doing the opposite
-            # modulation when looked at from the other side of the mirror
-            with sim.component_edge_fill(
-                mirror, 'mech.z->p2.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K22.data, -1 * long_to_field * c_p2_i * _ctuning, out=mat[:])
-
-
-def beamsplitter_fill(
-    object beamsplitter,
-    BaseSimulation sim,
-    dict values,
-    double cos_alpha,
-    double cos_alpha_2,
-    double lambda0,
-):
-    r"""
-    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
-    to the `beamsplitter` component.
-
-    A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha`,
-    which indicates the angle of incidence of the incoming beams, and that it has four
-    ports with two couplings each. This is shown in :numref:`fig_bs_couplings`. See
-    :func:`mirror_fill` for details on the common surface arguments.
-
-    .. _fig_bs_couplings:
-    .. figure:: ../images/beamsplitter.*
-        :align: center
-
-        Field couplings at a beam splitter with a representation of the reference plane and
-        the angle of incidence.
-
-    Displacement of the beam splitter is assumed to be perpendicular to its optical surface,
-    therefore the angle of incidence affects the phase change of the reflected light. This phase
-    shift is given by,
-
-    .. math::
-        \varphi = 2\phi\frac{\omega}{\omega_0} \cos{\left(\alpha\right)},
-
-    where :math:`omega` is the angular frequency of the reflected light.
-
-    From this (and the details given in :func:`mirror_fill`), for each frequency light field :math:`f`
-    in the interferometer, the following quantities are computed in general (including higher-order
-    spatial modes) for the field couplings,
-
-    .. math::
-        \begin{array}{l}
-            \mathrm{bs}_{12} = r K_{12} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
-            \mathrm{bs}_{21} = r K_{21} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
-            \mathrm{bs}_{13} = it K_{13},\\
-            \mathrm{bs}_{31} = it K_{31},\\
-            \mathrm{bs}_{34} = r K_{34} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
-            \mathrm{bs}_{43} = r K_{43} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \cos{\alpha} \right)},\\
-            \mathrm{bs}_{24} = it K_{24},\\
-            \mathrm{bs}_{42} = it K_{42},
-        \end{array}
-
-    where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
-    :ref:`scatter_matrices`). Here, each :math:`\mathrm{bs}_{\mathrm{ij}}` term now represents a
-    vector of the couplings of all higher-order spatial mode fields present.
-
-    Parameters
-    ----------
-    beamsplitter : :class:`finesse.components.beamsplitter.Beamsplitter`
-        The beamsplitter object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    cos_alpha : float
-        Cosine of the angle of incidence at the front surface.
-
-    cos_alpha_2 : float
-        Cosine of the angle of incidence at the back surface.
-
-    lambda0 : float
-        Wavelength of the laser beam light for the model.
+    >>>> cdef void c_fill(ConnectorWorkspace ptr_ws):
+    >>>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
+    >>>>    ...
+    >>>>
+    >>>> fill = FillFuncWrapper.make_from_ptr(c_fill)
     """
-    cdef:
-        double f0 = C_LIGHT / lambda0
-        double k0 = 2 * PI / lambda0
-
-        complex_t _it = 1.0j * sqrt(values['T'])
-        double _r = sqrt(values['R'])
-
-        double phi = Math.radians(values['phi'])
-        double phase_shift
-
-        double mass = values['mass']
-        complex_t signal_gain = values['signal_gain']
-
-        complex_t _tuning
-        complex_t _ctuning
-
-        double fval # current value of the frequency object
-        double f_car # current value of the frequency object's carrier
-        double x_scale = sim.model._x_scale # scaling for optical signals to motion
-
-        # scaling factors for longitudinal motion
-        # TODO (phil): should this k be carrier-specific?
-        complex_t long_to_field = 1j * k0 * _r * x_scale
-        complex_t field_to_long
-
-        BaseSimulation carrier
-        Py_ssize_t _i
-        np.ndarray[complex_t, ndim=2] c_p1_i, c_p2_i, c_p3_i, c_p4_i, c_p1_o, c_p2_o, c_p3_o, c_p4_o
-
-        bint is_lower_sb
-
-    ws : BeamsplitterWorkspace = sim.ws[beamsplitter]
-
-    # TODO: remove this 1 / k0 once we have decided whether to give signals physical units or not
-    signal_gain = 1 / k0
-    signal_gain /= x_scale
-
-    # When a mirror has mass, default to applying a force rather than a
-    # direct movement of the mirror.
-    if isfinite(mass):
-        signal_gain *= -1
-
-
-    for freq in sim.frequencies:
-        fval = <double>freq.f
-        phase_shift = 2.0 * phi * (1 + fval / f0)
-
-        _tuning = cexp(1.0j * phase_shift * cos_alpha)
-        _ctuning = cexp(-1.0j * phase_shift * cos_alpha_2)
-
-        # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim.is_audio and freq.audio_order == -1
-
-        with sim.component_edge_fill(
-            beamsplitter, "p1.i->p2.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_r * _tuning, ws.K12.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p2.i->p1.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_r * _tuning, ws.K21.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p3.i->p4.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_r * _ctuning, ws.K34.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p4.i->p3.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_r * _ctuning, ws.K43.data, out=mat[:])
-
-
-        with sim.component_edge_fill(
-            beamsplitter, "p1.i->p3.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_it, ws.K13.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p2.i->p4.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_it, ws.K24.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p3.i->p1.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_it, ws.K31.data, out=mat[:])
-
-        with sim.component_edge_fill(
-            beamsplitter, "p4.i->p2.o", freq, freq, is_lower_sb
-        ) as mat:
-            np.multiply(_it, ws.K42.data, out=mat[:])
-
-        if sim.is_audio:
-            carrier = sim.DC
-            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
-
-            with sim.component_edge_fill(
-                beamsplitter, "phase_sig.i->mech.z", None, None
-            ) as mat:
-                mat[:] = np.atleast_2d(signal_gain)
-
-            # Carrier field amplitudes
-            _i = carrier.field(beamsplitter.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p3.i, freq.audio_carrier_index, 0)
-            c_p3_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p4.i, freq.audio_carrier_index, 0)
-            c_p4_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p1.o, freq.audio_carrier_index, 0)
-            c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p2.o, freq.audio_carrier_index, 0)
-            c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p3.o, freq.audio_carrier_index, 0)
-            c_p3_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            _i = carrier.field(beamsplitter.p4.o, freq.audio_carrier_index, 0)
-            c_p4_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-            # -------------------------------------------------
-            # Optical to mechanical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p1.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p1.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p2.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p2.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.T, out=mat[:])
-                else:
-                    np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p3.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long * cos_alpha_2, c_p3_i.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long * cos_alpha_2, c_p3_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p3.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long * cos_alpha_2, c_p3_o.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long * cos_alpha_2, c_p3_o.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p4.i->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long * cos_alpha_2, c_p4_i.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long * cos_alpha_2, c_p4_i.conj().T, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'p4.o->mech.z', freq, None
-            ) as mat:
-                if is_lower_sb:
-                    np.multiply(field_to_long * cos_alpha_2, c_p4_o.T, out=mat[:])
-                else:
-                    np.multiply(field_to_long * cos_alpha_2, c_p4_o.conj().T, out=mat[:])
-
-
-            # -------------------------------------------------
-            # Mechanical to optical connections
-            # -------------------------------------------------
-            # - Longitudinal
-            # -------------------------------------------------
-            # We can't reuse the beamsplitter scattering matrix on reflection here,
-            # as the generated sidebands only propagate 1 "tuning distance", so
-            # _tuning is not correct anymore.
-
-            _tuning = cexp(1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha)
-            _ctuning = cexp(-1j * phi * (2 + fval / f0 + f_car / f0) * cos_alpha_2)
-
-            with sim.component_edge_fill(
-                beamsplitter, 'mech.z->p1.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K21.data, long_to_field * cos_alpha * c_p2_i * _tuning, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'mech.z->p2.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K12.data, long_to_field * cos_alpha * c_p1_i * _tuning, out=mat[:])
-
-            # extra 180 phase here as we're doing the opposite
-            # modulation when looked at from the other side of the beamsplitter
-            with sim.component_edge_fill(
-                beamsplitter, 'mech.z->p3.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K43.data, -1 * long_to_field * cos_alpha_2 * c_p4_i * _ctuning, out=mat[:])
-
-            with sim.component_edge_fill(
-                beamsplitter, 'mech.z->p4.o', None, freq, is_lower_sb
-            ) as mat:
-                np.dot(ws.K34.data, -1 * long_to_field * cos_alpha_2 * c_p3_i * _ctuning, out=mat[:])
-
-
-def space_fill(object space, BaseSimulation sim, dict values, double lambda0, bint zero_tem00_gouy):
-    r"""
-    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
-    to the `space` component.
-
-    The space component propagates a light field over a length :math:`L` with index of refraction
-    :math:`n_r`. The product :math:`n_rL` is, by definition in Finesse, always a multiple of the default
-    laser wavelength :math:`\lambda_0`. This defines a *macroscopic length*.
-
-    .. _fig_space_couplings:
-    .. figure:: ../images/space.*
-        :align: center
-
-        Field couplings for a space.
-
-    The propagation only affects the phase of the field (in the plane-wave picture):
-
-    .. math::
-        s_1 = s_2 = \exp{\left(-i(\omega_0 + \Delta\omega) n_rL / c\right)}
-        = \exp{\left(-i\Delta\omega n_rL / c\right)},
-
-    where :math:`\exp{\left(-i\omega_0 n_rL / c\right)} = 1` following from the definition of macroscopic lengths
-    above. The quantity :math:`\Delta\omega` is the offset to the default (angular) frequency :math:`\omega`.
-
-    In the modal picture, Gouy phases are accumulated over space components. This results in the coupling equation
-    including these phase terms such that each field of a different mode order has a different phase accumulation:
-
-    .. math::
-        s_{1, \mathrm{nm}} = s_{2, \mathrm{nm}} = \exp{\left(-i(\Delta\omega n_rL / c + n\psi_x + m\psi_y)\right)},
-
-    where :math:`n, m` are the mode indices and :math:`\psi_x, \psi_y` are the Gouy phases of the space in tangential
-    and sagittal planes, respectively. Note that if the flag `zero_tem00_gouy` is false, then :math:`n \rightarrow n + 1/2`
-    and :math:`m \rightarrow m + 1/2`.
-
-    Parameters
-    ----------
-    space : :class:`finesse.components.space.Space`
-        The mirror object to fill.
-
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    lambda0 : float
-        Wavelength of the laser beam light for the model.
-
-    zero_tem00_gouy : bool
-        Flag for whether the gouy phase of the :math:`\mathrm{HG}_{00}` mode should be zeroed or not.
+    def __cinit__(self):
+       self.func = NULL
+
+    @staticmethod
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f):
+        cdef FillFuncWrapper out = FillFuncWrapper()
+        out.func = f
+        return out
+
+cdef class OutputFuncWrapper:
     """
-    cdef:
-        double f0 = C_LIGHT / lambda0
-        double nr = values['nr']
-        double L = values['L']
-        double pre_factor = 2 * PI * nr * L / C_LIGHT
-        double epsilon0_c = sim.model._EPSILON0_C
-        double fval
-        double f_car
-        double fs
-        double phi
-        complex_t factor
+    Helper class for wrapping a C fill function that
+    can be referenced from Python by objects. This
+    allows a direct C call to the function from other
+    cdef functions.
 
-        double gouy_x = space._gouy_x
-        double gouy_y = space._gouy_y
+    Example
+    -------
+    Create a C function then wrap it using this class:
 
-        Py_ssize_t field_idx
-        int n, m
-        double ni, mi, gouy
+    >>>> cdef void c_output(DetectorWorkspace ptr_ws):
+    >>>>    cdef PDWorkspace ws = <PDWorkspace>ptr_ws
+    >>>>    ...
+    >>>>
+    >>>> fill = OutputFuncWrapper.make_from_ptr(c_fill)
+    """
+    def __cinit__(self):
+       self.func = NULL
 
-        complex_t* couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
-        np.ndarray[complex_t, ndim=1] a = np.asarray(<complex_t[:sim.nhoms]>couplings)
+    def __call__(self, ws):
+        return self.func(ws)
 
-        np.ndarray[double, ndim=2] _Is = space._Is
+    @staticmethod
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f):
+        cdef OutputFuncWrapper out = OutputFuncWrapper()
+        out.func = f
+        return out
 
-        bint is_lower_sb
 
-    for freq in sim.frequencies:
-        fval = <double>freq.f
-        phi = pre_factor * fval
+class Connections:
+    """This is a container object for storing the connection submatrices defined by
+    a component. This is used in the default case where no optimised C class is provided."""
+    def __init__(self, sim):
+        self.sim = sim
 
-        # Need to conjugate lower sideband in audio calculations
-        is_lower_sb = sim.is_audio and freq.audio_order == -1
 
-        for field_idx in range(sim.nhoms):
-            n = sim.homs_view[field_idx][0]
-            m = sim.homs_view[field_idx][1]
+class ElementValues:
+    """Standard Python object which is used to store an Elements Parameter values.
+    This is used in the default case where no optimised C class is provided."""
+    pass
 
-            if zero_tem00_gouy:
-                ni = n
-                mi = m
-            else:
-                ni = n + 0.5
-                mi = m + 0.5
 
-            gouy = ni * gouy_x + mi * gouy_y
-            couplings[field_idx] = cexp(1j * (-phi + gouy))
+cdef class BaseCValues:
+    """Base class that elements should use for storing their parameter
+    values. This contains a generic method for storing a pointers to the
+    double parameter values, which is intialised using `setup()`.
 
-        with sim.component_edge_fill(space, 'p1.i->p2.o', freq, freq, is_lower_sb) as mat:
-            mat[:] = a * _Is
-        with sim.component_edge_fill(space, 'p2.i->p1.o', freq, freq, is_lower_sb) as mat:
-            mat[:] = a * _Is
+    Each Parameter of an element should result in a double. This won't handle
+    any other types of data.
+    """
+    def __cinit__(self):
+        self.ptr = NULL
+        self.N = 0
 
-        if sim.is_audio:
-            carrier = sim.DC
-            fs = sim.model.fsig.f.eval()
+    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
+        if self.ptr != NULL:
+            raise ValueError("Memory already allocated")
+        if data_start == NULL:
+            raise ValueError("data_start == NULL")
 
-            # Carrier field amplitudes
-            _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
-            c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        self.params = params
+        self.N = data_size//sizeof(double)
 
-            _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
-            c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+        if len(self.params) != self.N:
+            raise ValueError("Tuple of parameters and length of double pointers does not mactch")
 
-            if freq.audio_order < 0:
-                # Need to conjugate the carrier as we carry the conjugate of
-                # the lower sideband everywhere.
-                c_p1_i = c_p1_i.conj()
-                c_p2_i = c_p2_i.conj()
+        self.ptr = <double**> calloc(self.N, sizeof(double*))
 
-            f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
+        if not self.ptr:
+            raise MemoryError()
 
-            factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
-            factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * fval)))
+        memcpy(self.ptr, data_start, data_size)
 
-            # TODO (pjj): these seem to be the correct equations from the manual, but don't match
-            # finesse 2 - where do the above equations come from?
-            #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
-            #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
+    def __dealloc__(self):
+        if self.ptr != NULL:
+            free(self.ptr)
+            self.ptr = NULL
 
-            with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
-                np.multiply(c_p2_i, factor, out=mat[:])
-            with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
-                np.multiply(c_p1_i, factor, out=mat[:])
+    cdef get_param_ptr(self, unicode name, double**ptr):
+        """Get a C pointer to where an elements parameter values should be stored.
 
-    free(couplings)
+        Parameters
+        ----------
+        name : unicode
+            Name of the parameter
+        ptr : double*
+            Pointer to where the parameter pointer should be stored
+        """
+        if self.ptr == NULL:
+            raise ValueError("Value storage pointers not set")
+        if ptr == NULL:
+            raise ValueError("ptr is NULL")
 
-# TODO (sjr) document in similar style to other functions in this extension
-def modulator_fill(object modulator, BaseSimulation sim, dict values, dict cporders, unicode mod_type):
-    cdef:
-        double phi = Math.radians(values["phase"])
-        double phi_factor = phi
-        double midx = values["midx"]
+        idx = self.params.index(name)
+        if self.ptr[idx] == NULL:
+            raise ValueError(f"Pointer to {name} double is NULL")
 
-        int order = modulator.order
-        int N_order = 2 * order + 1
-        np.ndarray[double, ndim=1] orders = np.zeros(N_order)
+        ptr[0] = self.ptr[idx]
 
-        Py_ssize_t i
 
-        bint am = mod_type == "am"
-        bint positive_only = modulator.positive_only
+cdef class ElementWorkspace:
+    """
+    This is the most basic workspace for a model element. It keeps track of the owner element and
+    its parameter values in the `self.values` object.
+    """
+    def __cinit__(self, *args, **kwargs):
+        self.num_changing_parameters = 0
+        self.chprm = NULL
+        self.chprm_target = NULL
+        self.chprm_lambda = NULL
+        self.owner_id = -1
+        self.first = True
 
-        np.ndarray[double, ndim=1] amps
-        double[::1] amps_view
+    def __init__(self, object owner, object values=None):
+        cdef:
+            Parameter p
+            int i
+            object lmd
+        self.owner = owner
 
-    ws : ModulatorWorkspace = sim.ws[modulator]
-
-    for i in range(-order, order + 1):
-        if i < 0:
-            orders[N_order + i] = i
+        if values is None:
+            self.values = ElementValues()
+            self.type_c_values = None
+            self.is_c_values = False
         else:
-            orders[i] = i
+            if not isinstance(values, BaseCValues):
+                raise Exception("Values object should be a derivative of BaseCValues")
 
-    if am: # amplitude modulation
-        amps = 0.25 * midx * np.ones(N_order)
-        amps_view = amps
-        amps_view[0] = 1.0 - 0.5 * midx
-    else: # phase modulation
-        amps = np.array(jn(orders, midx))
-        amps_view = amps
-        phi_factor += 0.5 * PI
+            self.values = values
+            self.type_c_values = type(values)
+            self.is_c_values = True
 
-    phases = np.exp(1j * phi_factor * orders)
+            # Here we setup for fast parameter setting by storing
+            # the pyobject pointers to Parameters and also a double
+            # pointer to the value
+            for p in owner.parameters:
+                if p.is_changing:
+                    self.num_changing_parameters += 1
 
-    if positive_only:
-        amps_view[0] = 1.0 - 0.5 * (1.0 - amps_view[0])
+            if self.num_changing_parameters > 0:
+                self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
+                self.chprm_lambda = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                i = 0
+                for p in owner.parameters:
+                    if p.is_changing:
+                        if p.state == ParameterState.Symbolic:
+                            lbd = p.lambdify()
+                            self.chprm_lambda[i] = <PyObject*>lbd
+                            Py_XINCREF(self.chprm_lambda[i])
 
-        for i in range(-order, 0):
-            amps_view[N_order + i] = 0.0
+                        self.chprm[i] = <PyObject*>p
+                        Py_XINCREF(self.chprm[i])
+                        (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
+                        i += 1
 
-    factors_12 = np.multiply.outer(amps * phases, ws.K12.data)
-    factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
+    cpdef update_parameter_values(self):
+        """Updates the `self.values` container which holds the latest values
+        of this elements parameters.
+        """
+        cdef unicode p
 
-    for (f1, f2), _order in cporders.items():
-        is_lower_sb = sim.is_audio and (f1.audio_order < 0)
-        with sim.component_edge_fill(modulator, "p1.i->p2.o", f1, f2, is_lower_sb) as mat:
-            mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill(modulator, "p2.i->p1.o", f1, f2, is_lower_sb) as mat:
-            mat[:] = factors_21[_order][:]
+        if self.first or not self.is_c_values:
+            # First go just fill everything.
+            # This is fairly slow but robust for any python object...
+            vals, _ = self.owner._eval_parameters()
+            for p in vals:
+                if vals[p] is not None:
+                    setattr(self.values, p, vals[p])
+                else:
+                    setattr(self.values, p, 0)
+
+            self.first = False
+
+        elif self.num_changing_parameters > 0:
+            # Here we do some lower level setting of parameters using pointers
+            # to the workspace.value.parameter double variable to speed things up
+            for i in range(self.num_changing_parameters):
+                if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
+                    raise MemoryError()
+
+                if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
+                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__value
+                elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
+                    self.chprm_target[i][0] = 0 # maybe should be NaN?
+                elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                    self.chprm_target[i][0] = (<object>self.chprm_lambda[i])()
+                else:
+                    raise ValueError("Parameter state was unexpected")
 
 
-def laser_fill_rhs(object laser, BaseSimulation sim, dict values, int fsrc_index):
-    r"""
-    Fills the right hand side (RHS) vector corresponding to the light source `laser`.
+    def __dealloc__(self):
+        if self.num_changing_parameters > 0:
+            for i in range(self.num_changing_parameters):
+                if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                    Py_XDECREF(self.chprm_lambda[i])
 
-    The field amplitude is set as
+                if self.chprm[i] == NULL:
+                    raise MemoryError()
+                Py_XDECREF(self.chprm[i])
 
-    .. math::
-        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
+            if self.chprm != NULL:
+                free(self.chprm)
+                self.chprm = NULL
+            if self.chprm_lambda != NULL:
+                free(self.chprm_lambda)
+                self.chprm_lambda = NULL
+            if self.chprm_target != NULL:
+                free(self.chprm_target)
+                self.chprm_target = NULL
 
-    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
-    the laser.
 
-    Parameters
-    ----------
+cdef class DetectorWorkspace(ElementWorkspace):
+    def __init__(self, object owner, object sims, object values=None):
+        super().__init__(owner, values)
+        self.sims = np.array(sims)
 
-    laser : :class:`finesse.components.laser.Laser`
-        The laser object to fill.
+    cpdef get_output(self):
+        self.update_parameter_values()
+        if self.fn_c is not None:
+            return self.fn_c.func(self)
+        elif self.fn_py is not None:
+            return self.fn_py(self)
+        else:
+            return None
 
-    sim : :class:`finesse.simulations.base.BaseSimulation`
-        A handle to the simulation.
+    def set_output_fn(self, callback):
+        if type(callback) is OutputFuncWrapper:
+            self.fn_c = callback
+        elif callable(callback):
+            self.fn_py = callback
+        else:
+            raise ValueError(f"Callback function {callback} wasn't of type OutputFuncWrapper or a callable object")
 
-    values : dict
-        Dictionary of evaluated model parameters.
 
-    fsrc_index : int
-        Index of source frequency bin.
+cdef class ConnectorWorkspace(ElementWorkspace):
     """
-    cdef:
-        double P = values['P']
-        double phase = values["phase"]
-        double epsilon0_c = sim.model._EPSILON0_C
-        complex_t pc # power coefficient of mode
-        dict power_coeffs = laser.power_coeffs
+    This workspace represents the basic container for storing details
+    for modelling Connector elements - those which form edges and nodes
+    in a model.
+    """
+    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections=None, object values=None):
+        super().__init__(owner, values)
+        self.fn_c = None
+        self.fn_py = None
+        self.fn_rhs_c = None
+        self.fn_rhs_py = None
+        self.refill = refill
+        self.sim = sim
+        self.connections = connections or Connections(sim)
+        self.connection_settings = {}
 
-        # Carrier laser injection
-        complex_t Ein = sqrt(2 * P / epsilon0_c) * cexp(1.0j * Math.radians(phase))
+    def set_fill_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the matrix elements. This can either be a Python function, which
+        accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_c = callback
+        else:
+            self.fn_py = callback
 
-        Py_ssize_t i
-        int n, m
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
 
-    for i in range(sim.nhoms):
-        n = sim.homs_view[i][0]
-        m = sim.homs_view[i][1]
+    def set_fill_rhs_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the RHS vector elements. This can either be a Python function, which
+        accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_rhs_c = callback
+        elif callable(callback):
+            self.fn_rhs_py = callback
+        else:
+            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
 
-        pc = power_coeffs.get((n, m), 0 + 0j)
-
-        sim.set_source(
-            field_idx = (laser.p1.o, fsrc_index, i),
-            vector = Ein*pc,
-        )
-
-def laser_fill_signal(object laser, BaseSimulation sim, dict values):
-    cdef:
-        Py_ssize_t freq_idx, _i
-        Py_ssize_t Nfreqs = len(sim.frequencies)
-        double f = values["f"]
-        double carrier_freq
-        Py_ssize_t car_index
-
-        BaseSimulation DC = sim.DC
-        Py_ssize_t node_id = DC.node_id(laser.p1.o)
-
-        double fs = sim.model.fsig.f.eval()
-        double factor = sim.model._EPSILON0_C * 0.5
-
-        int audio_order
-        double amp_sig = 0.5
-        complex_t phase_sig
-        complex_t freq_sig
-
-    ws : LaserWorkspace = sim.ws[laser]
-
-    for freq_idx in range(Nfreqs):
-        freq = sim.frequencies[freq_idx]
-        carrier = DC.frequencies[freq.audio_carrier_index]
-        carrier_freq = carrier.f
-
-        if not Math.float_eq(f, carrier_freq):
-            with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-                mat[:] *= 0
-
-            with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-                mat[:] *= 0
-
-            with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-                mat[:] *= 0
-            continue
-
-        # NOTE shouldn't need multiplication by corresponding power_coeff
-        #      factor as this was taken into account in DC computations
-        car_index = carrier.index
-        _i = DC.field_fast(node_id, car_index, 0)
-        car = np.atleast_2d(DC.out[_i:(_i + sim.nhoms)]).T
-
-        if freq.audio_order < 0:
-            car = car.conj()
-
-        audio_order = freq.audio_order
-        phase_sig = cexp(1.0j * audio_order * PI * 0.5)
-        freq_sig = cexp(1.0j * 0.5 * PI * (1 - audio_order)) / fs
-
-
-        with sim.component_edge_fill(laser, "amp_sig.i->p1.o", None, freq) as mat:
-            np.matmul(ws.Is, car * factor * amp_sig, out=mat[:])
-
-        with sim.component_edge_fill(laser, "phase_sig.i->p1.o", None, freq) as mat:
-            np.matmul(ws.Is, car * factor * phase_sig, out=mat[:])
-
-        with sim.component_edge_fill(laser, "freq_sig.i->p1.o", None, freq) as mat:
-            np.matmul(ws.Is, car * factor * freq_sig, out=mat[:])
-
-
-cdef complex_t free_mass_tf(double f) nogil:
-    cdef:
-        double PI2 = 2 * PI
-        complex_t num = 1 + 0j
-        double denom = -1 * (PI2 * f) * (PI2 * f)
-
-    return num / denom
-
-
-cdef complex_t transfer_func(double gain, double phase, const complex_t[::1] poles,
-        const complex_t[::1] zeros, double f) nogil:
-    cdef:
-        double PI2 = 2 * PI
-        complex_t s = 1j * PI2 * f
-        complex_t num = gain * cexp(1j * phase)
-        complex_t denom = 1
-        Py_ssize_t Nz = zeros.shape[0]
-        Py_ssize_t Np = poles.shape[0]
-        Py_ssize_t i
-
-    for i in range(Nz):
-        num *= s - zeros[i];
-    for i in range(Np):
-        denom *= s - poles[i]
-    return num / denom
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)

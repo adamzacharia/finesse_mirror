@@ -26,7 +26,7 @@ class FilterZPK(Connector):
 
         return scipy.signal.freqs_zpk(*self.zpk, 2 * np.pi * f)[1]
 
-    def _on_build(self, sim):
+    def _on_init(self, sim):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
         self.__I = np.eye(sim.nhoms, dtype=np.complex128)
 

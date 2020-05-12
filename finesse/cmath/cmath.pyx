@@ -42,16 +42,8 @@ cdef extern from "math.h" nogil:
     double log(double x)
     double sin(double arg)
     double sqrt(double arg)
+    double asin(double arg)
     int isfinite(float arg)
-
-cdef extern from "../constants.h":
-    long double PI
-    double TWO_ON_PI_QRT # (2/pi)^{1/4}
-    double ROOT2
-    double complex COMPLEX_0 # 0 + 0i
-    double complex COMPLEX_1 # 1 + 0i
-
-ctypedef np.complex128_t complex_t
 
 #ctypedef fused real_numeric_t: # non-complex numeric type
 #    short

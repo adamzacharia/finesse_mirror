@@ -206,7 +206,7 @@ class DigraphSimulationBase(BaseSimulation):
 
         self._initialise()
 
-        self._initial_fill()
+        self.initial_fill()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix

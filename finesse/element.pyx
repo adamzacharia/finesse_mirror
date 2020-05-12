@@ -1,3 +1,4 @@
+# cython: profile=True
 """
 The fundamental elements of a Finesse model - including parameters,
 symbols and operations.
@@ -12,6 +13,7 @@ import weakref
 import numpy as np
 
 from finesse import constants
+
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.utilities import check_name
 from finesse.utilities.misc import construct_grids
@@ -19,6 +21,10 @@ from copy import deepcopy
 
 import operator
 import logging
+import regex as re
+
+c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -74,10 +80,9 @@ op_repr = {
     operator.neg: "-{}",
     operator.pos: "-{}",
     operator.abs: "|{}|",
-    np.conj: "conj{}",
+    np.conj: "conj({})",
     np.sqrt: "√({})",
 }
-
 
 def display(a):
     """
@@ -311,6 +316,7 @@ class ParameterRef(Symbol):
 
     def __init__(self, param):
         self.__param = weakref.ref(param)
+        self.__name = f"{self.owner.name}.{self.parameter.name}"
 
     @property
     def parameter(self):
@@ -318,7 +324,7 @@ class ParameterRef(Symbol):
 
     @property
     def name(self):
-        return f"{self.owner.name}.{self.parameter.name}"
+        return self.__name
 
     @property
     def owner(self):
@@ -361,6 +367,7 @@ class ParameterRef(Symbol):
         return result
 
     def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
+        #print(self)
         kw_name = self.name.replace(".", "_")
         kw_value = kwargs.get(kw_name)
         if kw_value is not None:
@@ -389,28 +396,38 @@ def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
 
-class Rebuild(Flag):
-    NA = auto()  # No rebuild required
-    PlaneWave = auto()
-    Frequencies = auto()
-    HOM = auto()
-
-
-class Parameter:
+cdef class Parameter:
     def __init__(self, name, value, units, flag, component):
         self.__value = value
         self.__units = units
         self.__name = name
+        self.__full_name = f"{component.name}.{name}"
         self.__component = weakref.ref(component)
+        self.__component_type = type(component)
         self._locked = False
         self.__rebuild_flag = flag
         self.__is_tunable = False
+        self.__update_state()
+        self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
         self.__resolving = False
 
+    cdef __cdeepcopy__(self, Parameter new, dict memo):
+        new.__units = self.__units
+        new.__name = self.__name
+        new.__full_name = self.__full_name
+        new._locked = self._locked
+        new.__is_tunable = self.__is_tunable
+        new.state = self.state
+        new.__rebuild_flag = self.__rebuild_flag
+        new.__value = deepcopy(self.__value, memo)
+        new.__component_type = self.__component_type
+        new.__validator = self.__validator
+
     def __deepcopy__(self, memo):
-        new = object.__new__(type(self))
+        new = Parameter.__new__(Parameter)
         memo[id(self)] = new
-        new.__dict__.update(deepcopy(self.__dict__, memo))
+        self.__cdeepcopy__(new, memo)
+
         # Manually update the weakrefs to be correct
         id_component = id(self.component)
 
@@ -430,11 +447,28 @@ class Parameter:
             memo[id(self.__component()._model)].after_deepcopy.append(update_later)
         else:
             new.__component = weakref.ref(memo[id(self.component)])
+
         return new
+
+    cdef __update_state(self):
+        if isinstance(self.__value, (float, int)):
+            self.state = ParameterState.Numeric
+        elif self.__value is None:
+            self.state = ParameterState.NONE
+        elif isinstance(self.__value, Symbol):
+            self.state = ParameterState.Symbolic
+        elif callable(self.__value):
+            self.state = ParameterState.Unresolved
+        else:
+            raise Exception("Unexpected input")
 
     @property
     def rebuild(self):
         return self.__rebuild_flag
+
+    @property
+    def full_name(self):
+        return self.__full_name
 
     @property
     def ref(self):
@@ -442,20 +476,20 @@ class Parameter:
 
     @property
     def is_changing(self):
-        if isinstance(self.value, Symbol):
+        if self.state == ParameterState.Symbolic:
             return self.value.is_changing
         else:
-            return self.is_tunable
+            return self.__is_tunable
 
     @property
     def is_tunable(self):
         return self.__is_tunable
 
     @is_tunable.setter
-    def is_tunable(self, value):
-        if self.locked:
+    def is_tunable(self, bint value):
+        if self._locked:
             raise ParameterLocked()
-        if value and isinstance(self.__value, Symbol):
+        if self.state == ParameterState.Symbolic:
             raise Exception(
                 f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
             )
@@ -466,11 +500,34 @@ class Parameter:
         self.__resolving = True
 
         if callable(self.value):
-            self.value = self.value(self.__component()._model)
+            self.value = self.value(self.component._model)
 
         self.__resolving = False
+        self.__update_state()
 
-    def eval(self, keep_changing_symbols=False):
+    def lambdify(self, *args):
+        """Returns a lambda function that returns the value of this parameter.
+
+        Parameters in a symbolic function can be kept as variables by passing
+        the Parameter object as optional arguments. The returned lambda function
+        will then have len(args) arguments - effectively subsituting values at
+        call time.
+        """
+        if self.state == ParameterState.Symbolic:
+            refs = {**self.component._model.elements, **FUNCTIONS}
+            sym_str = str(self.value)
+            ARGS = []
+            for i, arg in enumerate(args):
+                ARGS.append(arg.full_name.replace('.','__'))
+                sym_str = c_reference.sub(ARGS[-1], sym_str)
+
+            return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
+        else:
+            if len(args) > 0:
+                raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
+            return lambda: self.value
+
+    def eval(self, bint keep_changing_symbols=False):
         """
         Evaluates the value of this parameter. If the parameter
         is dependant on some symbolic statement this will evaluate
@@ -478,16 +535,15 @@ class Parameter:
         should be used when filling in matrices for computing solutions
         of a model.
         """
-        self.resolve()
-        if hasattr(self.value, "eval"):
+        if self.state == ParameterState.Unresolved:
+            self.resolve()
+
+        if self.state == ParameterState.Symbolic:
             y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
-
-            fn = ModelElement._validators[type(self.owner)][self.name]
-
-            if fn is None:
+            if self.__validator is None:
                 return y
             else:
-                return fn(self.owner, y)
+                return self.__validator(self.owner, y)
 
         else:
             return self.value
@@ -516,26 +572,35 @@ class Parameter:
 
         if self.locked:
             raise ParameterLocked()
-        if self.__is_tunable and is_symbol:
+
+        if is_symbol:
+            for p in value.parameters():
+                if p == self.ref:
+                    raise ValueError(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+
+        if self.__is_tunable and self.state == ParameterState.Symbolic:
             LOGGER.warn(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
                 "value is symbolic, is_tunable was previously True."
             )
             self.__is_tunable = False
 
-        if is_symbol:
-            for p in value.parameters():
-                if p == self.ref:
-                    raise ValueError(
-                        f"Cannot set value of {self.component.name}.{self.name} to refer to itself"
-                    )
-
-
-        fn = ModelElement._validators[type(self.owner)][self.name]
-        if fn is None or not isinstance(value, numbers.Number):
+        if self.__validator is None or not isinstance(value, numbers.Number):
             self.__value = value
         else:
-            self.__value = fn(self.owner, value)
+            self.__value = self.__validator(self.owner, value)
+
+        self.__update_state()
+
+    cdef set_double_value(self, double value):
+        """
+        UNSAFE!
+        Only use when you know the parameter should be changing.
+        """
+        if self.__validator is None:
+            self.__value = value
+        else:
+            self.__value = self.__validator(self.owner, value)
 
     @property
     def units(self):
@@ -594,35 +659,38 @@ class Parameter:
         else:
             return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
 
-    def __pow__(self, power):
+    def __pow__(self, power, order):
         return self.value ** power
 
-    def __mul__(self, other):
-        return other * self.value
+    def __mul__(A, B):
+        if type(A) is Parameter:
+            return A.value * B
+        else:
+            return A * B.value
 
-    def __rmul__(self, other):
-        return other * self.value
+    def __add__(A, B):
+        if type(A) is Parameter:
+            return A.value + B
+        else:
+            return A + B.value
 
-    def __add__(self, other):
-        return other + self.value
+    def __sub__(A, B):
+        if type(A) is Parameter:
+            return A.value - B
+        else:
+            return A - B.value
 
-    def __radd__(self, other):
-        return other + self.value
+    def __floordiv__(A, B):
+        if type(A) is Parameter:
+            return A.value // B
+        else:
+            return A // B.value
 
-    def __sub__(self, other):
-        return self.value - other
-
-    def __rsub__(self, other):
-        return other - self.value
-
-    def __floordiv__(self, other):
-        return self.value // other
-
-    def __truediv__(self, other):
-        return self.value / other
-
-    def __rtruediv__(self, other):
-        return other / self.value
+    def __truediv__(A, B):
+        if type(A) is Parameter:
+            return A.value / B
+        else:
+            return A / B.value
 
     def __complex__(self):
         return complex(self.value)
@@ -730,9 +798,10 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
 
-    def __new__(cls, *args, **kwargs):
+    def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance._params = []
+        instance._ModelElement__name = name
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
@@ -864,4 +933,5 @@ class ModelElement:
         # reuse just one.
         for p in self._params_changing:
             self._params_evald[p.name] = p.eval()
+
         return self._params_evald, self._params_changing

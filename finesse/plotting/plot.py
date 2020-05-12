@@ -3,7 +3,6 @@ import logging
 import numpy as np
 
 import finesse.detectors as fd
-import finesse.locks as fl
 
 from finesse.plotting.tools import add_colorbar
 
@@ -19,6 +18,7 @@ class Plotter:
 
     def __init__(self, solution):
         self.out = solution
+
         self._model = self.out._model
 
         # figure size scaling and layout
@@ -78,40 +78,6 @@ class Plotter:
 
         return detectors
 
-    def __get_locks(self, locks=None):
-        if locks is None:
-            locks = self._model.locks
-
-        elif isinstance(locks, str) or isinstance(locks, fl.Lock):
-            locks = [locks]
-
-        elif hasattr(locks, "__getitem__") and all(
-            isinstance(l, (str, fl.Lock)) for l in locks
-        ):
-            pass
-
-        else:
-            LOGGER.warning("Invalid 'locks' argument passed to plotting.")
-            locks = []
-
-        for i, lock in enumerate(locks):
-            if isinstance(lock, str):
-                element = self._model.elements.get(lock)
-
-                msg = ""
-                if element is None:
-                    msg = "No object named %s found in the model."
-                if not isinstance(element, fl.Lock):
-                    msg = "Object %s is not a lock!"
-
-                if msg:
-                    LOGGER.warning(msg, lock)
-                    continue
-
-                locks[i] = element
-
-        return locks
-
     def __do_scaling_and_layout(self, figures):
         done = set()
         for figs_t in figures.values():
@@ -161,21 +127,18 @@ class Plotter:
         else:
             func = Plotter.plt.ylabel
 
-        if issubclass(type(obj), fl.Lock):
-            label = "Feedback signal [a.u]"
-        else:
-            if obj.label is None:
-                label = ""
-                LOGGER.warning(
-                    "Detector %s has no label, unable to set output "
-                    "axis label for this detector.",
-                    obj.name,
-                )
+        if obj.label is None:
+            label = ""
+            LOGGER.warning(
+                "Detector %s has no label, unable to set output "
+                "axis label for this detector.",
+                obj.name,
+            )
 
-            label = f"{obj.label}"
+        label = f"{obj.label}"
 
-            if obj.unit:
-                label += f" [{obj.unit}]"
+        if obj.unit:
+            label += f" [{obj.unit}]"
 
         func(label)
 
@@ -965,7 +928,6 @@ class Plotter:
     def plot(
         self,
         detectors=None,
-        locks=None,
         log=False,
         logx=False,
         logy=False,
@@ -1064,7 +1026,6 @@ class Plotter:
             A dictionary of `detector.name : animation` mappings.
         """
         detectors = self.__get_detectors(detectors)
-        locks = self.__get_locks(locks)
 
         detector_type_map = {}
         bp_detector_map = {}
@@ -1086,12 +1047,6 @@ class Plotter:
                     detector_type_map[type(detector)].append(detector)
                 else:
                     detector_type_map[type(detector)] = [detector]
-
-        for lock in locks:
-            if type(lock) in detector_type_map:
-                detector_type_map[type(lock)].append(lock)
-            else:
-                detector_type_map[type(lock)] = [lock]
 
         if cmap is None:
             cmap = Plotter.plt.get_cmap()

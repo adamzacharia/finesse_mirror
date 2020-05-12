@@ -13,21 +13,6 @@ def test_numbers_with_float_exponents_are_invalid(parser):
         parser.parse(f"laser l1 3.141e2.2")
 
 
-def test_complex_numbers(parser):
-    """Test that complex numbers parse property."""
-    model = parser.parse(f"laser l1 -3j")
-    assert complex(model.l1.P) == complex("-3j")
-
-    model = parser.parse(f"laser l1 -3.141j")
-    assert complex(model.l1.P) == complex("-3.141j")
-
-    model = parser.parse(f"laser l1 3e-2j")
-    assert complex(model.l1.P) == complex("3e-2j")
-
-    model = parser.parse(f"laser l1 3.141e-3j")
-    assert complex(model.l1.P) == complex("3.141e-3j")
-
-
 @pytest.mark.parametrize(
     "prefix,exponent",
     (

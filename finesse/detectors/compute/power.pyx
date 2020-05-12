@@ -1,7 +1,8 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
 
 cimport numpy as np
 import numpy as np
+import cython
 
 from finesse.cmath.cmath cimport conj, creal, cimag, cexp, carg, cabs
 from finesse.cmath.cmath cimport sqrt, sin, cos
@@ -12,14 +13,32 @@ from finesse.cmath cimport Gaussian
 from finesse.cmath cimport HOM
 
 from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport frequency_info_t
+from finesse.components.matrixfill cimport (
+    DetectorWorkspace,
+    BaseCValues,
+    OutputFuncWrapper,
+    fptr_c_fill,
+    fptr_c_output,
+)
+from finesse.element cimport Parameter
+
+cimport finesse.constants
 
 from libc.math cimport isnan
+from libc.stdlib cimport calloc, realloc, free
 
-cdef extern from "stdlib.h" nogil:
-    void  free(void* ptr)
-    void* malloc(size_t size)
-    void* calloc(size_t num, size_t size)
-
+ctypedef (double*,) ptr_tuple_1
+ctypedef (double*, double*) ptr_tuple_2
+ctypedef (double*, double*, double*) ptr_tuple_3
+ctypedef (double*, double*, double*, double*) ptr_tuple_4
+ctypedef (double*, double*, double*, double*, double*) ptr_tuple_5
+ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
+ctypedef (double*, double*, double*, double*, double*, double*, double*) ptr_tuple_7
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "../../constants.h":
     double complex COMPLEX_0
@@ -27,13 +46,365 @@ cdef extern from "../../constants.h":
 cdef:
     double NAN = 0.0/0.0
 
-cdef class PDWorkspace:
-    cdef:
+
+cdef class PD1Values(BaseCValues):
+    cdef public:
+        double f
+        double phase
+
+    def __init__(self):
+        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
+        cdef tuple params = ("f", "phase")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+
+cdef class PD1Workspace(DetectorWorkspace):
+    cdef public:
+        bint output_real
         BaseSimulation DC
         BaseSimulation AC
-        Py_ssize_t dc_node_id
-        Py_ssize_t ac_node_id
-        const int[:, ::1] homs
+        int dc_node_id
+        int ac_node_id
+        int[:,::1] homs
+        bint is_f_changing
+        bint is_phase_changing
+        bint is_audio_mixing
+        complex_t Aij
+        PD1Values v
+    cdef:
+        Py_ssize_t num_pre_set_beats
+        Py_ssize_t* pre_set_beats[2] # 2 x num_pre_set_beats
+
+    def __cinit__(self, *args):
+        self.num_pre_set_beats = 0
+        self.pre_set_beats[0] = NULL
+        self.pre_set_beats[1] = NULL
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims, PD1Values())
+        self.v = <PD1Values>self.values
+
+    cpdef update_beats(self):
+        """
+        Requires full initialisation and `self.update_parameter_values` calling
+        before using
+        """
+        cdef:
+            list beats = []
+            frequency_info_t f1, f2
+            Py_ssize_t i, j, n, prev_num_beats
+
+        prev_num_beats = self.num_pre_set_beats
+
+        for i in range(self.DC.num_frequencies):
+            f1 = self.DC.frequency_info[i]
+            for j in range(self.DC.num_frequencies):
+                f2 = self.DC.frequency_info[j]
+                if f1.f - f2.f == self.v.f:
+                    beats.append((
+                        self.DC.field_fast(self.dc_node_id, f1.index, 0),
+                        self.DC.field_fast(self.dc_node_id, f2.index, 0),
+                    ))
+
+        self.num_pre_set_beats = len(beats)
+
+        if self.num_pre_set_beats > 0:
+            if prev_num_beats > 0:
+                self.pre_set_beats[0] = <Py_ssize_t*>realloc(
+                    self.pre_set_beats[0],
+                    self.num_pre_set_beats
+                    )
+                self.pre_set_beats[1] = <Py_ssize_t*>realloc(
+                    self.pre_set_beats[1],
+                    self.num_pre_set_beats
+                    )
+            else:
+                self.pre_set_beats[0] = <Py_ssize_t*>calloc(
+                    self.num_pre_set_beats,
+                    sizeof(Py_ssize_t)
+                    )
+                self.pre_set_beats[1] = <Py_ssize_t*>calloc(
+                    self.num_pre_set_beats,
+                    sizeof(Py_ssize_t)
+                    )
+
+            for n in range(self.num_pre_set_beats):
+                self.pre_set_beats[0][n] = beats[n][0]
+                self.pre_set_beats[1][n] = beats[n][1]
+
+        elif prev_num_beats > 0:
+            self.__dealloc__()
+
+    def __dealloc__(self):
+        if self.pre_set_beats[0] != NULL:
+            free(self.pre_set_beats[0])
+        if self.pre_set_beats[1] != NULL:
+            free(self.pre_set_beats[1])
+
+
+pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd1_AC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+    cdef:
+        PD1Workspace ws = <PD1Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp
+
+    ws.Aij = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        tmp = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index)
+        ws.Aij += conj(tmp) * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index)
+        # lower sideband conjugate is modelled
+        ws.Aij += tmp * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_lower_index)
+
+    # Factor of two because of signal scaling
+    if ws.output_real:
+        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+        return 2 * tmp.real * ws.AC.model_data.EPSILON0_C * 0.5
+    else:
+        return 2 * ws.Aij * ws.AC.model_data.EPSILON0_C * 0.5
+
+
+pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd1_DC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+    cdef:
+        PD1Workspace ws = <PD1Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp
+
+    ws.Aij = 0
+
+    if ws.num_pre_set_beats > 0:
+        for n in range(ws.num_pre_set_beats):
+            # Get the RHS view indices
+            i = ws.pre_set_beats[0][n]
+            j = ws.pre_set_beats[1][n]
+            ws.Aij += ws.DC.out_view[i] * conj(ws.DC.out_view[j])
+    else:
+        # Do dumb thing and check everything if we have/can not optimise
+        for i in range(ws.DC.num_frequencies):
+            f1 = ws.DC.frequency_info[i]
+            for j in range(ws.DC.num_frequencies):
+                f2 = ws.DC.frequency_info[j]
+                if f1.f - f2.f == ws.v.f:
+                    ws.Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+    if ws.v.phase:
+        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+    else:
+        tmp = ws.Aij
+
+    if ws.output_real:
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+    else:
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+cdef class PD2Values(BaseCValues):
+    cdef public:
+        double f1
+        double phase1
+        double f2
+        double phase2
+
+    def __init__(self):
+        cdef ptr_tuple_4 ptr = (&self.f1, &self.phase1, &self.f2, &self.phase2)
+        cdef tuple params = ("f1", "phase1", "f2", "phase2")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+cdef class PD2Workspace(DetectorWorkspace):
+    cdef public:
+        bint output_real
+        BaseSimulation DC
+        BaseSimulation AC
+        int dc_node_id
+        int ac_node_id
+        int[:,::1] homs
+        bint is_f1_changing
+        bint is_f2_changing
+        bint is_phase1_changing
+        bint is_phase2_changing
+        bint is_audio_mixing
+        complex_t z1
+        complex_t z2
+        PD2Values v
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims, PD2Values())
+        self.v = <PD2Values>self.values
+
+pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd2_DC_output(DetectorWorkspace dws):
+    """This expects a `PD2Workspace` input"""
+    cdef:
+        PD2Workspace ws = <PD2Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp, phs
+        double f_plus = ws.v.f1 + ws.v.f2
+        double f_minus = ws.v.f2 - ws.v.f1
+
+    ws.z1 = 0
+    ws.z2 = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        for j in range(ws.DC.num_frequencies):
+            f2 = ws.DC.frequency_info[j]
+            if f1.f - f2.f == f_plus:
+                ws.z1 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+            if f1.f - f2.f == f_minus:
+                ws.z2 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index) *
+                    conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index)))
+
+    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    tmp = ws.z1 * phs + ws.z2 * conj(phs)
+
+    if ws.v.phase2:
+        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+
+    if ws.output_real:
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+    else:
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_pd2_AC_output(DetectorWorkspace dws):
+    """This expects a `PD2Workspace` input"""
+    cdef:
+        PD2Workspace ws = <PD2Workspace> dws
+        frequency_info_t f1, f2
+        Py_ssize_t i, j, n
+        complex_t tmp, phs, car
+        double df
+        double f_plus = ws.v.f1 + ws.v.f2
+        double f_minus = ws.v.f2 - ws.v.f1
+
+    ws.z1 = 0
+    ws.z2 = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        for j in range(ws.DC.num_frequencies):
+            f2 = ws.DC.frequency_info[j]
+            df = f1.f - f2.f
+            if df == ws.v.f1 or -df == ws.v.f1:
+                car = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index)
+                ws.z1 += car * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index)
+                ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_upper_index) * conj(car)
+
+    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
+    tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
+
+    if ws.v.phase2:
+        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+
+    if ws.output_real:
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+    else:
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+
+
+
+
+
+
+
+cdef class PD0Workspace(DetectorWorkspace):
+    cdef public:
+        BaseSimulation DC
+        int dc_node_id
+        int[:,::1] homs
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+
+pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_pd0_DC_output(DetectorWorkspace dws):
+    """This expects a `PD1Workspace` input"""
+    cdef:
+        PD0Workspace ws = <PD0Workspace> dws
+        Py_ssize_t i
+        frequency_info_t f1
+        double tmp = 0
+
+    for i in range(ws.DC.num_frequencies):
+        f1 = ws.DC.frequency_info[i]
+        tmp += cabs(ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index))**2
+
+    return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+cdef class ADWorkspace(DetectorWorkspace):
+    cdef public:
+        BaseSimulation sim
+        Py_ssize_t idx
+        double sqrt_2epsc0
+        bint is_f_changing
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+        self.sqrt_2epsc0 = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+
+
+ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_ad_single_field_output(DetectorWorkspace dws):
+    cdef ADWorkspace ws = <ADWorkspace> dws
+    return ws.sqrt_2epsc0 * ws.sim.out_view[ws.idx]
+
+ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
+    cdef ADWorkspace ws = <ADWorkspace> dws
+    return ws.sqrt_2epsc0 * conj(ws.sim.out_view[ws.idx])
+
+
+
+
+
+
+
+
+cdef class PDWorkspace(DetectorWorkspace):
+    cdef:
+        public BaseSimulation DC
+        public BaseSimulation AC
+        public Py_ssize_t dc_node_id
+        public Py_ssize_t ac_node_id
+        public int[:, ::1] homs
         const int[:, ::1] mask
         bint mode_is_network
         double[:, :, :, ::1] beat_factors
@@ -44,22 +415,16 @@ cdef class PDWorkspace:
         complex_t[::1] zview
 
     def __init__(self,
+                owner,
+                sims,
                 int N_demods,
                 double EPSILON0_C,
-                BaseSimulation DC,
-                BaseSimulation AC,
-                Py_ssize_t dc_node_id,
-                Py_ssize_t ac_node_id,
-                const int[:, ::1] homs,
                 const int[:, ::1] mask,
                 bint mode_is_network,
                 beat_factors=None):
-        self.DC = DC
-        self.AC = AC
+
+        super().__init__(owner, sims)
         self.EPSILON0_C = EPSILON0_C
-        self.dc_node_id = dc_node_id
-        self.ac_node_id = ac_node_id
-        self.homs = homs
         self.mask = mask
         self.mode_is_network = mode_is_network
         self.beat_factors = beat_factors
@@ -69,7 +434,8 @@ cdef class PDWorkspace:
         self.num_mixes = 1 + self.num_demod * (self.num_demod - 1) / 2
         self.fmix_view = np.ones((self.num_mixes, self.num_demod))
         self.zview = np.zeros(self.num_mixes, dtype=np.complex128)
-        # Only needs to be
+        # TODO ddb - I think the mix table only needs to be made once
+        # Might need to update if the demod frequencies change
         _create_mix_table(self.num_demod, self.fmix_view)
 
 def mixer_pd_output(PDWorkspace ws,
@@ -294,7 +660,7 @@ cdef complex_t compute_amplitude(
         int n, m
         bint mixed = False
 
-    if not np.isnan(f_ref):
+    if not isnan(f_ref):
         mixed = True
 
     for field_idx in range(N):
@@ -333,7 +699,7 @@ cdef complex_t compute_amplitude_beats(
         double pd_factor
         bint mixed = False
 
-    if f_ref != NAN:
+    if ~isnan(f_ref):
         mixed = True
 
     for field_idx_outer in range(N):
@@ -378,92 +744,67 @@ cdef complex_t compute_mode_amplitude(
     int *transfer,
     double f_ref,
     bint mixed
-):
+) nogil:
     cdef:
-        complex_t amplitude = COMPLEX_0
-
-        list frequencies = DC.frequencies
-        list sig_frequencies
-        double f1_f, f2_f
-        Py_ssize_t f1_idx, f2_idx
-        Py_ssize_t Nfreqs = len(frequencies)
-        Py_ssize_t Nsigfreqs
         Py_ssize_t i, j
 
         complex_t inner, outer
+        complex_t amplitude = COMPLEX_0
 
-    if AC is not None:
-        sig_frequencies = AC.frequencies
-        Nsigfreqs = len(sig_frequencies)
-    else:
-        sig_frequencies = []
-        Nsigfreqs = 0
+        frequency_info_t f1, f2
 
-    for i in range(Nfreqs):
-        f1 = frequencies[i]
-        f1_f = f1.f
-        f1_idx = f1.index
-        outer = DC.get_DC_out_fast(dc_node_id, f1_idx, field_idx_outer)
-        for j in range(Nfreqs):
-            f2 = frequencies[j]
-            f2_f = f2.f
+    for i in range(DC.num_frequencies):
+        f1 = DC.frequency_info[i]
+        outer = DC.get_DC_out_fast(dc_node_id, f1.index, field_idx_outer)
+        for j in range(DC.num_frequencies):
+            f2 = DC.frequency_info[j]
             if mixed:
-                if not Math.float_eq(f1_f - f2_f, f_ref):
+                if not Math.float_eq(f1.f - f2.f, f_ref):
                     continue
             else:
-                if not Math.float_eq(f1_f, f2_f):
+                if not Math.float_eq(f1.f, f2.f):
                     continue
 
             transfer[0] |= 1
-
-            f2_idx = f2.index
-
-            inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
-
+            inner = DC.get_DC_out_fast(dc_node_id, f2.index, field_idx_inner)
             amplitude += outer * conj(inner)
 
         if not mixed or AC is None:
             continue
 
-        for j in range(Nsigfreqs):
-            f2 = sig_frequencies[j]
-            f2_f = f2.f
+        for j in range(AC.num_frequencies):
+            f2 = AC.frequency_info[j]
 
-            if not Math.float_eq(f1_f - f2_f, f_ref):
+            if not Math.float_eq(f1.f - f2.f, f_ref):
                 continue
 
             transfer[0] |= 2
 
-            f2_idx = f2.index
+            inner = AC.get_DC_out_fast(ac_node_id, f2.index, field_idx_inner)
 
-            inner = AC.get_DC_out_fast(ac_node_id, f2_idx, field_idx_inner)
             if f2.audio_order < 0:
-                inner = conj(inner)
+                amplitude += outer * inner
+            else:
+                amplitude += outer * conj(inner)
 
-            amplitude += outer * conj(inner)
-
-    if mixed:
-        for i in range(Nsigfreqs):
-            f1 = sig_frequencies[i]
-            f1_f = f1.f
-            f1_idx = f1.index
-            outer = AC.get_DC_out_fast(ac_node_id, f1_idx, field_idx_outer)
+    if AC is not None and mixed:
+        for i in range(AC.num_frequencies):
+            f1 = AC.frequency_info[i]
+            outer = AC.get_DC_out_fast(ac_node_id, f1.index, field_idx_outer)
             if f1.audio_order < 0:
                 outer = conj(outer)
-            for j in range(Nfreqs):
-                f2 = frequencies[j]
-                f2_f = f2.f
+            for j in range(DC.num_frequencies):
+                f2 = DC.frequency_info[j]
 
-                if not Math.float_eq(f1_f - f2_f, f_ref):
+                if not Math.float_eq(f1.f - f2.f, f_ref):
                     continue
 
                 transfer[0] |= 2
 
-                f2_idx = f2.index
-
-                inner = DC.get_DC_out_fast(dc_node_id, f2_idx, field_idx_inner)
+                inner = DC.get_DC_out_fast(dc_node_id, f2.index, field_idx_inner)
 
                 amplitude += outer * conj(inner)
+
     return amplitude
 
 

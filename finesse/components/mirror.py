@@ -19,10 +19,13 @@ from finesse.knm import (
 from finesse.utilities import refractive_index
 from finesse.utilities.maths import transform_q
 
-from finesse.components.matrixfill import mirror_fill, MirrorWorkspace
+from finesse.components.modal.mirror import (
+    mirror_fill,
+    MirrorWorkspace,
+    MirrorConnections,
+)
 from finesse.components.general import Surface, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -94,7 +97,7 @@ class Mirror(Surface):
         signal_gain=1e-9,
     ):
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, MirrorConnections
         )
 
         self._add_port("p1", NodeType.OPTICAL)
@@ -107,16 +110,22 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+            "P1i_P1o", self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+            "P2i_P2o", self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
         )
         self._register_node_coupling(
-            self.p1.i, self.p2.o, interaction_type=InteractionType.TRANSMISSION
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
         self._register_node_coupling(
-            self.p2.i, self.p1.o, interaction_type=InteractionType.TRANSMISSION
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
+            interaction_type=InteractionType.TRANSMISSION,
         )
 
         # Mirror motion couplings
@@ -130,16 +139,16 @@ class Mirror(Surface):
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.phase_sig.i, self.mech.z)
+        self._register_node_coupling("SIGPHS_Z", self.phase_sig.i, self.mech.z)
 
         # Optic to motion couplings
-        self._register_node_coupling(self.p1.i, self.mech.z)
-        self._register_node_coupling(self.p2.i, self.mech.z)
-        self._register_node_coupling(self.p1.o, self.mech.z)
-        self._register_node_coupling(self.p2.o, self.mech.z)
+        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
+        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
+        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
+        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
         # motion to optic coupling: phase coupling on reflection
-        self._register_node_coupling(self.mech.z, self.p1.o)
-        self._register_node_coupling(self.mech.z, self.p2.o)
+        self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
+        self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
 
         self.__changing_check = set((self.R, self.T, self.phi))
 
@@ -253,32 +262,22 @@ class Mirror(Surface):
 
         return M
 
-    def _gather(self, DC_sim, AC_sim):
-        DC_sim.needs_source(...)
-        DC_sim.needs_DC_for_AC(...)
-        DC_sim.needs_DC_for_sweep(...)
-        AC_sim.needs_drive((), ())
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
 
-        if self.t.is_changing():
-            DC_sim.changing_edge((), ())
-
-    def _on_build(self, sim):
-        super()._on_build(sim)
-        ws = sim.ws[self] = MirrorWorkspace()
-        ws.Is = np.ones((sim.nhoms, 1))
-        self._allocate_knm_matrices(sim, ws)
-
-    def _fill_matrix(self, sim):
-        values, is_changing = self._eval_parameters()
-        if (
-            not sim.initial_filled[self]
-            or sim.is_audio
+        refill = (
+            (sim.is_audio and sim.model.fsig.f.is_changing)
             or self._model._trace_changed
             or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        ):
-            mirror_fill(self, sim, values, sim.model.lambda0)
+        )
+
+        ws = MirrorWorkspace(self, sim, refill)
+        ws.Is = np.ones((sim.nhoms, 1))
+        ws.set_fill_fn(mirror_fill)
+        self._allocate_knm_matrices(sim, ws)
+        return ws
 
     def _fill_qnoise_rhs(self, sim):
         if sim.is_modal:

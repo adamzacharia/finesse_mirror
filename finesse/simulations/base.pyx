@@ -1,3 +1,5 @@
+# cython: profile=True
+
 import contextlib
 import logging
 
@@ -9,6 +11,13 @@ import numpy as np
 import networkx as nx
 
 from finesse.cmath cimport complex_t
+from finesse.frequency cimport Frequency
+from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
+from cpython.ref cimport PyObject
+from finesse.components.matrixfill cimport ConnectorWorkspace as CW
+
+cdef extern from "complex.h" nogil:
+    double complex conj(double complex z)
 
 cdef extern from "stdlib.h":
     void  free(void* ptr)
@@ -17,17 +26,10 @@ cdef extern from "stdlib.h":
 cdef extern from "../constants.h":
     double complex COMPLEX_0
 
-
 LOGGER = logging.getLogger(__name__)
 
-
-cdef struct NodeInfoEntry:
-    Py_ssize_t index
-    Py_ssize_t rhs_index
-    Py_ssize_t freq_index
-    Py_ssize_t nfreqs
-    Py_ssize_t nhoms
-
+cdef class ModelData:
+    pass
 
 cdef class BaseSimulation:
     """
@@ -46,66 +48,35 @@ cdef class BaseSimulation:
         The module :mod:`pickle` **cannot** be used on instances of this class.
     """
 
-    cdef:
-        readonly unicode name
-        readonly object model
-        readonly bint is_matrix_sim
-
-        list _to_update
-        readonly bint is_audio
-        readonly bint is_modal
-
-        np.ndarray _input_frequencies
-        readonly list frequencies
-        readonly dict frequency_map
-        int _Nf
-
-        # mode indices only ever need to be indexed or iterated over
-        # so make it a readonly memoryview on the models' homs array
-        readonly int[:, ::1] homs_view
-        readonly int nhoms
-
-        tuple _components
-        tuple _detectors
-        readonly dict initial_filled
-
-        public dict _submatrices
-
-        readonly dict nodes
-        public dict _node_info
-        NodeInfoEntry* _c_node_info
-
-        public np.ndarray out
-        complex_t[::1] out_view
-
-        public list _edge_owners
-        list _fill_rhs
-        list _compute_knm_matrices
-        list _set_gouy_phases
-
     def __init__(self, model, unicode name, frequencies=None, bint is_audio=False, bint needs_matrix=True):
         self.model = model
         self.name = name
         self.is_matrix_sim = needs_matrix
-        self._to_update   = []
         self.is_audio  = is_audio
         self.is_modal = model.is_modal
         self._input_frequencies = frequencies
         self.frequency_map = None
         self.nhoms = 1
-        self.ws = {}
         self.any_frequencies_changing = True
+        self._c_node_info = NULL
+        self.ptr_to_refill = NULL
+        self.DC = None
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
 
     def __dealloc__(self):
-        if self._c_node_info: free(self._c_node_info)
+        if self._c_node_info != NULL: free(self._c_node_info)
+        if self.ptr_to_refill != NULL: free(self.ptr_to_refill)
+        if len(self.frequency_info): free(&(self.frequency_info[0]))
 
     ### NOTE: these methods are exposed with a C interface so they are defined
     ###       here in this explicit order to be consistent with the order in
     ###       the base.pxd file --- care MUST be taken to keep the ordering of
     ###       any method exposed in C consistent, otherwise UB will occur
+
+    cpdef _initialise_submatrices(self):
+        raise NotImplementedError()
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -157,6 +128,15 @@ cdef class BaseSimulation:
 
         return rhs_idx + freq * Nh + hom
 
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom) nogil:
+        """Inlined function to return field index fast."""
+        return node_rhs_idx + freq * num_hom + hom
+
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
         return self.get_DC_out_fast(self.node_id(node), freq, hom)
 
@@ -173,66 +153,6 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node):
         return tuple(self.nodes).index(node.full_name)
-
-    cpdef int run(
-        self,
-        bint zero_rhs=True,
-        bint fill_rhs=True,
-        bint fill_matrix=True
-    ):
-        """Executes the simulation for model in its current state.
-
-        Takes the following steps to compute an output:
-         * Clears the RHS vector (if zero_rhs = True)
-         * Fills the matrix (if keep_matrix = True)
-         * Fills the RHS vector (if fill_rhs = True)
-         * Solves
-         * Fills the detector output list
-
-        Results are saved in `Simulation.out` property.
-
-        Parameters
-        ----------
-        carriers : :class:`Simulation`
-            If running an audio sideband simulation then the carrier fields
-            simulation object must be supplied.
-        zero_rhs : boolean
-            If true the input vector is not zeroed before filling. This is to enable you
-            to inject custom intput vectors if desired.
-        fill_rhs: boolean
-            If True the input vector is filled, if not the current memory state will be used
-        fill_matrix: boolean
-            If True the matrix will be filled, if not the current memory state will be used
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The solved RHS vector.
-        """
-        cdef int status = 0
-
-        if not self.model.is_built:
-            raise Exception("Model has not been built")
-
-        # update HOM stuff
-        status = self.modal_update()
-        # immediately return if invalid beam trace region encountered
-        # no need to go ahead and fill or solve as they won't be used
-        if status:
-            return status
-
-        # (re)-fill matrices and RHS vector
-        self._fill(zero_rhs, fill_rhs, fill_matrix)
-
-        self.solve()
-
-        # set a memory view on out to use in get_DC_out
-        self.out_view = self.out
-
-        # TODO ddb: if audio and quantum calcs needed
-        if self.is_audio and False:
-            self.fill_qnoise_rhs()
-
-        return status
 
     cpdef int modal_update(self, bint force=False):
         """Updates HOM related dependencies / properties of the model.
@@ -282,9 +202,6 @@ cdef class BaseSimulation:
         """
         return len(self.model.network.nodes) * len(self.frequencies) * self.homs_view.shape[0]
 
-    #def __getitem__(self, key):
-    #    return self._submatrices[key]
-
     @contextlib.contextmanager
     def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
         """
@@ -318,10 +235,18 @@ cdef class BaseSimulation:
         #this will be helpful for on-demand filling and will also help improve
         #make DC simulation of squeezers work (because post-fill transformations
         #will be needed)
-        key = (comp, edgestr, f1, f2)
+        key = (comp, edgestr, f1.index, f2.index)
         mat = self._submatrices[key]
         yield mat
         #check things, or transform things here
+        if conjugate:
+            mat[:].imag *= -1
+        return
+
+    @contextlib.contextmanager
+    def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index, conjugate = False):
+        mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
+        yield mat
         if conjugate:
             mat[:].imag *= -1
         return
@@ -351,8 +276,12 @@ cdef class BaseSimulation:
         -------
         matrix
         """
-        key = (comp, edgestr, f1, f2)
+        key = (comp, edgestr, f1.index, f2.index)
         return self._submatrices[key]
+
+    cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
+        for fn in self._set_gouy_phases:
+            fn(self, force)
 
     cpdef compute_knm(self, bint force=False):
         for fn in self._compute_knm_matrices:
@@ -425,43 +354,112 @@ cdef class BaseSimulation:
                 edges_changing.add((Mn_fr, Mn_to))
         return edges_changing
 
-    cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
-        for fn in self._set_gouy_phases:
-            fn(self, force)
+    cdef solve(self):
+        """
+        Solves the current state of the simulation. `self.out` should be populated with the solution vector
+        once this has been called.
+        """
+        raise NotImplementedError()
 
-    cpdef fill(self, bint fill_all=True):
-        if fill_all:
-            todo = self._edge_owners
-        else:
-            todo = self._to_update
+    cdef _clear_rhs(self):
+        raise NotImplementedError()
 
-        for owner in todo:
-            owner._fill_matrix(self)
+    cdef initial_fill(self):
+        cdef ConnectorWorkspace ws
 
-    cpdef fill_rhs(self):
-        for fn in self._fill_rhs:
-            fn(self)
+        self._init_frequency_info()
 
-    cpdef fill_qnoise_rhs(self):
-        from finesse.components.node import NodeType
+        for ws in self.to_initial_fill:
+            ws.update_parameter_values()
+            if ws.fn_c is not None:
+                ws.fn_c.func(ws)
+            elif ws.fn_py is not None:
+                ws.fn_py(ws)
 
-        if self.is_modal:
-            Nhom = self.homs_view.shape[0]
-        else:
-            Nhom = 1
+    cdef refill(self):
+        cdef int i
+        cdef ConnectorWorkspace ws
+        if self.any_frequencies_changing:
+            self._update_frequency_info()
 
-        for comp in self._components:
-            # Fill in all open port vacuum contributions
-            for port in comp.ports:
-                if port.type != NodeType.OPTICAL or port.is_connected:
-                    continue
-                for freq in self.frequencies:
-                    for hom in range(Nhom):
-                        idx = self.field(port.i, freq.index, hom)
-                        self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
-            # Then ask components for their noise contributions
-            if hasattr(comp, "_fill_qnoise_rhs"):
-                comp._fill_qnoise_rhs(self)
+        for i in range(self.num_to_refill):
+            ws = <CW>self.ptr_to_refill[i]
+            ws.update_parameter_values()
+            if ws.fn_c is not None:
+                ws.fn_c.func(ws)
+            elif ws.fn_py is not None:
+                ws.fn_py(ws)
+
+    cdef fill_rhs(self):
+        cdef ConnectorWorkspace ws
+        for ws in self.to_rhs_fill:
+            ws.update_parameter_values()
+            if ws.fn_rhs_c is not None:
+                ws.fn_rhs_c.func(ws)
+            elif ws.fn_rhs_py is not None:
+                ws.fn_rhs_py(ws)
+
+    cdef fill_qnoise_rhs(self):
+        raise NotImplementedError()
+        # from finesse.components.node import NodeType
+
+        # if self.is_modal:
+        #     Nhom = self.homs_view.shape[0]
+        # else:
+        #     Nhom = 1
+
+        # for comp in self._components:
+        #     # Fill in all open port vacuum contributions
+        #     for port in comp.ports:
+        #         if port.type != NodeType.OPTICAL or port.is_connected:
+        #             continue
+        #         for freq in self.frequencies:
+        #             for hom in range(Nhom):
+        #                 idx = self.field(port.i, freq.index, hom)
+        #                 self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
+        #     # Then ask components for their noise contributions
+        #     if hasattr(comp, "_fill_qnoise_rhs"):
+        #         comp._fill_qnoise_rhs(self)
+
+    cpdef int run(self):
+        """Executes the simulation for model in its current state.
+
+        Takes the following steps to compute an output:
+         * Clears the RHS vector
+         * Fills the matrix
+         * Fills the RHS vector
+         * Solves
+         * Fills the detector output list
+
+        Results are saved in `Simulation.out` property.
+
+        Returns
+        -------
+        integer
+            0 if success
+            -1 if modal update failed
+        """
+        # if not self.model.is_built:
+        #     raise Exception("Model has not been built")
+        cdef int status
+        # update HOM stuff
+        status = self.modal_update()
+        # immediately return if invalid beam trace region encountered
+        # no need to go ahead and fill or solve as they won't be used
+        if status:
+            return status
+
+        # (re)-fill matrices, RHS vector, then solve the matrix
+        self.refill()
+        self._clear_rhs()
+        self.fill_rhs()
+        self.solve()
+
+        # TODO ddb: if audio and quantum calcs needed
+        # if self.is_audio and False:
+        #     self.fill_qnoise_rhs()
+
+        return 0
 
     def get_frequency_object(self, frequency):
         """
@@ -494,9 +492,16 @@ cdef class BaseSimulation:
         self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
-        self._submatrices  = {} #OrderedDict()
-        self._node_info    = {} #OrderedDict()
+        self._submatrices  = {}
+        self.node_info     = {}
         self.out_view = None
+
+        self.model_data = ModelData()
+        self.model_data.EPSILON0_C = self.model._EPSILON0_C
+        self.model_data.lambda0 = self.model.lambda0
+        self.model_data.homs_view = self.model.homs
+        self.model_data.num_HOMs = len(self.model.homs)
+        self.model_data.x_scale = self.model._x_scale
 
         network = self.model.network
 
@@ -521,24 +526,17 @@ cdef class BaseSimulation:
 
         self._initialise_nodes()
         self._initialise_elements()
+
         if self.is_matrix_sim:
             self._initialise_submatrices()
 
-        self.initial_filled = {comp : False for comp in self._components}
-        # TODO (sjr) better way of getting spaces from the model -- why was Model.spaces property removed?
-        self.initial_filled.update({el : False for el in self.model.elements.values()
-                                     if hasattr(el, '_set_gouy_phase')})
-
         if self.modal_update(force=True):
             return 1
-
-        self.out = np.zeros(self.num_equations, dtype=np.complex128)
 
         return 0
 
     cpdef _setup_frequencies(self):
         from finesse.frequency import Frequency, generate_frequency_list
-
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
             self._input_frequencies = generate_frequency_list(self.model)
@@ -568,19 +566,23 @@ cdef class BaseSimulation:
                               audio=True, audio_carrier_index=i)
                 )
 
-        # TODO (sjr) more detailed profiling of multi-freq sims --- storing frequencies as ndarray
-        #            and making memory view of it to do a C for loop in
-        #            matrixfill.pyx : mirror_fill is v. slightly slower for single freq
-        #            simulations, so leaving as a list for now.
+        self.frequencies = tuple(frequencies)
 
-        self.frequencies = frequencies
-        #self.frequencies = np.array(frequencies, dtype=object)
+        # We loop over frequencies a lot. Here we make a c-struct array
+        # that contains the important info needed for fast filling loops etc.
+        self.num_frequencies = len(frequencies)
+        cdef frequency_info_t* ptr = <frequency_info_t*> malloc(self.num_frequencies * sizeof(frequency_info_t ))
+        if not ptr:
+            raise MemoryError()
+        self.frequency_info = <frequency_info_t[:self.num_frequencies]> ptr
+
         tmp = []
         # cpdef doesn't like generators so have to spell this out with a for-loop
-        for _ in self.frequencies:
-            tmp.append(_.symbol.is_changing )
+        for _f in self.frequencies:
+            tmp.append(_f.symbol.is_changing )
+
         self.any_frequencies_changing = any(tmp)
-        self._Nf = len(self.frequencies)
+
 
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
@@ -589,7 +591,7 @@ cdef class BaseSimulation:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq
 
             Nhom = self.nhoms
-            Nf   = self._Nf
+            Nf   = self.num_frequencies
 
             int Nnodes = len(self.nodes)
             NodeInfoEntry node_info_entry
@@ -620,9 +622,8 @@ cdef class BaseSimulation:
             else:
                 raise Exception("Not handled")
 
-
             node_info_entry = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
-            self._node_info[n] = node_info_entry
+            self.node_info[n] = node_info_entry
             self._c_node_info[i] = node_info_entry
 
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
@@ -630,6 +631,7 @@ cdef class BaseSimulation:
 
 
     cpdef _initialise_elements(self):
+        from finesse.components import Connector
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -640,6 +642,15 @@ cdef class BaseSimulation:
         self._fill_rhs = []
         self._compute_knm_matrices = []
         self._set_gouy_phases = []
+
+        # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
+        # over. Maybe once we have all the lists filled we can covert them into some PyObject
+        # memoryview
+        self.workspaces = []
+        self.to_initial_fill = []
+        self.to_refill = []
+        self.to_rhs_fill = []
+        self.to_rhs_refill = []
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it
@@ -653,20 +664,51 @@ cdef class BaseSimulation:
 
             if hasattr(el, "_set_gouy_phase"):
                 self._set_gouy_phases.append(el._set_gouy_phase)
+
             if hasattr(el, "_update_tem_gouy_phases"):
                 self._set_gouy_phases.append(el._update_tem_gouy_phases)
 
             el._setup_changing_params()
 
-            if hasattr(el, "_on_build") and self.is_matrix_sim:
-                el._on_build(self)
+            if isinstance(el, Connector) and self.is_matrix_sim:
+                ws = el._get_workspace(self)
+                self.workspaces.append(ws) # store all workspaces here
 
-    def solve(self):
-        """
-        Solves the current state of the simulation. `self.out` should be populated with the solution vector
-        once this has been called.
-        """
-        raise NotImplementedError()
+                if isinstance(ws, ConnectorWorkspace):
+                    if ws.callback_flag & ConnectorCallbacks.FILL_MATRIX:
+                        self.to_initial_fill.append(ws) # Initial fill all
+                        if ws.refill:
+                            self.to_refill.append(ws)
+
+                    if ws.callback_flag & ConnectorCallbacks.FILL_RHS:
+                        self.to_rhs_fill.append(ws)
+                        if ws.refill:
+                            self.to_rhs_refill.append(ws)
+                elif ws is not None:
+                    # None means the component doesn't want anything
+                    # to do with this simulation
+                    raise Exception("Unexpected workspace type")
+
+        # refil gets hammered hard so lets stick it in a type array rather than a list
+        self.num_to_refill = len(self.to_refill)
+        self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
+        if not self.ptr_to_refill:
+            raise MemoryError()
+        cdef int i
+        for i in range(self.num_to_refill):
+            self.ptr_to_refill[i] = <PyObject*>self.to_refill[i]
+
+        self.num_to_rhs_refill = len(self.to_rhs_refill)
+        self.ptr_to_rhs_refill = <PyObject**> malloc(self.num_to_rhs_refill * sizeof(PyObject*))
+        if not self.ptr_to_rhs_refill:
+            raise MemoryError()
+        for i in range(self.num_to_rhs_refill):
+            self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
+
+        # print(self.name)
+        # print("MATRIX")
+        # print("to_refill", self.to_refill)
+        # print("to_rhs_refill", self.to_rhs_refill)
 
     def __enter__(self):
         """
@@ -691,25 +733,48 @@ cdef class BaseSimulation:
     def __exit__(self, type_, value, traceback):
         raise NotImplementedError()
 
-    cpdef _initial_fill(self):
-        self._fill()
-        self.initial_filled = dict.fromkeys(self.initial_filled, True)
-
-    cpdef _fill(
-        self,
-        bint zero_rhs=True,
-        bint fill_rhs=True,
-        bint fill_matrix=True
-    ):
+    cdef _init_frequency_info(self):
         self.frequency_map = {f.f : f for f in self.frequencies}
 
-        # fill_all True until we get a better method for detecting what stuff is being updated
-        if fill_matrix:
-            self.fill(fill_all=True)
-        if zero_rhs:
-            self._clear_rhs()
-        if fill_rhs:
-            self.fill_rhs()
+        cdef Py_ssize_t i, cidx
+        for i in range(self.num_frequencies):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
+            self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
+            self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
+
+            if self.frequency_info[i].audio_order:
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+                self.frequency_info[i].audio_carrier_index = cidx
+                self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
+                # Update carrier info so it knows about this sideband
+                if self.frequency_info[i].audio_order == 1:
+                    self.DC.frequency_info[cidx].audio_upper_index = <Py_ssize_t>self.frequencies[i].index
+                elif self.frequency_info[i].audio_order == -1:
+                    self.DC.frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
+                else:
+                    raise Exception("Unexpected")
+
+
+    cdef _update_frequency_info(self):
+        cdef Py_ssize_t i, cidx
+        for i in range(self.num_frequencies):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
+
+            if self.frequency_info[i].audio_order and self.DC.any_frequencies_changing:
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_indexs
+                self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
+
+    cpdef _clear_workspace(self):
+        # TODO ddb - do some workspace clearing here
+        self.workspaces.clear()
+        self.to_initial_fill.clear()
+        self.to_refill.clear()
+
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
+        raise NotImplementedError()
+
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        raise NotImplementedError()
 
     def __copy__(self):
         raise Exception("Simulation objects can not be copied")

@@ -1,6 +1,17 @@
 cimport numpy as np
-
 from finesse.cmath cimport complex_t
+from cpython.ref cimport PyObject
+
+cdef struct frequency_info:
+    double f
+    double f_car
+    Py_ssize_t index
+    Py_ssize_t audio_order
+    Py_ssize_t audio_carrier_index
+    Py_ssize_t audio_lower_index
+    Py_ssize_t audio_upper_index
+
+ctypedef frequency_info frequency_info_t
 
 cdef struct NodeInfoEntry:
     Py_ssize_t index
@@ -9,6 +20,13 @@ cdef struct NodeInfoEntry:
     Py_ssize_t nfreqs
     Py_ssize_t nhoms
 
+cdef class ModelData:
+    cdef readonly:
+        double EPSILON0_C, lambda0
+        int num_HOMs
+        int[:, ::1] homs_view
+        double fsig
+        double x_scale
 
 cdef class BaseSimulation:
     """
@@ -31,14 +49,15 @@ cdef class BaseSimulation:
         readonly object model
         readonly bint is_matrix_sim
 
-        list _to_update
         readonly bint is_audio
         readonly bint is_modal
+        readonly bint any_frequencies_changing
 
         np.ndarray _input_frequencies
-        readonly list frequencies
+        frequency_info_t[:] frequency_info
+        readonly tuple frequencies
+        readonly int num_frequencies
         readonly dict frequency_map
-        int _Nf
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
@@ -47,36 +66,78 @@ cdef class BaseSimulation:
 
         tuple _components
         tuple _detectors
-        readonly dict initial_filled
 
         public dict _submatrices
+        type _submatrix_type
 
         readonly dict nodes
-        public dict _node_info
+        public dict node_info
         NodeInfoEntry* _c_node_info
 
-        public np.ndarray out
-        complex_t[::1] out_view
+        #public np.ndarray out
+        const complex_t[::1] out_view
 
         public list _edge_owners
         list _fill_rhs
         list _compute_knm_matrices
         list _set_gouy_phases
 
+        public list workspaces
+        list to_initial_fill
+        list to_refill
+        PyObject** ptr_to_refill
+        int num_to_refill
+
+        list to_rhs_fill
+        list to_rhs_refill
+        PyObject** ptr_to_rhs_refill
+        int num_to_rhs_refill
+
+        readonly ModelData model_data
+        public BaseSimulation DC
+        object __weakref__
+
     ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
     ###       order of the definitions in the corresponding base.pyx file
+    cpdef _initialise_submatrices(self)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
 
     cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom) nogil
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
     cpdef Py_ssize_t node_id(self, object node)
 
-    cpdef int run(self, bint zero_rhs=?, bint fill_rhs=?, bint fill_matrix=?)
-
     cpdef int modal_update(self, bint force=?)
+
+    cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
+    cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
+    cpdef compute_knm(self, bint force=?)
+
+    cdef solve(self)
+    cdef _clear_rhs(self)
+    cdef initial_fill(self)
+    cdef refill(self)
+    cdef fill_rhs(self)
+    cdef fill_qnoise_rhs(self)
+
+    cpdef int run(self)
+
+    cpdef _setup_frequencies(self)
+    cpdef _initialise_nodes(self)
+    cpdef _initialise_elements(self)
+    cdef _init_frequency_info(self)
+    cdef _update_frequency_info(self)
+    cpdef _clear_workspace(self)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)

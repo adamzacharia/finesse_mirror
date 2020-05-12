@@ -117,16 +117,6 @@ class Fsig(ModelElement):
 
 
 cdef class Frequency:
-    cdef:
-        str __name
-        bint __is_audio, __symbol_changing
-        int __order
-        int __carrier
-        int __index
-        object __symbol
-        BaseSimulation __sim
-        double __start_value
-
     """Represents a frequency "bin" with a specific index.
 
     The value of the frequency is calculated from the name of the frequency.
@@ -156,6 +146,7 @@ cdef class Frequency:
         self.__sim = sim
         self.__symbol_changing = symbol.is_changing
         self.__start_value = self.__symbol.eval()
+        self.__lambdified = eval(f"lambda: {symbol}", sim.model.elements)
 
         if audio:
             if audio_carrier_index is None:
@@ -195,7 +186,7 @@ cdef class Frequency:
     @property
     def f(self):
         if self.__symbol_changing:
-            return self.__symbol.eval()
+            return self.__lambdified()
         else:
             return self.__start_value
 

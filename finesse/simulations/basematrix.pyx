@@ -6,41 +6,36 @@ performing specific executions of a :class:`.Model`.
 import logging
 import weakref
 import re
-import networkx as nx
+import numpy as np
+cimport numpy as np
 
+from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
-from finesse.simulations.base import BaseSimulation
+from finesse.simulations.base cimport BaseSimulation
+from finesse.components.matrixfill cimport ConnectorWorkspace, ConnectionSetting
+from finesse.cmath cimport complex_t
 
 LOGGER = logging.getLogger(__name__)
 
-
-class BaseMatrixSimulation(BaseSimulation):
+cdef class BaseMatrixSimulation(BaseSimulation):
     def active(self):
         return self._M is not None
 
     def print_matrix(self):
         self._M.print_matrix()
 
-    def _clear_rhs(self):
-        return self.M().clear_rhs()
+    cdef _clear_rhs(self):
+        self._M.clear_rhs()
 
-    def set_source(self, field_idx, vector):
-        self.M().set_rhs(self.field(*field_idx), vector)
-        return
+    def set_source(self, object node, int freq_idx, int hom_idx, complex value):
+        self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    def solve(self):
-        if not nx.is_frozen(self.model.network):
-            raise Exception("Model has not been built")
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
 
-        # As we put -1 on diagonals we actually solve the negative
-        # of the system, so inverse that here...
-        # -1 here because we compute the negative of the interferometer
-        # matrix. Why? Because the -1 sign only gets applied once along the
-        # diagonal rather than for every non-diagonal element. Which means
-        # equations are written as they are in math.
-        self._M.refactor()
-        self.out = -1 * self._M.solve()
-        return
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        self._M.set_rhs(rhs_idx, value)
+
 
     @property
     def M(self):
@@ -62,13 +57,14 @@ class BaseMatrixSimulation(BaseSimulation):
 
         :getter: Returns a reference to the quantum matrix (read-only).
         """
-        return self._Mq
+        raise NotImplementedError()
+        #return self._Mq
 
-    def _initialise_submatrices(self):
+    cpdef _initialise_submatrices(self):
         from finesse.components import FrequencyGenerator, Space
 
         # Add in the diagonal elements of the matrix
-        for n, node_inf in self._node_info.items():
+        for n, node_inf in self.node_info.items():
             Nsm = node_inf["nfreqs"]
             Neq = node_inf["nhoms"]
             for freq in range(Nsm):
@@ -77,21 +73,26 @@ class BaseMatrixSimulation(BaseSimulation):
                     Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
                 )
 
-        _done = {}
-        # Loop over every edge in the network which represents a bunch of
-        # connections between frequencies and HOMs between two nodes
-        for owner in self._edge_owners:
-            if owner in _done:
-                continue
+        unique_owners = set(self._edge_owners)
+        id_owner = -1
 
-            couples_f = isinstance(owner, FrequencyGenerator)
+        for ws in self.to_initial_fill:
+            owner = ws.owner
+            id_owner += 1
+            ws.owner_id = id_owner # store the owner index
+
+            id_connection = -1
 
             # For each connection this element wants...
             for name in owner._registered_connections:
+                id_connection += 1
+
                 # convert weak ref (input, output)
-                nio = tuple(
-                    (owner.nodes[_] for _ in owner._registered_connections[name])
-                )
+                nio = []
+                for _ in owner._registered_connections[name]:
+                    nio.append(owner.nodes[_])
+
+                nio = tuple(nio)
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
@@ -101,6 +102,24 @@ class BaseMatrixSimulation(BaseSimulation):
                     ):
                         continue
 
+                # Frequency generators might couple fields, they might not.
+                # so by default we set them to.
+                couples_f = isinstance(owner, FrequencyGenerator)
+                dim = 0 # Dimension of the frequency coupling matrix
+                # If we are not using a specialist connections object then
+                # we need to add something to the generic Connections object
+                if not hasattr(ws.connections, name):
+                    if couples_f:
+                        setattr(ws.connections, name, np.empty((self.num_frequencies,self.num_frequencies) , dtype=object))
+                        dim = 2
+                    else:
+                        setattr(ws.connections, name, np.empty(self.num_frequencies , dtype=object))
+                        dim = 1
+                else:
+                    # If a specialist object already exists lets probe it's shape
+                    # as that will describe what can actually be coupled or not
+                    dim = getattr(ws.connections, name).dimensions
+
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for ifreq in self.frequencies:
@@ -108,7 +127,7 @@ class BaseMatrixSimulation(BaseSimulation):
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(
-                            self, name, ifreq, ofreq
+                            ws, name, ifreq, ofreq
                         ):
                             continue
                         elif not couples_f and ifreq != ofreq:
@@ -120,7 +139,7 @@ class BaseMatrixSimulation(BaseSimulation):
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key = [owner, key_name]
+                        key = [id_owner, id_connection]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -129,7 +148,7 @@ class BaseMatrixSimulation(BaseSimulation):
                             if node.type is NodeType.OPTICAL:
                                 iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
-                                key.append(freq)
+                                key.append(freq.index)
                             else:
                                 # Mechanical and electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
@@ -140,6 +159,16 @@ class BaseMatrixSimulation(BaseSimulation):
                         assert len(iodx) == 2
                         assert len(key) == 4
 
+                        if self.is_audio:
+                            if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                conjugate_fill = True # Conjugate lower sideband
+                            else:
+                                # Cross couplings and upper sideband
+                                # self couplings aren't conjugated
+                                conjugate_fill = False
+                        else:
+                            conjugate_fill = False
+
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
@@ -148,17 +177,29 @@ class BaseMatrixSimulation(BaseSimulation):
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
                             # model.
+                            setting = ws.connection_settings.get(name)
+                            if setting is None:
+                                # default to using full matrix if nothing set
+                                setting = ConnectionSetting.MATRIX
 
-                            # TODO, there should be a better registry for diagonals
-                            # support
-                            if isinstance(owner, Space):
-                                self._submatrices[
-                                    tuple(key)
-                                ] = self._M.get_sub_matrix_view(*iodx, smname)
+                            if setting == ConnectionSetting.DIAGONAL:
+                                SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
+                            elif setting == ConnectionSetting.MATRIX:
+                                SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                            elif setting == ConnectionSetting.DISABLED:
+                                SM = None
                             else:
-                                self._submatrices[
-                                    tuple(key)
-                                ] = self._M.get_sub_matrix_view(*iodx, smname)
+                                raise Exception(f"Unhandled setting {setting}")
+
+                            if dim == 1:
+                                getattr(ws.connections, name)[ifreq.index] = SM
+                            elif dim == 2:
+                                getattr(ws.connections, name)[ifreq.index, ofreq.index] = SM
+                            else:
+                                raise Exception(f"Unhandled dimension size {dim}")
+
+                            setattr(ws.connections, name + "_idx", id_connection)
+                            self._submatrices[tuple(key)] = SM
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
@@ -169,5 +210,3 @@ class BaseMatrixSimulation(BaseSimulation):
                                 )
                             else:
                                 continue
-
-            _done[owner] = True

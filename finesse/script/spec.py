@@ -18,7 +18,7 @@ from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
 from finesse.element import ParameterRef
 from finesse.utilities.misc import Singleton
-
+from ..frequency import Fsig
 
 LOGGER = logging.getLogger(__name__)
 
@@ -420,6 +420,23 @@ class CommandProdSpec(ProdSpec):
         }
 
 
+class FsigCommandProdSpec(CommandProdSpec):
+    """Specific production spec for the "fsig" command."""
+
+    def __init__(self):
+        super().__init__(
+            "fsig",
+            remapping={"value": "f"},
+            docspec={"doctype": Fsig.__init__, "exclude": ["name"]},
+        )
+
+    def get(self, container, parameter):
+        return super().get(getattr(container, "fsig"), parameter)
+
+    def apply(self, model, _, value):
+        setattr(getattr(model, "fsig"), "f", value)
+
+
 class LambdaCommandProdSpec(CommandProdSpec):
     """Specific production spec for the "lambda" command."""
 
@@ -686,7 +703,7 @@ class KatSpec(metaclass=Singleton):
         ("mirror", "m"): ElementProdSpec("mirror", ptype=components.Mirror,),
         ("modulator", "mod"): ElementProdSpec("modulator", ptype=components.Modulator,),
         "photodiode": ElementProdSpec("photodiode", ptype=components.Photodiode),
-        ("signal_generator", "fsig"): ElementProdSpec(
+        ("signal_generator", "sgen"): ElementProdSpec(
             "signal_generator", ptype=components.SignalGenerator,
         ),
         ("variable", "var"): ElementProdSpec("variable", ptype=components.Variable,),
@@ -710,8 +727,14 @@ class KatSpec(metaclass=Singleton):
         ("motion_detector", "xd"): ElementProdSpec(
             "motion_detector", ptype=detectors.MotionDetector,
         ),
-        ("power_detector", "pd"): ElementProdSpec(
-            "power_detector", ptype=detectors.PowerDetector,
+        ("power_detector_dc", "pd"): ElementProdSpec(
+            "pd", ptype=detectors.PowerDetector,
+        ),
+        ("power_detector_demod_1", "pd1"): ElementProdSpec(
+            "pd1", ptype=detectors.PowerDetectorDemod1,
+        ),
+        ("power_detector_demod_2", "pd2"): ElementProdSpec(
+            "pd2", ptype=detectors.PowerDetectorDemod2,
         ),
         ("quantum_noise_detector", "qd"): ElementProdSpec(
             "quantum_noise_detector", ptype=None,  # Not implemented yet.
@@ -806,9 +829,15 @@ class KatSpec(metaclass=Singleton):
                 ptype=actions.ReprAttr,
                 docspec={"doctype": actions.ReprAttr.__init__},
             ),
+            "run_locks": AnalysisProdSpec(
+                "run_locks",
+                ptype=actions.RunLocks,
+                docspec={"doctype": actions.RunLocks.__init__},
+            ),
         },
         # Model.
         "model": {
+            "fsig": FsigCommandProdSpec(),
             "lambda": LambdaCommandProdSpec(),
             "maxtem": MaxTemCommandProdSpec(),
             "modes": ModesCommandProdSpec(),
@@ -858,6 +887,11 @@ class KatSpec(metaclass=Singleton):
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
+
+    @property
+    def reserved_strings(self):
+        """All reserved strings. Primarily useful for tests."""
+        return list(self.keywords) + list(self.constants)
 
     def register_namespace(self, name, fields):
         """Add support for a namespace.

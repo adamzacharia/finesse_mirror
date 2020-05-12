@@ -7,16 +7,19 @@ import numpy as np
 
 from finesse.element import model_parameter, Rebuild
 from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
-
 from finesse.components.general import Connector, Surface, InteractionType
-from finesse.components.matrixfill import space_fill
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.matrixfill import ConnectionSetting
+from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
+from finesse.components.node import NodeDirection, NodeType, Port
+
 
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("L", 0.0, Rebuild.HOM, validate="_check_L", units="m")
-@model_parameter("nr", 1.0, Rebuild.HOM, validate="_check_nr")
+@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", units="m")
+@model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr")
+@model_parameter("gouy_x", 0, Rebuild.HOM, units="Deg")
+@model_parameter("gouy_y", 0, Rebuild.HOM, units="Deg")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration, with a given \
     length and index of refraction.
@@ -44,10 +47,19 @@ class Space(Connector):
             portA = None
             portB = None
 
+        if portA is not None and not isinstance(portA, Port):
+            raise Exception("PortA is not a Port")
+        if portA is not None and not isinstance(portB, Port):
+            raise Exception("PortB is not a Port")
+
         if portA is not None and portA.type != NodeType.OPTICAL:
-            raise Exception("PortA argument is not an optical port")
+            raise Exception("PortA is not an optical port")
         if portB is not None and portB.type != NodeType.OPTICAL:
-            raise Exception("PortB argument is not an optical port")
+            raise Exception("PortB is not an optical port")
+
+        if portA is not None and portB is not None:
+            if portA.component._model is not portB.component._model:
+                raise Exception("Port A and B are not part of the same model")
 
         if name is None:
             if portA is not None and portB is not None:
@@ -59,7 +71,7 @@ class Space(Connector):
                     "Cannot create an unconnected space without providing a name"
                 )
 
-        super().__init__(name)
+        super().__init__(name, SpaceConnections)
 
         self._add_to_model_namespace = True
         self._namespace = ".spaces"
@@ -84,14 +96,6 @@ class Space(Connector):
 
         self.__changing_check = set((self.L, self.nr))
 
-    @property
-    def gouy_x(self):
-        return np.degrees(self._gouy_x)
-
-    @property
-    def gouy_y(self):
-        return np.degrees(self._gouy_y)
-
     def connect(self, portA, portB):
         """
         Sets the ports of this `Space`.
@@ -112,25 +116,40 @@ class Space(Connector):
         self.p2._add_node("o", None, portB.i)
 
         self._register_node_coupling(
+            "P1i_P2o",
             self.p1.i,
             self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f"{self.name}.p1.i->{self.name}.p2.o",
         )
         self._register_node_coupling(
+            "P2i_P1o",
             self.p2.i,
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            forced_name=f"{self.name}.p2.i->{self.name}.p1.o",
+        )
+        self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
+
+    def _get_workspace(self, sim):
+        _, is_changing = self._eval_parameters()
+
+        refill = (
+            (sim.is_audio and sim.model.fsig.f.is_changing)
+            or self._model._trace_changed
+            or sim.any_frequencies_changing
+            or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
-        base_conn_str = f"{self.name}.{self.phase_sig.name}.i->{self.name}"
-        self._register_node_coupling(
-            self.phase_sig.i, self.p1.o, forced_name=f"{base_conn_str}.p1.o"
-        )
-        self._register_node_coupling(
-            self.phase_sig.i, self.p2.o, forced_name=f"{base_conn_str}.p2.o"
-        )
+        ws = SpaceWorkspace(self, sim, refill)
+        # Set the fill function for this simulation
+        ws.set_fill_fn(space_fill)
+
+        ws.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
+        ws.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
+
+        return ws
 
     def _check_L(self, value):
         if value < 0:
@@ -231,9 +250,6 @@ class Space(Connector):
 
         return M
 
-    def _on_build(self, sim):
-        self._Is = np.eye(sim.nhoms)
-
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:
             return
@@ -270,23 +286,5 @@ class Space(Connector):
                 f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
             )
 
-        self._gouy_x = abs(gouy_phase(qx_p2i.q) - gouy_phase(qx_p1o.q))
-        self._gouy_y = abs(gouy_phase(qy_p2i.q) - gouy_phase(qy_p1o.q))
-
-    def _fill_matrix(self, sim):
-        values, is_changing = self._eval_parameters()
-
-        if (
-            not sim.initial_filled[self]
-            or sim.is_audio
-            or self._model._trace_changed
-            or sim.any_frequencies_changing
-            or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        ):
-            space_fill(
-                self,
-                sim,
-                values,
-                sim.model.lambda0,
-                sim.model.phase_config.ZERO_TEM00_GOUY,
-            )
+        self.gouy_x = np.rad2deg(abs(gouy_phase(qx_p2i) - gouy_phase(qx_p1o)))
+        self.gouy_y = np.rad2deg(abs(gouy_phase(qy_p2i) - gouy_phase(qy_p1o)))

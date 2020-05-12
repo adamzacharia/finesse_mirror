@@ -1,0 +1,168 @@
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.knm cimport KnmMatrix
+from finesse.cmath cimport complex_t
+from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations cimport BaseSimulation
+from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+from finesse.cmath.cmath cimport conj, cexp, complex_t
+
+import numpy as np
+cimport numpy as np
+
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
+
+ctypedef (double*, double*, double*, double*) ptr_tuple_4
+
+cdef extern from "../constants.h":
+    long double PI
+    double C_LIGHT
+    double DEG2RAD
+
+cdef class SpaceConnections:
+    def __cinit__(self, BaseSimulation sim):
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        Nf = sim.num_frequencies
+        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
+
+        self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+
+cdef class SpaceValues(BaseCValues):
+    def __init__(self):
+        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.gouy_x, &self.gouy_y)
+        cdef tuple params = ("L","nr","gouy_x","gouy_y")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+
+cdef class SpaceWorkspace(ConnectorWorkspace):
+    def __init__(self, object owner, BaseSimulation sim, bint refill):
+        super().__init__(owner, sim, refill, SpaceConnections(sim), SpaceValues())
+        # Here we cast connections and values to a non-specific object
+        # so the fill functions don't have to and cython can optimise better
+        self.sc = self.connections
+        self.sv = self.values
+        self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        self.a = np.asarray(<complex_t[:sim.nhoms]>self.couplings)
+
+    def __dealloc__(self):
+        if self.couplings:
+            free(self.couplings)
+
+space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
+cdef object c_space_fill(ConnectorWorkspace cws):
+    r"""
+    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
+    to the `space` component.
+
+    The space component propagates a light field over a length :math:`L` with index of refraction
+    :math:`n_r`. The product :math:`n_rL` is, by definition in Finesse, always a multiple of the default
+    laser wavelength :math:`\lambda_0`. This defines a *macroscopic length*.
+
+    .. _fig_space_couplings:
+    .. figure:: ../images/space.*
+        :align: center
+
+        Field couplings for a space.
+
+    The propagation only affects the phase of the field (in the plane-wave picture):
+
+    .. math::
+        s_1 = s_2 = \exp{\left(-i(\omega_0 + \Delta\omega) n_rL / c\right)}
+        = \exp{\left(-i\Delta\omega n_rL / c\right)},
+
+    where :math:`\exp{\left(-i\omega_0 n_rL / c\right)} = 1` following from the definition of macroscopic lengths
+    above. The quantity :math:`\Delta\omega` is the offset to the default (angular) frequency :math:`\omega`.
+
+    In the modal picture, Gouy phases are accumulated over space components. This results in the coupling equation
+    including these phase terms such that each field of a different mode order has a different phase accumulation:
+
+    .. math::
+        s_{1, \mathrm{nm}} = s_{2, \mathrm{nm}} = \exp{\left(-i(\Delta\omega n_rL / c + n\psi_x + m\psi_y)\right)},
+
+    where :math:`n, m` are the mode indices and :math:`\psi_x, \psi_y` are the Gouy phases of the space in tangential
+    and sagittal planes, respectively. Note that if the flag `zero_tem00_gouy` is false, then :math:`n \rightarrow n + 1/2`
+    and :math:`m \rightarrow m + 1/2`.
+
+    Parameters
+    ----------
+    """
+    cdef:
+        SpaceWorkspace ws = <SpaceWorkspace>cws
+        space_connections conns = <space_connections>ws.sc.ptrs
+        double f0 = C_LIGHT / ws.sim.model_data.lambda0
+        double nr = ws.sv.nr
+        double L = ws.sv.L
+        double pre_factor = 2 * PI * nr * L / C_LIGHT
+        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double f_car
+        double fs
+        double phi
+        complex_t factor
+
+        double gouy_x = ws.sv.gouy_x
+        double gouy_y = ws.sv.gouy_y
+
+        Py_ssize_t field_idx
+        int n, m, i
+        double ni, mi, gouy
+        frequency_info_t freq
+
+    for i in range(ws.sim.num_frequencies):
+        freq = ws.sim.frequency_info[i]
+        phi = pre_factor * freq.f
+
+        for field_idx in range(ws.sim.model_data.num_HOMs):
+            n = ws.sim.model_data.homs_view[field_idx][0]
+            m = ws.sim.model_data.homs_view[field_idx][1]
+
+            if ws.zero_tem00_gouy:
+                ni = n
+                mi = m
+            else:
+                ni = n + 0.5
+                mi = m + 0.5
+
+            gouy = ni * gouy_x + mi * gouy_y
+            ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
+
+        # Fill diagonals with the vector
+        (<SubCCSView>conns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
+        (<SubCCSView>conns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
+
+        # if sim.is_audio:
+        #     carrier = sim.DC
+        #     fs = sim.model.fsig.f.eval()
+
+        #     # Carrier field amplitudes
+        #     _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
+        #     c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+
+        #     _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
+        #     c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
+
+        #     if freq.audio_order < 0:
+        #         # Need to conjugate the carrier as we carry the conjugate of
+        #         # the lower sideband everywhere.
+        #         c_p1_i = c_p1_i.conj()
+        #         c_p2_i = c_p2_i.conj()
+
+        #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
+
+        #     factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
+        #     factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * freq.f)))
+
+        #     # TODO (pjj): these seem to be the correct equations from the manual, but don't match
+        #     # finesse 2 - where do the above equations come from?
+        #     #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
+        #     #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
+
+        #     with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
+        #         np.multiply(c_p2_i, factor, out=mat[:])
+        #     with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
+        #         np.multiply(c_p1_i, factor, out=mat[:])

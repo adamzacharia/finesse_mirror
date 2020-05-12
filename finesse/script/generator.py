@@ -26,7 +26,7 @@ class KatGenerator(BaseKatGenerator):
 
     # Model element types not dumped.
     IGNORED_ELEMENTS = [
-        "Fsig",  # Models always contain an Fsig.
+        "Fsig",  # Models always contain an Fsig. The actual value is dumped as a command.
     ]
 
     # Action types not dumped.
