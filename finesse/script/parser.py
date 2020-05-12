@@ -28,7 +28,10 @@ def _resolve_elements(model, args, kwargs):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_elements(model, *value[1])
             return
-        res = model.elements.get(value)
+        try:
+            res = model.elements.get(value)
+        except TypeError:
+            res = None  # Ignore non hashable error
         if res:
             kwargs[k] = res
 
