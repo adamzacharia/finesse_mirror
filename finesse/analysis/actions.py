@@ -432,9 +432,9 @@ class X2axis(XNaxis):
             stop2,
             steps2,
             offset2,
-            pre_step=None,
-            post_step=None,
-            on_complete=None,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
 
@@ -485,9 +485,9 @@ class X3axis(XNaxis):
             stop3,
             steps3,
             offset3,
-            pre_step=None,
-            post_step=None,
-            on_complete=None,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
 

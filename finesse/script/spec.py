@@ -272,25 +272,33 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
         for keyword, raw_value in param_values.items():
             parameter = doc_parameters[keyword]
-            # Dereference any parameter/port/node/etc. references.
-            value = self._katify_value(raw_value)
 
-            key_value = f"{keyword}={value}"
+            if parameter.kind == Parameter.VAR_KEYWORD:
+                # Keyword arguments are difficult to handle, particularly with error messages where
+                # we would have to traverse the MRO to figure out defaults and docstrings.
+                raise ValueError(f"Cannot handle **kwargs in signature of {self.name}")
 
-            if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
-                raise ValueError(
-                    f"Cannot handle *args or **kwargs in signature of {self.name}"
-                )
+            if parameter.kind == Parameter.VAR_POSITIONAL:
+                # This is the *args variable argument.
+                values = [self._katify_value(var_value) for var_value in raw_value]
 
-            if parameter.kind == Parameter.POSITIONAL_ONLY:
-                positional_args.append(value)
-                keyword_args.append(value)
-            elif parameter.kind == Parameter.KEYWORD_ONLY:
-                positional_args.append(key_value)
-                keyword_args.append(key_value)
+                positional_args.extend(values)
+                keyword_args.extend(values)
             else:
-                positional_args.append(value)
-                keyword_args.append(key_value)
+                # Dereference any parameter/port/node/etc. references.
+                value = self._katify_value(raw_value)
+
+                key_value = f"{keyword}={value}"
+
+                if parameter.kind == Parameter.POSITIONAL_ONLY:
+                    positional_args.append(value)
+                    keyword_args.append(value)
+                elif parameter.kind == Parameter.KEYWORD_ONLY:
+                    positional_args.append(key_value)
+                    keyword_args.append(key_value)
+                else:
+                    positional_args.append(value)
+                    keyword_args.append(key_value)
 
         return {
             "pos_args": " ".join(positional_args),
