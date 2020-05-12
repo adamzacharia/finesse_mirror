@@ -110,3 +110,12 @@ def assert_actions_equivalent(act_a, act_b):
     # TODO: compare more things.
     # Compare trees.
     assert str(act_a) == str(act_b)
+
+
+def assert_nodes_equivalent(node_a, node_b):
+    """Check node equality.
+
+    This is implemented here and not as `Node.__eq__` because `Node` must be hashable.
+    """
+    assert node_a.name == node_b.name
+    assert_model_elements_equivalent(node_a.component, node_b.component)
