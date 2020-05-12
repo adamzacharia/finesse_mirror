@@ -170,6 +170,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
         return params
 
+    def _should_dump(self, param_values):
+        """Hook to allow subclasses to skip the dump of a command given the provided values."""
+        return True
+
     def script(self, container, namespace=True):
         """Given the supplied container, return the lines that represent this command in kat-script.
 
@@ -213,6 +217,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
         """
         # The raw (un-dereferenced) parameter values.
         param_values = self.param_values(container)
+
+        if not self._should_dump(param_values):
+            LOGGER.debug(f"Skipping dump of {self.name}")
+            return
 
         yield from [
             self._script_from_template(
@@ -436,6 +444,10 @@ class FsigCommandProdSpec(CommandProdSpec):
     def apply(self, model, _, value):
         setattr(getattr(model, "fsig"), "f", value)
 
+    def _should_dump(self, param_values):
+        # Don't create script when fsig is not set.
+        return getattr(param_values["value"], "value") is not None
+
 
 class LambdaCommandProdSpec(CommandProdSpec):
     """Specific production spec for the "lambda" command."""
@@ -511,15 +523,9 @@ class StartNodeCommandProdSpec(CommandProdSpec):
             docspec={"doctype": Model.startnode.fset},
         )
 
-    def script_variations(self, container, namespace):
-        # The raw (un-dereferenced) parameter values.
-        param_values = self.param_values(container)
-
+    def _should_dump(self, param_values):
         # Don't create script when the start node is not set.
-        if param_values["node"] is None:
-            raise StopIteration
-
-        return super().script_variations(container, namespace)
+        return param_values["node"] is not None
 
 
 class AnalysisProdSpec(CommandProdSpec):

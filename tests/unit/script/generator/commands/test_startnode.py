@@ -14,6 +14,9 @@ def startnode_model():
 
 def test_startnode_canonical(generator, startnode_model):
     """Test dumped canonical kat script for startnode command."""
+    # No start node by default.
+    assert generator.command_script(startnode_model, "model", "startnode") is None
+
     startnode_model.startnode = None
     assert generator.command_script(startnode_model, "model", "startnode") is None
 
