@@ -22,7 +22,13 @@ def get_param(model, attr):
     return getattr(model.elements[el], p)
 
 
-def get_sweep_array(start, stop, steps, mode="lin"):
+def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
+    start = float(start)
+    stop = float(stop)
+    steps = int(steps)
+    if steps <= 0:
+        raise Exception("Steps must be greater than 0")
+
     if mode == "lin":
         arr = np.linspace(start, stop, steps + 1)
     else:

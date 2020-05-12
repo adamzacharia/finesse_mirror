@@ -130,6 +130,13 @@ class Laser(Connector, FrequencyGenerator):
                     f"Could not find a frequency bin at {self.f} for {self}"
                 )
             ws.fsrc_car_idx = fsrc.index
+
+            if sim.is_modal:
+                ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
+                for i in range(sim.model_data.num_HOMs):
+                    n = sim.model_data.homs_view[i][0]
+                    m = sim.model_data.homs_view[i][1]
+                    ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
         else:
             # Audio sim requies matrix filling
             # for signal couplings
