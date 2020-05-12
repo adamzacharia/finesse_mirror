@@ -281,11 +281,13 @@ cdef class BaseSimulation:
 
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
         for fn in self._set_gouy_phases:
-            fn(self, force)
+            #fn(self, force)
+            pass
 
     cpdef compute_knm(self, bint force=False):
         for fn in self._compute_knm_matrices:
-            fn(self, force)
+            #fn(self, force)
+            pass
 
     def iter_edges(self):
         from finesse.components.node import NodeType

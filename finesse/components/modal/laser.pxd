@@ -43,7 +43,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         np.ndarray Is
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
-        dict power_coeffs
+        complex_t[::1] power_coeffs # length sim.model_data.num_HOMs
         Py_ssize_t node_id
         LaserValues v
         LaserConnections lc
