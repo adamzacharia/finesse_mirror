@@ -287,7 +287,8 @@ class KatYACC(Parser):
         rhs = p[2]
 
         if not callable(lhs) and not callable(rhs):
-            return FunctionClosure(lambda model: operation(lhs, rhs))
+            # This expression has no references to other objects - eagerly evaluate.
+            return operation(lhs, rhs)
 
         if not callable(lhs):
             return FunctionClosure(lambda model: operation(lhs, rhs(model)))

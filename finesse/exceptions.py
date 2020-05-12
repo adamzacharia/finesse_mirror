@@ -219,6 +219,8 @@ class KatParserError(ValueError):  # __NODOC__
         :class:`KatParserError`
             The parser error.
         """
+        from finesse.script.grammar import FunctionClosure
+
         message_lines = []
 
         if isinstance(exception_or_message, AssertionError):
@@ -229,6 +231,16 @@ class KatParserError(ValueError):  # __NODOC__
                 else "assertion error"
             )
             return cls(msg, **kwargs)
+
+        # Detect inappropriate use of functions.
+        func_substr = f"'{FunctionClosure.__name__}'"
+        if isinstance(exception_or_message, TypeError) and func_substr in str(
+            exception_or_message
+        ):
+            cls.interpret_exception(exception_or_message, spec)
+            exception_or_message = str(exception_or_message).replace(
+                func_substr, "expression"
+            )
 
         if isinstance(exception_or_message, Exception):
             cls.interpret_exception(exception_or_message, spec)

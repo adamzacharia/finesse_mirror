@@ -13,26 +13,40 @@ from finesse.script.grammar import KatYACC, ModelParameterClosure, FunctionClosu
 LOGGER = logging.getLogger(__name__)
 
 
-def _resolve_elements(model, args, kwargs):
-    """Resolve elements referenced by analyses, such as locks."""
+def _resolve_analysis_args(model, args, kwargs):
+    """Resolve analysis instruction arguments.
+
+    This resolves elements referenced by analyses, such as locks, and :class:`.FunctionClosure`
+    objects.
+    """
     for i, value in enumerate(args):
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
-            _resolve_elements(model, *value[1])
+            _resolve_analysis_args(model, *value[1])
         else:
-            res = model.elements.get(value)
+            if isinstance(value, FunctionClosure):
+                res = value(model)
+            else:
+                # Check if the value is an element name.
+                res = model.elements.get(value)
+
             if res:
                 args[i] = res
 
     for k, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
-            _resolve_elements(model, *value[1])
+            _resolve_analysis_args(model, *value[1])
         else:
-            try:
-                res = model.elements.get(value)
-            except TypeError:
-                res = None  # Ignore non hashable error
+            if isinstance(value, FunctionClosure):
+                res = value(model)
+            else:
+                try:
+                    # Check if the value is an element name.
+                    res = model.elements.get(value)
+                except TypeError:
+                    res = None  # Ignore non hashable error
+
             if res:
                 kwargs[k] = res
 
@@ -131,13 +145,13 @@ class KatParser(BaseKatParser):
                         field, namespace, lineno, None, self.text,
                     ) from e
 
-                LOGGER.info(f"Adding '{namespace} {field}' to {model!r}")
+                LOGGER.debug(f"Adding '{namespace} {field}' to {model!r}")
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
 
                 if namespace == "analysis":
-                    _resolve_elements(model, args, kwargs)
+                    _resolve_analysis_args(model, args, kwargs)
 
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,

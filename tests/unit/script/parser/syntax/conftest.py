@@ -3,7 +3,7 @@
 from collections import namedtuple
 import pytest
 from finesse.script import KatParser
-from finesse.script.grammar import ModelParameterClosure, FunctionClosure
+from finesse.script.grammar import ModelParameterClosure
 
 
 @pytest.fixture
@@ -32,10 +32,6 @@ def mock_parser_fakebuild(monkeypatch):
                     recurse_closures(*value[1])
                 elif isinstance(value, ModelParameterClosure):
                     args[index] = repr(value)
-                elif isinstance(value, FunctionClosure):
-                    # Call the function with a None model. This will fail on tests where the
-                    # function refers to parameter values.
-                    args[index] = value(None)
 
             for key, value in kwargs.items():
                 if isinstance(value, tuple):
@@ -44,10 +40,6 @@ def mock_parser_fakebuild(monkeypatch):
                     recurse_closures(*value[1])
                 elif isinstance(value, ModelParameterClosure):
                     kwargs[key] = repr(value)
-                elif isinstance(value, FunctionClosure):
-                    # Call the function with a None model. This will fail on tests where the
-                    # function refers to parameter values.
-                    kwargs[key] = value(None)
 
         if replace_closures:
             recurse_closures(args, kwargs)
