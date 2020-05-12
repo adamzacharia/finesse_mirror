@@ -1,6 +1,5 @@
 """Test that generated element kat script for components parses back into equivalent elements."""
 
-import logging
 import pytest
 from finesse import Model
 from finesse.components import (
@@ -19,23 +18,7 @@ from finesse.components import (
     SignalGenerator,
 )
 from finesse.analysis.actions import Noxaxis
-from ....util import assert_models_equivalent
-
-
-LOGGER = logging.getLogger(__name__)
-
-
-def _check_element_gen_parse(parser, generator, model, element):
-    """Helper function for checking that generated element kat script for elements parses into \
-    equivalent elements."""
-    assert (
-        model.analysis is not None
-    ), "For comparison, model must have an explicit analysis defined."
-
-    script = generator.dump(model)
-    LOGGER.debug(f"Generated script for {element}: {script}")
-    parsed_model = parser.parse(script)
-    assert_models_equivalent(model, parsed_model)
+from ....util import assert_generate_reparse_equivalent
 
 
 # Tests of components WITHOUT references to other components.
@@ -59,7 +42,7 @@ def test_beamsplitter_gen_parse(parser, generator):
     )
     model.add(beamsplitter)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, beamsplitter)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_directional_beamsplitter_gen_parse(parser, generator):
@@ -69,7 +52,7 @@ def test_directional_beamsplitter_gen_parse(parser, generator):
     dbs = DirectionalBeamsplitter("dbs1")
     model.add(dbs)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, dbs)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 @pytest.mark.xfail(reason="FilterZPK is not supported by the parser yet.")
@@ -79,7 +62,7 @@ def test_filter_zpk_gen_parse(parser, generator):
     zpk = FilterZPK("zpk1", zpk=([10, 100], [100, 1000], 1))
     model.add(zpk)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, zpk)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_isolator_gen_parse(parser, generator):
@@ -88,7 +71,7 @@ def test_isolator_gen_parse(parser, generator):
     isolator = Isolator("isol1", S=60)
     model.add(isolator)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, isolator)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_laser_gen_parse(parser, generator):
@@ -97,7 +80,7 @@ def test_laser_gen_parse(parser, generator):
     laser = Laser("l1", P=10, f=10e6, phase=90)
     model.add(laser)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, laser)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_lens_gen_parse(parser, generator):
@@ -106,7 +89,7 @@ def test_lens_gen_parse(parser, generator):
     lens = Lens("lens1", f=5.5)
     model.add(lens)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, lens)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 @pytest.mark.xfail(reason="PZT is not supported by the parser yet.")
@@ -116,7 +99,7 @@ def test_pzt_gen_parse(parser, generator):
     pzt = PZT("pzt1")
     model.add(pzt)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, pzt)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_mirror_gen_parse(parser, generator):
@@ -136,7 +119,7 @@ def test_mirror_gen_parse(parser, generator):
     )
     model.add(mirror)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, mirror)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_modulator_gen_parse(parser, generator):
@@ -147,7 +130,7 @@ def test_modulator_gen_parse(parser, generator):
     )
     model.add(modulator)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, modulator)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 @pytest.mark.xfail(reason="Nothing is not supported by the parser yet.")
@@ -157,7 +140,7 @@ def test_nothing_gen_parse(parser, generator):
     nothing = Nothing("nthng1")
     model.add(nothing)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, nothing)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_photodiode_gen_parse(parser, generator):
@@ -166,7 +149,7 @@ def test_photodiode_gen_parse(parser, generator):
     photodiode = Photodiode("det1", qeff=0.95)
     model.add(photodiode)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, photodiode)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 # Tests of components WITH references to other components.
@@ -182,7 +165,7 @@ def test_two_mirror_cavity_gen_parse(parser, generator):
     cav = Cavity("cav", m1.p1.o, m1.p1.i)
     model.add(cav)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, cav)
+    assert_generate_reparse_equivalent(parser, generator, model)
 
 
 def test_signal_generator_applied_to_mirror(parser, generator):
@@ -205,4 +188,4 @@ def test_signal_generator_applied_to_mirror(parser, generator):
     signal_generator = SignalGenerator("sig1", mirror.phase_sig.i)
     model.add(signal_generator)
     model.analysis = Noxaxis()
-    _check_element_gen_parse(parser, generator, model, signal_generator)
+    assert_generate_reparse_equivalent(parser, generator, model)
