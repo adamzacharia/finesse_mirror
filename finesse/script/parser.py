@@ -8,32 +8,33 @@ from finesse.exceptions import KatParserError
 from finesse.script.base import BaseKatParser
 from finesse.script.spec import KatSpec
 from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC, ParameterClosure
+from finesse.script.grammar import KatYACC, ModelParameterClosure, FunctionClosure
 
 LOGGER = logging.getLogger(__name__)
 
 
 def _resolve_elements(model, args, kwargs):
+    """Resolve elements referenced by analyses, such as locks."""
     for i, value in enumerate(args):
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_elements(model, *value[1])
-            return
-        res = model.elements.get(value)
-        if res:
-            args[i] = res
+        else:
+            res = model.elements.get(value)
+            if res:
+                args[i] = res
 
     for k, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_elements(model, *value[1])
-            return
-        try:
-            res = model.elements.get(value)
-        except TypeError:
-            res = None  # Ignore non hashable error
-        if res:
-            kwargs[k] = res
+        else:
+            try:
+                res = model.elements.get(value)
+            except TypeError:
+                res = None  # Ignore non hashable error
+            if res:
+                kwargs[k] = res
 
 
 def _resolve_parameters(model, args, kwargs):
@@ -42,14 +43,14 @@ def _resolve_parameters(model, args, kwargs):
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-        elif isinstance(value, ParameterClosure):
+        elif isinstance(value, ModelParameterClosure):
             args[index] = value(model)
 
     for key, value in kwargs.items():
         if isinstance(value, tuple):
             # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
             _resolve_parameters(model, *value[1])
-        elif isinstance(value, ParameterClosure):
+        elif isinstance(value, ModelParameterClosure):
             kwargs[key] = value(model)
 
 
@@ -129,6 +130,8 @@ class KatParser(BaseKatParser):
                     raise KatParserError.with_unsupported_field(
                         field, namespace, lineno, None, self.text,
                     ) from e
+
+                LOGGER.info(f"Adding '{namespace} {field}' to {model!r}")
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
