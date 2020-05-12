@@ -1,14 +1,13 @@
 """
 Signal-type electrical component for producing signal inputs.
 """
-
-import numpy as np
-
+from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
 from finesse.element import model_parameter, Rebuild
+from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
 
 
-@model_parameter("amplitude", 1, Rebuild.NA, units="V")
+@model_parameter("amplitude", 1, Rebuild.NA, units="arb")
 @model_parameter("phase", 0, Rebuild.NA, units="degrees")
 class SignalGenerator(Connector):
     """Represents a signal generator which produces a signal with a given amplitude and phase.
@@ -31,6 +30,15 @@ class SignalGenerator(Connector):
     def __init__(self, name, node, amplitude=1, phase=0):
         Connector.__init__(self, name)
 
+        if isinstance(node, Port):
+            raise Exception(
+                f"Signal generator ({name}) input `{node}` should be a Node not a Port"
+            )
+        elif not isinstance(node, Node):
+            raise Exception(
+                f"Signal generator ({name}) input `{node}` should be a Node"
+            )
+
         self._add_port("port", node.type)
         self.port._add_node("o", None, node)
 
@@ -49,13 +57,17 @@ class SignalGenerator(Connector):
     def f(self):
         return self._model.fsig.f
 
-    def _fill_rhs(self, sim):
-        if not sim.is_audio:
-            return
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            ws = SignalGeneratorWorkspace(self, sim, True)
+            ws.rhs_idx = ws.sim.field(self.port.o, 0, 0)
+            ws.set_fill_rhs_fn(siggen_fill_rhs)
 
-        values, _ = self._eval_parameters()
-        amplitude = values["amplitude"]
-        phase = values["phase"]
+            if self.port.o.type is NodeType.MECHANICAL:
+                ws.scaling = 1 / sim.model_data.x_scale
+            else:
+                ws.scaling = 1
 
-        A = amplitude * np.exp(1j * phase * np.pi / 180)
-        sim.M().set_rhs(sim.field(self.port.o), A)
+            return ws
+        else:
+            return None

@@ -15,6 +15,7 @@ from finesse.components.node import NodeType, Port
 from finesse.element import model_parameter, Rebuild
 from finesse.exceptions import ComponentNotConnected, NodeException
 from finesse.utilities import check_name
+from finesse.components.matrixfill import Connections
 from finesse.utilities.misc import calltracker
 
 
@@ -97,7 +98,7 @@ class FrequencyGenerator:
     comes in the form of either a laser or something that modulates.
     """
 
-    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         """
         This method returns whether this element is coupling frequencies for
         a particular connection.
@@ -108,6 +109,8 @@ class FrequencyGenerator:
 
         Parameters
         ----------
+        ws : :class:`.ElementWorkspace`
+            Workspace for this particular component
         connection : str
             Name of the connection being queried
         frequency_in : :class:`.Frequency`
@@ -167,9 +170,10 @@ class Connector(ModelElement):
         Name of the new `Connector` instance.
     """
 
-    def __init__(self, name):
+    def __init__(self, name, connections_type=None):
         super().__init__(name)
 
+        self.__connections_type = connections_type or Connections
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -187,6 +191,10 @@ class Connector(ModelElement):
 
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
+
+    @property
+    def connections_type(self):
+        return self.__connections_type
 
     @property
     def optical_nodes(self):
@@ -321,7 +329,12 @@ class Connector(ModelElement):
         return {n.full_name: n for n in nodes}
 
     def _register_node_coupling(
-        self, from_node, to_node, interaction_type=None, forced_name=None
+        self,
+        connection_id: int,
+        from_node,
+        to_node,
+        interaction_type=None,
+        forced_name=None,
     ):
         """
         Registers that this element will connect the output of
@@ -344,6 +357,9 @@ class Connector(ModelElement):
 
         Parameters
         ----------
+        connection_id : int
+            Integer ID for this connection. Must be unique for this element
+
         from_node : :class:`.Node`
             The input node
 
@@ -398,8 +414,12 @@ class Connector(ModelElement):
                         to_node.port.name, to_node.name, self.name
                     )
                 )
+        if (from_node.full_name, to_node.full_name) in self.__connections.values():
+            raise Exception(
+                f"Connection between {(from_node.full_name, to_node.full_name)} already exists"
+            )
 
-        self.__connections[name] = (from_node.full_name, to_node.full_name)
+        self.__connections[connection_id] = (from_node.full_name, to_node.full_name)
 
         if interaction_type is not None:
             self.__interaction_types[
@@ -575,8 +595,21 @@ class Surface(ABC, Connector):
         Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
-        super().__init__(name)
+    def __init__(
+        self,
+        name,
+        R,
+        T,
+        L,
+        phi,
+        Rc,
+        xbeta,
+        ybeta,
+        mass,
+        signal_gain,
+        connections_type=None,
+    ):
+        super().__init__(name, connections_type=connections_type)
 
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss

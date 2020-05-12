@@ -9,7 +9,7 @@ from finesse.utilities.maths import zrotate, gouy_phase
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
-from finesse.components.matrixfill import (
+from finesse.components.modal.laser import (
     laser_fill_rhs,
     laser_fill_signal,
     LaserWorkspace,
@@ -48,19 +48,19 @@ class Laser(Connector, FrequencyGenerator):
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
-        self._add_port("amp_sig", NodeType.ELECTRICAL)
-        self.amp_sig._add_node("i", NodeDirection.INPUT)
-        self.amp_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port("phase_sig", NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-        self._add_port("freq_sig", NodeType.ELECTRICAL)
-        self.freq_sig._add_node("i", NodeDirection.INPUT)
-        self.freq_sig._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("amp", NodeType.ELECTRICAL)
+        self.amp._add_node("i", NodeDirection.INPUT)
+        self.amp._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("phs", NodeType.ELECTRICAL)
+        self.phs._add_node("i", NodeDirection.INPUT)
+        self.phs._add_node("o", NodeDirection.OUTPUT)
+        self._add_port("frq", NodeType.ELECTRICAL)
+        self.frq._add_node("i", NodeDirection.INPUT)
+        self.frq._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling(self.amp_sig.i, self.p1.o)
-        self._register_node_coupling(self.phase_sig.i, self.p1.o)
-        self._register_node_coupling(self.freq_sig.i, self.p1.o)
+        self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
+        self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
         self.f = f
 
@@ -68,7 +68,6 @@ class Laser(Connector, FrequencyGenerator):
         self.phase = phase
 
         self.__power_coeffs = {(0, 0): 1.0 + 0j}
-        self.__workspace = {}
 
     def _source_frequencies(self):
         return [self.f.ref]
@@ -107,53 +106,52 @@ class Laser(Connector, FrequencyGenerator):
             phase = (n + 0.5) * gouy_phase(qx.q) + (m + 0.5) * gouy_phase(qy.q)
             self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
-    def _on_unbuild(self, sim):
-        if sim in self.__workspace:
-            del self.__workspace[sim]
+    def __find_src_freq(self, sim):
+        # if it's tunable we want to look for the symbol that is just this
+        # lasers frequency, as it will be changing
+        for f in sim.frequencies:
+            if f.symbol == self.f.ref:
+                return f
+        return None
 
-    def _on_build(self, sim):
-        ws = sim.ws[self] = LaserWorkspace()
-
+    def _get_workspace(self, sim):
+        ws = LaserWorkspace(self, sim, True)
+        ws.node_id = sim.node_id(self.p1.o)
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.fsrc = None
+        ws.fsrc_car_idx = -1
 
-        # Let's get the correct frequency references from the simulation for filling later
-        if self.f.is_tunable:
-            # if it's tunable we want to look for the symbol that is just this
-            # lasers frequency, as it will be changing
-            for f in sim.frequencies:
-                if f.symbol == self.f.ref:
-                    ws.fsrc = f
-                    break
-        else:
-            # otherwise do some value comparisons
-            for f in sim.frequencies:
-                if float(f.f) == float(self.f):
-                    ws.fsrc = f
-                    break
-
-        # Didn't find a Frequency bin for this laser in carrier simulation
         if not sim.is_audio:
-            assert ws.fsrc is not None
+            # Carrier just fills RHS
+            ws.set_fill_rhs_fn(laser_fill_rhs)
+            fsrc = self.__find_src_freq(sim)
+            # Didn't find a Frequency bin for this laser in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+        else:
+            # Audio sim requies matrix filling
+            # for signal couplings
+            ws.set_fill_fn(laser_fill_signal)
+            fsrc = self.__find_src_freq(sim.DC)
+            # Didn't find a Frequency bin for this laser in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin in carrier sim at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+            sb = tuple(
+                (f for f in sim.frequencies if f.audio_carrier_index == fsrc.index)
+            )
+            if len(sb) != 2:
+                raise Exception(
+                    f"Only something other than two audio sidebands {sb} for carrier {fsrc}"
+                )
+            ws.fcar_sig_sb_idx = (sb[0].index, sb[1].index)
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
-
-    def _fill_matrix(self, sim):
-        if not sim.is_audio:
-            return
-
-        values, _ = self._eval_parameters()
-        laser_fill_signal(self, sim, values)
-
-    def _fill_rhs(self, sim):
-        ws = sim.ws[self]
-        if sim.is_audio:
-            return  # no RHS signal injections heres
-
-        values, _ = self._eval_parameters()
-
-        fsrc = ws.fsrc
-        laser_fill_rhs(self, sim, values, fsrc.index)
+        return ws
 
     def _fill_qnoise_rhs(self, sim):
         for freq in sim.frequencies:
@@ -165,5 +163,5 @@ class Laser(Connector, FrequencyGenerator):
                     sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
                 )
 
-    def _couples_frequency(self, sim, connection, frequency_in, frequency_out):
+    def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         return (frequency_in == frequency_out) or (frequency_in is None)

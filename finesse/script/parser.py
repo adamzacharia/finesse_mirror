@@ -13,6 +13,26 @@ from finesse.script.grammar import KatYACC, ParameterClosure
 LOGGER = logging.getLogger(__name__)
 
 
+def _resolve_elements(model, args, kwargs):
+    for i, value in enumerate(args):
+        if isinstance(value, tuple):
+            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
+            _resolve_elements(model, *value[1])
+            return
+        res = model.elements.get(value)
+        if res:
+            args[i] = res
+
+    for k, value in kwargs.items():
+        if isinstance(value, tuple):
+            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
+            _resolve_elements(model, *value[1])
+            return
+        res = model.elements.get(value)
+        if res:
+            kwargs[k] = res
+
+
 def _resolve_parameters(model, args, kwargs):
     """Resolve instruction parameters like m1.p2.o by executing closures built by the parser."""
     for index, value in enumerate(args):
@@ -109,6 +129,9 @@ class KatParser(BaseKatParser):
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
+
+                if namespace == "analysis":
+                    _resolve_elements(model, args, kwargs)
 
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,

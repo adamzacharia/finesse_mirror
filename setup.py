@@ -70,9 +70,16 @@ def make_extension(relpath, **kwargs):
         libraries = libs
 
     # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]
+    define_macros = [
+        ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+        # ("CYTHON_TRACE", "1"),
+    ]
 
-    extra_compile_args = ["-O3"]
+    extra_compile_args = [
+        "-O3",
+        # "-DCYTHON_WITHOUT_ASSERTIONS"
+    ]
+
     if "extra_compile_args" in kwargs:
         eca = kwargs["extra_compile_args"]
         if isinstance(eca, str):
@@ -91,7 +98,7 @@ def make_extension(relpath, **kwargs):
     root_dir = os.path.abspath(os.path.dirname(__file__))
     finesse_dir = os.path.join(root_dir, "finesse")
 
-    ext_name = construct_ext_name(relpath)
+    ext_name = "finesse." + construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
 
     return Extension(
@@ -120,17 +127,28 @@ def ext_modules():
 
     ext_args = [
         ("cmath/cmath.pyx", {}),
+        ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
+        ("simulations/basematrix.pyx", {}),
+        ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
+        ("components/modal/mirror.pyx", {}),
+        ("components/modal/beamsplitter.pyx", {}),
+        ("components/modal/signal.pyx", {}),
+        ("components/modal/space.pyx", {}),
+        ("components/modal/laser.pyx", {}),
+        ("components/modal/modulator.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("utilities/maths.pyx", {}),
         ("analysis/runners.pyx", {}),
+        ("solutions/base.pyx", {}),
+        ("solutions/array.pyx", {}),
     ]
 
     exts = []
@@ -141,6 +159,11 @@ def ext_modules():
         num_jobs = 0
     else:
         num_jobs = os.cpu_count()
+    #
+    # from Cython.Compiler.Options import directive_defaults
+    #
+    # directive_defaults['linetrace'] = True
+    # directive_defaults['binding'] = True
 
     # annotate flag produces html files showing level of python interaction in each cython file
     return cythonize(
@@ -149,6 +172,7 @@ def ext_modules():
         language_level=3,
         nthreads=num_jobs,
         compiler_directives={"embedsignature": True, "cdivision": True},
+        # gdb_debug=True,
     )
 
 
@@ -235,7 +259,6 @@ setup(
     use_scm_version={"write_to": "finesse/version.py"},
     # extensions
     packages=find_packages(),
-    ext_package="finesse",
     ext_modules=ext_modules(),
     cmdclass={"build_ext": build_ext},
     zip_safe=False,

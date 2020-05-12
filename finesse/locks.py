@@ -2,8 +2,6 @@
 
 import logging
 
-import numpy as np
-
 import finesse.detectors as detectors
 from finesse.element import ModelElement
 
@@ -42,42 +40,16 @@ class Lock(ModelElement):
         rest is computed without locking. Defaults to false.
     """
 
-    def __init__(
-        self,
-        name,
-        errsig,
-        feedback_to,
-        gain,
-        accuracy,
-        additive_fb=False,
-        initial_only=False,
-    ):
+    def __init__(self, name, errsig_name, feedback_to, gain, accuracy):
         super().__init__(name)
-
-        if isinstance(errsig, str):
-            errsig = self._model.elements[errsig]
-
-        self.__from_detector = isinstance(errsig, detectors.Detector)
-        self.__errsig = errsig
-
+        self.__errsig_name = errsig_name
         self.__feedback_to = feedback_to
-        self.__feedback_to.is_tunable = True
-        if additive_fb:
-            self.__initial_fb = self.__feedback_to.value
-        else:
-            self.__initial_fb = 0
-
         self.__gain = gain
         self.__accuracy = accuracy
-        self.__is_locked = False
-        self.__initial_only = initial_only
 
-        self._signal = 0
-
-    @property
-    def locked(self):
-        """Flag indicating whether this is locked."""
-        return self.__is_locked
+    def _on_add(self, model):
+        self.__errsig = self._model.elements[self.__errsig_name]
+        self.__from_detector = isinstance(self.__errsig, detectors.Detector)
 
     @property
     def initial_only(self):
@@ -87,31 +59,12 @@ class Lock(ModelElement):
 
     @property
     def error_signal(self):
-        """The error signal of the lock. If this lock was initialised with
-        a detector as the error signal source, then this calls the `get_output`
-        method of that detector and returns the real part as the error signal.
+        """The error signal of the lock.
         """
-        if self.__from_detector:
-            output = self.__errsig.get_output(
-                self._model.carrier_simulation, self._model.signal_simulation,
-            )
-            if self.__errsig.dtype == np.complex128:
-                return output.real
-
-            return output
-
         return self.__errsig
 
     @property
-    def feedback_signal(self):
-        """The feedback signal computed by the lock. This value will change
-        every time :meth:`Lock.run` is called assuming that the lock is not
-        locked.
-        """
-        return self._signal
-
-    @property
-    def feedback_param(self):
+    def feedback(self):
         """A handle to the parameter which the feedback signal is applied to."""
         return self.__feedback_to
 
@@ -119,42 +72,14 @@ class Lock(ModelElement):
     def gain(self):
         return self.__gain
 
+    @gain.setter
+    def gain(self, value):
+        self.__gain = float(value)
+
     @property
     def accuracy(self):
         return self.__accuracy
 
-    def reset(self):
-        """Resets the lock, setting the :attr:`Lock.locked` flag to false."""
-        self.__is_locked = False
-
-    def run(self, index, lock_index):
-        """Executes a single step of the locking loop for this Lock.
-
-        Parameters
-        ----------
-        index : tuple
-            The index of the simulation axis / axes scan(s). If any values
-            in `indices` are non-zero and :attr:`Lock.initial_only` is
-            true, then this method returns immediately and does nothing.
-
-        lock_index : int
-            Iteration counter for the lock loop.
-        """
-        if self.locked or (self.initial_only and any(index)):
-            return
-
-        LOGGER.info("Running lock %s at index %s", self.name, index)
-
-        errsig_value = self.error_signal
-        # compute the feedback signal
-        self._signal += self.gain * errsig_value
-        LOGGER.debug("\t-> computed feedback signal = %g", self._signal)
-
-        # now set the feedback target parameter to the feedback signal
-        self.__feedback_to.value = self.__initial_fb + self._signal
-
-        self.__is_locked = abs(errsig_value) < self.accuracy
-        if self.__is_locked:
-            LOGGER.info(
-                "Lock %s successfully completed in %d steps!", self.name, lock_index
-            )
+    @accuracy.setter
+    def accuracy(self, value):
+        self.__accuracy = float(value)

@@ -9,13 +9,14 @@ serialisable.
 """
 from collections.abc import Iterable
 from functools import reduce
-from ..tree import TreeNode
+from finesse.tree cimport TreeNode
+from finesse.solutions.array import ArraySolutionSet
+from finesse.solutions.array import ArraySolution
 
-
-class ParameterChangingTreeNode(TreeNode):
+cdef class ParameterChangingTreeNode(TreeNode):
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
-        self.parameters_changing = []
+        self.parameters_changing = ()
 
     def get_all_parameters_changing(self):
         return reduce(
@@ -25,7 +26,7 @@ class ParameterChangingTreeNode(TreeNode):
         )
 
 
-class BaseSolution(ParameterChangingTreeNode):
+cdef class BaseSolution(ParameterChangingTreeNode):
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
 
@@ -44,9 +45,15 @@ class BaseSolution(ParameterChangingTreeNode):
         if isinstance(key, slice):
             return self.children[key]
         elif isinstance(key, str) or not isinstance(key, Iterable):
-            for child in self.children:
-                if child.name == str(key):
-                    return child
+            rtn = tuple(child for child in self.children if child.name == str(key))
+            if len(rtn) == 1:
+                return rtn[0]
+            else:
+                # return specific set for certain solutions
+                if isinstance(rtn[0], ArraySolution):
+                    return ArraySolutionSet(rtn)
+                else:
+                    return rtn
         else:  # We're an iterable that isn't a string
             if len(key) == 1:
                 return self[key[0]]

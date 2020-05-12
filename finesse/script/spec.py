@@ -15,7 +15,7 @@ import numpy as np
 from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
 from finesse.utilities.misc import Singleton
-
+from ..frequency import Fsig
 
 LOGGER = logging.getLogger(__name__)
 
@@ -251,6 +251,10 @@ class ElementProdSpec(ProdSpec):
         )
 
 
+def _set_model_fsig(model, field, f):
+    model.fsig.f = f
+
+
 def _set_model_lambda0(model, field, lambda0):
     """Wrapper around :meth:`.Model.lambda0` and :meth:`.Model.epsilon`."""
     model.lambda0 = lambda0
@@ -324,7 +328,7 @@ class KatSpec(metaclass=Singleton):
         ("mirror", "m"): ElementProdSpec("mirror", ptype=components.Mirror,),
         ("modulator", "mod"): ElementProdSpec("modulator", ptype=components.Modulator,),
         "photodiode": ElementProdSpec("photodiode", ptype=components.Photodiode),
-        ("signal_generator", "fsig"): ElementProdSpec(
+        ("signal_generator", "sgen"): ElementProdSpec(
             "signal_generator", ptype=components.SignalGenerator,
         ),
         ("variable", "var"): ElementProdSpec("variable", ptype=components.Variable,),
@@ -348,8 +352,14 @@ class KatSpec(metaclass=Singleton):
         ("motion_detector", "xd"): ElementProdSpec(
             "motion_detector", ptype=detectors.MotionDetector,
         ),
-        ("power_detector", "pd"): ElementProdSpec(
-            "power_detector", ptype=detectors.PowerDetector,
+        ("power_detector_dc", "pd"): ElementProdSpec(
+            "pd", ptype=detectors.PowerDetector,
+        ),
+        ("power_detector_demod_1", "pd1"): ElementProdSpec(
+            "pd1", ptype=detectors.PowerDetectorDemod1,
+        ),
+        ("power_detector_demod_2", "pd2"): ElementProdSpec(
+            "pd2", ptype=detectors.PowerDetectorDemod2,
         ),
         ("quantum_noise_detector", "qd"): ElementProdSpec(
             "quantum_noise_detector", ptype=None,  # Not implemented yet.
@@ -379,11 +389,9 @@ class KatSpec(metaclass=Singleton):
                 "utility_trace", ptype=actions.UtilityTrace
             ),
             # Utilities.
+            "run_locks": AnalysisProdSpec("run_locks", ptype=actions.RunLocks),
             "debug": AnalysisProdSpec("debug", ptype=actions.Debug),
             "folder": AnalysisProdSpec("folder", ptype=actions.Folder),
-            "incrementing_folder": AnalysisProdSpec(
-                "incrementing_folder", ptype=actions.IncrementingFolder
-            ),
             "plot": AnalysisProdSpec("plot", ptype=actions.Plot),
             "print": AnalysisProdSpec("print", ptype=actions.Printer),
             "print_model": AnalysisProdSpec("print_model", ptype=actions.PrintModel),
@@ -398,6 +406,7 @@ class KatSpec(metaclass=Singleton):
             "lambda": FieldProdSpec(
                 "lambda", setter=_set_model_lambda0, doctype=Model.lambda0.fset,
             ),
+            "fsig": FieldProdSpec("fsig", setter=_set_model_fsig, doctype=Fsig,),
             "maxtem": FieldProdSpec("maxtem", doctype=Model.maxtem.fset),
             "modes": FieldProdSpec(
                 "modes", setter=_set_model_modes, doctype=Model.homs.fset

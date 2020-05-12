@@ -2,7 +2,7 @@
 Top-level objects which specific detectors should inherit from.
 """
 
-from abc import ABC, abstractmethod
+from abc import ABC
 
 import numpy as np
 
@@ -52,6 +52,14 @@ class Detector(ABC, ModelElement):
         self.__unit = unit
         self.__label = label
         self._mask = np.zeros(0, dtype=(np.intc, 2))
+
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(
+            self.name, hex(id(self)), self.__class__.__name__
+        )
+
+    def _set_dtype(self, dtype):
+        self.__dtype = dtype
 
     @property
     def needs_fields(self):
@@ -140,18 +148,6 @@ class Detector(ABC, ModelElement):
             element must unpack to two integer convertible values.
         """
         self._mask = insert_modes(self._mask, modes)
-
-    @abstractmethod
-    def get_output(self, DC, AC):
-        """
-        Calculates the output of the detector. Detectors should override this
-        method with the relevant functions.
-
-        Returns
-        -------
-        self.dtype
-            The detectors output.
-        """
 
 
 class SymbolDetector(Detector):

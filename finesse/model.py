@@ -101,6 +101,7 @@ class Model:
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
         self.__optical_network = nx.DiGraph()
+        self.__is_built = False
 
         # components and detectors
         self.__cavities = OrderedDict()
@@ -272,6 +273,7 @@ class Model:
             sdict["_Model__carrier"] = None
             sdict["_Model__signal"] = None
             sdict["_Model__simulations"] = []
+            sdict["_detector_workspaces"] = None
 
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
@@ -742,7 +744,7 @@ class Model:
 
         :getter: `True` if the model has been built, `False` otherwise.
         """
-        return nx.is_frozen(self.network)
+        return self.__is_built
 
     @property
     def beam_trace_args(self):
@@ -1497,6 +1499,9 @@ class Model:
                 else:
                     raise Exception("Unhandled: " + str(a, len(a.nodes)))
 
+            if type(port) is int:
+                port = a.ports[port - 1]
+
             self.connect(port, b.p1, **conn)
 
         # Don't return the starting point the user specified
@@ -1676,6 +1681,7 @@ class Model:
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
+        self.__is_built = False
 
         # reset beam tracing behaviour to raising an exception when state is invalid
         self.__beam_trace_args["invalid_action"] = "raise"
@@ -1754,6 +1760,7 @@ class Model:
             raise Exception("Model has already been built")
 
         nx.freeze(self.network)
+        self.__is_built = True
         self.__toggle_param_locks(True)
 
         self._unfreeze()
@@ -1777,49 +1784,43 @@ class Model:
                 self, "signal", frequencies=frequencies, is_audio=True
             )
             self.__signal.DC = self.__carrier
-            rtn = (self.__carrier, self.__signal)
+            sims = (self.__carrier, self.__signal)
         else:
-            rtn = (self.__carrier,)
+            sims = (self.__carrier,)
 
-        return rtn
+        return sims
 
     @contextmanager
     def built(self):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        carrier = signal = None
+        sims = self._build()
 
         try:
-            sims = self._build()
+            for sim in sims:
+                sim.__enter__()
 
-            if len(sims) == 1:
-                carrier, signal = sims[0], None
-            elif len(sims) == 2:
-                carrier, signal = sims
-            else:
-                raise Exception("Unexpected number of Simulation objects")
-
-            carrier.__enter__()
-
-            if signal is not None:
-                signal.__enter__()
+            # TODO ddb - Temporary. I don't like this, but I don't know where to store
+            # workspaces that rely on multiple simulations. Need some higher level container
+            # that holds the simulations and outputs that rely on all of them
+            self._unfreeze()
+            self._detector_workspaces = []
+            self._freeze()
 
             # Once the simulations are started we can tell all the detectors to
             # prepare themselves
-            for i in self.detectors:
-                if hasattr(i, "_on_sim_start"):
-                    i._on_sim_start(carrier, signal)
+            for det in self.detectors:
+                self._detector_workspaces.append(det._get_workspace(sims))
 
             # Yield and let the caller do something with the model
-            yield carrier, signal
+            yield sims
 
         finally:
-            if carrier is not None:
-                carrier.__exit__(None, None, None)
-            if signal is not None:
-                signal.__exit__(None, None, None)
-
+            for sim in sims:
+                sim.__exit__(None, None, None)
+            if hasattr(self, "_detector_workspaces"):
+                del self._detector_workspaces
             self.unbuild()
 
     @property
@@ -2006,8 +2007,8 @@ class Model:
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def component_tree(self, root):
-        """Retrieves a tree containing the network representing the components connected to the \
+    def component_tree(self, root=None):
+        """Retrieves a tree containing the network representing the components connected to the
         specified root.
 
         Parameters
@@ -2025,8 +2026,15 @@ class Model:
         ValueError
             If the specified root is not a model element.
         """
-        if root not in self.components:
-            raise ValueError("Specified root is not a component.")
+        from finesse.components import Laser
+
+        if root is None:
+            for root in self.components:
+                if isinstance(root, Laser):
+                    break
+        else:
+            if root not in self.components:
+                raise ValueError("Specified root is not a component.")
         return TreeNode.from_network(self.to_component_network(), root.name)
 
     def detect_mismatches(self, use_last_trace=True):

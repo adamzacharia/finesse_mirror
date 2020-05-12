@@ -6,7 +6,11 @@ import logging
 
 import numpy as np
 
-from finesse.detectors.compute import ad_output
+from finesse.detectors.compute.power import (
+    ad_single_field_output,
+    ad_conj_single_field_output,
+    ADWorkspace,
+)
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -82,38 +86,40 @@ class AmplitudeDetector(Detector):
     def m(self):
         return self.__m
 
-    def get_output(self, DC, AC):
-        """Computes the output of the amplitude detector.
+    def _get_workspace(self, sims):
+        ws = ADWorkspace(self, sims)
+        ws.is_f_changing = self.f.is_changing
+        fval = float(self.f)
+        fs = []
+        for sim in sims:
+            f = sim.get_frequency_object(fval)
+            if f is not None:
+                fs.append((f, sim))
 
-        Parameters
-        ----------
-        DC : :class:`.BaseSimulation`
-            The DC simulation handle.
-
-        AC : :class:`.BaseSimulation`
-            The AC simulation handle.
-
-        Returns
-        -------
-        out : np.complex128
-            The complex field value at this amplitude detector.
-        """
-        fv = float(self.f)
-        freq = DC.frequency_map.get(fv, None)
-        sim = DC
-
-        if freq is None and AC is not None:
-            freq = AC.frequency_map.get(fv, None)
-            sim = AC
-
-        if freq is None:
-            LOGGER.warning(
-                f"AmplitudeDetector {self.name} is looking for a frequency {self.f}Hz"
-                " that is not being modelled, returning None"
+        if len(fs) == 0:
+            raise Exception(
+                f"Amplitude detector {self.name} could not find a frequency bin at {self.f}"
             )
-            return None
+        elif len(fs) > 1:
+            raise Exception(
+                f"Amplitude detector {self.name} found multiple frequency bins at {self.f}"
+            )
 
-        node_id = sim.node_id(self._node)
-        n = -1 if self.n is None else self.n
-        m = -1 if self.m is None else self.m
-        return ad_output(sim, node_id, sim.homs_view, freq, n, m, self.mask)
+        ws.sim = fs[0][1]
+
+        if ws.sim.is_modal:
+            try:
+                hom = ws.sim.model.mode_index_map[(self.n, self.m)]
+            except KeyError:
+                raise Exception(f"HOM (n={self.n}, m={self.m}) not found in the model")
+        else:
+            hom = 0
+
+        ws.idx = ws.sim.field(self.node, fs[0][0].index, hom)
+
+        if fs[0][0].audio_order == -1:
+            ws.set_output_fn(ad_conj_single_field_output)
+        else:
+            ws.set_output_fn(ad_single_field_output)
+
+        return ws

@@ -23,11 +23,6 @@ from finesse.cmath cimport ComplexMath # namespace of complex mathematical routi
 from finesse.cmath cimport Gaussian # namespace of Gaussian beam routines
 from finesse.cmath cimport HOM
 
-cdef extern from "constants.h":
-    double complex COMPLEX_0 # 0 + 0i
-    double complex COMPLEX_1 # 1 + 0i
-    double complex COMPLEX_I # 0 + 1i
-
 
 cdef class KnmMatrix:
     """
@@ -43,19 +38,10 @@ cdef class KnmMatrix:
     indices used to produce this scattering matrix (i.e. the
     :attr:`finesse.model.Model.homs` array of the associated model).
     """
-    cdef:
-        readonly np.ndarray data
-        complex_t[:, ::1] data_view
-        readonly np.ndarray modes
-        int[:, ::1] modes_view
-
-        object model
-        object comp
-        unicode kdir
 
     def __init__(
         self,
-        np.ndarray[complex_t, ndim=2] matrix,
+        np.ndarray[complex_t, ndim=2, mode='c'] matrix,
         object model,
         object component,
         unicode kdir="",
@@ -66,7 +52,7 @@ cdef class KnmMatrix:
         ----------
         matrix : :class:`numpy.ndarray`
             A 2D array of complex values corresponding to the underlying
-            buffer of scattering matrix data.
+            buffer of scattering matrix data. Must be "C" ordered, row-major.
 
         model : :class:`finesse.model.Model`
             The model associated with the matrix.
@@ -79,13 +65,16 @@ cdef class KnmMatrix:
             "11" for a reflection at the first surface of an optic.
         """
         self.data = matrix
-        self.model = model
+        self.model = model # TODO ddb - model does not need to be stored in the knm
         self.comp = component
         self.modes = model.homs
         self.kdir = kdir
 
         self.data_view = self.data
         self.modes_view = self.modes
+        self.ptr = <complex_t*>&self.data_view[0,0]
+        self.stride1 = matrix[:].strides[0]
+        self.stride2 = matrix[:].strides[1]
 
     def __str__(self):
         cdef:
@@ -108,13 +97,9 @@ cdef class KnmMatrix:
 
         return s
 
-    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
-        cdef:
-            Py_ssize_t i, j
-            int n1, m1, n2, m2
-            Py_ssize_t N = self.modes_view.shape[0]
-
-            Py_ssize_t key_size = len(key)
+    def  field_indices_from(self, key):
+        N = self.modes_view.shape[0]
+        key_size = len(key)
 
         if key_size == 2: # getting [i, j] element directly
             i, j = key
