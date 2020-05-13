@@ -132,16 +132,17 @@ class Laser(Connector, FrequencyGenerator):
             ws.fsrc_car_idx = fsrc.index
 
             if sim.is_modal:
-                total = 0
+                scaling = 0
                 ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
                 for i in range(sim.model_data.num_HOMs):
                     n = sim.model_data.homs_view[i][0]
                     m = sim.model_data.homs_view[i][1]
+
                     ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
-                    total += ws.power_coeffs[i]
+                    scaling += abs(ws.power_coeffs[i]) ** 2
 
                 for i in range(sim.model_data.num_HOMs):
-                    ws.power_coeffs[i] /= np.sqrt(total)
+                    ws.power_coeffs[i] /= np.sqrt(scaling)
 
         else:
             # Audio sim requies matrix filling
