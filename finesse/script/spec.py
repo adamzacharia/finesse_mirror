@@ -9,14 +9,14 @@ objects here will have no effect on supported parsing syntax.
 
 import abc
 from string import Template
-from inspect import Parameter, signature
+from inspect import Parameter as SigParameter, signature
 from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
 from finesse import Model, components, detectors, gaussian, locks, element
 from finesse.analysis import actions
-from finesse.element import ParameterRef
+from finesse.element import Parameter, ParameterRef, Constant, Operation
 from finesse.utilities.misc import Singleton
 from ..frequency import Fsig
 
@@ -159,7 +159,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
             try:
                 value = self.get(container, arg)
             except AttributeError as e:
-                if param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+                if param.kind in (
+                    SigParameter.VAR_POSITIONAL,
+                    SigParameter.VAR_KEYWORD,
+                ):
                     raise Exception(
                         f"The object {container!r} has variadic argument '{param.name}' but no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
@@ -276,6 +279,8 @@ class ProdSpec(metaclass=abc.ABCMeta):
         dict
             The mapping from `pos_args` and `key_args` to their respective string arguments.
         """
+        kat_spec = KatSpec()
+
         positional_args = []
         keyword_args = []
 
@@ -284,16 +289,16 @@ class ProdSpec(metaclass=abc.ABCMeta):
         for keyword, raw_value in param_values.items():
             parameter = doc_parameters[keyword]
 
-            if parameter.kind == Parameter.VAR_POSITIONAL:
+            if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
-                values = [self._katify_value(var_value) for var_value in raw_value]
+                values = [kat_spec.katify_value(var_value) for var_value in raw_value]
 
                 positional_args.extend(values)
                 keyword_args.extend(values)
-            elif parameter.kind == Parameter.VAR_KEYWORD:
+            elif parameter.kind == SigParameter.VAR_KEYWORD:
                 # This is the **kwargs variable argument.
                 key_values = [
-                    f"{var_key}={self._katify_value(var_value)}"
+                    f"{var_key}={kat_spec.katify_value(var_value)}"
                     for var_key, var_value in raw_value.items()
                 ]
 
@@ -301,14 +306,14 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 keyword_args.extend(key_values)
             else:
                 # Dereference any parameter/port/node/etc. references.
-                value = self._katify_value(raw_value)
+                value = kat_spec.katify_value(raw_value)
 
                 key_value = f"{keyword}={value}"
 
-                if parameter.kind == Parameter.POSITIONAL_ONLY:
+                if parameter.kind == SigParameter.POSITIONAL_ONLY:
                     positional_args.append(value)
                     keyword_args.append(value)
-                elif parameter.kind == Parameter.KEYWORD_ONLY:
+                elif parameter.kind == SigParameter.KEYWORD_ONLY:
                     positional_args.append(key_value)
                     keyword_args.append(key_value)
                 else:
@@ -319,38 +324,6 @@ class ProdSpec(metaclass=abc.ABCMeta):
             "pos_args": " ".join(positional_args),
             "key_args": " ".join(keyword_args),
         }
-
-    def _katify_value(self, value):
-        """Convert Finesse value to string, dereferencing any model objects.
-
-        This converts sequences to kat lists, and dereferences any references to other kat objects
-        like components, ports or nodes.
-        """
-        kat_spec = KatSpec()
-
-        if isinstance(value, str):
-            if value not in kat_spec.keywords:
-                value = f'"{value}"'
-        elif isinstance(value, bool):
-            value = "true" if value else "false"
-        elif isinstance(value, ParameterRef):
-            value = f"&{value.name}"
-        elif isinstance(value, (components.Port, components.Node)):
-            value = value.full_name
-        elif isinstance(value, actions.Action):
-            spec = kat_spec.fixed_field_spec_by_ptype("analysis", value.__class__)
-            value = " ".join(spec.script(value, namespace=False))
-        elif isinstance(value, Iterable):
-            # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
-            piecelist = ", ".join(self._katify_value(piece) for piece in value)
-            value = f"[{piecelist}]"
-        elif hasattr(value, "value"):
-            value = self._katify_value(value.value)
-        else:
-            # Floats, etc.
-            value = str(value)
-
-        return value
 
 
 class CommandProdSpec(ProdSpec):
@@ -904,6 +877,8 @@ class KatSpec(metaclass=Singleton):
         self.keywords = self._DEFAULT_KEYWORDS
         self.operators = self._DEFAULT_OPERATORS
         self.constants = self._DEFAULT_CONSTANTS
+        self.operator_operations = element.OPERATOR_OPERATIONS
+        self.function_operations = element.FUNCTION_OPERATIONS
 
         # Generate the default instruction namespace => field map, splitting aliases into separate
         # productions.
@@ -916,6 +891,78 @@ class KatSpec(metaclass=Singleton):
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
+
+    def katify_value(self, value):
+        """Convert Finesse value to string, dereferencing any model objects.
+
+        This converts sequences to kat lists, and dereferences any references to other kat objects
+        like components, ports or nodes.
+        """
+
+        def constant_name(search):
+            """Look up a :class:`.element.Constant` name by its instance."""
+            # Check for a constant directly supported by the parser.
+            for name, constant in self.constants.items():
+                if search == constant:
+                    return name
+            # Otherwise return the constant's own representation.
+            return str(search)
+
+        def function_name(search):
+            """Look up an :class:`.element.Operation` name by its instance."""
+            # Check for a operations directly supported by the parser.
+            for name, (function, _) in self.function_operations.items():
+                if search == function:
+                    return name
+            # Otherwise return the function's own representation.
+            return str(search)
+
+        def operator_name(search):
+            """Look up an operator name by its instance."""
+            # Check for a operations directly supported by the parser.
+            for name, function in self.operator_operations.items():
+                if search == function:
+                    return name
+            # Otherwise return the function's own representation.
+            return str(search)
+
+        if isinstance(value, str):
+            if value not in self.keywords:
+                value = f'"{value}"'
+        elif isinstance(value, bool):
+            value = "true" if value else "false"
+        elif isinstance(value, Parameter):
+            value = self.katify_value(value.value)
+        elif isinstance(value, ParameterRef):
+            value = f"&{value.name}"
+        elif isinstance(value, (components.Port, components.Node)):
+            value = value.full_name
+        elif isinstance(value, Constant):
+            # Convert constant to kat script equivalent.
+            value = constant_name(value)
+        elif isinstance(value, Operation):
+            # This is an Operation.
+            sargs = (self.katify_value(arg) for arg in value.args)
+
+            if value.op in self.operator_operations.values():
+                # This is an operation in the form x*y.
+                value = f"{operator_name(value.op)}".join(sargs)
+            else:
+                # This is a function in the form func(...).
+                sarglist = ", ".join(sargs)
+                value = f"{function_name(value.op)}({sarglist})"
+        elif isinstance(value, actions.Action):
+            spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
+            value = " ".join(spec.script(value, namespace=False))
+        elif isinstance(value, Iterable):
+            # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
+            piecelist = ", ".join(self.katify_value(piece) for piece in value)
+            value = f"[{piecelist}]"
+        else:
+            # Floats, etc.
+            value = str(value)
+
+        return value
 
     @property
     def reserved_strings(self):

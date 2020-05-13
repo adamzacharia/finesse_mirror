@@ -14,19 +14,6 @@ from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
 from finesse.utilities.misc import option_list
 
 
-# Operator symbols to Finesse operator objects.
-_spec = KatSpec()
-_OPERATOR_SYMBOL_MAP = {
-    "+": _spec.operators["__add__"],
-    "-": _spec.operators["__sub__"],
-    "*": _spec.operators["__mul__"],
-    "/": _spec.operators["__truediv__"],
-    "//": _spec.operators["__floordiv__"],
-    "**": _spec.operators["__pow__"],
-    "u-": _spec.functions["neg"],  # Note: only used for expr with UMINUS.
-}
-
-
 class BaseClosure(metaclass=abc.ABCMeta):
     """Abstract base closure for containing an intermediate representation of a Finesse object \
     for later resolving.
@@ -282,7 +269,7 @@ class KatYACC(Parser):
         "expr POWER expr",
     )
     def expr(self, p):
-        operation = _OPERATOR_SYMBOL_MAP[p[1]]
+        operation = self._kat_spec.operators[p[1]]
         lhs = p[0]
         rhs = p[2]
 
@@ -300,7 +287,7 @@ class KatYACC(Parser):
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
-        operation = _OPERATOR_SYMBOL_MAP["u-"]
+        operation = self._kat_spec.functions["neg"]
         rhs = p[1]
 
         if not callable(rhs):

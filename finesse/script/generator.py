@@ -61,7 +61,7 @@ class KatGenerator(BaseKatGenerator):
             if script_lines is not None:
                 element_lines.extend(script_lines)
 
-        if element_lines:
+        if include_meta and element_lines:
             element_lines.insert(0, "# Elements")
 
         # Dump commands.
@@ -77,7 +77,7 @@ class KatGenerator(BaseKatGenerator):
                 if script_lines is not None:
                     command_lines.extend(script_lines)
 
-        if command_lines:
+        if include_meta and command_lines:
             command_lines.insert(0, "# Commands")
 
         # Dump analysis.
@@ -94,7 +94,7 @@ class KatGenerator(BaseKatGenerator):
                 if script_lines is not None:
                     analysis_lines.extend(script_lines)
 
-        if analysis_lines:
+        if include_meta and analysis_lines:
             analysis_lines.insert(0, "# Analysis")
 
         return meta_lines + element_lines + command_lines + analysis_lines

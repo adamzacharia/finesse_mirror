@@ -8,10 +8,10 @@ from finesse.script.grammar import ModelParameterClosure
 
 @pytest.fixture
 def mock_parser_fakebuild(monkeypatch):
-    """Fixture to return the parser YACC object rather than building a model.
+    """Fixture to patch the parser to return intermediate data instead of a built model.
 
-    This mock is used to bypass the model building and instead return the _KatYACC object used to
-    compile the instruction list.
+    This mock applies a monkey patch to bypass the model building step in the parser and instead
+    return the _KatYACC object used to compile the instruction list.
     """
 
     def mock_build(_self, parser, _model):
