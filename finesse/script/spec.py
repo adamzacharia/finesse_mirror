@@ -279,8 +279,6 @@ class ProdSpec(metaclass=abc.ABCMeta):
         dict
             The mapping from `pos_args` and `key_args` to their respective string arguments.
         """
-        kat_spec = KatSpec()
-
         positional_args = []
         keyword_args = []
 
@@ -291,14 +289,14 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
-                values = [kat_spec.katify_value(var_value) for var_value in raw_value]
+                values = [self.katify_value(var_value) for var_value in raw_value]
 
                 positional_args.extend(values)
                 keyword_args.extend(values)
             elif parameter.kind == SigParameter.VAR_KEYWORD:
                 # This is the **kwargs variable argument.
                 key_values = [
-                    f"{var_key}={kat_spec.katify_value(var_value)}"
+                    f"{var_key}={self.katify_value(var_value)}"
                     for var_key, var_value in raw_value.items()
                 ]
 
@@ -306,7 +304,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 keyword_args.extend(key_values)
             else:
                 # Dereference any parameter/port/node/etc. references.
-                value = kat_spec.katify_value(raw_value)
+                value = self.katify_value(raw_value)
 
                 key_value = f"{keyword}={value}"
 
@@ -324,6 +322,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
             "pos_args": " ".join(positional_args),
             "key_args": " ".join(keyword_args),
         }
+
+    def katify_value(self, value):
+        """Get the kat-script for the specified value."""
+        return KatSpec().katify_value(value)
 
 
 class CommandProdSpec(ProdSpec):
@@ -597,6 +599,14 @@ class AnalysisProdSpec(CommandProdSpec):
             "field": self.name,
             **self._build_script_param_mapping(param_values),
         }
+
+    def katify_value(self, value):
+        """Get the kat-script for the specified value."""
+        if isinstance(value, Parameter):
+            # Parameters are dumped by name in analyses.
+            return value.full_name
+
+        return KatSpec().katify_value(value)
 
 
 class ElementProdSpec(ProdSpec):
@@ -923,7 +933,7 @@ class KatSpec(metaclass=Singleton):
             for name, function in self.operator_operations.items():
                 if search == function:
                     return name
-            # Otherwise return the function's own representation.
+            # Otherwise return the operator's own representation.
             return str(search)
 
         if isinstance(value, str):
