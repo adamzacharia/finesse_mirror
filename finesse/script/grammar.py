@@ -23,27 +23,45 @@ _OPERATOR_SYMBOL_MAP = {
     "/": _spec.operators["__truediv__"],
     "//": _spec.operators["__floordiv__"],
     "**": _spec.operators["__pow__"],
+    "u-": _spec.functions["neg"],  # Note: only used for expr with UMINUS.
 }
 
 
-class PathClosure(metaclass=abc.ABCMeta):
-    """Closure for resolving paths defined in kat-script to model objects.
+class BaseClosure(metaclass=abc.ABCMeta):
+    """Abstract base closure for containing an intermediate representation of a Finesse object \
+    for later resolving.
+
+    Concrete classes should implement `_to_model_obj`, accepting a :class:`.Model` as the only
+    argument, and returning a relevant Finesse object.
+    """
+
+    def __call__(self, model):
+        return self._to_model_obj(model)
+
+    @abc.abstractmethod
+    def _to_model_obj(self, model):
+        raise NotImplementedError
+
+
+class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
+    """Abstract closure for strings defined in kat-script to model objects.
 
     Instances of this class can be called with a model to return the model object reference.
 
     Parameters
     ----------
-    path : str
-        The kat-script path such as m1.p2.o in the case of a :class:`.ParameterClosure`.
+    string : str
+        A string taken from kat-script that should be used to find the Finesse object, such as
+        m1.p2.o in the case of a :class:`.ModelParameterClosure`.
     """
 
-    def __init__(self, path):
-        # Copy the path string explicitly to avoid reference issues.
-        self.path = str(path)
+    def __init__(self, string):
+        # Copy the string explicitly to avoid reference issues.
+        self.string = str(string)
 
     @property
     def pieces(self):
-        return self.path.split(".")
+        return self.string.split(".")
 
     def _param(self, model):
         """Starting at the component name, drill down to the referenced field."""
@@ -54,7 +72,8 @@ class PathClosure(metaclass=abc.ABCMeta):
         except KeyError as e:
             # A non-existent parameter has been referenced.
             raise ValueError(
-                f"Element '{element}' does not exist in the model (trying to access '{self.path}')"
+                f"Element '{element}' does not exist in the model "
+                f"(trying to access '{self.string}')"
             ) from e
 
         for attr in self.pieces[1:]:
@@ -62,24 +81,25 @@ class PathClosure(metaclass=abc.ABCMeta):
 
         return param
 
-    @abc.abstractmethod
-    def __call__(self, *args):
-        raise NotImplementedError
-
     def __repr__(self):
+        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
         return ".".join(self.pieces)
 
 
-class ParameterClosure(PathClosure):
-    def __call__(self, model):
+class ModelParameterClosure(StringClosure):
+    """Closure for strings that should resolve to Finesse model parameters."""
+
+    def _to_model_obj(self, model):
         return self._param(model)
 
 
-class ReferenceClosure(PathClosure):
-    def __init__(self, path):
-        super().__init__(path.lstrip("&"))
+class ModelParameterReferenceClosure(StringClosure):
+    """Closure for strings that should resolve to Finesse model parameter references."""
 
-    def __call__(self, model):
+    def __init__(self, string):
+        super().__init__(string.lstrip("&"))
+
+    def _to_model_obj(self, model):
         param = self._param(model)
 
         try:
@@ -91,7 +111,25 @@ class ReferenceClosure(PathClosure):
         return param
 
     def __repr__(self):
+        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
         return f'&{".".join(self.pieces)}'
+
+
+class FunctionClosure(BaseClosure):
+    """Closure for kat-script expressions that should resolve to Finesse symbolic functions.
+
+    Parameters
+    ----------
+    function : callable
+        A function that accepts a :class:`.Model` as its only argument and returns an
+        :class:`.element.Operation`.
+    """
+
+    def __init__(self, function):
+        self.function = function
+
+    def _to_model_obj(self, model):
+        return self.function(model)
 
 
 class KatYACC(Parser):
@@ -219,7 +257,7 @@ class KatYACC(Parser):
     @_("PARAMETER")
     def value(self, p):
         """Convert a parameter like m1.p2.o to a lambda function that resolves to model.m1.p2.o."""
-        return ParameterClosure(p[0])
+        return ModelParameterClosure(p[0])
 
     @_("key_value_dict key_value_dict")
     def key_value_dict(self, p):
@@ -249,22 +287,26 @@ class KatYACC(Parser):
         rhs = p[2]
 
         if not callable(lhs) and not callable(rhs):
+            # This expression has no references to other objects - eagerly evaluate.
             return operation(lhs, rhs)
 
         if not callable(lhs):
-            return lambda model: operation(lhs, rhs(model))
+            return FunctionClosure(lambda model: operation(lhs, rhs(model)))
 
         if not callable(rhs):
-            return lambda model: operation(lhs(model), rhs)
+            return FunctionClosure(lambda model: operation(lhs(model), rhs))
 
-        return lambda model: operation(lhs(model), rhs(model))
+        return FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
+        operation = _OPERATOR_SYMBOL_MAP["u-"]
         rhs = p[1]
+
         if not callable(rhs):
-            return -rhs
-        return lambda model: -rhs(model)
+            return operation(rhs)
+
+        return FunctionClosure(lambda model: operation(rhs(model)))
 
     @_("PLUS expr")
     def expr(self, p):
@@ -287,7 +329,7 @@ class KatYACC(Parser):
     @_("REFERENCE")
     def expr(self, p):
         """Convert a reference like &l1.P to a lambda function that resolves to model.l1.P."""
-        return ReferenceClosure(p[0])
+        return ModelParameterReferenceClosure(p[0])
 
     @_("expr", "expr_list COMMA expr")
     def expr_list(self, p):

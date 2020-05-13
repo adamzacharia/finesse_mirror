@@ -3,7 +3,7 @@
 from collections import namedtuple
 import pytest
 from finesse.script import KatParser
-from finesse.script.grammar import PathClosure
+from finesse.script.grammar import ModelParameterClosure
 
 
 @pytest.fixture
@@ -30,9 +30,7 @@ def mock_parser_fakebuild(monkeypatch):
                     # This is an action; value is (action_name, (args, kwargs)).
                     # Resolve nested args/kwargs.
                     recurse_closures(*value[1])
-                    return
-
-                if isinstance(value, PathClosure):
+                elif isinstance(value, ModelParameterClosure):
                     args[index] = repr(value)
 
             for key, value in kwargs.items():
@@ -40,9 +38,7 @@ def mock_parser_fakebuild(monkeypatch):
                     # This is an action; value is (action_name, (args, kwargs)).
                     # Resolve nested args/kwargs.
                     recurse_closures(*value[1])
-                    return
-
-                if isinstance(value, PathClosure):
+                elif isinstance(value, ModelParameterClosure):
                     kwargs[key] = repr(value)
 
         if replace_closures:

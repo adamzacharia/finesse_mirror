@@ -367,9 +367,9 @@ class Mirror(Surface):
             out=Knm,
         )
 
-    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
+    def _apply_knm_sequence(self, ws, qx1, qy1, qx2, qy2, nr1, nr2, direction):
         """Compute the coupling coefficient matrices in the correct order."""
-        ws = sim.ws[self]
+        sim = ws.sim
 
         # Get the correct knm matrices
         if direction == KnmMirrorNodeDirection.MR11:
@@ -404,7 +404,7 @@ class Mirror(Surface):
         # TODO (sjr) map coupling coefficient calculations
         # compute coupling coefficients via Bayer-Helms
         self._compute_knm_matrix_bayer_helms(
-            sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
+            ws.sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
         )
 
         # TODO (sjr) aperture calculations
@@ -426,7 +426,9 @@ class Mirror(Surface):
         # couplings (for quantum noise calcs)
         knm_loss(Knm, out=Knm_loss)
 
-    def _compute_knm_matrices(self, sim, force=False):
+    def _compute_knm_matrices(self, ws, force=False):
+        sim = ws.sim
+
         if not force:
             if not self._model._trace_changed and not self._angle_changed:
                 LOGGER.info(

@@ -331,14 +331,12 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 
 
 
-
-
-
 cdef class PD0Workspace(DetectorWorkspace):
     cdef public:
         BaseSimulation DC
         int dc_node_id
-        int[:,::1] homs
+        Py_ssize_t rhs_index
+        Py_ssize_t size
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -349,16 +347,14 @@ pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
-    """This expects a `PD1Workspace` input"""
+    """This expects a `PD0Workspace` input. Fast computation of DC power at a node"""
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i
-        frequency_info_t f1
         double tmp = 0
 
-    for i in range(ws.DC.num_frequencies):
-        f1 = ws.DC.frequency_info[i]
-        tmp += cabs(ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index))**2
+    for i in range(ws.rhs_index, ws.rhs_index + ws.size):
+        tmp += ws.DC.out_view[i].real**2 + ws.DC.out_view[i].imag**2
 
     return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 

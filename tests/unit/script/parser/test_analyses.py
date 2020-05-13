@@ -160,3 +160,38 @@ def test_parallel_actions__no_parentheses(parser):
     assert model.analysis.args[1].name == "myxaxis"
 
     # FIXME: test pre_step, etc. too - see #93
+
+
+def test_expressions_as_action_arguments(parser):
+    """Test that action arguments can be expressions.
+
+    See #130.
+    """
+    model = parser.parse(
+        """
+    var f_m 1e5
+
+    l pump P=1e3 f=-&f_m
+    s s1 pump.p1 m1.p1
+    m m1 T=5.9e-4 L=0
+    s scav m1.p2 m2.p1 L=5
+    m m2 T=1e-6 L=0
+
+    ad aor m1.p1.o f=(&fsig.f - &f_m)
+    ad aot m2.p2.o f=(&fsig.f - &f_m)
+
+    fsig 10
+    sgen sig1 pump.amp.i 1 0
+
+    xaxis (
+        parameter=fsig.f
+        mode=lin
+        start=-5000+&f_m.value
+        stop=5000+&f_m.value
+        steps=300
+    )
+    """
+    )
+
+    assert float(model.analysis.start) == -5000 + 1e5
+    assert float(model.analysis.stop) == 5000 + 1e5

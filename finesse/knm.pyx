@@ -73,8 +73,8 @@ cdef class KnmMatrix:
         self.data_view = self.data
         self.modes_view = self.modes
         self.ptr = <complex_t*>&self.data_view[0,0]
-        self.stride1 = matrix[:].strides[0]
-        self.stride2 = matrix[:].strides[1]
+        self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
+        self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
 
     def __str__(self):
         cdef:

@@ -79,7 +79,6 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
         double epsilon0_c = ws.sim.model_data.EPSILON0_C
-        complex_t pc # power coefficient of mode
 
         # Carrier laser injection
         complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * Math.radians(ws.v.phase))
@@ -98,10 +97,8 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
             n = ws.sim.model_data.homs_view[i][0]
             m = ws.sim.model_data.homs_view[i][1]
 
-            pc = ws.power_coeffs.get((n, m), 0 + 0j)
-
             ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein*pc,
+                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein*ws.power_coeffs[i],
             )
 
 

@@ -246,12 +246,13 @@ class PowerDetector(Detector):
         for sim in sims:
             if not sim.is_audio:
                 ws.DC = sim
-                ws.dc_node_id = sim.node_id(self._node)
+                ni = ws.DC.node_info[self.node]
+                ws.rhs_index = ni["rhs_index"]
+                ws.size = ni["nfreqs"] * ni["nhoms"]
 
         if ws.DC is None:
             raise Exception("Could not find a DC simulation")
 
-        ws.homs = ws.DC.model_data.homs_view
         ws.set_output_fn(pd0_DC_output)
         return ws
 

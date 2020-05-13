@@ -281,11 +281,13 @@ cdef class BaseSimulation:
 
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
         for fn in self._set_gouy_phases:
-            fn(self, force)
+            #fn(self, force)
+            pass
 
     cpdef compute_knm(self, bint force=False):
         for fn in self._compute_knm_matrices:
-            fn(self, force)
+            #fn(self, force)
+            pass
 
     def iter_edges(self):
         from finesse.components.node import NodeType
@@ -734,7 +736,7 @@ cdef class BaseSimulation:
         raise NotImplementedError()
 
     cdef _init_frequency_info(self):
-        self.frequency_map = {f.f : f for f in self.frequencies}
+        self.frequency_map = {float(f.f) : f for f in self.frequencies}
 
         cdef Py_ssize_t i, cidx
         for i in range(self.num_frequencies):
