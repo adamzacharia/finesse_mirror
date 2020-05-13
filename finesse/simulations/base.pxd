@@ -1,5 +1,6 @@
 cimport numpy as np
 from finesse.cmath cimport complex_t
+from finesse.components.matrixfill cimport ConnectorWorkspace
 from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
@@ -20,6 +21,13 @@ cdef struct NodeInfoEntry:
     Py_ssize_t nfreqs
     Py_ssize_t nhoms
 
+
+cdef struct NodeBeamParam:
+    complex_t qx
+    complex_t qy
+    bint is_changing
+
+
 cdef class ModelData:
     cdef readonly:
         double EPSILON0_C, lambda0
@@ -27,6 +35,7 @@ cdef class ModelData:
         int[:, ::1] homs_view
         double fsig
         double x_scale
+        bint zero_K00
 
 cdef class BaseSimulation:
     """
@@ -63,6 +72,9 @@ cdef class BaseSimulation:
         # so make it a readonly memoryview on the models' homs array
         readonly int[:, ::1] homs_view
         readonly int nhoms
+
+        # the beam trace results
+        NodeBeamParam* trace
 
         tuple _components
         tuple _detectors
@@ -134,6 +146,10 @@ cdef class BaseSimulation:
     cpdef int run(self)
 
     cpdef _setup_frequencies(self)
+
+    cdef void _initialise_knm_workspaces(self, ConnectorWorkspace ws)
+    cdef void _determine_changing_beam_params(self)
+
     cpdef _initialise_nodes(self)
     cpdef _initialise_elements(self)
     cdef _init_frequency_info(self)

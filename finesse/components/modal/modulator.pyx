@@ -1,8 +1,16 @@
+from finesse.cmath.cmath cimport conj, cexp, exp, sqrt, cos, sin, asin, isfinite
+from finesse.cmath cimport complex_t, Math, Gaussian
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 from finesse.components.matrixfill import Connections
-from finesse.simulations.base cimport frequency_info_t, BaseSimulation
+from finesse.simulations.base cimport frequency_info_t, BaseSimulation, NodeBeamParam
 
-from finesse.cmath.cmath cimport conj, cexp, exp, sqrt, cos, sin, asin, isfinite, complex_t, Math
+from finesse.knm cimport (
+    KnmMatrix,
+    KnmWorkspace,
+    compute_knm_matrix_bh,
+    reverse_gouy_phases,
+    zero_tem00_phase,
+)
 
 import numpy as np
 cimport numpy as np
@@ -16,6 +24,11 @@ cdef extern from "../constants.h":
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         super().__init__(owner, sim, refill, Connections(sim))
+
+        self.P1i_id = sim.node_id(owner.p1.i)
+        self.P1o_id = sim.node_id(owner.p1.o)
+        self.P2i_id = sim.node_id(owner.p2.i)
+        self.P2o_id = sim.node_id(owner.p2.o)
 
 
 def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode mod_type):
@@ -68,3 +81,59 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
             mat[:] = factors_12[_order][:]
         with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index, False) as mat:
             mat[:] = factors_21[_order][:]
+
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, ModulatorWorkspace ws):
+    cdef:
+        NodeBeamParam q_p1i = sim.trace[ws.P1i_id]
+        NodeBeamParam q_p1o = sim.trace[ws.P1o_id]
+        NodeBeamParam q_p2i = sim.trace[ws.P2i_id]
+        NodeBeamParam q_p2o = sim.trace[ws.P2o_id]
+
+        bint is_changing = q_p1i.is_changing or q_p2i.is_changing
+
+        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+        double lambda0 = sim.model_data.lambda0
+
+    # Transmission at port p1 -> p2
+    qx_p2o_matched_trns = q_p1i.qx
+    ws.K12_ws_x = KnmWorkspace(
+        qx_p2o_matched_trns, q_p2o.qx, 0, ws.nr2, lambda0, is_changing
+    )
+    qy_p2o_matched_trns = q_p1i.qy
+    ws.K12_ws_y = KnmWorkspace(
+        qy_p2o_matched_trns, q_p2o.qy, 0, ws.nr2, lambda0, is_changing
+    )
+
+    # Transmission at port p2 -> p1
+    qx_p1o_matched_trns = q_p2i.qx
+    ws.K21_ws_x = KnmWorkspace(
+        qx_p1o_matched_trns, q_p1o.qx, 0, ws.nr1, lambda0, is_changing
+    )
+    qy_p1o_matched_trns = q_p2i.qy
+    ws.K21_ws_y = KnmWorkspace(
+        qy_p1o_matched_trns, q_p1o.qy, 0, ws.nr1, lambda0, is_changing
+    )
+
+
+cdef void compute_scattering_matrices(BaseSimulation sim, ModulatorWorkspace ws):
+    ### TODO (sjr) Need to do some borrowed reference stuff (or otherwise) here to avoid
+    ###            all the incref / decref calls when accessing KnmWorkspace objects
+
+    # Transmission p1 -> p2
+    if ws.K12_ws_x.is_changing or ws.K12_ws_y.is_changing:
+        compute_knm_matrix_bh(ws.K12_ws_x, ws.K12_ws_y, sim.homs_view, ws.K12.data_view)
+        reverse_gouy_phases(ws.K12.data_view, sim.homs_view, ws.K12_ws_x, ws.K12_ws_y, ws.K12.data_view)
+
+        if sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
+
+    # Transmission p2 -> p1
+    if ws.K21_ws_x.is_changing or ws.K21_ws_y.is_changing:
+        compute_knm_matrix_bh(ws.K21_ws_x, ws.K21_ws_y, sim.homs_view, ws.K21.data_view)
+        reverse_gouy_phases(ws.K21.data_view, sim.homs_view, ws.K21_ws_x, ws.K21_ws_y, ws.K21.data_view)
+
+        if sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)

@@ -1,5 +1,5 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cmath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
@@ -77,10 +77,19 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         np.ndarray K22_loss
         dict knm_matrices
         dict knm_losses
-        dict _prev_bh
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
+
+        # Refractive indices of adjacent spaces
+        double nr1
+        double nr2
+
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
 
         # ABCD matrix views
         # -> reflection
@@ -94,6 +103,20 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         double[:, ::1] abcd_p2p1_x
         double[:, ::1] abcd_p2p1_y
 
+        KnmWorkspace K11_ws_x
+        KnmWorkspace K11_ws_y
+        KnmWorkspace K22_ws_x
+        KnmWorkspace K22_ws_y
+
+        KnmWorkspace K12_ws_x
+        KnmWorkspace K12_ws_y
+        KnmWorkspace K21_ws_x
+        KnmWorkspace K21_ws_y
+
     cdef:
         MirrorValues mv
         MirrorConnections mc
+
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, MirrorWorkspace ws)
+cdef void compute_scattering_matrices(BaseSimulation sim, MirrorWorkspace ws)

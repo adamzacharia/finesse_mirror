@@ -2,13 +2,11 @@
 Transmissive optical components which focus or disperse light beams.
 """
 
-import enum
 import logging
 
 import numpy as np
 
-from finesse.knm import KnmMatrix, compute_knm_matrix_bh, zero_tem00_phase
-from finesse.utilities.maths import transform_q
+from finesse.knm import KnmMatrix
 
 from finesse.components.modal.lens import (
     LensWorkspace,
@@ -27,12 +25,6 @@ LOGGER = logging.getLogger(__name__)
 # class LensWorkspace(ConnectorWorkspace):
 #    def __init__(self, owner, sim, refill):
 #        super().__init__(owner, sim, refill, Connections(sim))
-
-
-@enum.unique
-class KnmLensNodeDirection(enum.IntEnum):
-    LS12 = 1
-    LS21 = 2
 
 
 @model_parameter(
@@ -173,6 +165,10 @@ class Lens(Connector):
         refill = self._model._trace_changed or len(is_changing)
 
         ws = LensWorkspace(self, sim, refill)
+        # This assumes that nr1/nr2 cannot change during a simulation
+        ws.nr1 = refractive_index(self.p1) or 1
+        ws.nr2 = refractive_index(self.p2) or 1
+
         ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)
         ws.set_fill_fn(self._fill_matrix)
@@ -195,99 +191,3 @@ class Lens(Connector):
         ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
             ws.Is.copy(), self._model, self, kdir="21"
         )
-
-    def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
-        compute_knm_matrix_bh(
-            qx1,
-            qy1,
-            qx2,
-            qy2,
-            0.0,
-            0.0,
-            nr,
-            sim.homs_view,
-            sim.model.lambda0,
-            reverse_gouy=True,
-            out=Knm,
-        )
-
-    def _apply_knm_sequence(self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction):
-        ws = sim.ws[self]
-        if direction == KnmLensNodeDirection.LS12:
-            Knm = ws.K12.data
-            nr = nr2
-        elif direction == KnmLensNodeDirection.LS21:
-            Knm = ws.K21.data
-            nr = nr1
-
-        self._compute_knm_matrix_bayer_helms(sim, qx1, qy1, qx2, qy2, nr, Knm)
-
-        # zero the phase of TEM00 -> TEM00 coefficient
-        if sim.model.phase_config.ZERO_K00:
-            zero_tem00_phase(Knm, out=Knm)
-
-    def _compute_knm_matrices(self, sim, force=False):
-        if not force:
-            if not self._model._trace_changed:
-                LOGGER.info(
-                    "No knm dependent parameters have changed, skipping recomputation "
-                    f"of knm matrices for: {self.name}"
-                )
-                return
-
-        LOGGER.info(f"Computing knm matrices for: {self.name}")
-
-        # get beam parameters...
-        node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
-        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
-
-        # ... and refractive indices of spaces attached to lens
-        nr1 = refractive_index(self.p1) or 1
-        nr2 = refractive_index(self.p2) or 1
-
-        # compute propagations of q -> q' for each coupling
-        # to be used as the input bases for computing knm
-        qx_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2
-        )
-        qy_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2
-        )
-        qx_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1
-        )
-        qy_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1
-        )
-
-        # K12 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p1i_ptrns,
-            qy_p1i_ptrns,
-            qx_p2o.q,
-            qy_p2o.q,
-            nr1,
-            nr2,
-            KnmLensNodeDirection.LS12,
-        )
-
-        # K21
-        self._apply_knm_sequence(
-            sim,
-            qx_p2i_ptrns,
-            qy_p2i_ptrns,
-            qx_p1o.q,
-            qy_p1o.q,
-            nr1,
-            nr2,
-            KnmLensNodeDirection.LS21,
-        )
-
-        if "K12" in self.knm_logging:
-            LOGGER.info("\n%s", self.__workspace["K12"])
-        if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", self.__workspace["K21"])

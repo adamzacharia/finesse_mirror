@@ -2,22 +2,13 @@
 Dielectric interface type components representing physical mirrors.
 """
 
-import enum
 import logging
 
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import (
-    KnmMatrix,
-    compute_knm_matrix_bh,
-    rev_all_gouy,
-    zero_tem00_phase,
-    flip_odd_horizontal,
-    knm_loss,
-)
+from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
-from finesse.utilities.maths import transform_q
 
 from finesse.components.modal.mirror import (
     mirror_fill,
@@ -30,16 +21,6 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
-@enum.unique
-class KnmMirrorNodeDirection(enum.IntEnum):
-    MR11 = 1
-    MR12 = 2
-    MR21 = 3
-    MR22 = 4
-
-
-# FIXME (sjr) these have to be repeated currently as the descriptors
-#             are not inherited from Surface
 @model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
@@ -288,9 +269,12 @@ class Mirror(Surface):
         )
 
         ws = MirrorWorkspace(self, sim, refill)
+        # This assumes that nr1/nr2 cannot change during a simulation
+        ws.nr1 = refractive_index(self.p1) or 1
+        ws.nr2 = refractive_index(self.p2) or 1
+
         ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(mirror_fill)
-        # TODO (sjr) Scattering matrix allocation will probably be changed soon
         self._allocate_knm_matrices(sim, ws)
 
         # Initialise the ABCD matrix memory-views
@@ -325,11 +309,6 @@ class Mirror(Surface):
         losses = np.ones(sim.nhoms)
         ws.knm_matrices = {}
         ws.knm_losses = {}
-        ws._prev_bh = {}
-        ws._prev_bh[KnmMirrorNodeDirection.MR11] = ()
-        ws._prev_bh[KnmMirrorNodeDirection.MR12] = ()
-        ws._prev_bh[KnmMirrorNodeDirection.MR21] = ()
-        ws._prev_bh[KnmMirrorNodeDirection.MR22] = ()
 
         couplings = ["11", "12", "21", "22"]
 
@@ -346,218 +325,3 @@ class Mirror(Surface):
 
             setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
             setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
-
-    def _compute_knm_matrix_bayer_helms(
-        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm
-    ):
-        ws = sim.ws[self]
-        state = (qx1, qy1, qx2, qy2, nr1, nr2, self.xbeta.value, self.ybeta.value)
-
-        if state == ws._prev_bh[direction]:
-            return
-        else:
-            ws._prev_bh[direction] = state
-
-        # port p1 -> p1 (reflection)
-        if direction == KnmMirrorNodeDirection.MR11:
-            xgamma = 2.0 * self.xbeta
-            ygamma = 2.0 * self.ybeta
-            nr = nr1
-        # port p2 -> p2 (reflection)
-        elif direction == KnmMirrorNodeDirection.MR22:
-            xgamma = 2.0 * self.xbeta
-            ygamma = -2.0 * self.ybeta
-            nr = nr2
-        # port p1 -> p2 (transmission)
-        elif direction == KnmMirrorNodeDirection.MR12:
-            GAMMA_FACTOR = -(1 - nr1 / nr2)
-            xgamma = GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr2
-        # port p2 -> p1 (transmission)
-        elif direction == KnmMirrorNodeDirection.MR21:
-            GAMMA_FACTOR = 1 - nr2 / nr1
-            xgamma = -GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr1
-
-        compute_knm_matrix_bh(
-            qx1,
-            qy1,
-            qx2,
-            qy2,
-            xgamma,
-            ygamma,
-            nr,
-            sim.homs_view,
-            sim.model.lambda0,
-            reverse_gouy=False,
-            out=Knm,
-        )
-
-    def _apply_knm_sequence(self, ws, qx1, qy1, qx2, qy2, nr1, nr2, direction):
-        """Compute the coupling coefficient matrices in the correct order."""
-        sim = ws.sim
-
-        # Get the correct knm matrices
-        if direction == KnmMirrorNodeDirection.MR11:
-            Knm = ws.knm_matrices["K11"].data
-            Knm_loss = ws.knm_losses["K11_loss"]
-            Knm_bh = ws.knm_matrices["K11_bh"].data
-            # Knm_map = ws.knm_matrices["K11_map"].data
-            # Knm_aperture = ws.knm_matrices["K11_aperture"].data
-            turn = True
-        elif direction == KnmMirrorNodeDirection.MR22:
-            Knm = ws.knm_matrices["K22"].data
-            Knm_loss = ws.knm_losses["K22_loss"]
-            Knm_bh = ws.knm_matrices["K22_bh"].data
-            # Knm_map = ws.knm_matrices["K22_map"].data
-            # Knm_aperture = ws.knm_matrices["K22_aperture"].data
-            turn = True
-        elif direction == KnmMirrorNodeDirection.MR12:
-            Knm = ws.knm_matrices["K12"].data
-            Knm_loss = ws.knm_losses["K12_loss"]
-            Knm_bh = ws.knm_matrices["K12_bh"].data
-            # Knm_map = ws.knm_matrices["K12_map"].data
-            # Knm_aperture = ws.knm_matrices["K12_aperture"].data
-            turn = False
-        elif direction == KnmMirrorNodeDirection.MR21:
-            Knm = ws.knm_matrices["K21"].data
-            Knm_loss = ws.knm_losses["K21_loss"]
-            Knm_bh = ws.knm_matrices["K21_bh"].data
-            # Knm_map = ws.knm_matrices["K21_map"].data
-            # Knm_aperture = ws.knm_matrices["K21_aperture"].data
-            turn = False
-
-        # TODO (sjr) map coupling coefficient calculations
-        # compute coupling coefficients via Bayer-Helms
-        self._compute_knm_matrix_bayer_helms(
-            ws.sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
-        )
-
-        # TODO (sjr) aperture calculations
-
-        # compute combined Knm matrix
-        # Knm_no_rgouy = Knm_aperture @ Knm_bh @ Knm_map
-        Knm_no_rgouy = Knm_bh
-
-        # apply the reverse gouy phase
-        rev_all_gouy(Knm_no_rgouy, sim.homs_view, qx1, qy1, qx2, qy2, out=Knm)
-        # zero the phase of TEM00 -> TEM00 coefficient
-        if sim.model.phase_config.ZERO_K00:
-            zero_tem00_phase(Knm, out=Knm)
-
-        if turn:
-            flip_odd_horizontal(Knm, sim.homs_view, out=Knm)
-
-        # compute total losses from each (n,m) to all
-        # couplings (for quantum noise calcs)
-        knm_loss(Knm, out=Knm_loss)
-
-    def _compute_knm_matrices(self, ws, force=False):
-        sim = ws.sim
-
-        if not force:
-            if not self._model._trace_changed and not self._angle_changed:
-                LOGGER.info(
-                    "No knm dependent parameters have changed, skipping recomputation "
-                    f"of knm matrices for: {self.name}"
-                )
-                return
-
-        LOGGER.info(f"Computing knm matrices for: {self.name}")
-
-        # get beam parameters...
-        node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
-        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
-
-        # ... and refractive indices of spaces attached to mirror
-        nr1 = refractive_index(self.p1) or 1
-        nr2 = refractive_index(self.p2) or 1
-
-        # compute propagations of q -> q' for each coupling
-        # to be used as the input bases for computing knm
-        qx_p1i_prefl = transform_q(
-            self.ABCD(self.p1.i, self.p1.o, "x"), qx_p1i.q, nr1, nr1
-        )
-        qy_p1i_prefl = transform_q(
-            self.ABCD(self.p1.i, self.p1.o, "y"), qy_p1i.q, nr1, nr1
-        )
-        qx_p2i_prefl = transform_q(
-            self.ABCD(self.p2.i, self.p2.o, "x"), qx_p2i.q, nr2, nr2
-        )
-        qy_p2i_prefl = transform_q(
-            self.ABCD(self.p2.i, self.p2.o, "y"), qy_p2i.q, nr2, nr2
-        )
-        qx_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr2
-        )
-        qy_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr2
-        )
-        qx_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr2, nr1
-        )
-        qy_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr2, nr1
-        )
-
-        # K11 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p1i_prefl,
-            qy_p1i_prefl,
-            qx_p1o.q,
-            qy_p1o.q,
-            nr1,
-            nr2,
-            KnmMirrorNodeDirection.MR11,
-        )
-
-        # K22 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p2i_prefl,
-            qy_p2i_prefl,
-            qx_p2o.q,
-            qy_p2o.q,
-            nr1,
-            nr2,
-            KnmMirrorNodeDirection.MR22,
-        )
-
-        # K12 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p1i_ptrns,
-            qy_p1i_ptrns,
-            qx_p2o.q,
-            qy_p2o.q,
-            nr1,
-            nr2,
-            KnmMirrorNodeDirection.MR12,
-        )
-
-        # K21 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p2i_ptrns,
-            qy_p2i_ptrns,
-            qx_p1o.q,
-            qy_p1o.q,
-            nr1,
-            nr2,
-            KnmMirrorNodeDirection.MR21,
-        )
-
-        if "K11" in self.knm_logging:
-            LOGGER.info("\n%s", self.K11)
-        if "K12" in self.knm_logging:
-            LOGGER.info("\n%s", self.K12)
-        if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", self.K21)
-        if "K22" in self.knm_logging:
-            LOGGER.info("\n%s", self.K22)

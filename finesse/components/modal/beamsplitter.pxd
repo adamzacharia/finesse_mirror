@@ -1,5 +1,5 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cmath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
@@ -108,6 +108,16 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
         Py_ssize_t car_p_num_hom
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+        Py_ssize_t P3i_id
+        Py_ssize_t P3o_id
+        Py_ssize_t P4i_id
+        Py_ssize_t P4o_id
+
         # ABCD matrix views
         # -> reflection
         double[:, ::1] abcd_p1p2_x
@@ -127,9 +137,30 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         double[:, ::1] abcd_p2p4_y
         double[:, ::1] abcd_p4p2_x
         double[:, ::1] abcd_p4p2_y
+
+        KnmWorkspace K12_ws_x
+        KnmWorkspace K12_ws_y
+        KnmWorkspace K21_ws_x
+        KnmWorkspace K21_ws_y
+        KnmWorkspace K34_ws_x
+        KnmWorkspace K34_ws_y
+        KnmWorkspace K43_ws_x
+        KnmWorkspace K43_ws_y
+
+        KnmWorkspace K13_ws_x
+        KnmWorkspace K13_ws_y
+        KnmWorkspace K31_ws_x
+        KnmWorkspace K31_ws_y
+        KnmWorkspace K24_ws_x
+        KnmWorkspace K24_ws_y
+        KnmWorkspace K42_ws_x
+        KnmWorkspace K42_ws_y
     cdef:
         BeamsplitterValues bv
         BeamsplitterConnections bc
 
 
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws)
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, BeamsplitterWorkspace ws)
+cdef void compute_scattering_matrices(BaseSimulation sim, BeamsplitterWorkspace ws)

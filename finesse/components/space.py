@@ -165,7 +165,7 @@ class Space(Connector):
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
             # All couplings and planes give same matrix
-            ws.abcd = self.ABCD(self.p1.i, self.p1.o, "x")
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x")
 
         return ws
 
@@ -251,6 +251,7 @@ class Space(Connector):
         """
         return super().ABCD(from_node, to_node, direction, symbolic)
 
+    # TODO (sjr) This needs to be Cythonised now
     def _set_gouy_phase(self, sim, force=False):
         if not force and not self._model._trace_changed:
             return

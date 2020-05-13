@@ -1,6 +1,6 @@
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.simulations.base cimport frequency_info_t, ModelData, BaseSimulation
 
 import numpy as np
@@ -15,6 +15,25 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         np.ndarray K12_loss
         np.ndarray K21_loss
 
+        # Refractive indices of adjacent spaces
+        double nr1
+        double nr2
+
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
         dict knm_matrices
         dict knm_losses
         dict coupling_orders
+
+        KnmWorkspace K12_ws_x
+        KnmWorkspace K12_ws_y
+        KnmWorkspace K21_ws_x
+        KnmWorkspace K21_ws_y
+
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, ModulatorWorkspace ws)
+cdef void compute_scattering_matrices(BaseSimulation sim, ModulatorWorkspace ws)

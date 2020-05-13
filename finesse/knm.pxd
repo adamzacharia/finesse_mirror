@@ -22,14 +22,16 @@ cdef class KnmMatrix:
 
 
 cdef class KnmWorkspace:
+    cdef readonly:
+        bint matched
+        bint aligned
+        bint is_changing
     cdef:
-        readonly complex_t q1
-        readonly complex_t q2
-        readonly bint matched
-        readonly complex_t gamma
-        readonly bint aligned
-        readonly double nr
-        readonly double lambda0
+        complex_t q1
+        complex_t q2
+        complex_t gamma
+        double nr
+        double lambda0
 
         double gouy1
         double gouy2
@@ -76,4 +78,36 @@ cdef void _bayer_helms_outer_loop(
     KnmWorkspace kws_x, KnmWorkspace kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
+) nogil
+
+# Below are the functions to be used in the compute_scattering_matrices
+# functions of modal component cython extensions
+
+cdef void compute_knm_matrix_bh(
+    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
+)
+
+cdef void zero_tem00_phase(
+    const complex_t[:, ::1] knm_mat,
+    complex_t[:, ::1] out
+) nogil
+
+cdef void flip_odd_horizontal(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
+) nogil
+
+cdef void reverse_gouy_phases(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
+    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    complex_t[:, ::1] out
+) nogil
+
+cdef void knm_loss(
+    const complex_t[:, ::1] knm_mat,
+    double[::1] out
 ) nogil

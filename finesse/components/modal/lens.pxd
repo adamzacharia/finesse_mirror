@@ -1,6 +1,8 @@
 from finesse.cmatrix cimport SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.simulations.base cimport BaseSimulation
+
 
 from cpython.ref cimport PyObject
 
@@ -31,6 +33,16 @@ cdef class LensWorkspace(ConnectorWorkspace):
         KnmMatrix K12
         KnmMatrix K21
 
+        # Refractive indices of adjacent spaces
+        double nr1
+        double nr2
+
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
         # NOTE (sjr) x, y give same matrices currently but leaving as is for now
         #            in case we add support for astigmatic lenses
         # ABCD matrix views
@@ -38,6 +50,15 @@ cdef class LensWorkspace(ConnectorWorkspace):
         double[:, ::1] abcd_p1p2_y
         double[:, ::1] abcd_p2p1_x
         double[:, ::1] abcd_p2p1_y
+
+        KnmWorkspace K12_ws_x
+        KnmWorkspace K12_ws_y
+        KnmWorkspace K21_ws_x
+        KnmWorkspace K21_ws_y
     cdef:
         LensValues lv
         LensConnections lc
+
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, LensWorkspace ws)
+cdef void compute_scattering_matrices(BaseSimulation sim, LensWorkspace ws)

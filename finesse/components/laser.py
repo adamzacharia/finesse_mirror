@@ -85,6 +85,7 @@ class Laser(Connector, FrequencyGenerator):
             complex(math.sqrt(factor), 0), math.radians(phase)
         )
 
+    # TODO (sjr) This needs to be Cythonised now
     def _update_tem_gouy_phases(self, sim, force=False):
         if not force and not self._model._trace_changed:
             return

@@ -2,33 +2,35 @@
 Optical components performing directional suppression of beams.
 """
 
-import enum
 import logging
 
 import numpy as np
 
-from finesse.knm import KnmMatrix, compute_knm_matrix_bh, zero_tem00_phase
-from finesse.utilities.maths import transform_q
+from finesse.knm import KnmMatrix
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities import refractive_index
+
+# from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 from finesse.components.matrixfill import ConnectorWorkspace, Connections
 
 
+# TODO (sjr) Cythonise this and use in scattering matrix code
+#            following pattern of other comps (i.e. lens, mirror, etc.)
 class IsolatorWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim, refill):
         super().__init__(owner, sim, refill, Connections(sim))
 
 
-@enum.unique
+"""@enum.unique
 class KnmIsolatorNodeDirection(enum.IntEnum):
     I12 = 1
     I21 = 2
+"""
 
 
 @model_parameter("S", 0.0, Rebuild.PlaneWave)
@@ -115,7 +117,7 @@ class Isolator(Connector):
             ws.Is.copy(), self._model, self, kdir="21"
         )
 
-    def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
+    """def _compute_knm_matrix_bayer_helms(self, sim, qx1, qy1, qx2, qy2, nr, Knm):
         compute_knm_matrix_bh(
             qx1,
             qy1,
@@ -209,4 +211,4 @@ class Isolator(Connector):
         if "K12" in self.knm_logging:
             LOGGER.info("\n%s", self.K12)
         if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", self.K21)
+            LOGGER.info("\n%s", self.K21)"""

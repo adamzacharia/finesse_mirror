@@ -259,12 +259,20 @@ cdef class KnmMatrix:
 
 
 cdef class KnmWorkspace:
-    def __init__(self, complex_t q1, complex_t q2, double gamma, double nr, double lambda0):
+    def __init__(
+        self,
+        complex_t q1, complex_t q2,
+        double gamma,
+        double nr, double lambda0,
+        bint is_changing,
+    ):
         self.nr = nr
         self.lambda0 = lambda0
 
         self.compute_mismatch_params(q1, q2)
         self.compute_misalignment_params(gamma)
+
+        self.is_changing = is_changing
 
     cdef void recompute_cache(self, complex_t q1, complex_t q2, double gamma) nogil:
         self.compute_mismatch_params(q1, q2)
@@ -509,17 +517,14 @@ cdef void _bayer_helms_outer_loop(
 ## TODO (sjr) The below functions should be made cdef declared as nogil too as they should
 ##            be used in pure C mode to allow parallel execution of scatter matrices
 
-def compute_knm_matrix_bh(
+cdef void compute_knm_matrix_bh(
     KnmWorkspace kws_x, KnmWorkspace kws_y,
-    const int[:, ::1] homs not None,
-    complex_t[:, ::1] out=None
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
 ):
     cdef:
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
-
-    if out is None:
-        out = np.zeros((N, N), dtype=np.complex128)
 
     # NOTE: only do parallel for-loop if nfields > 50 for now
     #       --> in terms of maxtem this means maxtem 9 (N=55)
@@ -531,13 +536,11 @@ def compute_knm_matrix_bh(
         for i in range(N):
             _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
 
-    return out.base
 
-
-def zero_tem00_phase(
-    const complex_t[:, ::1] knm_mat not None,
-    complex_t[:, ::1] out=None
-):
+cdef void zero_tem00_phase(
+    const complex_t[:, ::1] knm_mat,
+    complex_t[:, ::1] out
+) nogil:
     """
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
@@ -562,21 +565,16 @@ def zero_tem00_phase(
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
-    if out is None:
-        out = np.zeros((N, N), dtype=np.complex128)
-
     for i in range(N):
         for j in range(N):
             out[i][j] = ComplexMath.rotate(knm_mat[i][j], -phase_k0000)
 
-    return out.base
 
-
-def flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] homs not None,
-    complex_t[:, ::1] out=None
-):
+cdef void flip_odd_horizontal(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
+) nogil:
     """
     Flips the sign of all odd couplings in the sagittal plane.
 
@@ -604,9 +602,6 @@ def flip_odd_horizontal(
         int n2
         Py_ssize_t N = knm_mat.shape[0]
 
-    if out is None:
-        out = np.zeros((N, N), dtype=np.complex128)
-
     for i in range(N):
         for j in range(N):
             n2 = homs[j][0]
@@ -614,15 +609,13 @@ def flip_odd_horizontal(
             if Math.msign(n2) == -1:
                 out[j][i] = -knm_mat[j][i]
 
-    return out.base
 
-
-def rev_all_gouy(
-    const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] homs not None,
+cdef void reverse_gouy_phases(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
     KnmWorkspace kws_x, KnmWorkspace kws_y,
-    complex_t[:, ::1] out=None
-):
+    complex_t[:, ::1] out
+) nogil:
     """
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
@@ -668,9 +661,6 @@ def rev_all_gouy(
         int n1, m1, n2, m2
         Py_ssize_t N = knm_mat.shape[0]
 
-    if out is None:
-        out = np.zeros((N, N), dtype=np.complex128)
-
     for i in range(N):
         n1 = homs[i][0]
         m1 = homs[i][1]
@@ -684,13 +674,11 @@ def rev_all_gouy(
                 kws_x, kws_y,
             )
 
-    return out.base
 
-
-def knm_loss(
-    const complex_t[:, ::1] knm_mat not None,
-    double[::1] out=None
-):
+cdef void knm_loss(
+    const complex_t[:, ::1] knm_mat,
+    double[::1] out
+) nogil:
     """
     Computes total losses from each mode (n, m) to all
     other mode couplings (including itself).
@@ -718,12 +706,7 @@ def knm_loss(
         Py_ssize_t i, j
         Py_ssize_t N = knm_mat.shape[0]
 
-    if out is None:
-        out = np.ones(N)
-
     for i in range(N):
         for j in range(N):
             # TODO (sjr) this might need to be knm_mat[j][i] -- check
             out[i] -= ComplexMath.norm(knm_mat[i][j])
-
-    return out.base

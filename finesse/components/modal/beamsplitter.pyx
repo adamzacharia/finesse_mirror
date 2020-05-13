@@ -8,10 +8,18 @@ from scipy.special import jn
 from finesse.cmath.cmath cimport conj, cexp
 from finesse.cmath.cmath cimport exp, sqrt, cos, sin, asin
 from finesse.cmath.cmath cimport isfinite
-from finesse.cmath cimport complex_t, Math # type: np.complex128_t (i.e. double complex)
+from finesse.cmath cimport complex_t, Math, Gaussian
 
-from finesse.simulations.base cimport BaseSimulation, frequency_info_t, ModelData
-from finesse.knm cimport KnmMatrix
+from finesse.simulations.base cimport BaseSimulation, frequency_info_t, NodeBeamParam
+from finesse.knm cimport (
+    KnmMatrix,
+    KnmWorkspace,
+    compute_knm_matrix_bh,
+    reverse_gouy_phases,
+    zero_tem00_phase,
+    flip_odd_horizontal,
+    knm_loss
+)
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.element cimport Parameter, ParameterState
 
@@ -65,7 +73,7 @@ cdef class BeamsplitterValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
+    def __init__(self, owner, BaseSimulation sim, refill):
         super().__init__(
             owner,
             sim,
@@ -75,6 +83,16 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         )
         self.bc = self.connections
         self.bv = self.values
+
+        self.P1i_id = sim.node_id(owner.p1.i)
+        self.P1o_id = sim.node_id(owner.p1.o)
+        self.P2i_id = sim.node_id(owner.p2.i)
+        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P3i_id = sim.node_id(owner.p3.i)
+        self.P3o_id = sim.node_id(owner.p3.o)
+        self.P4i_id = sim.node_id(owner.p4.i)
+        self.P4o_id = sim.node_id(owner.p4.o)
+
         if sim.DC is not None:
             self.car_p1o_rhs_idx = sim.DC.node_info[owner.p1.o]['rhs_index']
             self.car_p1i_rhs_idx = sim.DC.node_info[owner.p1.i]['rhs_index']
@@ -85,18 +103,18 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.DC.node_info[owner.p4.o]['rhs_index']
             self.car_p4i_rhs_idx = sim.DC.node_info[owner.p4.i]['rhs_index']
             self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
-            assert((
-                sim.DC.node_info[owner.p1.o]['nhoms'] ==
-                sim.DC.node_info[owner.p2.o]['nhoms'] ==
-                sim.DC.node_info[owner.p3.o]['nhoms'] ==
-                sim.DC.node_info[owner.p4.o]['nhoms'] ==
-                sim.DC.node_info[owner.p1.i]['nhoms'] ==
-                sim.DC.node_info[owner.p2.i]['nhoms'] ==
-                sim.DC.node_info[owner.p3.i]['nhoms'] ==
-                sim.DC.node_info[owner.p4.i]['nhoms']
-
-                )
-            )
+            # FIXME (sjr) what's all this?
+            #assert((
+            #    sim.DC.node_info[owner.p1.o]['nhoms'] ==
+            #    sim.DC.node_info[owner.p2.o]['nhoms'] ==
+            #    sim.DC.node_info[owner.p3.o]['nhoms'] ==
+            #    sim.DC.node_info[owner.p4.o]['nhoms'] ==
+            #    sim.DC.node_info[owner.p1.i]['nhoms'] ==
+            #    sim.DC.node_info[owner.p2.i]['nhoms'] ==
+            #    sim.DC.node_info[owner.p3.i]['nhoms'] ==
+            #    sim.DC.node_info[owner.p4.i]['nhoms']
+            #    )
+            #)
 
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
@@ -409,3 +427,225 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
                 c_p3_i, 1 # 1D contiguous array from outview
             )
+
+
+cdef void initialise_knm_workspaces(BaseSimulation sim, BeamsplitterWorkspace ws):
+    cdef:
+        NodeBeamParam q_p1i = sim.trace[ws.P1i_id]
+        NodeBeamParam q_p1o = sim.trace[ws.P1o_id]
+        NodeBeamParam q_p2i = sim.trace[ws.P2i_id]
+        NodeBeamParam q_p2o = sim.trace[ws.P2o_id]
+        NodeBeamParam q_p3i = sim.trace[ws.P3i_id]
+        NodeBeamParam q_p3o = sim.trace[ws.P3o_id]
+        NodeBeamParam q_p4i = sim.trace[ws.P4i_id]
+        NodeBeamParam q_p4o = sim.trace[ws.P4o_id]
+
+        complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
+        complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
+        complex_t qx_p3o_matched_refl, qy_p3o_matched_refl
+        complex_t qx_p4o_matched_refl, qy_p4o_matched_refl
+        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+        complex_t qx_p3o_matched_trns, qy_p3o_matched_trns
+        complex_t qx_p4o_matched_trns, qy_p4o_matched_trns
+
+        double xbeta = ws.bv.xbeta
+        double ybeta = ws.bv.ybeta
+        double cos_alpha = ws.cos_alpha
+        double cos_alpha_2 = ws.cos_alpha_2
+
+        double gamma_factor_13 = -(1 - ws.nr1 / ws.nr2)
+        double gamma_factor_31 = 1 - ws.nr2 / ws.nr1
+        double gamma_factor_24 = -(1 - ws.nr1 / ws.nr2)
+        double gamma_factor_42 = 1 - ws.nr2 / ws.nr1
+
+        double lambda0 = sim.model_data.lambda0
+
+    ### FIXME (sjr) NEED TO HANDLE TOTAL REFLECTION COUPLINGS (WHERE ABCD VIEW IS NONE)
+    ###             -> EXPECT SEG FAULTS / OTHER ERRORS HERE UNTIL THIS IS IMPLEMENTED
+
+    ### TODO (sjr) Need to include xbeta, ybeta in is_changing arg of workspaces
+
+    # Reflection at port p1 -> p2
+    qx_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr1)
+    ws.K12_ws_x = KnmWorkspace(
+        qx_p2o_matched_refl, q_p2o.qx, 2 * xbeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p2i.is_changing
+    )
+    qy_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr1)
+    ws.K12_ws_y = KnmWorkspace(
+        qy_p2o_matched_refl, q_p2o.qy, 2 * cos_alpha * ybeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p2i.is_changing
+    )
+
+    # Reflection at port p2 -> p1
+    qx_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr1, ws.nr1)
+    ws.K21_ws_x = KnmWorkspace(
+        qx_p1o_matched_refl, q_p1o.qx, 2 * xbeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p2i.is_changing
+    )
+    qy_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr1, ws.nr1)
+    ws.K21_ws_y = KnmWorkspace(
+        qy_p1o_matched_refl, q_p1o.qy, 2 * cos_alpha * ybeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p2i.is_changing
+    )
+
+    # Reflection at port p3 -> p4
+    qx_p4o_matched_refl = Gaussian.transform_q(ws.abcd_p3p4_x, q_p3i.qx, ws.nr2, ws.nr2)
+    ws.K34_ws_x = KnmWorkspace(
+        qx_p4o_matched_refl, q_p4o.qx, 2 * xbeta, ws.nr2, lambda0,
+        q_p3i.is_changing or q_p4i.is_changing
+    )
+    qy_p4o_matched_refl = Gaussian.transform_q(ws.abcd_p3p4_y, q_p3i.qy, ws.nr2, ws.nr2)
+    ws.K34_ws_y = KnmWorkspace(
+        qy_p4o_matched_refl, q_p4o.qy, -2 * cos_alpha_2 * ybeta, ws.nr2, lambda0,
+        q_p3i.is_changing or q_p4i.is_changing
+    )
+
+    # Reflection at port p4 -> p3
+    qx_p3o_matched_refl = Gaussian.transform_q(ws.abcd_p4p3_x, q_p4i.qx, ws.nr2, ws.nr2)
+    ws.K43_ws_x = KnmWorkspace(
+        qx_p3o_matched_refl, q_p3o.qx, 2 * xbeta, ws.nr2, lambda0,
+        q_p3i.is_changing or q_p4i.is_changing
+    )
+    qy_p3o_matched_refl = Gaussian.transform_q(ws.abcd_p4p3_y, q_p4i.qy, ws.nr2, ws.nr2)
+    ws.K43_ws_y = KnmWorkspace(
+        qy_p3o_matched_refl, q_p3o.qy, -2 * cos_alpha_2 * ybeta, ws.nr2, lambda0,
+        q_p3i.is_changing or q_p4i.is_changing
+    )
+
+    # Transmission at port p1 -> p3
+    qx_p3o_matched_trns = Gaussian.transform_q(ws.abcd_p1p3_x, q_p1i.qx, ws.nr1, ws.nr2)
+    ws.K13_ws_x = KnmWorkspace(
+        qx_p3o_matched_trns, q_p3o.qx, gamma_factor_13 * xbeta, ws.nr2, lambda0,
+        q_p1i.is_changing or q_p3i.is_changing
+    )
+    qy_p3o_matched_trns = Gaussian.transform_q(ws.abcd_p1p3_y, q_p1i.qy, ws.nr1, ws.nr2)
+    ws.K13_ws_y = KnmWorkspace(
+        qy_p3o_matched_trns, q_p3o.qy, gamma_factor_13 * ybeta, ws.nr2, lambda0,
+        q_p1i.is_changing or q_p3i.is_changing
+    )
+
+    # Transmission at port p3 -> p1
+    qx_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p3p1_x, q_p3i.qx, ws.nr2, ws.nr1)
+    ws.K31_ws_x = KnmWorkspace(
+        qx_p1o_matched_trns, q_p1o.qx, -gamma_factor_31 * xbeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p3i.is_changing
+    )
+    qy_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p3p1_y, q_p3i.qy, ws.nr2, ws.nr1)
+    ws.K31_ws_y = KnmWorkspace(
+        qy_p1o_matched_trns, q_p1o.qy, gamma_factor_31 * ybeta, ws.nr1, lambda0,
+        q_p1i.is_changing or q_p3i.is_changing
+    )
+
+    # Transmission at port p2 -> p4
+    qx_p4o_matched_trns = Gaussian.transform_q(ws.abcd_p2p4_x, q_p2i.qx, ws.nr1, ws.nr2)
+    ws.K24_ws_x = KnmWorkspace(
+        qx_p4o_matched_trns, q_p4o.qx, gamma_factor_24 * xbeta, ws.nr2, lambda0,
+        q_p2i.is_changing or q_p4i.is_changing
+    )
+    qy_p4o_matched_trns = Gaussian.transform_q(ws.abcd_p2p4_y, q_p2i.qy, ws.nr1, ws.nr2)
+    ws.K24_ws_y = KnmWorkspace(
+        qy_p4o_matched_trns, q_p4o.qy, gamma_factor_24 * ybeta, ws.nr2, lambda0,
+        q_p2i.is_changing or q_p4i.is_changing
+    )
+
+    # Transmission at port p4 -> p2
+    qx_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p4p2_x, q_p4i.qx, ws.nr2, ws.nr1)
+    ws.K42_ws_x = KnmWorkspace(
+        qx_p2o_matched_trns, q_p2o.qx, -gamma_factor_42 * xbeta, ws.nr1, lambda0,
+        q_p2i.is_changing or q_p4i.is_changing
+    )
+    qy_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p4p2_y, q_p4i.qy, ws.nr2, ws.nr1)
+    ws.K42_ws_y = KnmWorkspace(
+        qy_p2o_matched_trns, q_p2o.qy, gamma_factor_42 * ybeta, ws.nr1, lambda0,
+        q_p2i.is_changing or q_p4i.is_changing
+    )
+
+
+cdef void compute_scattering_matrices(BaseSimulation sim, BeamsplitterWorkspace ws):
+    ### TODO (sjr) Need to do some borrowed reference stuff (or otherwise) here to avoid
+    ###            all the incref / decref calls when accessing KnmWorkspace objects
+
+    ### FIXME (sjr) Take total reflection couplings into account once it has been
+    ###             sorted out in initialise_knm_workspaces above
+
+    # Reflection p1 -> p2
+    compute_knm_matrix_bh(ws.K12_ws_x, ws.K12_ws_y, sim.homs_view, ws.K12.data_view)
+    reverse_gouy_phases(ws.K12.data_view, sim.homs_view, ws.K12_ws_x, ws.K12_ws_y, ws.K12.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
+
+    flip_odd_horizontal(ws.K12.data_view, sim.homs_view, ws.K12.data_view)
+
+    knm_loss(ws.K12.data_view, ws.K12_loss)
+
+    # Reflection p2 -> p1
+    compute_knm_matrix_bh(ws.K21_ws_x, ws.K21_ws_y, sim.homs_view, ws.K21.data_view)
+    reverse_gouy_phases(ws.K21.data_view, sim.homs_view, ws.K21_ws_x, ws.K21_ws_y, ws.K21.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)
+
+    flip_odd_horizontal(ws.K21.data_view, sim.homs_view, ws.K21.data_view)
+
+    knm_loss(ws.K21.data_view, ws.K21_loss)
+
+    # Reflection p3 -> p4
+    compute_knm_matrix_bh(ws.K34_ws_x, ws.K34_ws_y, sim.homs_view, ws.K34.data_view)
+    reverse_gouy_phases(ws.K34.data_view, sim.homs_view, ws.K34_ws_x, ws.K34_ws_y, ws.K34.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K34.data_view, ws.K34.data_view)
+
+    flip_odd_horizontal(ws.K34.data_view, sim.homs_view, ws.K34.data_view)
+
+    knm_loss(ws.K34.data_view, ws.K34_loss)
+
+    # Reflection p4 -> p3
+    compute_knm_matrix_bh(ws.K43_ws_x, ws.K43_ws_y, sim.homs_view, ws.K43.data_view)
+    reverse_gouy_phases(ws.K43.data_view, sim.homs_view, ws.K43_ws_x, ws.K43_ws_y, ws.K43.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K43.data_view, ws.K43.data_view)
+
+    flip_odd_horizontal(ws.K43.data_view, sim.homs_view, ws.K43.data_view)
+
+    knm_loss(ws.K43.data_view, ws.K43_loss)
+
+    # Transmission p1 -> p3
+    compute_knm_matrix_bh(ws.K13_ws_x, ws.K13_ws_y, sim.homs_view, ws.K13.data_view)
+    reverse_gouy_phases(ws.K13.data_view, sim.homs_view, ws.K13_ws_x, ws.K13_ws_y, ws.K13.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K13.data_view, ws.K13.data_view)
+
+    knm_loss(ws.K13.data_view, ws.K13_loss)
+
+    # Transmission p3 -> p1
+    compute_knm_matrix_bh(ws.K31_ws_x, ws.K31_ws_y, sim.homs_view, ws.K31.data_view)
+    reverse_gouy_phases(ws.K31.data_view, sim.homs_view, ws.K31_ws_x, ws.K31_ws_y, ws.K31.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K31.data_view, ws.K31.data_view)
+
+    knm_loss(ws.K31.data_view, ws.K31_loss)
+
+    # Transmission p2 -> p4
+    compute_knm_matrix_bh(ws.K24_ws_x, ws.K24_ws_y, sim.homs_view, ws.K24.data_view)
+    reverse_gouy_phases(ws.K24.data_view, sim.homs_view, ws.K24_ws_x, ws.K24_ws_y, ws.K24.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K24.data_view, ws.K24.data_view)
+
+    knm_loss(ws.K24.data_view, ws.K24_loss)
+
+    # Transmission p4 -> p2
+    compute_knm_matrix_bh(ws.K42_ws_x, ws.K42_ws_y, sim.homs_view, ws.K42.data_view)
+    reverse_gouy_phases(ws.K42.data_view, sim.homs_view, ws.K42_ws_x, ws.K42_ws_y, ws.K42.data_view)
+
+    if sim.model_data.zero_K00:
+        zero_tem00_phase(ws.K42.data_view, ws.K42.data_view)
+
+    knm_loss(ws.K42.data_view, ws.K42_loss)
