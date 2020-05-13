@@ -17,9 +17,8 @@ def assert_models_equivalent(model_a, model_b):
     """
     assert_actions_equivalent(model_a.analysis, model_b.analysis)
 
-    # Relies on dict ordering.
-    for el_a, el_b in zip(model_a.elements.values(), model_b.elements.values()):
-        assert_model_elements_equivalent(el_a, el_b)
+    for el_a, el_b in zip(sorted(model_a.elements), sorted(model_b.elements)):
+        assert_model_elements_equivalent(model_a.elements[el_a], model_b.elements[el_b])
 
     assert_networks_equivalent(model_a.network, model_b.network)
 
@@ -40,7 +39,10 @@ def assert_model_elements_equivalent(comp_a, comp_b):
 
     if not isinstance(comp_a, comp_b.__class__):
         # Don't attempt to compare against unrelated types.
-        raise NotImplementedError
+        raise NotImplementedError(
+            f"Cannot compare {comp_a!r} with type {type(comp_a).__name__} to "
+            f"{comp_b!r} with type {type(comp_b).__name__}"
+        )
 
     assert comp_a.name == comp_a.name
     for param_a, param_b in zip(comp_a.parameters, comp_b.parameters):
