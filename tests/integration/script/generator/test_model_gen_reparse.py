@@ -8,13 +8,14 @@ from finesse.components import (
     Lens,
     Mirror,
     Modulator,
+    SignalGenerator,
 )
-from finesse.detectors import PowerDetector
+from finesse.detectors import PowerDetector, PowerDetectorDemod1
 from finesse.analysis.actions import Xaxis
 from ....util import assert_generate_reparse_equivalent
 
 
-def test_model_gen_reparse(parser, generator, model):
+def test_model_gen_reparse_1(parser, generator, model):
     """Test that kat script generated from a model parses into the same model."""
     model.chain(
         Laser("l1", P=10, phase=180),
@@ -41,5 +42,20 @@ def test_model_gen_reparse(parser, generator, model):
     model.add(PowerDetector("pdout", node=model.bs1.p4.o))
 
     model.analysis = Xaxis(model.emx.phi, "lin", 0, 90, 1001)
+
+    assert_generate_reparse_equivalent(parser, generator, model)
+
+
+def test_model_gen_reparse_2(parser, generator, model):
+    """Test that kat script generated from a model parses into the same model."""
+    model.chain(
+        Laser("L0", P=1), Mirror("ITM", R=0.99, T=0.01), Mirror("ETM", R=1, T=0, phi=1)
+    )
+
+    model.add(PowerDetectorDemod1("REFL_I", node=model.ITM.p1.o, f=model.fsig.f.ref))
+    model.add(SignalGenerator("sg", node=model.ETM.mech.z, amplitude=1, phase=0))
+
+    model.fsig.f = 1
+    model.analysis = Xaxis(model.fsig.f, "log", 1, 100e6, 1001)
 
     assert_generate_reparse_equivalent(parser, generator, model)
