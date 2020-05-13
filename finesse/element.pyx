@@ -179,6 +179,9 @@ class Symbol:
     def __complex__(self):
         return complex(self.eval())
 
+    def __int__(self):
+        return int(self.eval())
+
     @property
     def value(self):
         return self.eval()

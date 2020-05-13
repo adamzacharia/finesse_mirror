@@ -4,6 +4,8 @@ These are tests of the expression functions themselves, not their syntax. For sy
 `unit/script/parser/syntax/test_expressions.py`.
 """
 
+import pytest
+from finesse.script import KatParserError
 from finesse.element import FUNCTIONS, CONSTANTS, Constant
 
 
@@ -91,3 +93,28 @@ def test_expressions_with_nested_functions(parser):
     assert model.l1.P.value == FUNCTIONS["cos"](
         Constant(1.8446744073709552923592595329252523523e19)
     )
+
+
+def test_expressions_with_references_as_non_model_parameter_arguments_are_invalid(
+    parser,
+):
+    """Test that non model parameter arguments cannot be expressions containing references.
+
+    See #130.
+    """
+    # Positional.
+    with pytest.raises(KatParserError, match=r"not expression"):
+        parser.parse(
+            """
+        var order 2
+        modulator mod1 10M 0.1 1+&order.value
+        """
+        )
+    # Keyword.
+    with pytest.raises(KatParserError, match=r"not expression"):
+        parser.parse(
+            """
+        var order 2
+        modulator mod1 10M 0.1 order=1+&order.value
+        """
+        )
