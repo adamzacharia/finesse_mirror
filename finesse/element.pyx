@@ -653,6 +653,13 @@ cdef class Parameter:
         return self.__name
 
     @property
+    def full_name(self):
+        """
+        :getter: The full name of the parameter: {component name}.{parameter name}.
+        """
+        return f"{self.component.name}.{self.name}"
+
+    @property
     def component(self):
         return self.__component()
 
