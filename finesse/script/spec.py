@@ -172,7 +172,11 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 else:
                     raise
 
-            if value is None and param.default is None:
+            value_is_none = value is None or (
+                hasattr(value, "value") and value.value is None
+            )
+
+            if value_is_none and param.default is None:
                 # This value is its default.
                 LOGGER.debug(
                     f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
