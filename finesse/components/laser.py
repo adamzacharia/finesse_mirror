@@ -63,10 +63,8 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
         self.f = f
-
         self.P = P
         self.phase = phase
-
         self.__power_coeffs = {(0, 0): 1.0 + 0j}
 
     def _source_frequencies(self):
