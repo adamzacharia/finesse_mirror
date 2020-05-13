@@ -118,5 +118,6 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         MirrorConnections mc
 
 
-cdef void initialise_knm_workspaces(BaseSimulation sim, MirrorWorkspace ws)
-cdef void compute_scattering_matrices(BaseSimulation sim, MirrorWorkspace ws)
+cdef void initialise_knm_workspaces(MirrorWorkspace ws)
+cdef void flag_changing_knm_workspaces(MirrorWorkspace ws)
+cdef void compute_scattering_matrices(MirrorWorkspace ws)

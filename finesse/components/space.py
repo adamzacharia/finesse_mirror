@@ -6,7 +6,6 @@ import logging
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
 from finesse.components.general import Connector, InteractionType
 from finesse.components.matrixfill import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
@@ -254,43 +253,3 @@ class Space(Connector):
             outputs.
         """
         return super().ABCD(from_node, to_node, direction, symbolic)
-
-    # TODO (sjr) This needs to be Cythonised now
-    def _set_gouy_phase(self, sim, force=False):
-        if not force and not self._model._trace_changed:
-            return
-
-        # get beam parameters
-        node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.i]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.o]
-
-        # make sure there are no mismatches across the space
-        nr = self.nr.eval()
-        qx_p1o_propagated = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1o, nr, nr
-        )
-        qy_p1o_propagated = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1o, nr, nr
-        )
-
-        if not complex_equal(qx_p2i.q, qx_p1o_propagated):
-            raise RuntimeError(
-                f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> "
-                f"{self.p2.o.full_name}: "
-                f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
-                f"\n\tEXPECTED qx = {qx_p1o_propagated}"
-                f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
-                f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}"
-            )
-        if not complex_equal(qy_p2i.q, qy_p1o_propagated):
-            raise RuntimeError(
-                f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
-                f"\n\tEXPECTED qy = {qy_p1o_propagated}"
-                f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
-                f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
-            )
-
-        self.gouy_x = np.rad2deg(abs(gouy_phase(qx_p2i) - gouy_phase(qx_p1o)))
-        self.gouy_y = np.rad2deg(abs(gouy_phase(qy_p2i) - gouy_phase(qy_p1o)))

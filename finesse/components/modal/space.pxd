@@ -41,12 +41,18 @@ cdef class SpaceValues(BaseCValues):
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef public:
         double lambda0
+        # TODO (sjr) move this to ModelData
         bint zero_tem00_gouy
         double EPSILON0_C
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
         # ABCD matrix views
         double[:, ::1] abcd
-
     cdef:
         SpaceConnections sc
         SpaceValues sv
@@ -56,3 +62,5 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
 
 cdef object c_space_fill(ConnectorWorkspace cws)
+
+cdef void set_gouy_phase(SpaceWorkspace ws)

@@ -17,22 +17,30 @@ from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace
 from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
     initialise_knm_workspaces as init_mirror_knm_ws,
+    flag_changing_knm_workspaces as flag_changing_mirror_knm,
     compute_scattering_matrices as compute_mirror_knm
 )
 from finesse.components.modal.beamsplitter cimport (
     BeamsplitterWorkspace,
     initialise_knm_workspaces as init_bs_knm_ws,
+    flag_changing_knm_workspaces as flag_changing_bs_knm,
     compute_scattering_matrices as compute_bs_knm
 )
 from finesse.components.modal.lens cimport (
     LensWorkspace,
     initialise_knm_workspaces as init_lens_knm_ws,
+    flag_changing_knm_workspaces as flag_changing_lens_knm,
     compute_scattering_matrices as compute_lens_knm
 )
 from finesse.components.modal.modulator cimport (
     ModulatorWorkspace,
     initialise_knm_workspaces as init_mod_knm_ws,
+    flag_changing_knm_workspaces as flag_changing_mod_knm,
     compute_scattering_matrices as compute_mod_knm
+)
+from finesse.components.modal.space cimport (
+    SpaceWorkspace,
+    set_gouy_phase
 )
 # TODO (sjr) Isolator cimports for knm matrix stuff
 from cpython.ref cimport PyObject
@@ -179,7 +187,7 @@ cdef class BaseSimulation:
     cpdef Py_ssize_t node_id(self, object node):
         return tuple(self.nodes).index(node.full_name)
 
-    cpdef int modal_update(self, bint force=False):
+    cpdef int modal_update(self):
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:
@@ -200,16 +208,22 @@ cdef class BaseSimulation:
             A value of ``0`` if successful, a value of ``1`` if an error
             was raised during the beam tracing.
         """
-        # TODO (sjr) Re-factor this method
-        #            -> see _determine_changing_beam_params for beam tracing optimisation plans
         if self.is_modal:
+            # TODO (sjr) Re-factor this
+            #            -> see _determine_changing_beam_params
+            #               for beam tracing optimisation plans
             if self.model.beam_trace(**self.model.beam_trace_args) is None:
                 return 1
 
-            #if self.is_matrix_sim:
-            #    self.compute_knm(force)
+            # compute the changing scattering matrices
+            if self.is_matrix_sim:
+                self.compute_knm_matrices()
 
-            self.set_lasertem_spaces_gouy_phase(force)
+            # update the changing Gouy phases at spaces
+            self.set_space_gouy_phases()
+
+            # FIXME (sjr) re-write
+            self.set_lasertem_spaces_gouy_phase(False)
 
         return 0
 
@@ -309,11 +323,6 @@ cdef class BaseSimulation:
     cpdef set_lasertem_spaces_gouy_phase(self, bint force=False):
         for fn in self._set_gouy_phases:
             fn(self, force)
-
-    cpdef compute_knm(self, bint force=False):
-        for fn in self._compute_knm_matrices:
-            #fn(self, force)
-            pass
 
     def iter_edges(self):
         from finesse.components.node import NodeType
@@ -449,6 +458,28 @@ cdef class BaseSimulation:
         #     if hasattr(comp, "_fill_qnoise_rhs"):
         #         comp._fill_qnoise_rhs(self)
 
+    cdef compute_knm_matrices(self):
+        cdef ConnectorWorkspace ws
+        for ws in self.to_scatter_matrix_compute:
+            # TODO (sjr) is this update call needed here?
+            ws.update_parameter_values()
+            if isinstance(ws, MirrorWorkspace):
+                compute_mirror_knm(<MirrorWorkspace>ws)
+            elif isinstance(ws, BeamsplitterWorkspace):
+                compute_bs_knm(<BeamsplitterWorkspace>ws)
+            elif isinstance(ws, LensWorkspace):
+                compute_lens_knm(<LensWorkspace>ws)
+            elif isinstance(ws, ModulatorWorkspace):
+                compute_mod_knm(<ModulatorWorkspace>ws)
+            # TODO (sjr) Isolator
+
+    cdef set_space_gouy_phases(self):
+        cdef ConnectorWorkspace ws
+        for ws in self.workspaces:
+            ws.update_parameter_values()
+            if isinstance(ws, SpaceWorkspace):
+                set_gouy_phase(<SpaceWorkspace>ws)
+
     cpdef int run(self):
         """Executes the simulation for model in its current state.
 
@@ -554,17 +585,26 @@ cdef class BaseSimulation:
             self.nhoms = 1
 
         # NOTE (sjr) Need to ensure a beam trace has been performed before
-        #            the next two calls as trace data is required for these
+        #            the next few calls as trace data is required for these
         if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
+            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+                return 1
 
         self._initialise_nodes()
         self._initialise_elements()
 
         if self.is_modal:
+            # compute all the initial:
+            #     - scattering matrices
+            #     - space Gouy phases
+            self.compute_knm_matrices()
+            self.set_space_gouy_phases()
+            # FIXME (sjr) this is temporary, this will be re-factored soon
+            self.set_lasertem_spaces_gouy_phase(True)
+            # ... then determine which beam parameters will be changing
+            # so that only the items from above which change get
+            # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
-            # FIXME (sjr) this is temporary, these calls will be re-factored soon
-            #self.set_lasertem_spaces_gouy_phase(True)
 
         if self.is_matrix_sim:
             self._initialise_submatrices()
@@ -619,28 +659,29 @@ cdef class BaseSimulation:
 
         self.any_frequencies_changing = any(tmp)
 
-    cdef void _initialise_knm_workspaces(self, ConnectorWorkspace ws):
+    cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
         # TODO (sjr) The compute_X_knm calls here will be moved out of here
         #            and into an initial_knm_matrices method within the next
         #            couple of commits
         if isinstance(ws, MirrorWorkspace):
-            init_mirror_knm_ws(self, <MirrorWorkspace>ws)
-            compute_mirror_knm(self, <MirrorWorkspace>ws)
+            init_mirror_knm_ws(<MirrorWorkspace>ws)
         elif isinstance(ws, BeamsplitterWorkspace):
-            init_bs_knm_ws(self, <BeamsplitterWorkspace>ws)
-            compute_bs_knm(self, <BeamsplitterWorkspace>ws)
+            init_bs_knm_ws(<BeamsplitterWorkspace>ws)
         elif isinstance(ws, LensWorkspace):
-            init_lens_knm_ws(self, <LensWorkspace>ws)
-            compute_lens_knm(self, <LensWorkspace>ws)
+            init_lens_knm_ws(<LensWorkspace>ws)
         elif isinstance(ws, ModulatorWorkspace):
-            init_mod_knm_ws(self, <ModulatorWorkspace>ws)
-            compute_mod_knm(self, <ModulatorWorkspace>ws)
+            init_mod_knm_ws(<ModulatorWorkspace>ws)
+        else:
+            return False
         # TODO (sjr) IsolatorWorkspace (needs cythonising)
+
+        return True
 
     cdef void _determine_changing_beam_params(self):
         cdef:
             Py_ssize_t i
             Py_ssize_t N = len(self.nodes)
+            ConnectorWorkspace ws
 
         # TODO (sjr) some complicated stuff, need to do a fake trace and grab the paths
         #            which will have changing beam geometries then set is_changing flags
@@ -649,6 +690,20 @@ cdef class BaseSimulation:
         #               tracing routine for when a "geometric" parameter is changing
         for i in range(N):
             self.trace[i].is_changing = False
+
+        # now tell each knm workspace whether it is changing or not
+        # so that only changing scattering matrices get recomputed
+        # from here on
+        for ws in self.to_scatter_matrix_compute:
+            if isinstance(ws, MirrorWorkspace):
+                flag_changing_mirror_knm(<MirrorWorkspace>ws)
+            elif isinstance(ws, BeamsplitterWorkspace):
+                flag_changing_bs_knm(<BeamsplitterWorkspace>ws)
+            elif isinstance(ws, LensWorkspace):
+                flag_changing_lens_knm(<LensWorkspace>ws)
+            elif isinstance(ws, ModulatorWorkspace):
+                flag_changing_mod_knm(<ModulatorWorkspace>ws)
+            # TODO (sjr) Isolator
 
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
@@ -719,7 +774,6 @@ cdef class BaseSimulation:
 
         # Store all the elements that might fill the RHS
         self._fill_rhs = []
-        self._compute_knm_matrices = []
         self._set_gouy_phases = []
 
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
@@ -730,6 +784,7 @@ cdef class BaseSimulation:
         self.to_refill = []
         self.to_rhs_fill = []
         self.to_rhs_refill = []
+        self.to_scatter_matrix_compute = []
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it
@@ -737,12 +792,6 @@ cdef class BaseSimulation:
         for el in self.model.elements.values():
             if hasattr(el, "_fill_rhs") and self.is_matrix_sim:
                 self._fill_rhs.append(el._fill_rhs)
-
-            if hasattr(el, "_compute_knm_matrices") and self.is_matrix_sim:
-                self._compute_knm_matrices.append(el._compute_knm_matrices)
-
-            if hasattr(el, "_set_gouy_phase"):
-                self._set_gouy_phases.append(el._set_gouy_phase)
 
             if hasattr(el, "_update_tem_gouy_phases"):
                 self._set_gouy_phases.append(el._update_tem_gouy_phases)
@@ -752,7 +801,11 @@ cdef class BaseSimulation:
             if isinstance(el, Connector) and self.is_matrix_sim:
                 ws = el._get_workspace(self)
                 if self.is_modal:
-                    self._initialise_knm_workspaces(ws)
+                    # if the connector scatters modes then initialise the
+                    # knm workspaces here and store the connector workspace
+                    # in to_scatter_matrix_compute for future use
+                    if self._initialise_knm_workspaces(ws):
+                        self.to_scatter_matrix_compute.append(ws)
                 self.workspaces.append(ws) # store all workspaces here
 
                 if isinstance(ws, ConnectorWorkspace):

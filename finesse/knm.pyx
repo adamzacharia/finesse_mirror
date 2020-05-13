@@ -264,7 +264,7 @@ cdef class KnmWorkspace:
         complex_t q1, complex_t q2,
         double gamma,
         double nr, double lambda0,
-        bint is_changing,
+        bint is_changing=True,
     ):
         self.nr = nr
         self.lambda0 = lambda0

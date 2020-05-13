@@ -35,5 +35,6 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         KnmWorkspace K21_ws_y
 
 
-cdef void initialise_knm_workspaces(BaseSimulation sim, ModulatorWorkspace ws)
-cdef void compute_scattering_matrices(BaseSimulation sim, ModulatorWorkspace ws)
+cdef void initialise_knm_workspaces(ModulatorWorkspace ws)
+cdef void flag_changing_knm_workspaces(ModulatorWorkspace ws)
+cdef void compute_scattering_matrices(ModulatorWorkspace ws)
