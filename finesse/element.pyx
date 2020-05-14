@@ -31,38 +31,21 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, other)
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
-# Mapping of operators to their equivalent functions.
-# This is used by the generator to generate kat script.
-OPERATOR_OPERATIONS = {
-    "+": operator.add,
-    "-": operator.sub,
-    "*": operator.mul,
-    "r+": operator.add,
-    "r-": operator.sub,
-    "r*": operator.mul,
-    "**": operator.pow,
-    "/": operator.truediv,
-    "r/": operator.truediv,
-    "//": operator.floordiv,
-    "r//": operator.floordiv,
-    "@": operator.matmul,
-}
 
-# Operations between two variables.
-# NOTE: The keys here are used by the parser to recognise operators in kat script.
+# Supported operators.
 OPERATORS = {
-    "+": MAKE_LOP("+", OPERATOR_OPERATIONS["+"]),
-    "-": MAKE_LOP("-", OPERATOR_OPERATIONS["-"]),
-    "*": MAKE_LOP("*", OPERATOR_OPERATIONS["*"]),
-    "r+": MAKE_ROP("r+", OPERATOR_OPERATIONS["r+"]),
-    "r-": MAKE_ROP("r-", OPERATOR_OPERATIONS["r-"]),
-    "r*": MAKE_ROP("r*", OPERATOR_OPERATIONS["r*"]),
-    "**": MAKE_LOP("**", OPERATOR_OPERATIONS["**"]),
-    "/": MAKE_LOP("/", OPERATOR_OPERATIONS["/"]),
-    "r/": MAKE_ROP("r/", OPERATOR_OPERATIONS["r/"]),
-    "//": MAKE_LOP("//", OPERATOR_OPERATIONS["//"]),
-    "r//": MAKE_ROP("r//", OPERATOR_OPERATIONS["r//"]),
-    "@": MAKE_LOP("@", OPERATOR_OPERATIONS["@"]),
+    "__add__": MAKE_LOP("+", operator.add),
+    "__sub__": MAKE_LOP("-", operator.sub),
+    "__mul__": MAKE_LOP("*", operator.mul),
+    "__radd__": MAKE_ROP("+", operator.add),
+    "__rsub__": MAKE_ROP("-", operator.sub),
+    "__rmul__": MAKE_ROP("*", operator.mul),
+    "__pow__": MAKE_LOP("**", operator.pow),
+    "__truediv__": MAKE_LOP("/", operator.truediv),
+    "__rtruediv__": MAKE_ROP("/", operator.truediv),
+    "__floordiv__": MAKE_LOP("//", operator.floordiv),
+    "__rfloordiv__": MAKE_ROP("//", operator.floordiv),
+    "__matmul__": MAKE_LOP("@", operator.matmul),
 }
 
 # Built-in functions.
@@ -160,18 +143,18 @@ def evaluate(x):
 
 
 class Symbol:
-    __add__ = OPERATORS["+"]
-    __sub__ = OPERATORS["-"]
-    __mul__ = OPERATORS["*"]
-    __radd__ = OPERATORS["r+"]
-    __rsub__ = OPERATORS["r-"]
-    __rmul__ = OPERATORS["r*"]
-    __pow__ = OPERATORS["**"]
-    __truediv__ = OPERATORS["/"]
-    __rtruediv__ = OPERATORS["r/"]
-    __floordiv__ = OPERATORS["//"]
-    __rfloordiv__ = OPERATORS["r//"]
-    __matmul__ = OPERATORS["@"]
+    __add__ = OPERATORS["__add__"]
+    __sub__ = OPERATORS["__sub__"]
+    __mul__ = OPERATORS["__mul__"]
+    __radd__ = OPERATORS["__radd__"]
+    __rsub__ = OPERATORS["__rsub__"]
+    __rmul__ = OPERATORS["__rmul__"]
+    __pow__ = OPERATORS["__pow__"]
+    __truediv__ = OPERATORS["__truediv__"]
+    __rtruediv__ = OPERATORS["__rtruediv__"]
+    __floordiv__ = OPERATORS["__floordiv__"]
+    __rfloordiv__ = OPERATORS["__rfloordiv__"]
+    __matmul__ = OPERATORS["__matmul__"]
 
     __abs__ = FUNCTIONS["abs"]
     __neg__ = FUNCTIONS["neg"]
@@ -301,6 +284,19 @@ class Operation(Symbol):
         >>> y+x == x+y # False
 
     This could be fixed by making operators more
+
+    Parameters
+    ----------
+    name : str
+        The operation name. This is used for dumping operations to kat script.
+
+    operation : callable
+        The function to pass the arguments of this operation to.
+
+    Other Parameters
+    ----------------
+    *args
+        The arguments to pass to `operation` during a call.
     """
 
     def __init__(self, name, operation, *args):

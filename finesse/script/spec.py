@@ -967,9 +967,18 @@ class KatSpec(metaclass=Singleton):
     }
 
     # Available Finesse symbolics.
-    _DEFAULT_OPERATORS = element.OPERATORS
     _DEFAULT_FUNCTIONS = element.FUNCTIONS
     _DEFAULT_CONSTANTS = element.CONSTANTS
+
+    # Supported operators.
+    _SUPPORTED_OPERATORS = {
+        "+": element.OPERATORS["__add__"],
+        "-": element.OPERATORS["__sub__"],
+        "*": element.OPERATORS["__mul__"],
+        "**": element.OPERATORS["__pow__"],
+        "/": element.OPERATORS["__truediv__"],
+        "//": element.OPERATORS["__floordiv__"],
+    }
 
     def __init__(self):
         # User-modifiable specifications.
@@ -978,9 +987,8 @@ class KatSpec(metaclass=Singleton):
 
         # Read only specifications.
         self.keywords = self._DEFAULT_KEYWORDS
-        self.operators = self._DEFAULT_OPERATORS
         self.constants = self._DEFAULT_CONSTANTS
-        self.operator_operations = element.OPERATOR_OPERATIONS
+        self.operators = self._SUPPORTED_OPERATORS
 
         # Generate the default instruction namespace => field map, splitting aliases into separate
         # adapters.
@@ -1016,15 +1024,6 @@ class KatSpec(metaclass=Singleton):
             # Otherwise return the constant's own representation.
             return str(search)
 
-        def operator_name(search):
-            """Look up an operator name by its instance."""
-            # Check for a operations directly supported by the parser.
-            for name, function in self.operator_operations.items():
-                if search == function:
-                    return name
-            # Otherwise return the operator's own representation.
-            return str(search)
-
         if _value_is_none(value):
             value = "none"
         elif isinstance(value, str):
@@ -1045,9 +1044,9 @@ class KatSpec(metaclass=Singleton):
             # This is an Operation.
             sargs = (self.katify_value(arg, full=full) for arg in value.args)
 
-            if value.op in self.operator_operations.values():
+            if value.name in self.operators:
                 # This is an operation in the form x*y.
-                value = f"{operator_name(value.op)}".join(sargs)
+                value = f"{value.name}".join(sargs)
             else:
                 # This is a function in the form func(...).
                 sarglist = ", ".join(sargs)
