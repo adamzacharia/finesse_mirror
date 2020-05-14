@@ -326,10 +326,11 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
     if ws.v.phase2:
         tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
 
+    # Factor of two because of signal scaling
     if ws.output_real:
-        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+        return 2 * tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
     else:
-        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+        return 2 * tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
 
 
