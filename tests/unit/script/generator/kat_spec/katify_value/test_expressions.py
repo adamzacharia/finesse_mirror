@@ -1,16 +1,27 @@
 """Expression katification unit tests."""
 
 import pytest
-from finesse.element import FUNCTION_OPERATIONS, FUNCTIONS, CONSTANTS
+from finesse.element import FUNCTIONS, CONSTANTS
 from finesse.components import Laser
 
 # Functions by argument.
-SINGLE_FUNCS = sorted(
-    name for name, (_, nargs) in FUNCTION_OPERATIONS.items() if nargs == 1
+SINGLE_FUNCS = (
+    "abs",
+    "neg",
+    "pos",
+    "conj",
+    "real",
+    "imag",
+    "exp",
+    "sin",
+    "arcsin",
+    "cos",
+    "arccos",
+    "tan",
+    "sqrt",
+    "radians",
 )
-DOUBLE_FUNCS = sorted(
-    name for name, (_, nargs) in FUNCTION_OPERATIONS.items() if nargs == 2
-)
+DOUBLE_FUNCS = ("arctan2",)
 
 
 @pytest.mark.parametrize("func", SINGLE_FUNCS)

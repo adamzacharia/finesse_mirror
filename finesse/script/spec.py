@@ -981,7 +981,6 @@ class KatSpec(metaclass=Singleton):
         self.operators = self._DEFAULT_OPERATORS
         self.constants = self._DEFAULT_CONSTANTS
         self.operator_operations = element.OPERATOR_OPERATIONS
-        self.function_operations = element.FUNCTION_OPERATIONS
 
         # Generate the default instruction namespace => field map, splitting aliases into separate
         # adapters.
@@ -993,7 +992,7 @@ class KatSpec(metaclass=Singleton):
                 self.register_namespace(namespace, fields)
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
-            self.register_function(function, func)
+            self._register_builtin_function(function, func)
 
     def katify_value(self, value, full=False):
         """Convert Finesse value to string, dereferencing any model objects.
@@ -1015,15 +1014,6 @@ class KatSpec(metaclass=Singleton):
                 if search == constant:
                     return name
             # Otherwise return the constant's own representation.
-            return str(search)
-
-        def function_name(search):
-            """Look up an :class:`.element.Operation` name by its instance."""
-            # Check for a operations directly supported by the parser.
-            for name, (function, _) in self.function_operations.items():
-                if search == function:
-                    return name
-            # Otherwise return the function's own representation.
             return str(search)
 
         def operator_name(search):
@@ -1061,7 +1051,7 @@ class KatSpec(metaclass=Singleton):
             else:
                 # This is a function in the form func(...).
                 sarglist = ", ".join(sargs)
-                value = f"{function_name(value.op)}({sarglist})"
+                value = f"{value.name}({sarglist})"
         elif isinstance(value, actions.Action):
             spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
             value = " ".join(spec.script(value, namespace=False, full=full))
@@ -1121,6 +1111,17 @@ class KatSpec(metaclass=Singleton):
         """
         return self.register_namespace(name, ElementAdapter(name, ptype=type_))
 
+    def _register_builtin_function(self, name, func):
+        """Register a built-in function.
+
+        Built-in functions already have :class:`.Operation` wrappers.
+        """
+        if name in self.functions:
+            raise ValueError(f"Function '{name}' already exists")
+
+        # Store the lambda function and the actual callable.
+        self.functions[name] = func
+
     def register_function(self, name, func):
         """Add support for a function.
 
@@ -1135,7 +1136,10 @@ class KatSpec(metaclass=Singleton):
         """
         if name in self.functions:
             raise ValueError(f"Function '{name}' already exists")
-        self.functions[name] = func
+
+        self._register_builtin_function(
+            name, lambda *args: Operation(name, func, *args)
+        )
 
     def register_action(self, name, type_):
         """Add support for an action.

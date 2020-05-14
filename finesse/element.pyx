@@ -28,8 +28,8 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
-MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
+MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, other)
+MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 # Mapping of operators to their equivalent functions.
 # This is used by the generator to generate kat script.
@@ -51,58 +51,37 @@ OPERATOR_OPERATIONS = {
 # Operations between two variables.
 # NOTE: The keys here are used by the parser to recognise operators in kat script.
 OPERATORS = {
-    "+": MAKE_LOP(OPERATOR_OPERATIONS["+"]),
-    "-": MAKE_LOP(OPERATOR_OPERATIONS["-"]),
-    "*": MAKE_LOP(OPERATOR_OPERATIONS["*"]),
-    "r+": MAKE_ROP(OPERATOR_OPERATIONS["r+"]),
-    "r-": MAKE_ROP(OPERATOR_OPERATIONS["r-"]),
-    "r*": MAKE_ROP(OPERATOR_OPERATIONS["r*"]),
-    "**": MAKE_LOP(OPERATOR_OPERATIONS["**"]),
-    "/": MAKE_LOP(OPERATOR_OPERATIONS["/"]),
-    "r/": MAKE_ROP(OPERATOR_OPERATIONS["r/"]),
-    "//": MAKE_LOP(OPERATOR_OPERATIONS["//"]),
-    "r//": MAKE_ROP(OPERATOR_OPERATIONS["r//"]),
-    "@": MAKE_LOP(OPERATOR_OPERATIONS["@"]),
+    "+": MAKE_LOP("+", OPERATOR_OPERATIONS["+"]),
+    "-": MAKE_LOP("-", OPERATOR_OPERATIONS["-"]),
+    "*": MAKE_LOP("*", OPERATOR_OPERATIONS["*"]),
+    "r+": MAKE_ROP("r+", OPERATOR_OPERATIONS["r+"]),
+    "r-": MAKE_ROP("r-", OPERATOR_OPERATIONS["r-"]),
+    "r*": MAKE_ROP("r*", OPERATOR_OPERATIONS["r*"]),
+    "**": MAKE_LOP("**", OPERATOR_OPERATIONS["**"]),
+    "/": MAKE_LOP("/", OPERATOR_OPERATIONS["/"]),
+    "r/": MAKE_ROP("r/", OPERATOR_OPERATIONS["r/"]),
+    "//": MAKE_LOP("//", OPERATOR_OPERATIONS["//"]),
+    "r//": MAKE_ROP("r//", OPERATOR_OPERATIONS["r//"]),
+    "@": MAKE_LOP("@", OPERATOR_OPERATIONS["@"]),
 }
 
-# Mapping of function names to (function/ufunc, nargs).
-# This is used by the generator to generate kat script.
-FUNCTION_OPERATIONS = {
-    "abs": (operator.abs, 1),
-    "neg": (operator.neg, 1),
-    "pos": (operator.pos, 1),
-    "conj": (np.conj, 1),
-    "real": (np.real, 1),
-    "imag": (np.imag, 1),
-    "exp": (np.exp, 1),
-    "sin": (np.sin, 1),
-    "arcsin": (np.arcsin, 1),
-    "cos": (np.cos, 1),
-    "arccos": (np.arccos, 1),
-    "tan": (np.tan, 1),
-    "arctan2": (np.arctan2, 2),
-    "sqrt": (np.sqrt, 1),
-    "radians": (np.radians, 1),
-}
-
-# Operations on single variable.
-# NOTE: The keys here are used by the parser to recognise functions in kat script.
+# Built-in functions.
 FUNCTIONS = {
-    "abs": lambda x: Operation(FUNCTION_OPERATIONS["abs"][0], x),
-    "neg": lambda x: Operation(FUNCTION_OPERATIONS["neg"][0], x),
-    "pos": lambda x: Operation(FUNCTION_OPERATIONS["pos"][0], x),
-    "conj": lambda x: Operation(FUNCTION_OPERATIONS["conj"][0], x),
-    "real": lambda x: Operation(FUNCTION_OPERATIONS["real"][0], x),
-    "imag": lambda x: Operation(FUNCTION_OPERATIONS["imag"][0], x),
-    "exp": lambda x: Operation(FUNCTION_OPERATIONS["exp"][0], x),
-    "sin": lambda x: Operation(FUNCTION_OPERATIONS["sin"][0], x),
-    "arcsin": lambda x: Operation(FUNCTION_OPERATIONS["arcsin"][0], x),
-    "cos": lambda x: Operation(FUNCTION_OPERATIONS["cos"][0], x),
-    "arccos": lambda x: Operation(FUNCTION_OPERATIONS["arccos"][0], x),
-    "tan": lambda x: Operation(FUNCTION_OPERATIONS["tan"][0], x),
-    "arctan2": lambda y, x: Operation(FUNCTION_OPERATIONS["arctan2"][0], y, x),
-    "sqrt": lambda x: Operation(FUNCTION_OPERATIONS["sqrt"][0], x),
-    "radians": lambda x: Operation(FUNCTION_OPERATIONS["radians"][0], x),
+    "abs": lambda x: Operation("abs", operator.abs, x),
+    "neg": lambda x: Operation("neg", operator.neg, x),
+    "pos": lambda x: Operation("pos", operator.pos, x),
+    "conj": lambda x: Operation("conj", np.conj, x),
+    "real": lambda x: Operation("real", np.real, x),
+    "imag": lambda x: Operation("imag", np.imag, x),
+    "exp": lambda x: Operation("exp", np.exp, x),
+    "sin": lambda x: Operation("sin", np.sin, x),
+    "arcsin": lambda x: Operation("arcsin", np.arcsin, x),
+    "cos": lambda x: Operation("cos", np.cos, x),
+    "arccos": lambda x: Operation("arccos", np.arccos, x),
+    "tan": lambda x: Operation("tan", np.tan, x),
+    "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
+    "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
+    "radians": lambda x: Operation("radians", np.radians, x),
 }
 
 op_repr = {
@@ -304,14 +283,14 @@ class Operation(Symbol):
         import math
         import cmath
 
-        cos   = lambda x: finesse.element.Operation(math.cos, x)
-        sin   = lambda x: finesse.element.Operation(math.sin, x)
-        atan2 = lambda y, x: finesse.element.Operation(math.atan2, y, x)
+        cos   = lambda x: finesse.element.Operation("cos", math.cos, x)
+        sin   = lambda x: finesse.element.Operation("sin", math.sin, x)
+        atan2 = lambda y, x: finesse.element.Operation("atan2", math.atan2, y, x)
 
     Complex math can also be used::
 
         import numpy as np
-        angle = lambda x: finesse.element.Operation(np.angle, x)
+        angle = lambda x: finesse.element.Operation("angle", np.angle, x)
         print(f"{angle(1+1j)} = {angle(1+1j).eval()}")
 
     The equality operator is overridden to provide a very basic
@@ -324,7 +303,8 @@ class Operation(Symbol):
     This could be fixed by making operators more
     """
 
-    def __init__(self, operation, *args):
+    def __init__(self, name, operation, *args):
+        self.name = str(name)
         self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
