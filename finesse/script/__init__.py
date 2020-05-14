@@ -93,7 +93,7 @@ def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
     return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks, **kwargs)
 
 
-def dump(model, **kwargs):
+def unparse(model, **kwargs):
     """Serialise a model to kat script.
 
     Parameters
@@ -110,7 +110,7 @@ def dump(model, **kwargs):
     return generator.dump(model, **kwargs)
 
 
-def dump_file(path, model, **kwargs):
+def unparse_file(path, model, **kwargs):
     """Serialise a model to kat script in a file.
 
     Parameters

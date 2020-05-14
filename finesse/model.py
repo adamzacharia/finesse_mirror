@@ -1268,7 +1268,7 @@ class Model:
 
         parse_legacy_file(path, model=self)
 
-    def dump(self):
+    def unparse(self):
         """Serialise the model to kat script.
 
         Returns
@@ -1276,11 +1276,11 @@ class Model:
         str
             The generated kat script.
         """
-        from .script import dump
+        from .script import unparse
 
-        return dump(self)
+        return unparse(self)
 
-    def dump_file(self, path):
+    def unparse_file(self, path):
         """Serialise the model to kat script in a file.
 
         Parameters
@@ -1288,9 +1288,9 @@ class Model:
         path : str
             The kat file path to parse.
         """
-        from .script import dump_file
+        from .script import unparse_file
 
-        return dump_file(self, path)
+        return unparse_file(self, path)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
