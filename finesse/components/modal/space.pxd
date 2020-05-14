@@ -40,11 +40,6 @@ cdef class SpaceValues(BaseCValues):
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef public:
-        double lambda0
-        # TODO (sjr) move this to ModelData
-        bint zero_tem00_gouy
-        double EPSILON0_C
-
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id
         Py_ssize_t P1o_id

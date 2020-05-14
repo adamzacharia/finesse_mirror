@@ -127,7 +127,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
             n = ws.sim.model_data.homs_view[field_idx][0]
             m = ws.sim.model_data.homs_view[field_idx][1]
 
-            if ws.zero_tem00_gouy:
+            if ws.sim.model_data.zero_tem00_gouy:
                 ni = n
                 mi = m
             else:

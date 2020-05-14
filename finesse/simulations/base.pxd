@@ -35,7 +35,8 @@ cdef class ModelData:
         int[:, ::1] homs_view
         double fsig
         double x_scale
-        bint zero_K00
+        bint zero_K00 # should phase of k0000 coefficients be zeroed
+        bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
 
 cdef class BaseSimulation:
     """
