@@ -136,6 +136,6 @@ __all__ = (
     "parse_file",
     "parse_legacy",
     "parse_legacy_file",
-    "dump",
-    "dump_file",
+    "unparse",
+    "unparse_file",
 )
