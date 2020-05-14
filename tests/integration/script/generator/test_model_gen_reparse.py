@@ -25,14 +25,14 @@ def test_model_gen_reparse_1(parser, generator, model):
         Beamsplitter("bs1", R=0.5, T=0.5, alpha=45),
     )
 
-    imy = Mirror("imx", T=1e-3, L=0, phi=0)
-    emy = Mirror("emx", T=10e-6, L=0, phi=0)
+    imy = Mirror("imy", T=1e-3, L=0, phi=0)
+    emy = Mirror("emy", T=10e-6, L=0, phi=0)
 
     model.connect(model.bs1.p2, imy.p2)
     model.connect(imy.p1, emy.p1)
 
-    imx = Mirror("imy", T=imy.T.ref, L=imy.L.ref, phi=imy.phi.ref)
-    emx = Mirror("emy", T=emy.T.ref, L=emy.L.ref, phi=-emy.phi.ref)
+    imx = Mirror("imx", T=imy.T.ref, L=imy.L.ref, phi=imy.phi.ref)
+    emx = Mirror("emx", T=emy.T.ref, L=emy.L.ref, phi=-emy.phi.ref)
 
     model.connect(model.bs1.p3, imx.p2)
     model.connect(imx.p1, emx.p1)
@@ -49,7 +49,10 @@ def test_model_gen_reparse_1(parser, generator, model):
 def test_model_gen_reparse_2(parser, generator, model):
     """Test that kat script generated from a model parses into the same model."""
     model.chain(
-        Laser("L0", P=1), Mirror("ITM", R=0.99, T=0.01), Mirror("ETM", R=1, T=0, phi=1)
+        Laser("L0", P=1),
+        Mirror("ITM", R=0.99, T=0.01),
+        1,
+        Mirror("ETM", R=1, T=0, phi=1),
     )
 
     model.add(PowerDetectorDemod1("REFL_I", node=model.ITM.p1.o, f=model.fsig.f.ref))
