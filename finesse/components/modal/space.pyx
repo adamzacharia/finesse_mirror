@@ -8,6 +8,7 @@ from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, Fill
 
 import numpy as np
 cimport numpy as np
+cimport cython
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -174,6 +175,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         #         np.multiply(c_p1_i, factor, out=mat[:])
 
 
+@cython.initializedcheck(False)
 cdef void set_gouy_phase(SpaceWorkspace ws):
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]

@@ -902,6 +902,9 @@ cdef class BaseSimulation:
         self.workspaces.clear()
         self.to_initial_fill.clear()
         self.to_refill.clear()
+        self.to_rhs_fill.clear()
+        self.to_rhs_refill.clear()
+        self.to_scatter_matrix_compute.clear()
 
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
         raise NotImplementedError()

@@ -469,6 +469,9 @@ cdef complex_t k_mm(
     sg = S_g(kws.X, kws.XS, kws.F, kws.FS, m1, m2)
     su = S_u(kws.X, kws.XS, kws.F, kws.FS, m1, m2)
 
+    if kws.aligned:
+        return out1 * out2 * (sg - su)
+
     return out1 * exp(-creal(kws.ex)) * ComplexMath.rotate(out2 * (sg - su), -cimag(kws.ex))
 
 

@@ -7,6 +7,7 @@ from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 import numpy as np
 cimport numpy as np
+cimport cython
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -135,6 +136,9 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
 
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef void set_tem_gouy_phases(LaserWorkspace ws):
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
@@ -143,6 +147,9 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
         double gouy_y = Gaussian.gouy(q_p1o.qy)
         double phase00 = 0.0
         double phase
+
+        Py_ssize_t i
+        int n, m
 
     if not q_p1o.is_changing:
         return
