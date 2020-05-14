@@ -1227,7 +1227,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.script import parse
+        from .script import parse
 
         parse(text, model=self)
 
@@ -1239,7 +1239,7 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.script import parse_file
+        from .script import parse_file
 
         parse_file(path, model=self)
 
@@ -1251,7 +1251,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.script import parse_legacy
+        from .script import parse_legacy
 
         parse_legacy(text, model=self)
 
@@ -1264,9 +1264,33 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.script import parse_legacy_file
+        from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
+
+    def dump(self):
+        """Serialise the model to kat script.
+
+        Returns
+        -------
+        str
+            The generated kat script.
+        """
+        from .script import dump
+
+        return dump(self)
+
+    def dump_file(self, path):
+        """Serialise the model to kat script in a file.
+
+        Parameters
+        ----------
+        path : str
+            The kat file path to parse.
+        """
+        from .script import dump_file
+
+        return dump_file(self, path)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
