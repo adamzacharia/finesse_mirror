@@ -129,6 +129,8 @@ class KatParser(BaseKatParser):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         parser_spec = KatSpec()
 
+        self._check_for_issues(parser, model)
+
         # Define lookup function for parsing order.
         available_namespaces = list(parser_spec.namespaces)
         order_func = lambda namespace: available_namespaces.index(namespace)
@@ -180,20 +182,42 @@ class KatParser(BaseKatParser):
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
                     # Find the line the instruction was on.
-                    for field, (args, kwargs, lineno) in parser.instructions[
-                        namespace
-                    ].items():
-                        if field != el.name:
-                            continue
+                    parsed = self._parsed_field(parser, namespace, el.name)
 
-                        raise KatParserError.with_parsed_instruction(
-                            e,
-                            parser_spec.namespace_field_spec(namespace, el.name),
-                            lineno,
-                            self.text,
-                        ) from e
+                    if parsed is None:
+                        # Just reraise.
+                        raise e
 
-                    # Otherwise just raise.
-                    raise e
+                    _, _, lineno = parsed
+
+                    raise KatParserError.with_parsed_instruction(
+                        e,
+                        parser_spec.namespace_field_spec(namespace, el.name),
+                        lineno,
+                        self.text,
+                    ) from e
 
         return model
+
+    def _parsed_field(self, parser, namespace, field):
+        """Get the parsed instance of the specified namespace and field."""
+        if namespace in parser.instructions and field in parser.instructions[namespace]:
+            return parser.instructions[namespace][field]
+
+    def _has_parsed_field(self, parser, namespace, field):
+        """Check if the parsed script has at least one of the specified field and namespace."""
+        return self._parsed_field(parser, namespace, field) is not None
+
+    def _check_for_issues(self, parser, model):
+        """Check for potential issues with the parsed script.
+
+        This is not for syntax errors, but rather for warning about potential issues with the
+        way the provided script was defined.
+        """
+        # Check for the presence of both `maxtem` and `modes`.
+        if self._has_parsed_field(parser, "model", "maxtem") and self._has_parsed_field(
+            parser, "model", "modes"
+        ):
+            LOGGER.warning(
+                "Both 'maxtem' and 'modes' commands were specified. Ensure this is what you want."
+            )
