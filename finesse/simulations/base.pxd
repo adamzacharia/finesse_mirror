@@ -136,7 +136,6 @@ cdef class BaseSimulation:
     cpdef int modal_update(self)
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
-    cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
 
     cdef solve(self)
     cdef _clear_rhs(self)
@@ -145,8 +144,8 @@ cdef class BaseSimulation:
     cdef fill_rhs(self)
     cdef fill_qnoise_rhs(self)
 
-    cdef compute_knm_matrices(self)
-    cdef set_space_gouy_phases(self)
+    cdef void compute_knm_matrices(self)
+    cdef void set_gouy_phases(self)
 
     cpdef int run(self)
 

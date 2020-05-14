@@ -317,11 +317,8 @@ class XNaxis(StepParamND):
         for p in params:
             p.is_tunable = True
 
-        # TODO (sjr) Don't think this is necessary? Was duplicating
-        #            building of simulation without throwing any
-        #            complaints about already being built somehow
-        # with model.built():
-        super().do(ws)
+        with model.built():
+            super().do(ws)
 
         for p in params:
             p.is_tunable = False
