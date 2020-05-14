@@ -948,8 +948,7 @@ class KatSpec(metaclass=Singleton):
         },
     }
 
-    # Parameter keywords.
-    _DEFAULT_KEYWORDS = {
+    _SUPPORTED_KEYWORDS = {
         # None.
         "none",
         # HOM stuff.
@@ -966,11 +965,8 @@ class KatSpec(metaclass=Singleton):
         "pm",
     }
 
-    # Available Finesse symbolics.
-    _DEFAULT_FUNCTIONS = element.FUNCTIONS
-    _DEFAULT_CONSTANTS = element.CONSTANTS
+    _SUPPORTED_CONSTANTS = element.CONSTANTS
 
-    # Supported operators.
     _SUPPORTED_OPERATORS = {
         "+": element.OPERATORS["__add__"],
         "-": element.OPERATORS["__sub__"],
@@ -980,14 +976,17 @@ class KatSpec(metaclass=Singleton):
         "//": element.OPERATORS["__floordiv__"],
     }
 
+    # Built-in functions.
+    _DEFAULT_FUNCTIONS = element.FUNCTIONS
+
     def __init__(self):
         # User-modifiable specifications.
         self.namespaces = {}
         self.functions = {}
 
         # Read only specifications.
-        self.keywords = self._DEFAULT_KEYWORDS
-        self.constants = self._DEFAULT_CONSTANTS
+        self.constants = self._SUPPORTED_CONSTANTS
+        self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
         # Generate the default instruction namespace => field map, splitting aliases into separate
