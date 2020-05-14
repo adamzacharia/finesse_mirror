@@ -43,7 +43,26 @@ class KatGenerator(BaseKatGenerator):
 
         self._kat_spec = KatSpec()
 
-    def _do_generate(self, model, include_meta=True):
+    def _do_generate(self, model, full=False, include_meta=True):
+        """Generate kat script for the specified model.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to serialise.
+
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Returns
+        -------
+        str
+            The generated kat script.
+        """
         meta_lines = []
         if include_meta:
             meta_lines.extend(self.meta_info())
@@ -58,7 +77,7 @@ class KatGenerator(BaseKatGenerator):
                 continue
 
             LOGGER.debug(f"Dumping element '{element.name}'")
-            script_lines = self.element_script(element)
+            script_lines = self.element_script(element, full=full)
             if script_lines is not None:
                 element_lines.extend(script_lines)
 
@@ -74,7 +93,7 @@ class KatGenerator(BaseKatGenerator):
 
             for field, spec in fields.items():
                 LOGGER.debug(f"Dumping command '{namespace} {field}'")
-                script_lines = self.command_script(model, namespace, field)
+                script_lines = self.command_script(model, namespace, field, full=full)
                 if script_lines is not None:
                     command_lines.extend(script_lines)
 
@@ -91,7 +110,7 @@ class KatGenerator(BaseKatGenerator):
                 )
             else:
                 LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
-                script_lines = self.analysis_script(model.analysis)
+                script_lines = self.analysis_script(model.analysis, full=full)
                 if script_lines is not None:
                     analysis_lines.extend(script_lines)
 
@@ -100,17 +119,17 @@ class KatGenerator(BaseKatGenerator):
 
         return meta_lines + element_lines + command_lines + analysis_lines
 
-    def element_script(self, element):
+    def element_script(self, element, **kwargs):
         _, spec = self._kat_spec.variable_field_spec_by_ptype(element.__class__)
-        return spec.script(element)
+        return spec.script(element, **kwargs)
 
-    def command_script(self, model, namespace, field):
+    def command_script(self, model, namespace, field, **kwargs):
         spec = self._kat_spec.fixed_field_namespaces[namespace][field]
-        return spec.script(model)
+        return spec.script(model, **kwargs)
 
-    def analysis_script(self, analysis):
+    def analysis_script(self, analysis, **kwargs):
         spec = self._kat_spec.fixed_field_spec_by_ptype("analysis", analysis.__class__)
-        return spec.script(analysis)
+        return spec.script(analysis, **kwargs)
 
     def meta_info(self):
         lines = []

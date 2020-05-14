@@ -231,6 +231,7 @@ class KatYACC(Parser):
     @_(
         "KEYWORD",
         "ID",
+        "NONE",
         "BOOLEAN",
         "SINGLE_QUOTED_STRING",
         "DOUBLE_QUOTED_STRING",

@@ -72,6 +72,10 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
         include_meta : bool, optional
             Include metadata in comments in the dumped script; defaults to True.
 
@@ -80,7 +84,7 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
         str
             The serialised model.
         """
-        return "\n".join(self._do_generate(model))
+        return "\n".join(self._do_generate(model, **kwargs))
 
     def dump_file(self, path, model, **kwargs):
         """Serialise model to kat script and store in a file.
@@ -95,6 +99,10 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
         include_meta : bool, optional
             Include metadata in comments in the dumped script; defaults to True.
         """

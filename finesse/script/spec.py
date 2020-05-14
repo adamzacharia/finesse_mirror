@@ -20,6 +20,11 @@ from ..frequency import Fsig
 LOGGER = logging.getLogger(__name__)
 
 
+def _value_is_none(value):
+    """Check if the value is None, supporting Parameter objects."""
+    return value is None or (hasattr(value, "value") and value.value is None)
+
+
 class InstructionAdapter(metaclass=abc.ABCMeta):
     """Adapter defining a kat script instruction and how it maps to a type.
 
@@ -188,7 +193,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
-    def param_values(self, container, include_empty=False):
+    def _param_values(self, container, full=False):
         """A mapping of parameters to their values as supported by the Python object.
 
         Where a `container` supports variadic arguments, i.e. `*args` and `**kwargs`, it must
@@ -203,9 +208,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container : :py:class:`object`
             The Python object that contains this instruction's parameters.
 
-        include_empty : bool, optional
-            Return all parameters, including those which are set to their default value `None`;
-            defaults to False.
+        full : bool, optional
+            Include values for all arguments, including values that are set to the default; defaults
+            to False.
 
         Returns
         -------
@@ -218,6 +223,25 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             When the signature of `container` contains a variadic argument `args` or `kwargs` but
             does not contain a corresponding `args` or `kwargs` attribute.
         """
+
+        def parameters_equal(value_a, value_b):
+            """Compare the real value of a value, including parameters."""
+            if hasattr(value_a, "value"):
+                value_a = value_a.value
+            if hasattr(value_b, "value"):
+                value_b = value_b.value
+
+            try:
+                return bool(value_a == value_b)
+            except ValueError:
+                try:
+                    return all(value_a == value_b)
+                except ValueError:
+                    pass
+
+            # Assume not equal.
+            return False
+
         params = {}
 
         for arg, param in self.doc_parameters.items():
@@ -237,15 +261,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                 else:
                     raise
 
-            value_is_none = value is None or (
-                hasattr(value, "value") and value.value is None
-            )
-
-            if not include_empty and (value_is_none and param.default is None):
+            if not full and parameters_equal(value, param.default):
                 # This value is its default. Skip this parameter.
                 LOGGER.debug(
                     f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
-                    f"None, which is the default, and 'include_empty' is False"
+                    f"set to its default, and 'full' is False"
                 )
                 continue
 
@@ -268,7 +288,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         """
         return True
 
-    def script(self, container, namespace=True):
+    def script(self, container, **kwargs):
         """Given the supplied container, return the canonical kat script lines that represent this \
         command.
 
@@ -278,6 +298,12 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
 
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include values for all arguments, including values that are set to the default; defaults
+            to False.
+
         namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
 
@@ -285,15 +311,17 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         -------
         list
             The script lines.
+        None
+            If the container in its current state has no kat script representation.
         """
         # Use first template.
         try:
-            return next(self.script_variations(container, namespace))
+            return next(self.script_variations(container, **kwargs))
         except StopIteration:
             # No script corresponds to the current values.
             return
 
-    def script_variations(self, container, namespace=True):
+    def script_variations(self, container, full=False, namespace=True):
         """The available kat script variations for this instruction.
 
         Parameters
@@ -301,6 +329,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        full : bool, optional
+            Include values for all arguments, including values that are set to the default; defaults
+            to False.
 
         namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
@@ -313,10 +345,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         Returns
         -------
         None
-            If the instruction is not to be dumped.
+            If the container in its current state has no kat script representation.
         """
         # The raw (un-dereferenced) parameter values.
-        param_values = self.param_values(container)
+        param_values = self._param_values(container, full=full)
 
         if not self._should_dump(param_values):
             LOGGER.debug(f"Skipping dump of {self.name}")
@@ -324,7 +356,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         yield from [
             self._script_from_template(
-                template, container, param_values=param_values, namespace=namespace
+                template,
+                container,
+                param_values=param_values,
+                namespace=namespace,
+                full=full,
             )
             for template in self.templates
         ]
@@ -337,11 +373,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         return [line.strip() for line in script.splitlines()]
 
     @abc.abstractmethod
-    def _script_template_params(self, container, param_values, namespace):
+    def _script_template_params(self, container, param_values, namespace, full):
         """The substitution mapping for script templates."""
         raise NotImplementedError
 
-    def _build_script_param_mapping(self, param_values):
+    def _build_script_param_mapping(self, param_values, full):
         """Build script parameter substitution mapping.
 
         This inspects the doctype signature and returns two forms of the equivalent Python object's
@@ -360,6 +396,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         param_values : dict
             Mapping from parameter names to the values they have in the Python object.
 
+        full : bool
+            Include values for all arguments, including values that are set to the default.
+
         Returns
         -------
         dict
@@ -375,14 +414,16 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
-                values = [self._katify_value(var_value) for var_value in raw_value]
+                values = [
+                    self._katify_value(var_value, full) for var_value in raw_value
+                ]
 
                 positional_args.extend(values)
                 keyword_args.extend(values)
             elif parameter.kind == SigParameter.VAR_KEYWORD:
                 # This is the **kwargs variable argument.
                 key_values = [
-                    f"{var_key}={self._katify_value(var_value)}"
+                    f"{var_key}={self._katify_value(var_value, full)}"
                     for var_key, var_value in raw_value.items()
                 ]
 
@@ -390,7 +431,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                 keyword_args.extend(key_values)
             else:
                 # Dereference any parameter/port/node/etc. references.
-                value = self._katify_value(raw_value)
+                value = self._katify_value(raw_value, full)
 
                 key_value = f"{keyword}={value}"
 
@@ -409,9 +450,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             "key_args": " ".join(keyword_args),
         }
 
-    def _katify_value(self, value):
+    def _katify_value(self, value, full):
         """Get the kat script for the specified value."""
-        return KatSpec().katify_value(value)
+        return KatSpec().katify_value(value, full=full)
 
 
 class CommandAdapter(InstructionAdapter):
@@ -505,12 +546,12 @@ class CommandAdapter(InstructionAdapter):
         # Get the remapped field, if appropriate.
         return super().get(container, self.remapping.get(parameter, parameter))
 
-    def _script_template_params(self, _, param_values, namespace):
+    def _script_template_params(self, _, param_values, namespace, full):
         """The substitution mapping for script templates."""
         return {
             "namespace": "model" if namespace else "",
             "field": self.name,
-            **self._build_script_param_mapping(param_values),
+            **self._build_script_param_mapping(param_values, full),
         }
 
 
@@ -655,21 +696,21 @@ class AnalysisAdapter(CommandAdapter):
 
         return action_type(*args, **kwargs)
 
-    def _script_template_params(self, _, param_values, namespace):
+    def _script_template_params(self, _, param_values, namespace, full):
         """The substitution mapping for script templates."""
         return {
             "namespace": "analysis" if namespace else "",
             "field": self.name,
-            **self._build_script_param_mapping(param_values),
+            **self._build_script_param_mapping(param_values, full),
         }
 
-    def _katify_value(self, value):
+    def _katify_value(self, value, full):
         """Get the kat script for the specified value."""
         if isinstance(value, Parameter):
             # Parameters are dumped by name in analyses.
             return value.full_name
 
-        return super()._katify_value(value)
+        return super()._katify_value(value, full)
 
 
 class ElementAdapter(InstructionAdapter):
@@ -719,12 +760,12 @@ class ElementAdapter(InstructionAdapter):
         """
         model.add(self.ptype(field, *args, **kwargs))
 
-    def _script_template_params(self, container, param_values, namespace):
+    def _script_template_params(self, container, param_values, namespace, full):
         """The substitution mapping for script templates."""
         return {
             "namespace": self.name if namespace else "",
             "field": container.name,
-            **self._build_script_param_mapping(param_values),
+            **self._build_script_param_mapping(param_values, full),
         }
 
 
@@ -909,6 +950,8 @@ class KatSpec(metaclass=Singleton):
 
     # Parameter keywords.
     _DEFAULT_KEYWORDS = {
+        # None.
+        "none",
         # HOM stuff.
         "even",
         "odd",
@@ -952,11 +995,17 @@ class KatSpec(metaclass=Singleton):
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self.register_function(function, func)
 
-    def katify_value(self, value):
+    def katify_value(self, value, full=False):
         """Convert Finesse value to string, dereferencing any model objects.
 
         This converts sequences to kat lists, and dereferences any references to other kat objects
         like components, ports or nodes.
+
+        Parameters
+        ----------
+        full : bool, optional
+            Include values for all arguments in dumped actions, including values that are set to the
+            default; defaults to False.
         """
 
         def constant_name(search):
@@ -986,13 +1035,15 @@ class KatSpec(metaclass=Singleton):
             # Otherwise return the operator's own representation.
             return str(search)
 
-        if isinstance(value, str):
+        if _value_is_none(value):
+            value = "none"
+        elif isinstance(value, str):
             if value not in self.keywords:
                 value = f'"{value}"'
         elif isinstance(value, bool):
             value = "true" if value else "false"
         elif isinstance(value, Parameter):
-            value = self.katify_value(value.value)
+            value = self.katify_value(value.value, full=full)
         elif isinstance(value, ParameterRef):
             value = f"&{value.name}"
         elif isinstance(value, (components.Port, components.Node)):
@@ -1002,7 +1053,7 @@ class KatSpec(metaclass=Singleton):
             value = constant_name(value)
         elif isinstance(value, Operation):
             # This is an Operation.
-            sargs = (self.katify_value(arg) for arg in value.args)
+            sargs = (self.katify_value(arg, full=full) for arg in value.args)
 
             if value.op in self.operator_operations.values():
                 # This is an operation in the form x*y.
@@ -1013,10 +1064,12 @@ class KatSpec(metaclass=Singleton):
                 value = f"{function_name(value.op)}({sarglist})"
         elif isinstance(value, actions.Action):
             spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
-            value = " ".join(spec.script(value, namespace=False))
+            value = " ".join(spec.script(value, namespace=False, full=full))
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
-            piecelist = ", ".join(self.katify_value(piece) for piece in value)
+            piecelist = ", ".join(
+                self.katify_value(piece, full=full) for piece in value
+            )
             value = f"[{piecelist}]"
         else:
             # Floats, etc.

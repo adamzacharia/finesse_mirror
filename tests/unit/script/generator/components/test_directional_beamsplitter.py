@@ -9,3 +9,11 @@ def test_directional_beamsplitter_canonical__default_params(generator):
     assert generator.element_script(DirectionalBeamsplitter("dbs1")) == [
         "directional_beam_splitter dbs1"
     ]
+
+
+def test_directional_beamsplitter_canonical__default_params__full(generator):
+    """Test dumped canonical kat script for directional beamsplitters, with default parameters, \
+    in archival mode."""
+    assert generator.element_script(DirectionalBeamsplitter("dbs1"), full=True) == [
+        "directional_beam_splitter dbs1"
+    ]

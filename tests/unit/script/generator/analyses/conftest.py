@@ -3,7 +3,7 @@ from finesse import Model
 from finesse.components import Mirror
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def analysis_model():
     """Model to use for analysis tests."""
     model = Model()
