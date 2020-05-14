@@ -26,15 +26,23 @@ LOGGER = logging.getLogger(__name__)
 class ProdSpec(metaclass=abc.ABCMeta):
     """Production specification defining a kat script instruction and how it maps to a type.
 
+    This encapsulates the required information to take a kat script instruction and generate a
+    corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...` instruction) and to
+    dump that Python object back to kat script.
+
+    This is an abstract class that should be subclassed. Concrete child classes should implement the
+    `apply` and `_script_template_params` methods and may choose to also override other methods
+    such as `_should_dump` or `_katify_value`.
+
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages. This is not necessarily the same as
-        the kat script instruction.
+        The name to refer to this production in error messages.
 
     templates : sequence
-        Sequence of :class:`string.Template` containing supported syntax for this production. These
-        are used to both generate kat script and syntax form variations.
+        Sequence of :py:class:`string.Template` containing supported syntax for this production.
+        These are used to generate both kat script and syntax form variations for use in
+        documentation.
 
         Each template supports the following placeholders:
 
@@ -44,27 +52,33 @@ class ProdSpec(metaclass=abc.ABCMeta):
             $field
                 The instruction's field, e.g. `lambda` or `l1`.
 
-            $args
-                The list of arguments. Whether these are in positional or keyword form depends
-                on the generator settings.
+            $pos_args
+                The list of arguments in positional form. This will dump arguments as positional
+                arguments unless keyword-only, in which case they are still dumped as keyword
+                arguments.
+
+            $key_args
+                The list of arguments in keyword form. This will dump arguments as positional
+                arguments unless positional-only, in which case they are still dumped as positional
+                arguments.
 
         The first template is considered the canonical template and will be used for generation of
-        kat script by default. Concrete subclasses might choose to implement additional
-        placeholders.
+        kat script by default.
 
-    docspec : dict
-        Information to use for script generation and documentation. This is a dict containing:
+    docspec : mapping
+        Specification to define how parameters are dumped. This should be a mapping containing:
 
-            doctypes
-                The list of callables to use to get the basic call signature. Duplicate arguments
-                in subsequent callables overwrite earlier ones.
+            doctype
+                The callable to use to get the basic call signature. The signature of this callable
+                is inspected in order to obtain the available parameters.
 
             include
-                A mapping of parameter names to :class:`inspect.Parameter` objects to include in
-                addition to those in `doctypes`.
+                A mapping of parameter names to :py:class:`inspect.Parameter` objects to include in
+                addition to those in `doctype`.
 
             exclude
-                A list of parameter names to exclude from those found in `doctypes`.
+                A list of parameter names to exclude from those found in `doctype`. Note that
+                `self` is by default excluded from the list of parameter values.
     """
 
     def __init__(self, name, templates, docspec):
@@ -100,11 +114,16 @@ class ProdSpec(metaclass=abc.ABCMeta):
     def get(self, container, parameter):
         """The "getter" for the equivalent Python type.
 
+        This is called by the generator to get the `parameter` value in the `container`. For
+        instance, this gets the `P` attribute from a :class:`.Laser` instance during the dumping of
+        a `laser` instruction.
+
         Parameters
         ----------
         container
-            The object container from which to get parameters. For commands, this is a
-            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+            The object container from which to get parameters. For commands such as `maxtem` this
+            is a :class:`.Model`, whereas for elements such as a laser this is some instance of
+            :class:`.ModelElement`.
 
         parameter : str
             The parameter to get.
@@ -117,25 +136,45 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
     @property
     def doctype_extra_args(self):
+        """Extra parameters to include in addition to those found in the Python object's signature.
+
+        Returns
+        -------
+        sequence
+            Sequence of :py:class:`inspect.Parameter` objects to include.
+        """
         return self.docspec["include"]
 
     @property
     def doctype_excluded_args(self):
+        """Arguments to exclude from those found in the Python object's signature.
+
+        Returns
+        -------
+        sequence
+            Sequence of strings representing the names of parameters to exclude.
+        """
         return self.docspec["exclude"]
 
     @property
     def doc_parameters(self):
-        """An ordered mapping of the doctype's parameter names to their Parameter objects.
+        """Ordered mapping of the Python object's supported parameters.
 
-        See Python's :meth:`inspect.signature.parameters` for more information.
+        The included and excluded arguments in `docspec` are added and removed from the parameters
+        found from the Python object's signature, respectively.
+
+        Returns
+        -------
+        dict
+            A mapping of parameter names to :py:class:`inspect.Parameter` objects.
         """
         params = dict(signature(self.docspec["doctype"]).parameters)
 
         # Include the extra arguments.
         params.update(self.doctype_extra_args)
 
-        # Include "self" in the excluded arguments.
-        excluded = set(self.doctype_excluded_args)
+        # Add `self` to the list of excluded arguments.
+        excluded = set(self.docspec["exclude"])
         excluded.add("self")
 
         # Remove the excluded args.
@@ -152,7 +191,36 @@ class ProdSpec(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
-    def param_values(self, container):
+    def param_values(self, container, include_empty=False):
+        """A mapping of parameters to their values as supported by the Python object.
+
+        Where a `container` supports variadic arguments, i.e. `*args` and `**kwargs`, it must
+        implement corresponding `args` and `kwargs` attributes.
+
+        Where a parameter value is either `None` or a :class:`~finesse.element.Parameter` with
+        value `None` and the parameter's default value is also `None`, the parameter is not
+        included in the mapping unless `include_empty` is set to `True`.
+
+        Parameters
+        ----------
+        container : :py:class:`object`
+            The Python object that contains this production's parameters.
+
+        include_empty : bool, optional
+            Return all parameters, including those which are set to their default value `None`;
+            defaults to False.
+
+        Returns
+        -------
+        dict
+            A mapping of parameter names to their corresponding values in `container`.
+
+        Raises
+        ------
+        Exception
+            When the signature of `container` contains a variadic argument `args` or `kwargs` but
+            does not contain a corresponding `args` or `kwargs` attribute.
+        """
         params = {}
 
         for arg, param in self.doc_parameters.items():
@@ -166,7 +234,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
                     raise Exception(
                         f"The object {container!r} has variadic argument '{param.name}' but no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
-                        f"This attribute is required in order to allow generation of kat-script "
+                        f"This attribute is required in order to allow generation of kat script "
                         "from the Python object."
                     ) from e
                 else:
@@ -176,11 +244,11 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 hasattr(value, "value") and value.value is None
             )
 
-            if value_is_none and param.default is None:
-                # This value is its default.
+            if not include_empty and (value_is_none and param.default is None):
+                # This value is its default. Skip this parameter.
                 LOGGER.debug(
                     f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
-                    f"None, which is the default."
+                    f"None, which is the default, and 'include_empty' is False"
                 )
                 continue
 
@@ -189,11 +257,23 @@ class ProdSpec(metaclass=abc.ABCMeta):
         return params
 
     def _should_dump(self, param_values):
-        """Hook to allow subclasses to skip the dump of a command given the provided values."""
+        """Hook to allow subclasses to skip the dump of a command given the provided values.
+
+        Parameters
+        ----------
+        param_values : dict
+            Mapping of parameters to their values as supported by the Python object.
+
+        Returns
+        -------
+        bool
+            Whether to dump this instruction or not.
+        """
         return True
 
     def script(self, container, namespace=True):
-        """Given the supplied container, return the lines that represent this command in kat-script.
+        """Given the supplied container, return the canonical kat script lines that represent this \
+        command.
 
         Parameters
         ----------
@@ -231,7 +311,12 @@ class ProdSpec(metaclass=abc.ABCMeta):
         Yields
         ------
         list
-            The script lines for this variation.
+            The script lines for the next variation.
+
+        Returns
+        -------
+        None
+            If the instruction is not to be dumped.
         """
         # The raw (un-dereferenced) parameter values.
         param_values = self.param_values(container)
@@ -293,14 +378,14 @@ class ProdSpec(metaclass=abc.ABCMeta):
 
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
-                values = [self.katify_value(var_value) for var_value in raw_value]
+                values = [self._katify_value(var_value) for var_value in raw_value]
 
                 positional_args.extend(values)
                 keyword_args.extend(values)
             elif parameter.kind == SigParameter.VAR_KEYWORD:
                 # This is the **kwargs variable argument.
                 key_values = [
-                    f"{var_key}={self.katify_value(var_value)}"
+                    f"{var_key}={self._katify_value(var_value)}"
                     for var_key, var_value in raw_value.items()
                 ]
 
@@ -308,7 +393,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
                 keyword_args.extend(key_values)
             else:
                 # Dereference any parameter/port/node/etc. references.
-                value = self.katify_value(raw_value)
+                value = self._katify_value(raw_value)
 
                 key_value = f"{keyword}={value}"
 
@@ -327,8 +412,8 @@ class ProdSpec(metaclass=abc.ABCMeta):
             "key_args": " ".join(keyword_args),
         }
 
-    def katify_value(self, value):
-        """Get the kat-script for the specified value."""
+    def _katify_value(self, value):
+        """Get the kat script for the specified value."""
         return KatSpec().katify_value(value)
 
 
@@ -337,31 +422,34 @@ class CommandProdSpec(ProdSpec):
 
     Commands always set properties of a :class:`.Model`.
 
+    It is sometimes necessary to map script arguments to differently named Python object attributes,
+    for which the `remapping` parameter can be used.
+
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages. This is not necessarily the same as
-        the kat script instruction.
+        The name to refer to this production in error messages.
 
     remapping : dict, optional
-        A mapping from kat-script parameters to the parameters used by :meth:`.CommandProdSpec.get`.
-        If a key is not specified here, the parameters are assumed to be the same.
+        A mapping from kat script parameters to the attributes used by :meth:`.CommandProdSpec.get`.
+        If a key is not specified here, parameter and attribute names are assumed to be the same.
 
     Other Parameters
     ----------------
-    docspec : dict
-        Information to use for script generation and documentation. This is a dict containing:
+    docspec : mapping
+        Specification to define how parameters are dumped. This should be a mapping containing:
 
-            doctypes
-                The list of callables to use to get the basic call signature. Duplicate arguments
-                in subsequent callables overwrite earlier ones.
+            doctype
+                The callable to use to get the basic call signature. The signature of this callable
+                is inspected in order to obtain the available parameters.
 
             include
-                A mapping of parameter names to :class:`inspect.Parameter` objects to include in
-                addition to those in `doctypes`.
+                A mapping of parameter names to :py:class:`inspect.Parameter` objects to include in
+                addition to those in `doctype`.
 
             exclude
-                A list of parameter names to exclude from those found in `doctypes`.
+                A list of parameter names to exclude from those found in `doctype`. Note that
+                `self` is by default excluded from the list of parameter values.
     """
 
     def __init__(self, name, remapping=None, templates=None, **kwargs):
@@ -385,10 +473,6 @@ class CommandProdSpec(ProdSpec):
     def apply(self, model, field, value):
         """The "setter" for the equivalent Python type.
 
-        This is called by the parser to create or set the Python equivalent to the kat script
-        instruction. No particular call signature is enforced and should be determined by the
-        situation in which this object is used.
-
         Parameters
         ----------
         model : :class:`.Model`
@@ -398,21 +482,24 @@ class CommandProdSpec(ProdSpec):
             The field name.
 
         value
-            The field value.
+            The value to set.
         """
         setattr(model, field, value)
 
     def get(self, container, parameter):
         """The "getter" for the equivalent Python type.
 
+        This is called by the generator to get the `parameter` value in the `container`. For
+        instance, this gets the `P` attribute from a :class:`.Laser` instance during the dumping of
+        a `laser` instruction.
+
         Parameters
         ----------
-        container
-            The object container from which to get parameters. For commands, this is a
-            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+        container : :class:`.Model`
+            The model.
 
         parameter : str
-            The parameter to get.
+            The attribute of :class:`.Model` to get.
 
         Returns
         -------
@@ -431,7 +518,7 @@ class CommandProdSpec(ProdSpec):
 
 
 class FsigCommandProdSpec(CommandProdSpec):
-    """Specific production spec for the "fsig" command."""
+    """Production spec for the "fsig" command."""
 
     def __init__(self):
         super().__init__(
@@ -452,7 +539,7 @@ class FsigCommandProdSpec(CommandProdSpec):
 
 
 class LambdaCommandProdSpec(CommandProdSpec):
-    """Specific production spec for the "lambda" command."""
+    """Production spec for the "lambda" command."""
 
     def __init__(self):
         super().__init__(
@@ -467,7 +554,7 @@ class LambdaCommandProdSpec(CommandProdSpec):
 
 
 class MaxTemCommandProdSpec(CommandProdSpec):
-    """Specific production spec for the "maxtem" command."""
+    """Production spec for the "maxtem" command."""
 
     def __init__(self):
         super().__init__(
@@ -479,7 +566,7 @@ class MaxTemCommandProdSpec(CommandProdSpec):
     def param_values(self, container):
         params = super().param_values(container)
 
-        # Override the Python default of None to the kat-script default of "off".
+        # Override the Python default of None to the kat script default of "off".
         if params["value"] is None:
             params["value"] = "off"
 
@@ -531,7 +618,17 @@ class StartNodeCommandProdSpec(CommandProdSpec):
 
 
 class AnalysisProdSpec(CommandProdSpec):
-    """Production specification for analyses."""
+    """Production specification for analyses.
+
+    Parameters
+    ----------
+    name : str
+        The name to refer to this production in error messages.
+
+    ptype : type
+        The Python analysis class this instruction builds. This is used to construct the analysis
+        during parsing, and as the source for the supported parameters for the generator.
+    """
 
     def __init__(self, name, ptype, **kwargs):
         super().__init__(
@@ -540,17 +637,13 @@ class AnalysisProdSpec(CommandProdSpec):
                 Template("$namespace $field ($pos_args)"),
                 Template("$namespace $field ($key_args)"),
             ),
-            **kwargs,
+            docspec={"doctype": ptype.__init__},
         )
 
         self.ptype = ptype
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
-
-        This is called by the parser to create or set the Python equivalent to the kat script
-        instruction. No particular call signature is enforced and should be determined by the
-        situation in which this object is used.
 
         Parameters
         ----------
@@ -604,13 +697,13 @@ class AnalysisProdSpec(CommandProdSpec):
             **self._build_script_param_mapping(param_values),
         }
 
-    def katify_value(self, value):
-        """Get the kat-script for the specified value."""
+    def _katify_value(self, value):
+        """Get the kat script for the specified value."""
         if isinstance(value, Parameter):
             # Parameters are dumped by name in analyses.
             return value.full_name
 
-        return KatSpec().katify_value(value)
+        return super()._katify_value(value)
 
 
 class ElementProdSpec(ProdSpec):
@@ -621,13 +714,11 @@ class ElementProdSpec(ProdSpec):
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages. This is not necessarily the same as
-        the kat script instruction.
+        The name to refer to this production in error messages.
 
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
-        during creation, and as the source for the supported parameters for the parser and the
-        docstring for the documentation.
+        during parsing, and as the source for the supported parameters for the generator.
     """
 
     def __init__(self, name, ptype):
@@ -646,10 +737,6 @@ class ElementProdSpec(ProdSpec):
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
-
-        This is called by the parser to create or set the Python equivalent to the kat script
-        instruction. No particular call signature is enforced and should be determined by the
-        situation in which this object is used.
 
         Parameters
         ----------
@@ -1054,9 +1141,7 @@ class KatSpec(metaclass=Singleton):
             raise ValueError(f"Action '{name}' already exists")
 
         # Add action spec.
-        self.namespaces["analysis"][name] = AnalysisProdSpec(
-            name, ptype=type_, docspec={"doctype": type_.__init__}
-        )
+        self.namespaces["analysis"][name] = AnalysisProdSpec(name, ptype=type_)
 
     @property
     def actions(self):
