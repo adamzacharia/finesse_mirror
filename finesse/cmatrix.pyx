@@ -564,7 +564,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             for i in range(self.size1): # row
                 for j in range(self.size2): # col
                     self.ptr[i*self.stride1 + j*self.stride2] = 0 # reset for M@V
-                    for k in range(self.size2): # col
+                    for k in range(self.size1): # row
                         self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
                     self.ptr[i*self.stride1 + j*self.stride2] *= a
                     self.ptr[i*self.stride1 + j*self.stride2].imag *= -1 # conjugate
@@ -572,7 +572,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             for i in range(self.size1): # row
                 for j in range(self.size2): # col
                     self.ptr[i*self.stride1 + j*self.stride2] = 0
-                    for k in range(self.size2): # col
+                    for k in range(self.size1): # row
                         self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
                     self.ptr[i*self.stride1 + j*self.stride2] *= a
 
