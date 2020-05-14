@@ -9,9 +9,9 @@ import logging
 
 from sly import Parser
 
-from finesse.script.spec import KatSpec
-from finesse.script.lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
-from finesse.utilities.misc import option_list
+from .spec import KatSpec
+from .lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
+from ..utilities.misc import option_list
 
 
 class BaseClosure(metaclass=abc.ABCMeta):

@@ -1,10 +1,7 @@
 """Kat script specification.
 
-This module defines the kat script productions and the adapters to convert between kat script and
-model objects/fields.
-
-Specifications are used to build the parser at import time, so later changes to specification
-objects here will have no effect on supported parsing syntax.
+This module defines the kat script instructions and their adapters to convert to and from model
+objects/fields.
 """
 
 import abc
@@ -14,17 +11,17 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
-from finesse import Model, components, detectors, gaussian, locks, element
-from finesse.analysis import actions
-from finesse.element import Parameter, ParameterRef, Constant, Operation
-from finesse.utilities.misc import Singleton
+from .. import Model, components, detectors, gaussian, locks, element
+from ..analysis import actions
+from ..element import Parameter, ParameterRef, Constant, Operation
+from ..utilities.misc import Singleton
 from ..frequency import Fsig
 
 LOGGER = logging.getLogger(__name__)
 
 
-class ProdSpec(metaclass=abc.ABCMeta):
-    """Production specification defining a kat script instruction and how it maps to a type.
+class InstructionAdapter(metaclass=abc.ABCMeta):
+    """Adapter defining a kat script instruction and how it maps to a type.
 
     This encapsulates the required information to take a kat script instruction and generate a
     corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...` instruction) and to
@@ -37,10 +34,10 @@ class ProdSpec(metaclass=abc.ABCMeta):
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages.
+        The instruction name.
 
     templates : sequence
-        Sequence of :py:class:`string.Template` containing supported syntax for this production.
+        Sequence of :py:class:`string.Template` containing supported syntax for this instruction.
         These are used to generate both kat script and syntax form variations for use in
         documentation.
 
@@ -204,7 +201,7 @@ class ProdSpec(metaclass=abc.ABCMeta):
         Parameters
         ----------
         container : :py:class:`object`
-            The Python object that contains this production's parameters.
+            The Python object that contains this instruction's parameters.
 
         include_empty : bool, optional
             Return all parameters, including those which are set to their default value `None`;
@@ -417,8 +414,8 @@ class ProdSpec(metaclass=abc.ABCMeta):
         return KatSpec().katify_value(value)
 
 
-class CommandProdSpec(ProdSpec):
-    """Production specification for commands.
+class CommandAdapter(InstructionAdapter):
+    """Adapter for commands.
 
     Commands always set properties of a :class:`.Model`.
 
@@ -428,10 +425,10 @@ class CommandProdSpec(ProdSpec):
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages.
+        The instruction name.
 
     remapping : dict, optional
-        A mapping from kat script parameters to the attributes used by :meth:`.CommandProdSpec.get`.
+        A mapping from kat script parameters to the attributes used by :meth:`.CommandAdapter.get`.
         If a key is not specified here, parameter and attribute names are assumed to be the same.
 
     Other Parameters
@@ -517,8 +514,14 @@ class CommandProdSpec(ProdSpec):
         }
 
 
-class FsigCommandProdSpec(CommandProdSpec):
-    """Production spec for the "fsig" command."""
+class FsigCommandAdapter(CommandAdapter):
+    """Adapter for the "fsig" command.
+
+    Notes
+    -----
+    This technically sets a component (:class:`.finesse.frequency.Fsig`), but it's always present in
+    models so this is instead implemented as a command.
+    """
 
     def __init__(self):
         super().__init__(
@@ -538,8 +541,8 @@ class FsigCommandProdSpec(CommandProdSpec):
         return getattr(param_values["value"], "value") is not None
 
 
-class LambdaCommandProdSpec(CommandProdSpec):
-    """Production spec for the "lambda" command."""
+class LambdaCommandAdapter(CommandAdapter):
+    """Adapter for the "lambda" command."""
 
     def __init__(self):
         super().__init__(
@@ -553,8 +556,8 @@ class LambdaCommandProdSpec(CommandProdSpec):
         setattr(model, "epsilon", value / (2 * np.pi))
 
 
-class MaxTemCommandProdSpec(CommandProdSpec):
-    """Production spec for the "maxtem" command."""
+class MaxTemCommandAdapter(CommandAdapter):
+    """Adapter for the "maxtem" command."""
 
     def __init__(self):
         super().__init__(
@@ -573,8 +576,8 @@ class MaxTemCommandProdSpec(CommandProdSpec):
         return params
 
 
-class ModesCommandProdSpec(CommandProdSpec):
-    """Specific production spec for the "modes" command."""
+class ModesCommandAdapter(CommandAdapter):
+    """Adapter for the "modes" command."""
 
     def __init__(self):
         super().__init__(
@@ -602,8 +605,8 @@ class ModesCommandProdSpec(CommandProdSpec):
         model.select_modes(*args, **kwargs)
 
 
-class StartNodeCommandProdSpec(CommandProdSpec):
-    """Specific production spec for the "startnode" command."""
+class StartNodeCommandAdapter(CommandAdapter):
+    """Adapter for the "startnode" command."""
 
     def __init__(self):
         super().__init__(
@@ -617,13 +620,13 @@ class StartNodeCommandProdSpec(CommandProdSpec):
         return param_values["node"] is not None
 
 
-class AnalysisProdSpec(CommandProdSpec):
-    """Production specification for analyses.
+class AnalysisAdapter(CommandAdapter):
+    """Adapter for analyses.
 
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages.
+        The instruction name.
 
     ptype : type
         The Python analysis class this instruction builds. This is used to construct the analysis
@@ -706,15 +709,15 @@ class AnalysisProdSpec(CommandProdSpec):
         return super()._katify_value(value)
 
 
-class ElementProdSpec(ProdSpec):
-    """Production specification for elements.
+class ElementAdapter(InstructionAdapter):
+    """Adapter for elements.
 
     Elements always get from and set to a :class:`.Model`.
 
     Parameters
     ----------
     name : str
-        The name to refer to this production in error messages.
+        The instruction name.
 
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
@@ -765,174 +768,168 @@ class ElementProdSpec(ProdSpec):
 class KatSpec(metaclass=Singleton):
     """Kat script specification.
 
-    This defines the available instructions for the parser, and mappings to convert them to and from
-    Python models. The default instructions, actions and keywords are built into public properties
-    which may later be modified by users (e.g. to add support for custom commands). As such, these
-    internal fields (beginning `_DEFAULT_`) should not be modified after import.
+    This defines the available instructions for the parser, and adapters that convert them to and
+    from Python models. The default instructions, actions and keywords are built into public
+    properties which may later be modified by users (e.g. to add support for custom commands). As
+    such, these internal fields (beginning `_DEFAULT_`) should not be modified after import.
 
     The instance of this class is a singleton. Advanced users may wish to modify the instance to add
-    support for custom components, functions and actions.
-
-    Note: The correct behaviour of this class in the case of registration of custom components,
-    functions and actions requires that it is instantiated when *needed* and not e.g. stored in
-    the module at import time.
+    support for custom components, functions and actions. These are then available for parsing and
+    unparsing.
     """
 
-    # Mappings of kat script namespaces and fields to adapter objects.
-    #
-    # The adapters define rules to convert in both directions between kat script instructions and
-    # the Finesse model.
+    # Mappings of kat script namespaces and fields to adapters.
     #
     # The keys of this dict are tuples and define all of the namespaces that map to the same
-    # instruction specification. Using more than one value here defines aliases.
+    # field(s). Using more than one value here defines aliases.
     #
-    # The values are either directly the production specification objects or dicts containing
-    # production specifications as values. When the namespace key tuple's corresponding value is a
-    # dict, that dict's keys define explicitly the namespace's supported FIELD tokens. When it is a
-    # list or string, FIELDs can be any supported ID (e.g. mylaser1). Each of the keys here usually
-    # corresponds to a distinct Python type. The order of the keys in this dict determines the
-    # parsing order. Earlier keys are parsed first.
+    # The values are either directly the adapter objects or dicts containing adapters as values.
+    # When the namespace key tuple's corresponding value is a dict, that dict's keys define
+    # explicitly the namespace's supported FIELD tokens. When it is a list or string, FIELDs can be
+    # any supported ID (e.g. mylaser1). Each of the keys here usually corresponds to a distinct
+    # Python type. The order of the keys in this dict determines the parsing order. Earlier keys are
+    # parsed first.
     _DEFAULT_INSTRUCTIONS = {
         # Higher priority components.
-        ("beam_splitter", "bs"): ElementProdSpec(
+        ("beam_splitter", "bs"): ElementAdapter(
             "beam_splitter", ptype=components.Beamsplitter,
         ),
-        ("directional_beam_splitter", "dbs"): ElementProdSpec(
+        ("directional_beam_splitter", "dbs"): ElementAdapter(
             "directional_beam_splitter", ptype=components.DirectionalBeamsplitter,
         ),
-        ("isolator", "isol"): ElementProdSpec("isolator", ptype=components.Isolator,),
-        ("laser", "l"): ElementProdSpec("laser", ptype=components.Laser,),
-        "lens": ElementProdSpec("lens", ptype=components.Lens),
-        ("mirror", "m"): ElementProdSpec("mirror", ptype=components.Mirror,),
-        ("modulator", "mod"): ElementProdSpec("modulator", ptype=components.Modulator,),
-        "photodiode": ElementProdSpec("photodiode", ptype=components.Photodiode),
-        ("signal_generator", "sgen"): ElementProdSpec(
+        ("isolator", "isol"): ElementAdapter("isolator", ptype=components.Isolator,),
+        ("laser", "l"): ElementAdapter("laser", ptype=components.Laser,),
+        "lens": ElementAdapter("lens", ptype=components.Lens),
+        ("mirror", "m"): ElementAdapter("mirror", ptype=components.Mirror,),
+        ("modulator", "mod"): ElementAdapter("modulator", ptype=components.Modulator,),
+        "photodiode": ElementAdapter("photodiode", ptype=components.Photodiode),
+        ("signal_generator", "sgen"): ElementAdapter(
             "signal_generator", ptype=components.SignalGenerator,
         ),
-        ("variable", "var"): ElementProdSpec("variable", ptype=components.Variable,),
+        ("variable", "var"): ElementAdapter("variable", ptype=components.Variable,),
         # Lower priority components.
-        ("space", "s"): ElementProdSpec("space", ptype=components.Space),
-        ("cavity", "cav"): ElementProdSpec("cavity", ptype=components.Cavity,),
+        ("space", "s"): ElementAdapter("space", ptype=components.Space),
+        ("cavity", "cav"): ElementAdapter("cavity", ptype=components.Cavity,),
         # Detectors.
-        ("amplitude_detector", "ad"): ElementProdSpec(
+        ("amplitude_detector", "ad"): ElementAdapter(
             "amplitude_detector", ptype=detectors.AmplitudeDetector,
         ),
-        ("beam_property_detector", "bp"): ElementProdSpec(
+        ("beam_property_detector", "bp"): ElementAdapter(
             "beam_property_detector", ptype=detectors.BeamPropertyDetector,
         ),
-        "ccd": ElementProdSpec("ccd", ptype=detectors.CCD),
-        "ccdline": ElementProdSpec("ccdline", ptype=detectors.CCDScanLine),
-        "ccdpx": ElementProdSpec("ccdpx", ptype=detectors.CCDPixel),
-        "cp": ElementProdSpec("cp", ptype=detectors.CavityPropertyDetector),
-        "fcam": ElementProdSpec("fcam", ptype=detectors.FieldCamera),
-        "fline": ElementProdSpec("fline", ptype=detectors.FieldScanLine),
-        "fpx": ElementProdSpec("fpx", ptype=detectors.FieldPixel),
-        ("motion_detector", "xd"): ElementProdSpec(
+        "ccd": ElementAdapter("ccd", ptype=detectors.CCD),
+        "ccdline": ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
+        "ccdpx": ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
+        "cp": ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
+        "fcam": ElementAdapter("fcam", ptype=detectors.FieldCamera),
+        "fline": ElementAdapter("fline", ptype=detectors.FieldScanLine),
+        "fpx": ElementAdapter("fpx", ptype=detectors.FieldPixel),
+        ("motion_detector", "xd"): ElementAdapter(
             "motion_detector", ptype=detectors.MotionDetector,
         ),
-        ("power_detector_dc", "pd"): ElementProdSpec(
+        ("power_detector_dc", "pd"): ElementAdapter(
             "pd", ptype=detectors.PowerDetector,
         ),
-        ("power_detector_demod_1", "pd1"): ElementProdSpec(
+        ("power_detector_demod_1", "pd1"): ElementAdapter(
             "pd1", ptype=detectors.PowerDetectorDemod1,
         ),
-        ("power_detector_demod_2", "pd2"): ElementProdSpec(
+        ("power_detector_demod_2", "pd2"): ElementAdapter(
             "pd2", ptype=detectors.PowerDetectorDemod2,
         ),
-        ("quantum_noise_detector", "qd"): ElementProdSpec(
+        ("quantum_noise_detector", "qd"): ElementAdapter(
             "quantum_noise_detector", ptype=None,  # Not implemented yet.
         ),
-        ("quantum_shot_noise_detector",): ElementProdSpec(
+        ("quantum_shot_noise_detector",): ElementAdapter(
             "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
         ),
-        "splitpd": ElementProdSpec("splitpd", ptype=detectors.SplitPD),
+        "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
         # Lock.
-        "lock": ElementProdSpec("lock", ptype=locks.Lock),
+        "lock": ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
-        "gauss": ElementProdSpec("gauss", ptype=gaussian.Gauss),
+        "gauss": ElementAdapter("gauss", ptype=gaussian.Gauss),
         # Analyses.
         "analysis": {
             # Group actions.
-            "parallel": AnalysisProdSpec(
+            "parallel": AnalysisAdapter(
                 "parallel",
                 ptype=actions.Parallel,
                 docspec={"doctype": actions.Parallel.__init__},
             ),
-            "serial": AnalysisProdSpec(
+            "serial": AnalysisAdapter(
                 "serial",
                 ptype=actions.Serial,
                 docspec={"doctype": actions.Serial.__init__},
             ),
             # Axes.
-            "noxaxis": AnalysisProdSpec(
+            "noxaxis": AnalysisAdapter(
                 "noxaxis",
                 ptype=actions.Noxaxis,
                 docspec={"doctype": actions.Noxaxis.__init__},
             ),
-            "xaxis": AnalysisProdSpec(
+            "xaxis": AnalysisAdapter(
                 "xaxis",
                 ptype=actions.Xaxis,
                 docspec={"doctype": actions.Xaxis.__init__},
             ),
-            "x2axis": AnalysisProdSpec(
+            "x2axis": AnalysisAdapter(
                 "x2axis",
                 ptype=actions.X2axis,
                 docspec={"doctype": actions.X2axis.__init__},
             ),
-            "x3axis": AnalysisProdSpec(
+            "x3axis": AnalysisAdapter(
                 "x3axis",
                 ptype=actions.X3axis,
                 docspec={"doctype": actions.X3axis.__init__},
             ),
             # Model physics.
-            "abcd": AnalysisProdSpec(
+            "abcd": AnalysisAdapter(
                 "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
             ),
-            "beam_trace": AnalysisProdSpec(
+            "beam_trace": AnalysisAdapter(
                 "beam_trace",
                 ptype=actions.BeamTrace,
                 docspec={"doctype": actions.BeamTrace.__init__},
             ),
-            "utility_trace": AnalysisProdSpec(
+            "utility_trace": AnalysisAdapter(
                 "utility_trace",
                 ptype=actions.UtilityTrace,
                 docspec={"doctype": actions.UtilityTrace.__init__},
             ),
             # Utilities.
-            "debug": AnalysisProdSpec(
+            "debug": AnalysisAdapter(
                 "debug",
                 ptype=actions.Debug,
                 docspec={"doctype": actions.Debug.__init__},
             ),
-            "plot": AnalysisProdSpec(
+            "plot": AnalysisAdapter(
                 "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
             ),
-            "print": AnalysisProdSpec(
+            "print": AnalysisAdapter(
                 "print",
                 ptype=actions.Printer,
                 docspec={"doctype": actions.Printer.__init__},
             ),
-            "print_model": AnalysisProdSpec(
+            "print_model": AnalysisAdapter(
                 "print_model",
                 ptype=actions.PrintModel,
                 docspec={"doctype": actions.PrintModel.__init__},
             ),
-            "print_solution": AnalysisProdSpec(
+            "print_solution": AnalysisAdapter(
                 "print_solution",
                 ptype=actions.PrintSolution,
                 docspec={"doctype": actions.PrintSolution.__init__},
             ),
-            "print_attr": AnalysisProdSpec(
+            "print_attr": AnalysisAdapter(
                 "print_attr",
                 ptype=actions.PrintAttr,
                 docspec={"doctype": actions.PrintAttr.__init__},
             ),
-            "repr_attr": AnalysisProdSpec(
+            "repr_attr": AnalysisAdapter(
                 "repr_attr",
                 ptype=actions.ReprAttr,
                 docspec={"doctype": actions.ReprAttr.__init__},
             ),
-            "run_locks": AnalysisProdSpec(
+            "run_locks": AnalysisAdapter(
                 "run_locks",
                 ptype=actions.RunLocks,
                 docspec={"doctype": actions.RunLocks.__init__},
@@ -940,11 +937,11 @@ class KatSpec(metaclass=Singleton):
         },
         # Model.
         "model": {
-            "fsig": FsigCommandProdSpec(),
-            "lambda": LambdaCommandProdSpec(),
-            "maxtem": MaxTemCommandProdSpec(),
-            "modes": ModesCommandProdSpec(),
-            "startnode": StartNodeCommandProdSpec(),
+            "fsig": FsigCommandAdapter(),
+            "lambda": LambdaCommandAdapter(),
+            "maxtem": MaxTemCommandAdapter(),
+            "modes": ModesCommandAdapter(),
+            "startnode": StartNodeCommandAdapter(),
         },
     }
 
@@ -982,7 +979,7 @@ class KatSpec(metaclass=Singleton):
         self.function_operations = element.FUNCTION_OPERATIONS
 
         # Generate the default instruction namespace => field map, splitting aliases into separate
-        # productions.
+        # adapters.
         for namespaces, fields in self._DEFAULT_INSTRUCTIONS.items():
             if isinstance(namespaces, str):
                 namespaces = [namespaces]
@@ -1078,11 +1075,11 @@ class KatSpec(metaclass=Singleton):
         name : str
             The namespace name. This is the first token in the instruction.
 
-        fields : dict or :class:`.ProdSpec`
-            Dict containing supported instruction specification objects mapped by field, or a single
-            instruction specification object. If a dict is specified, only the dict's keys are
-            supported as field tokens by the instruction. If a single object is specified, then any
-            valid field token is supported (e.g. component names).
+        fields : dict or :class:`.InstructionAdapter`
+            Dict containing supported instruction adapters mapped by field, or a single instruction
+            adapter. If a dict is specified, only the dict's keys are supported as field tokens by
+            the instruction. If a single object is specified, then any valid field token is
+            supported (e.g. component names).
         """
         if name in self.namespaces:
             raise ValueError(f"Namespace '{name}' already exists")
@@ -1107,7 +1104,7 @@ class KatSpec(metaclass=Singleton):
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
         """
-        return self.register_namespace(name, ElementProdSpec(name, ptype=type_))
+        return self.register_namespace(name, ElementAdapter(name, ptype=type_))
 
     def register_function(self, name, func):
         """Add support for a function.
@@ -1141,7 +1138,7 @@ class KatSpec(metaclass=Singleton):
             raise ValueError(f"Action '{name}' already exists")
 
         # Add action spec.
-        self.namespaces["analysis"][name] = AnalysisProdSpec(name, ptype=type_)
+        self.namespaces["analysis"][name] = AnalysisAdapter(name, ptype=type_)
 
     @property
     def actions(self):
@@ -1242,7 +1239,7 @@ class KatSpec(metaclass=Singleton):
         return spec
 
     def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
-        """Gets the namespace production specifications that most closely match the specified string.
+        """Gets the namespace adapters that most closely match the specified string.
 
         Parameters
         ----------

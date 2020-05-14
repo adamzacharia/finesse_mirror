@@ -1,4 +1,4 @@
-"""Parsing of both Finesse 3 model files and Finesse 2 kat files."""
+"""Parsing and unparsing of Finesse kat files and models."""
 
 from .parser import KatParser, KatParserError
 from .legacy import KatParser as LegacyKatParser

@@ -2,9 +2,10 @@
 
 import logging
 from datetime import datetime
-from finesse import __version__
-from finesse.script.base import BaseKatGenerator
-from finesse.script.spec import KatSpec
+
+from .. import __version__
+from .base import BaseKatGenerator
+from .spec import KatSpec
 
 
 LOGGER = logging.getLogger(__name__)

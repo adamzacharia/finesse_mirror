@@ -204,8 +204,8 @@ class KatParserError(ValueError):  # __NODOC__
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        spec : :class:`.spec.ProdSpec`
-            The parsed instruction's production specification.
+        spec : :class:`.spec.InstructionAdapter`
+            The parsed instruction's adapter.
 
         lineno : int
             The line with the offending instruction. If None, the error is assumed to have occurred

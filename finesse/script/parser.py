@@ -4,11 +4,11 @@
 
 import logging
 
-from finesse.exceptions import KatParserError
-from finesse.script.base import BaseKatParser
-from finesse.script.spec import KatSpec
-from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC, ModelParameterClosure, FunctionClosure
+from .base import BaseKatParser
+from .spec import KatSpec
+from .lexer import KatLEX
+from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
+from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 

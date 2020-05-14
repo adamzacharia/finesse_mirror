@@ -6,7 +6,7 @@ import logging
 import re
 from sly import Lexer
 
-from finesse.script.spec import KatSpec
+from .spec import KatSpec
 
 LOGGER = logging.getLogger(__name__)
 
