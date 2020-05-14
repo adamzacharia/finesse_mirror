@@ -129,8 +129,6 @@ class KatParser(BaseKatParser):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         parser_spec = KatSpec()
 
-        self._check_for_issues(parser, model)
-
         # Define lookup function for parsing order.
         available_namespaces = list(parser_spec.namespaces)
         order_func = lambda namespace: available_namespaces.index(namespace)
@@ -207,17 +205,3 @@ class KatParser(BaseKatParser):
     def _has_parsed_field(self, parser, namespace, field):
         """Check if the parsed script has at least one of the specified field and namespace."""
         return self._parsed_field(parser, namespace, field) is not None
-
-    def _check_for_issues(self, parser, model):
-        """Check for potential issues with the parsed script.
-
-        This is not for syntax errors, but rather for warning about potential issues with the
-        way the provided script was defined.
-        """
-        # Check for the presence of both `maxtem` and `modes`.
-        if self._has_parsed_field(parser, "model", "maxtem") and self._has_parsed_field(
-            parser, "model", "modes"
-        ):
-            LOGGER.warning(
-                "Both 'maxtem' and 'modes' commands were specified. Ensure this is what you want."
-            )

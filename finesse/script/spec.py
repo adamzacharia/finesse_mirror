@@ -118,7 +118,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         Parameters
         ----------
         container
-            The object container from which to get parameters. For commands such as `maxtem` this
+            The object container from which to get parameters. For commands such as `modes` this
             is a :class:`.Model`, whereas for elements such as a laser this is some instance of
             :class:`.ModelElement`.
 
@@ -556,26 +556,6 @@ class LambdaCommandAdapter(CommandAdapter):
         setattr(model, "epsilon", value / (2 * np.pi))
 
 
-class MaxTemCommandAdapter(CommandAdapter):
-    """Adapter for the "maxtem" command."""
-
-    def __init__(self):
-        super().__init__(
-            "maxtem",
-            remapping={"value": "maxtem"},
-            docspec={"doctype": Model.maxtem.fset},
-        )
-
-    def param_values(self, container):
-        params = super().param_values(container)
-
-        # Override the Python default of None to the kat script default of "off".
-        if params["value"] is None:
-            params["value"] = "off"
-
-        return params
-
-
 class ModesCommandAdapter(CommandAdapter):
     """Adapter for the "modes" command."""
 
@@ -585,23 +565,6 @@ class ModesCommandAdapter(CommandAdapter):
         )
 
     def apply(self, model, _, *args, **kwargs):
-        def format_mode_list(modes, level=1, maxdepth=2):
-            """Recursively format a mode list up to maxdepth levels."""
-            if isinstance(modes, list):
-                if level > maxdepth:
-                    raise ValueError(
-                        f"Cannot specify mode list with greater than {maxdepth:d} dimensions."
-                    )
-
-                for i, mode in enumerate(modes):
-                    modes[i] = format_mode_list(mode, level + 1)
-
-            return modes
-
-        args = list(args)
-        # The first argument can be a list of modes, which we have to properly format.
-        args[0] = format_mode_list(args[0])
-
         model.select_modes(*args, **kwargs)
 
 
@@ -939,7 +902,6 @@ class KatSpec(metaclass=Singleton):
         "model": {
             "fsig": FsigCommandAdapter(),
             "lambda": LambdaCommandAdapter(),
-            "maxtem": MaxTemCommandAdapter(),
             "modes": ModesCommandAdapter(),
             "startnode": StartNodeCommandAdapter(),
         },
@@ -1160,6 +1122,10 @@ class KatSpec(metaclass=Singleton):
             for namespace, fields in self.namespaces.items()
             if isinstance(fields, dict)
         }
+
+    def is_fixed_field_namespace(self, namespace):
+        """Check if namespace is a fixed field variety."""
+        return namespace in self.fixed_field_namespaces
 
     @property
     def variable_field_namespaces(self):

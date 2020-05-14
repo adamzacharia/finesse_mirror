@@ -9,7 +9,7 @@ s s1 ITM.p2 ETM.p1 L=4000
 m ETM 0.5 0.5 Rc=2245
 
 cav FP ITM.p2.o ITM.p2.i
-maxtem 0
+modes maxtem=0
 """
 )
 

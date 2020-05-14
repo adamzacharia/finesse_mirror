@@ -12,7 +12,7 @@ s s2 L0.p1 ITM.p1
 m ITM R=0.99 T=0.01
 
 gauss gL0 L0.p1.o w0=1m z=0
-maxtem 4
+modes maxtem=4
 
 ccdline refl_scan_line ITM.p1.o npts=400 direction=x x=4 y=0
 """

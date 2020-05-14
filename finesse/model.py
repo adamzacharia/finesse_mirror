@@ -579,7 +579,7 @@ class Model:
 
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
-    def select_modes(self, select, maxtem=None):
+    def select_modes(self, select=None, maxtem=None):
         """Select the HOM indices to include in the model.
 
         Parameters
@@ -608,6 +608,13 @@ class Model:
 
         See :func:`finesse.utilities.homs.make_modes`.
         """
+        # FIXME: remove this check once this method supports arbitrary mode definitions as discussed
+        # in #132...
+        if select is None:
+            LOGGER.warning("Ignoring select=None until #132 is implemented.")
+            self.maxtem = maxtem
+            return
+
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")

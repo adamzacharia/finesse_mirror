@@ -50,7 +50,7 @@ ad ad02 0 2 0 nBS2
 ad ad03 0 3 0 nBS2
 ad ad04 0 4 0 nBS2
 
-maxtem 4
+modes maxtem=4
 
 cav arm3 mITM3 nCav3 mETM3 nETM3
 cav arm4 mITM4 nCav4 mETM4 nETM4

@@ -10,7 +10,7 @@ s s2 L0.p1 ITM.p1 L=1
 m ITM R=0.99 T=0.01
 
 gauss gL0 L0.p1.o q=(-2+3j)
-maxtem 2
+modes maxtem=2
 
 ccdpx refl_px ITM.p1.o
 

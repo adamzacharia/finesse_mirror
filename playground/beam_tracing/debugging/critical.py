@@ -1,6 +1,7 @@
 import finesse
 
-michelson = finesse.parse("""
+michelson = finesse.parse(
+    """
 l L0 P=1
 s s0 L0.p1 BS.p1 L=1
 
@@ -18,13 +19,14 @@ m ITMX R=0.99 T=0.01 Rc=(-2.6)
 s sX ITMX.p2 ETMX.p2 L=1
 m ETMX R=0.99 T=0.01 Rc=2.7
 
-maxtem 4
+modes maxtem=4
 
 pd out BS.p4.o
 
 cav FPX ITMX.p2.o ITMX.p2.i
 cav FPY ITMY.p2.o ITMY.p2.i
-""")
+"""
+)
 ifo = michelson.model
 
 print(ifo.beam_trace())

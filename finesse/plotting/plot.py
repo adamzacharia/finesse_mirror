@@ -962,7 +962,7 @@ class Plotter:
                 s CAV ITM.p2 ETM.p1 L=1
                 m ETM R=0.99 T=0.01 Rc=10
 
-                maxtem 4
+                modes maxtem=4
 
                 gauss L0.p1.o q=(-0.4+2j)
                 cav FP ITM.p2.o ITM.p2.i
