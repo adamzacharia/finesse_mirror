@@ -1278,6 +1278,15 @@ class Model:
     def unparse(self, **kwargs):
         """Serialise the model to kat script.
 
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
         Returns
         -------
         str
@@ -1289,6 +1298,15 @@ class Model:
 
     def unparse_file(self, path, **kwargs):
         """Serialise the model to kat script in a file.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
 
         Parameters
         ----------

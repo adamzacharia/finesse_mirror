@@ -22,6 +22,11 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         model : :class:`.Model`, optional
             Model object to add components to. If not specified, a new model will be created.
 
+        Other Parameters
+        ----------------
+        kwargs
+            Anything else supported by the parser.
+
         Returns
         -------
         :class:`.Model`
@@ -48,6 +53,11 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         model : :class:`.Model`, optional
             Model object to add components to. If not specified, a new model will be created.
+
+        Other Parameters
+        ----------------
+        kwargs
+            Anything else supported by the parser.
         """
         LOGGER.info(f"Parsing kat script from path: {path}")
 
@@ -55,7 +65,7 @@ class BaseKatParser(metaclass=abc.ABCMeta):
             return self.parse(fobj.read(), model=model, **kwargs)
 
     @abc.abstractmethod
-    def _do_parse(self, text, model, **kwargs):
+    def _do_parse(self, text, model):
         raise NotImplementedError
 
 

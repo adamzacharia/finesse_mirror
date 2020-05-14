@@ -5,7 +5,7 @@ from .legacy import KatParser as LegacyKatParser
 from .generator import KatGenerator
 
 
-def parse(text, model=None, **kwargs):
+def parse(text, model=None):
     """Parse kat script into a model.
 
     Parameters
@@ -22,10 +22,10 @@ def parse(text, model=None, **kwargs):
         The parsed model.
     """
     parser = KatParser()
-    return parser.parse(text, model=model, **kwargs)
+    return parser.parse(text, model=model)
 
 
-def parse_file(path, model=None, **kwargs):
+def parse_file(path, model=None):
     """Parse kat script from a file into a model.
 
     Parameters
@@ -42,10 +42,10 @@ def parse_file(path, model=None, **kwargs):
         The parsed model.
     """
     parser = KatParser()
-    return parser.parse_file(path, model=model, **kwargs)
+    return parser.parse_file(path, model=model)
 
 
-def parse_legacy(text, model=None, ignored_blocks=None, **kwargs):
+def parse_legacy(text, model=None, ignored_blocks=None):
     """Parse kat script into a model.
 
     Parameters
@@ -66,10 +66,10 @@ def parse_legacy(text, model=None, ignored_blocks=None, **kwargs):
         The parsed model.
     """
     parser = LegacyKatParser()
-    return parser.parse(text, model=model, ignored_blocks=ignored_blocks, **kwargs)
+    return parser.parse(text, model=model, ignored_blocks=ignored_blocks)
 
 
-def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
+def parse_legacy_file(path, model=None, ignored_blocks=None):
     """Parse kat script from a file into a model.
 
     Parameters
@@ -90,7 +90,7 @@ def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
         The parsed model.
     """
     parser = LegacyKatParser()
-    return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks, **kwargs)
+    return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks)
 
 
 def unparse(model, **kwargs):
