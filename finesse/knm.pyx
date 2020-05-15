@@ -94,9 +94,12 @@ cdef class KnmMatrix:
 
         return s
 
-    def  field_indices_from(self, key):
-        N = self.modes_view.shape[0]
-        key_size = len(key)
+    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
+        cdef:
+            Py_ssize_t i, j
+            int n1, m1, n2, m2
+            Py_ssize_t N = self.modes_view.shape[0]
+            Py_ssize_t key_size = len(key)
 
         if key_size == 2: # getting [i, j] element directly
             i, j = key
@@ -258,89 +261,93 @@ cdef class KnmMatrix:
         return fig
 
 
-cdef class KnmWorkspace:
-    def __init__(
-        self,
-        complex_t q1, complex_t q2,
-        double beta, double beta_factor,
-        double nr, double lambda0,
-        bint is_mismatch_changing=True,
-        bint is_alignment_changing=False,
-    ):
-        self.nr = nr
-        self.lambda0 = lambda0
-        self.beta_factor = beta_factor
+cdef void knm_ws_init(
+    KnmWorkspace* kws,
+    complex_t q1,
+    complex_t q2,
+    double beta,
+    double beta_factor,
+    double nr,
+    double lambda0,
+    bint is_mismatch_changing=True,
+    bint is_alignment_changing=False
+) nogil:
+    kws.nr = nr
+    kws.lambda0 = lambda0
+    kws.beta_factor = beta_factor
+    kws.is_mm_changing = is_mismatch_changing
+    kws.is_alignment_changing = is_alignment_changing
+    kws.total_reflection = False
 
-        self.compute_mismatch_params(q1, q2)
-        self.compute_misalignment_params(beta)
+    knm_ws_recompute(kws, q1, q2, beta)
 
-        self.is_mm_changing = is_mismatch_changing
-        self.is_alignment_changing = is_alignment_changing
+cdef inline void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil:
+    kws.total_reflection = True
 
-    cdef bint is_changing(self) nogil:
-        return self.is_mm_changing or self.is_alignment_changing
+cdef inline bint knm_ws_is_changing(KnmWorkspace* kws) nogil:
+    return kws.is_mm_changing or kws.is_alignment_changing
 
-    cdef void recompute_cache(self, complex_t q1, complex_t q2, double beta) nogil:
-        self.compute_mismatch_params(q1, q2)
-        self.compute_misalignment_params(beta)
+cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+    knm_ws_recompute_mismatch(kws, q1, q2)
+    knm_ws_recompute_misalignment(kws, beta)
 
-    cdef void compute_mismatch_params(self, complex_t q1, complex_t q2) nogil:
-        cdef:
-            double zr
-            complex_t K
+cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q2) nogil:
+    cdef:
+        double zr
+        complex_t K
 
-        self.q1 = q1
-        self.q2 = q2
+    kws.q1 = q1
+    kws.q2 = q2
 
-        self.gouy1 = Gaussian.gouy(q1)
-        self.gouy2 = Gaussian.gouy(q2)
+    kws.gouy1 = Gaussian.gouy(q1)
+    kws.gouy2 = Gaussian.gouy(q2)
 
-        self.matched = ComplexMath.eq(q1, q2)
-        if self.matched:
-            self.K_conj = COMPLEX_0
-            self.k1 = COMPLEX_0
-            self.K0 = 0.0
-            self.FS = COMPLEX_0
-            self.F = COMPLEX_0
-        else:
-            zr = 1.0 / cimag(q2)
+    kws.matched = ComplexMath.eq(q1, q2)
+    if kws.matched:
+        kws.K_conj = COMPLEX_0
+        kws.k1 = COMPLEX_0
+        kws.K0 = 0.0
+        kws.FS = COMPLEX_0
+        kws.F = COMPLEX_0
+    else:
+        zr = 1.0 / cimag(q2)
 
-            K = 0.5 * zr * ((cimag(q1) - cimag(q2)) + (creal(q1) - creal(q2)) * 1.0j)
-            self.K_conj = conj(K)
-            self.k1 = ComplexMath.inverse_unsafe(csqrt(COMPLEX_1 + self.K_conj))
-            self.K0 = 2.0 * creal(K)
+        K = 0.5 * zr * ((cimag(q1) - cimag(q2)) + (creal(q1) - creal(q2)) * 1.0j)
+        kws.K_conj = conj(K)
+        kws.k1 = ComplexMath.inverse_unsafe(csqrt(COMPLEX_1 + kws.K_conj))
+        kws.K0 = 2.0 * creal(K)
 
-            self.F = 0.5 * self.K_conj
-            self.FS = 0.5 * K / (1.0 + self.K0)
+        kws.F = 0.5 * kws.K_conj
+        kws.FS = 0.5 * K / (1.0 + kws.K0)
 
-    cdef void compute_misalignment_params(self, double beta) nogil:
-        cdef:
-            double Theta, gg0, z2z0
-            complex_t x1, x2
+cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
+    cdef:
+        double Theta, gg0, z2z0
+        complex_t x1, x2
 
-        self.gamma = self.beta_factor * beta
-        self.aligned = self.gamma == 0.0
-        if self.aligned:
-            self.X = COMPLEX_0
-            self.XS = COMPLEX_0
-            self.ex = COMPLEX_0
-        else:
-            Theta = Gaussian.w0_size(self.q2, self.nr, self.lambda0) / Gaussian.z_R(self.q2)
-            gg0 = self.gamma / Theta
-            z2z0 = Gaussian.z_q(self.q2) / Gaussian.z_R(self.q2)
+    kws.gamma = kws.beta_factor * beta
+    kws.aligned = kws.gamma == 0.0
+    if kws.aligned:
+        kws.X = COMPLEX_0
+        kws.XS = COMPLEX_0
+        kws.ex = COMPLEX_0
+    else:
+        Theta = Gaussian.w0_size(kws.q2, kws.nr, kws.lambda0) / Gaussian.z_R(kws.q2)
+        gg0 = kws.gamma / Theta
+        z2z0 = Gaussian.z_q(kws.q2) / Gaussian.z_R(kws.q2)
 
-            x1 = (z2z0 + 0.0j) - COMPLEX_I
-            x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * self.K_conj) * COMPLEX_I
+        x1 = (z2z0 + 0.0j) - COMPLEX_I
+        x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * kws.K_conj) * COMPLEX_I
 
-            self.X = gg0 * x2 * self.k1
-            self.XS = gg0 * x1 * self.k1
-            self.ex = 0.5 * self.XS * self.X
+        kws.X = gg0 * x2 * kws.k1
+        kws.XS = gg0 * x1 * kws.k1
+        kws.ex = 0.5 * kws.XS * kws.X
 
 
 cdef complex_t rev_gouy(
     complex_t k,
     int n1, int m1, int n2, int m2,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil:
     cdef:
         double phase1, phase2
@@ -459,7 +466,7 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
 cdef complex_t k_mm(
     int m1, int m2,
-    KnmWorkspace kws,
+    KnmWorkspace* kws,
 ) nogil:
     cdef:
         double out1
@@ -492,7 +499,7 @@ cdef complex_t k_mm(
 cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil:
     cdef:
         complex_t z1, z2
@@ -513,7 +520,7 @@ cdef complex_t k_nmnm(
 cdef void _bayer_helms_outer_loop(
     complex_t[:, ::1] out,
     const int[:, ::1] homs,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil:
@@ -533,7 +540,7 @@ cdef void _bayer_helms_outer_loop(
 
 
 cdef void compute_knm_matrix_bh(
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
 ):
@@ -628,7 +635,7 @@ cdef void flip_odd_horizontal(
 cdef void reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     complex_t[:, ::1] out
 ) nogil:
     """

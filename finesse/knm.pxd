@@ -9,7 +9,12 @@ cdef extern from "constants.h":
 
 cdef class KnmMatrix:
     cdef:
-        readonly np.ndarray data
+        # FIXME (sjr) Not too keen on making data public here but
+        #             necessary to do data[:] = 0 in Beamsplitter
+        #             for total reflection couplings
+        #             -> maybe change back to readonly and provide
+        #                a zero_all() method?
+        public np.ndarray data
         complex_t[:, ::1] data_view
         complex_t* ptr
         int stride1
@@ -20,45 +25,61 @@ cdef class KnmMatrix:
         object comp
         unicode kdir
 
+    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
 
-cdef class KnmWorkspace:
-    cdef readonly:
-        bint matched
-        bint aligned
-        bint is_mm_changing
-        bint is_alignment_changing
-    cdef:
-        complex_t q1
-        complex_t q2
-        double beta_factor
-        double gamma
-        double nr
-        double lambda0
 
-        double gouy1
-        double gouy2
+cdef struct KnmWorkspace:
+    bint matched
+    bint aligned
+    bint is_mm_changing
+    bint is_alignment_changing
+    bint total_reflection
 
-        complex_t K_conj
-        complex_t k1
-        double K0
+    complex_t q1
+    complex_t q2
+    double beta_factor
+    double gamma
+    double nr
+    double lambda0
 
-        complex_t X
-        complex_t XS
-        complex_t F
-        complex_t FS
+    double gouy1
+    double gouy2
 
-        complex_t ex
+    complex_t K_conj
+    complex_t k1
+    double K0
 
-    cdef bint is_changing(self) nogil
-    cdef void recompute_cache(self, complex_t q1, complex_t q2, double gamma) nogil
-    cdef void compute_mismatch_params(self, complex_t q1, complex_t q2) nogil
-    cdef void compute_misalignment_params(self, double gamma) nogil
+    complex_t X
+    complex_t XS
+    complex_t F
+    complex_t FS
+
+    complex_t ex
+
+
+cdef void knm_ws_init(
+    KnmWorkspace* kws,
+    complex_t q1,
+    complex_t q2,
+    double beta,
+    double beta_factor,
+    double nr,
+    double lambda0,
+    bint is_mismatch_changing=?,
+    bint is_alignment_changing=?
+) nogil
+cdef void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil
+
+cdef bint knm_ws_is_changing(KnmWorkspace* kws) nogil
+cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil
+cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q2) nogil
+cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil
 
 
 cdef complex_t rev_gouy(
     complex_t k,
     int n1, int m1, int n2, int m2,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil
 
 cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil
@@ -66,19 +87,19 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
 cdef complex_t k_mm(
     int m1, int m2,
-    KnmWorkspace kws,
+    KnmWorkspace* kws,
 ) nogil
 
 cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil
 
 cdef void _bayer_helms_outer_loop(
     complex_t[:, ::1] out,
     const int[:, ::1] homs,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil
@@ -87,7 +108,7 @@ cdef void _bayer_helms_outer_loop(
 # functions of modal component cython extensions
 
 cdef void compute_knm_matrix_bh(
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
 )
@@ -106,7 +127,7 @@ cdef void flip_odd_horizontal(
 cdef void reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    KnmWorkspace kws_x, KnmWorkspace kws_y,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     complex_t[:, ::1] out
 ) nogil
 

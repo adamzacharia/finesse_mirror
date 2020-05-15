@@ -9,6 +9,10 @@ from finesse.simulations.base cimport BaseSimulation, frequency_info_t, ModelDat
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
+    knm_ws_init,
+    knm_ws_is_changing,
+    knm_ws_recompute,
+    knm_ws_recompute_misalignment,
     compute_knm_matrix_bh,
     reverse_gouy_phases,
     zero_tem00_phase,
@@ -307,13 +311,14 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             )
 
 
-cdef void initialise_knm_workspaces(MirrorWorkspace ws):
+cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil:
     cdef:
         NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
         NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
 
+        # Beam parameters for matched propagation of inputs
         complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
         complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
         complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
@@ -322,6 +327,8 @@ cdef void initialise_knm_workspaces(MirrorWorkspace ws):
         double xbeta = ws.mv.xbeta
         double ybeta = ws.mv.ybeta
 
+        # Geometric factors for mirror beta angles giving
+        # gamma angle for each coupling
         double beta_factor_11 = 2.0
         double beta_factor_22 = 2.0
         double beta_factor_12 = -(1 - ws.nr1 / ws.nr2)
@@ -331,42 +338,42 @@ cdef void initialise_knm_workspaces(MirrorWorkspace ws):
 
     # Reflection at port p1 -> p1
     qx_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
-    ws.K11_ws_x = KnmWorkspace(
-        qx_p1o_matched_refl, q_p1o.qx, xbeta, beta_factor_11, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta, beta_factor_11, ws.nr1, lambda0,
     )
     qy_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
-    ws.K11_ws_y = KnmWorkspace(
-        qy_p1o_matched_refl, q_p1o.qy, ybeta, beta_factor_11, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta, beta_factor_11, ws.nr1, lambda0,
     )
 
     # Reflection at port p2 -> p2
     qx_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
-    ws.K22_ws_x = KnmWorkspace(
-        qx_p2o_matched_refl, q_p2o.qx, xbeta, beta_factor_22, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta, beta_factor_22, ws.nr2, lambda0,
     )
     qy_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
-    ws.K22_ws_y = KnmWorkspace(
-        qy_p2o_matched_refl, q_p2o.qy, ybeta, -beta_factor_22, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta, -beta_factor_22, ws.nr2, lambda0,
     )
 
     # Transmission at port p1 -> p2
     qx_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-    ws.K12_ws_x = KnmWorkspace(
-        qx_p2o_matched_trns, q_p2o.qx, xbeta, beta_factor_12, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta, beta_factor_12, ws.nr2, lambda0,
     )
     qy_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-    ws.K12_ws_y = KnmWorkspace(
-        qy_p2o_matched_trns, q_p2o.qy, ybeta, beta_factor_12, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta, beta_factor_12, ws.nr2, lambda0,
     )
 
     # Transmission at port p2 -> p1
     qx_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-    ws.K21_ws_x = KnmWorkspace(
-        qx_p1o_matched_trns, q_p1o.qx, xbeta, -beta_factor_21, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta, -beta_factor_21, ws.nr1, lambda0,
     )
     qy_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-    ws.K21_ws_y = KnmWorkspace(
-        qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, ws.nr1, lambda0,
     )
 
 
@@ -404,7 +411,7 @@ cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
     ws.K21_ws_y.is_alignment_changing = ybeta_changing
 
 
-cdef void update_changing_knm_workspaces(MirrorWorkspace ws):
+cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
     cdef:
         NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
@@ -421,61 +428,58 @@ cdef void update_changing_knm_workspaces(MirrorWorkspace ws):
 
     if ws.K11_ws_x.is_mm_changing:
         qx_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
-        ws.K11_ws_x.recompute_cache(qx_p1o_matched_refl, q_p1o.qx, xbeta)
+        knm_ws_recompute(&ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta)
     elif ws.K11_ws_x.is_alignment_changing:
-        ws.K11_ws_x.compute_misalignment_params(xbeta)
+        knm_ws_recompute_misalignment(&ws.K11_ws_x, xbeta)
 
     if ws.K11_ws_y.is_mm_changing:
         qy_p1o_matched_refl = Gaussian.transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
-        ws.K11_ws_y.recompute_cache(qy_p1o_matched_refl, q_p1o.qy, ybeta)
+        knm_ws_recompute(&ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta)
     elif ws.K11_ws_y.is_alignment_changing:
-        ws.K11_ws_y.compute_misalignment_params(ybeta)
+        knm_ws_recompute_misalignment(&ws.K11_ws_y, ybeta)
 
     if ws.K22_ws_x.is_mm_changing:
         qx_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
-        ws.K22_ws_x.recompute_cache(qx_p2o_matched_refl, q_p2o.qx, xbeta)
+        knm_ws_recompute(&ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta)
     elif ws.K22_ws_x.is_alignment_changing:
-        ws.K22_ws_x.compute_misalignment_params(xbeta)
+        knm_ws_recompute_misalignment(&ws.K22_ws_x, xbeta)
 
     if ws.K22_ws_y.is_mm_changing:
         qy_p2o_matched_refl = Gaussian.transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
-        ws.K22_ws_y.recompute_cache(qy_p2o_matched_refl, q_p2o.qy, ybeta)
+        knm_ws_recompute(&ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta)
     elif ws.K22_ws_y.is_alignment_changing:
-        ws.K22_ws_y.compute_misalignment_params(ybeta)
+        knm_ws_recompute_misalignment(&ws.K22_ws_y, ybeta)
 
     if ws.K12_ws_x.is_mm_changing:
         qx_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-        ws.K12_ws_x.recompute_cache(qx_p2o_matched_trns, q_p2o.qx, xbeta)
+        knm_ws_recompute(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta)
     elif ws.K12_ws_x.is_alignment_changing:
-        ws.K12_ws_x.compute_misalignment_params(xbeta)
+        knm_ws_recompute_misalignment(&ws.K12_ws_x, xbeta)
 
     if ws.K12_ws_y.is_mm_changing:
         qy_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-        ws.K12_ws_y.recompute_cache(qy_p2o_matched_trns, q_p2o.qy, ybeta)
+        knm_ws_recompute(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta)
     elif ws.K12_ws_y.is_alignment_changing:
-        ws.K12_ws_y.compute_misalignment_params(ybeta)
+        knm_ws_recompute_misalignment(&ws.K12_ws_y, ybeta)
 
     if ws.K21_ws_x.is_mm_changing:
         qx_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-        ws.K21_ws_x.recompute_cache(qx_p1o_matched_trns, q_p1o.qx, xbeta)
+        knm_ws_recompute(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta)
     elif ws.K21_ws_x.is_alignment_changing:
-        ws.K21_ws_x.compute_misalignment_params(xbeta)
+        knm_ws_recompute_misalignment(&ws.K21_ws_x, xbeta)
 
     if ws.K21_ws_y.is_mm_changing:
         qy_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-        ws.K21_ws_y.recompute_cache(qy_p1o_matched_trns, q_p1o.qy, ybeta)
+        knm_ws_recompute(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta)
     elif ws.K21_ws_y.is_alignment_changing:
-        ws.K21_ws_y.compute_misalignment_params(ybeta)
+        knm_ws_recompute_misalignment(&ws.K21_ws_y, ybeta)
 
 
 cdef void compute_scattering_matrices(MirrorWorkspace ws):
-    ### TODO (sjr) Need to do some borrowed reference stuff (or otherwise) here to avoid
-    ###            all the incref / decref calls when accessing KnmWorkspace objects
-
     # Reflection p1 -> p1
-    if ws.K11_ws_x.is_changing() or ws.K11_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K11_ws_x, ws.K11_ws_y, ws.sim.homs_view, ws.K11.data_view)
-        reverse_gouy_phases(ws.K11.data_view, ws.sim.homs_view, ws.K11_ws_x, ws.K11_ws_y, ws.K11.data_view)
+    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
+        compute_knm_matrix_bh(&ws.K11_ws_x, &ws.K11_ws_y, ws.sim.homs_view, ws.K11.data_view)
+        reverse_gouy_phases(ws.K11.data_view, ws.sim.homs_view, &ws.K11_ws_x, &ws.K11_ws_y, ws.K11.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K11.data_view, ws.K11.data_view)
@@ -485,9 +489,9 @@ cdef void compute_scattering_matrices(MirrorWorkspace ws):
         knm_loss(ws.K11.data_view, ws.K11_loss)
 
     # Reflection p2 -> p2
-    if ws.K22_ws_x.is_changing() or ws.K22_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K22_ws_x, ws.K22_ws_y, ws.sim.homs_view, ws.K22.data_view)
-        reverse_gouy_phases(ws.K22.data_view, ws.sim.homs_view, ws.K22_ws_x, ws.K22_ws_y, ws.K22.data_view)
+    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
+        compute_knm_matrix_bh(&ws.K22_ws_x, &ws.K22_ws_y, ws.sim.homs_view, ws.K22.data_view)
+        reverse_gouy_phases(ws.K22.data_view, ws.sim.homs_view, &ws.K22_ws_x, &ws.K22_ws_y, ws.K22.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K22.data_view, ws.K22.data_view)
@@ -497,9 +501,9 @@ cdef void compute_scattering_matrices(MirrorWorkspace ws):
         knm_loss(ws.K22.data_view, ws.K22_loss)
 
     # Transmission p1 -> p2
-    if ws.K12_ws_x.is_changing() or ws.K12_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K12_ws_x, ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
-        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, ws.K12_ws_x, ws.K12_ws_y, ws.K12.data_view)
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
+        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
@@ -507,9 +511,9 @@ cdef void compute_scattering_matrices(MirrorWorkspace ws):
         knm_loss(ws.K12.data_view, ws.K12_loss)
 
     # Transmission p2 -> p1
-    if ws.K21_ws_x.is_changing() or ws.K21_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K21_ws_x, ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
-        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, ws.K21_ws_x, ws.K21_ws_y, ws.K21.data_view)
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
+        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)

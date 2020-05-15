@@ -308,7 +308,6 @@ class Mirror(Surface):
         ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
         ws.knm_matrices = {}
-        ws.knm_losses = {}
 
         couplings = ["11", "12", "21", "22"]
 
@@ -321,7 +320,5 @@ class Mirror(Surface):
                 ws.Is.copy(), self._model, self, kdir=c
             )
 
-            ws.knm_losses[f"K{c}_loss"] = losses.copy()
-
             setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
-            setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
+            setattr(ws, f"K{c}_loss", losses.copy())

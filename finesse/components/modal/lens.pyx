@@ -6,6 +6,9 @@ from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
+    knm_ws_init,
+    knm_ws_is_changing,
+    knm_ws_recompute_mismatch,
     compute_knm_matrix_bh,
     reverse_gouy_phases,
     zero_tem00_phase,
@@ -54,13 +57,14 @@ cdef class LensWorkspace(ConnectorWorkspace):
 
 # TODO (sjr) make c_lens_fill function?
 
-cdef void initialise_knm_workspaces(LensWorkspace ws):
+cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
     cdef:
         NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
         NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
 
+        # Beam parameters for matched propagation of inputs
         complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
@@ -68,22 +72,22 @@ cdef void initialise_knm_workspaces(LensWorkspace ws):
 
     # Transmission at port p1 -> p2
     qx_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-    ws.K12_ws_x = KnmWorkspace(
-        qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0,
     )
     qy_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-    ws.K12_ws_y = KnmWorkspace(
-        qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0,
+    knm_ws_init(
+        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0,
     )
 
     # Transmission at port p2 -> p1
     qx_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-    ws.K21_ws_x = KnmWorkspace(
-        qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0,
     )
     qy_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-    ws.K21_ws_y = KnmWorkspace(
-        qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0,
+    knm_ws_init(
+        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0,
     )
 
 
@@ -103,7 +107,7 @@ cdef void flag_changing_knm_workspaces(LensWorkspace ws):
     ws.K21_ws_y.is_mm_changing = is_changing
 
 
-cdef void update_changing_knm_workspaces(LensWorkspace ws):
+cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
     cdef:
         NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
@@ -115,37 +119,34 @@ cdef void update_changing_knm_workspaces(LensWorkspace ws):
 
     if ws.K12_ws_x.is_mm_changing:
         qx_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-        ws.K12_ws_x.compute_mismatch_params(qx_p2o_matched_trns, q_p2o.qx)
+        knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
 
     if ws.K12_ws_y.is_mm_changing:
         qy_p2o_matched_trns = Gaussian.transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-        ws.K12_ws_y.compute_mismatch_params(qy_p2o_matched_trns, q_p2o.qy)
+        knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
 
     if ws.K21_ws_x.is_mm_changing:
         qx_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-        ws.K21_ws_x.compute_mismatch_params(qx_p1o_matched_trns, q_p1o.qx)
+        knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
 
     if ws.K21_ws_y.is_mm_changing:
         qy_p1o_matched_trns = Gaussian.transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-        ws.K21_ws_y.compute_mismatch_params(qy_p1o_matched_trns, q_p1o.qy)
+        knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
 
 
 cdef void compute_scattering_matrices(LensWorkspace ws):
-    ### TODO (sjr) Need to do some borrowed reference stuff (or otherwise) here to avoid
-    ###            all the incref / decref calls when accessing KnmWorkspace objects
-
     # Transmission p1 -> p2
-    if ws.K12_ws_x.is_changing() or ws.K12_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K12_ws_x, ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
-        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, ws.K12_ws_x, ws.K12_ws_y, ws.K12.data_view)
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
+        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
 
     # Transmission p2 -> p1
-    if ws.K21_ws_x.is_changing() or ws.K21_ws_y.is_changing():
-        compute_knm_matrix_bh(ws.K21_ws_x, ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
-        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, ws.K21_ws_x, ws.K21_ws_y, ws.K21.data_view)
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
+        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
 
         if ws.sim.model_data.zero_K00:
             zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)

@@ -444,24 +444,32 @@ class Beamsplitter(Surface):
             except TotalReflectionError:
                 ws.abcd_p1p2_x = None
                 ws.abcd_p1p2_y = None
+
+                ws.K12.data[:] = 0
             try:
                 ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
             except TotalReflectionError:
                 ws.abcd_p2p1_x = None
                 ws.abcd_p2p1_y = None
+
+                ws.K21.data[:] = 0
             try:
                 ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
                 ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
             except TotalReflectionError:
                 ws.abcd_p3p4_x = None
                 ws.abcd_p3p4_y = None
+
+                ws.K34.data[:] = 0
             try:
                 ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
                 ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
             except TotalReflectionError:
                 ws.abcd_p4p3_x = None
                 ws.abcd_p4p3_y = None
+
+                ws.K43.data[:] = 0
 
             ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
             ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")
@@ -510,7 +518,6 @@ class Beamsplitter(Surface):
 
     def _allocate_knm_matrices(self, ws):
         ws.knm_matrices = {}
-        ws.knm_losses = {}
         ws.Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         losses = np.ones(ws.sim.nhoms)
 
@@ -521,7 +528,5 @@ class Beamsplitter(Surface):
             matrices[f"K{c}_bh"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
             matrices[f"K{c}_map"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
 
-            ws.knm_losses[f"K{c}_loss"] = losses.copy()
-
             setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
-            setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
+            setattr(ws, f"K{c}_loss", losses.copy())

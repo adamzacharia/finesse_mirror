@@ -71,12 +71,11 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K22
-        np.ndarray K11_loss
-        np.ndarray K12_loss
-        np.ndarray K21_loss
-        np.ndarray K22_loss
+        double[::1] K11_loss
+        double[::1] K12_loss
+        double[::1] K21_loss
+        double[::1] K22_loss
         dict knm_matrices
-        dict knm_losses
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
@@ -84,12 +83,6 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         # Refractive indices of adjacent spaces
         double nr1
         double nr2
-
-        # Indices (in sim._c_node_info and sim.trace) of nodes
-        Py_ssize_t P1i_id
-        Py_ssize_t P1o_id
-        Py_ssize_t P2i_id
-        Py_ssize_t P2o_id
 
         # ABCD matrix views
         # -> reflection
@@ -102,6 +95,15 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         double[:, ::1] abcd_p1p2_y
         double[:, ::1] abcd_p2p1_x
         double[:, ::1] abcd_p2p1_y
+    cdef:
+        MirrorValues mv
+        MirrorConnections mc
+
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
 
         KnmWorkspace K11_ws_x
         KnmWorkspace K11_ws_y
@@ -113,12 +115,8 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
 
-    cdef:
-        MirrorValues mv
-        MirrorConnections mc
 
-
-cdef void initialise_knm_workspaces(MirrorWorkspace ws)
+cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil
 cdef void flag_changing_knm_workspaces(MirrorWorkspace ws)
-cdef void update_changing_knm_workspaces(MirrorWorkspace ws)
+cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil
 cdef void compute_scattering_matrices(MirrorWorkspace ws)
