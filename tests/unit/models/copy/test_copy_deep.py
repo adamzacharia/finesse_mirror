@@ -4,10 +4,10 @@ import copy
 import numpy as np
 import pytest
 from ....util import (
-    cavities_equivalent,
-    gauss_commands_equivalent,
-    model_elements_equivalent,
-    detectors_equivalent,
+    assert_cavities_equivalent,
+    assert_gauss_commands_equivalent,
+    assert_model_elements_equivalent,
+    assert_detectors_equivalent,
 )
 from finesse.element import ParameterState
 
@@ -118,7 +118,7 @@ def test_deep_copied_model_cavities_have_same_properties(deep_copied_model):
     """Check that deep copied model cavities have the same properties."""
     original, copied = deep_copied_model
     for original_cavity, copied_cavity in zip(original.cavities, copied.cavities):
-        assert cavities_equivalent(original_cavity, copied_cavity)
+        assert_cavities_equivalent(original_cavity, copied_cavity)
 
 
 def test_deep_copied_model_gauss_commands_objects_dont_match(deep_copied_model):
@@ -133,7 +133,7 @@ def test_deep_copied_model_gauss_commands_have_same_properties(deep_copied_model
     for original_gauss, copied_gauss in zip(
         original.gauss_commands, copied.gauss_commands
     ):
-        assert gauss_commands_equivalent(
+        assert_gauss_commands_equivalent(
             original.gauss_commands[original_gauss], copied.gauss_commands[copied_gauss]
         )
 
@@ -150,7 +150,7 @@ def test_deep_copied_model_components_have_same_properties(deep_copied_model):
     for original_component, copied_component in zip(
         original.components, copied.components
     ):
-        assert model_elements_equivalent(original_component, copied_component)
+        assert_model_elements_equivalent(original_component, copied_component)
 
 
 def test_deep_copied_model_detectors_objects_dont_match(deep_copied_model):
@@ -163,7 +163,7 @@ def test_deep_copied_model_detectors_have_same_properties(deep_copied_model):
     """Check that deep copied model detectors have the same properties."""
     original, copied = deep_copied_model
     for original_detector, copied_detector in zip(original.detectors, copied.detectors):
-        assert detectors_equivalent(original_detector, copied_detector)
+        assert_detectors_equivalent(original_detector, copied_detector)
 
 
 def test_deep_copied_model_elements_objects_dont_match(deep_copied_model):

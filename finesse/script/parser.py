@@ -4,11 +4,11 @@
 
 import logging
 
-from finesse.exceptions import KatParserError
-from finesse.script.base import BaseKatParser
-from finesse.script.spec import KatSpec
-from finesse.script.lexer import KatLEX
-from finesse.script.grammar import KatYACC, ModelParameterClosure, FunctionClosure
+from .base import BaseKatParser
+from .spec import KatSpec
+from .lexer import KatLEX
+from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
+from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -156,7 +156,7 @@ class KatParser(BaseKatParser):
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
                     # set the model field, etc.
-                    spec.execute(model, field, *args, **kwargs)
+                    spec.apply(model, field, *args, **kwargs)
                 except Exception as e:
                     # Raise exception with bad line.
                     raise KatParserError.with_parsed_instruction(
@@ -180,20 +180,28 @@ class KatParser(BaseKatParser):
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
                     # Find the line the instruction was on.
-                    for field, (args, kwargs, lineno) in parser.instructions[
-                        namespace
-                    ].items():
-                        if field != el.name:
-                            continue
+                    parsed = self._parsed_field(parser, namespace, el.name)
 
-                        raise KatParserError.with_parsed_instruction(
-                            e,
-                            parser_spec.namespace_field_spec(namespace, el.name),
-                            lineno,
-                            self.text,
-                        ) from e
+                    if parsed is None:
+                        # Just reraise.
+                        raise e
 
-                    # Otherwise just raise.
-                    raise e
+                    _, _, lineno = parsed
+
+                    raise KatParserError.with_parsed_instruction(
+                        e,
+                        parser_spec.namespace_field_spec(namespace, el.name),
+                        lineno,
+                        self.text,
+                    ) from e
 
         return model
+
+    def _parsed_field(self, parser, namespace, field):
+        """Get the parsed instance of the specified namespace and field."""
+        if namespace in parser.instructions and field in parser.instructions[namespace]:
+            return parser.instructions[namespace][field]
+
+    def _has_parsed_field(self, parser, namespace, field):
+        """Check if the parsed script has at least one of the specified field and namespace."""
+        return self._parsed_field(parser, namespace, field) is not None

@@ -1,10 +1,11 @@
-"""Parsing of both Finesse 3 model files and Finesse 2 kat files."""
+"""Parsing and unparsing of Finesse kat files and models."""
 
 from .parser import KatParser, KatParserError
 from .legacy import KatParser as LegacyKatParser
+from .generator import KatGenerator
 
 
-def parse(text, model=None, **kwargs):
+def parse(text, model=None):
     """Parse kat script into a model.
 
     Parameters
@@ -21,10 +22,10 @@ def parse(text, model=None, **kwargs):
         The parsed model.
     """
     parser = KatParser()
-    return parser.parse(text, model=model, **kwargs)
+    return parser.parse(text, model=model)
 
 
-def parse_file(path, model=None, **kwargs):
+def parse_file(path, model=None):
     """Parse kat script from a file into a model.
 
     Parameters
@@ -41,10 +42,10 @@ def parse_file(path, model=None, **kwargs):
         The parsed model.
     """
     parser = KatParser()
-    return parser.parse_file(path, model=model, **kwargs)
+    return parser.parse_file(path, model=model)
 
 
-def parse_legacy(text, model=None, ignored_blocks=None, **kwargs):
+def parse_legacy(text, model=None, ignored_blocks=None):
     """Parse kat script into a model.
 
     Parameters
@@ -65,10 +66,10 @@ def parse_legacy(text, model=None, ignored_blocks=None, **kwargs):
         The parsed model.
     """
     parser = LegacyKatParser()
-    return parser.parse(text, model=model, ignored_blocks=ignored_blocks, **kwargs)
+    return parser.parse(text, model=model, ignored_blocks=ignored_blocks)
 
 
-def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
+def parse_legacy_file(path, model=None, ignored_blocks=None):
     """Parse kat script from a file into a model.
 
     Parameters
@@ -89,7 +90,52 @@ def parse_legacy_file(path, model=None, ignored_blocks=None, **kwargs):
         The parsed model.
     """
     parser = LegacyKatParser()
-    return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks, **kwargs)
+    return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks)
 
 
-__all__ = ("KatParserError", "parse")
+def unparse(model, **kwargs):
+    """Serialise a model to kat script.
+
+    Parameters
+    ----------
+    model : :class:`.Model`
+        The Finesse model to generate kat script for.
+
+    Returns
+    -------
+    str
+        The generated kat script.
+    """
+    generator = KatGenerator()
+    return generator.dump(model, **kwargs)
+
+
+def unparse_file(path, model, **kwargs):
+    """Serialise a model to kat script in a file.
+
+    Parameters
+    ----------
+    path : str
+        The kat file path to parse.
+
+    model : :class:`.Model`
+        The Finesse model to generate kat script for.
+
+    Returns
+    -------
+    str
+        The generated kat script.
+    """
+    generator = KatGenerator()
+    return generator.dump_file(path, model, **kwargs)
+
+
+__all__ = (
+    "KatParserError",
+    "parse",
+    "parse_file",
+    "parse_legacy",
+    "parse_legacy_file",
+    "unparse",
+    "unparse_file",
+)

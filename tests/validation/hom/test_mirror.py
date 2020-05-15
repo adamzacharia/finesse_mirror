@@ -32,7 +32,7 @@ def sol():
     ad f ITM.p1.o -&fsig.f n=0 m=1
 
     gauss g1 L0.p1.o z=0 w0=1e-3
-    maxtem 1
+    modes maxtem=1
     """
     )
     kat.L0.tem(0, 0, P00, 0)

@@ -16,7 +16,7 @@ m ITM R=0.99 T=0.01 Rc=inf
 s CAV ITM.p2 ETM.p1 L=1
 m ETM R=0.99 T=0.01 Rc=10 xbeta=20e-6
 
-maxtem 12
+modes maxtem=12
 
 gauss gL0 L0.p1.o q=(-0.2+2.5j)
 cav FP ITM.p2.o ITM.p2.i

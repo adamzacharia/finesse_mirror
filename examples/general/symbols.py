@@ -2,7 +2,6 @@
 Not really a concrete test but a bunch of random symbol stuff from a notebook that should all run without exceptions
 """
 import finesse
-from finesse.parse.legacy import KatParser
 
 kat = finesse.Model()
 
@@ -34,11 +33,10 @@ kat.eo1.f = kat.fmod.value
 kat.eo1.f
 
 import math
-import cmath
 
-cos = lambda x: finesse.element.Operation(math.cos, x)
-sin = lambda x: finesse.element.Operation(math.sin, x)
-atan2 = lambda y, x: finesse.element.Operation(math.atan2, y, x)
+cos = lambda x: finesse.element.Operation("cos", math.cos, x)
+sin = lambda x: finesse.element.Operation("sin", math.sin, x)
+atan2 = lambda y, x: finesse.element.Operation("atan2", math.atan2, y, x)
 
 sin(cos(kat.fmod.value.ref * 2)) * atan2(kat.fmod.value.ref, 2)
 
@@ -47,10 +45,8 @@ kat.fmod.f = 45000
 
 import numpy as np
 
-angle = lambda x: finesse.element.Operation(np.angle, x)
+angle = lambda x: finesse.element.Operation("angle", np.angle, x)
 f"{angle(1+1j)} = {angle(1+1j).eval()}"
-
-import numpy as np
 
 y = kat.eo1.f.ref + kat.l1.f.ref
 y.eval(subs={kat.fmod.value: np.linspace(0, 100, 5)})

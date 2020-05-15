@@ -2,7 +2,7 @@
 
 from tempfile import NamedTemporaryFile
 import pytest
-from ....util import models_equivalent
+from ....util import assert_models_equivalent
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def test_parse_function_is_same_as_model_parse_method(parser, model, model_kat_s
     direct_model = parser.parse(model_kat_script)
     model.parse(model_kat_script)
 
-    assert models_equivalent(direct_model, model)
+    assert_models_equivalent(direct_model, model)
 
 
 def test_parse_is_same_as_parse_file(parser, model_kat_script):
@@ -37,4 +37,4 @@ def test_parse_is_same_as_parse_file(parser, model_kat_script):
         fp.flush()
         model_via_file = parser.parse_file(fp.name)
 
-    assert models_equivalent(model_via_string, model_via_file)
+    assert_models_equivalent(model_via_string, model_via_file)

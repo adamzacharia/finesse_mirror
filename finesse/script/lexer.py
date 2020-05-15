@@ -6,7 +6,7 @@ import logging
 import re
 from sly import Lexer
 
-from finesse.script.spec import KatSpec
+from .spec import KatSpec
 
 LOGGER = logging.getLogger(__name__)
 
@@ -143,6 +143,7 @@ class KatParameterLEX(Lexer):
         FLOORDIVIDE,
         POWER,
         COMMA,
+        NONE,
         BOOLEAN,
         SINGLE_QUOTED_STRING,
         DOUBLE_QUOTED_STRING,
@@ -228,6 +229,11 @@ class KatParameterLEX(Lexer):
             LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
             return t
+
+    @_(r"none")
+    def NONE(self, t):
+        t.value = None
+        return t
 
     @_(r"true|false")
     def BOOLEAN(self, t):

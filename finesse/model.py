@@ -579,7 +579,7 @@ class Model:
 
         self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
 
-    def select_modes(self, select, maxtem=None):
+    def select_modes(self, select=None, maxtem=None):
         """Select the HOM indices to include in the model.
 
         Parameters
@@ -608,6 +608,13 @@ class Model:
 
         See :func:`finesse.utilities.homs.make_modes`.
         """
+        # FIXME: remove this check once this method supports arbitrary mode definitions as discussed
+        # in #132...
+        if select is None:
+            LOGGER.warning("Ignoring select=None until #132 is implemented.")
+            self.maxtem = maxtem
+            return
+
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
@@ -1227,7 +1234,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.script import parse
+        from .script import parse
 
         parse(text, model=self)
 
@@ -1239,7 +1246,7 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.script import parse_file
+        from .script import parse_file
 
         parse_file(path, model=self)
 
@@ -1251,7 +1258,7 @@ class Model:
         text : :class:`str`
             The kat script to parse.
         """
-        from finesse.script import parse_legacy
+        from .script import parse_legacy
 
         parse_legacy(text, model=self)
 
@@ -1264,9 +1271,51 @@ class Model:
         path : :class:`str`
             The kat file path to parse.
         """
-        from finesse.script import parse_legacy_file
+        from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
+
+    def unparse(self, **kwargs):
+        """Serialise the model to kat script.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Returns
+        -------
+        str
+            The generated kat script.
+        """
+        from .script import unparse
+
+        return unparse(self, **kwargs)
+
+    def unparse_file(self, path, **kwargs):
+        """Serialise the model to kat script in a file.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Parameters
+        ----------
+        path : str
+            The kat file path to parse.
+        """
+        from .script import unparse_file
+
+        return unparse_file(self, path, **kwargs)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1

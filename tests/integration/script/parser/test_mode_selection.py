@@ -5,27 +5,6 @@ import numpy as np
 from finesse.script import KatParserError
 
 
-def test_maxtem_off(parser):
-    """Test HOMs when maxtem set to off."""
-    model = parser.parse("maxtem off")
-    assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem is None
-
-
-def test_maxtem_zero(parser):
-    """Test HOMs when maxtem set to 0."""
-    model = parser.parse("maxtem 0")
-    assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem == 0
-
-
-def test_maxtem_on(parser):
-    """Test HOMs when maxtem set to 2."""
-    model = parser.parse("maxtem 2")
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
-    assert model.maxtem == 2
-
-
 def test_even_modes_specify_maxtem(parser):
     """Test HOMs when modes set to even."""
     model = parser.parse("modes even 4")

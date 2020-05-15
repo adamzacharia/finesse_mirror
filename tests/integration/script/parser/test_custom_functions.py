@@ -1,32 +1,23 @@
 """Kat file parser custom function tests."""
 
-import operator
-import pytest
-from finesse.element import Operation, CONSTANTS
-
-my_function = lambda x: Operation(operator.abs, x)
-my_function_customop = lambda x: Operation(lambda x: x ** 3, x)
+from finesse.element import CONSTANTS
 
 
-def test_custom_function_registration__builtin_operator(parser, mock_katspec_instance):
-    """Test that registering a custom function with a built-in operator works."""
-    mock_katspec_instance.register_function("customfunc", my_function)
+def test_custom_function_registration__one_arg(
+    parser, mock_katspec_instance, custom_function_1
+):
+    """Test that registering a custom function with one argument works."""
+    mock_katspec_instance.register_function("custom_function", custom_function_1)
 
-    model = parser.parse("laser l1 P=customfunc(pi)")
-    assert model.l1.P.eval() == float(CONSTANTS["pi"])
-
-
-def test_custom_function_registration__custom_operator(parser, mock_katspec_instance):
-    """Test that registering a custom function with a custom operator works."""
-    mock_katspec_instance.register_function("customfunc", my_function_customop)
-
-    model = parser.parse("laser l1 P=customfunc(pi)")
+    model = parser.parse("laser l1 P=custom_function(pi)")
     assert model.l1.P.eval() == float(CONSTANTS["pi"]) ** 3
 
 
-def test_custom_function_registration__existing_name_invalid(
-    parser, mock_katspec_instance
+def test_custom_function_registration__two_args(
+    parser, mock_katspec_instance, custom_function_2
 ):
-    """Test that trying to register a custom function with an existing name throws an error."""
-    with pytest.raises(ValueError):
-        mock_katspec_instance.register_function("abs", my_function)
+    """Test that registering a custom function with two arguments works."""
+    mock_katspec_instance.register_function("custom_function", custom_function_2)
+
+    model = parser.parse("laser l1 P=custom_function(pi, pi)")
+    assert model.l1.P.eval() == float(CONSTANTS["pi"] * CONSTANTS["pi"])

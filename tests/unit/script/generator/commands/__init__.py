@@ -1,0 +1,1 @@
+"""Command generator unit tests."""

@@ -28,44 +28,43 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda opfn: lambda self, other: Operation(opfn, self, other)
-MAKE_ROP = lambda opfn: lambda self, other: Operation(opfn, other, self)
+MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, other)
+MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
-# Operations between two variables.
+
+# Supported operators.
 OPERATORS = {
-    "__add__": MAKE_LOP(operator.add),
-    "__sub__": MAKE_LOP(operator.sub),
-    "__mul__": MAKE_LOP(operator.mul),
-    "__radd__": MAKE_ROP(operator.add),
-    "__rsub__": MAKE_ROP(operator.sub),
-    "__rmul__": MAKE_ROP(operator.mul),
-    "__pow__": MAKE_LOP(operator.pow),
-    "__truediv__": MAKE_LOP(operator.truediv),
-    "__rtruediv__": MAKE_ROP(operator.truediv),
-    "__floordiv__": MAKE_LOP(operator.floordiv),
-    "__rfloordiv__": MAKE_ROP(operator.floordiv),
-    "__matmul__": MAKE_LOP(operator.matmul),
+    "__add__": MAKE_LOP("+", operator.add),
+    "__sub__": MAKE_LOP("-", operator.sub),
+    "__mul__": MAKE_LOP("*", operator.mul),
+    "__radd__": MAKE_ROP("+", operator.add),
+    "__rsub__": MAKE_ROP("-", operator.sub),
+    "__rmul__": MAKE_ROP("*", operator.mul),
+    "__pow__": MAKE_LOP("**", operator.pow),
+    "__truediv__": MAKE_LOP("/", operator.truediv),
+    "__rtruediv__": MAKE_ROP("/", operator.truediv),
+    "__floordiv__": MAKE_LOP("//", operator.floordiv),
+    "__rfloordiv__": MAKE_ROP("//", operator.floordiv),
+    "__matmul__": MAKE_LOP("@", operator.matmul),
 }
 
-# Operations on single variable.
-# NOTE: The keys here are used by the parser to recognise functions in kat script.
+# Built-in functions.
 FUNCTIONS = {
-    "abs": lambda x: Operation(operator.abs, x),
-    "neg": lambda x: Operation(operator.neg, x),
-    "pos": lambda x: Operation(operator.pos, x),
-    "conjugate": lambda x: Operation(np.conj, x),
-    "conj": lambda x: Operation(np.conj, x),
-    "real": lambda x: Operation(np.real, x),
-    "imag": lambda x: Operation(np.imag, x),
-    "exp": lambda x: Operation(np.exp, x),
-    "sin": lambda x: Operation(np.sin, x),
-    "arcsin": lambda x: Operation(np.arcsin, x),
-    "cos": lambda x: Operation(np.cos, x),
-    "arccos": lambda x: Operation(np.arccos, x),
-    "tan": lambda x: Operation(np.tan, x),
-    "arctan2": lambda y, x: Operation(np.arctan2, y, x),
-    "sqrt": lambda x: Operation(np.sqrt, x),
-    "radians": lambda x: Operation(np.radians, x),
+    "abs": lambda x: Operation("abs", operator.abs, x),
+    "neg": lambda x: Operation("neg", operator.neg, x),
+    "pos": lambda x: Operation("pos", operator.pos, x),
+    "conj": lambda x: Operation("conj", np.conj, x),
+    "real": lambda x: Operation("real", np.real, x),
+    "imag": lambda x: Operation("imag", np.imag, x),
+    "exp": lambda x: Operation("exp", np.exp, x),
+    "sin": lambda x: Operation("sin", np.sin, x),
+    "arcsin": lambda x: Operation("arcsin", np.arcsin, x),
+    "cos": lambda x: Operation("cos", np.cos, x),
+    "arccos": lambda x: Operation("arccos", np.arccos, x),
+    "tan": lambda x: Operation("tan", np.tan, x),
+    "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
+    "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
+    "radians": lambda x: Operation("radians", np.radians, x),
 }
 
 op_repr = {
@@ -160,7 +159,7 @@ class Symbol:
     __abs__ = FUNCTIONS["abs"]
     __neg__ = FUNCTIONS["neg"]
     __pos__ = FUNCTIONS["pos"]
-    conjugate = FUNCTIONS["conjugate"]
+    conjugate = FUNCTIONS["conj"]
     conj = FUNCTIONS["conj"]
     real = FUNCTIONS["real"]
     imag = FUNCTIONS["imag"]
@@ -267,14 +266,14 @@ class Operation(Symbol):
         import math
         import cmath
 
-        cos   = lambda x: finesse.element.Operation(math.cos, x)
-        sin   = lambda x: finesse.element.Operation(math.sin, x)
-        atan2 = lambda y, x: finesse.element.Operation(math.atan2, y, x)
+        cos   = lambda x: finesse.element.Operation("cos", math.cos, x)
+        sin   = lambda x: finesse.element.Operation("sin", math.sin, x)
+        atan2 = lambda y, x: finesse.element.Operation("atan2", math.atan2, y, x)
 
     Complex math can also be used::
 
         import numpy as np
-        angle = lambda x: finesse.element.Operation(np.angle, x)
+        angle = lambda x: finesse.element.Operation("angle", np.angle, x)
         print(f"{angle(1+1j)} = {angle(1+1j).eval()}")
 
     The equality operator is overridden to provide a very basic
@@ -285,9 +284,23 @@ class Operation(Symbol):
         >>> y+x == x+y # False
 
     This could be fixed by making operators more
+
+    Parameters
+    ----------
+    name : str
+        The operation name. This is used for dumping operations to kat script.
+
+    operation : callable
+        The function to pass the arguments of this operation to.
+
+    Other Parameters
+    ----------------
+    *args
+        The arguments to pass to `operation` during a call.
     """
 
-    def __init__(self, operation, *args):
+    def __init__(self, name, operation, *args):
+        self.name = str(name)
         self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
@@ -614,6 +627,13 @@ cdef class Parameter:
     @property
     def name(self):
         return self.__name
+
+    @property
+    def full_name(self):
+        """
+        :getter: The full name of the parameter: {component name}.{parameter name}.
+        """
+        return f"{self.component.name}.{self.name}"
 
     @property
     def component(self):

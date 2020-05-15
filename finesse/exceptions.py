@@ -3,7 +3,7 @@
 import sys
 import traceback
 import re
-from finesse.utilities.misc import Singleton
+from finesse.utilities.misc import Singleton, ngettext
 
 
 try:
@@ -204,8 +204,8 @@ class KatParserError(ValueError):  # __NODOC__
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        spec : :class:`.spec.ProdSpec`
-            The parsed instruction's production specification.
+        spec : :class:`.spec.InstructionAdapter`
+            The parsed instruction's adapter.
 
         lineno : int
             The line with the offending instruction. If None, the error is assumed to have occurred
@@ -300,7 +300,7 @@ class KatParserError(ValueError):  # __NODOC__
             return
 
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{spec.canonical_name}'", args[0])
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{spec.name}'", args[0])
 
         # List of supported arguments.
         arglist = ", ".join(spec.doc_parameters)
@@ -310,25 +310,23 @@ class KatParserError(ValueError):  # __NODOC__
             matches = re.findall(r"\b[0-9]+\b", msg)
 
             args_supported = spec.doc_nargs
-            argstr = "argument" if args_supported == 1 else "arguments"
+            argstr = ngettext(args_supported, "%d argument", "%d arguments")
 
             if len(matches) == 2:
                 num_given = int(matches[1]) - spec.doc_extra_nargs
-
-                wasstr = "was" if num_given == 1 else "were"
+                wasstr = ngettext(num_given, "was", "were", sub=False)
 
                 msg = (
-                    f"'{spec.canonical_name}' takes {args_supported} positional {argstr} "
-                    f"({arglist}) but {num_given} {wasstr} given"
+                    f"'{spec.name}' takes {args_supported} positional {argstr} ({arglist}) but "
+                    f"{num_given} {wasstr} given"
                 )
             elif len(matches) == 3:
                 # There are a variable number of arguments supported by the method.
                 num_given = int(matches[2]) - spec.doc_extra_nargs
-
-                wasstr = "was" if num_given == 1 else "were"
+                wasstr = ngettext(num_given, "was", "were", sub=False)
 
                 msg = (
-                    f"'{spec.canonical_name}' takes up to {args_supported} positional "
+                    f"'{spec.name}' takes up to {args_supported} positional "
                     f"arguments ({arglist}) but {num_given} {wasstr} given"
                 )
         # Replace the message "'function' got an unexpected keyword argument 'k'".
