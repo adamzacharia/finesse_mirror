@@ -25,13 +25,18 @@ pd R nITM1
 model = finesse.Model()
 model.parse_legacy(CODE)
 
+# out_3 = model.run()['R']
+
 profile()
 
 # import pykat
 
 # base = pykat.finesse.kat(kat_code=CODE)
 # base.verbose = False
-# base.parse("trace 32")
-# out = base.run()
-# print(out.stdout)
+# out_2 = base.run()['R']
+
+# import numpy as np
+
+# assert np.allclose(out_2, out_3)
+
 # profile("base.run()")

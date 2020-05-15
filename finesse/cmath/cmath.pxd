@@ -6,7 +6,6 @@ cimport numpy as np
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
-    double complex cpow(double complex x, double complex y)
     double carg(double complex z)
     double complex cexp(double complex z)
     double cimag(double complex z)

@@ -25,9 +25,9 @@ cimport numpy as np
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
-    double complex cpow(double complex x, double complex y)
     double carg(double complex z)
     double complex cexp(double complex z)
+    double complex clog(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
     double complex csqrt(double complex z)
@@ -106,11 +106,16 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t pow(complex_t z, double n) nogil:
-        # NOTE cpow is implementation-dependent, so adding check here
-        #      first to avoid problems with (0+0i)^0
         if n == 0.0:
             return COMPLEX_1
-        return cpow(z, n)
+
+        if z == COMPLEX_0:
+            return COMPLEX_0
+
+        if n == 1.0:
+            return z
+
+        return cexp(n * clog(z))
 
     @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1:
