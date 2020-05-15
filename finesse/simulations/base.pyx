@@ -18,24 +18,28 @@ from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
     initialise_knm_workspaces as init_mirror_knm_ws,
     flag_changing_knm_workspaces as flag_changing_mirror_knm,
+    update_changing_knm_workspaces as update_mirror_knm_ws,
     compute_scattering_matrices as compute_mirror_knm
 )
 from finesse.components.modal.beamsplitter cimport (
     BeamsplitterWorkspace,
     initialise_knm_workspaces as init_bs_knm_ws,
     flag_changing_knm_workspaces as flag_changing_bs_knm,
+    update_changing_knm_workspaces as update_bs_knm_ws,
     compute_scattering_matrices as compute_bs_knm
 )
 from finesse.components.modal.lens cimport (
     LensWorkspace,
     initialise_knm_workspaces as init_lens_knm_ws,
     flag_changing_knm_workspaces as flag_changing_lens_knm,
+    update_changing_knm_workspaces as update_lens_knm_ws,
     compute_scattering_matrices as compute_lens_knm
 )
 from finesse.components.modal.modulator cimport (
     ModulatorWorkspace,
     initialise_knm_workspaces as init_mod_knm_ws,
     flag_changing_knm_workspaces as flag_changing_mod_knm,
+    update_changing_knm_workspaces as update_mod_knm_ws,
     compute_scattering_matrices as compute_mod_knm
 )
 from finesse.components.modal.space cimport (
@@ -457,18 +461,31 @@ cdef class BaseSimulation:
         #         comp._fill_qnoise_rhs(self)
 
     cdef void compute_knm_matrices(self):
-        cdef ConnectorWorkspace ws
+        cdef:
+            ConnectorWorkspace ws
+            MirrorWorkspace mws
+            BeamsplitterWorkspace bws
+            LensWorkspace lws
+            ModulatorWorkspace mdws
+
         for ws in self.to_scatter_matrix_compute:
-            # TODO (sjr) is this update call needed here?
             ws.update_parameter_values()
             if isinstance(ws, MirrorWorkspace):
-                compute_mirror_knm(<MirrorWorkspace>ws)
+                mws = <MirrorWorkspace> ws
+                update_mirror_knm_ws(mws)
+                compute_mirror_knm(mws)
             elif isinstance(ws, BeamsplitterWorkspace):
-                compute_bs_knm(<BeamsplitterWorkspace>ws)
+                bws = <BeamsplitterWorkspace> ws
+                update_bs_knm_ws(bws)
+                compute_bs_knm(bws)
             elif isinstance(ws, LensWorkspace):
-                compute_lens_knm(<LensWorkspace>ws)
+                lws = <LensWorkspace> ws
+                update_lens_knm_ws(lws)
+                compute_lens_knm(lws)
             elif isinstance(ws, ModulatorWorkspace):
-                compute_mod_knm(<ModulatorWorkspace>ws)
+                mdws = <ModulatorWorkspace> ws
+                update_mod_knm_ws(mdws)
+                compute_mod_knm(mdws)
             # TODO (sjr) Isolator
 
     cdef void set_gouy_phases(self):
@@ -659,9 +676,6 @@ cdef class BaseSimulation:
         self.any_frequencies_changing = any(tmp)
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
-        # TODO (sjr) The compute_X_knm calls here will be moved out of here
-        #            and into an initial_knm_matrices method within the next
-        #            couple of commits
         if isinstance(ws, MirrorWorkspace):
             init_mirror_knm_ws(<MirrorWorkspace>ws)
         elif isinstance(ws, BeamsplitterWorkspace):

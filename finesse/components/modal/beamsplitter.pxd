@@ -164,4 +164,5 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws)
 
 cdef void initialise_knm_workspaces(BeamsplitterWorkspace ws)
 cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws)
+cdef void update_changing_knm_workspaces(BeamsplitterWorkspace ws)
 cdef void compute_scattering_matrices(BeamsplitterWorkspace ws)

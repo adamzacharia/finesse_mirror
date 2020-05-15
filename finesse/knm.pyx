@@ -262,21 +262,27 @@ cdef class KnmWorkspace:
     def __init__(
         self,
         complex_t q1, complex_t q2,
-        double gamma,
+        double beta, double beta_factor,
         double nr, double lambda0,
-        bint is_changing=True,
+        bint is_mismatch_changing=True,
+        bint is_alignment_changing=False,
     ):
         self.nr = nr
         self.lambda0 = lambda0
+        self.beta_factor = beta_factor
 
         self.compute_mismatch_params(q1, q2)
-        self.compute_misalignment_params(gamma)
+        self.compute_misalignment_params(beta)
 
-        self.is_changing = is_changing
+        self.is_mm_changing = is_mismatch_changing
+        self.is_alignment_changing = is_alignment_changing
 
-    cdef void recompute_cache(self, complex_t q1, complex_t q2, double gamma) nogil:
+    cdef bint is_changing(self) nogil:
+        return self.is_mm_changing or self.is_alignment_changing
+
+    cdef void recompute_cache(self, complex_t q1, complex_t q2, double beta) nogil:
         self.compute_mismatch_params(q1, q2)
-        self.compute_misalignment_params(gamma)
+        self.compute_misalignment_params(beta)
 
     cdef void compute_mismatch_params(self, complex_t q1, complex_t q2) nogil:
         cdef:
@@ -307,20 +313,20 @@ cdef class KnmWorkspace:
             self.F = 0.5 * self.K_conj
             self.FS = 0.5 * K / (1.0 + self.K0)
 
-    cdef void compute_misalignment_params(self, double gamma) nogil:
+    cdef void compute_misalignment_params(self, double beta) nogil:
         cdef:
             double Theta, gg0, z2z0
             complex_t x1, x2
 
-        self.gamma = gamma
-        self.aligned = gamma == 0.0
+        self.gamma = self.beta_factor * beta
+        self.aligned = self.gamma == 0.0
         if self.aligned:
             self.X = COMPLEX_0
             self.XS = COMPLEX_0
             self.ex = COMPLEX_0
         else:
             Theta = Gaussian.w0_size(self.q2, self.nr, self.lambda0) / Gaussian.z_R(self.q2)
-            gg0 = gamma / Theta
+            gg0 = self.gamma / Theta
             z2z0 = Gaussian.z_q(self.q2) / Gaussian.z_R(self.q2)
 
             x1 = (z2z0 + 0.0j) - COMPLEX_I
@@ -460,14 +466,22 @@ cdef complex_t k_mm(
         complex_t out2
         complex_t sg, su
 
-    out1 = Math.msign(m2)
-    out2 = (
-        ComplexMath.pow(COMPLEX_1 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
-        sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
-    )
+        complex_t X = kws.X
+        complex_t XS = kws.XS
+        complex_t F = kws.F
+        complex_t FS = kws.FS
 
-    sg = S_g(kws.X, kws.XS, kws.F, kws.FS, m1, m2)
-    su = S_u(kws.X, kws.XS, kws.F, kws.FS, m1, m2)
+    out1 = Math.msign(m2)
+    if kws.matched:
+        out2 = sqrt(Math.factorial(m1) * Math.factorial(m2))
+    else:
+        out2 = (
+            ComplexMath.pow(COMPLEX_1 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
+            sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
+        )
+
+    sg = S_g(X, XS, F, FS, m1, m2)
+    su = S_u(X, XS, F, FS, m1, m2)
 
     if kws.aligned:
         return out1 * out2 * (sg - su)
@@ -517,8 +531,6 @@ cdef void _bayer_helms_outer_loop(
             n1, m1, n2, m2, kws_x, kws_y
         )
 
-## TODO (sjr) The below functions should be made cdef declared as nogil too as they should
-##            be used in pure C mode to allow parallel execution of scatter matrices
 
 cdef void compute_knm_matrix_bh(
     KnmWorkspace kws_x, KnmWorkspace kws_y,

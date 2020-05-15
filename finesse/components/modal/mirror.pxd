@@ -120,4 +120,5 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws)
 cdef void flag_changing_knm_workspaces(MirrorWorkspace ws)
+cdef void update_changing_knm_workspaces(MirrorWorkspace ws)
 cdef void compute_scattering_matrices(MirrorWorkspace ws)

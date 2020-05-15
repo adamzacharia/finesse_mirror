@@ -25,11 +25,13 @@ cdef class KnmWorkspace:
     cdef readonly:
         bint matched
         bint aligned
-        bint is_changing
+        bint is_mm_changing
+        bint is_alignment_changing
     cdef:
         complex_t q1
         complex_t q2
-        complex_t gamma
+        double beta_factor
+        double gamma
         double nr
         double lambda0
 
@@ -47,6 +49,7 @@ cdef class KnmWorkspace:
 
         complex_t ex
 
+    cdef bint is_changing(self) nogil
     cdef void recompute_cache(self, complex_t q1, complex_t q2, double gamma) nogil
     cdef void compute_mismatch_params(self, complex_t q1, complex_t q2) nogil
     cdef void compute_misalignment_params(self, double gamma) nogil

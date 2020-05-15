@@ -62,4 +62,5 @@ cdef class LensWorkspace(ConnectorWorkspace):
 
 cdef void initialise_knm_workspaces(LensWorkspace ws)
 cdef void flag_changing_knm_workspaces(LensWorkspace ws)
+cdef void update_changing_knm_workspaces(LensWorkspace ws)
 cdef void compute_scattering_matrices(LensWorkspace ws)

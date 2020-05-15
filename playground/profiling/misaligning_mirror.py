@@ -5,9 +5,7 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Model()
-model.parse_legacy(
-    """
+CODE = """
 l L0 1 0 n0
 
 s s0 1 n0 nITM1
@@ -23,6 +21,17 @@ xaxis ITM xbeta lin 0 100u 100
 
 pd R nITM1
 """
-)
+
+model = finesse.Model()
+model.parse_legacy(CODE)
 
 profile()
+
+# import pykat
+
+# base = pykat.finesse.kat(kat_code=CODE)
+# base.verbose = False
+# base.parse("trace 32")
+# out = base.run()
+# print(out.stdout)
+# profile("base.run()")
