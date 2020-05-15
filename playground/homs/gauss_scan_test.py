@@ -13,7 +13,7 @@ m ETM R=0.99 T=0.01 Rc=2.5
 
 gauss gL0 L0.p1.o w0=1m z=-0.3
 
-maxtem 4
+modes maxtem=4
 
 pd trns ETM.p2.o
 

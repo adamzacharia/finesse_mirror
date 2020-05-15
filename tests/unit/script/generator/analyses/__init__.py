@@ -1,0 +1,1 @@
+"""Analysis generator unit tests."""

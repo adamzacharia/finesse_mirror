@@ -72,7 +72,7 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     m ITM R=0.99 T=0.01
 
     gauss gL0 L0.p1.o q=(-2+3j)
-    maxtem 2
+    modes maxtem=2
 
     # a FieldPixel detector - defaults to x = y = 0 and f = 0
     fpx refl_px ITM.p1.o
@@ -107,7 +107,7 @@ image, in terms of the intensity, is computed and plotted using a :class:`.CCDSc
     m ITM R=0.99 T=0.01
 
     gauss gL0 L0.p1.o q=(-2+3j)
-    maxtem 2
+    modes maxtem=2
     """
     )
 

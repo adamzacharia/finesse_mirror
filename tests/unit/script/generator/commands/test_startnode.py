@@ -1,0 +1,26 @@
+"""Kat script startnode command generator unit tests."""
+
+import pytest
+from finesse import Model
+from finesse.components import Laser
+
+
+@pytest.fixture
+def startnode_model():
+    model = Model()
+    model.add(Laser("l1"))
+    return model
+
+
+def test_startnode_canonical(generator, startnode_model):
+    """Test dumped canonical kat script for startnode command."""
+    # No start node by default.
+    assert generator.command_script(startnode_model, "model", "startnode") is None
+
+    startnode_model.startnode = None
+    assert generator.command_script(startnode_model, "model", "startnode") is None
+
+    startnode_model.startnode = startnode_model.l1.p1.o
+    assert generator.command_script(startnode_model, "model", "startnode") == [
+        "model startnode l1.p1.o"
+    ]

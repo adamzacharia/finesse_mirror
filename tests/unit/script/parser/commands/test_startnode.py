@@ -1,6 +1,6 @@
 """Test startnode command parsing."""
 
-from .....util import nodes_equivalent
+from .....util import assert_nodes_equivalent
 
 
 def test_startnode(parser):
@@ -11,7 +11,7 @@ def test_startnode(parser):
     model startnode bs1.p1.o
     """
     )
-    assert nodes_equivalent(model.startnode, model.bs1.p1.o)
+    assert_nodes_equivalent(model.startnode, model.bs1.p1.o)
 
 
 def test_startnode_implied_namespace(parser):
@@ -30,4 +30,4 @@ def test_startnode_implied_namespace(parser):
     """
     )
 
-    assert nodes_equivalent(model_with.startnode, model_without.startnode)
+    assert_nodes_equivalent(model_with.startnode, model_without.startnode)

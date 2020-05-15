@@ -2,7 +2,7 @@
 
 import pytest
 from finesse import Model
-from finesse.script import KatParser, LegacyKatParser
+from finesse.script import KatParser, LegacyKatParser, KatGenerator
 from finesse.script.spec import KatSpec
 
 
@@ -22,6 +22,12 @@ def parser():
 def legacy_parser():
     """Kat legacy parser object."""
     return LegacyKatParser()
+
+
+@pytest.fixture(scope="module")
+def generator():
+    """Kat generator object."""
+    return KatGenerator()
 
 
 @pytest.fixture

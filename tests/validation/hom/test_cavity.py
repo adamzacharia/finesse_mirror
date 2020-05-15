@@ -26,7 +26,7 @@ pd Pcirc ITM.p2.o
 
 xaxis ETM.phi lin -90 90 20
 cav c1 ITM.p2.o
-maxtem 1
+modes maxtem=1
 """
     )
     kat.L0.tem(0, 0, 1, 0)

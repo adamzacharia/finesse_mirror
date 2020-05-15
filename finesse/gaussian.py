@@ -8,7 +8,13 @@ import numpy as np
 from finesse import _CONFIG
 
 from finesse.enums import BeamParamSetState
-from finesse.element import model_parameter, Rebuild, ModelElement, Symbol, Operation
+from finesse.element import (
+    model_parameter,
+    Rebuild,
+    ModelElement,
+    Symbol,
+    FUNCTIONS,
+)
 from finesse.utilities.maths import complex_equal, transform_q
 
 
@@ -517,7 +523,7 @@ class BeamParam:
         q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
         if self.__symbolic:
-            atan2 = lambda y, x: Operation(np.arctan2, y, x)
+            atan2 = FUNCTIONS["arctan2"]
             z_ = q.real()
             zr_ = q.imag()
         else:

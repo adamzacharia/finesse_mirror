@@ -273,7 +273,7 @@ class Noxaxis(StepParamND):
 
 class XNaxis(StepParamND):
     def __init__(
-        self, name, *args, **kwargs,
+        self, name, *args, pre_step=None, post_step=None, on_complete=None,
     ):
         if len(args) % 6 != 0:
             raise Exception(
@@ -296,7 +296,11 @@ class XNaxis(StepParamND):
             new_args.append(args[i + 5])
 
         super().__init__(
-            name, *new_args, **kwargs,
+            name,
+            *new_args,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
     def setup(self, s_prev, model):
@@ -364,6 +368,9 @@ class Xaxis(XNaxis):
         Number of steps between start and end.
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+
+    Other Parameters
+    ----------------
     name : str, optional
         Name used for storage of the results; defaults to "xaxis".
     """
@@ -377,10 +384,23 @@ class Xaxis(XNaxis):
         steps,
         *,
         offset=False,
+        pre_step=None,
+        post_step=None,
+        on_complete=None,
         name="xaxis",
-        **kwargs,
     ):
-        super().__init__(name, parameter, mode, start, stop, steps, offset, **kwargs)
+        super().__init__(
+            name,
+            parameter,
+            mode,
+            start,
+            stop,
+            steps,
+            offset,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
+        )
 
 
 class X2axis(XNaxis):
@@ -399,8 +419,10 @@ class X2axis(XNaxis):
         *,
         offset1=False,
         offset2=False,
+        pre_step=None,
+        post_step=None,
+        on_complete=None,
         name="x2axis",
-        **kwargs,
     ):
         super().__init__(
             name,
@@ -416,7 +438,9 @@ class X2axis(XNaxis):
             stop2,
             steps2,
             offset2,
-            **kwargs,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
 
@@ -442,8 +466,10 @@ class X3axis(XNaxis):
         offset1=False,
         offset2=False,
         offset3=False,
+        pre_step=None,
+        post_step=None,
+        on_complete=None,
         name="x3axis",
-        **kwargs,
     ):
         super().__init__(
             name,
@@ -465,7 +491,9 @@ class X3axis(XNaxis):
             stop3,
             steps3,
             offset3,
-            **kwargs,
+            pre_step=pre_step,
+            post_step=post_step,
+            on_complete=on_complete,
         )
 
 

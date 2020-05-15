@@ -22,6 +22,11 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         model : :class:`.Model`, optional
             Model object to add components to. If not specified, a new model will be created.
 
+        Other Parameters
+        ----------------
+        kwargs
+            Anything else supported by the parser.
+
         Returns
         -------
         :class:`.Model`
@@ -48,6 +53,11 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         model : :class:`.Model`, optional
             Model object to add components to. If not specified, a new model will be created.
+
+        Other Parameters
+        ----------------
+        kwargs
+            Anything else supported by the parser.
         """
         LOGGER.info(f"Parsing kat script from path: {path}")
 
@@ -55,5 +65,60 @@ class BaseKatParser(metaclass=abc.ABCMeta):
             return self.parse(fobj.read(), model=model, **kwargs)
 
     @abc.abstractmethod
-    def _do_parse(self, text, model, **kwargs):
+    def _do_parse(self, text, model):
+        raise NotImplementedError
+
+
+class BaseKatGenerator(metaclass=abc.ABCMeta):
+    """Base kat generator defining the interface that concrete generators should implement."""
+
+    def dump(self, model, **kwargs):
+        """Serialise model to kat script and return as a string.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to serialise.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Returns
+        -------
+        str
+            The serialised model.
+        """
+        return "\n".join(self._do_generate(model, **kwargs))
+
+    def dump_file(self, path, model, **kwargs):
+        """Serialise model to kat script and store in a file.
+
+        Parameters
+        ----------
+        path : str
+            The path to save the kat script to.
+
+        model : :class:`.Model`
+            The model to serialise.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+        """
+        with open(path, "w") as fobj:
+            fobj.writelines(self.dump(model, **kwargs))
+
+    @abc.abstractmethod
+    def _do_generate(self, model, **kwargs):
         raise NotImplementedError

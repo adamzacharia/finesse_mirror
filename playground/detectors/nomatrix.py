@@ -13,7 +13,7 @@ m ITM R=0.99 T=0.01 Rc=-10
 s CAV ITM.p2 ETM.p1 L=1
 m ETM R=0.99 T=0.01 Rc=10
 
-maxtem 0
+modes maxtem=0
 
 cav FP ITM.p2.o ITM.p2.i
 
