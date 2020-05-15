@@ -46,9 +46,32 @@ def assert_model_elements_equivalent(comp_a, comp_b):
 
     assert comp_a.name == comp_a.name
     for param_a, param_b in zip(comp_a.parameters, comp_b.parameters):
-        assert (
-            param_a.eval() == param_b.eval()
-        ), f"{param_a!r} and {param_b!r} do not evaluate to the same value"
+        assert_parameters_equivalent(param_a, param_b)
+
+
+def assert_parameters_equivalent(param_a, param_b, expected=None):
+    """Check model parameter equality.
+
+    This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter` must be
+    hashable.
+    """
+    if not isinstance(param_a, param_b.__class__):
+        # Don't attempt to compare against unrelated types.
+        raise NotImplementedError(
+            f"Cannot compare {param_a!r} with type {type(param_b).__name__} to "
+            f"{param_a!r} with type {type(param_b).__name__}"
+        )
+
+    val_a = param_a.eval()
+    val_b = param_b.eval()
+
+    assert (
+        val_a == val_b
+    ), f"{param_a!r} and {param_b!r} do not evaluate to the same value"
+
+    if expected is not None:
+        assert val_a == expected, f"{param_a!r} != {expected}"
+        assert val_b == expected, f"{param_b!r} != {expected}"
 
 
 def assert_cavities_equivalent(cav_a, cav_b):
