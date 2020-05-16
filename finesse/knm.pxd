@@ -48,13 +48,14 @@ cdef struct KnmWorkspace:
     complex_t K_conj
     complex_t k1
     double K0
-
-    complex_t X
-    complex_t XS
     complex_t F
     complex_t FS
 
+    complex_t X
+    complex_t XS
     complex_t ex
+    double ex_cos_phase
+    double ex_sin_phase
 
 
 cdef void knm_ws_init(

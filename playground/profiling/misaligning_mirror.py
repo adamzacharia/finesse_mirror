@@ -26,17 +26,16 @@ model = finesse.Model()
 model.parse_legacy(CODE)
 
 # out_3 = model.run()['R']
-
 profile()
 
-# import pykat
+import pykat
 
-# base = pykat.finesse.kat(kat_code=CODE)
-# base.verbose = False
+base = pykat.finesse.kat(kat_code=CODE)
+base.verbose = False
 # out_2 = base.run()['R']
 
 # import numpy as np
 
 # assert np.allclose(out_2, out_3)
 
-# profile("base.run()")
+profile("base.run()")

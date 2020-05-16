@@ -16,7 +16,7 @@ cimport numpy as np
 import numpy as np
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
-from finesse.cmath.cmath cimport exp, sqrt # math.h functions
+from finesse.cmath.cmath cimport exp, sqrt, cos, sin # math.h functions
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
@@ -305,7 +305,7 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
     kws.matched = ComplexMath.eq(q1, q2)
     if kws.matched:
         kws.K_conj = COMPLEX_0
-        kws.k1 = COMPLEX_0
+        kws.k1 = COMPLEX_1
         kws.K0 = 0.0
         kws.FS = COMPLEX_0
         kws.F = COMPLEX_0
@@ -331,6 +331,9 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         kws.X = COMPLEX_0
         kws.XS = COMPLEX_0
         kws.ex = COMPLEX_0
+        # below not actually used when aligned but initialise anyway
+        kws.ex_cos_phase = 1.0
+        kws.ex_sin_phase = 0.0
     else:
         Theta = Gaussian.w0_size(kws.q2, kws.nr, kws.lambda0) / Gaussian.z_R(kws.q2)
         gg0 = kws.gamma / Theta
@@ -342,6 +345,10 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         kws.X = gg0 * x2 * kws.k1
         kws.XS = gg0 * x1 * kws.k1
         kws.ex = 0.5 * kws.XS * kws.X
+
+        # pre-compute the rotation phase for use in k_mm
+        kws.ex_cos_phase = cos(cimag(kws.ex))
+        kws.ex_sin_phase = -sin(cimag(kws.ex))
 
 
 cdef complex_t rev_gouy(
@@ -389,6 +396,9 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
                 ComplexMath.pow(XS, m1 - 2 * i) *
                 ComplexMath.pow(X, m2 - 2 * j)
             )
+            if nom1 == COMPLEX_0:
+                continue
+
             denom1 = (
                 Math.factorial(m1 - 2 * i) *
                 Math.factorial(m2 - 2 * j)
@@ -400,12 +410,16 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
                     ComplexMath.pow(FS, i - k) *
                     ComplexMath.pow(F, j - k)
                 )
+                if nom2 == COMPLEX_0:
+                    continue
+
                 denom2 = (
                     Math.factorial(2 * k) *
                     Math.factorial(i - k) *
                     Math.factorial(j - k)
                 )
                 z2 += nom2 * Math.msign(k) / denom2
+
             z += z1 * z2
 
     return z
@@ -445,6 +459,9 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
                 ComplexMath.pow(XS, m1 - 2 * i - 1) *
                 ComplexMath.pow(X, m2 - 2 * j - 1)
             )
+            if nom1 == COMPLEX_0:
+                continue
+
             denom1 = Math.factorial(m1 - 2 * i - 1) * Math.factorial(m2 - 2 * j - 1)
             z1 = nom1 * Math.msign(i) / denom1
             z2 = COMPLEX_0
@@ -453,12 +470,16 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
                     ComplexMath.pow(FS, i - k) *
                     ComplexMath.pow(F, j - k)
                 )
+                if nom2 == COMPLEX_0:
+                    continue
+
                 denom2 = (
                     Math.factorial(2 * k + 1) *
                     Math.factorial(i - k) *
                     Math.factorial(j - k)
                 )
                 z2 += nom2 * Math.msign(k) / denom2
+
             z += z1 * z2
 
     return z
@@ -493,7 +514,9 @@ cdef complex_t k_mm(
     if kws.aligned:
         return out1 * out2 * (sg - su)
 
-    return out1 * exp(-creal(kws.ex)) * ComplexMath.rotate(out2 * (sg - su), -cimag(kws.ex))
+    return out1 * exp(-creal(kws.ex)) * ComplexMath.rotate2(
+        out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
+    )
 
 
 cdef complex_t k_nmnm(

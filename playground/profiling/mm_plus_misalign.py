@@ -50,7 +50,7 @@ attr ETM Rcx 10
 attr ETM Rcy 10
 attr ETM xbeta 20u
 
-maxtem 10
+maxtem 12
 
 gauss* gL0 L0 n0 -0.2 2.5
 cav FP ITM nITM2 ETM nETM1
