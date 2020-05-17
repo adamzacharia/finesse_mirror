@@ -46,14 +46,20 @@ def nobuild_parser(monkeypatch):
 
         return args, kwargs
 
-    def assert_first_arg_equals(yacc, value, **kwargs):
+    def assert_first_arg_equals(yacc, expected, evaluate=False, **kwargs):
         args, _ = get_args(yacc, **kwargs)
         assert len(
             args
         ), "Parsed instruction must have at least one positional argument"
+
+        value = args[0]
+
+        if evaluate and hasattr(value, "eval"):
+            value = value.eval()
+
         assert (
-            args[0] == value
-        ), f"{args[0]} ({type(args[0])}) != {value} ({type(value)})"
+            value == expected
+        ), f"{value} ({type(value)}) != {expected} ({type(expected)})"
 
     struct = namedtuple("MockParser", ["get_args", "assert_first_arg_equals"])
     return struct(get_args, assert_first_arg_equals)

@@ -24,7 +24,7 @@ def _do_log(t, skipped=False):
     LOGGER.debug(f" lexer: {t.type}{ws}'{value}'{extra}")
 
 
-def normalise_whitespace(tokens):
+def normalise_bracket_whitespace(tokens):
     """Normalise the multi-line parameter whitespace tokens in the stream.
 
     This ignores successive whitespace tokens, and whitespace before and after token sequences
@@ -62,20 +62,6 @@ def normalise_whitespace(tokens):
 
     # Yield the last token.
     yield current_token
-
-
-def neighbours(iterable):
-    """Yield the previous and next values in addition to the current value from iterable.
-
-    Based on https://stackoverflow.com/a/323910/2251982.
-    """
-    iterator = iter(iterable)
-    prev_item = None
-    current_item = next(iterator)  # throws StopIteration if empty.
-    for next_item in iterator:
-        yield prev_item, current_item, next_item
-        prev_item, current_item = current_item, next_item
-    yield prev_item, current_item, None
 
 
 def _number_str_to_obj(value):
@@ -123,7 +109,12 @@ class KatLEX(Lexer):
         This ignores subsequent whitespace tokens to simplify the parser and checks for an
         unexpected end of file condition.
         """
-        yield from normalise_whitespace(super().tokenize(*args, **kwargs))
+        # Tokenise the script.
+        tokens = super().tokenize(*args, **kwargs)
+        # Ignore whitespace around parentheses and brackets.
+        tokens = normalise_bracket_whitespace(tokens)
+
+        yield from tokens
 
         if self.parenthesis_nesting:
             # There are unclosed parenthesis/parentheses.
@@ -290,13 +281,9 @@ class KatParameterLEX(Lexer):
 
         return t
 
-    # We have to match the most complicated expressions with higher precedence to avoid splitting
-    # complex numbers like "1.23+10j" into separate tokens.
     @_(
-        # Complex numbers without SI prefices.
-        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)[+-](inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)j",
         # Real or imaginary numbers with optional SI prefices (unless infinity).
-        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
+        r"(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
     )
     def NUMBER(self, t):
         t.value = _number_str_to_obj(t.value)
@@ -378,13 +365,9 @@ class KatArrayParameterLEX(Lexer):
 
     COMMA = r"\,"
 
-    # We have to match the most complicated expressions with higher precedence to avoid splitting
-    # complex numbers like "1.23+10j" into separate tokens.
     @_(
-        # Complex numbers without SI prefices.
-        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)[+-](inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)j",
         # Real or imaginary numbers with optional SI prefices (unless infinity).
-        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
+        r"(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
     )
     def NUMBER(self, t):
         t.value = _number_str_to_obj(t.value)

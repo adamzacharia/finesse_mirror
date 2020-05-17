@@ -356,9 +356,9 @@ class KatYACC(Parser):
         "expr POWER expr",
     )
     def expr(self, p):
+        lhs = p.expr0
+        rhs = p.expr1
         operation = self._kat_spec.operators[p[1]]
-        lhs = p[0]
-        rhs = p[2]
 
         if not callable(lhs) and not callable(rhs):
             # This expression has no references to other objects - eagerly evaluate.
@@ -373,14 +373,68 @@ class KatYACC(Parser):
         _do_log("expr", p, ret)
         return ret
 
+    # @_(
+    #     # +
+    #     "expr PLUS expr",
+    #     "expr WHITESPACE PLUS expr",
+    #     "expr PLUS WHITESPACE expr",
+    #     "expr WHITESPACE PLUS WHITESPACE expr",
+    #     # -
+    #     "expr MINUS expr",
+    #     "expr WHITESPACE MINUS expr",
+    #     "expr MINUS WHITESPACE expr",
+    #     "expr WHITESPACE MINUS WHITESPACE expr",
+    #     # *
+    #     "expr TIMES expr",
+    #     "expr WHITESPACE TIMES expr",
+    #     "expr TIMES WHITESPACE expr",
+    #     "expr WHITESPACE TIMES WHITESPACE expr",
+    #     # /
+    #     "expr DIVIDE expr",
+    #     "expr WHITESPACE DIVIDE expr",
+    #     "expr DIVIDE WHITESPACE expr",
+    #     "expr WHITESPACE DIVIDE WHITESPACE expr",
+    #     # //
+    #     "expr FLOORDIVIDE expr",
+    #     "expr WHITESPACE FLOORDIVIDE expr",
+    #     "expr FLOORDIVIDE WHITESPACE expr",
+    #     "expr WHITESPACE FLOORDIVIDE WHITESPACE expr",
+    #     # **
+    #     "expr POWER expr",
+    #     "expr WHITESPACE POWER expr",
+    #     "expr POWER WHITESPACE expr",
+    #     "expr WHITESPACE POWER WHITESPACE expr",
+    # )
+    # def expr(self, p):
+    #     lhs = p.expr0
+    #     rhs = p.expr1
+
+    #     try:
+    #         operation = self._kat_spec.operators[p[1]]
+    #     except KeyError:
+    #         operation = self._kat_spec.operators[p[2]]
+
+    #     if not callable(lhs) and not callable(rhs):
+    #         # This expression has no references to other objects - eagerly evaluate.
+    #         ret = operation(lhs, rhs)
+    #     elif not callable(lhs):
+    #         ret = FunctionClosure(lambda model: operation(lhs, rhs(model)))
+    #     elif not callable(rhs):
+    #         ret = FunctionClosure(lambda model: operation(lhs(model), rhs))
+    #     else:
+    #         ret = FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
+
+    #     _do_log("expr", p, ret)
+    #     return ret
+
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
-        operation = self._kat_spec.functions["neg"]
         rhs = p[1]
 
         if not callable(rhs):
-            ret = operation(rhs)
+            ret = -rhs
         else:
+            operation = self._kat_spec.functions["neg"]
             ret = FunctionClosure(lambda model: operation(rhs(model)))
 
         _do_log("expr", p, ret)

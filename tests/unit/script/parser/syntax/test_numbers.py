@@ -1,4 +1,8 @@
-"""Kat file parser number syntax tests."""
+"""Kat file parser number syntax tests.
+
+Note that complex numbers and numbers with unary operators ("+" and "-") are tested in
+test_expressions.py.
+"""
 
 import pytest
 from finesse.script import KatParserError
@@ -12,172 +16,44 @@ def _test_number(fake_parser, parser, text_to_parse, expected):
 
 def test_integers(parser, nobuild_parser):
     """Test that integers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "0", 0)
-    _test_number(nobuild_parser, parser, "+0", 0)
-    _test_number(nobuild_parser, parser, "-0", 0)
     _test_number(nobuild_parser, parser, "0.", 0)
-    _test_number(nobuild_parser, parser, "+0.", 0)
-    _test_number(nobuild_parser, parser, "-0.", 0)
-    _test_number(nobuild_parser, parser, "0.0", 0)
-    _test_number(nobuild_parser, parser, "+0.0", 0)
-    _test_number(nobuild_parser, parser, "-0.0", 0)
-    _test_number(nobuild_parser, parser, "15", 15)
-    _test_number(nobuild_parser, parser, "+15", 15)
-    _test_number(nobuild_parser, parser, "-15", -15)
     _test_number(nobuild_parser, parser, "50505", 50505)
-    _test_number(nobuild_parser, parser, "+50505", +50505)
-    _test_number(nobuild_parser, parser, "-50505", -50505)
 
 
 def test_floats(parser, nobuild_parser):
     """Test that floats are correctly parsed."""
+    _test_number(nobuild_parser, parser, "0.0", 0)
     _test_number(nobuild_parser, parser, "15.151", 15.151)
-    _test_number(nobuild_parser, parser, "-50505.0112", -50505.0112)
 
     # Scientific.
+    _test_number(nobuild_parser, parser, "0.e7", 0e7)
+    _test_number(nobuild_parser, parser, "0.0e7", 0e7)
     _test_number(nobuild_parser, parser, "1.23e7", 1.23e7)
     _test_number(nobuild_parser, parser, "1.23e+7", 1.23e7)
     _test_number(nobuild_parser, parser, "1.23e-7", 1.23e-7)
-    _test_number(nobuild_parser, parser, "+1.23e7", 1.23e7)
-    _test_number(nobuild_parser, parser, "+1.23e+7", 1.23e7)
-    _test_number(nobuild_parser, parser, "+1.23e-7", 1.23e-7)
-    _test_number(nobuild_parser, parser, "-1.23e7", -1.23e7)
-    _test_number(nobuild_parser, parser, "-1.23e+7", -1.23e7)
-    _test_number(nobuild_parser, parser, "-1.23e-7", -1.23e-7)
 
     # Infinities.
     _test_number(nobuild_parser, parser, "inf", float("inf"))
-    _test_number(nobuild_parser, parser, "+inf", float("inf"))
-    _test_number(nobuild_parser, parser, "-inf", float("-inf"))
 
 
 def test_imaginary(parser, nobuild_parser):
     """Test that imaginary numbers are correctly parsed."""
+    _test_number(nobuild_parser, parser, "0j", 0j)
+    _test_number(nobuild_parser, parser, "0.j", 0j)
+    _test_number(nobuild_parser, parser, "0.0j", 0j)
     _test_number(nobuild_parser, parser, "10j", 10j)
     _test_number(nobuild_parser, parser, "1.32j", 1.32j)
-    _test_number(nobuild_parser, parser, "-7.7j", -7.7j)
 
     # Scientific.
+    _test_number(nobuild_parser, parser, "0e7j", 0e7j)
+    _test_number(nobuild_parser, parser, "0.e7j", 0e7j)
+    _test_number(nobuild_parser, parser, "0.0e7j", 0e7j)
     _test_number(nobuild_parser, parser, "1.23e7j", 1.23e7j)
     _test_number(nobuild_parser, parser, "1.23e+7j", 1.23e7j)
     _test_number(nobuild_parser, parser, "1.23e-7j", 1.23e-7j)
-    _test_number(nobuild_parser, parser, "+1.23e7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "+1.23e+7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "+1.23e-7j", 1.23e-7j)
-    _test_number(nobuild_parser, parser, "-1.23e7j", -1.23e7j)
-    _test_number(nobuild_parser, parser, "-1.23e+7j", -1.23e7j)
-    _test_number(nobuild_parser, parser, "-1.23e-7j", -1.23e-7j)
 
     # Infinities.
     _test_number(nobuild_parser, parser, "infj", complex("infj"))
-    _test_number(nobuild_parser, parser, "+infj", complex("infj"))
-    _test_number(nobuild_parser, parser, "-infj", complex("-infj"))
-
-
-def test_complex(parser, nobuild_parser):
-    """Test that complex numbers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "1.23+10j", 1.23 + 10j)
-    _test_number(nobuild_parser, parser, "1.23-10j", 1.23 - 10j)
-    _test_number(nobuild_parser, parser, "1.23+1.23j", 1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23-1.23j", 1.23 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23+10j", 1.23 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23-10j", 1.23 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23+1.23j", 1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23-1.23j", 1.23 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23+10j", -1.23 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23-10j", -1.23 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23+1.23j", -1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23-1.23j", -1.23 - 1.23j)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "1.23e7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7+10j", 1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7-10j", 1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7+1.23j", 1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7-1.23j", 1.23e-7 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e+7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e-7+10j", 1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e+7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e-7-10j", 1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e+7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e-7+1.23j", 1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e+7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e-7-1.23j", 1.23e-7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e7+10j", -1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e+7+10j", -1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e-7+10j", -1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e7-10j", -1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e+7-10j", -1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e-7-10j", -1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e7+1.23j", -1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e+7+1.23j", -1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e-7+1.23j", -1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e7-1.23j", -1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e+7-1.23j", -1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e-7-1.23j", -1.23e-7 - 1.23j)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "1.23+infj", complex("1.23+infj"))
-    _test_number(nobuild_parser, parser, "1.23-infj", complex("1.23-infj"))
-    _test_number(nobuild_parser, parser, "+1.23+infj", complex("1.23+infj"))
-    _test_number(nobuild_parser, parser, "+1.23-infj", complex("1.23-infj"))
-    _test_number(nobuild_parser, parser, "-1.23+infj", complex("-1.23+infj"))
-    _test_number(nobuild_parser, parser, "-1.23-infj", complex("-1.23-infj"))
-    _test_number(nobuild_parser, parser, "inf+infj", complex("inf+infj"))
-    _test_number(nobuild_parser, parser, "inf-infj", complex("inf-infj"))
-    _test_number(nobuild_parser, parser, "+inf+infj", complex("inf+infj"))
-    _test_number(nobuild_parser, parser, "+inf-infj", complex("inf-infj"))
-    _test_number(nobuild_parser, parser, "-inf+infj", complex("-inf+infj"))
-    _test_number(nobuild_parser, parser, "-inf-infj", complex("-inf-infj"))
-
-    # Infinities with scientific.
-    _test_number(nobuild_parser, parser, "1.23e7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "1.23e+7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e+7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "1.23e-7+infj", complex("1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e-7-infj", complex("1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "+1.23e7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "+1.23e+7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e+7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "+1.23e-7+infj", complex("1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e-7-infj", complex("1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e7+infj", complex("-1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e7-infj", complex("-1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e+7+infj", complex("-1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e+7-infj", complex("-1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e-7+infj", complex("-1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e-7-infj", complex("-1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "inf+1.23e7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf+1.23e+7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e+7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf+1.23e-7j", complex("inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e-7j", complex("inf-1.23e-7j"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e+7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e+7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e-7j", complex("inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e-7j", complex("inf-1.23e-7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e7j", complex("-inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e7j", complex("-inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e+7j", complex("-inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e+7j", complex("-inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e-7j", complex("-inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e-7j", complex("-inf-1.23e-7j"))
 
 
 def test_numbers_with_float_exponents_are_invalid(parser, nobuild_parser):
