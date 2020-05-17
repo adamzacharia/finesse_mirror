@@ -504,6 +504,7 @@ cdef class BaseSimulation:
         self.model_data.homs_view = self.model.homs
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
+        self.model_data.fsig = self.model.fsig.f.value
 
         network = self.model.network
 
