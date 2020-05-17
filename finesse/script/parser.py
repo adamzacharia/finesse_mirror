@@ -9,8 +9,12 @@ from .spec import KatSpec
 from .lexer import KatLEX
 from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
 from ..exceptions import KatParserError
+from .. import DEFAULT_HANDLER
 
 LOGGER = logging.getLogger(__name__)
+
+# FIXME: remove
+DEFAULT_HANDLER.setFormatter(logging.Formatter("%(message)s"))
 
 
 def _resolve_analysis_args(model, args, kwargs):
@@ -145,7 +149,9 @@ class KatParser(BaseKatParser):
                         field, namespace, lineno, None, self.text,
                     ) from e
 
-                LOGGER.debug(f"Adding '{namespace} {field}' to {model!r}")
+                LOGGER.debug(
+                    f"Adding '{namespace} {field}' to {model!r} (args={args}, kwargs={kwargs}"
+                )
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)

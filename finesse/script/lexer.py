@@ -11,21 +11,49 @@ from .spec import KatSpec
 LOGGER = logging.getLogger(__name__)
 
 
-def _number_str_to_obj(value):
-    if re.match(".*[pnumkMGT]$", value):
-        value = value.replace("p", "e-12")
-        value = value.replace("n", "e-9")
-        value = value.replace("u", "e-6")
-        value = value.replace("m", "e-3")
-        value = value.replace("k", "e3")
-        value = value.replace("M", "e6")
-        value = value.replace("G", "e9")
-        value = value.replace("T", "e12")
+# TODO: use special log formatter here?
+def _do_log(t, skipped=False):
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
 
+    ws = " " * (30 - len(t.type))
+    value = str(t.value).replace("\n", r"\n")
+
+    extra = " (skipped)" if skipped else ""
+
+    LOGGER.debug(f" lexer: {t.type}{ws}'{value}'{extra}")
+
+
+def neighbours(iterable):
+    """Yield the previous and next values in addition to the current value from iterable.
+
+    Based on https://stackoverflow.com/a/323910/2251982.
+    """
+    iterator = iter(iterable)
+    prev_item = None
+    current_item = next(iterator)  # throws StopIteration if empty.
+    for next_item in iterator:
+        yield prev_item, current_item, next_item
+        prev_item, current_item = current_item, next_item
+    yield prev_item, current_item, None
+
+
+def _number_str_to_obj(value):
     if "j" in value:
         value = complex(value)
     else:
+        if re.match(".*[pnumkMGT]$", value):
+            value = value.replace("p", "e-12")
+            value = value.replace("n", "e-9")
+            value = value.replace("u", "e-6")
+            value = value.replace("m", "e-3")
+            value = value.replace("k", "e3")
+            value = value.replace("M", "e6")
+            value = value.replace("G", "e9")
+            value = value.replace("T", "e12")
+
         value = float(value)
+
         if value.is_integer():
             value = int(value)
 
@@ -41,35 +69,52 @@ class KatLEX(Lexer):
     ignore_comment = "#.*"
 
     def __init__(self):
-        self.has_namespace = False
+        # For detecting the namespace and field.
+        self._has_namespace = False
+
+        # For parameter lists.
         self.parenthesis_nesting = []
         self.bracket_nesting = []
         self.errors = []
 
     def tokenize(self, *args, **kwargs):
-        """Override parent method to add EOF detection support.
+        """Selectively yield tokens.
 
-        https://github.com/dabeaz/sly/issues/53
+        This ignores subsequent whitespace tokens to simplify the parser and checks for an
+        unexpected end of file condition.
         """
-        yield from super().tokenize(*args, **kwargs)
+        tokens = super().tokenize(*args, **kwargs)
+
+        # CHANGES TO MAKE:
+        #   When whitespace is found, add it to a whitespace stack. Only yield from the stack if the
+        #   next token is non-whitespace. If the next is ) or ], pop all whitespace from the stack.
+        #
+        # make a normalise_whitespace() generator.
+
+        for previous_token, current_token, next_token in neighbours(tokens):
+            skip = False
+
+            if current_token.type == "WHITESPACE":
+                if previous_token is not None:
+                    if previous_token.type in ("WHITESPACE", "LPAREN", "LBRACKET"):
+                        # Skip this whitespace because the last token was whitespace, ( or [.
+                        skip = True
+                if next_token is not None:
+                    if next_token.type in ("NEWLINE", "RPAREN", "RBRACKET"):
+                        # Skip this whitespace as the next token is a newline, ) or ].
+                        skip = True
+
+            _do_log(current_token, skipped=skip)
+
+            if not skip:
+                yield current_token
 
         if self.parenthesis_nesting:
-            # Unclosed parenthesis/parentheses.
+            # There are unclosed parenthesis/parentheses.
             for character, lineno, index in self.parenthesis_nesting:
                 self.errors.append((f"Unclosed '{character}'", lineno, index))
 
-    @_(r"[ \t]+")
-    def WHITESPACE(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        # Don't do anything with whitespace in this state.
-        pass
-
-    @_(r"\n+")
-    def NEWLINE(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        self.lineno += t.value.count("\n")
-
-    @_(r"\b[a-zA-Z_][a-zA-Z0-9_]*\b")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
     def ID(self, t):
         """ID token.
 
@@ -80,9 +125,9 @@ class KatLEX(Lexer):
         """
         is_namespace_token = KatSpec().is_namespace(t.value)
 
-        if not self.has_namespace and is_namespace_token:
+        if not self._has_namespace and is_namespace_token:
             t.type = "NAMESPACE"
-            self.has_namespace = True
+            self._has_namespace = True
         else:
             # We've already seen a NAMESPACE token, or the namespace is implied to be 'model' and
             # the user skipped straight to the FIELD token.
@@ -96,20 +141,20 @@ class KatLEX(Lexer):
             LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
             self.push_state(KatParameterLEX)
 
-            # Reset the namespace flag.
-            self.has_namespace = False
-
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
-
-        # We need a whitespace token next unless the line ends after this one, or if we have an
-        # opening parenthesis.
-        if t.type == "NAMESPACE" or (
-            t.type == "FIELD" and self.text[self.index] not in ("\n", "(")
-        ):
-            LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
-            self.push_state(KatWhitespaceLEX)
+            # Reset flags.
+            self._has_namespace = False
 
         return t
+
+    @_(r"[ \t]+")
+    def WHITESPACE(self, t):
+        # Only care about whitespace if we have a namespace.
+        if self._has_namespace:
+            return t
+
+    @_(r"\n+")
+    def NEWLINE(self, t):
+        self.lineno += t.value.count("\n")
 
     def error(self, t):
         command = t.value.splitlines()[0].split(" ")[0]
@@ -129,6 +174,7 @@ class KatLEX(Lexer):
 
 class KatParameterLEX(Lexer):
     tokens = {
+        WHITESPACE,
         REFERENCE,
         FUNCTION,
         CONSTANT,
@@ -162,73 +208,7 @@ class KatParameterLEX(Lexer):
     COMMA = r"\,"
     REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*\b"  # Has to be above ID.
 
-    # Ignored patterns.
-    ignore = " \t"
     ignore_comment = "#.*"
-
-    def _post_match_rparen(self):
-        # Characters which may follow a ).
-        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
-
-    def _post_match_rbracket(self):
-        # Characters which may follow a ].
-        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
-
-    def _post_match_number(self):
-        # Characters which may follow a number.
-        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
-
-    def _post_match_constant(self):
-        # Characters which may follow a constant.
-        self._need_whitespace(exempt=("#", "\n", ")", ",", "+", "-", "*", "/"))
-
-    def _post_match_keyword(self):
-        # Characters which may follow a keyword or constant.
-        self._need_whitespace(exempt=("#", "\n", ")", "="))
-
-    def _post_match_function(self):
-        # Characters which may follow an action.
-        self._need_whitespace(exempt=("#", "\n", "(", ")"))
-
-    def _post_match_action(self):
-        # Characters which may follow an action.
-        self._need_whitespace(exempt=("#", "\n", "(", ")"))
-
-    def _post_match_string(self):
-        # Characters which may follow a string.
-        self._need_whitespace(exempt=("#", "\n", ")"))
-
-    def _post_match_parameter(self):
-        # Characters which may follow a parameter.
-        self._need_whitespace(exempt=("#", "\n", ")", "="))
-
-    def _post_match_id(self):
-        # Characters which may follow an ID.
-        self._need_whitespace(exempt=("#", "\n", ")", "="))
-
-    def _need_whitespace(self, exempt):
-        """Push a whitespace matching state, if appropriate."""
-        try:
-            nextchar = self.text[self.index]
-        except IndexError:
-            # End of file.
-            return
-
-        if nextchar not in exempt:
-            # The next character should be whitespace.
-            LOGGER.debug("Pushing state from KatParameterLEX to KatWhitespaceLEX")
-            self.push_state(KatWhitespaceLEX)
-
-    @_(r"\n+")
-    def NEWLINE(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        self.lineno += t.value.count("\n")
-
-        if not self.parenthesis_nesting and not self.bracket_nesting:
-            # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
-            LOGGER.debug("Popping state from KatParameterLEX")
-            self.pop_state()
-            return t
 
     @_(r"none")
     def NONE(self, t):
@@ -251,8 +231,6 @@ class KatParameterLEX(Lexer):
         # Get rid of the quotes.
         t.value = t.value[1:-1]
 
-        self._post_match_string()
-
         return t
 
     # Two double quotes surrounding zero or more of "any character that's not a double quote, a
@@ -266,32 +244,29 @@ class KatParameterLEX(Lexer):
         # Get rid of the quotes.
         t.value = t.value[1:-1]
 
-        self._post_match_string()
-
         return t
 
     @_(r"\(")
     def LPAREN(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.lineno += t.value.count("\n")
         self.parenthesis_nesting.append(("(", self.lineno, self.index))
 
         return t
 
     @_(r"\)")
     def RPAREN(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.lineno += t.value.count("\n")
+
         try:
             assert self.parenthesis_nesting.pop()[0] == "("
         except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
 
-        self._post_match_rparen()
-
         return t
 
     @_(r"\[")
     def LBRACKET(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        self.lineno += t.value.count("\n")
         self.bracket_nesting.append(("[", self.lineno, self.index))
 
         LOGGER.debug("Pushing state from KatParameterLEX to KatArrayParameterLEX")
@@ -299,73 +274,73 @@ class KatParameterLEX(Lexer):
 
         return t
 
-    # Number token including scientific notation, float, or +/- inf.
-    # Loosely based on https://stackoverflow.com/a/658662/2251982.
+    # We have to match the most complicated expressions with higher precedence to avoid splitting
+    # complex numbers like "1.23+10j" into separate tokens.
     @_(
-        r"(\B[+-])?inf",
-        r"(\B[+-])?(?:0|[1-9]\d*)(?:\.\d*)?(?:[eE][+-]?\d+|[pnumkMGT])?j?",
+        # Complex numbers without SI prefices.
+        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)[+-](inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)j",
+        # Real or imaginary numbers with optional SI prefices (unless infinity).
+        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
     )
     def NUMBER(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         t.value = _number_str_to_obj(t.value)
-        self._post_match_number()
-
         return t
 
     # This has to be a method because we want NUMBER to take precedence.
     @_(r"-")
     def MINUS(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         return t
 
     # This has to be a method because we want NUMBER to take precedence.
     @_(r"\+")
     def PLUS(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         return t
 
     # Since this uses quite a generic expression, this is last.
-    @_(r"\b[a-zA-Z_][a-zA-Z0-9_.]*\b")
+    @_(r"[a-zA-Z_][a-zA-Z0-9_.]*")
     def ID(self, t):
         spec = KatSpec()
 
         if t.value in spec.keywords:
             t.type = "KEYWORD"
-            self._post_match_keyword()
         elif t.value in spec.constants:
             t.value = spec.constants[t.value]
             t.type = "CONSTANT"
-            self._post_match_constant()
         elif t.value in spec.functions:
             t.value = spec.functions[t.value]
             t.type = "FUNCTION"
-            self._post_match_function()
         elif t.value in spec.actions:
             t.type = "ACTION"
-            self._post_match_action()
         elif "." in t.value:
             # This is a reference to another element's property like a pd's node.
             t.type = "PARAMETER"
-            self._post_match_parameter()
         else:
             t.type = "ID"
-            self._post_match_id()
 
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
+        return t
 
+    @_(r"\n+")
+    def NEWLINE(self, t):
+        self.lineno += t.value.count("\n")
+
+        if not self.parenthesis_nesting and not self.bracket_nesting:
+            # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
+            LOGGER.debug("Popping state from KatParameterLEX")
+            self.pop_state()
+            return t
+
+    @_(r"[ \t]+")
+    def WHITESPACE(self, t):
         return t
 
     def error(self, t):
         # Fuzzy attempt to get the full token.
         lines = t.value.splitlines()
-        if lines and not lines[0]:
-            # First character is a newline.
-            invalid_token = "newline"
-        else:
-            invalid_token = lines[0].split()[0]
-            invalid_token = f"'{invalid_token}'"
+        invalid_token = lines[0].split()[0]
 
-        self.errors.append((f"Unexpected {invalid_token}", self.lineno, self.index))
+        self.errors.append(
+            (f"'{invalid_token}' is not valid syntax", self.lineno, self.index)
+        )
 
         # Skip over the bad command.
         self.index += len(t.value)
@@ -387,27 +362,25 @@ class KatArrayParameterLEX(Lexer):
 
     COMMA = r"\,"
 
-    # Number token including scientific notation, float, or +/- inf.
-    # Loosely based on https://stackoverflow.com/a/658662/2251982.
+    # We have to match the most complicated expressions with higher precedence to avoid splitting
+    # complex numbers like "1.23+10j" into separate tokens.
     @_(
-        r"(\B[+-])?inf",
-        r"(\B[+-])?(?:0|[1-9]\d*)(?:\.\d*)?(?:[eE][+-]?\d+|[pnumkMGT])?j?",
+        # Complex numbers without SI prefices.
+        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)[+-](inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+)?)j",
+        # Real or imaginary numbers with optional SI prefices (unless infinity).
+        r"[+-]?(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
     )
     def NUMBER(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         t.value = _number_str_to_obj(t.value)
-
         return t
 
     @_(r"\[")
     def LBRACKET(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         self.bracket_nesting.append(("[", self.lineno, self.index))
         return t
 
     @_(r"\]")
     def RBRACKET(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
         try:
             assert self.bracket_nesting.pop()[0] == "["
         except (IndexError, AssertionError):
@@ -417,7 +390,6 @@ class KatArrayParameterLEX(Lexer):
             # We've reached the end of the topmost array.
             LOGGER.debug("Popping state from KatArrayParameterLEX")
             self.pop_state()
-            self._post_match_rbracket()
 
         return t
 
@@ -450,40 +422,6 @@ class KatArrayParameterLEX(Lexer):
         self.index += len(t.value)
 
         LOGGER.debug("Popping state from KatArrayParameterLEX")
-        self.pop_state()
-
-        return t
-
-
-class KatWhitespaceLEX(Lexer):
-    """Lexer solely to match a single whitespace token then popping state."""
-
-    tokens = {}
-
-    @_(r"[ \t]+")
-    def WHITESPACE(self, t):
-        LOGGER.debug((self.__class__.__name__, t.type, t.value))
-        LOGGER.debug("Popping state from KatWhitespaceLEX")
-        self.pop_state()
-
-    def error(self, t):
-        # Fuzzy attempt to get the full token.
-        lines = t.value.splitlines()
-        if lines and not lines[0]:
-            # First character is a newline.
-            invalid_token = "newline"
-        else:
-            invalid_token = lines[0].split()[0]
-            invalid_token = f"'{invalid_token}'"
-
-        self.errors.append(
-            (f"Expected whitespace, got {invalid_token}", self.lineno, self.index)
-        )
-
-        # Skip over the bad command.
-        self.index += len(t.value)
-
-        LOGGER.debug("Popping state from KatWhitespaceLEX")
         self.pop_state()
 
         return t

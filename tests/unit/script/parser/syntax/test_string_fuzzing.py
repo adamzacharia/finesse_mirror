@@ -6,14 +6,16 @@ from hypothesis.strategies import text
 
 
 @given(string=text())
-def test_strings(parser, mock_parser_fakebuild, string):
+def test_strings(parser, nobuild_parser, string):
     """Test that strings are correctly parsed."""
     for piece in ['"', "'", "\n", "\r"]:
         assume(piece not in string)
 
-    assert mock_parser_fakebuild.get_args(
-        parser.parse(f'model fakefield "{string}"')
-    ) == ([string], {})
-    assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield '{string}'")
-    ) == ([string], {})
+    assert nobuild_parser.get_args(parser.parse(f'model fakefield "{string}"')) == (
+        [string],
+        {},
+    )
+    assert nobuild_parser.get_args(parser.parse(f"model fakefield '{string}'")) == (
+        [string],
+        {},
+    )

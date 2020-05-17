@@ -29,7 +29,8 @@ logging.getLogger().addHandler(logging.NullHandler())
 
 # Create base logger for the package.
 LOGGER = logging.getLogger(__name__)
-add_log_handler(LOGGER, logging.StreamHandler())
+DEFAULT_HANDLER = logging.StreamHandler()
+add_log_handler(LOGGER, DEFAULT_HANDLER)
 set_log_verbosity(logging.WARNING)
 
 # Set default locale (required for number formatting in log warnings).

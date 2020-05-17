@@ -13,6 +13,27 @@ from .spec import KatSpec
 from .lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
 from ..utilities.misc import option_list
 
+LOGGER = logging.getLogger(__name__)
+
+
+# TODO: use special log formatter here?
+def _do_log(name, p, ret=None):
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+
+    prods = []
+
+    for prod, value in zip(p._namemap, p):
+        value = str(value)
+        value = value.replace("\n", r"\n")
+        prods.append(f"{prod}={value}")
+
+    funcstr = f"{name}({', '.join(prods)})"
+    ws = " " * (60 - len(funcstr))
+    retstr = f"-> {ret}" if ret is not None else ""
+
+    LOGGER.debug(f"parser: {funcstr}{ws}{retstr}")
+
 
 class BaseClosure(metaclass=abc.ABCMeta):
     """Abstract base closure for containing an intermediate representation of a Finesse object \
@@ -124,15 +145,16 @@ class KatYACC(Parser):
     log = logging.getLogger()
     log.setLevel(logging.ERROR)
 
+    debugfile = "parser.out"
+
     # Grab the tokens this parser uses from the various tokenisers.
     tokens = set.union(
-        KatLEX.tokens, KatParameterLEX.tokens, KatArrayParameterLEX.tokens
+        KatLEX.tokens, KatParameterLEX.tokens, KatArrayParameterLEX.tokens,
     )
 
     literals = {"="}
 
     precedence = (
-        ("left", "RPAREN"),
         ("left", "PLUS", "MINUS"),
         ("left", "TIMES", "DIVIDE"),
         ("right", "UMINUS"),
@@ -144,8 +166,12 @@ class KatYACC(Parser):
 
         self._kat_spec = KatSpec()
 
-    @_("statement NEWLINE", "input statement NEWLINE")
+    @_(
+        "statement NEWLINE", "input statement NEWLINE",
+    )
     def input(self, p):
+        _do_log("input", p)
+
         namespace, field, (args, kwargs), lineno = p.statement
 
         if namespace in self.instructions and field in self.instructions[namespace]:
@@ -159,8 +185,10 @@ class KatYACC(Parser):
 
         self.instructions[namespace][field] = args, kwargs, p.lineno
 
-    @_("field_and_params", "NAMESPACE field_and_params")
+    @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
     def statement(self, p):
+        _do_log("statement", p)
+
         field, params, lineno = p.field_and_params
 
         if len(p) == 1:
@@ -195,38 +223,80 @@ class KatYACC(Parser):
 
         return namespace, field, params, lineno
 
-    @_("FIELD params", "FIELD LPAREN params RPAREN")
+    @_(
+        "FIELD WHITESPACE params",
+        "FIELD WHITESPACE LPAREN params RPAREN",
+        # Allow 'field(key=value)' (but not 'fieldkey=value').
+        "FIELD LPAREN params RPAREN",
+    )
     def field_and_params(self, p):
         # We provide the lineno explicitly here because `statement` doesn't necessarily have a
         # terminal, and SLY doesn't track the lineno of non-terminals.
-        return (p.FIELD, p.params, p.lineno)
+        ret = p.FIELD, p.params, p.lineno
+        _do_log("field_and_params", p, ret)
+        return ret
 
-    @_("empty")
-    def params(self, p):
-        return [], {}
+    # @_("empty")
+    # def params(self, p):
+    #    _do_log("params", p)
+    #    return [], {}
 
-    @_("value_list")
-    def params(self, p):
-        return p[0], {}
+    # @_(
+    #     "value",
+    #     "key_value_dict",
+    #     "params WHITESPACE value",
+    #     "params WHITESPACE key_value_dict"
+    # )
+    # def params(self, p):
+    #     if len(p) == 3:
+    #         args, kwargs = p[0]
 
-    @_("key_value_dict")
-    def params(self, p):
-        return [], p[0]
+    #         if isinstance(p[2], dict):
+    #             kwargs.update(p[2])
+    #         else:
+    #             args.append(p[2])
+    #     else:
+    #         if isinstance(p[0], dict):
+    #             args = []
+    #             kwargs = p[0]
+    #         else:
+    #             args = [p[0]]
+    #             kwargs = {}
 
-    @_("value_list key_value_dict")
+    #     ret = args, kwargs
+
+    #     _do_log("params", p, ret)
+    #     return ret
+
+    @_("value_list", "key_value_dict", "value_list WHITESPACE key_value_dict")
     def params(self, p):
-        return p[0], p[1]
+        if len(p) == 1:
+            if isinstance(p[0], dict):
+                ret = [], p[0]
+            else:
+                ret = p[0], {}
+        else:
+            ret = p[0], p[2]
+
+        _do_log("params", p, ret)
+        return ret
 
     @_("NUMBER", "CONSTANT")
     def expr(self, p):
-        return p[0]
+        ret = p[0]
+        _do_log("expr", p, ret)
+        return ret
 
-    @_("value", "value_list value")
+    @_("value", "value_list WHITESPACE value")
     def value_list(self, p):
         if len(p) == 1:
-            return [p[0]]
-        p[0].append(p[1])
-        return p[0]
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
+
+        _do_log("value_list", p, ret)
+        return ret
 
     @_(
         "KEYWORD",
@@ -240,26 +310,42 @@ class KatYACC(Parser):
         "array",
     )
     def value(self, p):
-        return p[0]
+        ret = p[0]
+        _do_log("value", p, ret)
+        return ret
 
     @_("PARAMETER")
     def value(self, p):
         """Convert a parameter like m1.p2.o to a lambda function that resolves to model.m1.p2.o."""
-        return ModelParameterClosure(p[0])
+        ret = ModelParameterClosure(p[0])
+        _do_log("value", p, ret)
+        return ret
 
-    @_("key_value_dict key_value_dict")
+    @_("key_value_dict WHITESPACE key_value_dict")
     def key_value_dict(self, p):
-        p[0].update(p[1])
-        return p[0]
+        ret = p[0]
+        ret.update(p[2])
+        _do_log("key_value_dict", p, ret)
+        return ret
 
-    # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
-    @_("ID '=' value", "KEYWORD '=' value")
+    @_(
+        "ID '=' value",
+        "KEYWORD '=' value",  # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
+    )
     def key_value_dict(self, p):
-        return {p[0]: p.value}
+        ret = {p[0]: p.value}
+        _do_log("key_value_dict", p, ret)
+        return ret
 
-    @_("ACTION params", "ACTION LPAREN params RPAREN")
+    @_(
+        "ACTION WHITESPACE params",
+        "ACTION WHITESPACE LPAREN params RPAREN",
+        "ACTION LPAREN params RPAREN",  # Allow 'action(key=value)' but not 'actionkey=value'.
+    )
     def action(self, p):
-        return (p.ACTION, p.params)
+        ret = p.ACTION, p.params
+        _do_log("action", p, ret)
+        return ret
 
     @_(
         "expr PLUS expr",
@@ -276,15 +362,16 @@ class KatYACC(Parser):
 
         if not callable(lhs) and not callable(rhs):
             # This expression has no references to other objects - eagerly evaluate.
-            return operation(lhs, rhs)
+            ret = operation(lhs, rhs)
+        elif not callable(lhs):
+            ret = FunctionClosure(lambda model: operation(lhs, rhs(model)))
+        elif not callable(rhs):
+            ret = FunctionClosure(lambda model: operation(lhs(model), rhs))
+        else:
+            ret = FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
 
-        if not callable(lhs):
-            return FunctionClosure(lambda model: operation(lhs, rhs(model)))
-
-        if not callable(rhs):
-            return FunctionClosure(lambda model: operation(lhs(model), rhs))
-
-        return FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
+        _do_log("expr", p, ret)
+        return ret
 
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
@@ -292,17 +379,24 @@ class KatYACC(Parser):
         rhs = p[1]
 
         if not callable(rhs):
-            return operation(rhs)
+            ret = operation(rhs)
+        else:
+            ret = FunctionClosure(lambda model: operation(rhs(model)))
 
-        return FunctionClosure(lambda model: operation(rhs(model)))
+        _do_log("expr", p, ret)
+        return ret
 
     @_("PLUS expr")
     def expr(self, p):
-        return p.expr
+        ret = p.expr
+        _do_log("expr", p, ret)
+        return ret
 
     @_("LPAREN expr RPAREN")
     def expr(self, p):
-        return p[1]
+        ret = p[1]
+        _do_log("expr", p, ret)
+        return ret
 
     @_("FUNCTION LPAREN expr_list RPAREN")
     def expr(self, p):
@@ -310,55 +404,78 @@ class KatYACC(Parser):
         fn = p[0]
 
         if all([not callable(expr) for expr in expr_list]):
-            return fn(*expr_list)
+            ret = fn(*expr_list)
+        else:
+            ret = lambda model: fn(*[expr(model) for expr in expr_list])
 
-        return lambda model: fn(*[expr(model) for expr in expr_list])
+        _do_log("expr", p, ret)
+        return ret
 
     @_("REFERENCE")
     def expr(self, p):
         """Convert a reference like &l1.P to a lambda function that resolves to model.l1.P."""
-        return ModelParameterReferenceClosure(p[0])
+        ret = ModelParameterReferenceClosure(p[0])
+        _do_log("expr", p, ret)
+        return ret
 
     @_("expr", "expr_list COMMA expr")
     def expr_list(self, p):
         if len(p) == 1:
-            return [p[0]]
-        p[0].append(p[2])
-        return p[0]
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
 
-    @_("LBRACKET number_list RBRACKET")
+        _do_log("expr_list", p, ret)
+        return ret
+
+    @_("LBRACKET RBRACKET", "LBRACKET number_list RBRACKET")
     def array(self, p):
-        # Already a list.
-        return p[1]
+        if len(p) == 2:
+            # Empty array.
+            ret = []
+        else:
+            # Already a list.
+            ret = p[1]
 
-    @_("empty")
-    def number_list(self, p):
-        return []
+        _do_log("array", p, ret)
+        return ret
+
+    # @_("empty")
+    # def number_list(self, p):
+    #    ret = []
+    #    _do_log("number_list", p, ret)
+    #    return ret
 
     @_("NUMBER", "array", "number_list COMMA NUMBER", "number_list COMMA array")
     def number_list(self, p):
         if len(p) == 1:
-            return [p[0]]
-        p[0].append(p[2])
-        return p[0]
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
 
-    @_("")
-    def empty(self, p):
-        pass
+        _do_log("number_list", p, ret)
+        return ret
 
-    def error(self, p):
-        if p is None:
+    # @_("")
+    # def empty(self, p):
+    #    _do_log("empty", p)
+    #    pass
+
+    def error(self, t):
+        if t is None:
             self.errors.append(("Unexpected end of file", None, None))
             return
-        elif p.type == "ERROR":
+        elif t.type == "ERROR":
             return
 
-        value = p.value
+        value = t.value
 
         if isinstance(value, str) and value.splitlines():
             # This is a newline.
             msg = f"Got unexpected newline"
         else:
-            msg = f"Got unexpected token {value} of type {p.type}"
+            msg = f"Got unexpected token '{value}' of type {t.type}"
 
-        self.errors.append((msg, p.lineno, p.index))
+        self.errors.append((msg, t.lineno, t.index))
