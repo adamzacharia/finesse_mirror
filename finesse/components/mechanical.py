@@ -1,8 +1,9 @@
 import numpy as np
 import logging
 
-from finesse.components.general import Connector
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components import Connector, NodeType, NodeDirection
+from finesse.element import model_parameter
+from finesse.components.matrixfill import ConnectorWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -130,3 +131,59 @@ class PZT(Connector):
             for freq in sim.frequencies:
                 with sim.component_edge_fill(self, "pzt.i->mech.z", freq, None) as mat:
                     mat[:] = self.__I
+
+
+class FreeMassWorkspace(ConnectorWorkspace):
+    pass
+
+
+@model_parameter("mass", 1, 0, "kg")
+@model_parameter("I_pitch", 1, 0, "kg·m^2")
+@model_parameter("I_yaw", 1, 0, "kg·m^2")
+class FreeMass(Connector):
+    """Simple free mass suspension of an object.
+
+    The object being suspended must have a mechanical port with
+    nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
+    """
+
+    def __init__(self, name, mech_port, mass=1, I_yaw=1, I_pitch=1):
+        super().__init__(name)
+        self.mass = mass
+        self.I_yaw = I_yaw
+        self.I_pitch = I_pitch
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("z", None, mech_port.z)
+        self.mech._add_node("yaw", None, mech_port.yaw)
+        self.mech._add_node("pitch", None, mech_port.pitch)
+        self.mech._add_node("F_z", None, mech_port.F_z)
+        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
+        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
+        # We just have direct coupling between DOF, no cross-couplings
+        self._register_node_coupling("F_2_Z", self.mech.F_z, self.mech.z)
+        self._register_node_coupling("F_2_YAW", self.mech.F_yaw, self.mech.yaw)
+        self._register_node_coupling("F_2_PITCH", self.mech.F_pitch, self.mech.pitch)
+
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            refill = (
+                self.mass.is_changing
+                | self.I_pitch.is_changing
+                | self.I_yaw.is_changing
+            )
+            ws = FreeMassWorkspace(self, sim, refill)
+            ws.set_fill_fn(self.fill)
+            return ws
+        else:
+            return None
+
+    def fill(self, ws):
+        f = ws.sim.model_data.fsig
+        Hz = -1 / (self.mass.value * f ** 2)
+        with ws.sim.component_edge_fill3(
+            ws.owner_id, ws.connections.F_2_Z_idx, None, None, False,
+        ) as mat:
+            mat[:] = Hz
