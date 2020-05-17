@@ -15,7 +15,7 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
 
 cdef extern from "../constants.h":
     long double PI
@@ -24,8 +24,8 @@ cdef extern from "../constants.h":
 
 cdef class MirrorValues(BaseCValues):
     def __init__(MirrorValues self):
-        cdef ptr_tuple_10 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.mass, &self.signal_gain)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","mass","signal_gain")
+        cdef ptr_tuple_8 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -149,6 +149,7 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         double _r = sqrt(ws.mv.R)
 
         complex_t long_to_field = 1j * k0 * _r * ws.sim.model_data.x_scale
+        complex_t field_to_long = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
         double phi = Math.radians(ws.mv.phi)
         double phase_shift
@@ -189,13 +190,25 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         )
 
         if ws.sim.is_audio:
+            # Get incoming/outgoing carrier field amplitudes
+            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p1i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
+            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+                ws.car_p2i_rhs_idx,
+                ws.car_p_num_hom,
+                freq.audio_carrier_index,
+                0
+            )]
             c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
                 ws.car_p1o_rhs_idx,
                 ws.car_p_num_hom,
                 freq.audio_carrier_index,
                 0
             )]
-
             c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
                 ws.car_p2o_rhs_idx,
                 ws.car_p_num_hom,
@@ -203,44 +216,28 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
                 0
             )]
 
-        #     # -------------------------------------------------
-        #     # Optical to mechanical connections
-        #     # -------------------------------------------------
-        #     # - Longitudinal
-        #     # -------------------------------------------------
-        #     field_to_long = free_mass_tf(freq.f - freq.f_car) / (mass * C_LIGHT * x_scale)
-
-        #     with sim.component_edge_fill(
-        #         mirror, 'p1.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long, c_p1_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long, c_p1_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         mirror, 'p1.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long, c_p1_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long, c_p1_o.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         mirror, 'p2.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long, c_p2_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long, c_p2_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         mirror, 'p2.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long, c_p2_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long, c_p2_o.conj().T, out=mat[:])
+            # -------------------------------------------------
+            # Optical to mechanical connections
+            # -------------------------------------------------
+            # - Longitudinal
+            # -------------------------------------------------
+            # These fill a nHOMx1 matrix to compute RP force
+            (<SubCCSView>conn.P1i_Z[freq.index]).fill_za_zm_2 (
+                -field_to_long,
+                c_p1_i, 1, 1
+            )
+            (<SubCCSView>conn.P1o_Z[freq.index]).fill_za_zm_2 (
+                -field_to_long,
+                c_p1_o, 1, 1
+            )
+            (<SubCCSView>conn.P2i_Z[freq.index]).fill_za_zm_2 (
+                field_to_long,
+                c_p2_i, 1, 1
+            )
+            (<SubCCSView>conn.P2o_Z[freq.index]).fill_za_zm_2 (
+                field_to_long,
+                c_p2_o, 1, 1
+            )
 
             # -----------------------------------------------------------------
             # Mechanical to optical connections
@@ -262,13 +259,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             # -----------------------------------------------------------------
             # Signal generation z->p1.o
             _tuning = cexp(1.0j * phase_shift)
-            # Get incoming carrier field amplitudes
-            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
-                ws.car_p1i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
             (<SubCCSView>conn.Z_P1o[freq.index]).fill_za_zmv (
                 long_to_field*_tuning,
                 ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
@@ -279,12 +269,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the mirror
             _ctuning = conj(_tuning)
-            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
-                ws.car_p2i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
             (<SubCCSView>conn.Z_P2o[freq.index]).fill_za_zmv (
                 -long_to_field*_ctuning,
                 ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
