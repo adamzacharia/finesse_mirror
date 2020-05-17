@@ -236,10 +236,10 @@ class KatYACC(Parser):
         _do_log("field_and_params", p, ret)
         return ret
 
-    # @_("empty")
-    # def params(self, p):
-    #    _do_log("params", p)
-    #    return [], {}
+    @_("empty")
+    def params(self, p):
+        _do_log("params", p)
+        return [], {}
 
     # @_(
     #     "value",
@@ -441,11 +441,11 @@ class KatYACC(Parser):
         _do_log("array", p, ret)
         return ret
 
-    # @_("empty")
-    # def number_list(self, p):
-    #    ret = []
-    #    _do_log("number_list", p, ret)
-    #    return ret
+    @_("empty")
+    def number_list(self, p):
+        ret = []
+        _do_log("number_list", p, ret)
+        return ret
 
     @_("NUMBER", "array", "number_list COMMA NUMBER", "number_list COMMA array")
     def number_list(self, p):
@@ -458,10 +458,10 @@ class KatYACC(Parser):
         _do_log("number_list", p, ret)
         return ret
 
-    # @_("")
-    # def empty(self, p):
-    #    _do_log("empty", p)
-    #    pass
+    @_("")
+    def empty(self, p):
+        _do_log("empty", p)
+        pass
 
     def error(self, t):
         if t is None:
@@ -472,7 +472,7 @@ class KatYACC(Parser):
 
         value = t.value
 
-        if isinstance(value, str) and value.splitlines():
+        if isinstance(value, str) and value[0] == "\n":
             # This is a newline.
             msg = f"Got unexpected newline"
         else:

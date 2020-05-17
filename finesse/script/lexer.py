@@ -24,6 +24,46 @@ def _do_log(t, skipped=False):
     LOGGER.debug(f" lexer: {t.type}{ws}'{value}'{extra}")
 
 
+def normalise_whitespace(tokens):
+    """Normalise the multi-line parameter whitespace tokens in the stream.
+
+    This ignores successive whitespace tokens, and whitespace before and after token sequences
+    inside parentheses and brackets. This greatly simplifies the parser rules.
+    """
+    tokens = iter(tokens)
+    previous_token = None
+    current_token = next(tokens)  # throws StopIteration if empty.
+
+    for next_token in tokens:
+        skip = False
+
+        if current_token.type == "WHITESPACE":
+            if previous_token is not None:
+                if previous_token.type in (
+                    "NEWLINE",
+                    "WHITESPACE",
+                    "LPAREN",
+                    "LBRACKET",
+                ):
+                    skip = True
+            if next_token is not None:
+                if next_token.type in ("NEWLINE", "WHITESPACE", "RPAREN", "RBRACKET"):
+                    skip = True
+
+        _do_log(current_token, skipped=skip)
+
+        if not skip:
+            yield current_token
+
+            # Only set the current token to the previous token if we've yielded it.
+            previous_token = current_token
+
+        current_token = next_token
+
+    # Yield the last token.
+    yield current_token
+
+
 def neighbours(iterable):
     """Yield the previous and next values in addition to the current value from iterable.
 
@@ -83,31 +123,7 @@ class KatLEX(Lexer):
         This ignores subsequent whitespace tokens to simplify the parser and checks for an
         unexpected end of file condition.
         """
-        tokens = super().tokenize(*args, **kwargs)
-
-        # CHANGES TO MAKE:
-        #   When whitespace is found, add it to a whitespace stack. Only yield from the stack if the
-        #   next token is non-whitespace. If the next is ) or ], pop all whitespace from the stack.
-        #
-        # make a normalise_whitespace() generator.
-
-        for previous_token, current_token, next_token in neighbours(tokens):
-            skip = False
-
-            if current_token.type == "WHITESPACE":
-                if previous_token is not None:
-                    if previous_token.type in ("WHITESPACE", "LPAREN", "LBRACKET"):
-                        # Skip this whitespace because the last token was whitespace, ( or [.
-                        skip = True
-                if next_token is not None:
-                    if next_token.type in ("NEWLINE", "RPAREN", "RBRACKET"):
-                        # Skip this whitespace as the next token is a newline, ) or ].
-                        skip = True
-
-            _do_log(current_token, skipped=skip)
-
-            if not skip:
-                yield current_token
+        yield from normalise_whitespace(super().tokenize(*args, **kwargs))
 
         if self.parenthesis_nesting:
             # There are unclosed parenthesis/parentheses.

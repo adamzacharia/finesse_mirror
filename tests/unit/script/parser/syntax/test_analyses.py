@@ -3,6 +3,37 @@
 from finesse.element import FUNCTIONS
 
 
+def test_script_with_single_analysis__empty(parser, nobuild_parser):
+    """Test that a kat script with a single empty analysis correctly parses."""
+    # beam_trace ()
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+            analysis beam_trace ()
+            """
+            ),
+            namespace="analysis",
+            field="beam_trace",
+        )
+        == ([], {})
+    )
+
+    # beam_trace()
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+            analysis beam_trace()
+            """
+            ),
+            namespace="analysis",
+            field="beam_trace",
+        )
+        == ([], {})
+    )
+
+
 def test_script_with_single_analysis(parser, nobuild_parser):
     """Test that a kat script with a single analysis correctly parses."""
     assert (
