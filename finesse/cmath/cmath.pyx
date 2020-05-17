@@ -118,6 +118,24 @@ cdef class ComplexMath:
         return cexp(n * clog(z))
 
     @staticmethod
+    cdef complex_t pow_cached(complex_t z, int n, complex_t* cache, int* m) nogil:
+        cdef:
+            Py_ssize_t i
+
+        if n <= m[0]:
+            return cache[n]
+
+        if n > 100:
+            return ComplexMath.pow(z, n)
+
+        for i in range(1 + m[0], 1 + n):
+            cache[i] = z * cache[i - 1]
+
+        m[0] = n
+
+        return cache[n]
+
+    @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1:
         cdef double inv_abs_sqd_z
 

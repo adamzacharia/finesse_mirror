@@ -11,6 +11,7 @@ on how the coupling coefficients are computed in this sub-module.
 
 import cython
 from cython.parallel import prange
+from libc.string cimport memset
 
 cimport numpy as np
 import numpy as np
@@ -163,6 +164,13 @@ cdef class KnmMatrix:
 
         return self.data_view[j][i]
 
+    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil:
+        cdef:
+            Py_ssize_t i = HOM.field_index(n1, m1, self.modes_view)
+            Py_ssize_t j = HOM.field_index(n2, m2, self.modes_view)
+
+        return self.data_view[j][i]
+
     @property
     def component(self):
         """The component that the scattering matrix belongs to."""
@@ -279,10 +287,28 @@ cdef void knm_ws_init(
     kws.is_alignment_changing = is_alignment_changing
     kws.total_reflection = False
 
+    knm_ws_reset_mm_cpow_caches(kws)
+    knm_ws_reset_alignment_cpow_caches(kws)
     knm_ws_recompute(kws, q1, q2, beta)
 
 cdef inline void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil:
     kws.total_reflection = True
+
+cdef void knm_ws_reset_mm_cpow_caches(KnmWorkspace* kws) nogil:
+    memset(kws.F_pow_cache, 0, 101 * sizeof(complex_t))
+    memset(kws.FS_pow_cache, 0, 101 * sizeof(complex_t))
+    kws.F_pow_cache[0] = COMPLEX_1
+    kws.FS_pow_cache[0] = COMPLEX_1
+    kws.F_pow_cache_n = 0
+    kws.FS_pow_cache_n = 0
+
+cdef void knm_ws_reset_alignment_cpow_caches(KnmWorkspace* kws) nogil:
+    memset(kws.X_pow_cache, 0, 101 * sizeof(complex_t))
+    memset(kws.XS_pow_cache, 0, 101 * sizeof(complex_t))
+    kws.X_pow_cache[0] = COMPLEX_1
+    kws.XS_pow_cache[0] = COMPLEX_1
+    kws.X_pow_cache_n = 0
+    kws.XS_pow_cache_n = 0
 
 cdef inline bint knm_ws_is_changing(KnmWorkspace* kws) nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
@@ -302,6 +328,8 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
     kws.gouy1 = Gaussian.gouy(q1)
     kws.gouy2 = Gaussian.gouy(q2)
 
+    knm_ws_reset_mm_cpow_caches(kws)
+
     kws.matched = ComplexMath.eq(q1, q2)
     if kws.matched:
         kws.K_conj = COMPLEX_0
@@ -309,6 +337,10 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
         kws.K0 = 0.0
         kws.FS = COMPLEX_0
         kws.F = COMPLEX_0
+        # F and FS are zero so set cache indices to maximum immediately
+        # so that pow_cached gives 0 for any n > 0
+        kws.F_pow_cache_n = 100
+        kws.FS_pow_cache_n = 100
     else:
         zr = 1.0 / cimag(q2)
 
@@ -325,12 +357,19 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         double Theta, gg0, z2z0
         complex_t x1, x2
 
+    knm_ws_reset_alignment_cpow_caches(kws)
+
     kws.gamma = kws.beta_factor * beta
     kws.aligned = kws.gamma == 0.0
     if kws.aligned:
         kws.X = COMPLEX_0
         kws.XS = COMPLEX_0
         kws.ex = COMPLEX_0
+        # X and XS are zero so set cache indices to maximum immediately
+        # so that pow_cached gives 0 for any n > 0
+        kws.X_pow_cache_n = 100
+        kws.XS_pow_cache_n = 100
+
         # below not actually used when aligned but initialise anyway
         kws.ex_cos_phase = 1.0
         kws.ex_sin_phase = 0.0
@@ -365,13 +404,18 @@ cdef complex_t rev_gouy(
     return ComplexMath.rotate(k, phase2 - phase1)
 
 
-cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
+cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
+
+        complex_t X = kws.X
+        complex_t XS = kws.XS
+        complex_t F = kws.F
+        complex_t FS = kws.FS
 
     if m1 == 0 or m1 == 1:
         s1 = 0
@@ -393,8 +437,8 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s1):
         for j in range(1 + s2):
             nom1 = (
-                ComplexMath.pow(XS, m1 - 2 * i) *
-                ComplexMath.pow(X, m2 - 2 * j)
+                ComplexMath.pow_cached(XS, m1 - 2 * i, kws.XS_pow_cache, &kws.XS_pow_cache_n) *
+                ComplexMath.pow_cached(X, m2 - 2 * j, kws.X_pow_cache, &kws.X_pow_cache_n)
             )
             if nom1 == COMPLEX_0:
                 continue
@@ -407,8 +451,8 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i , j)):
                 nom2 = (
-                    ComplexMath.pow(FS, i - k) *
-                    ComplexMath.pow(F, j - k)
+                    ComplexMath.pow_cached(FS, i - k, kws.FS_pow_cache, &kws.FS_pow_cache_n) *
+                    ComplexMath.pow_cached(F, j - k, kws.F_pow_cache, &kws.F_pow_cache_n)
                 )
                 if nom2 == COMPLEX_0:
                     continue
@@ -425,13 +469,18 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     return z
 
 
-cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
+cdef complex_t S_u(KnmWorkspace* kws, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
+
+        complex_t X = kws.X
+        complex_t XS = kws.XS
+        complex_t F = kws.F
+        complex_t FS = kws.FS
 
     if m1 == 0 or m2 == 0:
         return COMPLEX_0
@@ -456,8 +505,8 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s3):
         for j in range(1 + s4):
             nom1 = (
-                ComplexMath.pow(XS, m1 - 2 * i - 1) *
-                ComplexMath.pow(X, m2 - 2 * j - 1)
+                ComplexMath.pow_cached(XS, m1 - 2 * i - 1, kws.XS_pow_cache, &kws.XS_pow_cache_n) *
+                ComplexMath.pow_cached(X, m2 - 2 * j - 1, kws.X_pow_cache, &kws.X_pow_cache_n)
             )
             if nom1 == COMPLEX_0:
                 continue
@@ -467,8 +516,8 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i, j)):
                 nom2 = (
-                    ComplexMath.pow(FS, i - k) *
-                    ComplexMath.pow(F, j - k)
+                    ComplexMath.pow_cached(FS, i - k, kws.FS_pow_cache, &kws.FS_pow_cache_n) *
+                    ComplexMath.pow_cached(F, j - k, kws.F_pow_cache, &kws.F_pow_cache_n)
                 )
                 if nom2 == COMPLEX_0:
                     continue
@@ -494,11 +543,6 @@ cdef complex_t k_mm(
         complex_t out2
         complex_t sg, su
 
-        complex_t X = kws.X
-        complex_t XS = kws.XS
-        complex_t F = kws.F
-        complex_t FS = kws.FS
-
     out1 = Math.msign(m2)
     if kws.matched:
         out2 = sqrt(Math.factorial(m1) * Math.factorial(m2))
@@ -508,8 +552,8 @@ cdef complex_t k_mm(
             sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
         )
 
-    sg = S_g(X, XS, F, FS, m1, m2)
-    su = S_u(X, XS, F, FS, m1, m2)
+    sg = S_g(kws, m1, m2)
+    su = S_u(kws, m1, m2)
 
     if kws.aligned:
         return out1 * out2 * (sg - su)

@@ -26,6 +26,7 @@ cdef class KnmMatrix:
         unicode kdir
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
+    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil
 
 
 cdef struct KnmWorkspace:
@@ -57,6 +58,15 @@ cdef struct KnmWorkspace:
     double ex_cos_phase
     double ex_sin_phase
 
+    # caches for {F, FS, X, XS}**n
+    complex_t F_pow_cache[101]
+    complex_t FS_pow_cache[101]
+    complex_t X_pow_cache[101]
+    complex_t XS_pow_cache[101]
+    int F_pow_cache_n
+    int FS_pow_cache_n
+    int X_pow_cache_n
+    int XS_pow_cache_n
 
 cdef void knm_ws_init(
     KnmWorkspace* kws,
@@ -83,8 +93,8 @@ cdef complex_t rev_gouy(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil
 
-cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil
-cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil
+cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil
+cdef complex_t S_u(KnmWorkspace* kws, int m1, int m2) nogil
 
 cdef complex_t k_mm(
     int m1, int m2,

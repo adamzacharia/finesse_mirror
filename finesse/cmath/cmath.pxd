@@ -70,6 +70,9 @@ cdef class ComplexMath:
     cdef complex_t pow(complex_t z, double n) nogil
 
     @staticmethod
+    cdef complex_t pow_cached(complex_t z, int n, complex_t* cache, int* m) nogil
+
+    @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1
 
     @staticmethod
