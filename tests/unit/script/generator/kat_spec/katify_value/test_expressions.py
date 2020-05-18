@@ -41,17 +41,17 @@ def test_single_argument_function_expressions(mock_katspec_instance, func):
     )
     assert (
         mock_katspec_instance.katify_value(FUNCTIONS[func](2 * CONSTANTS["pi"]))
-        == f"{func}(2*pi)"
+        == f"{func}((2*pi))"
     )
     assert (
         mock_katspec_instance.katify_value(FUNCTIONS[func](2.1234 * CONSTANTS["pi"]))
-        == f"{func}(2.1234*pi)"
+        == f"{func}((2.1234*pi))"
     )
     assert (
         mock_katspec_instance.katify_value(
             FUNCTIONS[func](2.1234 * CONSTANTS["pi"] * 1.234)
         )
-        == f"{func}(2.1234*pi*1.234)"
+        == f"{func}(((2.1234*pi)*1.234))"
     )
 
 
@@ -82,19 +82,19 @@ def test_double_argument_function_expressions(mock_katspec_instance, func):
     )
     assert (
         mock_katspec_instance.katify_value(FUNCTIONS[func](2 * CONSTANTS["pi"], 0.5))
-        == f"{func}(2*pi, 0.5)"
+        == f"{func}((2*pi), 0.5)"
     )
     assert (
         mock_katspec_instance.katify_value(
             FUNCTIONS[func](2.1234 * CONSTANTS["pi"], 0.1)
         )
-        == f"{func}(2.1234*pi, 0.1)"
+        == f"{func}((2.1234*pi), 0.1)"
     )
     assert (
         mock_katspec_instance.katify_value(
             FUNCTIONS[func](2.1234 * CONSTANTS["pi"] * 1.234, CONSTANTS["pi"])
         )
-        == f"{func}(2.1234*pi*1.234, pi)"
+        == f"{func}(((2.1234*pi)*1.234), pi)"
     )
 
 
@@ -104,9 +104,9 @@ def test_expressions_with_references(mock_katspec_instance):
     l2 = Laser("l2", P=6.282)
 
     assert mock_katspec_instance.katify_value(l1.P.ref) == f"&l1.P"
-    assert mock_katspec_instance.katify_value(2 * l1.P.ref) == f"2*&l1.P"
-    assert mock_katspec_instance.katify_value(3.141 // l1.P.ref) == f"3.141//&l1.P"
+    assert mock_katspec_instance.katify_value(2 * l1.P.ref) == f"(2*&l1.P)"
+    assert mock_katspec_instance.katify_value(3.141 // l1.P.ref) == f"(3.141//&l1.P)"
     assert (
         mock_katspec_instance.katify_value(-10.5 * CONSTANTS["c"] - l1.P.ref * l2.P.ref)
-        == f"-10.5*c-&l1.P*&l2.P"
+        == f"((-10.5*c)-(&l1.P*&l2.P))"
     )

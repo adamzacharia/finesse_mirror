@@ -1044,8 +1044,9 @@ class KatSpec(metaclass=Singleton):
             sargs = (self.katify_value(arg, full=full) for arg in value.args)
 
             if value.name in self.operators:
-                # This is an operation in the form x*y.
-                value = f"{value.name}".join(sargs)
+                # This is an operation in the form x*y. Add brackets to ensure precedence is
+                # respected.
+                value = "(" + f"{value.name}".join(sargs) + ")"
             else:
                 # This is a function in the form func(...).
                 sarglist = ", ".join(sargs)
