@@ -1,5 +1,8 @@
 """Kat file parser whitespace syntax tests."""
 
+import pytest
+from finesse.script import KatParserError
+
 
 def test_whitespace_doesnt_matter__single_line(parser, nobuild_parser):
     """Test single-line whitespace doesn't matter."""
@@ -70,3 +73,44 @@ def test_whitespace_not_required_with_multi_line_opening_parentheses(
         [1, 0],
         {},
     )
+
+
+@pytest.mark.parametrize(
+    "expression",
+    (
+        "(1 + 1)",
+        "((1 + 1))",
+        "(((1 + 1)))",
+        "(1+ 1)",  # (1 +1) is not tested here because it parses to two separate parameters.
+        "( 1 + 1)",
+        "(1 + 1 )",
+        "( 1 + 1 )",
+    ),
+)
+def test_expression_whitespace_not_allowed__no_parentheses(
+    parser, nobuild_parser, expression
+):
+    """Test that no whitespace is allowed in expressions (no parentheses)."""
+    with pytest.raises(KatParserError, match=r"Got unexpected token ' '"):
+        parser.parse(f"model fakefield {expression}")
+
+
+@pytest.mark.parametrize(
+    "expression",
+    (
+        "(1 + 1)",
+        "((1 + 1))",
+        "(((1 + 1)))",
+        "(1+ 1)",
+        "(1 +1)",
+        "( 1 + 1)",
+        "(1 + 1 )",
+        "( 1 + 1 )",
+    ),
+)
+def test_expression_whitespace_not_allowed__parentheses(
+    parser, nobuild_parser, expression
+):
+    """Test that no whitespace is allowed in expressions (no parentheses)."""
+    with pytest.raises(KatParserError, match=r"Got unexpected token ' '"):
+        parser.parse(f"model fakefield ({expression})")
