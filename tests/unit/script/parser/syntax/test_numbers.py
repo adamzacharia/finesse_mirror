@@ -6,19 +6,7 @@ test_expressions.py.
 
 import pytest
 from finesse.script import KatParserError
-
-
-SI_PREFICES = {
-    # Taken from lexer NUMBER tokeniser.
-    "p": -12,
-    "n": -9,
-    "u": -6,
-    "m": -3,
-    "k": 3,
-    "M": 6,
-    "G": 9,
-    "T": 12,
-}
+from ...data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
 
 
 def _test_number(fake_parser, parser, text_to_parse, expected):
@@ -27,46 +15,22 @@ def _test_number(fake_parser, parser, text_to_parse, expected):
     )
 
 
-def test_integers(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", INTEGERS)
+def test_integers(parser, nobuild_parser, number, expected):
     """Test that integers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "0.", 0)
-    _test_number(nobuild_parser, parser, "50505", 50505)
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_floats(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", FLOATS)
+def test_floats(parser, nobuild_parser, number, expected):
     """Test that floats are correctly parsed."""
-    _test_number(nobuild_parser, parser, "0.0", 0)
-    _test_number(nobuild_parser, parser, "15.151", 15.151)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "0.e7", 0e7)
-    _test_number(nobuild_parser, parser, "0.0e7", 0e7)
-    _test_number(nobuild_parser, parser, "1.23e7", 1.23e7)
-    _test_number(nobuild_parser, parser, "1.23e+7", 1.23e7)
-    _test_number(nobuild_parser, parser, "1.23e-7", 1.23e-7)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "inf", float("inf"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_imaginary(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", IMAGINARIES)
+def test_imaginary(parser, nobuild_parser, number, expected):
     """Test that imaginary numbers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "0j", 0j)
-    _test_number(nobuild_parser, parser, "0.j", 0j)
-    _test_number(nobuild_parser, parser, "0.0j", 0j)
-    _test_number(nobuild_parser, parser, "10j", 10j)
-    _test_number(nobuild_parser, parser, "1.32j", 1.32j)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "0.e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "0.0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "1.23e7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "1.23e+7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "1.23e-7j", 1.23e-7j)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "infj", complex("infj"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
 def test_numbers_with_float_exponents_are_invalid(parser, nobuild_parser):

@@ -6,6 +6,13 @@ These are tests of the expression syntax only, not the evaluated values. For val
 
 import pytest
 from finesse.element import FUNCTIONS, CONSTANTS, Constant
+from ...data import (
+    UNARY_INTEGERS,
+    UNARY_FLOATS,
+    UNARY_IMAGINARIES,
+    UNARY_COMPLEX,
+    COMPLEX,
+)
 
 
 def _test_number(fake_parser, parser, text_to_parse, expected):
@@ -16,235 +23,34 @@ def _test_number(fake_parser, parser, text_to_parse, expected):
     )
 
 
-def test_unary_integers(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", UNARY_INTEGERS)
+def test_unary_integers(parser, nobuild_parser, number, expected):
     """Test that unary operations with integers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "+0", 0)
-    _test_number(nobuild_parser, parser, "-0", 0)
-    _test_number(nobuild_parser, parser, "+15", 15)
-    _test_number(nobuild_parser, parser, "-15", -15)
-    _test_number(nobuild_parser, parser, "+50505", 50505)
-    _test_number(nobuild_parser, parser, "-50505", -50505)
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_unary_floats(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", UNARY_FLOATS)
+def test_unary_floats(parser, nobuild_parser, number, expected):
     """Test that unary operations with floats are correctly parsed."""
-    _test_number(nobuild_parser, parser, "+0.", 0)
-    _test_number(nobuild_parser, parser, "-0.", 0)
-    _test_number(nobuild_parser, parser, "+0.0", 0)
-    _test_number(nobuild_parser, parser, "-0.0", 0)
-    _test_number(nobuild_parser, parser, "+50505.0112", 50505.0112)
-    _test_number(nobuild_parser, parser, "-50505.0112", -50505.0112)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "+0.e7", 0e7)
-    _test_number(nobuild_parser, parser, "+0.0e7", 0e7)
-    _test_number(nobuild_parser, parser, "-0.e7", 0e7)
-    _test_number(nobuild_parser, parser, "-0.0e7", 0e7)
-    _test_number(nobuild_parser, parser, "+1.23e7", 1.23e7)
-    _test_number(nobuild_parser, parser, "+1.23e+7", 1.23e7)
-    _test_number(nobuild_parser, parser, "+1.23e-7", 1.23e-7)
-    _test_number(nobuild_parser, parser, "-1.23e7", -1.23e7)
-    _test_number(nobuild_parser, parser, "-1.23e+7", -1.23e7)
-    _test_number(nobuild_parser, parser, "-1.23e-7", -1.23e-7)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "+inf", float("inf"))
-    _test_number(nobuild_parser, parser, "-inf", float("-inf"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_unary_imaginary(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", UNARY_IMAGINARIES)
+def test_unary_imaginary(parser, nobuild_parser, number, expected):
     """Test that unary operations with imaginary numbers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "+0j", 0j)
-    _test_number(nobuild_parser, parser, "+0.j", 0j)
-    _test_number(nobuild_parser, parser, "+0.0j", 0j)
-    _test_number(nobuild_parser, parser, "-0j", 0j)
-    _test_number(nobuild_parser, parser, "-0.j", 0j)
-    _test_number(nobuild_parser, parser, "-0.0j", 0j)
-    _test_number(nobuild_parser, parser, "+1.32j", 1.32j)
-    _test_number(nobuild_parser, parser, "-1.32j", -1.32j)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "+0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "+0.e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "+0.0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "-0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "-0.e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "-0.0e7j", 0e7j)
-    _test_number(nobuild_parser, parser, "+1.23e7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "+1.23e+7j", 1.23e7j)
-    _test_number(nobuild_parser, parser, "+1.23e-7j", 1.23e-7j)
-    _test_number(nobuild_parser, parser, "-1.23e7j", -1.23e7j)
-    _test_number(nobuild_parser, parser, "-1.23e+7j", -1.23e7j)
-    _test_number(nobuild_parser, parser, "-1.23e-7j", -1.23e-7j)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "+infj", complex("infj"))
-    _test_number(nobuild_parser, parser, "-infj", complex("-infj"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_unary_complex(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", UNARY_COMPLEX)
+def test_unary_complex(parser, nobuild_parser, number, expected):
     """Test that unary operations with complex numbers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "+0+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "+0-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "+0+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "+0-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "+0.+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "+0.-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "+0.+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "+0.-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "+0.0+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "+0.0-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "+0.0+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "+0.0-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "-0+0j", -0 + 0j)
-    _test_number(nobuild_parser, parser, "-0-0j", -0 - 0j)
-    _test_number(nobuild_parser, parser, "-0+1.23j", -0 + 1.23j)
-    _test_number(nobuild_parser, parser, "-0-1.23j", -0 - 1.23j)
-    _test_number(nobuild_parser, parser, "-0.+0j", -0 + 0j)
-    _test_number(nobuild_parser, parser, "-0.-0j", -0 - 0j)
-    _test_number(nobuild_parser, parser, "-0.+1.23j", -0 + 1.23j)
-    _test_number(nobuild_parser, parser, "-0.-1.23j", -0 - 1.23j)
-    _test_number(nobuild_parser, parser, "-0.0+0j", -0 + 0j)
-    _test_number(nobuild_parser, parser, "-0.0-0j", -0 - 0j)
-    _test_number(nobuild_parser, parser, "-0.0+1.23j", -0 + 1.23j)
-    _test_number(nobuild_parser, parser, "-0.0-1.23j", -0 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23+10j", 1.23 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23-10j", 1.23 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23+1.23j", 1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23-1.23j", 1.23 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23+10j", -1.23 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23-10j", -1.23 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23+1.23j", -1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23-1.23j", -1.23 - 1.23j)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "+1.23e7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e+7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e-7+10j", 1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "+1.23e7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e+7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e-7-10j", 1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "+1.23e7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e+7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e-7+1.23j", 1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e+7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "+1.23e-7-1.23j", 1.23e-7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e7+10j", -1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e+7+10j", -1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e-7+10j", -1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "-1.23e7-10j", -1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e+7-10j", -1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e-7-10j", -1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "-1.23e7+1.23j", -1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e+7+1.23j", -1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e-7+1.23j", -1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e7-1.23j", -1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e+7-1.23j", -1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "-1.23e-7-1.23j", -1.23e-7 - 1.23j)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "+1.23+infj", complex("1.23+infj"))
-    _test_number(nobuild_parser, parser, "+1.23-infj", complex("1.23-infj"))
-    _test_number(nobuild_parser, parser, "-1.23+infj", complex("-1.23+infj"))
-    _test_number(nobuild_parser, parser, "-1.23-infj", complex("-1.23-infj"))
-    _test_number(nobuild_parser, parser, "+inf+infj", complex("inf+infj"))
-    _test_number(nobuild_parser, parser, "+inf-infj", complex("inf-infj"))
-    _test_number(nobuild_parser, parser, "-inf+infj", complex("-inf+infj"))
-    _test_number(nobuild_parser, parser, "-inf-infj", complex("-inf-infj"))
-
-    # Infinities with scientific.
-    _test_number(nobuild_parser, parser, "+1.23e7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "+1.23e+7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e+7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "+1.23e-7+infj", complex("1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "+1.23e-7-infj", complex("1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e7+infj", complex("-1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e7-infj", complex("-1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e+7+infj", complex("-1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e+7-infj", complex("-1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "-1.23e-7+infj", complex("-1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "-1.23e-7-infj", complex("-1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e+7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e+7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "+inf+1.23e-7j", complex("inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "+inf-1.23e-7j", complex("inf-1.23e-7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e7j", complex("-inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e7j", complex("-inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e+7j", complex("-inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e+7j", complex("-inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "-inf+1.23e-7j", complex("-inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "-inf-1.23e-7j", complex("-inf-1.23e-7j"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_complex(parser, nobuild_parser):
+@pytest.mark.parametrize("number,expected", COMPLEX)
+def test_complex(parser, nobuild_parser, number, expected):
     """Test that complex numbers are correctly parsed."""
-    _test_number(nobuild_parser, parser, "0+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "0-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "0+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "0-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "0.+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "0.-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "0.+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "0.-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "0.0+0j", 0 + 0j)
-    _test_number(nobuild_parser, parser, "0.0-0j", 0 - 0j)
-    _test_number(nobuild_parser, parser, "0.0+1.23j", 0 + 1.23j)
-    _test_number(nobuild_parser, parser, "0.0-1.23j", 0 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23+10j", 1.23 + 10j)
-    _test_number(nobuild_parser, parser, "1.23-10j", 1.23 - 10j)
-    _test_number(nobuild_parser, parser, "1.23+1.23j", 1.23 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23-1.23j", 1.23 - 1.23j)
-
-    # Scientific.
-    _test_number(nobuild_parser, parser, "1.23e7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7+10j", 1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7-10j", 1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7+1.23j", 1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7-1.23j", 1.23e-7 - 1.23j)
-
-    _test_number(nobuild_parser, parser, "1.23e7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7+10j", 1.23e7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7+10j", 1.23e-7 + 10j)
-    _test_number(nobuild_parser, parser, "1.23e7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e+7-10j", 1.23e7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e-7-10j", 1.23e-7 - 10j)
-    _test_number(nobuild_parser, parser, "1.23e7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7+1.23j", 1.23e7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7+1.23j", 1.23e-7 + 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e+7-1.23j", 1.23e7 - 1.23j)
-    _test_number(nobuild_parser, parser, "1.23e-7-1.23j", 1.23e-7 - 1.23j)
-
-    # Infinities.
-    _test_number(nobuild_parser, parser, "1.23+infj", complex("1.23+infj"))
-    _test_number(nobuild_parser, parser, "1.23-infj", complex("1.23-infj"))
-    _test_number(nobuild_parser, parser, "inf+infj", complex("inf+infj"))
-    _test_number(nobuild_parser, parser, "inf-infj", complex("inf-infj"))
-
-    # Infinities with scientific.
-    _test_number(nobuild_parser, parser, "1.23e7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "1.23e+7+infj", complex("1.23e7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e+7-infj", complex("1.23e7-infj"))
-    _test_number(nobuild_parser, parser, "1.23e-7+infj", complex("1.23e-7+infj"))
-    _test_number(nobuild_parser, parser, "1.23e-7-infj", complex("1.23e-7-infj"))
-    _test_number(nobuild_parser, parser, "inf+1.23e7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf+1.23e+7j", complex("inf+1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e+7j", complex("inf-1.23e7j"))
-    _test_number(nobuild_parser, parser, "inf+1.23e-7j", complex("inf+1.23e-7j"))
-    _test_number(nobuild_parser, parser, "inf-1.23e-7j", complex("inf-1.23e-7j"))
+    _test_number(nobuild_parser, parser, number, expected)
 
 
 def test_expressions_with_numbers(parser, nobuild_parser):

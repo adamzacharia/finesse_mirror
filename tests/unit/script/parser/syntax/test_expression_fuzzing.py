@@ -6,7 +6,7 @@ from .....util import recursive_expressions
 
 @given(value=recursive_expressions())
 def test_expression_fuzzing(parser, nobuild_parser, value):
-    """Test that integers parse properly."""
+    """Test that expressions parse properly."""
     note(f"Expression: {value}")
 
     try:

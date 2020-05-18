@@ -11,10 +11,12 @@ from hypothesis.strategies import (
     integers,
     floats,
     complex_numbers,
+    lists,
 )
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.gaussian import Gauss
+
 
 # Available mathematical operators.
 OPERATORS = sampled_from(("+", "-", "*", "/", "**", "//"))
@@ -67,6 +69,12 @@ def recursive_expressions(draw, max_leaves=25):
             expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=max_leaves
         )
     )
+
+
+@composite
+def recursive_arrays(draw):
+    """Generate nested arrays up to max_leaves."""
+    return [draw(recursive(numbers(), lists))]
 
 
 def assert_models_equivalent(model_a, model_b):
