@@ -27,9 +27,13 @@ def _do_log(t, skipped=False):
 def normalise_whitespace(tokens):
     """Normalise the whitespace in the token stream.
 
-    This ignores successive whitespace tokens, and whitespace before and after token sequences
-    inside parentheses and brackets. It also ignores whitespace around commas inside lists like
-    arrays and functions.
+    This ignores whitespace in the following conditions:
+
+    * Whitespace following whitespace.
+
+    * Whitespace before and after tokens inside parentheses and brackets.
+
+    * Whitespace around commas inside lists like arrays and functions.
 
     This normalisation process greatly simplifies the parser rules.
     """
