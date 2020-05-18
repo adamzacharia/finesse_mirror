@@ -16,7 +16,7 @@ def test_components_with_no_name_invalid(parser, nobuild_parser):
 
 def test_detectors_with_no_name_invalid(parser, nobuild_parser):
     """Test detectors with no name throw an error."""
-    with pytest.raises(KatParserError, match=r"unexpected newline"):
+    with pytest.raises(KatParserError, match=r"'.p1.o' is not valid syntax"):
         parser.parse(
             """
         l l1
