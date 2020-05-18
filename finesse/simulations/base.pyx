@@ -718,6 +718,16 @@ cdef class BaseSimulation:
                 flag_changing_mod_knm(<ModulatorWorkspace>ws)
             # TODO (sjr) Isolator
 
+    # FIXME (sjr) THIS IS A TEMPORARY SOLUTION FOR UPDATING SIMULATION BEAM PARAMETERS
+    #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT BEAM TRACE PERFORMED
+    #                WITHIN THE SIMULATION ITSELF IS IMPLEMENTED
+    def update_beam_parameter(self, object node, complex_t qx, complex_t qy):
+        cdef Py_ssize_t idx = self.node_id(node)
+
+        self.trace[idx].qx = qx
+        self.trace[idx].qy = qy
+        self.trace[idx].is_changing = True
+
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
 

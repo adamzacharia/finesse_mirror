@@ -146,6 +146,14 @@ cdef void update_changing_knm_workspaces(ModulatorWorkspace ws) nogil:
         complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
+    # FIXME (sjr) THIS IS A TEMPORARY SOLUTION TO DETERMINING CHANGING SCATTERING MATRICES
+    #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT DETERMINATION ALGORITHM
+    #                HAS BEEN IMPLEMENTED IN / VIA BaseSimulation._determine_changing_beam_params
+    ws.K12_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K12_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K21_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K21_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+
     if ws.K12_ws_x.is_mm_changing:
         qx_p2o_matched_trns = q_p1o.qx
         knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)

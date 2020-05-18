@@ -668,6 +668,26 @@ cdef void update_changing_knm_workspaces(BeamsplitterWorkspace ws) nogil:
         double xbeta = ws.bv.xbeta
         double ybeta = ws.bv.ybeta
 
+    # FIXME (sjr) THIS IS A TEMPORARY SOLUTION TO DETERMINING CHANGING SCATTERING MATRICES
+    #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT DETERMINATION ALGORITHM
+    #                HAS BEEN IMPLEMENTED IN / VIA BaseSimulation._determine_changing_beam_params
+    ws.K12_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K12_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K21_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K21_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
+    ws.K34_ws_x.is_mm_changing = q_p3i.is_changing or q_p4i.is_changing
+    ws.K34_ws_y.is_mm_changing = q_p3i.is_changing or q_p4i.is_changing
+    ws.K43_ws_x.is_mm_changing = q_p3i.is_changing or q_p4i.is_changing
+    ws.K43_ws_y.is_mm_changing = q_p3i.is_changing or q_p4i.is_changing
+    ws.K13_ws_x.is_mm_changing = q_p1i.is_changing or q_p3i.is_changing
+    ws.K13_ws_y.is_mm_changing = q_p1i.is_changing or q_p3i.is_changing
+    ws.K31_ws_x.is_mm_changing = q_p1i.is_changing or q_p3i.is_changing
+    ws.K31_ws_y.is_mm_changing = q_p1i.is_changing or q_p3i.is_changing
+    ws.K24_ws_x.is_mm_changing = q_p2i.is_changing or q_p4i.is_changing
+    ws.K24_ws_y.is_mm_changing = q_p2i.is_changing or q_p4i.is_changing
+    ws.K42_ws_x.is_mm_changing = q_p2i.is_changing or q_p4i.is_changing
+    ws.K42_ws_y.is_mm_changing = q_p2i.is_changing or q_p4i.is_changing
+
     # Reflection at port p1 -> p2
     if not ws.K12_ws_x.total_reflection:
         if ws.K12_ws_x.is_mm_changing:
