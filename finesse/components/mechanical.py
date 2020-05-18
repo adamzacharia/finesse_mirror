@@ -169,11 +169,7 @@ class FreeMass(Connector):
 
     def _get_workspace(self, sim):
         if sim.is_audio:
-            refill = (
-                self.mass.is_changing
-                | self.I_pitch.is_changing
-                | self.I_yaw.is_changing
-            )
+            refill = any(p.is_changing for p in self.parameters)
             ws = FreeMassWorkspace(self, sim, refill)
             ws.set_fill_fn(self.fill)
             return ws
