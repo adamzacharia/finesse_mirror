@@ -10,7 +10,7 @@ import logging
 from sly import Parser
 
 from .spec import KatSpec
-from .lexer import KatLEX, KatParameterLEX, KatArrayParameterLEX
+from .lexer import KatLEX, KatParameterLEX
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
@@ -148,9 +148,7 @@ class KatYACC(Parser):
     debugfile = "parser.out"
 
     # Grab the tokens this parser uses from the various tokenisers.
-    tokens = set.union(
-        KatLEX.tokens, KatParameterLEX.tokens, KatArrayParameterLEX.tokens,
-    )
+    tokens = set.union(KatLEX.tokens, KatParameterLEX.tokens)
 
     literals = {"="}
 
@@ -160,7 +158,7 @@ class KatYACC(Parser):
         ("left", "TIMES", "DIVIDE", "FLOORDIVIDE"),
         ("left", "POWER"),
         ("right", "UMINUS"),
-        ("left", "RPAREN"),
+        ("left", "RPAREN", "RBRACKET"),
     )
 
     def __init__(self):
@@ -493,7 +491,7 @@ class KatYACC(Parser):
         _do_log("expr_list", p, ret)
         return ret
 
-    @_("LBRACKET RBRACKET", "LBRACKET number_list RBRACKET")
+    @_("LBRACKET RBRACKET", "LBRACKET array_values RBRACKET")
     def array(self, p):
         if len(p) == 2:
             # Empty array.
@@ -505,21 +503,21 @@ class KatYACC(Parser):
         _do_log("array", p, ret)
         return ret
 
-    @_("empty")
-    def number_list(self, p):
-        ret = []
-        _do_log("number_list", p, ret)
-        return ret
+    # @_("empty")
+    # def array_values(self, p):
+    #     ret = []
+    #     _do_log("array_values", p, ret)
+    #     return ret
 
-    @_("NUMBER", "array", "number_list COMMA NUMBER", "number_list COMMA array")
-    def number_list(self, p):
+    @_("expr", "array", "array_values COMMA expr", "array_values COMMA array")
+    def array_values(self, p):
         if len(p) == 1:
             ret = [p[0]]
         else:
             ret = list(p[0])  # Copy.
             ret.append(p[2])
 
-        _do_log("number_list", p, ret)
+        _do_log("array_values", p, ret)
         return ret
 
     @_("")

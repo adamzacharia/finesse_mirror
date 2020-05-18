@@ -113,8 +113,7 @@ class KatLEX(Lexer):
         self._has_namespace = False
 
         # For parameter lists.
-        self.parenthesis_nesting = []
-        self.bracket_nesting = []
+        self.nesting = []
         self.errors = []
 
     def tokenize(self, *args, **kwargs):
@@ -130,9 +129,9 @@ class KatLEX(Lexer):
 
         yield from tokens
 
-        if self.parenthesis_nesting:
+        if self.nesting:
             # There are unclosed parenthesis/parentheses.
-            for character, lineno, index in self.parenthesis_nesting:
+            for character, lineno, index in self.nesting:
                 self.errors.append((f"Unclosed '{character}'", lineno, index))
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
@@ -217,6 +216,7 @@ class KatParameterLEX(Lexer):
         LPAREN,
         RPAREN,
         LBRACKET,
+        RBRACKET,
         NUMBER,
     }
 
@@ -269,17 +269,13 @@ class KatParameterLEX(Lexer):
 
     @_(r"\(")
     def LPAREN(self, t):
-        self.lineno += t.value.count("\n")
-        self.parenthesis_nesting.append(("(", self.lineno, self.index))
-
+        self.nesting.append(("(", self.lineno, self.index))
         return t
 
     @_(r"\)")
     def RPAREN(self, t):
-        self.lineno += t.value.count("\n")
-
         try:
-            assert self.parenthesis_nesting.pop()[0] == "("
+            assert self.nesting.pop()[0] == "("
         except (IndexError, AssertionError):
             self.errors.append((f"Extraneous ')'", self.lineno, self.index))
 
@@ -287,11 +283,15 @@ class KatParameterLEX(Lexer):
 
     @_(r"\[")
     def LBRACKET(self, t):
-        self.lineno += t.value.count("\n")
-        self.bracket_nesting.append(("[", self.lineno, self.index))
+        self.nesting.append(("[", self.lineno, self.index))
+        return t
 
-        LOGGER.debug("Pushing state from KatParameterLEX to KatArrayParameterLEX")
-        self.push_state(KatArrayParameterLEX)
+    @_(r"\]")
+    def RBRACKET(self, t):
+        try:
+            assert self.nesting.pop()[0] == "["
+        except (IndexError, AssertionError):
+            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
 
         return t
 
@@ -340,7 +340,7 @@ class KatParameterLEX(Lexer):
     def NEWLINE(self, t):
         self.lineno += t.value.count("\n")
 
-        if not self.parenthesis_nesting and not self.bracket_nesting:
+        if not self.nesting:
             # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
             LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
@@ -363,78 +363,6 @@ class KatParameterLEX(Lexer):
         self.index += len(t.value)
 
         LOGGER.debug("Popping state from KatParameterLEX")
-        self.pop_state()
-
-        return t
-
-
-class KatArrayParameterLEX(Lexer):
-    """Lexer to match array contents."""
-
-    tokens = {COMMA, NUMBER, LBRACKET, RBRACKET}
-
-    # Ignored patterns.
-    ignore = " \t"
-    ignore_comment = "#.*"
-
-    COMMA = r"\,"
-
-    @_(
-        # Real or imaginary numbers with optional SI prefices (unless infinity).
-        r"(inf|(0|[1-9]\d*)(\.\d*)?([eE][+-]?\d+|[pnumkMGT])?)j?",
-    )
-    def NUMBER(self, t):
-        t.value = _number_str_to_obj(t.value)
-        return t
-
-    @_(r"\[")
-    def LBRACKET(self, t):
-        self.bracket_nesting.append(("[", self.lineno, self.index))
-        return t
-
-    @_(r"\]")
-    def RBRACKET(self, t):
-        try:
-            assert self.bracket_nesting.pop()[0] == "["
-        except (IndexError, AssertionError):
-            self.errors.append((f"Extraneous ']'", self.lineno, self.index))
-
-        if not self.bracket_nesting:
-            # We've reached the end of the topmost array.
-            LOGGER.debug("Popping state from KatArrayParameterLEX")
-            self.pop_state()
-
-        return t
-
-    def error(self, t):
-        # Fuzzy attempt to get the full token.
-        lines = t.value.splitlines()
-        if lines and not lines[0]:
-            # Next character is a newline.
-            if self.bracket_nesting:
-                # There is an unclosed bracket and the next character is a newline.
-                for character, lineno, index in self.bracket_nesting:
-                    self.errors.append((f"Unclosed '{character}'", lineno, index))
-            else:
-                self.errors.append(
-                    (f"Expected number or comma, got newline", self.lineno, self.index)
-                )
-        else:
-            # Because we're in the array state, get rid of allowed tokens.
-            invalid_token = lines[0].split()[0].rstrip(",]")
-            invalid_token = f"'{invalid_token}'"
-            self.errors.append(
-                (
-                    f"Expected number or comma, got {invalid_token}",
-                    self.lineno,
-                    self.index,
-                )
-            )
-
-        # Skip over the bad command.
-        self.index += len(t.value)
-
-        LOGGER.debug("Popping state from KatArrayParameterLEX")
         self.pop_state()
 
         return t

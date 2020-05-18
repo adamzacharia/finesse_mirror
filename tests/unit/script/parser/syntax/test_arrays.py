@@ -113,8 +113,6 @@ def test_non_float_array_values_invalid(parser, nobuild_parser):
         parser.parse("model fakefield [1, _]")
     with pytest.raises(KatParserError, match=r"\*"):
         parser.parse("model fakefield [1, *]")
-    with pytest.raises(KatParserError, match=r"cos\(5\)"):
-        parser.parse("model fakefield [cos(5)]")
 
 
 def test_empty_after_comma_invalid(parser, nobuild_parser):
