@@ -24,11 +24,14 @@ def _do_log(t, skipped=False):
     LOGGER.debug(f" lexer: {t.type}{ws}'{value}'{extra}")
 
 
-def normalise_bracket_whitespace(tokens):
-    """Normalise the multi-line parameter whitespace tokens in the stream.
+def normalise_whitespace(tokens):
+    """Normalise the whitespace in the token stream.
 
     This ignores successive whitespace tokens, and whitespace before and after token sequences
-    inside parentheses and brackets. This greatly simplifies the parser rules.
+    inside parentheses and brackets. It also ignores whitespace around commas inside lists like
+    arrays and functions.
+
+    This normalisation process greatly simplifies the parser rules.
     """
     tokens = iter(tokens)
     previous_token = None
@@ -44,10 +47,17 @@ def normalise_bracket_whitespace(tokens):
                     "WHITESPACE",
                     "LPAREN",
                     "LBRACKET",
+                    "COMMA",
                 ):
                     skip = True
             if next_token is not None:
-                if next_token.type in ("NEWLINE", "WHITESPACE", "RPAREN", "RBRACKET"):
+                if next_token.type in (
+                    "NEWLINE",
+                    "WHITESPACE",
+                    "RPAREN",
+                    "RBRACKET",
+                    "COMMA",
+                ):
                     skip = True
 
         _do_log(current_token, skipped=skip)
@@ -62,9 +72,6 @@ def normalise_bracket_whitespace(tokens):
 
     # Yield the last token.
     yield current_token
-
-
-# TODO: get rid of whitespace around commas.
 
 
 def _number_str_to_obj(value):
@@ -109,13 +116,13 @@ class KatLEX(Lexer):
     def tokenize(self, *args, **kwargs):
         """Selectively yield tokens.
 
-        This ignores subsequent whitespace tokens to simplify the parser and checks for an
-        unexpected end of file condition.
+        This ignores various whitespace tokens to simplify the parser and checks for an unexpected
+        end of file condition.
         """
         # Tokenise the script.
         tokens = super().tokenize(*args, **kwargs)
-        # Ignore whitespace around parentheses and brackets.
-        tokens = normalise_bracket_whitespace(tokens)
+        # Ignore various whitespace.
+        tokens = normalise_whitespace(tokens)
 
         yield from tokens
 
