@@ -2,9 +2,61 @@
 
 import numpy as np
 import networkx as nx
+from hypothesis import assume
+from hypothesis.strategies import (
+    composite,
+    recursive,
+    one_of,
+    sampled_from,
+    integers,
+    floats,
+    complex_numbers,
+)
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.gaussian import Gauss
+
+# Available mathematical operators.
+OPERATORS = sampled_from(("+", "-", "*", "/", "**", "//"))
+
+
+@composite
+def numbers(draw):
+    """Any type of number."""
+    return draw(
+        one_of(
+            floats(min_value=-10, max_value=10),
+            integers(min_value=-10, max_value=10),
+            complex_numbers(min_magnitude=1, max_magnitude=10),
+        )
+    )
+
+
+@composite
+def open_expressions(draw, rhs):
+    lval = draw(numbers())
+    op = draw(OPERATORS)
+    rval = draw(rhs)
+
+    # Avoid division by zero.
+    assume((op not in ("/", "//")) and (not np.isclose(rval, 0)))
+    assume(not isinstance(rval, complex) and (op != "**" and rval < 0))
+
+    return f"{lval}{op}{rval}"
+
+
+@composite
+def bracketed_expressions(draw, rhs):
+    return f"({draw(open_expressions(rhs))})"
+
+
+@composite
+def expressions(draw, rhs=numbers()):
+    return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+
+
+# Mathematical expressions.
+EXPRESSIONS = recursive(expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=25)
 
 
 def assert_models_equivalent(model_a, model_b):

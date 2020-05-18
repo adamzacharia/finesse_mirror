@@ -90,7 +90,7 @@ def test_parameters_together_invalid(parser, nobuild_parser):
     with pytest.raises(KatParserError, match=r"unexpected token '\['"):
         parser.parse("fake value P=1[[1, 0], [0, 1]]")
 
-    with pytest.raises(KatParserError, match=r"unexpected token '1'"):
+    with pytest.raises(KatParserError, match=r"unexpected token '\('"):
         parser.parse("fake value (1+1)(1+1)")
 
     with pytest.raises(KatParserError, match=r"unexpected token '\['"):

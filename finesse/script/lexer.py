@@ -64,6 +64,9 @@ def normalise_bracket_whitespace(tokens):
     yield current_token
 
 
+# TODO: get rid of whitespace around commas.
+
+
 def _number_str_to_obj(value):
     if "j" in value:
         value = complex(value)

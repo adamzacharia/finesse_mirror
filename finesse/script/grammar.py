@@ -224,6 +224,7 @@ class KatYACC(Parser):
         return namespace, field, params, lineno
 
     @_(
+        "FIELD empty",
         "FIELD WHITESPACE params",
         "FIELD WHITESPACE LPAREN params RPAREN",
         # Allow 'field(key=value)' (but not 'fieldkey=value').
@@ -232,7 +233,13 @@ class KatYACC(Parser):
     def field_and_params(self, p):
         # We provide the lineno explicitly here because `statement` doesn't necessarily have a
         # terminal, and SLY doesn't track the lineno of non-terminals.
-        ret = p.FIELD, p.params, p.lineno
+        if len(p) == 2:
+            params = [], {}
+        else:
+            params = p.params
+
+        ret = p.FIELD, params, p.lineno
+
         _do_log("field_and_params", p, ret)
         return ret
 

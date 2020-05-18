@@ -177,8 +177,8 @@ def test_expressions_as_action_arguments(parser):
     s scav m1.p2 m2.p1 L=5
     m m2 T=1e-6 L=0
 
-    ad aor m1.p1.o f=(&fsig.f - &f_m)
-    ad aot m2.p2.o f=(&fsig.f - &f_m)
+    ad aor m1.p1.o f=(&fsig.f-&f_m)
+    ad aot m2.p2.o f=(&fsig.f-&f_m)
 
     fsig 10
     sgen sig1 pump.amp.i 1 0

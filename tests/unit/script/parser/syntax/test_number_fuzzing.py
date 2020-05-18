@@ -33,5 +33,5 @@ def test_float_fuzzing(parser, nobuild_parser, value):
 def test_complex_fuzzing(parser, nobuild_parser, value):
     """Test that complex numbers parse properly."""
     nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {value}"), value
+        parser.parse(f"model fakefield {value}"), value, evaluate=True
     )
