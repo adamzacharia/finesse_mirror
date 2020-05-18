@@ -136,8 +136,8 @@ class BeamTrace(Action):
         self.kwargs = kwargs
         self._info.makes_solution = True
 
-    def do(self, s_prev, model):
-        s_prev.add(model.beam_trace(solution_name=self.name, **self.kwargs))
+    def do(self, ws):
+        ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
 
 
 class UtilityTrace(Action):
@@ -149,9 +149,9 @@ class UtilityTrace(Action):
         self.kwargs = kwargs
         self._info.makes_solution = True
 
-    def do(self, s_prev, model):
-        s_prev.add(
-            model.utility_trace(self.q_in, solution_name=self.name, **self.kwargs)
+    def do(self, ws):
+        ws.s_prev.add(
+            ws.model.utility_trace(self.q_in, solution_name=self.name, **self.kwargs)
         )
 
 
@@ -163,8 +163,8 @@ class ABCD(Action):
         self.kwargs = kwargs
         self._info.makes_solution = True
 
-    def do(self, s_prev, model):
-        s_prev.add(model.ABCD(solution_name=self.name, **self.kwargs))
+    def do(self, ws):
+        ws.s_prev.add(ws.model.ABCD(solution_name=self.name, **self.kwargs))
 
 
 class StepParamNDWorkspace(ActionWorkspace):

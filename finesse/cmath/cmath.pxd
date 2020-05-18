@@ -84,6 +84,9 @@ cdef class ComplexMath:
     @staticmethod
     cdef complex_t rotate2(complex_t z, double cph, double sph) nogil
 
+    @staticmethod
+    cdef void outer(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil
+
 
 cdef class Gaussian:
     @staticmethod
@@ -121,6 +124,12 @@ cdef class HOM:
 
     @staticmethod
     cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil
+
+    @staticmethod
+    cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil
+
+    @staticmethod
+    cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil
 
     @staticmethod
     cdef complex_t u_single_plane(

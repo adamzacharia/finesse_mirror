@@ -169,6 +169,18 @@ cdef class ComplexMath:
 
         return zre * cph - zim * sph + 1j * (zre * sph + zim * cph)
 
+    @staticmethod
+    cdef void outer(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = x.shape[0]
+            Py_ssize_t M = y.shape[0]
+
+        for i in range(N):
+            out[i][j] = COMPLEX_0
+            for j in range(M):
+                out[i][j] += x[i] * y[j]
+
 
 cdef class Gaussian:
     """A namespace of functions for Gaussian beam physics."""
@@ -251,14 +263,22 @@ cdef class HOM:
         cdef:
             complex_t zx, zy
 
-        zx = HOM.u_single_plane(
-            n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
-        )
-        zy = HOM.u_single_plane(
-            m, y, upd.k, upd.w0x, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
-        )
+        zx = HOM.u_n(n, x, upd)
+        zy = HOM.u_m(m, y, upd)
 
         return zx * zy
+
+    @staticmethod
+    cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil:
+        return HOM.u_single_plane(
+            n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
+        )
+
+    @staticmethod
+    cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil:
+        return HOM.u_single_plane(
+            m, y, upd.k, upd.w0y, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
+        )
 
     @staticmethod
     cdef complex_t u_single_plane(
