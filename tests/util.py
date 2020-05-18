@@ -25,9 +25,11 @@ def numbers(draw):
     """Any type of number."""
     return draw(
         one_of(
-            floats(min_value=-10, max_value=10),
-            integers(min_value=-10, max_value=10),
-            complex_numbers(min_magnitude=1, max_magnitude=10),
+            floats(min_value=-1, max_value=1, allow_nan=False, allow_infinity=False),
+            integers(min_value=-1, max_value=1),
+            complex_numbers(
+                min_magnitude=0, max_magnitude=1, allow_nan=False, allow_infinity=False
+            ),
         )
     )
 
@@ -38,9 +40,11 @@ def open_expressions(draw, rhs):
     op = draw(OPERATORS)
     rval = draw(rhs)
 
-    # Avoid division by zero.
-    assume((op not in ("/", "//")) and (not np.isclose(rval, 0)))
-    assume(not isinstance(rval, complex) and (op != "**" and rval < 0))
+    try:
+        assume(op not in ("/", "//") and rhs != 0)
+    except TypeError:
+        # Input type cannot be compared to zero.
+        pass
 
     return f"{lval}{op}{rval}"
 
