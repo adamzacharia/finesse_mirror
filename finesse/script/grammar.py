@@ -154,10 +154,13 @@ class KatYACC(Parser):
 
     literals = {"="}
 
+    # Precedence order, lowest to highest, with associativity direction.
     precedence = (
         ("left", "PLUS", "MINUS"),
-        ("left", "TIMES", "DIVIDE"),
+        ("left", "TIMES", "DIVIDE", "FLOORDIVIDE"),
+        ("left", "POWER"),
         ("right", "UMINUS"),
+        ("left", "RPAREN"),
     )
 
     def __init__(self):
