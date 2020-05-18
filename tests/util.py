@@ -59,8 +59,14 @@ def expressions(draw, rhs=numbers()):
     return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
 
 
-# Mathematical expressions.
-EXPRESSIONS = recursive(expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=25)
+@composite
+def recursive_expressions(draw, max_leaves=25):
+    """Generate nested expressions up to max_leaves."""
+    return draw(
+        recursive(
+            expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=max_leaves
+        )
+    )
 
 
 def assert_models_equivalent(model_a, model_b):

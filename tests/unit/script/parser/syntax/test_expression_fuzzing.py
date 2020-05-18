@@ -1,10 +1,10 @@
 """Kat file parser expression parsing fuzzing tests."""
 
 from hypothesis import given, note
-from .....util import EXPRESSIONS
+from .....util import recursive_expressions
 
 
-@given(value=EXPRESSIONS)
+@given(value=recursive_expressions())
 def test_expression_fuzzing(parser, nobuild_parser, value):
     """Test that integers parse properly."""
     note(f"Expression: {value}")
