@@ -575,8 +575,6 @@ class Variable(ModelElement):
 )
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
-@model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
-@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for \
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.

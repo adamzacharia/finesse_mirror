@@ -20,8 +20,6 @@ cdef class MirrorValues(BaseCValues):
         double Rcy
         double xbeta
         double ybeta
-        double mass
-        double signal_gain
 
 cdef struct mirror_connections:
     PyObject** P1i_P1o

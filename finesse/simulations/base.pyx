@@ -577,6 +577,10 @@ cdef class BaseSimulation:
         self.model_data.homs_view = self.model.homs
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
+        if self.model.fsig.f.value is None:
+            self.model_data.fsig = 0
+        else:
+            self.model_data.fsig = self.model.fsig.f.value
         self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
         self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
 

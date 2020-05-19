@@ -43,8 +43,6 @@ LOGGER = logging.getLogger(__name__)
 )
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
-@model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
-@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Mirror(Surface):
     """Represents a mirror optical component with associated properties such as reflectivity, \
     tuning and radius of curvature.
@@ -128,6 +126,9 @@ class Mirror(Surface):
         self.mech._add_node("z")
         self.mech._add_node("yaw")
         self.mech._add_node("pitch")
+        self.mech._add_node("F_z")
+        self.mech._add_node("F_yaw")
+        self.mech._add_node("F_pitch")
 
         # Modulation inputs couple to the mirror's mechanical motion
         self._add_port("phase_sig", NodeType.ELECTRICAL)
@@ -137,10 +138,10 @@ class Mirror(Surface):
         self._register_node_coupling("SIGPHS_Z", self.phase_sig.i, self.mech.z)
 
         # Optic to motion couplings
-        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
-        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
-        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
-        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
+        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.F_z)
+        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.F_z)
+        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.F_z)
+        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.F_z)
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)

@@ -11,6 +11,7 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
+import finesse.components.mechanical as mechanical
 from .. import Model, components, detectors, gaussian, locks, element
 from ..analysis import actions
 from ..element import Parameter, ParameterRef, Constant, Operation
@@ -847,6 +848,7 @@ class KatSpec(metaclass=Singleton):
             "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
         ),
         "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
+        "free_mass": ElementAdapter("free_mass", ptype=mechanical.FreeMass),
         # Lock.
         "lock": ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
