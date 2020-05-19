@@ -402,13 +402,13 @@ class Connector(ModelElement):
             if to_node.port not in to_node.port.component.ports:
                 raise Exception()
         else:
-            if from_node.port.name not in self.__ports:
+            if from_node.full_name not in self.nodes:
                 raise Exception(
                     "Node {}.{} is not available at component `{}`".format(
                         from_node.port.name, from_node.name, self.name
                     )
                 )
-            if to_node.port.name not in self.__ports:
+            if to_node.full_name not in self.nodes:
                 raise Exception(
                     "Node {}.{} is not available at component `{}`".format(
                         to_node.port.name, to_node.name, self.name
