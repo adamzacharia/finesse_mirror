@@ -30,6 +30,7 @@ def detuned_model_out():
     return kat.run()
 
 
+@pytest.mark.xfail(reason="https://chat.ligo.org/ligo/pl/oziz95gj3ino9qz9fs5ax1i57o")
 def test_output(detuned_model_out):
     ref = np.array(
         [
