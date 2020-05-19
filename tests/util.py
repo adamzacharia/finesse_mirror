@@ -20,7 +20,7 @@ from finesse.element import OPERATORS
 
 
 # Available mathematical operators.
-OPERATOR_TOKENS = sampled_from(("+", "-", "*", "/", "**", "//"))
+OPERATOR_TOKENS = ("+", "-", "*", "/", "**", "//")
 
 
 @composite
@@ -55,7 +55,7 @@ def complex_number_operations(draw, **kwargs):
 @composite
 def open_expressions(draw, rhs):
     lval = draw(numbers())
-    op = draw(OPERATOR_TOKENS)
+    op = draw(sampled_from(OPERATOR_TOKENS))
     rval = draw(rhs)
 
     try:
