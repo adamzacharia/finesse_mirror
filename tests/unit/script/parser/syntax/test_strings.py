@@ -2,34 +2,19 @@
 
 import pytest
 from finesse.script import KatParserError
+from ...data import STRINGS
 
 
-def test_strings(parser, nobuild_parser):
+def _test_string(fake_parser, parser, text_to_parse, expected):
+    fake_parser.assert_first_arg_equals(
+        parser.parse(f"model fakefield {text_to_parse}"), expected
+    )
+
+
+@pytest.mark.parametrize("string,expected", STRINGS)
+def test_strings(parser, nobuild_parser, string, expected):
     """Test that strings are correctly parsed."""
-    assert nobuild_parser.get_args(parser.parse('model fakefield "my string"')) == (
-        ["my string"],
-        {},
-    )
-    assert nobuild_parser.get_args(parser.parse("model fakefield 'my string'")) == (
-        ["my string"],
-        {},
-    )
-
-    assert nobuild_parser.get_args(
-        parser.parse("model fakefield \"my string\" 'my string'")
-    ) == (["my string"] * 2, {})
-    assert nobuild_parser.get_args(
-        parser.parse("model fakefield 'my string' \"my string\"")
-    ) == (["my string"] * 2, {})
-
-    assert nobuild_parser.get_args(parser.parse("model fakefield \"'my string'\"")) == (
-        ["'my string'"],
-        {},
-    )
-    assert nobuild_parser.get_args(parser.parse("model fakefield '\"my string\"'")) == (
-        ['"my string"'],
-        {},
-    )
+    _test_string(nobuild_parser, parser, string, expected)
 
 
 def test_strings_cannot_have_newlines(parser, nobuild_parser):

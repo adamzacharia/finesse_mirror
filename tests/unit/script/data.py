@@ -16,6 +16,22 @@ SI_PREFICES = {
 }
 
 
+STRINGS = (
+    # Single quotes.
+    (r"'my string'", "my string"),
+    (r"' my string'", " my string"),
+    (r"'  my   string  '", "  my   string  "),
+    (r"'\"my string'", '"my string'),
+    (r"'\"\"my \'string'", '""my \'string'),
+    # Double quotes.
+    (r'"my string"', "my string"),
+    (r'" my string"', " my string"),
+    (r'"  my   string  "', "  my   string  "),
+    (r'"\"my string"', '"my string'),
+    (r'"\"\"my \'string"', '""my \'string'),
+)
+
+
 # No signs allowed!
 INTEGERS = (
     ("0.", 0),
