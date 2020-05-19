@@ -40,7 +40,6 @@ cdef class LaserValues(BaseCValues):
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
-        np.ndarray Is
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
         complex_t[::1] power_coeffs # length sim.model_data.num_HOMs

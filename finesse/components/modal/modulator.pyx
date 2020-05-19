@@ -155,7 +155,7 @@ cdef void update_changing_knm_workspaces(ModulatorWorkspace ws) nogil:
     ws.K21_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
 
     if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = q_p1o.qx
+        qx_p2o_matched_trns = q_p1i.qx
         knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
 
     if ws.K12_ws_y.is_mm_changing:

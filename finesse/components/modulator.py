@@ -203,11 +203,11 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _allocate_knm_matrices(self, ws):
         sim = ws.sim
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
+        Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.knm_matrices = {}
         ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
-            ws.Is.copy(), self._model, self, kdir="12"
+            Is.copy(), self._model, self, kdir="12"
         )
         ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
-            ws.Is.copy(), self._model, self, kdir="21"
+            Is.copy(), self._model, self, kdir="21"
         )

@@ -42,6 +42,13 @@ from finesse.components.modal.modulator cimport (
     update_changing_knm_workspaces as update_mod_knm_ws,
     compute_scattering_matrices as compute_mod_knm
 )
+from finesse.components.modal.isolator cimport (
+    IsolatorWorkspace,
+    initialise_knm_workspaces as init_isol_knm_ws,
+    flag_changing_knm_workspaces as flag_changing_isol_knm,
+    update_changing_knm_workspaces as update_isol_knm_ws,
+    compute_scattering_matrices as compute_isol_knm
+)
 from finesse.components.modal.space cimport (
     SpaceWorkspace,
     set_gouy_phase
@@ -50,7 +57,7 @@ from finesse.components.modal.laser cimport (
     LaserWorkspace,
     set_tem_gouy_phases
 )
-# TODO (sjr) Isolator cimports for knm matrix stuff
+
 from cpython.ref cimport PyObject
 from finesse.components.matrixfill cimport ConnectorWorkspace as CW
 
@@ -467,6 +474,7 @@ cdef class BaseSimulation:
             BeamsplitterWorkspace bws
             LensWorkspace lws
             ModulatorWorkspace mdws
+            IsolatorWorkspace isws
 
         for ws in self.to_scatter_matrix_compute:
             ws.update_parameter_values()
@@ -486,7 +494,10 @@ cdef class BaseSimulation:
                 mdws = <ModulatorWorkspace> ws
                 update_mod_knm_ws(mdws)
                 compute_mod_knm(mdws)
-            # TODO (sjr) Isolator
+            elif isinstance(ws, IsolatorWorkspace):
+                isws = <IsolatorWorkspace> ws
+                update_isol_knm_ws(isws)
+                compute_isol_knm(isws)
 
     cdef void set_gouy_phases(self):
         cdef ConnectorWorkspace ws
@@ -688,9 +699,10 @@ cdef class BaseSimulation:
             init_lens_knm_ws(<LensWorkspace>ws)
         elif isinstance(ws, ModulatorWorkspace):
             init_mod_knm_ws(<ModulatorWorkspace>ws)
+        elif isinstance(ws, IsolatorWorkspace):
+            init_isol_knm_ws(<IsolatorWorkspace>ws)
         else:
             return False
-        # TODO (sjr) IsolatorWorkspace (needs cythonising)
 
         return True
 
@@ -720,7 +732,8 @@ cdef class BaseSimulation:
                 flag_changing_lens_knm(<LensWorkspace>ws)
             elif isinstance(ws, ModulatorWorkspace):
                 flag_changing_mod_knm(<ModulatorWorkspace>ws)
-            # TODO (sjr) Isolator
+            elif isinstance(ws, IsolatorWorkspace):
+                flag_changing_isol_knm(<IsolatorWorkspace>ws)
 
     # FIXME (sjr) THIS IS A TEMPORARY SOLUTION FOR UPDATING SIMULATION BEAM PARAMETERS
     #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT BEAM TRACE PERFORMED

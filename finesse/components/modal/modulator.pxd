@@ -9,7 +9,6 @@ cimport numpy as np
 
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     cdef public:
-        np.ndarray Is
         KnmMatrix K12
         KnmMatrix K21
 

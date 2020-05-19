@@ -94,7 +94,6 @@ class Laser(Connector, FrequencyGenerator):
     def _get_workspace(self, sim):
         ws = LaserWorkspace(self, sim, True)
         ws.node_id = sim.node_id(self.p1.o)
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.fsrc_car_idx = -1
 
         if not sim.is_audio:

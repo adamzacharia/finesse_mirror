@@ -64,7 +64,6 @@ cdef class MirrorConnections:
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
-        np.ndarray Is
         KnmMatrix K11
         KnmMatrix K12
         KnmMatrix K21

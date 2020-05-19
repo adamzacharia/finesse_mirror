@@ -274,7 +274,6 @@ class Mirror(Surface):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(mirror_fill)
         self._allocate_knm_matrices(sim, ws)
 
@@ -306,7 +305,7 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
     def _allocate_knm_matrices(self, sim, ws: MirrorWorkspace):
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
+        Is = np.eye(sim.nhoms, dtype=np.complex128)
         losses = np.ones(sim.nhoms)
         ws.knm_matrices = {}
 
@@ -314,12 +313,10 @@ class Mirror(Surface):
 
         for c in couplings:
             matrices = ws.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_aperture"] = KnmMatrix(
-                ws.Is.copy(), self._model, self, kdir=c
-            )
+            matrices[f"K{c}"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_bh"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_map"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_aperture"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
 
             setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
             setattr(ws, f"K{c}_loss", losses.copy())

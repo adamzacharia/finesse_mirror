@@ -75,7 +75,6 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
-        np.ndarray Is
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K13

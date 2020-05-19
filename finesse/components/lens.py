@@ -169,7 +169,6 @@ class Lens(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        ws.Is = np.ones((sim.nhoms, 1))
         self._allocate_knm_matrices(sim, ws)
         ws.set_fill_fn(self._fill_matrix)
 
@@ -182,12 +181,6 @@ class Lens(Connector):
         return ws
 
     def _allocate_knm_matrices(self, sim, ws: LensWorkspace):
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.knm_matrices = {}
-
-        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
-            ws.Is.copy(), self._model, self, kdir="12"
-        )
-        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
-            ws.Is.copy(), self._model, self, kdir="21"
-        )
+        Is = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.K12 = KnmMatrix(Is.copy(), self._model, self, kdir="12")
+        ws.K21 = KnmMatrix(Is.copy(), self._model, self, kdir="21")
