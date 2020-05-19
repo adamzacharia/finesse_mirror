@@ -44,6 +44,8 @@ cdef class KLUSimulation(BaseMatrixSimulation):
 
         self.initial_fill()
         self._M.factor()
+        self.fill_rhs()
+        self.solve()
 
         # TODO ddb: this should be chcking audio and that we have quantum calculations going on
         # TODO ddb: create sparse noise source matrix
