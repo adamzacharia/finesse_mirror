@@ -5,6 +5,7 @@ These are tests of the expression syntax only, not the evaluated values. For val
 """
 
 import pytest
+from finesse.script import KatParserError
 from finesse.element import CONSTANTS
 from ...data import (
     UNARY_INTEGERS,
@@ -71,6 +72,18 @@ def test_expressions_with_numbers(parser, nobuild_parser, expression, expected):
 def test_expressions_with_functions(parser, nobuild_parser, expression, expected):
     """Test that function expressions are correctly parsed."""
     _test_number(nobuild_parser, parser, expression, expected)
+
+
+def test_expressions_with_empty_functions_invalid(parser, nobuild_parser):
+    """Test that functions without values are invalid."""
+    with pytest.raises(KatParserError, match=r"unexpected newline"):
+        parser.parse("model fakefield cos")
+
+    with pytest.raises(KatParserError, match=r"unexpected token '\)'"):
+        parser.parse("model fakefield cos()")
+
+    with pytest.raises(KatParserError, match=r"unexpected token '\)'"):
+        parser.parse("model fakefield cos( )")
 
 
 def test_expressions_with_unary_operators(parser, nobuild_parser):

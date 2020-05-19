@@ -4,6 +4,14 @@ import pytest
 from finesse.script import KatParserError
 
 
+def test_empty_arguments_valid(parser, nobuild_parser):
+    """Test that empty argument lists are valid."""
+    parser.parse("laser l1")
+    parser.parse("laser l1 ()")
+    parser.parse("laser l1 ( )")
+    parser.parse("laser l1()")
+
+
 def test_components_with_no_name_invalid(parser, nobuild_parser):
     """Test components with no name throw an error."""
     with pytest.raises(KatParserError, match=r"1"):

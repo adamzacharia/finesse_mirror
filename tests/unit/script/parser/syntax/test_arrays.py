@@ -95,6 +95,10 @@ def test_array_si_prefix_values(parser, nobuild_parser, prefix, exponent):
 def test_empty_array_values_valid(parser, nobuild_parser):
     """Test that empty arrays are valid."""
     _test_array(nobuild_parser, parser, f"[]", [])
+    _test_array(nobuild_parser, parser, f"[[]]", [[]])
+    _test_array(nobuild_parser, parser, f"[[[]]]", [[[]]])
+    _test_array(nobuild_parser, parser, f"[1, [[]]]", [1, [[]]])
+    _test_array(nobuild_parser, parser, f"[1, [[], 2]]", [1, [[], 2]])
 
 
 def test_non_float_array_values_invalid(parser, nobuild_parser):
