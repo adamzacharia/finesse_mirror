@@ -90,7 +90,7 @@ def test_whitespace_not_required_with_multi_line_opening_parentheses(
 def test_expression_whitespace_not_allowed__no_parentheses(
     parser, nobuild_parser, expression
 ):
-    """Test that no whitespace is allowed in expressions (no parentheses)."""
+    """Test that no whitespace is allowed in expressions (without parentheses)."""
     with pytest.raises(KatParserError, match=r"Got unexpected token ' '"):
         parser.parse(f"model fakefield {expression}")
 
@@ -111,6 +111,6 @@ def test_expression_whitespace_not_allowed__no_parentheses(
 def test_expression_whitespace_not_allowed__parentheses(
     parser, nobuild_parser, expression
 ):
-    """Test that no whitespace is allowed in expressions (no parentheses)."""
+    """Test that no whitespace is allowed in expressions (with parentheses)."""
     with pytest.raises(KatParserError, match=r"Got unexpected token ' '"):
         parser.parse(f"model fakefield ({expression})")
