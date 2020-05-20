@@ -177,9 +177,8 @@ cdef class ComplexMath:
             Py_ssize_t M = y.shape[0]
 
         for i in range(N):
-            out[i][j] = COMPLEX_0
             for j in range(M):
-                out[i][j] += x[i] * y[j]
+                out[i][j] = x[i] * y[j]
 
 
 cdef class Gaussian:
