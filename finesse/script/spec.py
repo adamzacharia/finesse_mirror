@@ -12,6 +12,7 @@ from collections.abc import Iterable
 import logging
 import numpy as np
 import finesse.components.mechanical as mechanical
+import finesse.components.ligo.suspensions as ligo
 from .. import Model, components, detectors, gaussian, locks, element
 from ..analysis import actions
 from ..element import Parameter, ParameterRef, Constant, Operation
@@ -849,6 +850,7 @@ class KatSpec(metaclass=Singleton):
         ),
         "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
         "free_mass": ElementAdapter("free_mass", ptype=mechanical.FreeMass),
+        "ligo_triple": ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
         # Lock.
         "lock": ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.

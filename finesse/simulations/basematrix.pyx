@@ -82,6 +82,8 @@ cdef class BaseMatrixSimulation(BaseSimulation):
             ws.owner_id = id_owner # store the owner index
 
             id_connection = -1
+            N_connections = owner._registered_connections
+            SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
@@ -200,6 +202,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
                             setattr(ws.connections, name + "_idx", id_connection)
                             self._submatrices[tuple(key)] = SM
+                            SMs.append(SM)
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]

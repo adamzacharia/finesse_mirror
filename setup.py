@@ -137,6 +137,7 @@ def ext_modules():
         ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
+        ("components/mechanical.pyx", {}),
         ("components/modal/mirror.pyx", {}),
         ("components/modal/beamsplitter.pyx", {}),
         ("components/modal/signal.pyx", {}),
