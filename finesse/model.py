@@ -575,15 +575,18 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
+        clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
                 self.switch_off_homs()
+                clear_modes_setting = True
 
             self.__homs = make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
                 self.switch_off_homs()
+                clear_modes_setting = True
             else:
                 if maxtem is None:
                     raise ValueError(
@@ -606,10 +609,13 @@ class Model:
         self.__update_custom_diode_beats()
 
         # remember the modes setting for use in the unparser
-        self.__mode_setting["modes"] = modes
-        self.__mode_setting["maxtem"] = maxtem
-        self.__mode_setting["include"] = include
-        self.__mode_setting["remove"] = remove
+        if clear_modes_setting:
+            self.__mode_setting.clear()
+        else:
+            self.__mode_setting["modes"] = modes
+            self.__mode_setting["maxtem"] = maxtem
+            self.__mode_setting["include"] = include
+            self.__mode_setting["remove"] = remove
 
     def add_all_ad(self, node, f=0):
         """Adds amplitude detectors at the specified `node` and frequency `f`
