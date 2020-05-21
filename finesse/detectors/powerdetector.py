@@ -312,7 +312,7 @@ class CustomPD(PowerDetector):
             return
 
         if maxtem is None:
-            maxtem = self._model.maxtem
+            maxtem = self._model.modes_setting["maxtem"]
 
             if maxtem is None:
                 return

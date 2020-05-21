@@ -77,8 +77,7 @@ class Laser(Connector, FrequencyGenerator):
     def tem(self, n, m, factor, phase=0.0):
         if not self._model.is_modal:
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self!r}")
-        if n + m > self._model.maxtem:
-            raise ValueError("n + m larger than maximum order for TEM.")
+
         self.__power_coeffs[(n, m)] = zrotate(
             complex(math.sqrt(factor), 0), math.radians(phase)
         )

@@ -75,7 +75,6 @@ def test_deep_copied_model_element_symbols(deep_copied_model):
 def test_deep_copied_model_have_same_properties(deep_copied_model):
     """Check that deep copied models have the same properties."""
     original, copied = deep_copied_model
-    assert original.maxtem == copied.maxtem
     assert np.all(original.homs == copied.homs)
     assert original.phase_config == copied.phase_config
     assert original.lambda0 == copied.lambda0
