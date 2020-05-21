@@ -11,12 +11,13 @@ on how the coupling coefficients are computed in this sub-module.
 
 import cython
 from cython.parallel import prange
+from libc.string cimport memset
 
 cimport numpy as np
 import numpy as np
 
 from finesse.cmath.cmath cimport carg, conj, creal, cimag, csqrt # complex.h functions
-from finesse.cmath.cmath cimport exp, sqrt # math.h functions
+from finesse.cmath.cmath cimport exp, sqrt, cos, sin # math.h functions
 from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.cmath cimport Math # namespace of common mathematical routines
 from finesse.cmath cimport ComplexMath # namespace of complex mathematical routines
@@ -37,6 +38,22 @@ cdef class KnmMatrix:
     NumPy array, whilst the `modes` attribute gives access to a copy of the mode
     indices used to produce this scattering matrix (i.e. the
     :attr:`finesse.model.Model.homs` array of the associated model).
+
+    Parameters
+    ----------
+    matrix : :class:`numpy.ndarray`
+        A 2D array of complex values corresponding to the underlying
+        buffer of scattering matrix data.
+
+    model : :class:`finesse.model.Model`
+        The model associated with the matrix.
+
+    component : :class:`finesse.components.general.Connector`
+        The component that the scattering matrix belongs to.
+
+    kdir : str
+        A string representing the coupling direction of the matrix, e.g.
+        "11" for a reflection at the first surface of an optic.
     """
 
     def __init__(
@@ -46,26 +63,7 @@ cdef class KnmMatrix:
         object component,
         unicode kdir="",
     ):
-        """Constructs a KnmMatrix from a pre-existing array.
-
-        Parameters
-        ----------
-        matrix : :class:`numpy.ndarray`
-            A 2D array of complex values corresponding to the underlying
-            buffer of scattering matrix data. Must be "C" ordered, row-major.
-
-        model : :class:`finesse.model.Model`
-            The model associated with the matrix.
-
-        component : :class:`finesse.components.general.Connector`
-            The component that the scattering matrix belongs to.
-
-        kdir : str
-            A string representing the coupling direction of the matrix, e.g.
-            "11" for a reflection at the first surface of an optic.
-        """
         self.data = matrix
-        self.model = model # TODO ddb - model does not need to be stored in the knm
         self.comp = component
         self.modes = model.homs
         self.kdir = kdir
@@ -97,9 +95,12 @@ cdef class KnmMatrix:
 
         return s
 
-    def  field_indices_from(self, key):
-        N = self.modes_view.shape[0]
-        key_size = len(key)
+    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
+        cdef:
+            Py_ssize_t i, j
+            int n1, m1, n2, m2
+            Py_ssize_t N = self.modes_view.shape[0]
+            Py_ssize_t key_size = len(key)
 
         if key_size == 2: # getting [i, j] element directly
             i, j = key
@@ -160,6 +161,13 @@ cdef class KnmMatrix:
 
         if i >= N or j >= N:
             return default
+
+        return self.data_view[j][i]
+
+    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil:
+        cdef:
+            Py_ssize_t i = HOM.field_index(n1, m1, self.modes_view)
+            Py_ssize_t j = HOM.field_index(n2, m2, self.modes_view)
 
         return self.data_view[j][i]
 
@@ -261,34 +269,153 @@ cdef class KnmMatrix:
         return fig
 
 
+cdef void knm_ws_init(
+    KnmWorkspace* kws,
+    complex_t q1,
+    complex_t q2,
+    double beta,
+    double beta_factor,
+    double nr,
+    double lambda0,
+    bint is_mismatch_changing=True,
+    bint is_alignment_changing=False
+) nogil:
+    kws.nr = nr
+    kws.lambda0 = lambda0
+    kws.beta_factor = beta_factor
+    kws.is_mm_changing = is_mismatch_changing
+    kws.is_alignment_changing = is_alignment_changing
+    kws.total_reflection = False
+
+    knm_ws_reset_mm_cpow_caches(kws)
+    knm_ws_reset_alignment_cpow_caches(kws)
+    knm_ws_recompute(kws, q1, q2, beta)
+
+cdef inline void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil:
+    kws.total_reflection = True
+
+cdef void knm_ws_reset_mm_cpow_caches(KnmWorkspace* kws) nogil:
+    memset(kws.F_pow_cache, 0, 101 * sizeof(complex_t))
+    memset(kws.FS_pow_cache, 0, 101 * sizeof(complex_t))
+    kws.F_pow_cache[0] = COMPLEX_1
+    kws.FS_pow_cache[0] = COMPLEX_1
+    kws.F_pow_cache_n = 0
+    kws.FS_pow_cache_n = 0
+
+cdef void knm_ws_reset_alignment_cpow_caches(KnmWorkspace* kws) nogil:
+    memset(kws.X_pow_cache, 0, 101 * sizeof(complex_t))
+    memset(kws.XS_pow_cache, 0, 101 * sizeof(complex_t))
+    kws.X_pow_cache[0] = COMPLEX_1
+    kws.XS_pow_cache[0] = COMPLEX_1
+    kws.X_pow_cache_n = 0
+    kws.XS_pow_cache_n = 0
+
+cdef inline bint knm_ws_is_changing(KnmWorkspace* kws) nogil:
+    return kws.is_mm_changing or kws.is_alignment_changing
+
+cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+    knm_ws_recompute_mismatch(kws, q1, q2)
+    knm_ws_recompute_misalignment(kws, beta)
+
+cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q2) nogil:
+    cdef:
+        double zr
+        complex_t K
+
+    kws.q1 = q1
+    kws.q2 = q2
+
+    kws.gouy1 = Gaussian.gouy(q1)
+    kws.gouy2 = Gaussian.gouy(q2)
+
+    knm_ws_reset_mm_cpow_caches(kws)
+
+    kws.matched = ComplexMath.eq(q1, q2)
+    if kws.matched:
+        kws.K_conj = COMPLEX_0
+        kws.k1 = COMPLEX_1
+        kws.K0 = 0.0
+        kws.FS = COMPLEX_0
+        kws.F = COMPLEX_0
+        # F and FS are zero so set cache indices to maximum immediately
+        # so that pow_cached gives 0 for any n > 0
+        kws.F_pow_cache_n = 100
+        kws.FS_pow_cache_n = 100
+    else:
+        zr = 1.0 / cimag(q2)
+
+        K = 0.5 * zr * ((cimag(q1) - cimag(q2)) + (creal(q1) - creal(q2)) * 1.0j)
+        kws.K_conj = conj(K)
+        kws.k1 = ComplexMath.inverse_unsafe(csqrt(COMPLEX_1 + kws.K_conj))
+        kws.K0 = 2.0 * creal(K)
+
+        kws.F = 0.5 * kws.K_conj
+        kws.FS = 0.5 * K / (1.0 + kws.K0)
+
+cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
+    cdef:
+        double Theta, gg0, z2z0
+        complex_t x1, x2
+
+    knm_ws_reset_alignment_cpow_caches(kws)
+
+    kws.gamma = kws.beta_factor * beta
+    kws.aligned = kws.gamma == 0.0
+    if kws.aligned:
+        kws.X = COMPLEX_0
+        kws.XS = COMPLEX_0
+        kws.ex = COMPLEX_0
+        # X and XS are zero so set cache indices to maximum immediately
+        # so that pow_cached gives 0 for any n > 0
+        kws.X_pow_cache_n = 100
+        kws.XS_pow_cache_n = 100
+
+        # below not actually used when aligned but initialise anyway
+        kws.ex_cos_phase = 1.0
+        kws.ex_sin_phase = 0.0
+    else:
+        Theta = Gaussian.w0_size(kws.q2, kws.nr, kws.lambda0) / Gaussian.z_R(kws.q2)
+        gg0 = kws.gamma / Theta
+        z2z0 = Gaussian.z_q(kws.q2) / Gaussian.z_R(kws.q2)
+
+        x1 = (z2z0 + 0.0j) - COMPLEX_I
+        x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * kws.K_conj) * COMPLEX_I
+
+        kws.X = gg0 * x2 * kws.k1
+        kws.XS = gg0 * x1 * kws.k1
+        kws.ex = 0.5 * kws.XS * kws.X
+
+        # pre-compute the rotation phase for use in k_mm
+        kws.ex_cos_phase = cos(cimag(kws.ex))
+        kws.ex_sin_phase = -sin(cimag(kws.ex))
+
 
 cdef complex_t rev_gouy(
     complex_t k,
     int n1, int m1, int n2, int m2,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil:
     cdef:
-        double gouy_qx1 = Gaussian.gouy(qx1)
-        double gouy_qy1 = Gaussian.gouy(qy1)
-        double gouy_qx2 = Gaussian.gouy(qx2)
-        double gouy_qy2 = Gaussian.gouy(qy2)
-        double phase, phase1, phase2
+        double phase1, phase2
 
-    phase1 = (n1 + 0.5) * gouy_qx1 + (m1 + 0.5) * gouy_qy1
-    phase2 = (n2 + 0.5) * gouy_qx2 + (m2 + 0.5) * gouy_qy2
-    phase = phase2 - phase1
+    phase1 = (n1 + 0.5) * kws_x.gouy1 + (m1 + 0.5) * kws_y.gouy1
+    phase2 = (n2 + 0.5) * kws_x.gouy2 + (m2 + 0.5) * kws_y.gouy2
 
-    return ComplexMath.rotate(k, phase)
+    return ComplexMath.rotate(k, phase2 - phase1)
 
 
-cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
+cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
+
+        complex_t X = kws.X
+        complex_t XS = kws.XS
+        complex_t F = kws.F
+        complex_t FS = kws.FS
 
     if m1 == 0 or m1 == 1:
         s1 = 0
@@ -310,9 +437,12 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s1):
         for j in range(1 + s2):
             nom1 = (
-                ComplexMath.pow(XS, m1 - 2 * i) *
-                ComplexMath.pow(X, m2 - 2 * j)
+                ComplexMath.pow_cached(XS, m1 - 2 * i, kws.XS_pow_cache, &kws.XS_pow_cache_n) *
+                ComplexMath.pow_cached(X, m2 - 2 * j, kws.X_pow_cache, &kws.X_pow_cache_n)
             )
+            if nom1 == COMPLEX_0:
+                continue
+
             denom1 = (
                 Math.factorial(m1 - 2 * i) *
                 Math.factorial(m2 - 2 * j)
@@ -321,27 +451,36 @@ cdef complex_t S_g(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i , j)):
                 nom2 = (
-                    ComplexMath.pow(FS, i - k) *
-                    ComplexMath.pow(F, j - k)
+                    ComplexMath.pow_cached(FS, i - k, kws.FS_pow_cache, &kws.FS_pow_cache_n) *
+                    ComplexMath.pow_cached(F, j - k, kws.F_pow_cache, &kws.F_pow_cache_n)
                 )
+                if nom2 == COMPLEX_0:
+                    continue
+
                 denom2 = (
                     Math.factorial(2 * k) *
                     Math.factorial(i - k) *
                     Math.factorial(j - k)
                 )
                 z2 += nom2 * Math.msign(k) / denom2
+
             z += z1 * z2
 
     return z
 
 
-cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1, int m2) nogil:
+cdef complex_t S_u(KnmWorkspace* kws, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
+
+        complex_t X = kws.X
+        complex_t XS = kws.XS
+        complex_t F = kws.F
+        complex_t FS = kws.FS
 
     if m1 == 0 or m2 == 0:
         return COMPLEX_0
@@ -366,23 +505,30 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
     for i in range(1 + s3):
         for j in range(1 + s4):
             nom1 = (
-                ComplexMath.pow(XS, m1 - 2 * i - 1) *
-                ComplexMath.pow(X, m2 - 2 * j - 1)
+                ComplexMath.pow_cached(XS, m1 - 2 * i - 1, kws.XS_pow_cache, &kws.XS_pow_cache_n) *
+                ComplexMath.pow_cached(X, m2 - 2 * j - 1, kws.X_pow_cache, &kws.X_pow_cache_n)
             )
+            if nom1 == COMPLEX_0:
+                continue
+
             denom1 = Math.factorial(m1 - 2 * i - 1) * Math.factorial(m2 - 2 * j - 1)
             z1 = nom1 * Math.msign(i) / denom1
             z2 = COMPLEX_0
             for k in range(1 + Math.nmin(i, j)):
                 nom2 = (
-                    ComplexMath.pow(FS, i - k) *
-                    ComplexMath.pow(F, j - k)
+                    ComplexMath.pow_cached(FS, i - k, kws.FS_pow_cache, &kws.FS_pow_cache_n) *
+                    ComplexMath.pow_cached(F, j - k, kws.F_pow_cache, &kws.F_pow_cache_n)
                 )
+                if nom2 == COMPLEX_0:
+                    continue
+
                 denom2 = (
                     Math.factorial(2 * k + 1) *
                     Math.factorial(i - k) *
                     Math.factorial(j - k)
                 )
                 z2 += nom2 * Math.msign(k) / denom2
+
             z += z1 * z2
 
     return z
@@ -390,110 +536,58 @@ cdef complex_t S_u(complex_t X, complex_t XS, complex_t F, complex_t FS, int m1,
 
 cdef complex_t k_mm(
     int m1, int m2,
-    complex_t q1, complex_t q2,
-    double gamma,
-    double nr, double lambda0
+    KnmWorkspace* kws,
 ) nogil:
     cdef:
-        double Theta, K0
-        double gg0, z2z0
-        double zr
         double out1
-        complex_t K
-        complex_t XS, X, FS, F
-        complex_t ex
-        complex_t k1, x1, x2
         complex_t out2
         complex_t sg, su
 
-    if ComplexMath.eq(q1, q2):
-        K = COMPLEX_0
-        K0 = 0.0
-        k1 = COMPLEX_1
-        FS = COMPLEX_0
-        F = COMPLEX_0
-    else:
-        zr = 1.0 / cimag(q2)
-        K = (
-            0.5 * (cimag(q1) - cimag(q2)) * zr +
-            0.5 * (creal(q1) - creal(q2)) * zr * 1.0j
-        )
-        K0 = 2.0 * creal(K)
-        # NOTE not possible for conj(K) to be -1 * COMPLEX_1,
-        #      so we're fine to use unsafe version of inverse here
-        k1 = ComplexMath.inverse_unsafe(csqrt(COMPLEX_1 + conj(K)))
-        FS = 0.5 * K / (1.0 + K0)
-        F = 0.5 * conj(K)
-
-    Theta = Gaussian.w0_size(q2, nr, lambda0) / Gaussian.z_R(q2)
-
-    if gamma == 0.0:
-        x1 = x2 = XS = X = ex = COMPLEX_0
-        gg0 = 0.0
-    else:
-        # gamma/gamma^hat_0
-        gg0 = gamma / Theta
-        # z^hat_2 / z^hat_0
-        z2z0 = Gaussian.z_q(q2) / Gaussian.z_R(q2)
-
-        # inner bracket of X^hat
-        x1 = (z2z0 + 0.0j) - COMPLEX_I
-        # inner bracket of X
-        x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * conj(K))*COMPLEX_I
-
-        # multiply by k1 which is (1 + K*)^(-0.5)
-        # also multiply inner brackets calculated above by gamma/gamma^hat_0 factor
-        XS = gg0 * x1 * k1 # X^hat
-        X = gg0 * x2 * k1 # X
-        ex = 0.5 * XS * X
-
     out1 = Math.msign(m2)
-    out2 = (
-        ComplexMath.pow(COMPLEX_1 + conj(K), 0.5 * (-m1 - m2 -1)) *
-        sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + K0)**(m1 + 0.5))
+    if kws.matched:
+        out2 = sqrt(Math.factorial(m1) * Math.factorial(m2))
+    else:
+        out2 = (
+            ComplexMath.pow(COMPLEX_1 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
+            sqrt(Math.factorial(m1) * Math.factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
+        )
+
+    sg = S_g(kws, m1, m2)
+    su = S_u(kws, m1, m2)
+
+    if kws.aligned:
+        return out1 * out2 * (sg - su)
+
+    return out1 * exp(-creal(kws.ex)) * ComplexMath.rotate2(
+        out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
-
-    sg = S_g(X, XS, F, FS, m1, m2)
-    su = S_u(X, XS, F, FS, m1, m2)
-
-    return out1 * exp(-creal(ex)) * ComplexMath.rotate(out2 * (sg - su), -cimag(ex))
 
 
 cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    double xgamma, double ygamma,
-    double nr, double lambda0
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
 ) nogil:
     cdef:
         complex_t z1, z2
 
-    if xgamma == 0 and ygamma == 0:
-        if ComplexMath.eq(qx1, qx2) and ComplexMath.eq(qy1, qy2):
+    if kws_x.aligned and kws_y.aligned:
+        if kws_x.matched and kws_y.matched:
             if n1 == n2 and m1 == m2:
                 return COMPLEX_1
             else:
                 return COMPLEX_0
 
-    # FIXME (sjr) The minus signs here need to be addressed / rationalised when
-    #             we come to doing tests on the handedness of the co-ordinate system
-    z1 = k_mm(n1, n2, qx1, qx2, xgamma, nr, lambda0)
-    z2 = k_mm(m1, m2, qy1, qy2, -ygamma, nr, lambda0)
+    z1 = k_mm(n1, n2, kws_x)
+    z2 = k_mm(m1, m2, kws_y)
 
     return z1 * z2
 
 
 cdef void _bayer_helms_outer_loop(
     complex_t[:, ::1] out,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    double xgamma, double ygamma,
-    double nr_out,
     const int[:, ::1] homs,
-    double lambda0,
-    bint reverse_gouy,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil:
@@ -501,123 +595,41 @@ cdef void _bayer_helms_outer_loop(
         Py_ssize_t n1, n2, m1, m2
         Py_ssize_t i = outer_index
         Py_ssize_t j
-        complex_t knm_single
 
     n1 = homs[i][0]
     m1 = homs[i][1]
     for j in range(N):
         n2 = homs[j][0]
         m2 = homs[j][1]
-        knm_single = k_nmnm(
-            n1, m1, n2, m2,
-            qx1, qy1, qx2, qy2,
-            xgamma, ygamma,
-            nr_out,
-            lambda0
+        out[j][i] = k_nmnm(
+            n1, m1, n2, m2, kws_x, kws_y
         )
-        if reverse_gouy:
-            knm_single = rev_gouy(
-                knm_single,
-                n1, m1, n2, m2,
-                qx1, qy1, qx2, qy2
-            )
-
-        out[j][i] = knm_single
-        #out[j][i] = (1+i) + (1+j)*1j # debug: real is FROM HOM index, imag TO HOM index
 
 
-def compute_knm_matrix_bh(
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    double xgamma, double ygamma,
-    double nr_out,
-    const int[:, ::1] homs not None,
-    double lambda0,
-    bint reverse_gouy,
-    complex_t[:, ::1] out=None
+cdef void compute_knm_matrix_bh(
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
 ):
-    r"""
-    Compute the :math:`k_{nmn'm'}` matrix using the Bayer-Helms :cite:`BayerHelms` analytic method.
-
-    For mathematical details on the exact equations used to compute the coupling coefficients
-    see :ref:`hom_couplings`.
-
-    Parameters
-    ----------
-    qx1 : complex
-        Input beam parameter in tangential plane.
-
-    qy1 : complex
-        Input beam parameter in sagittal plane.
-
-    qx2 : complex
-        Output beam parameter in tangential plane.
-
-    qy2 : complex
-        Output beam parameter in sagittal plane.
-
-    xgamma : float
-        Misalignment angle from optical axis in tangential plane.
-
-    ygamma : float
-        Misalignment angle from optical axis in sagittal plane.
-
-    nr_out : float
-        Index of refraction of output section.
-
-    homs : contiguous array
-        Array of HG modes to compute couplings between, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    lambda0 : float
-        Default wavelength of the light field, in metres.
-
-    reverse_gouy : bool
-        If true sets the coupling coefficients, for each mode coupling,
-        using the reverse gouy phase.
-
-    out : contiguous array, optional
-        Matrix in which the coupling coefficients are stored. If not specified
-        then a new :class:`numpy.ndarray` object is returned.
-
-    Returns
-    -------
-    knm_matrix : :class:`numpy.ndarray`
-        The matrix of coupling coefficient values as a numpy array. If `out`
-        is specified then this array object is returned.
-    """
     cdef:
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
-        np.ndarray[complex_t, ndim=2] matrix
-
-    if out is None:
-        matrix = np.zeros((N, N), dtype=np.complex128)
-        out = matrix
 
     # NOTE: only do parallel for-loop if nfields > 50 for now
     #       --> in terms of maxtem this means maxtem 9 (N=55)
     #           is the minimum required for multi-threading here
     if N > 50:
-        for i in prange(N, nogil=True):
-            _bayer_helms_outer_loop(out, qx1, qy1, qx2, qy2,
-                             xgamma, ygamma, nr_out,
-                             homs, lambda0, reverse_gouy,
-                             i, N)
+        for i in prange(N, nogil=True, schedule="static"):
+            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
     else:
         for i in range(N):
-            _bayer_helms_outer_loop(out, qx1, qy1, qx2, qy2,
-                             xgamma, ygamma, nr_out,
-                             homs, lambda0, reverse_gouy,
-                             i, N)
-
-    return out.base
+            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
 
 
-def zero_tem00_phase(
-    const complex_t[:, ::1] knm_mat not None,
-    complex_t[:, ::1] out=None
-):
+cdef void zero_tem00_phase(
+    const complex_t[:, ::1] knm_mat,
+    complex_t[:, ::1] out
+) nogil:
     """
     Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
     the :math:`k_{0000}` coupling coefficient.
@@ -642,24 +654,16 @@ def zero_tem00_phase(
         Py_ssize_t N = knm_mat.shape[0]
         double phase_k0000 = carg(knm_mat[0][0])
 
-        np.ndarray[complex_t, ndim=2] matrix
-
-    if out is None:
-        matrix = np.zeros((N, N), dtype=np.complex128)
-        out = matrix
-
     for i in range(N):
         for j in range(N):
             out[i][j] = ComplexMath.rotate(knm_mat[i][j], -phase_k0000)
 
-    return out.base
 
-
-def flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] homs not None,
-    complex_t[:, ::1] out=None
-):
+cdef void flip_odd_horizontal(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
+    complex_t[:, ::1] out
+) nogil:
     """
     Flips the sign of all odd couplings in the sagittal plane.
 
@@ -687,12 +691,6 @@ def flip_odd_horizontal(
         int n2
         Py_ssize_t N = knm_mat.shape[0]
 
-        np.ndarray[complex_t, ndim=2] matrix
-
-    if out is None:
-        matrix = np.zeros((N, N), dtype=np.complex128)
-        out = matrix
-
     for i in range(N):
         for j in range(N):
             n2 = homs[j][0]
@@ -700,16 +698,13 @@ def flip_odd_horizontal(
             if Math.msign(n2) == -1:
                 out[j][i] = -knm_mat[j][i]
 
-    return out.base
 
-
-def rev_all_gouy(
-    const complex_t[:, ::1] knm_mat not None,
-    const int[:, ::1] homs not None,
-    complex_t qx1, complex_t qy1,
-    complex_t qx2, complex_t qy2,
-    complex_t[:, ::1] out=None
-):
+cdef void reverse_gouy_phases(
+    const complex_t[:, ::1] knm_mat,
+    const int[:, ::1] homs,
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    complex_t[:, ::1] out
+) nogil:
     """
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
@@ -755,12 +750,6 @@ def rev_all_gouy(
         int n1, m1, n2, m2
         Py_ssize_t N = knm_mat.shape[0]
 
-        np.ndarray[complex_t, ndim=2] matrix
-
-    if out is None:
-        matrix = np.zeros((N, N), dtype=np.complex128)
-        out = matrix
-
     for i in range(N):
         n1 = homs[i][0]
         m1 = homs[i][1]
@@ -771,16 +760,14 @@ def rev_all_gouy(
             out[j][i] = rev_gouy(
                 knm_mat[j][i],
                 n1, m1, n2, m2,
-                qx1, qy1, qx2, qy2
+                kws_x, kws_y,
             )
 
-    return out.base
 
-
-def knm_loss(
-    const complex_t[:, ::1] knm_mat not None,
-    double[::1] out=None
-):
+cdef void knm_loss(
+    const complex_t[:, ::1] knm_mat,
+    double[::1] out
+) nogil:
     """
     Computes total losses from each mode (n, m) to all
     other mode couplings (including itself).
@@ -808,15 +795,7 @@ def knm_loss(
         Py_ssize_t i, j
         Py_ssize_t N = knm_mat.shape[0]
 
-        np.ndarray[double, ndim=1] losses
-
-    if out is None:
-        losses = np.ones(N)
-        out = losses
-
     for i in range(N):
         for j in range(N):
             # TODO (sjr) this might need to be knm_mat[j][i] -- check
             out[i] -= ComplexMath.norm(knm_mat[i][j])
-
-    return out.base

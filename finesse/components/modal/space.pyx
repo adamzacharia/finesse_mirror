@@ -1,13 +1,14 @@
+from finesse.cmath cimport complex_t, Gaussian, ComplexMath, Math
+from finesse.cmath.cmath cimport conj, cexp, fabs
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
-from finesse.cmath cimport complex_t
-from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
-from finesse.cmath.cmath cimport conj, cexp, complex_t
 
 import numpy as np
 cimport numpy as np
+cimport cython
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -47,6 +48,12 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         # so the fill functions don't have to and cython can optimise better
         self.sc = self.connections
         self.sv = self.values
+
+        self.P1i_id = sim.node_id(owner.p1.i)
+        self.P1o_id = sim.node_id(owner.p1.o)
+        self.P2i_id = sim.node_id(owner.p2.i)
+        self.P2o_id = sim.node_id(owner.p2.o)
+
         self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
         self.a = np.asarray(<complex_t[:sim.nhoms]>self.couplings)
 
@@ -105,8 +112,8 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         double phi
         complex_t factor
 
-        double gouy_x = ws.sv.gouy_x
-        double gouy_y = ws.sv.gouy_y
+        double gouy_x = Math.radians(ws.sv.gouy_x)
+        double gouy_y = Math.radians(ws.sv.gouy_y)
 
         Py_ssize_t field_idx
         int n, m, i
@@ -121,7 +128,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
             n = ws.sim.model_data.homs_view[field_idx][0]
             m = ws.sim.model_data.homs_view[field_idx][1]
 
-            if ws.zero_tem00_gouy:
+            if ws.sim.model_data.zero_tem00_gouy:
                 ni = n
                 mi = m
             else:
@@ -166,3 +173,50 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         #         np.multiply(c_p2_i, factor, out=mat[:])
         #     with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
         #         np.multiply(c_p1_i, factor, out=mat[:])
+
+
+@cython.initializedcheck(False)
+cdef void set_gouy_phase(SpaceWorkspace ws):
+    cdef:
+        NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
+        NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
+
+        double nr = ws.sv.nr
+
+        complex_t qx_p1o_propagated
+        complex_t qy_p1o_propagated
+
+    if not q_p1o.is_changing and not q_p2i.is_changing:
+        return
+
+    qx_p1o_propagated = Gaussian.transform_q(
+        ws.abcd, q_p1o.qx, nr, nr
+    )
+    qy_p1o_propagated = Gaussian.transform_q(
+        ws.abcd, q_p1o.qy, nr, nr
+    )
+
+    if not ComplexMath.eq(q_p2i.qx, qx_p1o_propagated):
+        raise RuntimeError(
+            f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
+            f"\n\tSTORED qx @ p2 = {q_p2i.qx}"
+            f"\n\tEXPECTED qx = {qx_p1o_propagated}"
+            f"\n\t\tgiven qx @ p1 = {q_p1o.qx},"
+            f"\n\t\twith ABCD = {ws.abcd.base}"
+        )
+
+    if not ComplexMath.eq(q_p2i.qy, qy_p1o_propagated):
+        raise RuntimeError(
+            f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
+            f"\n\tSTORED qy @ p2 = {q_p2i.qy}"
+            f"\n\tEXPECTED qu = {qy_p1o_propagated}"
+            f"\n\t\tgiven qu @ p1 = {q_p1o.qy},"
+            f"\n\t\twith ABCD = {ws.abcd.base}"
+        )
+
+    ws.owner.gouy_x = Math.degrees(
+        fabs(Gaussian.gouy(q_p2i.qx) - Gaussian.gouy(q_p1o.qx))
+    )
+    ws.owner.gouy_y = Math.degrees(
+        fabs(Gaussian.gouy(q_p2i.qy) - Gaussian.gouy(q_p1o.qy))
+    )

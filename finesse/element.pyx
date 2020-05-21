@@ -425,6 +425,7 @@ cdef class Parameter:
         self.__is_tunable = False
         self.__update_state()
         self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
+        self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
         self.__resolving = False
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
@@ -438,6 +439,7 @@ cdef class Parameter:
         new.__value = deepcopy(self.__value, memo)
         new.__component_type = self.__component_type
         new.__validator = self.__validator
+        new.__post_setter = self.__post_setter
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -608,6 +610,9 @@ cdef class Parameter:
 
         self.__update_state()
 
+        if self.__post_setter is not None:
+            self.__post_setter(self.owner)()
+
     cdef set_double_value(self, double value):
         """
         UNSAFE!
@@ -617,6 +622,9 @@ cdef class Parameter:
             self.__value = value
         else:
             self.__value = self.__validator(self.owner, value)
+
+        if self.__post_setter is not None:
+            self.__post_setter(self.owner)()
 
     @property
     def units(self):
@@ -771,6 +779,7 @@ class _parameter:
 
 def model_parameter(
     name, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    post_set=None,
 ):
     if validate is None:
         vld = None
@@ -784,6 +793,12 @@ def model_parameter(
     else:
         st = lambda x: getattr(x, setter)
 
+    # method which will get called after setting the value (e.g. for updating
+    # the numeric ABCD matrices stored by a component)
+    if post_set is None:
+        ps = None
+    else:
+        ps = lambda x: getattr(x, post_set)
 
     def func(cls):
         p = _parameter(
@@ -795,6 +810,7 @@ def model_parameter(
         cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
+        cls._post_setters[cls][name] = ps
 
         setattr(cls, name, p)
         return cls
@@ -820,6 +836,7 @@ class ModelElement:
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
+    _post_setters = defaultdict(dict)
 
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)

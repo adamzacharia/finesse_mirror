@@ -1,5 +1,6 @@
 cimport numpy as np
 from finesse.cmath cimport complex_t
+from finesse.components.matrixfill cimport ConnectorWorkspace
 from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
@@ -20,6 +21,13 @@ cdef struct NodeInfoEntry:
     Py_ssize_t nfreqs
     Py_ssize_t nhoms
 
+
+cdef struct NodeBeamParam:
+    complex_t qx
+    complex_t qy
+    bint is_changing
+
+
 cdef class ModelData:
     cdef readonly:
         double EPSILON0_C, lambda0
@@ -27,6 +35,8 @@ cdef class ModelData:
         int[:, ::1] homs_view
         double fsig
         double x_scale
+        bint zero_K00 # should phase of k0000 coefficients be zeroed
+        bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
 
 cdef class BaseSimulation:
     """
@@ -64,6 +74,9 @@ cdef class BaseSimulation:
         readonly int[:, ::1] homs_view
         readonly int nhoms
 
+        # the beam trace results
+        NodeBeamParam* trace
+
         tuple _components
         tuple _detectors
 
@@ -79,7 +92,6 @@ cdef class BaseSimulation:
 
         public list _edge_owners
         list _fill_rhs
-        list _compute_knm_matrices
         list _set_gouy_phases
 
         public list workspaces
@@ -92,6 +104,9 @@ cdef class BaseSimulation:
         list to_rhs_refill
         PyObject** ptr_to_rhs_refill
         int num_to_rhs_refill
+
+        # List of workspaces for components which scatter modes
+        list to_scatter_matrix_compute
 
         readonly ModelData model_data
         public BaseSimulation DC
@@ -118,11 +133,9 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node)
 
-    cpdef int modal_update(self, bint force=?)
+    cpdef int modal_update(self)
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
-    cpdef set_lasertem_spaces_gouy_phase(self, bint force=?)
-    cpdef compute_knm(self, bint force=?)
 
     cdef solve(self)
     cdef _clear_rhs(self)
@@ -131,9 +144,16 @@ cdef class BaseSimulation:
     cdef fill_rhs(self)
     cdef fill_qnoise_rhs(self)
 
+    cdef void compute_knm_matrices(self)
+    cdef void set_gouy_phases(self)
+
     cpdef int run(self)
 
     cpdef _setup_frequencies(self)
+
+    cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
+    cdef void _determine_changing_beam_params(self)
+
     cpdef _initialise_nodes(self)
     cpdef _initialise_elements(self)
     cdef _init_frequency_info(self)

@@ -6,8 +6,7 @@ import logging
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.utilities.maths import transform_q, gouy_phase, complex_equal
-from finesse.components.general import Connector, Surface, InteractionType
+from finesse.components.general import Connector, InteractionType
 from finesse.components.matrixfill import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -16,7 +15,14 @@ from finesse.components.node import NodeDirection, NodeType, Port
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", units="m")
+@model_parameter(
+    "L",
+    0.0,
+    Rebuild.PlaneWave,
+    validate="_check_L",
+    units="m",
+    post_set="_evaluate_abcd_matrices",
+)
 @model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr")
 @model_parameter("gouy_x", 0, Rebuild.HOM, units="Deg")
 @model_parameter("gouy_y", 0, Rebuild.HOM, units="Deg")
@@ -134,6 +140,12 @@ class Space(Connector):
         self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
 
+        # Set up symbolic ABCD matrices
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
 
@@ -153,13 +165,16 @@ class Space(Connector):
         ws.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
         ws.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
 
+        # Initialise the ABCD matrix memory-views
+        if sim.is_modal:
+            # All couplings and planes give same matrix
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x")
+
         return ws
 
     def _check_L(self, value):
         if value < 0:
             raise ValueError("Length of a space must not be negative.")
-
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
 
         if self.has_model:
             self._model._retrace_required = True
@@ -170,20 +185,27 @@ class Space(Connector):
         if value <= 0:
             raise ValueError("Index of refraction must be > 0")
 
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
-
         if self.has_model:
             self._model._retrace_required = True
-            if isinstance(self.p1.component, Surface):
-                self.p1.component._recompute_abcd = self.p1.component._recompute_abcd.fromkeys(
-                    self.p1.component._recompute_abcd, True
-                )
-            if isinstance(self.p2.component, Surface):
-                self.p2.component._recompute_abcd = self.p2.component._recompute_abcd.fromkeys(
-                    self.p2.component._recompute_abcd, True
-                )
+            # FIXME (sjr) Below doesn't work as _evaluate_abcd_matrices needs to be
+            #             called as a post_setter otherwise nr is not updated to
+            #             new value yet. Maybe nr should be fixed anyway (not a model
+            #             parameter)?
+            # if isinstance(self.p1.component, Surface):
+            #    self.p1.component._evaluate_abcd_matrices()
+            # if isinstance(self.p2.component, Surface):
+            #    self.p2.component._evaluate_abcd_matrices()
 
         return value
+
+    def __symbolise_ABCD(self, from_node, to_node, direction):
+        L = self.L.ref
+        nr = self.nr.ref
+
+        M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the space for
@@ -230,65 +252,4 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        if not symbolic:
-            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
-            if cached_M is not None:
-                return cached_M
-
-        self._ABCD_prechecks(from_node, to_node)
-
-        if not symbolic:
-            values = {p.name: p.eval() for p in self.parameters}
-
-            L = values["L"]
-            nr = values["nr"]
-        else:
-            L = self.L.ref
-            nr = self.nr.ref
-
-        M = np.array([[1.0, L / nr], [0.0, 1.0]])
-        # TODO (sjr) want to be able to store symbolic matrix here too
-        #            but deepcopying must be handled properly to do that
-        if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction, symbolic)
-
-        return M
-
-    def _set_gouy_phase(self, sim, force=False):
-        if not force and not self._model._trace_changed:
-            return
-
-        # get beam parameters
-        node_q_map = sim.model.last_trace
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.i]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.o]
-
-        # make sure there are no mismatches across the space
-        nr = self.nr.eval()
-        qx_p1o_propagated = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1o, nr, nr
-        )
-        qy_p1o_propagated = transform_q(
-            self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1o, nr, nr
-        )
-
-        if not complex_equal(qx_p2i.q, qx_p1o_propagated):
-            raise RuntimeError(
-                f"Mismatch in space: {self.name} from {self.p1.i.full_name} -> "
-                f"{self.p2.o.full_name}: "
-                f"\n\tSTORED qx @ {self.p2.o.full_name} = {qx_p2i}"
-                f"\n\tEXPECTED qx = {qx_p1o_propagated}"
-                f"\n\t\tgiven qx @ {self.p1.i.full_name} = {qx_p1o},"
-                f"\n\t\twith ABCD_x = {self.ABCD(self.p1.i, self.p2.o, 'x').tolist()}"
-            )
-        if not complex_equal(qy_p2i.q, qy_p1o_propagated):
-            raise RuntimeError(
-                f"Mismatch in space: {self.name} from p1.o->p2.i: "
-                f"\n\tSTORED qx @ {self.p1.o.full_name} = {qy_p2i}"
-                f"\n\tEXPECTED qy = {qy_p1o_propagated}"
-                f"\n\t\tgiven qy @ {self.p1.i.full_name} = {qy_p1o},"
-                f"\n\t\twith ABCD_y = {self.ABCD(self.p1.i, self.p2.o, 'y').tolist()}"
-            )
-
-        self.gouy_x = np.rad2deg(abs(gouy_phase(qx_p2i) - gouy_phase(qx_p1o)))
-        self.gouy_y = np.rad2deg(abs(gouy_phase(qy_p2i) - gouy_phase(qy_p1o)))
+        return super().ABCD(from_node, to_node, direction, symbolic)

@@ -1,12 +1,13 @@
+from finesse.cmath.cmath cimport cexp, complex_t, sqrt
+from finesse.cmath cimport complex_t, Math, Gaussian, ComplexMath
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
-from finesse.cmath cimport complex_t
-from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
-from finesse.cmath.cmath cimport conj, cexp, complex_t, exp, sqrt, cos, sin, asin, Math
 import numpy as np
 cimport numpy as np
+cimport cython
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -46,6 +47,9 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.v = <LaserValues?>self.values
         self.lc = <LaserConnections?>self.connections
         self.PIj_2 = PI*0.5j
+
+        self.P1i_id = sim.node_id(owner.p1.i)
+        self.P1o_id = sim.node_id(owner.p1.o)
 
 
 laser_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_fill_rhs)
@@ -130,3 +134,32 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
 
         phs_sig = cexp(ws.PIj_2 * f.audio_order)
         (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef void set_tem_gouy_phases(LaserWorkspace ws):
+    cdef:
+        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+
+        double gouy_x = Gaussian.gouy(q_p1o.qx)
+        double gouy_y = Gaussian.gouy(q_p1o.qy)
+        double phase00 = 0.0
+        double phase
+
+        Py_ssize_t i
+        int n, m
+
+    if not q_p1o.is_changing:
+        return
+
+    if ws.sim.model_data.zero_tem00_gouy:
+        phase00 = 0.5 * gouy_x + 0.5 * gouy_y
+
+    for i in range(ws.sim.model_data.num_HOMs):
+        n = ws.sim.model_data.homs_view[i][0]
+        m = ws.sim.model_data.homs_view[i][1]
+
+        phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y
+        ws.power_coeffs[i] = ComplexMath.rotate(ws.power_coeffs[i], phase - phase00)

@@ -22,6 +22,7 @@ from finesse.components import (
     Port,
     Connector,
     Space,
+    Surface,
     Mirror,
     Beamsplitter,
     FrequencyGenerator,
@@ -1048,6 +1049,14 @@ class Model:
                 self.__add_connection_to_graph(key, From, To, obj)
 
             self._update_optical_network()
+
+            # Need to re-calculate symbolic ABCD matrices for connected
+            # surfaces now that refractive index symbols are different
+            if isinstance(obj, Space):
+                if isinstance(obj.p1.i.component, Surface):
+                    obj.p1.i.component._resymbolise_ABCDs()
+                if isinstance(obj.p2.o.component, Surface):
+                    obj.p2.o.component._resymbolise_ABCDs()
 
             # self.__spaces._unfreeze()
             #
@@ -2526,11 +2535,15 @@ class Model:
         for node, gauss in gausses.items():
             qx = gauss.qx
             qy = gauss.qy
-            trace_results[node] = TraceDataEntry(qx, qy, gauss.state)
+            entry = TraceDataEntry(qx, qy, gauss.state)
+            trace_results[node] = entry
+            # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+            self._tracer._update_simulation_entry(node, entry)
             if set_symmetric:
-                trace_results[node.opposite] = TraceDataEntry(
-                    qx.reverse(), qy.reverse(), gauss.state
-                )
+                entry_opp = TraceDataEntry(qx.reverse(), qy.reverse(), gauss.state)
+                trace_results[node.opposite] = entry_opp
+                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                self._tracer._update_simulation_entry(node.opposite, entry_opp)
 
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
@@ -2546,12 +2559,18 @@ class Model:
                 continue
 
             if cav.source not in trace_results:
-                trace_results[cav.source] = TraceDataEntry(
-                    cav.qx, cav.qy, BeamParamSetState.AUTO
-                )
+                entry = TraceDataEntry(cav.qx, cav.qy, BeamParamSetState.AUTO)
+                trace_results[cav.source] = entry
+                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                self._tracer._update_simulation_entry(cav.source, entry)
                 if set_symmetric:
-                    trace_results[cav.source.opposite] = TraceDataEntry(
+                    entry_opp = TraceDataEntry(
                         cav.qx.reverse(), cav.qy.reverse(), BeamParamSetState.AUTO,
+                    )
+                    trace_results[cav.source.opposite] = entry_opp
+                    # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                    self._tracer._update_simulation_entry(
+                        cav.source.opposite, entry_opp
                     )
 
             LOGGER.info("Tracing the beam inside cavity: %s", cav.name)

@@ -25,9 +25,9 @@ cimport numpy as np
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
-    double complex cpow(double complex x, double complex y)
     double carg(double complex z)
     double complex cexp(double complex z)
+    double complex clog(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
     double complex csqrt(double complex z)
@@ -106,11 +106,34 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t pow(complex_t z, double n) nogil:
-        # NOTE cpow is implementation-dependent, so adding check here
-        #      first to avoid problems with (0+0i)^0
         if n == 0.0:
             return COMPLEX_1
-        return cpow(z, n)
+
+        if z == COMPLEX_0:
+            return COMPLEX_0
+
+        if n == 1.0:
+            return z
+
+        return cexp(n * clog(z))
+
+    @staticmethod
+    cdef complex_t pow_cached(complex_t z, int n, complex_t* cache, int* m) nogil:
+        cdef:
+            Py_ssize_t i
+
+        if n <= m[0]:
+            return cache[n]
+
+        if n > 100:
+            return ComplexMath.pow(z, n)
+
+        for i in range(1 + m[0], 1 + n):
+            cache[i] = z * cache[i - 1]
+
+        m[0] = n
+
+        return cache[n]
 
     @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1:
@@ -145,6 +168,17 @@ cdef class ComplexMath:
             double zim = cimag(z)
 
         return zre * cph - zim * sph + 1j * (zre * sph + zim * cph)
+
+    @staticmethod
+    cdef void outer(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t N = x.shape[0]
+            Py_ssize_t M = y.shape[0]
+
+        for i in range(N):
+            for j in range(M):
+                out[i][j] = x[i] * y[j]
 
 
 cdef class Gaussian:
@@ -228,14 +262,22 @@ cdef class HOM:
         cdef:
             complex_t zx, zy
 
-        zx = HOM.u_single_plane(
-            n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
-        )
-        zy = HOM.u_single_plane(
-            m, y, upd.k, upd.w0x, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
-        )
+        zx = HOM.u_n(n, x, upd)
+        zy = HOM.u_m(m, y, upd)
 
         return zx * zy
+
+    @staticmethod
+    cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil:
+        return HOM.u_single_plane(
+            n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
+        )
+
+    @staticmethod
+    cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil:
+        return HOM.u_single_plane(
+            m, y, upd.k, upd.w0y, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
+        )
 
     @staticmethod
     cdef complex_t u_single_plane(

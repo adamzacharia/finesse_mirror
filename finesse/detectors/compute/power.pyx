@@ -22,6 +22,7 @@ from finesse.components.matrixfill cimport (
     fptr_c_output,
 )
 from finesse.element cimport Parameter
+from finesse.knm cimport KnmMatrix
 
 cimport finesse.constants
 
@@ -439,6 +440,23 @@ cdef class PDWorkspace(DetectorWorkspace):
         # TODO ddb - I think the mix table only needs to be made once
         # Might need to update if the demod frequencies change
         _create_mix_table(self.num_demod, self.fmix_view)
+
+### NOTE (sjr) Putting KnmDetector workspace and output function here for now
+###            -> seems overkill to make a new .pyx file for just this
+
+cdef class KnmDetectorWorkspace(DetectorWorkspace):
+    cdef public:
+        int n1, m1, n2, m2
+        KnmMatrix knm_matrix
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+knm_detector_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_output)
+cdef c_knm_detector_output(DetectorWorkspace dws):
+    cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
+    return kdws.knm_matrix.coupling(kdws.n1, kdws.m1, kdws.n2, kdws.m2)
+
 
 def mixer_pd_output(PDWorkspace ws,
                     double[::1] freqs,

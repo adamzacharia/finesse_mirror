@@ -9,6 +9,9 @@ import cython
 from collections import Iterable
 from finesse.plotting import Plotter
 from finesse.components.matrixfill cimport DetectorWorkspace
+from finesse.detectors.compute.camera cimport (
+    CCDWorkspace, CCDLineWorkspace, FieldCameraWorkspace, FieldLineWorkspace
+)
 from finesse.solutions.base cimport BaseSolution
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
@@ -240,10 +243,33 @@ cdef class ArraySolution(BaseSolution):
         """
         cdef:
             Py_ssize_t i
+            DetectorWorkspace dws
 
         if not mask:
             for i in range(self.num_workspaces):
-                (<DetectorWorkspace>self.workspaces[i]).flatiter[index] = (<DetectorWorkspace>self.workspaces[i]).get_output()
+                dws = <DetectorWorkspace> self.workspaces[i]
+                # FIXME (sjr) It would be nice to avoid having to do this but this
+                #             will require a Cython implementation which can handle
+                #             setting the array elements to np arrays (returned by
+                #             the below camera types)
+                #             -> not too necessary though as this for sure will not be
+                #                a bottleneck in any camera simulation
+                if isinstance(
+                    dws,
+                    (CCDWorkspace,
+                     CCDLineWorkspace,
+                     FieldCameraWorkspace,
+                     FieldLineWorkspace)
+                ):
+                    if not self._axes:
+                        self._outputs[dws.owner.name] = dws.get_output()
+                    # FIXME (sjr) This doesn't work for simulations with multiple axes
+                    #             currently as index is the flattened axes index I think
+                    #             so it will go out of bounds
+                    else:
+                        self._outputs[dws.owner.name][index] = dws.get_output()
+                else:
+                    dws.flatiter[index] = dws.get_output()
         else:
             self.masked = True
             self._outputs[index] = np.nan

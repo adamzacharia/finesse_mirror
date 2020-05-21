@@ -518,7 +518,11 @@ class Tracer:
             q_set_mode = (
                 BeamParamSetState.USER_TRACED if from_user else BeamParamSetState.AUTO
             )
-            data[next_node] = TraceDataEntry(qx, qy, q_set_mode)
+            entry = TraceDataEntry(qx, qy, q_set_mode)
+            data[next_node] = entry
+
+            # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+            self._update_simulation_entry(next_node, entry)
 
             if set_symmetric:
                 LOGGER.info(
@@ -526,9 +530,20 @@ class Tracer:
                     next_node.opposite.full_name,
                 )
 
-                data[next_node.opposite] = TraceDataEntry(
-                    qx.reverse(), qy.reverse(), q_set_mode
-                )
+                entry_opp = TraceDataEntry(qx.reverse(), qy.reverse(), q_set_mode)
+                data[next_node.opposite] = entry_opp
+
+                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                self._update_simulation_entry(next_node.opposite, entry_opp)
+
+    def _update_simulation_entry(self, node, entry):
+        if self.__model.is_built:
+            if self.__model.last_trace is not None:
+                prev_entry = self.__model.last_trace.get(node)
+                if entry != prev_entry:
+                    self.__model.carrier_simulation.update_beam_parameter(
+                        node, entry.qx.q, entry.qy.q
+                    )
 
     def __run_utiltrace(self, path, q_in, datax, datay):
         """Runs a utility beam trace using a user-specified input

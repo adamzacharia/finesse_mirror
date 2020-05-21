@@ -2,6 +2,7 @@ import enum
 
 import numpy as np
 
+from finesse.components.matrixfill import DetectorWorkspace
 from finesse.detectors.general import Detector
 
 
@@ -17,6 +18,40 @@ class BeamProperty(enum.Enum):
     DIVERGENCE = 5
     ROC = 6
     Q = 7
+
+
+### TODO (sjr) This can all be Cythonised easily, will be done
+###            when some time is spare
+class BeamPropertyDetectorWorkspace(DetectorWorkspace):
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+
+def _bp_detector_output(ws):
+    node_q_map = ws.sim.model.last_trace
+    qx, qy, _ = node_q_map[ws.node]
+
+    if ws.direction == "x":
+        q = qx
+    else:
+        q = qy
+
+    if ws.detecting == BeamProperty.SIZE:
+        return q.w
+    if ws.detecting == BeamProperty.WAISTSIZE:
+        return q.w0
+    if ws.detecting == BeamProperty.DISTANCE:
+        return q.z
+    if ws.detecting == BeamProperty.RAYLEIGH:
+        return q.zr
+    if ws.detecting == BeamProperty.GOUY:
+        return q.gouy()
+    if ws.detecting == BeamProperty.DIVERGENCE:
+        return q.divergence
+    if ws.detecting == BeamProperty.ROC:
+        return q.Rc
+    if ws.detecting == BeamProperty.Q:
+        return q
 
 
 class BeamPropertyDetector(Detector):
@@ -94,28 +129,12 @@ class BeamPropertyDetector(Detector):
         """
         return self.__prop
 
-    def get_output(self, DC, AC):
-        node_q_map = DC.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
+    def _get_workspace(self, sims):
+        ws = BeamPropertyDetectorWorkspace(self, sims)
+        ws.detecting = self.detecting
+        ws.direction = self.direction
+        ws.node = self._node
+        ws.sim = sims[0]
 
-        if self.direction == "x":
-            q = qx
-        else:
-            q = qy
-
-        if self.detecting == BeamProperty.SIZE:
-            return q.w
-        if self.detecting == BeamProperty.WAISTSIZE:
-            return q.w0
-        if self.detecting == BeamProperty.DISTANCE:
-            return q.z
-        if self.detecting == BeamProperty.RAYLEIGH:
-            return q.zr
-        if self.detecting == BeamProperty.GOUY:
-            return q.gouy()
-        if self.detecting == BeamProperty.DIVERGENCE:
-            return q.divergence
-        if self.detecting == BeamProperty.ROC:
-            return q.Rc
-        if self.detecting == BeamProperty.Q:
-            return q
+        ws.set_output_fn(_bp_detector_output)
+        return ws
