@@ -3,6 +3,10 @@ Direct probing of coupling coefficients.
 """
 
 from finesse.detectors.general import Detector
+from finesse.detectors.compute.power import (
+    KnmDetectorWorkspace,
+    knm_detector_output,
+)
 
 
 class KnmDetector(Detector):
@@ -25,12 +29,13 @@ class KnmDetector(Detector):
         Mode indices of the coupling coefficient to retrieve.
     """
 
-    def __init__(self, name, node, coupling, n1, m1, n2, m2):
-        Detector.__init__(self, name, node, label="Coupling coefficient")
+    def __init__(self, name, comp, coupling, n1, m1, n2, m2):
+        Detector.__init__(self, name, label="Coupling coefficient")
 
-        self.coupling = str(coupling)
-        if not self.coupling.startswith("K"):
-            self.coupling = f"K{self.coupling}"
+        self.__comp = comp
+        self.__coupling = str(coupling)
+        if not self.__coupling.startswith("K"):
+            self.__coupling = f"K{self.__coupling}"
 
         self.n1 = int(n1)
         self.m1 = int(m1)
@@ -40,21 +45,20 @@ class KnmDetector(Detector):
         if any(k < 0 for k in (self.n1, self.m1, self.n2, self.m2)):
             raise ValueError("Mode indices cannot be negative.")
 
-        self.__knm_matrix = None
+    def _get_workspace(self, sims):
+        ws = KnmDetectorWorkspace(self, sims)
+        ws.n1 = self.n1
+        ws.m1 = self.m1
+        ws.n2 = self.n2
+        ws.m2 = self.m2
 
-    def _on_sim_start(self, DC, _):
-        self.__knm_matrix = getattr(DC.ws[self._node.component], self.coupling)
+        comp_ws = list(filter(lambda x: x.owner == self.__comp, sims[0].workspaces))
+        if not comp_ws:
+            raise RuntimeError(
+                f"Could not find {self.__comp.name} in simulation workspace"
+            )
 
-    def get_output(self, _, __):
-        """Retrieves the output of the coupling coefficient detector.
+        ws.knm_matrix = getattr(comp_ws[0], self.__coupling)
+        ws.set_output_fn(knm_detector_output)
 
-        This method will simply index the coupling coefficient corresponding
-        to the mode indices given at construction time. No calculations are performed
-        here, so this method is fast to execute.
-
-        Returns
-        -------
-        out : complex
-            The value of the coupling coefficient.
-        """
-        return self.__knm_matrix[(self.n1, self.m1, self.n2, self.m2)]
+        return ws

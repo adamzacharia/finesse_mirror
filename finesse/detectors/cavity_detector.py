@@ -3,6 +3,7 @@ import enum
 import numpy as np
 
 from finesse.components import Cavity
+from finesse.components.matrixfill import DetectorWorkspace
 from finesse.detectors.general import Detector
 
 
@@ -25,6 +26,71 @@ class CavityProperty(enum.Enum):
     W0 = 12
     Z = 13
     ROC = 14
+
+
+### TODO (sjr) This can all be Cythonised easily, will be done
+###            when some time is spare
+class CavityPropertyDetectorWorkspace(DetectorWorkspace):
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+
+def _cp_detector_output(ws):
+    if ws.detecting == CavityProperty.LENGTH:
+        return ws.cavity.round_trip_length
+    if ws.detecting == CavityProperty.LOSS:
+        return ws.cavity.loss
+    if ws.detecting == CavityProperty.FINESSE:
+        return ws.cavity.finesse
+    if ws.detecting == CavityProperty.FSR:
+        return ws.cavity.FSR
+    if ws.detecting == CavityProperty.FWHM:
+        return ws.cavity.FWHM
+    if ws.detecting == CavityProperty.POLE:
+        return ws.cavity.pole
+    if ws.detecting == CavityProperty.GOUY:
+        if ws.direction == "x":
+            return ws.cavity.round_trip_gouy_x
+        return ws.cavity.round_trip_gouy_y
+    if ws.detecting == CavityProperty.MODESEP:
+        if ws.direction == "x":
+            return ws.cavity.mode_separation_x
+        return ws.cavity.mode_separation_y
+    if ws.detecting == CavityProperty.EIGENMODE:
+        if ws.direction == "x":
+            return ws.cavity.qx
+        return ws.cavity.qy
+    if ws.detecting == CavityProperty.STABILITY:
+        if ws.direction == "x":
+            return ws.cavity.gx
+        return ws.cavity.gy
+    if ws.detecting == CavityProperty.RESOLUTION:
+        if ws.direction == "x":
+            return ws.cavity.Sx
+        return ws.cavity.Sy
+
+    if ws.detecting in (
+        CavityProperty.W,
+        CavityProperty.W0,
+        CavityProperty.Z,
+        CavityProperty.ROC,
+    ):
+        node_q_map = ws.sim.model.last_trace
+        qx, qy, _ = node_q_map[ws.cavity.source]
+
+        if ws.direction == "x":
+            q = qx
+        else:
+            q = qy
+
+        if ws.detecting == CavityProperty.W:
+            return q.w
+        if ws.detecting == CavityProperty.W0:
+            return q.w0
+        if ws.detecting == CavityProperty.Z:
+            return q.z
+        if ws.detecting == CavityProperty.ROC:
+            return q.Rc
 
 
 class CavityPropertyDetector(Detector):
@@ -142,59 +208,12 @@ class CavityPropertyDetector(Detector):
 
         self.__cavity = cavity
 
-    def get_output(self, DC, AC):
-        if self.detecting == CavityProperty.LENGTH:
-            return self.__cavity.round_trip_length
-        if self.detecting == CavityProperty.LOSS:
-            return self.__cavity.loss
-        if self.detecting == CavityProperty.FINESSE:
-            return self.__cavity.finesse
-        if self.detecting == CavityProperty.FSR:
-            return self.__cavity.FSR
-        if self.detecting == CavityProperty.FWHM:
-            return self.__cavity.FWHM
-        if self.detecting == CavityProperty.POLE:
-            return self.__cavity.pole
-        if self.detecting == CavityProperty.GOUY:
-            if self.direction == "x":
-                return self.__cavity.round_trip_gouy_x
-            return self.__cavity.round_trip_gouy_y
-        if self.detecting == CavityProperty.MODESEP:
-            if self.direction == "x":
-                return self.__cavity.mode_separation_x
-            return self.__cavity.mode_separation_y
-        if self.detecting == CavityProperty.EIGENMODE:
-            if self.direction == "x":
-                return self.__cavity.qx
-            return self.__cavity.qy
-        if self.detecting == CavityProperty.STABILITY:
-            if self.direction == "x":
-                return self.__cavity.gx
-            return self.__cavity.gy
-        if self.detecting == CavityProperty.RESOLUTION:
-            if self.direction == "x":
-                return self.__cavity.Sx
-            return self.__cavity.Sy
+    def _get_workspace(self, sims):
+        ws = CavityPropertyDetectorWorkspace(self, sims)
+        ws.cavity = self.cavity
+        ws.detecting = self.detecting
+        ws.direction = self.direction
+        ws.sim = sims[0]
 
-        if self.detecting in (
-            CavityProperty.W,
-            CavityProperty.W0,
-            CavityProperty.Z,
-            CavityProperty.ROC,
-        ):
-            node_q_map = DC.model.last_trace
-            qx, qy, _ = node_q_map[self.__cavity.source]
-
-            if self.direction == "x":
-                q = qx
-            else:
-                q = qy
-
-            if self.detecting == CavityProperty.W:
-                return q.w
-            if self.detecting == CavityProperty.W0:
-                return q.w0
-            if self.detecting == CavityProperty.Z:
-                return q.z
-            if self.detecting == CavityProperty.ROC:
-                return q.Rc
+        ws.set_output_fn(_cp_detector_output)
+        return ws

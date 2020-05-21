@@ -5,25 +5,35 @@ if __name__ == "__main__":
 else:
     from . import profile
 
-model = finesse.Model()
-model.parse(
-    """
-l L0 P=1
+CODE = """
+l L0 1 0 n0
+s s0 1 n0 nITM1
 
-s s0 L0.p1 ITM.p1 L=1
+m ITM 0.9 0.1 0 nITM1 nITM2
+s CAV 1 nITM2 nETM1
+m ETM 0.99 0.01 0 nETM1 nETM2
 
-m ITM R=0.9 T=0.1 Rc=-2.5
-s CAV ITM.p2 ETM.p1 L=1
-m ETM R=0.99 T=0.01 Rc=2.5
+attr ITM Rc -2.5
+attr ETM Rc 2.5
 
-modes maxtem=6
+gauss* gL0 L0 n0 -1.535 1.3
+cav FP ITM nITM2 ETM nETM1
 
-cav FP ITM.p2.o ITM.p2.i
+xaxis CAV L lin 1 2 100
 
-xaxis ETM.Rc lin 2.5 10 200
+maxtem 8
+
+pd circ nETM1
 """
-)
-model.create_mismatch(model.ITM.p1.i, w0_mm=15, z_mm=7)
-model.add_all_ad(model.ETM.p2.o, 0)
+
+model = finesse.Model()
+model.parse_legacy(CODE)
 
 profile()
+
+import pykat
+
+base = pykat.finesse.kat(kat_code=CODE)
+base.verbose = False
+
+profile("base.run()")

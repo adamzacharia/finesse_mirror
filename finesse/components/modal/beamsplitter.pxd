@@ -1,5 +1,5 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cmath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
@@ -75,7 +75,6 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
-        np.ndarray Is
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K13
@@ -85,14 +84,14 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         KnmMatrix K34
         KnmMatrix K43
 
-        np.ndarray K12_loss
-        np.ndarray K21_loss
-        np.ndarray K13_loss
-        np.ndarray K31_loss
-        np.ndarray K24_loss
-        np.ndarray K42_loss
-        np.ndarray K34_loss
-        np.ndarray K43_loss
+        double[::1] K12_loss
+        double[::1] K21_loss
+        double[::1] K13_loss
+        double[::1] K31_loss
+        double[::1] K24_loss
+        double[::1] K42_loss
+        double[::1] K34_loss
+        double[::1] K43_loss
 
         double cos_alpha
         double cos_alpha_2
@@ -100,16 +99,68 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         double nr2
 
         dict knm_matrices
-        dict knm_losses
-        dict _prev_bh
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
         Py_ssize_t car_p4o_rhs_idx, car_p4i_rhs_idx
         Py_ssize_t car_p_num_hom
+
+        # ABCD matrix views
+        # -> reflection
+        double[:, ::1] abcd_p1p2_x
+        double[:, ::1] abcd_p1p2_y
+        double[:, ::1] abcd_p2p1_x
+        double[:, ::1] abcd_p2p1_y
+        double[:, ::1] abcd_p3p4_x
+        double[:, ::1] abcd_p3p4_y
+        double[:, ::1] abcd_p4p3_x
+        double[:, ::1] abcd_p4p3_y
+        # -> transmission
+        double[:, ::1] abcd_p1p3_x
+        double[:, ::1] abcd_p1p3_y
+        double[:, ::1] abcd_p3p1_x
+        double[:, ::1] abcd_p3p1_y
+        double[:, ::1] abcd_p2p4_x
+        double[:, ::1] abcd_p2p4_y
+        double[:, ::1] abcd_p4p2_x
+        double[:, ::1] abcd_p4p2_y
+
     cdef:
         BeamsplitterValues bv
         BeamsplitterConnections bc
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+        Py_ssize_t P3i_id
+        Py_ssize_t P3o_id
+        Py_ssize_t P4i_id
+        Py_ssize_t P4o_id
+
+        KnmWorkspace K12_ws_x
+        KnmWorkspace K12_ws_y
+        KnmWorkspace K21_ws_x
+        KnmWorkspace K21_ws_y
+        KnmWorkspace K34_ws_x
+        KnmWorkspace K34_ws_y
+        KnmWorkspace K43_ws_x
+        KnmWorkspace K43_ws_y
+
+        KnmWorkspace K13_ws_x
+        KnmWorkspace K13_ws_y
+        KnmWorkspace K31_ws_x
+        KnmWorkspace K31_ws_y
+        KnmWorkspace K24_ws_x
+        KnmWorkspace K24_ws_y
+        KnmWorkspace K42_ws_x
+        KnmWorkspace K42_ws_y
+
 
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws)
+
+cdef void initialise_knm_workspaces(BeamsplitterWorkspace ws) nogil
+cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws)
+cdef void update_changing_knm_workspaces(BeamsplitterWorkspace ws) nogil
+cdef void compute_scattering_matrices(BeamsplitterWorkspace ws)

@@ -6,7 +6,6 @@ cimport numpy as np
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
-    double complex cpow(double complex x, double complex y)
     double carg(double complex z)
     double complex cexp(double complex z)
     double cimag(double complex z)
@@ -71,6 +70,9 @@ cdef class ComplexMath:
     cdef complex_t pow(complex_t z, double n) nogil
 
     @staticmethod
+    cdef complex_t pow_cached(complex_t z, int n, complex_t* cache, int* m) nogil
+
+    @staticmethod
     cdef int inverse(complex_t* res, complex_t z) except -1
 
     @staticmethod
@@ -81,6 +83,9 @@ cdef class ComplexMath:
 
     @staticmethod
     cdef complex_t rotate2(complex_t z, double cph, double sph) nogil
+
+    @staticmethod
+    cdef void outer(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil
 
 
 cdef class Gaussian:
@@ -119,6 +124,12 @@ cdef class HOM:
 
     @staticmethod
     cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil
+
+    @staticmethod
+    cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil
+
+    @staticmethod
+    cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil
 
     @staticmethod
     cdef complex_t u_single_plane(
