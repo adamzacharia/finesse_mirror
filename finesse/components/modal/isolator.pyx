@@ -1,12 +1,13 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cmath cimport complex_t, Gaussian
+from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
     knm_ws_init,
+    knm_ws_free,
     knm_ws_is_changing,
     knm_ws_recompute_mismatch,
     compute_knm_matrix_bh,
@@ -67,27 +68,33 @@ cdef void initialise_knm_workspaces(IsolatorWorkspace ws) nogil:
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
         double lambda0 = ws.sim.model_data.lambda0
+        int maxtem = ws.sim.model_data.maxtem
 
     # Transmission at port p1 -> p2
     qx_p2o_matched_trns = q_p1i.qx
     knm_ws_init(
-        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0,
+        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
     )
     qy_p2o_matched_trns = q_p1i.qy
     knm_ws_init(
-        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0,
+        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
     )
 
     # Transmission at port p2 -> p1
     qx_p1o_matched_trns = q_p2i.qx
     knm_ws_init(
-        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0,
+        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
     )
     qy_p1o_matched_trns = q_p2i.qy
     knm_ws_init(
-        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0,
+        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
     )
 
+cdef void free_knm_workspaces(IsolatorWorkspace ws) nogil:
+    knm_ws_free(&ws.K12_ws_x)
+    knm_ws_free(&ws.K12_ws_y)
+    knm_ws_free(&ws.K21_ws_x)
+    knm_ws_free(&ws.K21_ws_y)
 
 cdef void flag_changing_knm_workspaces(IsolatorWorkspace ws):
     cdef:

@@ -126,7 +126,10 @@ def ext_modules():
     cmatrix_args = {"libraries": "klu"}
 
     ext_args = [
-        ("cmath/cmath.pyx", {}),
+        ("cymath/complex.pyx", {}),
+        ("cymath/math.pyx", {}),
+        ("cymath/gaussbeam.pyx", {}),
+        ("cymath/homs.pyx", {}),
         ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),

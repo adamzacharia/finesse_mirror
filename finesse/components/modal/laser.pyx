@@ -1,5 +1,7 @@
-from finesse.cmath.cmath cimport cexp, complex_t, sqrt
-from finesse.cmath cimport complex_t, Math, Gaussian, ComplexMath
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport cexp, crotate
+from finesse.cymath.math cimport sqrt, radians
+from finesse.cymath.gaussbeam cimport gouy
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
@@ -15,7 +17,7 @@ from libc.stdlib cimport free, calloc
 
 ctypedef (double*, double*, double*) ptr_tuple_3
 
-cdef extern from "../constants.h":
+cdef extern from "../../constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
@@ -85,7 +87,7 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
         double epsilon0_c = ws.sim.model_data.EPSILON0_C
 
         # Carrier laser injection
-        complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * Math.radians(ws.v.phase))
+        complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.v.phase))
 
         Py_ssize_t i
         int n, m
@@ -143,8 +145,8 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
 
-        double gouy_x = Gaussian.gouy(q_p1o.qx)
-        double gouy_y = Gaussian.gouy(q_p1o.qy)
+        double gouy_x = gouy(q_p1o.qx)
+        double gouy_y = gouy(q_p1o.qy)
         double phase00 = 0.0
         double phase
 
@@ -162,4 +164,4 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
         m = ws.sim.model_data.homs_view[i][1]
 
         phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y
-        ws.power_coeffs[i] = ComplexMath.rotate(ws.power_coeffs[i], phase - phase00)
+        ws.power_coeffs[i] = crotate(ws.power_coeffs[i], phase - phase00)

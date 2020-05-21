@@ -1,5 +1,5 @@
 cimport numpy as np
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 from finesse.components.matrixfill cimport ConnectorWorkspace
 from cpython.ref cimport PyObject
 
@@ -33,6 +33,7 @@ cdef class ModelData:
         double EPSILON0_C, lambda0
         int num_HOMs
         int[:, ::1] homs_view
+        int maxtem
         double fsig
         double x_scale
         bint zero_K00 # should phase of k0000 coefficients be zeroed

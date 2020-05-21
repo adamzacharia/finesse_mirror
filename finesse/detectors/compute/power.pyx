@@ -4,13 +4,11 @@ cimport numpy as np
 import numpy as np
 import cython
 
-from finesse.cmath.cmath cimport conj, creal, cimag, cexp, carg, cabs
-from finesse.cmath.cmath cimport sqrt, sin, cos
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport Math
-from finesse.cmath cimport ComplexMath
-from finesse.cmath cimport Gaussian
-from finesse.cmath cimport HOM
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
+from finesse.cymath.complex cimport crotate
+from finesse.cymath.math cimport sqrt, sin, cos, float_eq
+from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
@@ -577,7 +575,7 @@ cdef complex_t _set_demodulation_phase(
                 )
 
     for mix_index in range(num_mixes):
-        demod_amp += ComplexMath.rotate(zview[mix_index], phi[mix_index])
+        demod_amp += crotate(zview[mix_index], phi[mix_index])
 
     free(phi)
 
@@ -632,7 +630,7 @@ def ad_output(
                 ni = homs[field_idx][0]
                 mi = homs[field_idx][1]
 
-                if HOM.in_mask(ni, mi, mask):
+                if in_mask(ni, mi, mask):
                     continue
 
                 res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
@@ -648,10 +646,10 @@ def ad_output(
                     res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
         else:
-            if HOM.in_mask(n, m, mask):
+            if in_mask(n, m, mask):
                 return res
 
-            field_idx = HOM.field_index(n, m, homs)
+            field_idx = field_index(n, m, homs)
             if field_idx == N:
                 raise ValueError(f"Mode {n}{m} is not being modelled! Unable to "
                                  "detect the amplitude of this mode.")
@@ -687,7 +685,7 @@ cdef complex_t compute_amplitude(
         n = ws.homs[field_idx][0]
         m = ws.homs[field_idx][1]
 
-        if HOM.in_mask(n, m, ws.mask):
+        if in_mask(n, m, ws.mask):
             continue
 
         amplitude += compute_mode_amplitude(
@@ -728,7 +726,7 @@ cdef complex_t compute_amplitude_beats(
 
         # TODO ddb : probably worth changing ws.mask to a list of included
         # mode indicies rather than checking all the time
-        if HOM.in_mask(n1, m1, ws.mask):
+        if in_mask(n1, m1, ws.mask):
             continue
 
         for field_idx_inner in range(N):
@@ -779,10 +777,10 @@ cdef complex_t compute_mode_amplitude(
         for j in range(DC.num_frequencies):
             f2 = DC.frequency_info[j]
             if mixed:
-                if not Math.float_eq(f1.f - f2.f, f_ref):
+                if not float_eq(f1.f - f2.f, f_ref):
                     continue
             else:
-                if not Math.float_eq(f1.f, f2.f):
+                if not float_eq(f1.f, f2.f):
                     continue
 
             transfer[0] |= 1
@@ -795,7 +793,7 @@ cdef complex_t compute_mode_amplitude(
         for j in range(AC.num_frequencies):
             f2 = AC.frequency_info[j]
 
-            if not Math.float_eq(f1.f - f2.f, f_ref):
+            if not float_eq(f1.f - f2.f, f_ref):
                 continue
 
             transfer[0] |= 2
@@ -816,7 +814,7 @@ cdef complex_t compute_mode_amplitude(
             for j in range(DC.num_frequencies):
                 f2 = DC.frequency_info[j]
 
-                if not Math.float_eq(f1.f - f2.f, f_ref):
+                if not float_eq(f1.f - f2.f, f_ref):
                     continue
 
                 transfer[0] |= 2

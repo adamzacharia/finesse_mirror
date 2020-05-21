@@ -1,6 +1,6 @@
 cimport numpy as np
 from cpython.ref cimport PyObject
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 
 ctypedef np.npy_intp SIZE_t
 

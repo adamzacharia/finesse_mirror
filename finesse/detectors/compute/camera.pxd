@@ -1,5 +1,5 @@
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport UnmPrecomputedData
+from finesse.cymath cimport complex_t
+from finesse.cymath.homs cimport UnmPrecomputedData
 
 from finesse.components.matrixfill cimport DetectorWorkspace
 from finesse.simulations.base cimport BaseSimulation

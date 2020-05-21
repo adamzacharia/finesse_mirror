@@ -10,13 +10,13 @@ import numpy as np
 
 import networkx as nx
 
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport Gaussian
+from finesse.cymath cimport complex_t
 from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
 from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
     initialise_knm_workspaces as init_mirror_knm_ws,
+    free_knm_workspaces as free_mirror_knm_ws,
     flag_changing_knm_workspaces as flag_changing_mirror_knm,
     update_changing_knm_workspaces as update_mirror_knm_ws,
     compute_scattering_matrices as compute_mirror_knm
@@ -24,6 +24,7 @@ from finesse.components.modal.mirror cimport (
 from finesse.components.modal.beamsplitter cimport (
     BeamsplitterWorkspace,
     initialise_knm_workspaces as init_bs_knm_ws,
+    free_knm_workspaces as free_bs_knm_ws,
     flag_changing_knm_workspaces as flag_changing_bs_knm,
     update_changing_knm_workspaces as update_bs_knm_ws,
     compute_scattering_matrices as compute_bs_knm
@@ -31,6 +32,7 @@ from finesse.components.modal.beamsplitter cimport (
 from finesse.components.modal.lens cimport (
     LensWorkspace,
     initialise_knm_workspaces as init_lens_knm_ws,
+    free_knm_workspaces as free_lens_knm_ws,
     flag_changing_knm_workspaces as flag_changing_lens_knm,
     update_changing_knm_workspaces as update_lens_knm_ws,
     compute_scattering_matrices as compute_lens_knm
@@ -38,6 +40,7 @@ from finesse.components.modal.lens cimport (
 from finesse.components.modal.modulator cimport (
     ModulatorWorkspace,
     initialise_knm_workspaces as init_mod_knm_ws,
+    free_knm_workspaces as free_mod_knm_ws,
     flag_changing_knm_workspaces as flag_changing_mod_knm,
     update_changing_knm_workspaces as update_mod_knm_ws,
     compute_scattering_matrices as compute_mod_knm
@@ -45,6 +48,7 @@ from finesse.components.modal.modulator cimport (
 from finesse.components.modal.isolator cimport (
     IsolatorWorkspace,
     initialise_knm_workspaces as init_isol_knm_ws,
+    free_knm_workspaces as free_isol_knm_ws,
     flag_changing_knm_workspaces as flag_changing_isol_knm,
     update_changing_knm_workspaces as update_isol_knm_ws,
     compute_scattering_matrices as compute_isol_knm
@@ -575,6 +579,7 @@ cdef class BaseSimulation:
         return None
 
     def _initialise(self):
+        model_homs = self.model.homs
         self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
@@ -585,8 +590,9 @@ cdef class BaseSimulation:
         self.model_data = ModelData()
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
         self.model_data.lambda0 = self.model.lambda0
-        self.model_data.homs_view = self.model.homs
-        self.model_data.num_HOMs = len(self.model.homs)
+        self.model_data.homs_view = model_homs
+        self.model_data.maxtem = np.max(model_homs[:, 0] + model_homs[:, 1])
+        self.model_data.num_HOMs = len(model_homs)
         self.model_data.x_scale = self.model._x_scale
         if self.model.fsig.f.value is None:
             self.model_data.fsig = 0
@@ -939,6 +945,18 @@ cdef class BaseSimulation:
                 self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
 
     cpdef _clear_workspace(self):
+        for ws in self.to_scatter_matrix_compute:
+            if isinstance(ws, MirrorWorkspace):
+                free_mirror_knm_ws(<MirrorWorkspace>ws)
+            elif isinstance(ws, BeamsplitterWorkspace):
+                free_bs_knm_ws(<BeamsplitterWorkspace>ws)
+            elif isinstance(ws, LensWorkspace):
+                free_lens_knm_ws(<LensWorkspace>ws)
+            elif isinstance(ws, ModulatorWorkspace):
+                free_mod_knm_ws(<ModulatorWorkspace>ws)
+            elif isinstance(ws, IsolatorWorkspace):
+                free_isol_knm_ws(<IsolatorWorkspace>ws)
+
         # TODO ddb - do some workspace clearing here
         self.workspaces.clear()
         self.to_initial_fill.clear()

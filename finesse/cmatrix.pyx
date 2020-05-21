@@ -13,8 +13,8 @@ from libc.stdlib cimport calloc, free, malloc, realloc
 from libc.string cimport memset
 from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
-from finesse.cmath.cmath cimport conj
-from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
+from finesse.cymath.complex cimport conj
+from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
 cdef sortkey(x):
     return int(x.to)

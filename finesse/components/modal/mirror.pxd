@@ -1,6 +1,6 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
@@ -114,6 +114,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
 
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil
+cdef void free_knm_workspaces(MirrorWorkspace ws) nogil
 cdef void flag_changing_knm_workspaces(MirrorWorkspace ws)
 cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil
 cdef void compute_scattering_matrices(MirrorWorkspace ws)
