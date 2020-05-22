@@ -1,5 +1,5 @@
 cimport numpy as np
-from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
+from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
 cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
@@ -58,15 +58,12 @@ cdef struct KnmWorkspace:
     double ex_cos_phase
     double ex_sin_phase
 
+    int cpow_cache_size
     # caches for {F, FS, X, XS}**n
-    complex_t F_pow_cache[101]
-    complex_t FS_pow_cache[101]
-    complex_t X_pow_cache[101]
-    complex_t XS_pow_cache[101]
-    int F_pow_cache_n
-    int FS_pow_cache_n
-    int X_pow_cache_n
-    int XS_pow_cache_n
+    complex_t* F_pow_cache
+    complex_t* FS_pow_cache
+    complex_t* X_pow_cache
+    complex_t* XS_pow_cache
 
 cdef void knm_ws_init(
     KnmWorkspace* kws,
@@ -76,10 +73,12 @@ cdef void knm_ws_init(
     double beta_factor,
     double nr,
     double lambda0,
+    int maxtem,
     bint is_mismatch_changing=?,
     bint is_alignment_changing=?
 ) nogil
 cdef void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil
+cdef void knm_ws_free(KnmWorkspace* kws) nogil
 
 cdef bint knm_ws_is_changing(KnmWorkspace* kws) nogil
 cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil

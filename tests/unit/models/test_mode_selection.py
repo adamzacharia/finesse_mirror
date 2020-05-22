@@ -6,56 +6,47 @@ import numpy as np
 
 def test_maxtem_off(model):
     """Test HOMs when maxtem set to off."""
-    model.maxtem = "off"
+    model.switch_off_homs()
     assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem is None
 
 
 def test_maxtem_zero(model):
     """Test HOMs when maxtem set to 0."""
-    model.maxtem = 0
+    model.select_modes(maxtem=0)
     assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem == 0
 
 
 def test_maxtem_on(model):
     """Test HOMs when maxtem set to 2."""
-    model.maxtem = 2
+    model.select_modes(maxtem=2)
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
-    assert model.maxtem == 2
 
 
 def test_maxtem_on_increased(model):
     """Test HOMs when maxtem set higher."""
-    model.maxtem = 1
+    model.select_modes(maxtem=1)
     assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
-    assert model.maxtem == 1
 
-    model.maxtem = 2
+    model.select_modes(maxtem=2)
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
-    assert model.maxtem == 2
 
 
 def test_maxtem_on_decreased(model):
     """Test HOMs when maxtem set lower."""
-    model.maxtem = 2
+    model.select_modes(maxtem=2)
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
-    assert model.maxtem == 2
 
-    model.maxtem = 1
+    model.select_modes(maxtem=1)
     assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
-    assert model.maxtem == 1
 
 
 def test_maxtem_on_to_off(model):
     """Test HOMs when maxtem set to 1 then off."""
-    model.maxtem = 1
+    model.select_modes(maxtem=1)
     assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
-    assert model.maxtem == 1
 
-    model.maxtem = "off"
+    model.select_modes("off")
     assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem is None
 
 
 def test_even_modes_specify_maxtem(model):
@@ -63,16 +54,6 @@ def test_even_modes_specify_maxtem(model):
     model.select_modes("even", 4)
 
     assert np.all(model.homs == [[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]])
-    assert model.maxtem == 4
-
-
-def test_even_modes_model_maxtem(model):
-    """Test HOMs when maxtem set to 2 and modes set to even."""
-    model.maxtem = 2
-    model.homs = "even"
-
-    assert np.all(model.homs == [[0, 0], [0, 2], [2, 0]])
-    assert model.maxtem == 2
 
 
 def test_odd_modes_specify_maxtem(model):
@@ -80,16 +61,6 @@ def test_odd_modes_specify_maxtem(model):
     model.select_modes("odd", 3)
 
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 3], [1, 0], [1, 1], [3, 0]])
-    assert model.maxtem == 3
-
-
-def test_odd_modes_model_maxtem(model):
-    """Test HOMs when maxtem set to 2 and modes set to odd."""
-    model.maxtem = 2
-    model.homs = "odd"
-
-    assert np.all(model.homs == [[0, 0], [0, 1], [1, 0], [1, 1]])
-    assert model.maxtem == 2
 
 
 def test_tangential_modes_specify_maxtem(model):
@@ -97,16 +68,6 @@ def test_tangential_modes_specify_maxtem(model):
     model.select_modes("x", 5)
 
     assert np.all(model.homs == [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]])
-    assert model.maxtem == 5
-
-
-def test_tangential_modes_model_maxtem(model):
-    """Test HOMs when maxtem set to 3 and modes set to x-direction."""
-    model.maxtem = 3
-    model.select_modes("x")
-
-    assert np.all(model.homs == [[0, 0], [1, 0], [2, 0], [3, 0]])
-    assert model.maxtem == 3
 
 
 def test_sagittal_modes_specify_maxtem(model):
@@ -114,26 +75,15 @@ def test_sagittal_modes_specify_maxtem(model):
     model.select_modes("y", 4)
 
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]])
-    assert model.maxtem == 4
-
-
-def test_sagittal_modes_model_maxtem(model):
-    """Test HOMs when maxtem set to 3 and modes set to y-direction."""
-    model.maxtem = 3
-    model.select_modes("y")
-
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [0, 3]])
-    assert model.maxtem == 3
 
 
 def test_insert_single_mode(model):
     """Test HOMs when maxtem set to 3 and modes set to x-direction, with extra mode included."""
-    model.maxtem = 3
-    model.select_modes("x")
+    model.select_modes(maxtem=3)
+    model.select_modes("x", 3)
     model.include_modes("11")
 
     assert np.all(model.homs == [[0, 0], [1, 0], [1, 1], [2, 0], [3, 0]])
-    assert model.maxtem == 3
 
 
 def test_insert_multiple_modes(model):
@@ -145,29 +95,26 @@ def test_insert_multiple_modes(model):
         model.homs
         == [[0, 0], [0, 2], [0, 4], [1, 1], [2, 0], [2, 2], [3, 2], [4, 0], [5, 0]]
     )
-    assert model.maxtem == 5
 
 
 def test_negative_maxtem_is_invalid(model):
     """Test that maxtem cannot be negative."""
     with pytest.raises(ValueError):
-        model.maxtem = -1
+        model.select_modes(maxtem=-1)
     with pytest.raises(ValueError):
-        model.maxtem = -314
+        model.select_modes(maxtem=-314)
 
     assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem is None
 
 
 def test_non_integer_maxtem_is_invalid(model):
     """Test that maxtem cannot be floats."""
     with pytest.raises(ValueError):
-        model.maxtem = 3.4
+        model.select_modes(maxtem=3.4)
     with pytest.raises(ValueError):
-        model.maxtem = -3.4
+        model.select_modes(maxtem=-3.4)
 
     assert np.all(model.homs == [[0, 0]])
-    assert model.maxtem is None
 
 
 def test_unique_mode_indices(model):
@@ -175,4 +122,3 @@ def test_unique_mode_indices(model):
     model.select_modes(["00", "11", "22", "11", "00"])
 
     assert np.all(model.homs == [[0, 0], [1, 1], [2, 2]])
-    assert model.maxtem == 4

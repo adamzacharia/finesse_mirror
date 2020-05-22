@@ -51,7 +51,6 @@ Methods
     Model.lambda0
     Model.epsilon
     Model.homs
-    Model.maxtem
     Model.include_modes
     Model.select_modes
     Model.add_all_ad

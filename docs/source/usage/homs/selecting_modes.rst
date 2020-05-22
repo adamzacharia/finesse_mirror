@@ -13,9 +13,8 @@ Maximum TEM order
 
 Set a value for the maximum TEM (termed `maxtem` for short) order. Users
 of previous version of |Finesse| will be familiar with this option. By
-setting a value for :attr:`finesse.model.Model.maxtem`, all of the modes
-up to and including this order will be included in the model. See an example
-below:
+setting a value for maxtem, all of the modes up to and including this order
+will be included in the model. See an example below:
 
 .. jupyter-execute::
 
@@ -23,22 +22,22 @@ below:
 
     model = finesse.Model()
     # set maximum mode order (n+m) to 3
-    model.maxtem = 3
+    model.select_modes(maxtem=3)
 
     print(model.homs)
 
 Note that setting ``maxtem`` to zero will also switch the model to a modal
 basis, where the only mode being modelled then is the TEM00 mode.
 
-You can switch a model back to a plane wave representation by setting the
-``maxtem`` attribute to ``None`` or ``"off"``.
+You can switch a model back to a plane wave representation by using
+:meth:`.Model.switch_off_homs` or passing "off" to :meth:`finesse.model.Model.select_modes`.
 
 Selection method
 ````````````````
 
 One of the main new features of modelling HOMs in |Finesse| 3 is the ability
 to select the modes you want to model rather than including all modes up to
-a specific order with `maxtem`. This can be achieved via the
+a specific order with `maxtem`. This can be achieved via varied arguments to the
 :meth:`finesse.model.Model.select_modes` method. The documentation for this
 function explains how to use it, so here are a few examples of it in practice.
 
@@ -63,12 +62,11 @@ Tangential (x) modes up to order 5:
     model.select_modes("x", 5)
     print(model.homs)
 
-Sagittal (y) modes up to the current maxtem value (5 from previous case):
+Sagittal (y) modes up to maxtem 6:
 
 .. jupyter-execute::
 
-    # maxtem will take on current value if not specified
-    model.select_modes("y")
+    model.select_modes("y", 6)
     print(model.homs)
 
 Assigning to modes property

@@ -44,14 +44,12 @@ from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
-from finesse.cmath.cmath cimport conj, csqrt, creal, cimag
-from finesse.cmath.cmath cimport sqrt, cos, sin
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport Math
-from finesse.cmath cimport ComplexMath
-from finesse.cmath cimport Gaussian
-from finesse.cmath cimport HOM
-from finesse.cmath cimport UnmPrecomputedData
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, csqrt, creal, cimag
+from finesse.cymath.complex cimport crotate2
+from finesse.cymath.math cimport sqrt, cos, sin
+from finesse.cymath.math cimport float_eq
+from finesse.cymath.homs cimport UnmPrecomputedData, cache_unm_params, u_nm, in_mask
 
 from finesse.components.matrixfill cimport (
     DetectorWorkspace,
@@ -130,7 +128,7 @@ cdef class CameraWorkspace(DetectorWorkspace):
         qy : complex
             Beam parameter in sagittal plane.
         """
-        self.upd = HOM.pre_compute_geometries(
+        self.upd = cache_unm_params(
             qx, qy, self.nr, self.DC.model_data.lambda0
         )
 
@@ -159,7 +157,7 @@ cdef class CameraWorkspace(DetectorWorkspace):
                         n = self.DC.homs_view[k][0]
                         m = self.DC.homs_view[k][1]
 
-                        self.unm_cache[i][j][k] = HOM.u_nm(n, m, xval, yval, &self.upd)
+                        self.unm_cache[i][j][k] = u_nm(n, m, xval, yval, &self.upd)
 
         for i in range(self.DC.model_data.num_HOMs):
             n = self.DC.homs_view[i][0]
@@ -228,13 +226,13 @@ cdef complex_t field_beam_pixel(
 
     for freq_idx in range(Nfreqs):
         freq = cws.frequencies[freq_idx]
-        if Math.float_eq(freq, f):
+        if float_eq(freq, f):
             at = COMPLEX_0
             for field_idx in range(Nfields):
                 n = cws.DC.homs_view[field_idx][0]
                 m = cws.DC.homs_view[field_idx][1]
 
-                if HOM.in_mask(n, m, cws.mask):
+                if in_mask(n, m, cws.mask):
                     continue
 
                 cph = cws.phase_cache[field_idx][0]
@@ -242,7 +240,7 @@ cdef complex_t field_beam_pixel(
                 unm = get_unm(cws, n, m, i, j, field_idx)
                 at += (
                     unm
-                    * ComplexMath.rotate2(
+                    * crotate2(
                         cws.DC.get_DC_out_fast(node_id, freq_idx, field_idx),
                         cph,
                         sph
@@ -270,7 +268,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
 
     for freq_idx_outer in range(Nfreqs):
         for freq_idx_inner in range(Nfreqs):
-            if not Math.float_eq(
+            if not float_eq(
                 cws.frequencies[freq_idx_outer],
                 cws.frequencies[freq_idx_inner]
             ):
@@ -282,7 +280,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 n = cws.DC.homs_view[field_idx][0]
                 m = cws.DC.homs_view[field_idx][1]
 
-                if HOM.in_mask(n, m, cws.mask):
+                if in_mask(n, m, cws.mask):
                     continue
 
                 cph = cws.phase_cache[field_idx][0]
@@ -290,7 +288,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 unm = get_unm(cws, n, m, i, j, field_idx)
                 at1 += (
                     unm
-                    * ComplexMath.rotate2(
+                    * crotate2(
                         cws.DC.get_DC_out_fast(node_id, freq_idx_outer, field_idx),
                         cph,
                         sph
@@ -299,7 +297,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 )
                 at2 += (
                     unm
-                    * ComplexMath.rotate2(
+                    * crotate2(
                         cws.DC.get_DC_out_fast(node_id, freq_idx_inner, field_idx),
                         cph,
                         sph
@@ -323,7 +321,7 @@ cdef complex_t get_unm(
     if cws.unm_cache is not None:
         return cws.unm_cache[i][j][k]
 
-    return HOM.u_nm(n, m, cws.x_view[i], cws.y_view[j], &cws.upd)
+    return u_nm(n, m, cws.x_view[i], cws.y_view[j], &cws.upd)
 
 
 # TODO (sjr) Move this logic into BaseSimulation so that

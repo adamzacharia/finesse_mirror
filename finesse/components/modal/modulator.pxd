@@ -33,6 +33,7 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
 
 
 cdef void initialise_knm_workspaces(ModulatorWorkspace ws) nogil
+cdef void free_knm_workspaces(ModulatorWorkspace ws) nogil
 cdef void flag_changing_knm_workspaces(ModulatorWorkspace ws)
 cdef void update_changing_knm_workspaces(ModulatorWorkspace ws) nogil
 cdef void compute_scattering_matrices(ModulatorWorkspace ws)

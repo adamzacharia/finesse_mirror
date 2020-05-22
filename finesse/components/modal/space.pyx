@@ -1,5 +1,7 @@
-from finesse.cmath cimport complex_t, Gaussian, ComplexMath, Math
-from finesse.cmath.cmath cimport conj, cexp, fabs
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, cexp, ceq
+from finesse.cymath.math cimport fabs, radians, degrees
+from finesse.cymath.gaussbeam cimport gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
@@ -16,7 +18,7 @@ from libc.stdlib cimport free, calloc
 
 ctypedef (double*, double*, double*, double*) ptr_tuple_4
 
-cdef extern from "../constants.h":
+cdef extern from "../../constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
@@ -112,8 +114,8 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         double phi
         complex_t factor
 
-        double gouy_x = Math.radians(ws.sv.gouy_x)
-        double gouy_y = Math.radians(ws.sv.gouy_y)
+        double gouy_x = radians(ws.sv.gouy_x)
+        double gouy_y = radians(ws.sv.gouy_y)
 
         Py_ssize_t field_idx
         int n, m, i
@@ -189,14 +191,14 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
     if not q_p1o.is_changing and not q_p2i.is_changing:
         return
 
-    qx_p1o_propagated = Gaussian.transform_q(
+    qx_p1o_propagated = transform_q(
         ws.abcd, q_p1o.qx, nr, nr
     )
-    qy_p1o_propagated = Gaussian.transform_q(
+    qy_p1o_propagated = transform_q(
         ws.abcd, q_p1o.qy, nr, nr
     )
 
-    if not ComplexMath.eq(q_p2i.qx, qx_p1o_propagated):
+    if not ceq(q_p2i.qx, qx_p1o_propagated):
         raise RuntimeError(
             f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
             f"\n\tSTORED qx @ p2 = {q_p2i.qx}"
@@ -205,7 +207,7 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
             f"\n\t\twith ABCD = {ws.abcd.base}"
         )
 
-    if not ComplexMath.eq(q_p2i.qy, qy_p1o_propagated):
+    if not ceq(q_p2i.qy, qy_p1o_propagated):
         raise RuntimeError(
             f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
             f"\n\tSTORED qy @ p2 = {q_p2i.qy}"
@@ -214,9 +216,9 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
             f"\n\t\twith ABCD = {ws.abcd.base}"
         )
 
-    ws.owner.gouy_x = Math.degrees(
-        fabs(Gaussian.gouy(q_p2i.qx) - Gaussian.gouy(q_p1o.qx))
+    ws.owner.gouy_x = degrees(
+        fabs(gouy(q_p2i.qx) - gouy(q_p1o.qx))
     )
-    ws.owner.gouy_y = Math.degrees(
-        fabs(Gaussian.gouy(q_p2i.qy) - Gaussian.gouy(q_p1o.qy))
+    ws.owner.gouy_y = degrees(
+        fabs(gouy(q_p2i.qy) - gouy(q_p1o.qy))
     )

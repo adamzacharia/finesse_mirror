@@ -14,13 +14,17 @@
     See :ref:`cython_guide` for further details.
 """
 
+# FIXME (sjr) This file might be surplus to requirements, could just make everything in
+#             finesse.cymath cpdef?
+
 cimport cython
 cimport numpy as np
 import numpy as np
 
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport ComplexMath
-from finesse.cmath cimport Gaussian
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport crotate, ceq
+from finesse.cymath.gaussbeam cimport beam_size, gouy
+from finesse.cymath.gaussbeam cimport transform_q as trns_q
 
 
 def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1.0):
@@ -61,7 +65,7 @@ def transform_q(double[:, ::1] Mabcd, complex_t q1, double nr1=1.0, double nr2=1
         A new beam parameter equal to the transformation
         of `q1` with `Mabcd`.
     """
-    return Gaussian.transform_q(Mabcd, q1, nr1, nr2)
+    return trns_q(Mabcd, q1, nr1, nr2)
 
 
 @cython.boundscheck(False)
@@ -135,11 +139,11 @@ def multiply_abcd_sequence(const double[:, :, ::1] ms not None):
     return M
 
 def beam_radius(complex_t q, double nr, double lambda0):
-    return Gaussian.w_size(q, nr, lambda0)
+    return beam_size(q, nr, lambda0)
 
 
 def gouy_phase(complex_t q):
-    return Gaussian.gouy(q)
+    return gouy(q)
 
 
 def zrotate(complex_t z, double ph):
@@ -162,7 +166,7 @@ def zrotate(complex_t z, double ph):
         A new complex number defined as the rotation of the phase of `z`
         by `ph` radians.
     """
-    cdef complex_t z2 = ComplexMath.rotate(z, ph)
+    cdef complex_t z2 = crotate(z, ph)
     return z2
 
 
@@ -185,4 +189,4 @@ def complex_equal(complex_t z1, complex_t z2):
     out : bool
         True if z1 == z2 (to within `1e-13`), otherwise False.
     """
-    return ComplexMath.eq(z1, z2)
+    return ceq(z1, z2)

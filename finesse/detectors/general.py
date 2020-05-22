@@ -124,7 +124,7 @@ class Detector(ABC, ModelElement):
         maxtem : int, optional; default: None
             Optional maximum mode order, applicable only for when `select` is a string. This is
             ignored if `select` is not a string. If `select` is not a string and this is None then
-            the models' :attr:`.Model.maxtem` value will be used.
+            the models' maximum TEM order will be used.
 
         Examples
         --------
@@ -133,7 +133,7 @@ class Detector(ABC, ModelElement):
         """
         if maxtem is None and not isinstance(select, str):
             if self.has_model:
-                maxtem = self._model.maxtem
+                maxtem = self._model.modes_setting["maxtem"]
 
         self._mask = make_modes(select, maxtem)
 

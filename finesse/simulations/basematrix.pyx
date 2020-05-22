@@ -13,7 +13,7 @@ from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, ConnectionSetting
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 
 LOGGER = logging.getLogger(__name__)
 

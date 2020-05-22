@@ -1,5 +1,7 @@
-from finesse.cmath.cmath cimport conj, cexp, exp, sqrt, cos, sin, asin, isfinite
-from finesse.cmath cimport complex_t, Math, Gaussian
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, cexp
+from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
+from finesse.cymath.math cimport radians
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 from finesse.components.matrixfill import Connections
 from finesse.simulations.base cimport frequency_info_t, BaseSimulation, NodeBeamParam
@@ -8,6 +10,7 @@ from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
     knm_ws_init,
+    knm_ws_free,
     knm_ws_is_changing,
     knm_ws_recompute_mismatch,
     compute_knm_matrix_bh,
@@ -19,7 +22,7 @@ import numpy as np
 cimport numpy as np
 from scipy.special import jn
 
-cdef extern from "../constants.h":
+cdef extern from "../../constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
@@ -36,7 +39,7 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
 
 def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode mod_type):
     cdef:
-        double phi = Math.radians(values["phase"])
+        double phi = radians(values["phase"])
         double phi_factor = phi
         double midx = values["midx"]
 
@@ -98,27 +101,33 @@ cdef void initialise_knm_workspaces(ModulatorWorkspace ws) nogil:
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
         double lambda0 = ws.sim.model_data.lambda0
+        int maxtem = ws.sim.model_data.maxtem
 
     # Transmission at port p1 -> p2
     qx_p2o_matched_trns = q_p1i.qx
     knm_ws_init(
-        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0,
+        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
     )
     qy_p2o_matched_trns = q_p1i.qy
     knm_ws_init(
-        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0,
+        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
     )
 
     # Transmission at port p2 -> p1
     qx_p1o_matched_trns = q_p2i.qx
     knm_ws_init(
-        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0,
+        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
     )
     qy_p1o_matched_trns = q_p2i.qy
     knm_ws_init(
-        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0,
+        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
     )
 
+cdef void free_knm_workspaces(ModulatorWorkspace ws) nogil:
+    knm_ws_free(&ws.K12_ws_x)
+    knm_ws_free(&ws.K12_ws_y)
+    knm_ws_free(&ws.K21_ws_x)
+    knm_ws_free(&ws.K21_ws_y)
 
 cdef void flag_changing_knm_workspaces(ModulatorWorkspace ws):
     cdef:

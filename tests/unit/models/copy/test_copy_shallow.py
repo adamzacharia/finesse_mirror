@@ -33,7 +33,6 @@ def test_shallow_copied_model_ids_dont_match(shallow_copied_model):
 def test_deep_copied_model_have_same_properties(shallow_copied_model):
     """Check that shallow copied models have the same properties."""
     original, copied = shallow_copied_model
-    assert original.maxtem == copied.maxtem
     assert np.all(original.homs == copied.homs)
     assert original.phase_config == copied.phase_config
     assert original.lambda0 == copied.lambda0

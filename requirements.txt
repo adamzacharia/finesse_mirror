@@ -3,7 +3,7 @@
 numpy >= 1.11.0
 scipy >= 1.4.0
 matplotlib >= 3.0.0
-cython >= 0.29
+cython >= 0.29.16
 networkx >= 2.4
 sly == 0.3
 h5py >= 2.10.0

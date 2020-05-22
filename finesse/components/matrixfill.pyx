@@ -6,11 +6,9 @@ cimport numpy as np
 import numpy as np
 cimport cython
 
-from finesse.cmath.cmath cimport conj, cexp
-from finesse.cmath.cmath cimport exp, sqrt, cos, sin, asin
-from finesse.cmath.cmath cimport isfinite
-from finesse.cmath cimport complex_t # type: np.complex128_t (i.e. double complex)
-from finesse.cmath cimport Math # namespace of common mathematical routines
+from finesse.cymath.complex cimport conj, cexp
+from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
+from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t, ModelData
