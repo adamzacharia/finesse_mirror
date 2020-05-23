@@ -20,6 +20,7 @@ from finesse.components.matrixfill cimport (
     fptr_c_output,
 )
 from finesse.element cimport Parameter
+from finesse.components.node import NodeType
 from finesse.knm cimport KnmMatrix
 
 cimport finesse.constants
@@ -368,12 +369,53 @@ cdef class ADWorkspace(DetectorWorkspace):
     cdef public:
         BaseSimulation sim
         Py_ssize_t idx
-        double sqrt_2epsc0
+        object ntype
+        double scaling
         bint is_f_changing
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
-        self.sqrt_2epsc0 = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+        self.is_f_changing = owner.f.is_changing
+        fval = float(owner.f)
+        fs = []
+        for sim in sims:
+            f = sim.get_frequency_object(fval)
+            if f is not None:
+                fs.append((f, sim))
+
+        if len(fs) == 0:
+            raise Exception(
+                f"Amplitude detector {owner.name} could not find a frequency bin at {owner.f}"
+            )
+        elif len(fs) > 1:
+            raise Exception(
+                f"Amplitude detector {owner.name} found multiple frequency bins at {owner.f}"
+            )
+
+        self.sim = fs[0][1]
+
+        if self.sim.is_modal:
+            try:
+                hom = self.sim.model.mode_index_map[(owner.n, owner.m)]
+            except KeyError:
+                raise Exception(f"HOM (n={owner.n}, m={owner.m}) not found in the model")
+        else:
+            hom = 0
+
+        self.idx = self.sim.field(owner.node, fs[0][0].index, hom)
+
+        if fs[0][0].audio_order == -1:
+            self.set_output_fn(ad_conj_single_field_output)
+        else:
+            self.set_output_fn(ad_single_field_output)
+
+        if owner.node.type == NodeType.OPTICAL:
+            self.scaling = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+        elif owner.node.type == NodeType.MECHANICAL:
+            self.scaling = self.sim.model_data.x_scale
+        else:
+            self.scaling = 1
+
 
 
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
@@ -382,7 +424,7 @@ ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_outpu
 @cython.initializedcheck(False)
 cdef c_ad_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.sqrt_2epsc0 * ws.sim.out_view[ws.idx]
+    return ws.scaling * ws.sim.out_view[ws.idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
 @cython.boundscheck(False)
@@ -390,7 +432,7 @@ ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_f
 @cython.initializedcheck(False)
 cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.sqrt_2epsc0 * conj(ws.sim.out_view[ws.idx])
+    return ws.scaling * conj(ws.sim.out_view[ws.idx])
 
 
 
