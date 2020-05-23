@@ -183,7 +183,7 @@ cdef class ArraySolution(BaseSolution):
 
     @property
     def shape(self):
-        return self._outputs.shape
+        return self.data.shape
 
     @property
     def outputs(self):
