@@ -152,6 +152,29 @@ class Gauss(ModelElement):
             # TODO (sjr) uncomment once validation after parse / add step is implemented
             # self.w0 = qx.w0
             # self.z = qx.z
+        elif len({"w", "Rc"} & kwargs.keys()) > 0:
+            if len({"w", "Rc"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both w and Rc")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify w, Rc and another parameter")
+
+            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], rc=kwargs["Rc"])
+        elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
+            if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
+                raise ValueError("Must specify all wx, Rcx, wy, and Rcy")
+            elif len(kwargs) != 2:
+                raise ValueError(
+                    "Cannot specify wx, Rcx, wy, Rcy and another parameter"
+                )
+
+            qx = qy = BeamParam(
+                wavelength=wl,
+                nr=nr,
+                wx=kwargs["wx"],
+                rcx=kwargs["Rcx"],
+                wy=kwargs["wy"],
+                rcy=kwargs["Rcy"],
+            )
         elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
             if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
                 raise ValueError("Must specify all of w0[xy] and z[xy]")
@@ -167,7 +190,15 @@ class Gauss(ModelElement):
             # self.w0y = qy.w0
             # self.zy = qy.z
         else:
-            raise ValueError("Invalid arguments to Gauss.")
+            raise ValueError(
+                "Invalid arguments to Gauss. Expected one of:\n"
+                " - q\n"
+                " - w0, z\n"
+                " - w, Rc\n"
+                " - qx, qy\n"
+                " - w0x, zx, w0y, zy\n"
+                " - wx, Rcx, wy, Rcy\n"
+            )
 
         if not isinstance(qx, BeamParam):
             self.qx = BeamParam(q=qx, wavelength=wl, nr=nr)
