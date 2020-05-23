@@ -289,11 +289,11 @@ cdef void knm_ws_init(
     kws.is_alignment_changing = is_alignment_changing
     kws.total_reflection = False
 
-    kws.cpow_cache_size = maxtem
-    kws.F_pow_cache = <complex_t*> calloc(maxtem, sizeof(complex_t))
-    kws.FS_pow_cache = <complex_t*> calloc(maxtem, sizeof(complex_t))
-    kws.X_pow_cache = <complex_t*> calloc(maxtem, sizeof(complex_t))
-    kws.XS_pow_cache = <complex_t*> calloc(maxtem, sizeof(complex_t))
+    kws.cpow_cache_size = maxtem + 1
+    kws.F_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
+    kws.FS_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
+    kws.X_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
+    kws.XS_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
 
     # compute the various parameters
     knm_ws_recompute(kws, q1, q2, beta)
