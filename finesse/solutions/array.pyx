@@ -167,6 +167,10 @@ cdef class ArraySolution(BaseSolution):
             pass
 
     @property
+    def data(self):
+        return self._outputs
+
+    @property
     def axes(self):
         return self._axes
 
@@ -179,14 +183,14 @@ cdef class ArraySolution(BaseSolution):
 
     @property
     def shape(self):
-        return self._outputs[:].shape
+        return self._outputs.shape
 
     @property
     def outputs(self):
         """
         Returns all the outputs that have been stored.
         """
-        return self._outputs[:].dtype.names
+        return self._outputs.dtype.names
 
     def expand(self, shape):
         """
