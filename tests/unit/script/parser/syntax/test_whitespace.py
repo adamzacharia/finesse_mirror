@@ -1,6 +1,8 @@
 """Kat file parser whitespace syntax tests."""
 
 import pytest
+from finesse.script import KatParserError
+from ...data import PARENTHESISED_EXPRESSIONS
 
 
 def test_whitespace_doesnt_matter__single_line(parser, nobuild_parser):
@@ -92,19 +94,7 @@ def test_whitespace_not_required_with_multi_line_opening_parentheses(
     )
 
 
-@pytest.mark.parametrize(
-    "expression",
-    (
-        "(1 + 1)",
-        "((1 + 1))",
-        "(((1 + 1)))",
-        "(1+ 1)",
-        "(1 +1)",
-        "( 1 + 1)",
-        "(1 + 1 )",
-        "( 1 + 1 )",
-    ),
-)
+@pytest.mark.parametrize("expression", PARENTHESISED_EXPRESSIONS)
 def test_expression_whitespace_allowed(parser, nobuild_parser, expression):
     """Test that whitespace is allowed in expressions."""
     # Single line mode.
@@ -117,3 +107,17 @@ def test_expression_whitespace_allowed(parser, nobuild_parser, expression):
         )
     """
     )
+
+
+def test_expression_newlines_invalid(parser, nobuild_parser):
+    """Test that newlines inside expressions are not allowed."""
+    with pytest.raises(KatParserError, match=r"Expressions cannot span multiple lines"):
+        parser.parse(
+            f"""
+            model fakefield (
+                (
+                    1+1
+                )
+            )
+        """
+        )

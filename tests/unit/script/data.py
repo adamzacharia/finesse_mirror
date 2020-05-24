@@ -390,3 +390,20 @@ FUNCTION_EXPRESSIONS = (
     ),
     ("arctan2(1, 0)", FUNCTIONS["arctan2"](1, 0)),
 )
+
+
+PARENTHESISED_EXPRESSIONS = (
+    # Whitespace allowed.
+    "(1 + 1)",
+    "((1 + 1))",
+    "(((1 + 1)))",
+    "(1+ 1)",
+    "(1 +1)",
+    "( 1 + 1)",
+    "(1 + 1 )",
+    "( 1 + 1 )",
+    "(1   +  1 )",
+    "( 1   +  1)",
+    "(  (1 + (2 - 3) ) * 5)",
+    "(( cos(  pi ) + (2* -tan(3/4*pi) - 3) ) * 5)",
+)

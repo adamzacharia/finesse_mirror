@@ -545,11 +545,16 @@ class KatYACC(Parser):
             return
 
         value = t.value
+        index = t.index
 
         if isinstance(value, str) and value[0] == "\n":
             # This is a newline.
             msg = f"Got unexpected newline"
         else:
-            msg = f"Got unexpected token '{value}' of type {t.type}"
+            if t.type == "MULTILINESTART":
+                index += 1
+                msg = f"Expressions cannot span multiple lines"
+            else:
+                msg = f"Got unexpected token '{value}' of type {t.type}"
 
-        self.errors.append((msg, t.lineno, t.index))
+        self.errors.append((msg, t.lineno, index))
