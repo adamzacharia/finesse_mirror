@@ -24,6 +24,8 @@ def test_analysis_name_fuzzing(parser, name):
     parser.parse(
         f"""
     mirror m1
-    analysis xaxis ( m1.phi lin 0 90 100 name={name} )
+    analysis xaxis (
+        m1.phi lin 0 90 100 name={name}
+    )
     """
     )

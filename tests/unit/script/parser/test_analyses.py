@@ -50,9 +50,15 @@ def test_script_with_nested_analysis(parser):
         mirror m1
         analysis xaxis (
             m1.phi lin 0 90 100
-            pre_step=beam_trace(name="My Beam Trace")
-            post_step=abcd("My ABCD")
-            on_complete=plot(name="My Plot")
+            pre_step=beam_trace(
+                name="My Beam Trace"
+            )
+            post_step=abcd(
+                "My ABCD"
+            )
+            on_complete=plot(
+                name="My Plot"
+            )
             name="myxaxis"
         )
     """
@@ -78,8 +84,12 @@ def test_parallel_actions__parentheses(parser):
         pd P m1.p2.o
 
         parallel (
-            xaxis (m1.R lin 0 1 10)
-            xaxis (L0.P lin 10 100 20 name="myxaxis")
+            xaxis (
+                m1.R lin 0 1 10
+            )
+            xaxis (
+                L0.P lin 10 100 20 name="myxaxis"
+            )
         )
     """
     )
@@ -177,8 +187,8 @@ def test_expressions_as_action_arguments(parser):
     s scav m1.p2 m2.p1 L=5
     m m2 T=1e-6 L=0
 
-    ad aor m1.p1.o f=(&fsig.f-&f_m)
-    ad aot m2.p2.o f=(&fsig.f-&f_m)
+    ad aor m1.p1.o f=&fsig.f-&f_m
+    ad aot m2.p2.o f=&fsig.f-&f_m
 
     fsig 10
     sgen sig1 pump.amp.i 1 0

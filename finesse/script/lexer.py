@@ -4,6 +4,7 @@
 
 import logging
 import re
+from collections import deque
 from sly import Lexer
 
 from .spec import KatSpec
@@ -12,16 +13,16 @@ LOGGER = logging.getLogger(__name__)
 
 
 # TODO: use special log formatter here?
-def _do_log(t, skipped=False):
-    if not LOGGER.isEnabledFor(logging.DEBUG):
-        return
-
+def _do_log(t):
     ws = " " * (30 - len(t.type))
     value = str(t.value).replace("\n", r"\n")
+    LOGGER.debug(f" lexer: {t.type}{ws}'{value}'")
 
-    extra = " (skipped)" if skipped else ""
 
-    LOGGER.debug(f" lexer: {t.type}{ws}'{value}'{extra}")
+def emit_token_logs(tokens):
+    for token in tokens:
+        _do_log(token)
+        yield token
 
 
 def normalise_whitespace(tokens):
@@ -38,44 +39,120 @@ def normalise_whitespace(tokens):
     This normalisation process greatly simplifies the parser rules.
     """
     tokens = iter(tokens)
-    previous_token = None
-    current_token = next(tokens)  # throws StopIteration if empty.
 
-    for next_token in tokens:
-        skip = False
+    def remove_outer(queue, remove_tokens):
+        """Remove the specified tokens from the outside of the specified queue.
 
-        if current_token.type == "WHITESPACE":
-            if previous_token is not None:
-                if previous_token.type in (
-                    "NEWLINE",
-                    "WHITESPACE",
-                    "LPAREN",
-                    "LBRACKET",
-                    "COMMA",
-                ):
-                    skip = True
-            if next_token is not None:
-                if next_token.type in (
-                    "NEWLINE",
-                    "WHITESPACE",
-                    "RPAREN",
-                    "RBRACKET",
-                    "COMMA",
-                ):
-                    skip = True
+        So remove_outer([A A B C A D E A A A B A], [A, B]) will become [C A D E].
+        """
+        for token in list(queue):
+            if token.type not in remove_tokens:
+                break
+            queue.popleft()
+        for token in list(reversed(queue)):
+            if token.type not in remove_tokens:
+                break
+            queue.pop()
 
-        _do_log(current_token, skipped=skip)
+    def tokenise_parenthesis_group(opening_token, closing_token_type):
+        queue = deque([opening_token])
 
-        if not skip:
-            yield current_token
+        multi_line_mode = False
 
-            # Only set the current token to the previous token if we've yielded it.
-            previous_token = current_token
+        for token in tokens:
+            if token.type == "LPAREN":
+                queue.extend(tokenise_parenthesis_group(token, "RPAREN"))
+            elif token.type == "LBRACKET":
+                queue.extend(tokenise_parenthesis_group(token, "RBRACKET"))
+            else:
+                if len(queue) == 1 and token.type == "WHITESPACE":
+                    # Skip whitespace immediately after the opening parenthesis.
+                    continue
 
-        current_token = next_token
+                queue.append(token)
 
-    # Yield the last token.
-    yield current_token
+                if token.type == "NEWLINE" and queue[-2].type == "LPAREN":
+                    # This is the start of multi-line mode.
+                    multi_line_mode = True
+                elif token.type == closing_token_type:
+                    # End of this group.
+                    if multi_line_mode:
+                        # Convert the opening and closing parentheses types.
+                        opening_token = queue.popleft()
+                        opening_token.type = "MULTILINESTART"
+                        closing_token = queue.pop()
+                        closing_token.type = "MULTILINEEND"
+
+                        yield opening_token
+
+                        # Get rid of whitespace and newlines on the outside (before or after ")" and
+                        # "(", respectively).
+                        remove_outer(queue, ("WHITESPACE", "NEWLINE"))
+
+                        # Deduplicate whitespace between non-whitespace tokens.
+                        last_token = None
+                        for group_token in queue:
+                            if group_token.type == "NEWLINE":
+                                # Convert to whitespace.
+                                group_token.type = "WHITESPACE"
+
+                            if (
+                                last_token is not None
+                                and group_token.type == "WHITESPACE"
+                                and last_token.type == "WHITESPACE"
+                            ):
+                                # Skip duplicate whitespace.
+                                continue
+
+                            yield group_token
+
+                            last_token = group_token
+
+                        yield closing_token
+                    else:
+                        # This is an expression or array, so ignore whitespace.
+                        yield from [t for t in queue if t.type != "WHITESPACE"]
+
+                    # This group tokeniser is finished.
+                    return
+
+    queue = deque()
+    last_token = None
+
+    for token in tokens:
+        if token.type == "LPAREN":
+            queue.extend(tokenise_parenthesis_group(token, "RPAREN"))
+            last_token = None
+        elif token.type == "LBRACKET":
+            queue.extend(tokenise_parenthesis_group(token, "RBRACKET"))
+            last_token = None
+        elif (
+            last_token is not None
+            and token.type == "WHITESPACE"
+            and last_token.type == "WHITESPACE"
+        ):
+            # Ignore duplicate whitespace.
+            continue
+        else:
+            queue.append(token)
+
+            if token.type == "NEWLINE":
+                # This is the end of the instruction.
+                newline = queue.pop()
+
+                # Get rid of whitespace on the outside (before or after ")" and "(", respectively).
+                remove_outer(queue, ("WHITESPACE",))
+
+                while queue:
+                    yield queue.popleft()
+
+                yield newline
+                last_token = None
+            else:
+                last_token = token
+
+    # In case there's an unclosed parenthesis, yield what's left.
+    yield from queue
 
 
 def _number_str_to_obj(value):
@@ -126,6 +203,9 @@ class KatLEX(Lexer):
         tokens = super().tokenize(*args, **kwargs)
         # Ignore various whitespace.
         tokens = normalise_whitespace(tokens)
+
+        if LOGGER.isEnabledFor(logging.DEBUG):
+            tokens = emit_token_logs(tokens)
 
         yield from tokens
 
@@ -344,7 +424,8 @@ class KatParameterLEX(Lexer):
             # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
             LOGGER.debug("Popping state from KatParameterLEX")
             self.pop_state()
-            return t
+
+        return t
 
     @_(r"[ \t]+")
     def WHITESPACE(self, t):

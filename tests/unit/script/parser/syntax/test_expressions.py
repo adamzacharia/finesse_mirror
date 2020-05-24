@@ -132,7 +132,15 @@ def test_expression_param_list_disambiguation(
     """
     # The presence of the operator in the middle makes these expressions, not separate parameters.
     nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield ({expression})"), expected, evaluate=False
+        parser.parse(
+            f"""
+            model fakefield (
+                {expression}
+            )
+        """
+        ),
+        expected,
+        evaluate=False,
     )
 
 
@@ -146,8 +154,15 @@ def test_expression_param_list_disambiguation__unary(parser, nobuild_parser):
     """
     # The unary operators - and + immediately next to their numbers make these evaluate as numbers,
     # and not expressions, so these become parameter lists.
-    args, kwargs = nobuild_parser.get_args(parser.parse("model fakefield (5 -5)"))
-    assert nobuild_parser.get_args(parser.parse("model fakefield (5 -5)")) == (
-        [5, -5],
-        {},
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+        model fakefield (
+            5 -5
+        )
+    """
+            )
+        )
+        == ([5, -5], {},)
     )

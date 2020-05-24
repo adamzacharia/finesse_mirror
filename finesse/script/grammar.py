@@ -148,7 +148,9 @@ class KatYACC(Parser):
     debugfile = "parser.out"
 
     # Grab the tokens this parser uses from the various tokenisers.
-    tokens = set.union(KatLEX.tokens, KatParameterLEX.tokens)
+    tokens = set.union(
+        KatLEX.tokens, KatParameterLEX.tokens, ("MULTILINESTART", "MULTILINEEND")
+    )
 
     literals = {"="}
 
@@ -227,17 +229,19 @@ class KatYACC(Parser):
     @_(
         "FIELD empty",
         "FIELD WHITESPACE params",
-        "FIELD WHITESPACE LPAREN params RPAREN",
-        # Allow 'field(key=value)' (but not 'fieldkey=value').
-        "FIELD LPAREN params RPAREN",
+        "FIELD MULTILINESTART params MULTILINEEND",
+        "FIELD WHITESPACE MULTILINESTART params MULTILINEEND",
+        # Allow thing() and thing ().
+        "FIELD LPAREN empty RPAREN",
+        "FIELD WHITESPACE LPAREN empty RPAREN",
     )
     def field_and_params(self, p):
         # We provide the lineno explicitly here because `statement` doesn't necessarily have a
         # terminal, and SLY doesn't track the lineno of non-terminals.
-        if len(p) == 2:
-            params = [], {}
-        else:
+        try:
             params = p.params
+        except KeyError:
+            params = [], {}
 
         ret = p.FIELD, params, p.lineno
 
@@ -347,11 +351,19 @@ class KatYACC(Parser):
 
     @_(
         "ACTION WHITESPACE params",
-        "ACTION WHITESPACE LPAREN params RPAREN",
-        "ACTION LPAREN params RPAREN",  # Allow 'action(key=value)' but not 'actionkey=value'.
+        "ACTION MULTILINESTART params MULTILINEEND",
+        "ACTION WHITESPACE MULTILINESTART params MULTILINEEND",
+        # Allow action() and action ().
+        "ACTION LPAREN empty RPAREN",
+        "ACTION WHITESPACE LPAREN empty RPAREN",
     )
     def action(self, p):
-        ret = p.ACTION, p.params
+        try:
+            params = p.params
+        except KeyError:
+            params = [], {}
+
+        ret = p.ACTION, params
         _do_log("action", p, ret)
         return ret
 

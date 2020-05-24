@@ -36,13 +36,32 @@ def test_detectors_with_no_name_invalid(parser, nobuild_parser):
 def test_extraneous_parentheses_invalid(parser, nobuild_parser):
     """Test unclosed parentheses throw an error."""
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
-        parser.parse("laser l1 (1")
+        parser.parse(
+            """
+            laser l1 (
+                1
+        """
+        )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
-        parser.parse("laser l1 (10 180 10M")
+        parser.parse(
+            """
+            laser l1 (
+                10 180 10M
+        """
+        )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
-        parser.parse("laser l1 (P=1")
+        parser.parse(
+            """
+            laser l1 (P=1
+        """
+        )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
-        parser.parse("laser l1 (P=10 phase=180 f=10M")
+        parser.parse(
+            """
+            laser l1 (
+                P=10 phase=180 f=10M
+        """
+        )
 
 
 def test_extraneous_brackets_invalid(parser, nobuild_parser):
@@ -67,14 +86,26 @@ def test_namespace_and_name_together_invalid(parser):
     with pytest.raises(KatParserError, match=r"laserl1"):
         parser.parse("laserl1 P=1")
     with pytest.raises(KatParserError, match=r"laserl1"):
-        parser.parse("laserl1 (P=1)")
+        parser.parse(
+            """
+            laserl1 (
+                P=1
+            )
+        """
+        )
 
     with pytest.raises(KatParserError, match=r"las"):
         parser.parse("las")  # mistyped 'l as', i.e. a laser called "as".
     with pytest.raises(KatParserError, match=r"las"):
         parser.parse("las P=1")
     with pytest.raises(KatParserError, match=r"las"):
-        parser.parse("las (P=1)")
+        parser.parse(
+            """
+            las (
+                P=1
+            )
+        """
+        )
 
 
 def test_parameters_together_invalid(parser, nobuild_parser):
@@ -82,18 +113,36 @@ def test_parameters_together_invalid(parser, nobuild_parser):
     with pytest.raises(KatParserError, match=r"unexpected token 'f'"):
         parser.parse("laser l1 P=1f=2")
     with pytest.raises(KatParserError, match=r"unexpected token 'f'"):
-        parser.parse("laser l1 (P=1f=2)")
+        parser.parse(
+            """
+            laser l1 (
+                P=1f=2
+            )
+        """
+        )
     with pytest.raises(KatParserError, match=r"unexpected token 'f'"):
         parser.parse("laser l1 P=1f=2phase=3")
     with pytest.raises(KatParserError, match=r"unexpected token 'f'"):
-        parser.parse("laser l1 (P=1f=2phase=3)")
+        parser.parse(
+            """
+            laser l1 (
+                P=1f=2phase=3
+            )
+        """
+        )
 
     # Just in case "1f" above could be misconstrued as 1 femto, test a component with a
     # parameter that doesn't start with an SI prefix...
     with pytest.raises(KatParserError, match=r"unexpected token 'L'"):
         parser.parse("mirror m1 R=0.9L=0.1")
     with pytest.raises(KatParserError, match=r"unexpected token 'L'"):
-        parser.parse("mirror m1 (R=0.9L=0.1)")
+        parser.parse(
+            """
+            mirror m1 (
+                R=0.9L=0.1
+            )
+        """
+        )
 
     with pytest.raises(KatParserError, match=r"unexpected token '\['"):
         parser.parse("fake value P=1[[1, 0], [0, 1]]")

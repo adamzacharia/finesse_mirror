@@ -146,7 +146,14 @@ def test_script_with_nested_analysis__one_level__args(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis m1.phi lin 0 90 100 on_complete=print_model(5.5e-9 label="mylabel") name=mynested
+            analysis xaxis (
+                m1.phi lin 0 90 100
+                on_complete=print_model (
+                    5.5e-9
+                    label="mylabel"
+                )
+                name=mynested
+            )
             """
             ),
             namespace="analysis",
@@ -173,12 +180,12 @@ def test_script_with_nested_analysis__two_siblings__args(parser, nobuild_parser)
                 beam_trace(
                     "my beam trace"
                 )
-                on_step=abcd(
+                on_step=abcd (
                     "some string"
                     3.141
                     label="abcd"
                 )
-                on_complete=print_model(
+                on_complete=print_model (
                     5.5e-9
                     label="mylabel"
                 )
@@ -208,17 +215,17 @@ def test_script_with_nested_analysis__two_levels__args(parser, nobuild_parser):
                 """
             analysis xaxis (
                 m1.phi lin 0 90 100
-                on_step=abcd(
+                on_step=abcd (
                     "some string"
                     3.141
-                    print_model(
+                    print_model (
                         "second string"
                         9.998
                         some_field=cos(5)
                     )
                     label="abcd"
                 )
-                on_complete=print_model(
+                on_complete=print_model (
                     5.5e-9
                     label="mylabel"
                 )
@@ -264,10 +271,10 @@ def test_script_with_nested_analysis__two_levels__parameters(parser, nobuild_par
                 """
             analysis xaxis (
                 m1.phi lin 0 90 100
-                on_step=abcd(
+                on_step=abcd (
                     "some string"
                     3.141
-                    xaxis(
+                    xaxis (
                         m2.phi
                         log
                         1
@@ -276,7 +283,7 @@ def test_script_with_nested_analysis__two_levels__parameters(parser, nobuild_par
                     )
                     label="abcd"
                 )
-                on_complete=print_model(
+                on_complete=print_model (
                     5.5e-9
                     label="mylabel"
                 )

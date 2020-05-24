@@ -5,18 +5,6 @@ from finesse.script import KatParserError
 from finesse.script.spec import KatSpec
 
 
-def test_multi_line_on_single_line(parser, nobuild_parser):
-    """Test multi-line parameters work on single lines too."""
-    assert nobuild_parser.get_args(parser.parse("model fakefield (1 0)")) == (
-        [1, 0],
-        {},
-    )
-
-    assert nobuild_parser.get_args(
-        parser.parse("model fakefield (1 phase=0 f=10)")
-    ) == ([1], {"phase": 0, "f": 10})
-
-
 def test_positional_parameters_only(parser, nobuild_parser):
     """Test positional parameters only, i.e. Finesse 2 style."""
     assert nobuild_parser.get_args(parser.parse("model fakefield 1 0")) == ([1, 0], {},)
@@ -117,4 +105,52 @@ def test_reserved_keyword_as_keyword_argument_key(parser, nobuild_parser):
     assert nobuild_parser.get_args(parser.parse("model fakefield x=1")) == (
         [],
         {"x": 1},
+    )
+
+
+def test_multi_line_positional_parameters(parser, nobuild_parser):
+    """Test multi-line mode positional parameters."""
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+            model fakefield (
+                1 0
+            )
+        """
+            )
+        )
+        == ([1, 0], {},)
+    )
+
+
+def test_multi_line_keyword_parameters(parser, nobuild_parser):
+    """Test multi-line mode keyword parameters."""
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+            model fakefield (
+                P=1 phase=0 f=10
+            )
+        """
+            )
+        )
+        == ([], {"P": 1, "phase": 0, "f": 10})
+    )
+
+
+def test_multi_line_positional_and_keyword_parameters(parser, nobuild_parser):
+    """Test multi-line mode positional and keyword parameters."""
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+            model fakefield (
+                1 phase=0 f=10
+            )
+        """
+            )
+        )
+        == ([1], {"phase": 0, "f": 10})
     )

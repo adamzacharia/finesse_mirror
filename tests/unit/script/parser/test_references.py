@@ -9,7 +9,9 @@ def test_reference(parser):
     parser.parse(
         """
     l l1
-    l l2 ( P=&l1.P )
+    l l2 (
+        P=&l1.P
+    )
     """
     )
 
@@ -19,7 +21,13 @@ def test_non_existent_reference_parameter_invalid(parser):
     with pytest.raises(
         KatParserError, match=r"Element 'l2' does not exist in the model"
     ):
-        parser.parse("l l1 (P=&l2.P)")
+        parser.parse(
+            """
+            l l1 (
+                P=&l2.P
+            )
+        """
+        )
 
 
 def test_self_reference_parameter_invalid(parser):
@@ -27,4 +35,10 @@ def test_self_reference_parameter_invalid(parser):
     with pytest.raises(
         KatParserError, match=r"Cannot set value of l1.P to refer to itself"
     ):
-        parser.parse("l l1 (P=&l1.P)")
+        parser.parse(
+            """
+            l l1 (
+                P=&l1.P
+            )
+        """
+        )
