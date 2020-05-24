@@ -803,3 +803,81 @@ cdef class KLUMatrix(CCSMatrix):
 
         # return rtn
         return self.rhs_view
+
+    cpdef rgrowth(self):
+        """klu_rgrowth : compute the reciprocal pivot growth
+
+        Pivot growth is computed after the input matrix is permuted, scaled, and
+        off-diagonal entries pruned.  This is because the LU factorization of each
+        block takes as input the scaled diagonal blocks of the BTF form.  The
+        reciprocal pivot growth in column j of an LU factorization of a matrix C
+        is the largest entry in C divided by the largest entry in U; then the overall
+        reciprocal pivot growth is the smallest such value for all columns j.  Note
+        that the off-diagonal entries are not scaled, since they do not take part in
+        the LU factorization of the diagonal blocks.
+
+        In MATLAB notation:
+            rgrowth = min (max (abs ((R \ A(p,q)) - F)) ./ max (abs (U)))
+
+        Returns
+        -------
+        reciprocal_pivot_growth : double
+        """
+        cdef SuiteSparse_long ok
+
+        ok = klu_zl_rgrowth (
+            self.col_ptr,
+            self.row_idx,
+            <double*>self.values,
+            self.Symbolic,
+            self.Numeric,
+            &self.Common
+        )
+
+        if ok == 0:
+            raise Exception("Error occurred whilst computing rgrowth")
+
+        return self.Common.rgrowth
+
+    cpdef rcond(self):
+        """ klu_rcond: compute min(abs(diag(U))) / max(abs(diag(U)))
+
+        This function returns the smallest diagonal entry of U divided by the largest, which is a very
+        crude estimate of the reciprocal of the condition number of the matrix A. It is very cheap to
+        compute, however. In MATLAB notation, rcond = min(abs(diag(U))) / max(abs(diag(U))).
+        If the matrix is singular, rcond will be zero.
+        """
+        cdef SuiteSparse_long ok
+
+        ok = klu_zl_rcond (
+            self.Symbolic,
+            self.Numeric,
+            &self.Common
+        )
+
+        if ok == 0:
+            raise Exception("Error occurred whilst computing rcond")
+
+        return self.Common.rcond
+
+    cpdef condest(self):
+        """klu_condest
+
+        Computes a reasonably accurate estimate of the 1-norm condition number, using
+        Hager's method, as modified by Higham and Tisseur (same method as used in
+        MATLAB's condest)
+        """
+        cdef SuiteSparse_long ok
+
+        ok = klu_zl_condest (
+            self.col_ptr,
+            <double*>self.values,
+            self.Symbolic,
+            self.Numeric,
+            &self.Common
+        )
+
+        if ok == 0:
+            raise Exception("Error occurred whilst computing condest")
+
+        return self.Common.condest
