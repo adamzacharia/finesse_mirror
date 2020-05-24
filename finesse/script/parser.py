@@ -6,7 +6,7 @@ import logging
 
 from .base import BaseKatParser
 from .spec import KatSpec
-from .lexer import KatLEX
+from .lexer import KatLexer
 from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
 from ..exceptions import KatParserError
 from .. import DEFAULT_HANDLER
@@ -84,7 +84,7 @@ class KatParser(BaseKatParser):
         super().__init__()
         self.text = None
 
-        self._lex = KatLEX
+        self._lex = KatLexer
         self._yacc = KatYACC
 
     def _do_parse(self, text, model):

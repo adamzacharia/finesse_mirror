@@ -177,7 +177,7 @@ def _number_str_to_obj(value):
     return value
 
 
-class KatLEX(Lexer):
+class KatLexer(Lexer):
     """Kat lexer, default state."""
 
     tokens = {NAMESPACE, FIELD, NEWLINE}
@@ -238,8 +238,8 @@ class KatLEX(Lexer):
                 )
 
             t.type = "FIELD"
-            LOGGER.debug("Pushing state from KatLEX to KatParameterLEX")
-            self.push_state(KatParameterLEX)
+            LOGGER.debug("Pushing state from KatLexer to KatParameterLexer")
+            self.push_state(KatParameterLexer)
 
             # Reset flags.
             self._has_namespace = False
@@ -272,7 +272,7 @@ class KatLEX(Lexer):
         return t
 
 
-class KatParameterLEX(Lexer):
+class KatParameterLexer(Lexer):
     tokens = {
         WHITESPACE,
         REFERENCE,
@@ -422,7 +422,7 @@ class KatParameterLEX(Lexer):
 
         if not self.nesting:
             # Only yield a NEWLINE token and return to the lower state if we're outside of brackets.
-            LOGGER.debug("Popping state from KatParameterLEX")
+            LOGGER.debug("Popping state from KatParameterLexer")
             self.pop_state()
 
         return t
@@ -443,7 +443,7 @@ class KatParameterLEX(Lexer):
         # Skip over the bad command.
         self.index += len(t.value)
 
-        LOGGER.debug("Popping state from KatParameterLEX")
+        LOGGER.debug("Popping state from KatParameterLexer")
         self.pop_state()
 
         return t

@@ -10,7 +10,7 @@ import logging
 from sly import Parser
 
 from .spec import KatSpec
-from .lexer import KatLEX, KatParameterLEX
+from .lexer import KatLexer, KatParameterLexer
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
@@ -149,7 +149,7 @@ class KatYACC(Parser):
 
     # Grab the tokens this parser uses from the various tokenisers.
     tokens = set.union(
-        KatLEX.tokens, KatParameterLEX.tokens, ("MULTILINESTART", "MULTILINEEND")
+        KatLexer.tokens, KatParameterLexer.tokens, ("MULTILINESTART", "MULTILINEEND")
     )
 
     literals = {"="}
