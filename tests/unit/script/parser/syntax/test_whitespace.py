@@ -47,6 +47,24 @@ def test_whitespace_doesnt_matter__multi_line(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """model fakefield (
+
+
+                1
+
+
+                0
+
+
+                    )"""
+            )
+        )
+        == nobuild_parser.get_args(parser.parse("model fakefield 1 0"))
+    )
+
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """model fakefield (
                     1
                 0
                 key1=5  key2='thing'
