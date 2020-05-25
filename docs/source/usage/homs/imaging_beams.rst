@@ -178,7 +178,7 @@ bash-like environment.
     s CAV ITM.p2 ETM.p1 L=1
     m ETM R=0.99 T=0.01 Rc=10
 
-    maxtem 3
+    modes maxtem=3
 
     cav FP ITM.p2.o
 

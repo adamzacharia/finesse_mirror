@@ -77,9 +77,9 @@ class KatGenerator(BaseKatGenerator):
                 continue
 
             LOGGER.debug(f"Dumping element '{element.name}'")
-            script_lines = self.element_script(element, full=full)
-            if script_lines is not None:
-                element_lines.extend(script_lines)
+            script_line = self.element_script(element, full=full)
+            if script_line is not None:
+                element_lines.append(script_line)
 
         if include_meta and element_lines:
             element_lines.insert(0, "# Elements")
@@ -93,9 +93,9 @@ class KatGenerator(BaseKatGenerator):
 
             for field, spec in fields.items():
                 LOGGER.debug(f"Dumping command '{namespace} {field}'")
-                script_lines = self.command_script(model, namespace, field, full=full)
-                if script_lines is not None:
-                    command_lines.extend(script_lines)
+                script_line = self.command_script(model, namespace, field, full=full)
+                if script_line is not None:
+                    command_lines.append(script_line)
 
         if include_meta and command_lines:
             command_lines.insert(0, "# Commands")
@@ -110,9 +110,9 @@ class KatGenerator(BaseKatGenerator):
                 )
             else:
                 LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
-                script_lines = self.analysis_script(model.analysis, full=full)
-                if script_lines is not None:
-                    analysis_lines.extend(script_lines)
+                script_line = self.analysis_script(model.analysis, full=full)
+                if script_line is not None:
+                    analysis_lines.append(script_line)
 
         if include_meta and analysis_lines:
             analysis_lines.insert(0, "# Analysis")

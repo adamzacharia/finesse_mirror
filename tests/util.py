@@ -2,9 +2,95 @@
 
 import numpy as np
 import networkx as nx
+from hypothesis import assume
+from hypothesis.strategies import (
+    composite,
+    recursive,
+    one_of,
+    integers,
+    floats,
+    complex_numbers,
+    lists,
+    sampled_from,
+)
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.gaussian import Gauss
+from finesse.element import OPERATORS
+
+
+# Available mathematical operators.
+OPERATOR_TOKENS = ("+", "-", "*", "/", "**", "//")
+
+
+@composite
+def numbers(draw, operations=False):
+    """Any type of number."""
+    cmplx_kwargs = dict(
+        min_magnitude=0, max_magnitude=1, allow_nan=False, allow_infinity=False
+    )
+
+    if operations:
+        # Wrap complex numbers in Operation objects.
+        cmplx_strategy = complex_number_operations(**cmplx_kwargs)
+    else:
+        cmplx_strategy = complex_numbers(**cmplx_kwargs)
+
+    return draw(
+        one_of(
+            floats(min_value=-1, max_value=1, allow_nan=False, allow_infinity=False),
+            integers(min_value=-1, max_value=1),
+            cmplx_strategy,
+        )
+    )
+
+
+@composite
+def complex_number_operations(draw, **kwargs):
+    number = draw(complex_numbers(**kwargs))
+    operation = OPERATORS["__sub__"] if number.imag < 0 else OPERATORS["__add__"]
+    return operation(number.real, abs(number.imag))
+
+
+@composite
+def open_expressions(draw, rhs):
+    lval = draw(numbers())
+    op = draw(sampled_from(OPERATOR_TOKENS))
+    rval = draw(rhs)
+
+    try:
+        assume(op not in ("/", "//") and rhs != 0)
+    except TypeError:
+        # Input type cannot be compared to zero.
+        pass
+
+    return f"{lval}{op}{rval}"
+
+
+@composite
+def bracketed_expressions(draw, rhs):
+    return f"({draw(open_expressions(rhs))})"
+
+
+@composite
+def expressions(draw, rhs=numbers()):
+    return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+
+
+@composite
+def recursive_expressions(draw, max_leaves=25):
+    """Generate nested expressions up to max_leaves."""
+    return draw(
+        recursive(
+            expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=max_leaves
+        )
+    )
+
+
+@composite
+def recursive_arrays(draw, operations=False):
+    """Generate nested arrays up to max_leaves."""
+    return [draw(recursive(numbers(operations=operations), lists))]
 
 
 def assert_models_equivalent(model_a, model_b):

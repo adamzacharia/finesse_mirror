@@ -1,93 +1,77 @@
-"""Kat file parser number syntax tests."""
+"""Kat file parser number syntax tests.
 
-from finesse.element import Constant
+Note that complex numbers and numbers with unary operators ("+" and "-") are tested in
+test_expressions.py.
+"""
+
+import pytest
+from finesse.script import KatParserError
+from ...data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
 
 
-def test_integers(parser, mock_parser_fakebuild):
+def _test_number(fake_parser, parser, text_to_parse, expected):
+    fake_parser.assert_first_arg_equals(
+        parser.parse(f"model fakefield {text_to_parse}"), expected
+    )
+
+
+@pytest.mark.parametrize("number,expected", INTEGERS)
+def test_integers(parser, nobuild_parser, number, expected):
     """Test that integers are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 15")) == (
-        [15],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -50505")) == (
-        [-50505],
-        {},
-    )
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_floats(parser, mock_parser_fakebuild):
+@pytest.mark.parametrize("number,expected", FLOATS)
+def test_floats(parser, nobuild_parser, number, expected):
     """Test that floats are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 15.151")) == (
-        [15.151],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield -50505.0112")
-    ) == ([-50505.0112], {})
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_imaginary(parser, mock_parser_fakebuild):
+@pytest.mark.parametrize("number,expected", IMAGINARIES)
+def test_imaginary(parser, nobuild_parser, number, expected):
     """Test that imaginary numbers are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 10j")) == (
-        [10j],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 1.32j")) == (
-        [1.32j],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -7.7j")) == (
-        [-7.7j],
-        {},
-    )
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_complex(parser, mock_parser_fakebuild):
-    """Test that complex numbers are correctly parsed.
+def test_numbers_with_float_exponents_are_invalid(parser, nobuild_parser):
+    """Test that numbers with float exponents are invalid.
 
-    Complex numbers get converted into expressions by the parser.
+    Only integer exponents are allowed by Python's :func:`float`.
     """
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 1.23+10j")) == (
-        [Constant(1.23) + Constant(10j)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield 1.23-10.6j")
-    ) == ([Constant(1.23) - Constant(10.6j)], {})
+    with pytest.raises(KatParserError):
+        parser.parse(f"model fakefield 3.141e2.2")
 
 
-def test_infinity(parser, mock_parser_fakebuild):
-    """Test that infinity is correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield inf")) == (
-        [float("inf")],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield +inf")) == (
-        [float("inf")],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -inf")) == (
-        [float("-inf")],
-        {},
-    )
+@pytest.mark.parametrize("prefix,exponent", SI_PREFICES.items())
+def test_numbers_with_si_prefices(parser, nobuild_parser, prefix, exponent):
+    """Test that numbers with SI prefices evaluate to the correct numbers."""
+    _test_number(nobuild_parser, parser, f"3.141{prefix}", float(f"3.141e{exponent}"))
 
 
-def test_scientific(parser, mock_parser_fakebuild):
-    """Test that scientific notation is correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 1.23e-7")) == (
-        [1.23e-7],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -1.23e-7")) == (
-        [-1.23e-7],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 1.23e+7")) == (
-        [1.23e7],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -1.23e+7")) == (
-        [-1.23e7],
-        {},
-    )
+@pytest.mark.parametrize("prefix", SI_PREFICES)
+def test_numbers_with_si_prefices_and_scientific_notation_invalid(
+    parser, nobuild_parser, prefix
+):
+    """Test that numbers with SI prefices and scientific notation together are invalid."""
+    with pytest.raises(KatParserError, match=r"unexpected token 'e'"):
+        parser.parse(f"model fakefield 3.141{prefix}e-6")
+
+    with pytest.raises(KatParserError, match=rf"unexpected token '{prefix}'"):
+        parser.parse(f"model fakefield 3.141e-6{prefix}")
+
+
+@pytest.mark.parametrize("fakeprefix", ("mm", "nn", "pp", "z", "o", "l", "r", "i"))
+def test_numbers_with_invalid_si_prefices_invalid(parser, nobuild_parser, fakeprefix):
+    """Test that numbers with invalid SI prefices cause an error."""
+    # Note: we can't search the error message for exact token because e.g. 'pp' will match 'p'.
+    with pytest.raises(KatParserError, match=r"unexpected token"):
+        parser.parse(f"model fakefield 3.141{fakeprefix}")
+
+
+@pytest.mark.parametrize("prefix", SI_PREFICES)
+def test_numbers_with_scientific_exponents_and_si_prefices_invalid(
+    parser, nobuild_parser, prefix
+):
+    """Test that numbers with both scientific exponents and SI prefices are invalid."""
+    with pytest.raises(KatParserError, match=rf"unexpected token '{prefix}'"):
+        parser.parse(f"model fakefield 3.141e-2{prefix}")

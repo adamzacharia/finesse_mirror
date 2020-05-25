@@ -17,9 +17,7 @@ def test_signal_generator_canonical__default_params(generator, signal_generator_
     """Test dumped canonical kat script for signal generators, with default parameters."""
     fsig = SignalGenerator("sig1", signal_generator_model.m1.phase_sig.i)
     signal_generator_model.add(fsig)
-    assert generator.element_script(fsig) == [
-        "signal_generator sig1 node=m1.phase_sig.i"
-    ]
+    assert generator.element_script(fsig) == "signal_generator sig1 node=m1.phase_sig.i"
 
 
 def test_signal_generator_canonical__default_params__full(
@@ -29,9 +27,10 @@ def test_signal_generator_canonical__default_params__full(
     archival mode."""
     fsig = SignalGenerator("sig1", signal_generator_model.m1.phase_sig.i)
     signal_generator_model.add(fsig)
-    assert generator.element_script(fsig, full=True) == [
-        "signal_generator sig1 node=m1.phase_sig.i amplitude=1 phase=0"
-    ]
+    assert (
+        generator.element_script(fsig, full=True)
+        == "signal_generator sig1 node=m1.phase_sig.i amplitude=1 phase=0"
+    )
 
 
 def test_signal_generator_canonical__custom_params(generator, signal_generator_model):
@@ -40,6 +39,7 @@ def test_signal_generator_canonical__custom_params(generator, signal_generator_m
         "sig1", signal_generator_model.m1.phase_sig.i, amplitude=10.5, phase=180,
     )
     signal_generator_model.add(fsig)
-    assert generator.element_script(fsig) == [
-        "signal_generator sig1 node=m1.phase_sig.i amplitude=10.5 phase=180"
-    ]
+    assert (
+        generator.element_script(fsig)
+        == "signal_generator sig1 node=m1.phase_sig.i amplitude=10.5 phase=180"
+    )

@@ -53,7 +53,7 @@ def test_expressions_with_functions__single(parser):
     model = parser.parse("laser l1 cos(3*pi/2)")
     assert model.l1.P.value == FUNCTIONS["cos"](3 * CONSTANTS["pi"] / 2)
 
-    model = parser.parse("laser l1 exp(1j * pi)")
+    model = parser.parse("laser l1 exp(1j*pi)")
     assert model.l1.P.value == FUNCTIONS["exp"](1j * CONSTANTS["pi"])
 
 
@@ -84,7 +84,7 @@ def test_expressions_with_nested_functions(parser):
         FUNCTIONS["sin"](CONSTANTS["pi"] / 2)
     )
 
-    model = parser.parse("laser l1 (1 - cos(2*8.8))/2")
+    model = parser.parse("laser l1 (1-cos(2*8.8))/2")
     assert model.l1.P.value == (
         Constant(1) - FUNCTIONS["cos"](Constant(2) * Constant(8.8))
     ) / Constant(2)

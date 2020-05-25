@@ -1,7 +1,7 @@
 """Kat file parser comment syntax tests."""
 
 
-def test_multiline_comments(parser, mock_parser_fakebuild):
+def test_multiline_comments(parser, nobuild_parser):
     """Test that comments in multiline blocks are correctly parsed."""
     parser.parse(
         """
@@ -93,8 +93,22 @@ def test_multiline_comments(parser, mock_parser_fakebuild):
     """
     )
 
+    parser.parse(
+        """
+    model fakefield (
+        # Before.
+        [0, 0]
+        # Between.
+        "string"
+        # Between.
+        5.312
+        # After.
+    )
+    """
+    )
 
-def test_multiline_comments_next_to_parameters(parser, mock_parser_fakebuild):
+
+def test_multiline_comments_next_to_parameters(parser, nobuild_parser):
     """Test that comments next to parameters are correctly parsed."""
     parser.parse(
         """

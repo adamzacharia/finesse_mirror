@@ -14,8 +14,26 @@ def test_custom_action_registration(model, mock_katspec_instance, custom_action)
     model.add(Mirror("m1"))
 
     model.analysis = custom_action(model.m1.T.ref, "lin", 0, 90, 1000)
-    assert "analysis custom_action (&m1.T lin 0 90 1000)" in generator.dump(model)
-    assert (
-        "analysis custom_action (&m1.T lin 0 90 1000 offset=false pre_step=none post_step=none on_complete=none)"
-        in generator.dump(model, full=True)
+    assert """analysis custom_action (
+    &m1.T
+    lin
+    0
+    90
+    1000
+)""" in generator.dump(
+        model
+    )
+
+    assert """analysis custom_action (
+    &m1.T
+    lin
+    0
+    90
+    1000
+    offset=false
+    pre_step=none
+    post_step=none
+    on_complete=none
+)""" in generator.dump(
+        model, full=True
     )

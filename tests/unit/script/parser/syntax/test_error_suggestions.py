@@ -4,9 +4,7 @@ import pytest
 from finesse.script import KatParserError
 
 
-def test_almost_correct_component_syntax_error_suggests_fixes(
-    parser, mock_parser_fakebuild
-):
+def test_almost_correct_component_syntax_error_suggests_fixes(parser, nobuild_parser):
     """Test that almost correct component syntax errors result in useful error messages."""
     with pytest.raises(KatParserError, match=r"laser"):
         parser.parse("las l1")
@@ -16,9 +14,7 @@ def test_almost_correct_component_syntax_error_suggests_fixes(
         parser.parse("iso isol1")
 
 
-def test_completely_wrong_component_syntax_error_gives_error(
-    parser, mock_parser_fakebuild
-):
+def test_completely_wrong_component_syntax_error_gives_error(parser, nobuild_parser):
     """Test that completely wrong component syntax errors still give a useful error message."""
     with pytest.raises(KatParserError, match=r"xyz"):
         parser.parse("xyz l1")

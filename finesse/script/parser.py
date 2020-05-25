@@ -6,9 +6,10 @@ import logging
 
 from .base import BaseKatParser
 from .spec import KatSpec
-from .lexer import KatLEX
+from .lexer import KatLexer
 from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
 from ..exceptions import KatParserError
+from .. import DEFAULT_HANDLER
 
 LOGGER = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ class KatParser(BaseKatParser):
         super().__init__()
         self.text = None
 
-        self._lex = KatLEX
+        self._lex = KatLexer
         self._yacc = KatYACC
 
     def _do_parse(self, text, model):
@@ -145,7 +146,9 @@ class KatParser(BaseKatParser):
                         field, namespace, lineno, None, self.text,
                     ) from e
 
-                LOGGER.debug(f"Adding '{namespace} {field}' to {model!r}")
+                LOGGER.debug(
+                    f"Adding '{namespace} {field}' to {model!r} (args={args}, kwargs={kwargs}"
+                )
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
                 _resolve_parameters(model, args, kwargs)
