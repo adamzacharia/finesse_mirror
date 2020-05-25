@@ -93,6 +93,20 @@ def test_multiline_comments(parser, nobuild_parser):
     """
     )
 
+    parser.parse(
+        """
+    model fakefield (
+        # Before.
+        [0, 0]
+        # Between.
+        "string"
+        # Between.
+        5.312
+        # After.
+    )
+    """
+    )
+
 
 def test_multiline_comments_next_to_parameters(parser, nobuild_parser):
     """Test that comments next to parameters are correctly parsed."""
