@@ -13,9 +13,6 @@ from .. import DEFAULT_HANDLER
 
 LOGGER = logging.getLogger(__name__)
 
-# FIXME: remove
-DEFAULT_HANDLER.setFormatter(logging.Formatter("%(message)s"))
-
 
 def _resolve_analysis_args(model, args, kwargs):
     """Resolve analysis instruction arguments.

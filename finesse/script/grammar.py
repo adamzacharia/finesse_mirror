@@ -145,8 +145,6 @@ class KatYACC(Parser):
     log = logging.getLogger()
     log.setLevel(logging.ERROR)
 
-    debugfile = "parser.out"
-
     # Grab the tokens this parser uses from the various tokenisers.
     tokens = set.union(
         KatLexer.tokens, KatParameterLexer.tokens, ("MULTILINESTART", "MULTILINEEND")
@@ -254,33 +252,6 @@ class KatYACC(Parser):
     def params(self, p):
         _do_log("params", p)
         return [], {}
-
-    # @_(
-    #     "value",
-    #     "key_value_dict",
-    #     "params WHITESPACE value",
-    #     "params WHITESPACE key_value_dict"
-    # )
-    # def params(self, p):
-    #     if len(p) == 3:
-    #         args, kwargs = p[0]
-
-    #         if isinstance(p[2], dict):
-    #             kwargs.update(p[2])
-    #         else:
-    #             args.append(p[2])
-    #     else:
-    #         if isinstance(p[0], dict):
-    #             args = []
-    #             kwargs = p[0]
-    #         else:
-    #             args = [p[0]]
-    #             kwargs = {}
-
-    #     ret = args, kwargs
-
-    #     _do_log("params", p, ret)
-    #     return ret
 
     @_("value_list", "key_value_dict", "value_list WHITESPACE key_value_dict")
     def params(self, p):
@@ -395,60 +366,6 @@ class KatYACC(Parser):
         _do_log("expr", p, ret)
         return ret
 
-    # @_(
-    #     # +
-    #     "expr PLUS expr",
-    #     "expr WHITESPACE PLUS expr",
-    #     "expr PLUS WHITESPACE expr",
-    #     "expr WHITESPACE PLUS WHITESPACE expr",
-    #     # -
-    #     "expr MINUS expr",
-    #     "expr WHITESPACE MINUS expr",
-    #     "expr MINUS WHITESPACE expr",
-    #     "expr WHITESPACE MINUS WHITESPACE expr",
-    #     # *
-    #     "expr TIMES expr",
-    #     "expr WHITESPACE TIMES expr",
-    #     "expr TIMES WHITESPACE expr",
-    #     "expr WHITESPACE TIMES WHITESPACE expr",
-    #     # /
-    #     "expr DIVIDE expr",
-    #     "expr WHITESPACE DIVIDE expr",
-    #     "expr DIVIDE WHITESPACE expr",
-    #     "expr WHITESPACE DIVIDE WHITESPACE expr",
-    #     # //
-    #     "expr FLOORDIVIDE expr",
-    #     "expr WHITESPACE FLOORDIVIDE expr",
-    #     "expr FLOORDIVIDE WHITESPACE expr",
-    #     "expr WHITESPACE FLOORDIVIDE WHITESPACE expr",
-    #     # **
-    #     "expr POWER expr",
-    #     "expr WHITESPACE POWER expr",
-    #     "expr POWER WHITESPACE expr",
-    #     "expr WHITESPACE POWER WHITESPACE expr",
-    # )
-    # def expr(self, p):
-    #     lhs = p.expr0
-    #     rhs = p.expr1
-
-    #     try:
-    #         operation = self._kat_spec.operators[p[1]]
-    #     except KeyError:
-    #         operation = self._kat_spec.operators[p[2]]
-
-    #     if not callable(lhs) and not callable(rhs):
-    #         # This expression has no references to other objects - eagerly evaluate.
-    #         ret = operation(lhs, rhs)
-    #     elif not callable(lhs):
-    #         ret = FunctionClosure(lambda model: operation(lhs, rhs(model)))
-    #     elif not callable(rhs):
-    #         ret = FunctionClosure(lambda model: operation(lhs(model), rhs))
-    #     else:
-    #         ret = FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
-
-    #     _do_log("expr", p, ret)
-    #     return ret
-
     @_("MINUS expr %prec UMINUS")
     def expr(self, p):
         rhs = p[1]
@@ -516,12 +433,6 @@ class KatYACC(Parser):
 
         _do_log("array", p, ret)
         return ret
-
-    # @_("empty")
-    # def array_values(self, p):
-    #     ret = []
-    #     _do_log("array_values", p, ret)
-    #     return ret
 
     @_("expr", "array", "array_values COMMA expr", "array_values COMMA array")
     def array_values(self, p):
