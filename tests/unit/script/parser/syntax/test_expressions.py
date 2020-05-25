@@ -15,6 +15,7 @@ from ...data import (
     COMPLEX,
     NUMBER_EXPRESSIONS,
     FUNCTION_EXPRESSIONS,
+    PARENTHESISED_EXPRESSIONS,
 )
 
 
@@ -99,19 +100,7 @@ def test_expressions_with_unary_operators(parser, nobuild_parser):
     )
 
 
-@pytest.mark.parametrize(
-    "expression,expected",
-    (
-        # Standard precendence.
-        ("2+3*4", 14),
-        ("3*4+2", 14),
-        ("3+5**2", 28),
-        ("3*5**2", 75),
-        # Bracket-enforced precendence.
-        ("(3*5)**2", 225),
-        ("(2+3)*4", 20),
-    ),
-)
+@pytest.mark.parametrize("expression,expected", PARENTHESISED_EXPRESSIONS)
 def test_expression_precedence(parser, nobuild_parser, expression, expected):
     """Test that expression precedence is respected by the parser."""
     nobuild_parser.assert_first_arg_equals(

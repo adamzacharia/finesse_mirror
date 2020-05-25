@@ -112,8 +112,8 @@ def test_whitespace_not_required_with_multi_line_opening_parentheses(
     )
 
 
-@pytest.mark.parametrize("expression", PARENTHESISED_EXPRESSIONS)
-def test_expression_whitespace_allowed(parser, nobuild_parser, expression):
+@pytest.mark.parametrize("expression,_", PARENTHESISED_EXPRESSIONS)
+def test_expression_whitespace_allowed(parser, nobuild_parser, expression, _):
     """Test that whitespace is allowed in expressions."""
     # Single line mode.
     parser.parse(f"model fakefield {expression}")

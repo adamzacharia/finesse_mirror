@@ -158,7 +158,9 @@ class KatYACC(Parser):
     precedence = (
         ("left", "PLUS", "MINUS"),
         ("left", "TIMES", "DIVIDE", "FLOORDIVIDE"),
-        ("left", "POWER"),
+        # We choose the convention that serial exponentiation goes right to left:
+        # https://en.wikipedia.org/wiki/Order_of_operations#Serial_exponentiation.
+        ("right", "POWER"),
         ("right", "UMINUS"),
         ("left", "RPAREN", "RBRACKET"),
     )
