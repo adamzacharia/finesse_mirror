@@ -26,9 +26,7 @@ def test_cavity_canonical__default_params(generator, cavity_model):
     """
     cavity = Cavity("cav1", cavity_model.m1.p1.o, via=cavity_model.m1.p2.i)
     cavity_model.add(cavity)
-    assert generator.element_script(cavity) == [
-        "cavity cav1 source=m1.p1.o via=m1.p2.i"
-    ]
+    assert generator.element_script(cavity) == "cavity cav1 source=m1.p1.o via=m1.p2.i"
 
 
 def test_cavity_canonical__default_params__full(generator, cavity_model):
@@ -38,6 +36,7 @@ def test_cavity_canonical__default_params__full(generator, cavity_model):
     """
     cavity = Cavity("cav1", cavity_model.m1.p1.o, via=cavity_model.m1.p2.i)
     cavity_model.add(cavity)
-    assert generator.element_script(cavity, full=True) == [
-        "cavity cav1 source=m1.p1.o via=m1.p2.i"
-    ]
+    assert (
+        generator.element_script(cavity, full=True)
+        == "cavity cav1 source=m1.p1.o via=m1.p2.i"
+    )
