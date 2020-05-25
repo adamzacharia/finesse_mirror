@@ -97,6 +97,7 @@ def __generate_default_config_file(path):
     config["constants"] = {"lambda0": 1064e-9, "x_scale": 1e-9}
 
     config["locks"] = {"locksteps": 10000}
+    config["klu"] = {"rcond_diff_lim": 0.1}
 
     with open(path, "w") as configfile:
         config.write(configfile)

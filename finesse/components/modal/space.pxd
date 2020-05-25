@@ -1,6 +1,6 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
@@ -39,14 +39,23 @@ cdef class SpaceValues(BaseCValues):
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
+    cdef public:
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
+        # ABCD matrix views
+        double[:, ::1] abcd
     cdef:
         SpaceConnections sc
-        public double lambda0
-        public bint zero_tem00_gouy
-        public double EPSILON0_C
+        SpaceValues sv
+
         np.ndarray a
         complex_t* couplings
-        SpaceValues sv
 
 
 cdef object c_space_fill(ConnectorWorkspace cws)
+
+cdef void set_gouy_phase(SpaceWorkspace ws)

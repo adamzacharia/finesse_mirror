@@ -233,13 +233,31 @@ def insert_modes(modes, new_modes):
     if not hasattr(new_modes, "__getitem__"):
         raise ValueError(
             "Argument 'new_modes' must be a single mode index pair "
-            "or an iterable of mode indices."
+            "or an iterable of mode index pairs."
         )
     if not hasattr(new_modes[0], "__getitem__") or isinstance(new_modes, str):
         new_modes = [new_modes]
 
     new = np.array([(int(n), int(m)) for n, m in new_modes], dtype=np.intc)
     return np.unique(np.vstack((modes, new)), axis=0)
+
+
+def remove_modes(modes, remove):
+    if not hasattr(remove, "__getitem__"):
+        raise ValueError(
+            "Argument remove must be a single mode index pair "
+            "or an iterable of mode index pairs."
+        )
+    if not hasattr(remove[0], "__getitem__") or isinstance(remove, str):
+        remove = [remove]
+
+    for n, m in remove:
+        ni = int(n)
+        mi = int(m)
+        index = np.where(np.bitwise_and(modes[:, 0] == ni, modes[:, 1] == mi))
+        modes = np.delete(modes, index, axis=0)
+
+    return modes
 
 
 def _check_maxtem(maxtem):

@@ -16,6 +16,7 @@ stages:
 # Template to install and build Finesse.
 .template:env: &template-env
   before_script:
+    - apt update
     - apt install -y build-essential  # The Docker image doesn't contain this by default.
     - conda env create -n finesse -f environment.yml
     - source activate finesse  # Needs to be "source", not "conda".

@@ -1,11 +1,144 @@
-import numpy as np
-import logging
 
+import logging
+LOGGER = logging.getLogger(__name__)
+
+cimport cython
+import finesse.constants
+from finesse.cmatrix import SubCCSView
+from finesse.cmatrix cimport SubCCSView
+from finesse.components.matrixfill cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.matrixfill import Connections
+from finesse.cymath cimport complex_t
 from finesse.components import Connector, NodeType, NodeDirection
 from finesse.element import model_parameter
-from finesse.components.matrixfill import ConnectorWorkspace
 
-LOGGER = logging.getLogger(__name__)
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
+
+cimport numpy as np
+import numpy as np
+
+cdef extern from "../constants.h":
+    long double PI
+
+cdef class MIMOTFWorkspace(ConnectorWorkspace):
+    """Workspace that contains MIMO transfer functions stored
+    in a numerator/denominator basis.
+    """
+
+    cdef:
+        double[::1] denom
+        Py_ssize_t N_num_allocd
+        Py_ssize_t curr_num
+        double** numerators
+        int* numerator_sizes
+        complex_t curr_denom
+        complex_t s
+
+    def __cinit__(self, owner, sim, refill, unsigned int N_numerators):
+        self.N_num_allocd = N_numerators
+        self.numerators = <double**>calloc(N_numerators, sizeof(double*))
+        if not self.numerators:
+            raise MemoryError()
+        self.numerator_sizes = <int*>calloc(N_numerators, sizeof(int))
+        if not self.numerator_sizes:
+            raise MemoryError()
+        self.curr_num = 0
+        self.curr_denom = 0
+
+    def __init__(self, owner, sim, bint refill, unsigned int N_numerators):
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            Connections(sim)
+        )
+
+    @property
+    def num_numerators(self):
+        return self.curr_num
+
+    def set_denominator(self, double[::1] denom):
+        self.denom = denom
+
+    def add_numerator(self, double[::1] num):
+        if self.curr_num == self.N_num_allocd:
+            raise Exception("Added more numerators than were allocated for.")
+        self.numerators[self.curr_num] = &num[0]
+        self.numerator_sizes[self.curr_num] = len(num)
+        self.curr_num += 1
+
+    cpdef void set_s(self, complex_t s):
+        self.s = s
+        self.curr_denom = eval_tf_term(s, &self.denom[0], len(self.denom))
+
+    cpdef complex_t H(self, int numerator_idx):
+        if not (0 <= numerator_idx < self.curr_num):
+            raise Exception("Unexpected index")
+
+        return eval_tf(
+            self.s,
+            self.numerators[numerator_idx],
+            self.numerator_sizes[numerator_idx],
+            self.curr_denom
+        )
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
+    cdef:
+        int i
+        complex res = 0
+    for i in range(N):
+        res = res * s + coeffs[i]
+
+    return res
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
+    return eval_tf_term(s, num, N)/den
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out):
+    cdef:
+        int i
+        complex_t oden = 0
+        int N = len(s)
+        int Nn = len(num)
+        int Nd = len(den)
+
+    if len(out) != len(s):
+        raise Exception("Length of `s` differs from output `out`")
+
+    for i in range(N):
+        out[i] = eval_tf_term(s[i], &num[0], Nn)/eval_tf_term(s[i], &den[0], Nd)
+
+    return 0
+
+mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+cdef c_mimo_fill(ConnectorWorkspace cws):
+    cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
+    cdef complex_t s = 0
+    s.imag = 2 * PI * ws.sim.model_data.fsig
+    # Sets the complex s value for this step and precomputes the denominator
+    ws.set_s(s)
+    for i in range(ws.curr_num):
+        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,None,None)]).fill_za(ws.H(i))
 
 
 class Joint(Connector):
@@ -169,7 +302,7 @@ class FreeMass(Connector):
 
     def _get_workspace(self, sim):
         if sim.is_audio:
-            refill = any(p.is_changing for p in self.parameters)
+            refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = FreeMassWorkspace(self, sim, refill)
             ws.set_fill_fn(self.fill)
             return ws

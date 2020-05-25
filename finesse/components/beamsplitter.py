@@ -2,24 +2,14 @@
 Optical components representing physical beamsplitters.
 """
 
-import enum
 import logging
-import math
 
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
 from finesse.element import model_parameter, Rebuild
-from finesse.knm import (
-    KnmMatrix,
-    compute_knm_matrix_bh,
-    zero_tem00_phase,
-    rev_all_gouy,
-    flip_odd_horizontal,
-    knm_loss,
-)
+from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
-from finesse.utilities.maths import transform_q
 
 from finesse.components.general import Surface, InteractionType
 from finesse.components.modal.beamsplitter import (
@@ -32,29 +22,34 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
-@enum.unique
-class KnmBSNodeDirection(enum.IntEnum):
-    BS12 = 1
-    BS21 = 2
-    BS34 = 3
-    BS43 = 4
-    BS13 = 5
-    BS31 = 6
-    BS24 = 7
-    BS42 = 8
-
-
-# FIXME (sjr) these have to be repeated currently as the descriptors
-#             are not inherited from Surface
-
-
 @model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
-@model_parameter("alpha", 0.0, Rebuild.HOM, units="degrees", validate="_check_alpha")
-@model_parameter("Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
-@model_parameter("Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc")
+@model_parameter(
+    "alpha",
+    0.0,
+    Rebuild.HOM,
+    units="degrees",
+    validate="_check_alpha",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcx",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
+@model_parameter(
+    "Rcy",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    post_set="_evaluate_abcd_matrices",
+)
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
@@ -223,15 +218,106 @@ class Beamsplitter(Surface):
         self._angle_changed = False
         self.__changing_check = set((self.R, self.T, self.phi, self.alpha))
 
+        # Set up symbolic ABCD matrices
+        self._resymbolise_ABCDs()
+
     def _check_alpha(self, value):
         self._cos_alpha = np.cos(np.radians(value))
         nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
         self._cos_alpha_2 = np.cos(np.arcsin(nr1 / nr2 * np.sin(np.radians(value))))
-        self._recompute_abcd = self._recompute_abcd.fromkeys(self._recompute_abcd, True)
         self._angle_changed = True
 
         return value
+
+    def _resymbolise_ABCDs(self):
+        # -> reflections
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+        self.__symbolise_ABCD(self.p3.i, self.p4.o, "x")
+        self.__symbolise_ABCD(self.p3.i, self.p4.o, "y")
+        self.__symbolise_ABCD(self.p4.i, self.p3.o, "x")
+        self.__symbolise_ABCD(self.p4.i, self.p3.o, "y")
+        # -> transmissions
+        self.__symbolise_ABCD(self.p1.i, self.p3.o, "x")
+        self.__symbolise_ABCD(self.p1.i, self.p3.o, "y")
+        self.__symbolise_ABCD(self.p3.i, self.p1.o, "x")
+        self.__symbolise_ABCD(self.p3.i, self.p1.o, "y")
+        self.__symbolise_ABCD(self.p2.i, self.p4.o, "x")
+        self.__symbolise_ABCD(self.p2.i, self.p4.o, "y")
+        self.__symbolise_ABCD(self.p4.i, self.p2.o, "x")
+        self.__symbolise_ABCD(self.p4.i, self.p2.o, "y")
+
+    def __symbolise_ABCD(self, from_node, to_node, direction):
+        if direction == "x":
+            Rc = self.Rcx.ref
+        else:
+            Rc = self.Rcy.ref
+
+        alpha = self.alpha.ref
+
+        # choose np ufuncs for compatibility with Symbol objects
+        radians = np.radians
+        sin = np.sin
+        cos = np.cos
+        asin = np.arcsin
+
+        nr1 = refractive_index(from_node, symbolic=True) or 1
+        nr2 = refractive_index(to_node, symbolic=True) or 1
+
+        alpha1 = radians(alpha)
+        # we get alpha2 from Snell's law
+        if from_node.port is self.p3 or from_node.port is self.p4:
+            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
+        else:
+            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
+
+        if abs(float(sin_alpha2)) > 1:
+            msg = (
+                f"Total reflection in beam splitter {self.name} for "
+                f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
+            )
+            tr = TotalReflectionError(msg, from_node, to_node)
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr
+            return
+
+        alpha2 = asin(sin_alpha2)
+
+        A = 1.0
+        D = 1.0
+        # reflection
+        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            if from_node.port is self.p1 or from_node.port is self.p2:
+                if direction == "x":
+                    C = -2 * nr1 / (Rc * cos(alpha1))
+                else:
+                    C = -2 * nr1 * cos(alpha1) / Rc
+            else:
+                if direction == "x":
+                    C = 2 * nr2 / (Rc * cos(alpha2))
+                else:
+                    C = 2 * nr2 * cos(alpha2) / Rc
+
+        # transmission
+        else:
+            cos_alpha1 = cos(alpha1)
+            cos_alpha2 = cos(alpha2)
+            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
+            C = delta_n / Rc
+
+            if direction == "x":
+                A = cos_alpha2 / cos_alpha1
+                D = cos_alpha1 / cos_alpha2
+                if from_node.port is self.p3 or from_node.port is self.p4:
+                    A = 1 / A
+                    D = 1 / D
+
+        M_sym = np.array([[A, 0.0], [C, D]])
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
     def ABCD(self, from_node, to_node, direction="x", symbolic=False):
         r"""Computes and returns the ABCD matrix of the beam splitter for
@@ -328,98 +414,7 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        if not symbolic:
-            cached_M = self._get_cached_ABCD(from_node, to_node, direction)
-            if cached_M is not None:
-                return cached_M
-
-        self._ABCD_prechecks(from_node, to_node)
-
-        if not symbolic:
-            values = {p.name: p.eval() for p in self.parameters}
-
-            if direction == "x":
-                Rc = values["Rcx"]
-            else:
-                Rc = values["Rcy"]
-
-            alpha = values["alpha"]
-
-            # choose math functions for speed (don't need array operations)
-            radians = math.radians
-            sin = math.sin
-            cos = math.cos
-            asin = math.asin
-        else:
-            if direction == "x":
-                Rc = self.Rcx.ref
-            else:
-                Rc = self.Rcy.ref
-
-            alpha = self.alpha.ref
-
-            # choose np ufuncs for compatibility with Symbol objects
-            radians = np.radians
-            sin = np.sin
-            cos = np.cos
-            asin = np.arcsin
-
-        nr1 = refractive_index(from_node, symbolic=symbolic) or 1
-        nr2 = refractive_index(to_node, symbolic=symbolic) or 1
-
-        alpha1 = radians(alpha)
-        # we get alpha2 from Snell's law
-        if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
-        else:
-            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
-
-        if not symbolic and abs(sin_alpha2) > 1.0:
-            raise TotalReflectionError(
-                f"Total reflection at beamsplitter {self.name}, when "
-                f"tracing from {from_node.full_name} to {to_node.full_name}",
-                from_node,
-                to_node,
-            )
-        alpha2 = asin(sin_alpha2)
-
-        A = 1.0
-        D = 1.0
-        # reflection
-        if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            if from_node.port is self.p1 or from_node.port is self.p2:
-                if direction == "x":
-                    C = -2 * nr1 / (Rc * cos(alpha1))
-                else:
-                    C = -2 * nr1 * cos(alpha1) / Rc
-            else:
-                if direction == "x":
-                    C = 2 * nr2 / (Rc * cos(alpha2))
-                else:
-                    C = 2 * nr2 * cos(alpha2) / Rc
-
-        # transmission
-        else:
-            cos_alpha1 = cos(alpha1)
-            cos_alpha2 = cos(alpha2)
-            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
-            C = delta_n / Rc
-
-            if direction == "x":
-                A = cos_alpha2 / cos_alpha1
-                D = cos_alpha1 / cos_alpha2
-                if from_node.port is self.p3 or from_node.port is self.p4:
-                    A = 1 / A
-                    D = 1 / D
-
-        M = np.array([[A, 0.0], [C, D]])
-        # NOTE (sjr) never store the symbolic matrix for a beam splitter
-        #            as total reflection is not handled properly when
-        #            evaluating it then
-        if not symbolic:
-            self._store_ABCD(M, from_node, to_node, direction, symbolic)
-
-        return M
+        return super().ABCD(from_node, to_node, direction, symbolic)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -437,9 +432,53 @@ class Beamsplitter(Surface):
         ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
-        ws.Is = np.ones((sim.nhoms, 1))
         ws.set_fill_fn(beamsplitter_fill)
         self._allocate_knm_matrices(ws)
+
+        # Initialise the ABCD matrix memory-views
+        if sim.is_modal:
+            try:
+                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p1p2_x = None
+                ws.abcd_p1p2_y = None
+
+                ws.K12.data[:] = 0
+            try:
+                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p2p1_x = None
+                ws.abcd_p2p1_y = None
+
+                ws.K21.data[:] = 0
+            try:
+                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
+                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p3p4_x = None
+                ws.abcd_p3p4_y = None
+
+                ws.K34.data[:] = 0
+            try:
+                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
+                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
+            except TotalReflectionError:
+                ws.abcd_p4p3_x = None
+                ws.abcd_p4p3_y = None
+
+                ws.K43.data[:] = 0
+
+            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
+            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")
+            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x")
+            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y")
+            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x")
+            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y")
+            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x")
+            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y")
+
         return ws
 
     # def _fill_matrix(self, sim):
@@ -478,393 +517,15 @@ class Beamsplitter(Surface):
 
     def _allocate_knm_matrices(self, ws):
         ws.knm_matrices = {}
-        ws.knm_losses = {}
-        ws.Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         losses = np.ones(ws.sim.nhoms)
 
         couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
         for c in couplings:
             matrices = ws.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(ws.Is.copy(), self._model, self, kdir=c)
-
-            ws.knm_losses[f"K{c}_loss"] = losses.copy()
+            matrices[f"K{c}"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_bh"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
+            matrices[f"K{c}_map"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
 
             setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
-            setattr(ws, f"K{c}_loss", ws.knm_losses[f"K{c}_loss"])
-
-    def _compute_knm_matrix_bayer_helms(
-        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm
-    ):
-        # port p1 -> p2 (reflection)
-        if direction == KnmBSNodeDirection.BS12:
-            xgamma = 2.0 * self.xbeta
-            ygamma = 2.0 * self._cos_alpha * self.ybeta
-            nr = nr1
-        # port p2 -> p1 (reflection)
-        elif direction == KnmBSNodeDirection.BS21:
-            xgamma = 2.0 * self.xbeta
-            ygamma = 2.0 * self._cos_alpha * self.ybeta
-            nr = nr1
-        # port p3 -> p4 (reflection)
-        elif direction == KnmBSNodeDirection.BS34:
-            xgamma = 2.0 * self.xbeta
-            ygamma = -2.0 * self._cos_alpha_2 * self.ybeta
-            nr = nr2
-        # port p4 -> p3 (reflection)
-        elif direction == KnmBSNodeDirection.BS43:
-            xgamma = 2.0 * self.xbeta
-            ygamma = -2.0 * self._cos_alpha_2 * self.ybeta
-            nr = nr2
-        # port p1 -> p3 (transmission)
-        elif direction == KnmBSNodeDirection.BS13:
-            GAMMA_FACTOR = -(1 - nr1 / nr2)
-            xgamma = GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr2
-        # port p3 -> p1 (transmission)
-        elif direction == KnmBSNodeDirection.BS31:
-            GAMMA_FACTOR = 1 - nr2 / nr1
-            xgamma = -GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr1
-        # port p2 -> p4 (transmission)
-        elif direction == KnmBSNodeDirection.BS24:
-            GAMMA_FACTOR = -(1 - nr1 / nr2)
-            xgamma = GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr2
-        # port p4 -> p2 (transmission)
-        elif direction == KnmBSNodeDirection.BS42:
-            GAMMA_FACTOR = 1 - nr2 / nr1
-            xgamma = -GAMMA_FACTOR * self.xbeta
-            ygamma = GAMMA_FACTOR * self.ybeta
-            nr = nr1
-
-        compute_knm_matrix_bh(
-            qx1,
-            qy1,
-            qx2,
-            qy2,
-            xgamma,
-            ygamma,
-            nr,
-            sim.homs_view,
-            sim.model.lambda0,
-            reverse_gouy=False,
-            out=Knm,
-        )
-
-    def _apply_knm_sequence(
-        self, sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, total_refl=False
-    ):
-        ws = sim.ws[self]
-
-        if direction == KnmBSNodeDirection.BS12:
-            Knm = ws.knm_matrices["K12"].data
-            Knm_loss = ws.knm_losses["K12_loss"]
-            Knm_bh = ws.knm_matrices["K12_bh"].data
-            Knm_map = ws.knm_matrices["K12_map"].data
-            turn = True
-        elif direction == KnmBSNodeDirection.BS21:
-            Knm = ws.knm_matrices["K21"].data
-            Knm_loss = ws.knm_losses["K21_loss"]
-            Knm_bh = ws.knm_matrices["K21_bh"].data
-            Knm_map = ws.knm_matrices["K21_map"].data
-            turn = True
-        elif direction == KnmBSNodeDirection.BS34:
-            Knm = ws.knm_matrices["K34"].data
-            Knm_loss = ws.knm_losses["K34_loss"]
-            Knm_bh = ws.knm_matrices["K34_bh"].data
-            Knm_map = ws.knm_matrices["K34_map"].data
-            turn = True
-        elif direction == KnmBSNodeDirection.BS43:
-            Knm = ws.knm_matrices["K43"].data
-            Knm_loss = ws.knm_losses["K43_loss"]
-            Knm_bh = ws.knm_matrices["K43_bh"].data
-            Knm_map = ws.knm_matrices["K43_map"].data
-            turn = True
-        elif direction == KnmBSNodeDirection.BS13:
-            Knm = ws.knm_matrices["K13"].data
-            Knm_loss = ws.knm_losses["K13_loss"]
-            Knm_bh = ws.knm_matrices["K13_bh"].data
-            Knm_map = ws.knm_matrices["K13_map"].data
-            turn = False
-        elif direction == KnmBSNodeDirection.BS31:
-            Knm = ws.knm_matrices["K31"].data
-            Knm_loss = ws.knm_losses["K31_loss"]
-            Knm_bh = ws.knm_matrices["K31_bh"].data
-            Knm_map = ws.knm_matrices["K31_map"].data
-            turn = False
-        elif direction == KnmBSNodeDirection.BS24:
-            Knm = ws.knm_matrices["K24"].data
-            Knm_loss = ws.knm_losses["K24_loss"]
-            Knm_bh = ws.knm_matrices["K24_bh"].data
-            Knm_map = ws.knm_matrices["K24_map"].data
-            turn = False
-        elif direction == KnmBSNodeDirection.BS42:
-            Knm = ws.knm_matrices["K42"].data
-            Knm_loss = ws.knm_losses["K42_loss"]
-            Knm_bh = ws.knm_matrices["K42_bh"].data
-            Knm_map = ws.knm_matrices["K42_map"].data
-            turn = False
-
-        # total internal reflection at beam splitter so set couplings to zero
-        if total_refl:
-            Knm *= 0
-            Knm_bh *= 0
-            Knm_map *= 0
-
-        else:
-            # TODO (sjr) map coupling coefficient calculations
-
-            # compute coupling coefficients via Bayer-Helms
-            self._compute_knm_matrix_bayer_helms(
-                sim, qx1, qy1, qx2, qy2, nr1, nr2, direction, Knm_bh
-            )
-
-            # compute combined Knm matrix
-            Knm_no_rgouy = Knm_bh @ Knm_map
-
-            # apply the reverse gouy phase
-            rev_all_gouy(Knm_no_rgouy, sim.homs_view, qx1, qy1, qx2, qy2, out=Knm)
-            # zero the phase of TEM00 -> TEM00 coefficient
-            if sim.model.phase_config.ZERO_K00:
-                zero_tem00_phase(Knm, out=Knm)
-
-            if turn:
-                flip_odd_horizontal(Knm, sim.homs_view, out=Knm)
-
-        # compute total losses from each (n,m) to all
-        # couplings (for quantum noise calcs)
-        knm_loss(Knm, out=Knm_loss)
-
-    def _compute_knm_matrices(self, sim, force=False):
-        ws = sim.ws[self]
-
-        if not force:
-            if not self._model._trace_changed and not self._angle_changed:
-                LOGGER.info(
-                    "No knm dependent parameters have changed, skipping recomputation "
-                    f"of knm matrices for: {self.name}"
-                )
-                return
-
-        LOGGER.info(f"Computing knm matrices for: {self.name}")
-
-        # get beam parameters...
-        node_q_map = sim.model.last_trace
-        qx_p1i, qy_p1i, _ = node_q_map[self.p1.i]
-        qx_p1o, qy_p1o, _ = node_q_map[self.p1.o]
-        qx_p2i, qy_p2i, _ = node_q_map[self.p2.i]
-        qx_p2o, qy_p2o, _ = node_q_map[self.p2.o]
-        qx_p3i, qy_p3i, _ = node_q_map[self.p3.i]
-        qx_p3o, qy_p3o, _ = node_q_map[self.p3.o]
-        qx_p4i, qy_p4i, _ = node_q_map[self.p4.i]
-        qx_p4o, qy_p4o, _ = node_q_map[self.p4.o]
-
-        # ... and refractive indices of spaces
-        nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
-        nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
-
-        total_reflections = {
-            KnmBSNodeDirection.BS12: False,
-            KnmBSNodeDirection.BS21: False,
-            KnmBSNodeDirection.BS34: False,
-            KnmBSNodeDirection.BS43: False,
-        }
-
-        # compute propagations of q -> q' for each coupling
-        # to be used as the input bases for computing knm
-        # -> reflections
-        try:
-            qx_p1i_prefl = transform_q(
-                self.ABCD(self.p1.i, self.p2.o, "x"), qx_p1i.q, nr1, nr1
-            )
-            qy_p1i_prefl = transform_q(
-                self.ABCD(self.p1.i, self.p2.o, "y"), qy_p1i.q, nr1, nr1
-            )
-        except TotalReflectionError:
-            total_reflections[KnmBSNodeDirection.BS12] = True
-            qx_p1i_prefl = None
-            qy_p1i_prefl = None
-
-        try:
-            qx_p2i_prefl = transform_q(
-                self.ABCD(self.p2.i, self.p1.o, "x"), qx_p2i.q, nr1, nr1
-            )
-            qy_p2i_prefl = transform_q(
-                self.ABCD(self.p2.i, self.p1.o, "y"), qy_p2i.q, nr1, nr1
-            )
-        except TotalReflectionError:
-            total_reflections[KnmBSNodeDirection.BS21] = True
-            qx_p2i_prefl = None
-            qy_p2i_prefl = None
-
-        try:
-            qx_p3i_prefl = transform_q(
-                self.ABCD(self.p3.i, self.p4.o, "x"), qx_p3i.q, nr2, nr2
-            )
-            qy_p3i_prefl = transform_q(
-                self.ABCD(self.p3.i, self.p4.o, "y"), qy_p3i.q, nr2, nr2
-            )
-        except TotalReflectionError:
-            total_reflections[KnmBSNodeDirection.BS34] = True
-            qx_p3i_prefl = None
-            qy_p3i_prefl = None
-
-        try:
-            qx_p4i_prefl = transform_q(
-                self.ABCD(self.p4.i, self.p3.o, "x"), qx_p4i.q, nr2, nr2
-            )
-            qy_p4i_prefl = transform_q(
-                self.ABCD(self.p4.i, self.p3.o, "y"), qy_p4i.q, nr2, nr2
-            )
-        except TotalReflectionError:
-            total_reflections[KnmBSNodeDirection.BS43] = True
-            qx_p4i_prefl = None
-            qy_p4i_prefl = None
-
-        # -> transmissions
-        qx_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p3.o, "x"), qx_p1i.q, nr1, nr2
-        )
-        qy_p1i_ptrns = transform_q(
-            self.ABCD(self.p1.i, self.p3.o, "y"), qy_p1i.q, nr1, nr2
-        )
-        qx_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p4.o, "x"), qx_p2i.q, nr1, nr2
-        )
-        qy_p2i_ptrns = transform_q(
-            self.ABCD(self.p2.i, self.p4.o, "y"), qy_p2i.q, nr1, nr2
-        )
-        qx_p3i_ptrns = transform_q(
-            self.ABCD(self.p3.i, self.p1.o, "x"), qx_p3i.q, nr2, nr1
-        )
-        qy_p3i_ptrns = transform_q(
-            self.ABCD(self.p3.i, self.p1.o, "y"), qy_p3i.q, nr2, nr1
-        )
-        qx_p4i_ptrns = transform_q(
-            self.ABCD(self.p4.i, self.p2.o, "x"), qx_p4i.q, nr2, nr1
-        )
-        qy_p4i_ptrns = transform_q(
-            self.ABCD(self.p4.i, self.p2.o, "y"), qy_p4i.q, nr2, nr1
-        )
-
-        # K12 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p1i_prefl,
-            qy_p1i_prefl,
-            qx_p2o.q,
-            qy_p2o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS12,
-            total_reflections[KnmBSNodeDirection.BS12],
-        )
-
-        # K21 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p2i_prefl,
-            qy_p2i_prefl,
-            qx_p1o.q,
-            qy_p1o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS21,
-            total_reflections[KnmBSNodeDirection.BS21],
-        )
-
-        # K34 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p3i_prefl,
-            qy_p3i_prefl,
-            qx_p4o.q,
-            qy_p4o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS34,
-            total_reflections[KnmBSNodeDirection.BS34],
-        )
-
-        # K43 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p4i_prefl,
-            qy_p4i_prefl,
-            qx_p3o.q,
-            qy_p3o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS43,
-            total_reflections[KnmBSNodeDirection.BS43],
-        )
-
-        # K13 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p1i_ptrns,
-            qy_p1i_ptrns,
-            qx_p3o.q,
-            qy_p3o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS13,
-        )
-
-        # K31 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p3i_ptrns,
-            qy_p3i_ptrns,
-            qx_p1o.q,
-            qy_p1o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS31,
-        )
-
-        # K24 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p2i_ptrns,
-            qy_p2i_ptrns,
-            qx_p4o.q,
-            qy_p4o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS24,
-        )
-
-        # K42 calculations
-        self._apply_knm_sequence(
-            sim,
-            qx_p4i_ptrns,
-            qy_p4i_ptrns,
-            qx_p2o.q,
-            qy_p2o.q,
-            nr1,
-            nr2,
-            KnmBSNodeDirection.BS42,
-        )
-
-        if "K12" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K12)
-        if "K21" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K21)
-        if "K34" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K34)
-        if "K43" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K43)
-        if "K13" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K13)
-        if "K31" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K31)
-        if "K24" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K24)
-        if "K42" in self.knm_logging:
-            LOGGER.info("\n%s", ws.K42)
+            setattr(ws, f"K{c}_loss", losses.copy())

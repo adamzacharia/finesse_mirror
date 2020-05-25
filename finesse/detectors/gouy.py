@@ -3,7 +3,20 @@
 import numpy as np
 
 from finesse.components import Space
+from finesse.components.matrixfill import DetectorWorkspace
 from finesse.detectors.general import Detector
+
+
+class GouyWorkspace(DetectorWorkspace):
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+
+def _gouy_detector_output(ws):
+    if ws.direction == "x":
+        return np.sum(np.array([space.gouy_x for space in ws.spaces]))
+
+    return np.sum(np.array([space.gouy_y for space in ws.spaces]))
 
 
 class Gouy(Detector):
@@ -36,8 +49,10 @@ class Gouy(Detector):
     def needs_fields(self):
         return False
 
-    def get_output(self, DC, AC):
-        if self.__direction == "x":
-            return np.sum(np.array([space.gouy_x for space in self.__spaces]))
+    def _get_workspace(self, sims):
+        ws = GouyWorkspace(self, sims)
+        ws.spaces = self.__spaces
+        ws.direction = self.__direction
 
-        return np.sum(np.array([space.gouy_y for space in self.__spaces]))
+        ws.set_output_fn(_gouy_detector_output)
+        return ws

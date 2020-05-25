@@ -6,11 +6,7 @@ import logging
 
 import numpy as np
 
-from finesse.detectors.compute.power import (
-    ad_single_field_output,
-    ad_conj_single_field_output,
-    ADWorkspace,
-)
+from finesse.detectors.compute.power import ADWorkspace
 from finesse.detectors.general import Detector
 from finesse.element import model_parameter, Rebuild
 
@@ -87,39 +83,4 @@ class AmplitudeDetector(Detector):
         return self.__m
 
     def _get_workspace(self, sims):
-        ws = ADWorkspace(self, sims)
-        ws.is_f_changing = self.f.is_changing
-        fval = float(self.f)
-        fs = []
-        for sim in sims:
-            f = sim.get_frequency_object(fval)
-            if f is not None:
-                fs.append((f, sim))
-
-        if len(fs) == 0:
-            raise Exception(
-                f"Amplitude detector {self.name} could not find a frequency bin at {self.f}"
-            )
-        elif len(fs) > 1:
-            raise Exception(
-                f"Amplitude detector {self.name} found multiple frequency bins at {self.f}"
-            )
-
-        ws.sim = fs[0][1]
-
-        if ws.sim.is_modal:
-            try:
-                hom = ws.sim.model.mode_index_map[(self.n, self.m)]
-            except KeyError:
-                raise Exception(f"HOM (n={self.n}, m={self.m}) not found in the model")
-        else:
-            hom = 0
-
-        ws.idx = ws.sim.field(self.node, fs[0][0].index, hom)
-
-        if fs[0][0].audio_order == -1:
-            ws.set_output_fn(ad_conj_single_field_output)
-        else:
-            ws.set_output_fn(ad_single_field_output)
-
-        return ws
+        return ADWorkspace(self, sims)

@@ -133,7 +133,7 @@ is detected.
     # set a beam parameter with w0 = 1 mm, z-z0 = -0.3 m at the laser
     gauss gL0 L0.p1.o w0=1m z=-0.3
 
-    maxtem 4
+    modes maxtem=4
 
     # detect the transmitted power
     pd trns ETM.p2.o

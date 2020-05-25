@@ -9,35 +9,30 @@ def test_even_modes_specify_maxtem(parser):
     """Test HOMs when modes set to even."""
     model = parser.parse("modes even 4")
     assert np.all(model.homs == [[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]])
-    assert model.maxtem == 4
 
 
 def test_odd_modes_specify_maxtem(parser):
     """Test HOMs when modes set to odd."""
     model = parser.parse("modes odd 3")
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 3], [1, 0], [1, 1], [3, 0]])
-    assert model.maxtem == 3
 
 
 def test_tangential_modes_specify_maxtem(parser):
     """Test HOMs when modes set to 5 for x-direction."""
     model = parser.parse("modes x 5")
     assert np.all(model.homs == [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]])
-    assert model.maxtem == 5
 
 
 def test_sagittal_modes_specify_maxtem(parser):
     """Test HOMs when modes set to 4 for y-direction."""
     model = parser.parse("modes y 4")
     assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]])
-    assert model.maxtem == 4
 
 
 def test_unique_mode_indices(parser):
     """Test HOMs when manually selected modes."""
     model = parser.parse("modes [[0, 0], [1, 1], [2, 2], [1, 1], [0, 0]]")
     assert np.all(model.homs == [[0, 0], [1, 1], [2, 2]])
-    assert model.maxtem == 4
 
 
 def test_single_dimension_modes_invalid(parser):

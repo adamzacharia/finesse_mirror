@@ -126,7 +126,10 @@ def ext_modules():
     cmatrix_args = {"libraries": "klu"}
 
     ext_args = [
-        ("cmath/cmath.pyx", {}),
+        ("cymath/complex.pyx", {}),
+        ("cymath/math.pyx", {}),
+        ("cymath/gaussbeam.pyx", {}),
+        ("cymath/homs.pyx", {}),
         ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),
@@ -137,12 +140,15 @@ def ext_modules():
         ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
         ("components/matrixfill.pyx", {}),
+        ("components/mechanical.pyx", {}),
         ("components/modal/mirror.pyx", {}),
         ("components/modal/beamsplitter.pyx", {}),
         ("components/modal/signal.pyx", {}),
         ("components/modal/space.pyx", {}),
         ("components/modal/laser.pyx", {}),
+        ("components/modal/lens.pyx", {}),
         ("components/modal/modulator.pyx", {}),
+        ("components/modal/isolator.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("utilities/maths.pyx", {}),

@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from finesse.utilities.maths import zrotate, gouy_phase
+from finesse.utilities.maths import zrotate
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
@@ -77,32 +77,10 @@ class Laser(Connector, FrequencyGenerator):
     def tem(self, n, m, factor, phase=0.0):
         if not self._model.is_modal:
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self!r}")
-        if n + m > self._model.maxtem:
-            raise ValueError("n + m larger than maximum order for TEM.")
+
         self.__power_coeffs[(n, m)] = zrotate(
             complex(math.sqrt(factor), 0), math.radians(phase)
         )
-
-    def _update_tem_gouy_phases(self, sim, force=False):
-        if not force and not self._model._trace_changed:
-            return
-
-        qx, qy, _ = sim.model.last_trace[self.p1.o]
-
-        if sim.model.phase_config.ZERO_TEM00_GOUY:
-            phase00 = 0.5 * gouy_phase(qx.q) + 0.5 * gouy_phase(qy.q)
-        else:
-            phase00 = 0.0
-
-        # normalise input fields to overall power
-        s = np.sqrt(np.sum(np.abs(np.array(list(self.__power_coeffs.values()))) ** 2))
-        for n, m in self.__power_coeffs:
-            self.__power_coeffs[(n, m)] /= s
-
-        # set correct Gouy phase
-        for (n, m), pc in self.__power_coeffs.items():
-            phase = (n + 0.5) * gouy_phase(qx.q) + (m + 0.5) * gouy_phase(qy.q)
-            self.__power_coeffs[(n, m)] = zrotate(pc, phase - phase00)
 
     def __find_src_freq(self, sim):
         # if it's tunable we want to look for the symbol that is just this
@@ -115,7 +93,6 @@ class Laser(Connector, FrequencyGenerator):
     def _get_workspace(self, sim):
         ws = LaserWorkspace(self, sim, True)
         ws.node_id = sim.node_id(self.p1.o)
-        ws.Is = np.eye(sim.nhoms, dtype=np.complex128)
         ws.fsrc_car_idx = -1
 
         if not sim.is_audio:

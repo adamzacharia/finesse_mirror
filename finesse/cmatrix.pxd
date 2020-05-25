@@ -1,6 +1,6 @@
 cimport numpy as np
 from cpython.ref cimport PyObject
-from finesse.cmath cimport complex_t
+from finesse.cymath cimport complex_t
 
 ctypedef np.npy_intp SIZE_t
 
@@ -25,6 +25,9 @@ cdef extern from "klu.h":
         int btf
         int maxwork
         int status
+        double rcond
+        double condest
+        double rgrowth
 
     cdef int klu_l_defaults(klu_l_common* Common)
     cdef klu_l_symbolic *klu_l_analyze(SuiteSparse_long num_eqs,
@@ -47,13 +50,17 @@ cdef extern from "klu.h":
                                      klu_l_common *Common)
 
 
-    cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common);
+    cdef int klu_zl_sort(klu_l_symbolic *Symbolic, klu_l_numeric *Numeric, klu_l_common* Common)
 
     cdef int klu_zl_free_numeric(klu_l_numeric **Numeric, klu_l_common *Common)
     cdef int klu_l_free_symbolic(klu_l_symbolic **Symbolic, klu_l_common *Common)
 
-    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *) ;
-    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * ) ;
+    cdef SuiteSparse_long klu_zl_solve (klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, klu_l_common *)
+    cdef SuiteSparse_long klu_zl_tsolve(klu_l_symbolic *, klu_l_numeric *, SuiteSparse_long, SuiteSparse_long, double *, SuiteSparse_long, klu_l_common * )
+
+    SuiteSparse_long klu_zl_rgrowth (SuiteSparse_long *, SuiteSparse_long *, double *, klu_l_symbolic *, klu_l_numeric *, klu_l_common *)
+    SuiteSparse_long klu_zl_condest (SuiteSparse_long *, double *, klu_l_symbolic *, klu_l_numeric *, klu_l_common *)
+    SuiteSparse_long klu_zl_rcond (klu_l_symbolic *, klu_l_numeric *, klu_l_common *)
 
 cdef class CCSMatrix:
     cdef:
@@ -132,3 +139,6 @@ cdef class KLUMatrix(CCSMatrix):
     cpdef factor(self)
     cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?)
+    cpdef rgrowth(self)
+    cpdef rcond(self)
+    cpdef condest(self)

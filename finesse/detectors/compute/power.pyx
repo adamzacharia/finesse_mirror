@@ -4,13 +4,11 @@ cimport numpy as np
 import numpy as np
 import cython
 
-from finesse.cmath.cmath cimport conj, creal, cimag, cexp, carg, cabs
-from finesse.cmath.cmath cimport sqrt, sin, cos
-from finesse.cmath cimport complex_t
-from finesse.cmath cimport Math
-from finesse.cmath cimport ComplexMath
-from finesse.cmath cimport Gaussian
-from finesse.cmath cimport HOM
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
+from finesse.cymath.complex cimport crotate
+from finesse.cymath.math cimport sqrt, sin, cos, float_eq
+from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
@@ -22,6 +20,8 @@ from finesse.components.matrixfill cimport (
     fptr_c_output,
 )
 from finesse.element cimport Parameter
+from finesse.components.node import NodeType
+from finesse.knm cimport KnmMatrix
 
 cimport finesse.constants
 
@@ -369,12 +369,53 @@ cdef class ADWorkspace(DetectorWorkspace):
     cdef public:
         BaseSimulation sim
         Py_ssize_t idx
-        double sqrt_2epsc0
+        object ntype
+        double scaling
         bint is_f_changing
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
-        self.sqrt_2epsc0 = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+        self.is_f_changing = owner.f.is_changing
+        fval = float(owner.f)
+        fs = []
+        for sim in sims:
+            f = sim.get_frequency_object(fval)
+            if f is not None:
+                fs.append((f, sim))
+
+        if len(fs) == 0:
+            raise Exception(
+                f"Amplitude detector {owner.name} could not find a frequency bin at {owner.f}"
+            )
+        elif len(fs) > 1:
+            raise Exception(
+                f"Amplitude detector {owner.name} found multiple frequency bins at {owner.f}"
+            )
+
+        self.sim = fs[0][1]
+
+        if self.sim.is_modal:
+            try:
+                hom = self.sim.model.mode_index_map[(owner.n, owner.m)]
+            except KeyError:
+                raise Exception(f"HOM (n={owner.n}, m={owner.m}) not found in the model")
+        else:
+            hom = 0
+
+        self.idx = self.sim.field(owner.node, fs[0][0].index, hom)
+
+        if fs[0][0].audio_order == -1:
+            self.set_output_fn(ad_conj_single_field_output)
+        else:
+            self.set_output_fn(ad_single_field_output)
+
+        if owner.node.type == NodeType.OPTICAL:
+            self.scaling = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
+        elif owner.node.type == NodeType.MECHANICAL:
+            self.scaling = self.sim.model_data.x_scale
+        else:
+            self.scaling = 1
+
 
 
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
@@ -383,7 +424,7 @@ ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_outpu
 @cython.initializedcheck(False)
 cdef c_ad_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.sqrt_2epsc0 * ws.sim.out_view[ws.idx]
+    return ws.scaling * ws.sim.out_view[ws.idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
 @cython.boundscheck(False)
@@ -391,7 +432,7 @@ ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_f
 @cython.initializedcheck(False)
 cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.sqrt_2epsc0 * conj(ws.sim.out_view[ws.idx])
+    return ws.scaling * conj(ws.sim.out_view[ws.idx])
 
 
 
@@ -439,6 +480,23 @@ cdef class PDWorkspace(DetectorWorkspace):
         # TODO ddb - I think the mix table only needs to be made once
         # Might need to update if the demod frequencies change
         _create_mix_table(self.num_demod, self.fmix_view)
+
+### NOTE (sjr) Putting KnmDetector workspace and output function here for now
+###            -> seems overkill to make a new .pyx file for just this
+
+cdef class KnmDetectorWorkspace(DetectorWorkspace):
+    cdef public:
+        int n1, m1, n2, m2
+        KnmMatrix knm_matrix
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+knm_detector_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_output)
+cdef c_knm_detector_output(DetectorWorkspace dws):
+    cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
+    return kdws.knm_matrix.coupling(kdws.n1, kdws.m1, kdws.n2, kdws.m2)
+
 
 def mixer_pd_output(PDWorkspace ws,
                     double[::1] freqs,
@@ -559,7 +617,7 @@ cdef complex_t _set_demodulation_phase(
                 )
 
     for mix_index in range(num_mixes):
-        demod_amp += ComplexMath.rotate(zview[mix_index], phi[mix_index])
+        demod_amp += crotate(zview[mix_index], phi[mix_index])
 
     free(phi)
 
@@ -614,7 +672,7 @@ def ad_output(
                 ni = homs[field_idx][0]
                 mi = homs[field_idx][1]
 
-                if HOM.in_mask(ni, mi, mask):
+                if in_mask(ni, mi, mask):
                     continue
 
                 res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
@@ -630,10 +688,10 @@ def ad_output(
                     res += DC.get_DC_out_fast(dc_node_id, freq_idx, field_idx)
 
         else:
-            if HOM.in_mask(n, m, mask):
+            if in_mask(n, m, mask):
                 return res
 
-            field_idx = HOM.field_index(n, m, homs)
+            field_idx = field_index(n, m, homs)
             if field_idx == N:
                 raise ValueError(f"Mode {n}{m} is not being modelled! Unable to "
                                  "detect the amplitude of this mode.")
@@ -669,7 +727,7 @@ cdef complex_t compute_amplitude(
         n = ws.homs[field_idx][0]
         m = ws.homs[field_idx][1]
 
-        if HOM.in_mask(n, m, ws.mask):
+        if in_mask(n, m, ws.mask):
             continue
 
         amplitude += compute_mode_amplitude(
@@ -710,7 +768,7 @@ cdef complex_t compute_amplitude_beats(
 
         # TODO ddb : probably worth changing ws.mask to a list of included
         # mode indicies rather than checking all the time
-        if HOM.in_mask(n1, m1, ws.mask):
+        if in_mask(n1, m1, ws.mask):
             continue
 
         for field_idx_inner in range(N):
@@ -761,10 +819,10 @@ cdef complex_t compute_mode_amplitude(
         for j in range(DC.num_frequencies):
             f2 = DC.frequency_info[j]
             if mixed:
-                if not Math.float_eq(f1.f - f2.f, f_ref):
+                if not float_eq(f1.f - f2.f, f_ref):
                     continue
             else:
-                if not Math.float_eq(f1.f, f2.f):
+                if not float_eq(f1.f, f2.f):
                     continue
 
             transfer[0] |= 1
@@ -777,7 +835,7 @@ cdef complex_t compute_mode_amplitude(
         for j in range(AC.num_frequencies):
             f2 = AC.frequency_info[j]
 
-            if not Math.float_eq(f1.f - f2.f, f_ref):
+            if not float_eq(f1.f - f2.f, f_ref):
                 continue
 
             transfer[0] |= 2
@@ -798,7 +856,7 @@ cdef complex_t compute_mode_amplitude(
             for j in range(DC.num_frequencies):
                 f2 = DC.frequency_info[j]
 
-                if not Math.float_eq(f1.f - f2.f, f_ref):
+                if not float_eq(f1.f - f2.f, f_ref):
                     continue
 
                 transfer[0] |= 2

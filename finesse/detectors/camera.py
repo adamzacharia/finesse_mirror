@@ -5,7 +5,7 @@ The camera types are split into two categories (CCDs and ComplexCameras)
 based on the mathematical implementation shown in :ref:`camera_equations`.
 """
 
-from abc import ABC, abstractmethod
+from abc import ABC
 import numbers
 
 import numpy as np
@@ -14,7 +14,14 @@ import logging
 from finesse.element import model_parameter, Rebuild
 
 from finesse.detectors.general import Detector
-from finesse.detectors.compute.camera import CameraWorkspace
+from finesse.detectors.compute.camera import (
+    CameraWorkspace,
+    CCDWorkspace,
+    CCDLineWorkspace,
+    FieldCameraWorkspace,
+    FieldLineWorkspace,
+    FieldPixelWorkspace,
+)
 from finesse.detectors.compute import (
     field_pixel_output,
     ccd_pixel_output,
@@ -56,15 +63,8 @@ class Camera(Detector, ABC):
         Detector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
         self.__waist_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
-        self._captured_first = False
 
         self._changing_check = set()
-
-        self._state = None
-
-    @abstractmethod
-    def get_output(self, DC, AC):
-        pass
 
     @property
     def is_waist_scaled(self):
@@ -75,9 +75,10 @@ class Camera(Detector, ABC):
         """
         return self.__waist_scaled
 
-    def _on_sim_start(self, DC, AC=None):
-        node_id = DC.node_id(self._node)
+    # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
+    #            if any frequency in DC.frequencies is changing
 
+    def _common_workspace_params(self, DC):
         node_q_map = DC.model.last_trace
         qx, qy, _ = node_q_map[self._node]
 
@@ -88,36 +89,7 @@ class Camera(Detector, ABC):
             x = self.x
             y = self.y
 
-        DC.ws[self] = CameraWorkspace(DC, node_id, self.mask, self._nr, x, y)
-
-    # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
-    #            if any frequency in DC.frequencies is changing
-
-    def _get_workspace(self, DC):
-        ws = DC.ws[self]
-
-        node_q_map = DC.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
-
-        state = (qx, qy)
-        if state != self._state:
-            LOGGER.info(
-                "Geometric state changed, re-computing unm cache in %s workspace.",
-                self.name,
-            )
-            # construct and fill the UnmPrecomputedData struct
-            # which will get used by cache for computing unm
-            # and Gouy phase data
-            ws.pre_compute_geometries(qx, qy)
-            # cache the unm and Gouy phase data at the start of simulation
-            # -> this is reused if beam tracing doesn't change
-            ws.cache()
-
-            self._state = state
-        else:
-            LOGGER.info("Reusing unm cache in %s workspace.", self.name)
-
-        return ws
+        return x, y, qx, qy
 
 
 class Image:
@@ -360,10 +332,6 @@ class CCDCamera(Camera, ABC):
 
         Camera.__init__(self, name, node, w0_scaled, np.float64, shape, **kwargs)
 
-    @abstractmethod
-    def get_output(self, DC, AC):
-        pass
-
 
 class CCD(CCDCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of the intensity.
@@ -397,11 +365,18 @@ class CCD(CCDCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled)
 
-    def get_output(self, DC, AC):
-        ws = self._get_workspace(DC)
-        ccd_output(ws, self._out)
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-        return self._out.copy()
+        x, y, qx, qy = self._common_workspace_params(DC)
+
+        ws = CCDWorkspace(self, sims, x, y, self._out)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
+
+        ws.set_output_fn(ccd_output)
+
+        return ws
 
 
 class CCDScanLine(CCDCamera, ScanLine):
@@ -446,11 +421,18 @@ class CCDScanLine(CCDCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
-    def get_output(self, DC, AC):
-        ws = self._get_workspace(DC)
-        ccd_line_output(ws, self._out)
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-        return self._out.copy()
+        x, y, qx, qy = self._common_workspace_params(DC)
+
+        ws = CCDLineWorkspace(self, sims, x, y, self._out)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
+
+        ws.set_output_fn(ccd_line_output)
+
+        return ws
 
 
 class CCDPixel(CCDCamera, Pixel):
@@ -482,12 +464,18 @@ class CCDPixel(CCDCamera, Pixel):
         Pixel.__init__(self, x, y, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
-        self._changing_check = set((self.x, self.y))
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-    def get_output(self, DC, AC):
-        ws = self._get_workspace(DC)
-        self._out = ccd_pixel_output(ws)
-        return self._out
+        x, y, qx, qy = self._common_workspace_params(DC)
+
+        ws = CameraWorkspace(self, sims, x, y)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
+
+        ws.set_output_fn(ccd_pixel_output)
+
+        return ws
 
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
@@ -545,10 +533,6 @@ class ComplexCamera(Camera, ABC):
 
         return freq
 
-    @abstractmethod
-    def get_output(self, DC, AC):
-        pass
-
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
 class FieldCamera(ComplexCamera, Image):
@@ -586,15 +570,19 @@ class FieldCamera(ComplexCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-    def get_output(self, DC, AC):
-        freq = self._get_frequency(DC)
-        if freq is None:
-            return None
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-        ws = self._get_workspace(DC)
-        field_camera_output(ws, freq.f, self._out)
+        x, y, qx, qy = self._common_workspace_params(DC)
+        f = self._get_frequency(DC)
 
-        return self._out.copy()
+        ws = FieldCameraWorkspace(self, sims, x, y, f.f, self._out)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
+
+        ws.set_output_fn(field_camera_output)
+
+        return ws
 
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
@@ -642,15 +630,19 @@ class FieldScanLine(ComplexCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-    def get_output(self, DC, AC):
-        freq = self._get_frequency(DC)
-        if freq is None:
-            return None
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-        ws = self._get_workspace(DC)
-        field_line_output(ws, freq.f, self._out)
+        x, y, qx, qy = self._common_workspace_params(DC)
+        f = self._get_frequency(DC)
 
-        return self._out.copy()
+        ws = FieldLineWorkspace(self, sims, x, y, f.f, self._out)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
+
+        ws.set_output_fn(field_line_output)
+
+        return ws
 
 
 @model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
@@ -684,18 +676,19 @@ class FieldPixel(ComplexCamera, Pixel):
         Pixel.__init__(self, x, y, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-        self._changing_check.add(self.x)
-        self._changing_check.add(self.y)
+    def _get_workspace(self, sims):
+        DC = sims[0]
 
-    def get_output(self, DC, AC):
-        freq = self._get_frequency(DC)
-        if freq is None:
-            return None
+        x, y, qx, qy = self._common_workspace_params(DC)
+        f = self._get_frequency(DC)
 
-        ws = self._get_workspace(DC)
-        self._out = field_pixel_output(ws, freq.f)
+        ws = FieldPixelWorkspace(self, sims, x, y, f.f)
+        ws.pre_compute_geometries(qx, qy)
+        ws.cache()
 
-        return self._out
+        ws.set_output_fn(field_pixel_output)
+
+        return ws
 
 
 def _check_limits(value):

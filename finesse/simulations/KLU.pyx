@@ -9,6 +9,7 @@ import logging
 import numpy as np
 import gc
 
+from finesse import _CONFIG
 from finesse.cmatrix import KLUMatrix
 from finesse.cmatrix cimport KLUMatrix
 from finesse.simulations.basematrix cimport BaseMatrixSimulation
@@ -16,10 +17,64 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
+from finesse.detectors.general import Detector
+from finesse.components.matrixfill import DetectorWorkspace
+
+class KLUStatWorkspace(DetectorWorkspace):
+    pass
+
+class KLUStatsDetector(Detector):
+    """
+    A detector that can be used to output some of the KLU solver statistics.
+    """
+
+    def __init__(self, name, matrix, stat):
+        Detector.__init__(self, name, None, dtype=np.float64, label="a.u")
+        self.stat = stat.lower()
+        self.matrix = matrix.lower()
+        if matrix.lower() not in ('carrier', 'signal'):
+            raise Exception("Matrix setting must be either `carrier` or `signal`")
+        if stat.lower() not in ('rcond', 'growth', 'condest'):
+            raise Exception("Matrix setting must be either 'rcond', 'growth', or 'condest'")
+
+    def _get_workspace(self, sims):
+        ws = KLUStatWorkspace(self, sims)
+
+        for sim in sims:
+            if self.matrix == sim.name:
+                ws.sim = sim
+                break
+        ws.fn = getattr(sim, self.stat)
+        ws.set_output_fn(self.fill)
+        return ws
+
+    def fill(self, ws):
+        return ws.fn()
+
 cdef class KLUSimulation(BaseMatrixSimulation):
+    cdef double prev_rcond
+    cdef double rcond_diff_lim
+
     cdef solve(self):
-        self._M.refactor()
+        cdef double rcond = self._M.rcond()
+        cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
+
+        if diff > self.rcond_diff_lim:
+            self._M.factor()
+            self.prev_rcond = rcond
+        else:
+            self._M.refactor()
+
         self._M.solve()
+
+    def rcond(self):
+        return self._M.rcond()
+
+    def condest(self):
+        return self._M.condest()
+
+    def rgrowth(self):
+        return self._M.rgrowth()
 
     def __enter__(self):
         """
@@ -44,6 +99,8 @@ cdef class KLUSimulation(BaseMatrixSimulation):
 
         self.initial_fill()
         self._M.factor()
+        self.prev_rcond = self._M.rcond()
+        self.rcond_diff_lim = float(_CONFIG['klu']['rcond_diff_lim'])
         self.fill_rhs()
         self.solve()
 

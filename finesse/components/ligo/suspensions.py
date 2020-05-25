@@ -1,0 +1,130 @@
+from finesse.components import Connector, NodeType
+from finesse.components.mechanical import MIMOTFWorkspace, mimo_fill
+import importlib.resources as pkg_resources
+
+TRIPLE_DATA = (
+    None  # Global for storing the triple pendulum data so we don't keep reloading it
+)
+
+
+def node_2_ligo_node(io, node, name_map={}):
+    """Maps a Finesse node to a LIGO suspension model
+    degree of freedom string, i.e. in.gnd.disp.L
+    """
+    if node.name.startswith("F_"):
+        _type = "drive"
+        dof = node.name[2:]
+    else:
+        _type = "disp"
+        dof = node.name
+    mapp = {"z": "L", "yaw": "Y", "pitch": "P"}
+    return "{io}.{port}.{_type}.{dof}".format(
+        io=io,
+        port=name_map.get(node.port.name, node.port.name),
+        _type=_type,
+        dof=mapp[dof.lower()],
+    )
+
+
+class LIGOTripleSuspension(Connector):
+    """A mechanics element that represents a LIGO Triple suspension.
+
+    LIGO Triple version 20140304TMproductionTM
+    generate_TRIPLE_Model_Production.m
+    SVN REV 10312
+    https://redoubt.ligo-wa.caltech.edu/svn/sus/trunk/QUAD/Common/MatlabTools
+
+    The Matlab code above was run to generate the state space model which
+    was exported to Python. The Python Controls toolbox was then used
+    to generate the transfer-function coefficients and stored in a Pickled
+    file which this object accesses.
+
+    The component being suspended must have a mechanical port with
+    nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
+
+    This mechanics element provides access to the ground (`gnd` port)
+    and penultimate (`pum` port) mass stages for injecting in
+    displacement noise or feedback signals for controlling the test
+    (`tst` port) mass.
+    """
+
+    def __init__(self, name, mech_port):
+        super().__init__(name)
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("tst", NodeType.MECHANICAL)
+        self.tst._add_node("z", None, mech_port.z)
+        self.tst._add_node("yaw", None, mech_port.yaw)
+        self.tst._add_node("pitch", None, mech_port.pitch)
+        self.tst._add_node("F_z", None, mech_port.F_z)
+        self.tst._add_node("F_yaw", None, mech_port.F_yaw)
+        self.tst._add_node("F_pitch", None, mech_port.F_pitch)
+        # Suspension point ground port
+        self._add_port("gnd", NodeType.MECHANICAL)
+        self.gnd._add_node("z", None)
+        self.gnd._add_node("yaw", None)
+        self.gnd._add_node("pitch", None)
+        # Penultimate mass port
+        self._add_port("pum", NodeType.MECHANICAL)
+        self.pum._add_node("F_z", None)
+        self.pum._add_node("F_yaw", None)
+        self.pum._add_node("F_pitch", None)
+
+        global TRIPLE_DATA
+        if TRIPLE_DATA is None:
+            import bz2
+            import control
+            import pickle
+            from . import data
+
+            # Load some data in and process it
+            ss = pickle.loads(
+                bz2.decompress(
+                    pkg_resources.read_binary(data, "ligo_triple_suspension_ss.pbz2")
+                )
+            )
+            tfs = control.ss2tf(ss["A"], ss["B"], ss["C"], ss["D"],)
+            TRIPLE_DATA = (tfs, ss["inputs"], ss["outputs"])
+
+        self.tfs, self.inputs, self.outputs = TRIPLE_DATA
+
+        # Add in connections for GND/PUM coupling into TST
+        for i in self.gnd.nodes + self.pum.nodes:
+            for o in self.tst.nodes:
+                # Sus model computes how PUM/GND couple
+                # into TST displacement
+                if not o.name.startswith("F_"):
+                    self._register_node_coupling(
+                        f"{i.full_name}__{o.full_name}".replace(".", "_"), i, o
+                    )
+        # Add in TST drives to TST displacements
+        # coupling and cross-coupling
+        for i in self.tst.nodes:
+            if i.name.startswith("F_"):  # drives only
+                for o in self.tst.nodes:
+                    if not o.name.startswith("F_"):  # disp only
+                        self._register_node_coupling(
+                            f"{i.full_name}__{o.full_name}".replace(".", "_"), i, o
+                        )
+
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
+            N = len(self._registered_connections)
+            ws = MIMOTFWorkspace(self, sim, refill, N)
+            ws.set_fill_fn(mimo_fill)
+
+            ws.set_denominator(self.tfs.den[0][0])
+            name_map = {n.port.name: "tst" for n in self.tst.nodes}
+
+            # Setup the TFs for filling
+            for j, (i, o) in enumerate(self._registered_connections.values()):
+                i = self.nodes[i]
+                o = self.nodes[o]
+                idx = self.inputs[node_2_ligo_node("in", i, name_map)]
+                odx = self.outputs[node_2_ligo_node("out", o, name_map)]
+                ws.add_numerator(self.tfs.num[odx][idx])
+            return ws
+        else:
+            return None

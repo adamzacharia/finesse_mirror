@@ -22,6 +22,7 @@ from finesse.components import (
     Port,
     Connector,
     Space,
+    Surface,
     Mirror,
     Beamsplitter,
     FrequencyGenerator,
@@ -53,7 +54,8 @@ from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
 from finesse.tracing import Tracer
-from finesse.utilities import valid_name, pairwise, make_modes, insert_modes, ngettext
+from finesse.utilities import valid_name, pairwise, ngettext
+from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
 
@@ -72,30 +74,9 @@ class Model:
 
     This class stores the interferometer configuration as a directed graph and contains methods to
     interface with this data structure.
-
-    Parameters
-    ----------
-    maxtem : int, optional
-        The maximum transverse electromagnetic mode order, defaults to `None` indicating a plane
-        wave model. If this value is specified, then the model will automatically be switched to a
-        modal basis.
-
-    selected_modes : sequence or str, optional
-        Specific HOMs to select for modelling. Can be given as a sequence of strings (e.g: ``["00",
-        "21"]`` to select the TEM00 and TEM21 modes), or a sequence of two-element tuples (e.g:
-        ``[(0,0), (1, 3)]`` to select the TEM00 and TEM13 modes).
-
-        OR a string identifier for the type of modes to include. This can
-        be one of `"even"`, `"odd"`, `"tangential"`, `"sagittal"`, `"x"` or `"y"`.
-
-    Notes
-    -----
-    If both `maxtem` and `selected_modes` are `None` then the model will represent a plane-wave
-    model, otherwise it will be a modal model. Note that this can be altered after construction via
-    :attr:`Model.maxtem` or :meth:`Model.select_modes`.
     """
 
-    def __init__(self, maxtem=None, selected_modes=None):
+    def __init__(self):
         # graph storage
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
@@ -119,26 +100,11 @@ class Model:
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self.__homs_map = OrderedDict()
+        self.__spatial_type = SpatialType.PLANE
         self.__update_homs_map()
+        self.__mode_setting = {}
 
         self.alternate_name_map = {}
-
-        if maxtem is not None and selected_modes is not None:
-            raise ValueError(
-                f"maxtem and selected_modes arguments cannot be "
-                "specified simulataneously."
-            )
-
-        # set to plane-wave model here just for initialisation reasons, this
-        # will be reset in either maxtem setter or self.select_modes method anyway
-        # if either of these arguments were specified
-        self.__spatial_type = SpatialType.PLANE
-        self.__maxtem = None
-
-        if maxtem is not None:
-            self.maxtem = maxtem
-        if selected_modes is not None:
-            self.select_modes(selected_modes)
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
@@ -509,6 +475,10 @@ class Model:
         self.select_modes(value)
 
     @property
+    def modes_setting(self):
+        return self.__mode_setting
+
+    @property
     def mode_index_map(self):
         """An ordered dictionary where the key type is the modes in the model
         and the mapped type is the index of the mode.
@@ -517,49 +487,16 @@ class Model:
         """
         return self.__homs_map
 
-    @property
-    def maxtem(self):
-        """The maximum Tranverse Electro-magnetic Mode (TEM) order
-        associated with the model.
-
-        :getter: Returns the maximum modal order of the model.
-        :setter: Sets the maximum modal order of the model by
-                 filling :attr:`Model.homs` with all the mode indices
-                 up to the specified order.
-        """
-        return self.__maxtem
-
     def __update_homs_map(self):
         self.__homs_map.clear()
         for i, (n, m) in enumerate(self.__homs):
             self.__homs_map[(n, m)] = i
 
+    # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
     def __update_custom_diode_beats(self):
         for det in self.__detectors:
             if isinstance(det, detectors.CustomPD):
                 det.construct_beats()
-
-    @maxtem.setter
-    def maxtem(self, value):
-        if value is None or (isinstance(value, str) and value.casefold() == "off"):
-            if self.__spatial_type == SpatialType.MODAL:
-                self.__spatial_type = SpatialType.PLANE
-                LOGGER.info(
-                    f"Turning off HOMs --> switching model: {self!r} to plane waves"
-                )
-            self.__homs = np.zeros(1, dtype=(np.intc, 2))
-            self.__maxtem = None
-
-        else:
-            if self.__spatial_type == SpatialType.PLANE:
-                self.__spatial_type = SpatialType.MODAL
-                LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
-
-            self.__homs = make_modes(maxtem=value)
-            self.__maxtem = value
-
-        self.__update_homs_map()
-        self.__update_custom_diode_beats()
 
     def include_modes(self, modes):
         """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array
@@ -577,14 +514,32 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
-        self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
+        self.__mode_setting["include"] = modes
 
-    def select_modes(self, select=None, maxtem=None):
+    def remove_modes(self, modes):
+        """Removes the mode indices in `modes` from the :attr:`.Model.homs` array.
+
+        Parameters
+        ----------
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
+        """
+        self.__homs = remove_modes(self.__homs, modes)
+        self.__mode_setting["remove"] = modes
+
+    def switch_off_homs(self):
+        """Turns off HOMs, switching the model to a plane wave basis."""
+        LOGGER.info("Turning off HOMs --> switching model to plane wave.")
+        self.__homs = np.zeros(1, dtype=(np.intc, 2))
+        self.__spatial_type = SpatialType.PLANE
+
+    def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
         """Select the HOM indices to include in the model.
 
         Parameters
         ----------
-        select : sequence, str, optional; default: None
+        modes : sequence, str, optional; default: None
             Identifier for the mode indices to generate. This can be:
 
             - An iterable of mode indices, where each element in the iterable must unpack to two
@@ -594,46 +549,73 @@ class Model:
             "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
-            Optional maximum mode order, applicable only for when `select` is a string. This is
-            ignored if `select` is not a string. If `select` is not a string and this is None then
-            the models' :attr:`.Model.maxtem` value will be used.
+            Optional maximum mode order.
+
+        include : sequence, str
+            A single mode index pair, or an iterable of mode indices, to include. Each
+            element must unpack to two integer convertible values.
+
+        remove : sequence, str
+            A single mode index pair, or an iterable of mode indices, to remove. Each
+            element must unpack to two integer convertible values.
 
         See Also
         --------
         Model.include_modes : Insert mode indices into :attr:`Model.homs` at the
                               correct (sorted) positions.
 
+        Model.remove_modes : Remove mode index pairs from the model.
+
         Examples
         --------
 
         See :func:`finesse.utilities.homs.make_modes`.
         """
-        # FIXME: remove this check once this method supports arbitrary mode definitions as discussed
-        # in #132...
-        if select is None:
-            LOGGER.warning("Ignoring select=None until #132 is implemented.")
-            self.maxtem = maxtem
-            return
-
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
-            LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
+            LOGGER.info("Turning on HOMs --> switching model to modal.")
 
-        if maxtem is None:
-            maxtem = self.maxtem
-
-        if not isinstance(select, str):
-            self.__homs = make_modes(select)
-            self.__maxtem = np.max(self.__homs[:, 0] + self.__homs[:, 1])
-        else:
+        clear_modes_setting = False
+        if modes is None:  # maxtem
             if maxtem is None:
-                maxtem = self.maxtem
+                self.switch_off_homs()
+                clear_modes_setting = True
 
-            self.__homs = make_modes(select, maxtem)
-            self.__maxtem = maxtem
+            self.__homs = make_modes(maxtem=maxtem)
+
+        elif isinstance(modes, str):  # identifier
+            if modes.casefold() == "off":
+                self.switch_off_homs()
+                clear_modes_setting = True
+            else:
+                if maxtem is None:
+                    raise ValueError(
+                        "Argument maxtem must be specified for "
+                        f"modes argument of {modes}"
+                    )
+
+                self.__homs = make_modes(modes, maxtem)
+        else:  # iterable of mode indices
+            self.__homs = make_modes(modes)
+
+        if include is not None:
+            self.include_modes(include)
+
+        if remove is not None:
+            self.remove_modes(remove)
 
         self.__update_homs_map()
+        # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
         self.__update_custom_diode_beats()
+
+        # remember the modes setting for use in the unparser
+        if clear_modes_setting:
+            self.__mode_setting.clear()
+        else:
+            self.__mode_setting["modes"] = modes
+            self.__mode_setting["maxtem"] = maxtem
+            self.__mode_setting["include"] = include
+            self.__mode_setting["remove"] = remove
 
     def add_all_ad(self, node, f=0):
         """Adds amplitude detectors at the specified `node` and frequency `f`
@@ -1048,6 +1030,14 @@ class Model:
                 self.__add_connection_to_graph(key, From, To, obj)
 
             self._update_optical_network()
+
+            # Need to re-calculate symbolic ABCD matrices for connected
+            # surfaces now that refractive index symbols are different
+            if isinstance(obj, Space):
+                if isinstance(obj.p1.i.component, Surface):
+                    obj.p1.i.component._resymbolise_ABCDs()
+                if isinstance(obj.p2.o.component, Surface):
+                    obj.p2.o.component._resymbolise_ABCDs()
 
             # self.__spaces._unfreeze()
             #
@@ -2526,11 +2516,15 @@ class Model:
         for node, gauss in gausses.items():
             qx = gauss.qx
             qy = gauss.qy
-            trace_results[node] = TraceDataEntry(qx, qy, gauss.state)
+            entry = TraceDataEntry(qx, qy, gauss.state)
+            trace_results[node] = entry
+            # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+            self._tracer._update_simulation_entry(node, entry)
             if set_symmetric:
-                trace_results[node.opposite] = TraceDataEntry(
-                    qx.reverse(), qy.reverse(), gauss.state
-                )
+                entry_opp = TraceDataEntry(qx.reverse(), qy.reverse(), gauss.state)
+                trace_results[node.opposite] = entry_opp
+                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                self._tracer._update_simulation_entry(node.opposite, entry_opp)
 
         for cav in cavities:
             if not cav.is_stable or cav.is_critical:
@@ -2546,12 +2540,18 @@ class Model:
                 continue
 
             if cav.source not in trace_results:
-                trace_results[cav.source] = TraceDataEntry(
-                    cav.qx, cav.qy, BeamParamSetState.AUTO
-                )
+                entry = TraceDataEntry(cav.qx, cav.qy, BeamParamSetState.AUTO)
+                trace_results[cav.source] = entry
+                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                self._tracer._update_simulation_entry(cav.source, entry)
                 if set_symmetric:
-                    trace_results[cav.source.opposite] = TraceDataEntry(
+                    entry_opp = TraceDataEntry(
                         cav.qx.reverse(), cav.qy.reverse(), BeamParamSetState.AUTO,
+                    )
+                    trace_results[cav.source.opposite] = entry_opp
+                    # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
+                    self._tracer._update_simulation_entry(
+                        cav.source.opposite, entry_opp
                     )
 
             LOGGER.info("Tracing the beam inside cavity: %s", cav.name)
