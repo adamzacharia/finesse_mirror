@@ -4,18 +4,6 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SubCCSMatrixViewDiagonal
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    SubCCSMatrixViewDiagonal.from_idx
-    SubCCSMatrixViewDiagonal.to_idx
-    SubCCSMatrixViewDiagonal.shape
-    SubCCSMatrixViewDiagonal.view

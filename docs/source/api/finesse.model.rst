@@ -6,16 +6,14 @@
 
 .. currentmodule:: finesse.model
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: model/
 
     Model
 
-Dataclasses
-===========
+.. rubric:: Dataclasses
 
 .. autosummary::
     :toctree: model/

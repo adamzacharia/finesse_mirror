@@ -4,20 +4,18 @@
 
 .. currentmodule:: finesse.components.cavity
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Cavity
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Cavity.path
     Cavity.source
-    Cavity.target
+    Cavity.via
     Cavity.ABCD
     Cavity.ABCDx
     Cavity.ABCDy
@@ -29,6 +27,7 @@ Properties
     Cavity.finesse
     Cavity.FSR
     Cavity.FWHM
+    Cavity.storage_time
     Cavity.pole
     Cavity.mode_separation
     Cavity.mode_separation_x
@@ -49,11 +48,13 @@ Properties
     Cavity.is_critical_x
     Cavity.is_critical_y
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     Cavity.__init__
     Cavity.initialise
+    Cavity.any_changing_params
+    Cavity.cache_numeric_ABCDs
+    Cavity.clear_ABCD_cache

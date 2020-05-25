@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.gaussian
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BeamParam
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -22,8 +20,7 @@ Properties
     BeamParam.divergence
     BeamParam.Rc
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

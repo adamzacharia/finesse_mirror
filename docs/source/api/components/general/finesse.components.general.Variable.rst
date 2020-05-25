@@ -4,15 +4,6 @@
 
 .. currentmodule:: finesse.components.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Variable
-
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Variable.ref

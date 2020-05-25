@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.element
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: element/
@@ -19,20 +18,12 @@ Classes
     Parameter
     ModelElement
 
-Enums
-=====
-
-.. autosummary::
-    :toctree: element/
-
-    Rebuild
-
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/
 
     display
+    evaluate
     as_symbol
     model_parameter

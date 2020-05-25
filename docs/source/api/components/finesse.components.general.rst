@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.general
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: general/
@@ -17,8 +16,7 @@ Classes
     Variable
     Surface
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: general/
@@ -26,8 +24,7 @@ Enums
     CouplingType
     InteractionType
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

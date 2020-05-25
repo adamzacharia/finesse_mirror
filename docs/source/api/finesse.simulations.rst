@@ -8,6 +8,7 @@
     :toctree: simulations/
 
     finesse.simulations.KLU
+    finesse.simulations.access
     finesse.simulations.base
     finesse.simulations.basematrix
     finesse.simulations.debug

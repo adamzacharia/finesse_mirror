@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.detectors.motion_detector
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: motion_detector/

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.simulations.digraph
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DigraphSimulationReducing
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

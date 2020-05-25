@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.knmdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: KnmDetector
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    KnmDetector.__init__
-    KnmDetector.get_output

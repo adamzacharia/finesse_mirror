@@ -19,7 +19,7 @@ exclude:
     files: ['^_', '^\.', 'version', 'test']
     subpkgs: ['^_', '^\.', 'version', 'test']
 
-    classes: ["Math", "ComplexMath", "Gaussian", "HOM"]
+    classes: []
     enums: []
     dataclasses: []
     methods: []

@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.solutions.array
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: array/
 
+    ArraySolutionSet
     ArraySolution

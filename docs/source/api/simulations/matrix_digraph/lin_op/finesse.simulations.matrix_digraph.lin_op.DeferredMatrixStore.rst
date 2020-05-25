@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.lin_op
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DeferredMatrixStore
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     DeferredMatrixStore.matrix
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

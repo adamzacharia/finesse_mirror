@@ -6,16 +6,14 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SRE_presolved_CSC
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: SRE_presolved_CSC/
 
     SREPresolvedCSC
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

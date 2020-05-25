@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.detectors.cavity_detector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CavityPropertyDetector
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -18,12 +16,3 @@ Properties
     CavityPropertyDetector.needs_fields
     CavityPropertyDetector.detecting
     CavityPropertyDetector.cavity
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    CavityPropertyDetector.__init__
-    CavityPropertyDetector.get_output

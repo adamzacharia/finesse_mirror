@@ -4,24 +4,13 @@
 
 .. currentmodule:: finesse.detectors.gouy
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Gouy
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Gouy.needs_fields
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    Gouy.__init__
-    Gouy.get_output

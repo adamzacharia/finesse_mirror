@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.components.nothing
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: nothing/
 
+    NothingWorkspace
     Nothing

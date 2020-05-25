@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.tree
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: tree/

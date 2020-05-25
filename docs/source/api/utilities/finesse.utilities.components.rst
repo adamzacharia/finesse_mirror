@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.utilities.components
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

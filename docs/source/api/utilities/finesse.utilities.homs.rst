@@ -6,11 +6,11 @@
 
 .. currentmodule:: finesse.utilities.homs
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/
 
     make_modes
     insert_modes
+    remove_modes

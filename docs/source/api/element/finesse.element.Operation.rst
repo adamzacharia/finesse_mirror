@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.element
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Operation
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

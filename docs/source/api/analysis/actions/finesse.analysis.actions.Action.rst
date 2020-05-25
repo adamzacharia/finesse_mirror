@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Action
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Action.name
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -26,4 +23,5 @@ Methods
     Action.__init__
     Action.copy_info
     Action.fill_info
+    Action.setup
     Action.run

@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.components.laser
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Laser
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Laser.power_coeffs
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

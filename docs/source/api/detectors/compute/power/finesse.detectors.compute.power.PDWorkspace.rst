@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.detectors.compute.power
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: PDWorkspace

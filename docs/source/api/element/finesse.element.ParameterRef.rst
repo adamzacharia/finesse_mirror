@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.element
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ParameterRef
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -19,8 +17,7 @@ Properties
     ParameterRef.name
     ParameterRef.owner
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

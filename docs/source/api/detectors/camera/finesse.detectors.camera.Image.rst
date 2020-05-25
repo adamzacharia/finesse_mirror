@@ -4,22 +4,20 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Image
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Image.x
     Image.y
+    Image.resolution
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

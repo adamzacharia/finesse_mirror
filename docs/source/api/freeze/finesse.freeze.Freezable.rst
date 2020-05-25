@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.freeze
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Freezable

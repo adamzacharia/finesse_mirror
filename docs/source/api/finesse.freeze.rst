@@ -6,16 +6,14 @@
 
 .. currentmodule:: finesse.freeze
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: freeze/
 
     Freezable
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

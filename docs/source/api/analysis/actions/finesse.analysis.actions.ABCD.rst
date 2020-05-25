@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ABCD
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

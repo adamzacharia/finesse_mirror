@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.laser
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: laser/

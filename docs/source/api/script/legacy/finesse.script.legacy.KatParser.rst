@@ -4,17 +4,6 @@
 
 .. currentmodule:: finesse.script.legacy
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: KatParser
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    KatParser.__init__
-    KatParser.parse
-    KatParser.parse_file

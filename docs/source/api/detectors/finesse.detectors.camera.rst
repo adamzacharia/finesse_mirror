@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: camera/

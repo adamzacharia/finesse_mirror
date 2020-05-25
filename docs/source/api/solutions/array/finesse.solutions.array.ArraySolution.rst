@@ -4,24 +4,22 @@
 
 .. currentmodule:: finesse.solutions.array
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ArraySolution
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
+    ArraySolution.data
     ArraySolution.axes
     ArraySolution.entries
     ArraySolution.shape
     ArraySolution.outputs
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

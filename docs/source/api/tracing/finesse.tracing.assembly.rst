@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.tracing.assembly
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: assembly/

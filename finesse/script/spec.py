@@ -349,11 +349,6 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         ------
         list
             The script lines for the next variation.
-
-        Returns
-        -------
-        None
-            If the container in its current state has no kat script representation.
         """
         # The raw (un-dereferenced) parameter values.
         param_values = self._param_values(container, full=full)

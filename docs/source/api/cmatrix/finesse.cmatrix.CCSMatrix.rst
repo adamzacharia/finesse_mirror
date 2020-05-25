@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CCSMatrix
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -19,8 +17,7 @@ Properties
     CCSMatrix.indexes
     CCSMatrix.name
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -31,8 +28,9 @@ Methods
     CCSMatrix.add_diagonal_elements
     CCSMatrix.set_rhs
     CCSMatrix.construct
-    CCSMatrix.get_matrix
     CCSMatrix.get_matrix_elements
     CCSMatrix.print_matrix
     CCSMatrix.print_rhs
     CCSMatrix.clear_rhs
+    CCSMatrix.factor
+    CCSMatrix.refactor

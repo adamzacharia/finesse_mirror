@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ComplexCamera
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    ComplexCamera.__init__
-    ComplexCamera.get_output

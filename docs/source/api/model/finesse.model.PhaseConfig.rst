@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.model
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: PhaseConfig

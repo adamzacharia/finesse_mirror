@@ -6,16 +6,15 @@
 
 .. currentmodule:: finesse.detectors.bpdetector
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: bpdetector/
 
+    BeamPropertyDetectorWorkspace
     BeamPropertyDetector
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: bpdetector/

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.detectors.motion_detector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: MotionDetector
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -6,26 +6,9 @@
 
 .. currentmodule:: finesse.components.isolator
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: isolator/
 
     Isolator
-
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: isolator/
-
-    IsolatorWorkspace
-
-Enums
-=====
-
-.. autosummary::
-    :toctree: isolator/
-
-    KnmIsolatorNodeDirection

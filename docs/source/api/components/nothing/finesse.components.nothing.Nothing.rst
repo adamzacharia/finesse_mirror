@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.nothing
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Nothing

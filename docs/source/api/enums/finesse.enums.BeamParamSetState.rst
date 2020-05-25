@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.enums
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BeamParamSetState

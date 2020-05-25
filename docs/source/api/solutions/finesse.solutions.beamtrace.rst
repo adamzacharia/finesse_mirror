@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.solutions.beamtrace
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: beamtrace/

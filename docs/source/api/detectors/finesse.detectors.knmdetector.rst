@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.detectors.knmdetector
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: knmdetector/

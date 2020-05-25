@@ -6,21 +6,9 @@
 
 .. currentmodule:: finesse.script.parser
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: parser/
 
     KatParser
-
-Functions
-=========
-
-.. autosummary::
-    :toctree: generated/
-
-    maxtem
-    lambda0
-    modes
-    startnode

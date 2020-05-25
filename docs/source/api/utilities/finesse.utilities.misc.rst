@@ -6,12 +6,19 @@
 
 .. currentmodule:: finesse.utilities.misc
 
-Functions
-=========
+.. rubric:: Classes
+
+.. autosummary::
+    :toctree: misc/
+
+    Singleton
+
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/
 
+    calltracker
     construct_grids
     valid_name
     check_name
@@ -19,3 +26,4 @@ Functions
     find
     find_nearest
     ngettext
+    option_list

@@ -6,18 +6,9 @@
 
 .. currentmodule:: finesse.components.beamsplitter
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: beamsplitter/
 
     Beamsplitter
-
-Enums
-=====
-
-.. autosummary::
-    :toctree: beamsplitter/
-
-    KnmBSNodeDirection

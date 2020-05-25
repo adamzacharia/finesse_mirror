@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.node
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: node/
@@ -18,8 +17,7 @@ Classes
     ElectricalNode
     OpticalNode
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: node/

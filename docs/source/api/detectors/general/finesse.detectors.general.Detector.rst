@@ -4,25 +4,23 @@
 
 .. currentmodule:: finesse.detectors.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Detector
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Detector.needs_fields
+    Detector.node
     Detector.dtype
     Detector.dtype_shape
     Detector.unit
     Detector.label
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -31,4 +29,3 @@ Methods
     Detector.mask
     Detector.select_mask
     Detector.add_to_mask
-    Detector.get_output

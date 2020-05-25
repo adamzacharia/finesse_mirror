@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.tracing.tracer
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: tracer/

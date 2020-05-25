@@ -6,16 +6,14 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.lin_op
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: lin_op/
 
     DeferredMatrixStore
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: lin_op/

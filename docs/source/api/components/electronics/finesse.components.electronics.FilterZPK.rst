@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.electronics
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: FilterZPK
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

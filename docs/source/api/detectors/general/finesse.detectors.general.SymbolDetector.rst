@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.detectors.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SymbolDetector
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.basematrix
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: basematrix/

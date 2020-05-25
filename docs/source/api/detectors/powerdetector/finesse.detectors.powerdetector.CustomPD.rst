@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.detectors.powerdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CustomPD
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

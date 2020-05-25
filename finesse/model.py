@@ -1808,6 +1808,12 @@ class Model:
         # beam trace regions instead of raising an exception
         self.__beam_trace_args["invalid_action"] = "mask"
 
+        # make sure a new trace is performed in BaseSimulation.initialise so that
+        # entries corresponding to previous trace aren't attempted to be accessed
+        self._trace_changed = True
+        self._retrace_required = True
+        self.__last_trace = None
+
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
         )

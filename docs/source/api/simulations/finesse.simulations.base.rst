@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.simulations.base
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: base/
 
+    ModelData
     BaseSimulation

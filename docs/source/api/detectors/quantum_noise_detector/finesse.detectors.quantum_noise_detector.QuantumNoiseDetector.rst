@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.detectors.quantum_noise_detector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: QuantumNoiseDetector
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

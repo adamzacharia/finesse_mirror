@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.node
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Node
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -24,8 +22,7 @@ Properties
     Node.tag
     Node.component
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -4,15 +4,15 @@
 
 .. currentmodule:: finesse.simulations.KLU
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: KLUSimulation
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
-    KLUSimulation.solve
+    KLUSimulation.rcond
+    KLUSimulation.condest
+    KLUSimulation.rgrowth

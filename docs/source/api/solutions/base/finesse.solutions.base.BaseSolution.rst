@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.solutions.base
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BaseSolution

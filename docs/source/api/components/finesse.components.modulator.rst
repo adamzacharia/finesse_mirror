@@ -6,18 +6,9 @@
 
 .. currentmodule:: finesse.components.modulator
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: modulator/
 
     Modulator
-
-Enums
-=====
-
-.. autosummary::
-    :toctree: modulator/
-
-    KnmModulatorNodeDirection

@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.detectors.quantum_noise_detector
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: quantum_noise_detector/

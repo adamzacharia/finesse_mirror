@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.signal
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: signal/

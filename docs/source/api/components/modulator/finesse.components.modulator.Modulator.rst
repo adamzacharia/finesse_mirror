@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.modulator
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Modulator
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

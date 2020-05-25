@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: FieldCamera
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    FieldCamera.__init__
-    FieldCamera.get_output

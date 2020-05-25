@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.isolator
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Isolator

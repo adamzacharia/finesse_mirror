@@ -4,17 +4,17 @@
 
 .. currentmodule:: finesse.element
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ModelElement
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     ModelElement.parameters
+    ModelElement.default_model_parameter
     ModelElement.name
+    ModelElement.ref
     ModelElement.has_model

@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.detectors.gouy
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: gouy/
 
+    GouyWorkspace
     Gouy

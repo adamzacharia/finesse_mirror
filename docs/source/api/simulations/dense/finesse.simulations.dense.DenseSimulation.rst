@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.simulations.dense
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DenseSimulation
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

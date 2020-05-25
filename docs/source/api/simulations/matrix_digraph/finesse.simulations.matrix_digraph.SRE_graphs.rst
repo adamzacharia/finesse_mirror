@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SRE_graphs
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

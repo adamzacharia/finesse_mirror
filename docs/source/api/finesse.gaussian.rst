@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.gaussian
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: gaussian/
@@ -15,8 +14,7 @@ Classes
     Gauss
     BeamParam
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/
