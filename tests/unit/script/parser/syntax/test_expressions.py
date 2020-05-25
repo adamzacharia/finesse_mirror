@@ -4,102 +4,114 @@ These are tests of the expression syntax only, not the evaluated values. For val
 `unit/script/parser/test_expressions.py`.
 """
 
-from finesse.element import FUNCTIONS, CONSTANTS, Constant
+import pytest
+from finesse.script import KatParserError
+from finesse.element import CONSTANTS
+from ...data import (
+    UNARY_INTEGERS,
+    UNARY_FLOATS,
+    UNARY_IMAGINARIES,
+    UNARY_COMPLEX,
+    COMPLEX,
+    NUMBER_EXPRESSIONS,
+    FUNCTION_EXPRESSIONS,
+    PARENTHESISED_EXPRESSIONS,
+)
 
 
-def test_expressions_with_numbers(parser, mock_parser_fakebuild):
-    """Test that expressions are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5+5")) == (
-        [Constant(5) + Constant(5)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5-5")) == (
-        [Constant(5) - Constant(5)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5*5")) == (
-        [Constant(5) * Constant(5)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5/5")) == (
-        [Constant(5) / Constant(5)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5//5")) == (
-        [Constant(5) // Constant(5)],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield 5**5")) == (
-        [Constant(5) ** Constant(5)],
-        {},
+def _test_number(fake_parser, parser, text_to_parse, expected):
+    fake_parser.assert_first_arg_equals(
+        parser.parse(f"model fakefield {text_to_parse}"),
+        expected,
+        evaluate=False,  # We want to test what object(s) the text gets parsed into.
     )
 
 
-def test_expressions_with_constants(parser, mock_parser_fakebuild):
-    """Test that expressions with constants are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield pi")) == (
-        [CONSTANTS["pi"]],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield c")) == (
-        [CONSTANTS["c"]],
-        {},
-    )
-
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield pi*c")) == (
-        [CONSTANTS["pi"] * CONSTANTS["c"]],
-        {},
-    )
+@pytest.mark.parametrize("number,expected", UNARY_INTEGERS)
+def test_unary_integers(parser, nobuild_parser, number, expected):
+    """Test that unary operations with integers are correctly parsed."""
+    _test_number(nobuild_parser, parser, number, expected)
 
 
-def test_expressions_with_unary_operators(parser, mock_parser_fakebuild):
+@pytest.mark.parametrize("number,expected", UNARY_FLOATS)
+def test_unary_floats(parser, nobuild_parser, number, expected):
+    """Test that unary operations with floats are correctly parsed."""
+    _test_number(nobuild_parser, parser, number, expected)
+
+
+@pytest.mark.parametrize("number,expected", UNARY_IMAGINARIES)
+def test_unary_imaginary(parser, nobuild_parser, number, expected):
+    """Test that unary operations with imaginary numbers are correctly parsed."""
+    _test_number(nobuild_parser, parser, number, expected)
+
+
+@pytest.mark.parametrize("number,expected", UNARY_COMPLEX)
+def test_unary_complex(parser, nobuild_parser, number, expected):
+    """Test that unary operations with complex numbers are correctly parsed."""
+    _test_number(nobuild_parser, parser, number, expected)
+
+
+@pytest.mark.parametrize("number,expected", COMPLEX)
+def test_complex(parser, nobuild_parser, number, expected):
+    """Test that complex numbers are correctly parsed."""
+    _test_number(nobuild_parser, parser, number, expected)
+
+
+@pytest.mark.parametrize("constant,expected", CONSTANTS.items())
+def test_constants(parser, nobuild_parser, constant, expected):
+    """Test that constants are correctly parsed."""
+    _test_number(nobuild_parser, parser, constant, expected)
+
+
+@pytest.mark.parametrize("expression,expected", NUMBER_EXPRESSIONS)
+def test_expressions_with_numbers(parser, nobuild_parser, expression, expected):
+    """Test that expressions with numbers are correctly parsed."""
+    _test_number(nobuild_parser, parser, expression, expected)
+
+
+@pytest.mark.parametrize("expression,expected", FUNCTION_EXPRESSIONS)
+def test_expressions_with_functions(parser, nobuild_parser, expression, expected):
+    """Test that function expressions are correctly parsed."""
+    _test_number(nobuild_parser, parser, expression, expected)
+
+
+def test_expressions_with_empty_functions_invalid(parser, nobuild_parser):
+    """Test that functions without values are invalid."""
+    with pytest.raises(KatParserError, match=r"unexpected newline"):
+        parser.parse("model fakefield cos")
+
+    with pytest.raises(KatParserError, match=r"unexpected token '\)'"):
+        parser.parse("model fakefield cos()")
+
+    with pytest.raises(KatParserError, match=r"unexpected token '\)'"):
+        parser.parse("model fakefield cos( )")
+
+
+def test_expressions_with_unary_operators(parser, nobuild_parser):
     """Test expressions with unary operators are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield -5 -5 -5")) == (
+    assert nobuild_parser.get_args(parser.parse("model fakefield -5 -5 -5")) == (
         [-5, -5, -5],
         {},
     )
 
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield -5 +5 -5 +5")
-    ) == ([-5, +5, -5, +5], {})
+    assert nobuild_parser.get_args(parser.parse("model fakefield -5 +5 -5 +5")) == (
+        [-5, +5, -5, +5],
+        {},
+    )
 
 
-def test_expressions_with_functions__simple(parser, mock_parser_fakebuild):
-    """Test that simple function expressions are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield cos(3.141)")
-    ) == ([FUNCTIONS["cos"](3.141)], {})
+@pytest.mark.parametrize("expression,expected", PARENTHESISED_EXPRESSIONS)
+def test_expression_precedence(parser, nobuild_parser, expression, expected):
+    """Test that expression precedence is respected by the parser."""
+    nobuild_parser.assert_first_arg_equals(
+        parser.parse(f"model fakefield {expression}"), expected, evaluate=True
+    )
 
 
-def test_expressions_with_functions__embedded(parser, mock_parser_fakebuild):
-    """Test that expressions containing functions and other expressions are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield 3.141*sin(3.141)")
-    ) == ([3.141 * FUNCTIONS["sin"](3.141)], {})
-
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield -3.141*tan(3.141)")
-    ) == ([-3.141 * FUNCTIONS["tan"](3.141)], {})
-
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield -10*abs(1.82)*pos(3.141)")
-    ) == ([-10 * FUNCTIONS["abs"](1.82) * FUNCTIONS["pos"](3.141)], {})
-
-
-def test_expressions_with_multi_param_functions(parser, mock_parser_fakebuild):
-    """Test that simple function expressions are correctly parsed."""
-    assert mock_parser_fakebuild.get_args(
-        parser.parse(f"model fakefield arctan2(1, 0)")
-    ) == ([FUNCTIONS["arctan2"](1, 0)], {})
-
-
-def test_expression_param_list_disambiguation(parser, mock_parser_fakebuild):
+@pytest.mark.parametrize("expression,expected", NUMBER_EXPRESSIONS)
+def test_expression_param_list_disambiguation(
+    parser, nobuild_parser, expression, expected
+):
     """Test expressions as the first parameter that could be mistaken for the parameter list.
 
     Ensure that a bracketed expression in the place where a bracketed parameter list would go
@@ -108,32 +120,38 @@ def test_expression_param_list_disambiguation(parser, mock_parser_fakebuild):
     See #105.
     """
     # The presence of the operator in the middle makes these expressions, not separate parameters.
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield (5 + -5)")) == (
-        [Constant(5) + Constant(-5)],
-        {},
+    nobuild_parser.assert_first_arg_equals(
+        parser.parse(
+            f"""
+            model fakefield (
+                {expression}
+            )
+        """
+        ),
+        expected,
+        evaluate=False,
     )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield (5 - -5)")) == (
-        [Constant(5) - Constant(-5)],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield (5 * -5)")) == (
-        [Constant(5) * Constant(-5)],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield (5 / -5)")) == (
-        [Constant(5) / Constant(-5)],
-        {},
-    )
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield (5 // -5)")
-    ) == ([Constant(5) // Constant(-5)], {},)
-    assert mock_parser_fakebuild.get_args(
-        parser.parse("model fakefield (5 ** -5)")
-    ) == ([Constant(5) ** Constant(-5)], {},)
 
+
+def test_expression_param_list_disambiguation__unary(parser, nobuild_parser):
+    """Test expressions as the first parameter that could be mistaken for the parameter list.
+
+    Ensure that a bracketed expression in the place where a bracketed parameter list would go
+    still parses as an expression where appropriate.
+
+    See #105.
+    """
     # The unary operators - and + immediately next to their numbers make these evaluate as numbers,
     # and not expressions, so these become parameter lists.
-    assert mock_parser_fakebuild.get_args(parser.parse("model fakefield (5 -5)")) == (
-        [5, -5],
-        {},
+    assert (
+        nobuild_parser.get_args(
+            parser.parse(
+                """
+        model fakefield (
+            5 -5
+        )
+    """
+            )
+        )
+        == ([5, -5], {},)
     )

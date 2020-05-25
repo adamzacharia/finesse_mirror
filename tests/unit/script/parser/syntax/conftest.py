@@ -7,7 +7,7 @@ from finesse.script.grammar import ModelParameterClosure
 
 
 @pytest.fixture
-def mock_parser_fakebuild(monkeypatch):
+def nobuild_parser(monkeypatch):
     """Fixture to patch the parser to return intermediate data instead of a built model.
 
     This mock applies a monkey patch to bypass the model building step in the parser and instead
@@ -46,5 +46,20 @@ def mock_parser_fakebuild(monkeypatch):
 
         return args, kwargs
 
-    struct = namedtuple("MockParser", ["get_args"])
-    return struct(get_args)
+    def assert_first_arg_equals(yacc, expected, evaluate=False, **kwargs):
+        args, _ = get_args(yacc, **kwargs)
+        assert len(
+            args
+        ), "Parsed instruction must have at least one positional argument"
+
+        value = args[0]
+
+        if evaluate and hasattr(value, "eval"):
+            value = value.eval()
+
+        assert (
+            value == expected
+        ), f"{value} ({type(value)}) != {expected} ({type(expected)})"
+
+    struct = namedtuple("MockParser", ["get_args", "assert_first_arg_equals"])
+    return struct(get_args, assert_first_arg_equals)
