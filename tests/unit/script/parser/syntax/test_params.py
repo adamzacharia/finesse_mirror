@@ -47,6 +47,27 @@ def test_positional_after_keyword_args_invalid(parser, nobuild_parser):
         parser.parse("model fakefield 1 f=1 'str'")
 
 
+def test_multi_line_and_single_line_modes_together_invalid(parser, nobuild_parser):
+    """Test that specifying multi-line and single-line parameters together is invalid."""
+    with pytest.raises(KatParserError):
+        parser.parse(
+            """
+            model fakefield 1 f=1 (
+                g=0
+            )
+        """
+        )
+
+    with pytest.raises(KatParserError):
+        parser.parse(
+            """
+            model fakefield (
+                g=0
+            ) 1 f=1
+        """
+        )
+
+
 def test_boolean(parser, nobuild_parser):
     """Test that boolean parameters are correctly parsed."""
     assert nobuild_parser.get_args(parser.parse("model fakefield true")) == (
