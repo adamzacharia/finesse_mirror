@@ -11,13 +11,14 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
-import finesse.components.mechanical as mechanical
-import finesse.components.ligo.suspensions as ligo
 from .. import Model, components, detectors, gaussian, locks, element
+from ..components import mechanical
+from ..components.ligo import suspensions as ligo
 from ..analysis import actions
 from ..element import Parameter, ParameterRef, Constant, Operation
 from ..utilities.misc import Singleton
 from ..frequency import Fsig
+from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -76,10 +77,6 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                 The callable to use to get the basic call signature. The signature of this callable
                 is inspected in order to obtain the available parameters.
 
-            include
-                A mapping of parameter names to :py:class:`inspect.Parameter` objects to include in
-                addition to those in `doctype`.
-
             exclude
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
@@ -90,7 +87,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self.templates = templates
 
         # Ensure default keys are present.
-        self.docspec = {**{"include": {}, "exclude": []}, **docspec}
+        self.docspec = {**{"exclude": []}, **docspec}
 
     @abc.abstractmethod
     def apply(self, model, field, *args, **kwargs):
@@ -139,17 +136,6 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         return getattr(container, parameter)
 
     @property
-    def doctype_extra_args(self):
-        """Extra parameters to include in addition to those found in the Python object's signature.
-
-        Returns
-        -------
-        sequence
-            Sequence of :py:class:`inspect.Parameter` objects to include.
-        """
-        return self.docspec["include"]
-
-    @property
     def doctype_excluded_args(self):
         """Arguments to exclude from those found in the Python object's signature.
 
@@ -174,22 +160,36 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         """
         params = dict(signature(self.docspec["doctype"]).parameters)
 
-        # Include the extra arguments.
-        params.update(self.doctype_extra_args)
-
-        # Add `self` to the list of excluded arguments.
-        excluded = set(self.docspec["exclude"])
-        excluded.add("self")
-
         # Remove the excluded args.
-        for key in excluded:
+        for key in self.doctype_excluded_args:
             params.pop(key)
 
         return params
 
     @property
+    def doc_positional_args(self):
+        """Ordered mapping of the Python object's supported positional parameters."""
+        return {
+            name: param
+            for name, param in self.doc_parameters.items()
+            if param.kind
+            in (SigParameter.POSITIONAL_ONLY, SigParameter.POSITIONAL_OR_KEYWORD)
+        }
+
+    @property
+    def doc_keyword_args(self):
+        """Ordered mapping of the Python object's supported keyword parameters."""
+        return {
+            name: param
+            for name, param in self.doc_parameters.items()
+            if param.kind
+            in (SigParameter.POSITIONAL_OR_KEYWORD, SigParameter.KEYWORD_ONLY)
+        }
+
+    @property
     def doc_nargs(self):
-        return len(self.doc_parameters)
+        """Number of positional arguments in the constructor."""
+        return len(self.doc_positional_args)
 
     @property
     def doc_extra_nargs(self):
@@ -591,7 +591,7 @@ class FsigCommandAdapter(CommandAdapter):
         super().__init__(
             "fsig",
             remapping={"value": "f"},
-            docspec={"doctype": Fsig.__init__, "exclude": ["name"]},
+            docspec={"doctype": Fsig.__init__, "exclude": ["self", "name"]},
         )
 
     def get(self, container, parameter):
@@ -612,7 +612,7 @@ class LambdaCommandAdapter(CommandAdapter):
         super().__init__(
             "lambda",
             remapping={"value": "lambda0"},
-            docspec={"doctype": Model.lambda0.fset},
+            docspec={"doctype": Model.lambda0.fset, "exclude": ["self"]},
         )
 
     def apply(self, model, _, value):
@@ -625,7 +625,9 @@ class ModesCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "modes", remapping={"value": "homs"}, docspec={"doctype": Model.homs.fset},
+            "modes",
+            remapping={"value": "homs"},
+            docspec={"doctype": Model.homs.fset, "exclude": ["self"]},
         )
 
     def apply(self, model, _, *args, **kwargs):
@@ -639,7 +641,7 @@ class StartNodeCommandAdapter(CommandAdapter):
         super().__init__(
             "startnode",
             remapping={"node": "startnode"},
-            docspec={"doctype": Model.startnode.fset},
+            docspec={"doctype": Model.startnode.fset, "exclude": ["self"]},
         )
 
     def _should_dump(self, param_values):
@@ -667,7 +669,7 @@ class AnalysisAdapter(CommandAdapter):
                 Template("$namespace $field $pos_args_multi"),
                 Template("$namespace $field $key_args_multi"),
             ),
-            docspec={"doctype": ptype.__init__},
+            docspec={"doctype": ptype.__init__, "exclude": ["self"]},
         )
 
         self.ptype = ptype
@@ -717,7 +719,17 @@ class AnalysisAdapter(CommandAdapter):
                     nested_name, *nested_args, **nested_kwargs
                 )
 
-        return action_type(*args, **kwargs)
+        try:
+            action = action_type(*args, **kwargs)
+        except TypeError as e:
+            # The constructor call was invalid. Interpret the exception in the context of the action
+            # spec.
+            KatParserError.interpret_exception(
+                e, spec.fixed_field_spec_by_ptype("analysis", action_type)
+            )
+            raise e
+
+        return action
 
     def _script_template_params(self, _, param_values, namespace, full, indent_level):
         """The substitution mapping for script templates."""
@@ -758,7 +770,7 @@ class ElementAdapter(InstructionAdapter):
                 Template("$namespace $field $key_args"),
                 Template("$namespace $field $pos_args"),
             ),
-            docspec={"doctype": ptype.__init__, "exclude": ["name"]},
+            docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
         )
 
         self.ptype = ptype

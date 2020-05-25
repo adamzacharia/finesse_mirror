@@ -191,7 +191,7 @@ class KatParserError(ValueError):  # __NODOC__
 
     @classmethod
     def with_parsed_instruction(
-        cls, exception_or_message, spec, lineno, script, **kwargs
+        cls, exception_or_message, adapter, lineno, script, **kwargs
     ):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         instruction.
@@ -204,7 +204,7 @@ class KatParserError(ValueError):  # __NODOC__
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
 
-        spec : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.spec.InstructionAdapter`
             The parsed instruction's adapter.
 
         lineno : int
@@ -237,13 +237,13 @@ class KatParserError(ValueError):  # __NODOC__
         if isinstance(exception_or_message, TypeError) and func_substr in str(
             exception_or_message
         ):
-            cls.interpret_exception(exception_or_message, spec)
+            cls.interpret_exception(exception_or_message, adapter)
             exception_or_message = str(exception_or_message).replace(
                 func_substr, "expression"
             )
 
         if isinstance(exception_or_message, Exception):
-            cls.interpret_exception(exception_or_message, spec)
+            cls.interpret_exception(exception_or_message, adapter)
 
         error_msg = str(exception_or_message)
 
@@ -284,7 +284,7 @@ class KatParserError(ValueError):  # __NODOC__
                 return exp
 
     @staticmethod
-    def interpret_exception(exception, spec):
+    def interpret_exception(exception, adapter):
         """Try to interpret the thrown exception and replace with some hints.
 
         This replaces the method part of the exception's error message (e.g. `__init__()` for
@@ -293,6 +293,11 @@ class KatParserError(ValueError):  # __NODOC__
         It also changes the number of arguments reported to be available for the command due to
         differences between supported kat script arguments and Python API arguments.
         """
+        if getattr(exception, "interpreted", False):
+            # This exception was already interpreted. This prevents exceptions thrown by nested
+            # actions from being reinterpreted in the context of the outermost action.
+            return
+
         args = exception.args
 
         if not args:
@@ -300,38 +305,40 @@ class KatParserError(ValueError):  # __NODOC__
             return
 
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{spec.name}'", args[0])
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{adapter.name}'", args[0])
 
-        # List of supported arguments.
-        arglist = ", ".join(spec.doc_parameters)
+        if isinstance(exception, TypeError):
+            if "positional argument" in msg:
+                # Replace the message "'function' takes n positional arguments but m were given".
+                matches = re.findall(r"\b[0-9]+\b", msg)
 
-        # Replace the message "'function' takes n positional arguments but m were given".
-        if "positional argument" in msg:
-            matches = re.findall(r"\b[0-9]+\b", msg)
+                args_supported = adapter.doc_nargs
+                argstr = ngettext(args_supported, "argument", "arguments", sub=False)
 
-            args_supported = spec.doc_nargs
-            argstr = ngettext(args_supported, "%d argument", "%d arguments")
+                # Make list of supported arguments.
+                arglist = ", ".join(adapter.doc_positional_args)
 
-            if len(matches) == 2:
-                num_given = int(matches[1]) - spec.doc_extra_nargs
-                wasstr = ngettext(num_given, "was", "were", sub=False)
+                if len(matches) == 2:
+                    num_given = int(matches[1]) - adapter.doc_extra_nargs
+                    wasstr = ngettext(num_given, "was", "were", sub=False)
 
-                msg = (
-                    f"'{spec.name}' takes {args_supported} positional {argstr} ({arglist}) but "
-                    f"{num_given} {wasstr} given"
-                )
-            elif len(matches) == 3:
-                # There are a variable number of arguments supported by the method.
-                num_given = int(matches[2]) - spec.doc_extra_nargs
-                wasstr = ngettext(num_given, "was", "were", sub=False)
+                    msg = (
+                        f"'{adapter.name}' takes {args_supported} positional {argstr} ({arglist}) but "
+                        f"{num_given} {wasstr} given"
+                    )
+                elif len(matches) == 3:
+                    # There are a variable number of arguments supported by the method.
+                    num_given = int(matches[2]) - adapter.doc_extra_nargs
+                    wasstr = ngettext(num_given, "was", "were", sub=False)
 
-                msg = (
-                    f"'{spec.name}' takes up to {args_supported} positional "
-                    f"arguments ({arglist}) but {num_given} {wasstr} given"
-                )
-        # Replace the message "'function' got an unexpected keyword argument 'k'".
-        elif "unexpected keyword argument" in msg:
-            msg = f"{msg} (available arguments: {arglist})"
+                    msg = (
+                        f"'{adapter.name}' takes up to {args_supported} positional "
+                        f"arguments ({arglist}) but {num_given} {wasstr} given"
+                    )
+            # Replace the message "'function' got an unexpected keyword argument 'k'".
+            elif "unexpected keyword argument" in msg:
+                kwarglist = ", ".join(adapter.doc_keyword_args)
+                msg = f"{msg} (available keyword arguments: {kwarglist})"
 
         if len(exception.args) >= 1:
             args = (msg, *exception.args[1:])
@@ -339,6 +346,9 @@ class KatParserError(ValueError):  # __NODOC__
             args = (msg,)
 
         exception.args = args
+
+        # Label that this exception was interpreted.
+        exception.interpreted = True
 
 
 class TracebackHandler(metaclass=Singleton):

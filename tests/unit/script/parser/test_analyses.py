@@ -120,56 +120,53 @@ def test_parallel_actions__parentheses(parser):
     # FIXME: test pre_step, etc. too - see #93
 
 
-@pytest.mark.xfail(
-    reason="Nested analyses without parentheses are not supported - see #126. Before v1.0 we "
-    "should document this fact and convert this test to check for a thrown exception instead."
-)
-def test_parallel_actions__no_parentheses(parser):
-    """Test that kat script with parallel actions without parentheses parse correctly.
+def test_invalid_keyword_arguments_invalid(parser):
+    """Test that actions with invalid keyword arguments throw an appropriate error."""
+    with pytest.raises(
+        KatParserError,
+        match=r"'xaxis' got an unexpected keyword argument 'nonsense' \(available keyword arguments: (\w+)(,\s\w+)*\)",
+    ):
+        parser.parse(
+            """
+            l L0 P=1
 
-    Parsing of parallel actions without parentheses requires a precedence rule in the parser to
-    work correctly.
-    """
-    model = parser.parse(
+            s s0 L0.p1 m1.p1
+            m m1 T=1-&m1.R R=0
+
+            pd P m1.p2.o
+
+            xaxis m1.R lin 0 1 10 nonsense=true
         """
-        l L0 P=1
-
-        s s0 L0.p1 m1.p1
-        m m1 T=1-&m1.R R=0
-
-        pd P m1.p2.o
-
-        parallel (
-            xaxis m1.R lin 0 1 10
-            xaxis L0.P lin 10 100 20 name="myxaxis"
         )
+
+
+def test_nested_actions__no_parentheses_invalid_nargs(parser):
+    """Test that kat script with nested actions without parentheses gives an appropriate error.
+
+    Parsing of nested actions without parentheses causes the second action to be a positional
+    argument of the first, which in this case is unexpected and causes an error.
+
+    See https://git.ligo.org/finesse/finesse3/-/issues/126#note_174988.
     """
-    )
-    # First xaxis.
-    assert (
-        model.analysis.args[0].parameter
-        == model.analysis.args[0].parameter1
-        == model.m1.R
-    )
-    assert model.analysis.args[0].mode == model.analysis.args[0].mode1 == "lin"
-    assert model.analysis.args[0].start == model.analysis.args[0].start1 == 0
-    assert model.analysis.args[0].stop == model.analysis.args[0].stop1 == 1
-    assert model.analysis.args[0].steps == model.analysis.args[0].steps1 == 10
-    assert model.analysis.args[0].name == "xaxis"
+    with pytest.raises(
+        KatParserError,
+        match=r"'xaxis' takes \d+ positional arguments? \((\w+)(,\s\w+)*\) but \d+ (were|was) given",
+    ):
+        parser.parse(
+            """
+            l L0 P=1
 
-    # Second xaxis.
-    assert (
-        model.analysis.args[1].parameter
-        == model.analysis.args[1].parameter1
-        == model.L0.P
-    )
-    assert model.analysis.args[1].mode == model.analysis.args[1].mode1 == "lin"
-    assert model.analysis.args[1].start == model.analysis.args[1].start1 == 10
-    assert model.analysis.args[1].stop == model.analysis.args[1].stop1 == 100
-    assert model.analysis.args[1].steps == model.analysis.args[1].steps1 == 20
-    assert model.analysis.args[1].name == "myxaxis"
+            s s0 L0.p1 m1.p1
+            m m1 T=1-&m1.R R=0
 
-    # FIXME: test pre_step, etc. too - see #93
+            pd P m1.p2.o
+
+            parallel (
+                xaxis m1.R lin 0 1 10
+                xaxis L0.P lin 10 100 20 name="myxaxis"
+            )
+        """
+        )
 
 
 def test_expressions_as_action_arguments(parser):
