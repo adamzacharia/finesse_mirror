@@ -1036,6 +1036,9 @@ class KatSpec(metaclass=Singleton):
         self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
+        # Variable field namespace parsing priority.
+        self._variable_field_namespace_priority = []
+
         # Generate the default variable field instruction map, mapping aliases to the same adapters.
         for adapter in self._DEFAULT_ELEMENTS:
             self.register_variable_field_adapter(adapter)
@@ -1131,7 +1134,7 @@ class KatSpec(metaclass=Singleton):
         """All reserved strings. Primarily useful for tests."""
         return list(self.keywords) + list(self.constants)
 
-    def register_variable_field_adapter(self, adapter):
+    def register_variable_field_adapter(self, adapter, priority=None):
         """Add adapter for a variable-field namespace.
 
         A variable-field namespace is one that can have any value as its field. For example, a
@@ -1141,8 +1144,19 @@ class KatSpec(metaclass=Singleton):
         ----------
         adapter : :class:`.InstructionAdapter`
             The instruction adapter.
+
+        priority : int or str, optional
+            The priority with which to parse this element. Lower numbers denote higher priority,
+            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
+            The priority can alternatively be specified as "highest" or "lowest", which makes the
+            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
         """
-        names = set(adapter.names)
+        if priority is None or priority == "lowest":
+            priority = len(self._variable_field_namespace_priority)
+        elif priority == "highest":
+            priority = 0
+
+        names = adapter.names
 
         for name in names:
             if name in self.variable_field_adapters:
@@ -1151,6 +1165,11 @@ class KatSpec(metaclass=Singleton):
                 )
 
             self.variable_field_adapters[name] = adapter
+
+        # Add namespace priority. Do this in reverse because we add each element at the same index
+        # which pushes the existing element at that index down one.
+        for name in reversed(names):
+            self._variable_field_namespace_priority.insert(priority, name)
 
     def register_fixed_field_adapter(self, namespace, adapter):
         """Add adapter for a fixed-field namespace.
@@ -1176,7 +1195,7 @@ class KatSpec(metaclass=Singleton):
 
         self.fixed_field_adapters[namespace][name] = adapter
 
-    def register_element(self, names, type_):
+    def register_element(self, names, type_, **kwargs):
         """Add support for a model element such as a component or detector.
 
         Parameters
@@ -1188,8 +1207,18 @@ class KatSpec(metaclass=Singleton):
 
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
+
+        Other Parameters
+        ----------------
+        priority : int or str, optional
+            The priority with which to parse this element. Lower numbers denote higher priority,
+            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
+            The priority can alternatively be specified as "highest" or "lowest", which makes the
+            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
         """
-        return self.register_variable_field_adapter(ElementAdapter(names, ptype=type_))
+        return self.register_variable_field_adapter(
+            ElementAdapter(names, ptype=type_), **kwargs
+        )
 
     def _register_builtin_function(self, name, func):
         """Register a built-in function.
@@ -1250,6 +1279,14 @@ class KatSpec(metaclass=Singleton):
             field: spec.ptype
             for field, spec in self.fixed_field_adapters["analysis"].items()
         }
+
+    def namespace_priority(self, namespace):
+        try:
+            return self._variable_field_namespace_priority.index(namespace)
+        except ValueError:
+            # Namespace not a variable field namespace. Assume it's a fixed field namespace, and
+            # parse last.
+            return float("inf")
 
     def namespace_fields(self, namespace):
         try:
