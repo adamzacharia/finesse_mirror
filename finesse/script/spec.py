@@ -1184,6 +1184,9 @@ class KatSpec(metaclass=Singleton):
                     LOGGER.info(
                         f"Overwriting existing namespace '{name}' with {adapter}"
                     )
+
+                    # Remove the existing name from the priority list.
+                    self._variable_field_namespace_priority.remove(name)
                 else:
                     raise ValueError(
                         f"Namespace '{name}' from {adapter} already exists. If you intend to "
