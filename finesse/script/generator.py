@@ -109,7 +109,7 @@ class KatGenerator(BaseKatGenerator):
                     f"actions to ignore"
                 )
             else:
-                LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
+                LOGGER.debug(f"Dumping analysis 'analysis {spec.full_name}'")
                 script_line = self.analysis_script(model.analysis, full=full)
                 if script_line is not None:
                     analysis_lines.append(script_line)

@@ -41,8 +41,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     templates : sequence
         Sequence of :py:class:`string.Template` containing supported syntax for this instruction.
@@ -80,14 +82,33 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             exclude
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
+
+    Raises
+    ------
+    ValueError
+        If names sequence has less than 1 entry.
     """
 
-    def __init__(self, name, templates, docspec):
-        self.name = str(name)
+    def __init__(self, names, templates, docspec):
+        if isinstance(names, str):
+            names = [names]
+
+        if len(names) < 1:
+            raise ValueError("At least one alias must be specified in 'names'")
+
+        self.names = names
         self.templates = templates
 
         # Ensure default keys are present.
         self.docspec = {**{"exclude": []}, **docspec}
+
+    @property
+    def full_name(self):
+        return self.names[0]
+
+    @property
+    def short_name(self):
+        return self.names[-1]
 
     @abc.abstractmethod
     def apply(self, model, field, *args, **kwargs):
@@ -266,8 +287,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             if not full and parameters_equal(value, param.default):
                 # This value is its default. Skip this parameter.
                 LOGGER.debug(
-                    f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
-                    f"set to its default, and 'full' is False"
+                    f"Skipping parameter {arg} of {self.full_name} since its value in "
+                    f"{container!r} is set to its default, and 'full' is False"
                 )
                 continue
 
@@ -326,7 +347,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             # No script corresponds to the current values.
             return
 
-    def script_variations(self, container, full=False, indent_level=0, namespace=True):
+    def script_variations(self, container, full=False, **kwargs):
         """The available kat script variations for this instruction.
 
         Parameters
@@ -339,10 +360,12 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             Include values for all arguments, including values that are set to the default; defaults
             to False.
 
+        Other Parameters
+        ----------------
         indent_level : int, optional
             The indent level; defaults to 0. Used for nested analyses.
 
-        namespace : bool, optional
+        add_namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
 
         Yields
@@ -354,17 +377,12 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         param_values = self._param_values(container, full=full)
 
         if not self._should_dump(param_values):
-            LOGGER.debug(f"Skipping dump of {self.name}")
+            LOGGER.debug(f"Skipping dump of {self.full_name}")
             return
 
         yield from [
             self._script_from_template(
-                template,
-                container,
-                param_values=param_values,
-                namespace=namespace,
-                full=full,
-                indent_level=indent_level,
+                template, container, param_values=param_values, full=full, **kwargs
             )
             for template in self.templates
         ]
@@ -376,7 +394,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def _script_template_params(
-        self, container, param_values, namespace, full, indent_level
+        self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
         raise NotImplementedError
@@ -485,8 +503,10 @@ class CommandAdapter(InstructionAdapter):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     remapping : dict, optional
         A mapping from kat script parameters to the attributes used by :meth:`.CommandAdapter.get`.
@@ -510,7 +530,7 @@ class CommandAdapter(InstructionAdapter):
                 `self` is by default excluded from the list of parameter values.
     """
 
-    def __init__(self, name, remapping=None, templates=None, **kwargs):
+    def __init__(self, names, remapping=None, templates=None, **kwargs):
         if templates is None:
             templates = (
                 Template("$namespace $field $pos_args"),
@@ -518,7 +538,7 @@ class CommandAdapter(InstructionAdapter):
             )
 
         super().__init__(
-            name, templates=templates, **kwargs,
+            names, templates=templates, **kwargs,
         )
 
         if remapping is None:
@@ -564,11 +584,13 @@ class CommandAdapter(InstructionAdapter):
         # Get the remapped field, if appropriate.
         return super().get(container, self.remapping.get(parameter, parameter))
 
-    def _script_template_params(self, _, param_values, namespace, full, indent_level):
+    def _script_template_params(
+        self, _, param_values, add_namespace=True, full=False, indent_level=0
+    ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "model" if namespace else "",
-            "field": self.name,
+            "namespace": "model" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
@@ -649,17 +671,19 @@ class AnalysisAdapter(CommandAdapter):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     ptype : type
         The Python analysis class this instruction builds. This is used to construct the analysis
         during parsing, and as the source for the supported parameters for the generator.
     """
 
-    def __init__(self, name, ptype, **kwargs):
+    def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            name,
+            names,
             templates=(
                 Template("$namespace $field $pos_args_multi"),
                 Template("$namespace $field $key_args_multi"),
@@ -726,11 +750,13 @@ class AnalysisAdapter(CommandAdapter):
 
         return action
 
-    def _script_template_params(self, _, param_values, namespace, full, indent_level):
+    def _script_template_params(
+        self, _, param_values, add_namespace=True, full=False, indent_level=0
+    ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "analysis" if namespace else "",
-            "field": self.name,
+            "namespace": "analysis" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
@@ -750,17 +776,19 @@ class ElementAdapter(InstructionAdapter):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
         during parsing, and as the source for the supported parameters for the generator.
     """
 
-    def __init__(self, name, ptype):
+    def __init__(self, names, ptype):
         super().__init__(
-            name,
+            names,
             templates=(
                 Template("$namespace $field $key_args"),
                 Template("$namespace $field $pos_args"),
@@ -789,11 +817,16 @@ class ElementAdapter(InstructionAdapter):
         model.add(self.ptype(field, *args, **kwargs))
 
     def _script_template_params(
-        self, container, param_values, namespace, full, indent_level
+        self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
+        if add_namespace:
+            namespace = self.full_name if full else self.short_name
+        else:
+            namespace = ""
+
         return {
-            "namespace": self.name if namespace else "",
+            "namespace": namespace,
             "field": container.name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
@@ -814,8 +847,9 @@ class KatSpec(metaclass=Singleton):
 
     # Mappings of kat script namespaces and fields to adapters.
     #
-    # The keys of this dict are tuples and define all of the namespaces that map to the same
-    # field(s). Using more than one value here defines aliases.
+    # The keys of this dict are strings defining the canonical namespace for the instruction. If the
+    # instruction defines aliases, these are also added as namespaces pointing to the same adapter
+    # by the constructor.
     #
     # The values are either directly the adapter objects or dicts containing adapters as values.
     # When the namespace key tuple's corresponding value is a dict, that dict's keys define
@@ -825,28 +859,29 @@ class KatSpec(metaclass=Singleton):
     # parsed first.
     _DEFAULT_INSTRUCTIONS = {
         # Higher priority components.
-        ("beam_splitter", "bs"): ElementAdapter(
-            "beam_splitter", ptype=components.Beamsplitter,
+        "beam_splitter": ElementAdapter(
+            ("beam_splitter", "bs"), ptype=components.Beamsplitter,
         ),
-        ("directional_beam_splitter", "dbs"): ElementAdapter(
-            "directional_beam_splitter", ptype=components.DirectionalBeamsplitter,
+        "directional_beam_splitter": ElementAdapter(
+            ("directional_beam_splitter", "dbs"),
+            ptype=components.DirectionalBeamsplitter,
         ),
-        ("isolator", "isol"): ElementAdapter("isolator", ptype=components.Isolator,),
-        ("laser", "l"): ElementAdapter("laser", ptype=components.Laser,),
+        "isolator": ElementAdapter(("isolator", "isol"), ptype=components.Isolator),
+        "laser": ElementAdapter(("laser", "l"), ptype=components.Laser),
         "lens": ElementAdapter("lens", ptype=components.Lens),
-        ("mirror", "m"): ElementAdapter("mirror", ptype=components.Mirror,),
-        ("modulator", "mod"): ElementAdapter("modulator", ptype=components.Modulator,),
+        "mirror": ElementAdapter(("mirror", "m"), ptype=components.Mirror),
+        "modulator": ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
         "photodiode": ElementAdapter("photodiode", ptype=components.Photodiode),
-        ("variable", "var"): ElementAdapter("variable", ptype=components.Variable,),
+        "variable": ElementAdapter(("variable", "var"), ptype=components.Variable),
         # Lower priority components.
-        ("space", "s"): ElementAdapter("space", ptype=components.Space),
-        ("cavity", "cav"): ElementAdapter("cavity", ptype=components.Cavity,),
+        "space": ElementAdapter(("space", "s"), ptype=components.Space),
+        "cavity": ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
         # Detectors.
-        ("amplitude_detector", "ad"): ElementAdapter(
-            "amplitude_detector", ptype=detectors.AmplitudeDetector,
+        "amplitude_detector": ElementAdapter(
+            ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,
         ),
-        ("beam_property_detector", "bp"): ElementAdapter(
-            "beam_property_detector", ptype=detectors.BeamPropertyDetector,
+        "beam_property_detector": ElementAdapter(
+            ("beam_property_detector", "bp"), ptype=detectors.BeamPropertyDetector,
         ),
         "ccd": ElementAdapter("ccd", ptype=detectors.CCD),
         "ccdline": ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
@@ -855,29 +890,29 @@ class KatSpec(metaclass=Singleton):
         "fcam": ElementAdapter("fcam", ptype=detectors.FieldCamera),
         "fline": ElementAdapter("fline", ptype=detectors.FieldScanLine),
         "fpx": ElementAdapter("fpx", ptype=detectors.FieldPixel),
-        ("motion_detector", "xd"): ElementAdapter(
-            "motion_detector", ptype=detectors.MotionDetector,
+        "motion_detector": ElementAdapter(
+            ("motion_detector", "xd"), ptype=detectors.MotionDetector,
         ),
-        ("power_detector_dc", "pd"): ElementAdapter(
-            "pd", ptype=detectors.PowerDetector,
+        "power_detector_dc": ElementAdapter(
+            ("power_detector_dc", "pd"), ptype=detectors.PowerDetector,
         ),
-        ("power_detector_demod_1", "pd1"): ElementAdapter(
-            "pd1", ptype=detectors.PowerDetectorDemod1,
+        "power_detector_demod_1": ElementAdapter(
+            ("power_detector_demod_1", "pd1"), ptype=detectors.PowerDetectorDemod1,
         ),
-        ("power_detector_demod_2", "pd2"): ElementAdapter(
-            "pd2", ptype=detectors.PowerDetectorDemod2,
+        "power_detector_demod_2": ElementAdapter(
+            ("power_detector_demod_2", "pd2"), ptype=detectors.PowerDetectorDemod2,
         ),
-        ("quantum_noise_detector", "qd"): ElementAdapter(
-            "quantum_noise_detector", ptype=None,  # Not implemented yet.
+        "quantum_noise_detector": ElementAdapter(
+            ("quantum_noise_detector", "qd"), ptype=None,  # Not implemented yet.
         ),
-        ("quantum_shot_noise_detector",): ElementAdapter(
+        "quantum_shot_noise_detector": ElementAdapter(
             "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
         ),
         "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
         "free_mass": ElementAdapter("free_mass", ptype=mechanical.FreeMass),
         "ligo_triple": ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
-        ("signal_generator", "sgen"): ElementAdapter(
-            "signal_generator", ptype=components.SignalGenerator,
+        "signal_generator": ElementAdapter(
+            ("signal_generator", "sgen"), ptype=components.SignalGenerator,
         ),
         # Lock.
         "lock": ElementAdapter("lock", ptype=locks.Lock),
@@ -1021,14 +1056,10 @@ class KatSpec(metaclass=Singleton):
         self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
-        # Generate the default instruction namespace => field map, splitting aliases into separate
+        # Generate the default instruction namespace => field map, mapping aliases to the same
         # adapters.
-        for namespaces, fields in self._DEFAULT_INSTRUCTIONS.items():
-            if isinstance(namespaces, str):
-                namespaces = [namespaces]
-
-            for namespace in namespaces:
-                self.register_namespace(namespace, fields)
+        for namespace, fields in self._DEFAULT_INSTRUCTIONS.items():
+            self.register_namespace(namespace, fields)
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self._register_builtin_function(function, func)
@@ -1095,7 +1126,7 @@ class KatSpec(metaclass=Singleton):
         elif isinstance(value, actions.Action):
             spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
             value = spec.script(
-                value, namespace=False, full=full, indent_level=indent_level + 1
+                value, add_namespace=False, full=full, indent_level=indent_level + 1
             )
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
@@ -1129,30 +1160,37 @@ class KatSpec(metaclass=Singleton):
             the instruction. If a single object is specified, then any valid field token is
             supported (e.g. component names).
         """
-        if name in self.namespaces:
-            raise ValueError(f"Namespace '{name}' already exists")
+        names = set([name])
 
-        # Build dict for analysis.
         if isinstance(fields, dict):
             # Ensure a copy is made of the fields, in case they were modified by another instance.
             fields = dict(fields)
-        elif fields is None:
-            fields = {}
+        else:
+            # Add the adapter's aliases as namespaces.
+            names.update(fields.names)
 
-        self.namespaces[name] = fields
+        for name in names:
+            if name in self.namespaces:
+                raise ValueError(f"Namespace '{name}' already exists")
 
-    def register_element(self, name, type_):
+            self.namespaces[name] = fields
+
+    def register_element(self, names, type_):
         """Add support for a model element such as a component or detector.
 
         Parameters
         ----------
-        name : str
-            The element name. This is the first token in the instruction.
+        names : str or sequence
+            The element name(s). Additional names define aliases. The first is considered the full
+            name and is dumped in full archival mode. The last is considered the short form name and
+            used in default dump mode. Any others are only used for parsing.
 
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
         """
-        return self.register_namespace(name, ElementAdapter(name, ptype=type_))
+        namespace = names if isinstance(names, str) else names[0]
+
+        return self.register_namespace(namespace, ElementAdapter(names, ptype=type_))
 
     def _register_builtin_function(self, name, func):
         """Register a built-in function.

@@ -5,7 +5,7 @@ from finesse.components import Isolator
 
 def test_isolator_canonical__default_params(generator):
     """Test dumped canonical kat script for isolators, with default parameters."""
-    assert generator.element_script(Isolator("isol1")) == "isolator isol1"
+    assert generator.element_script(Isolator("isol1")) == "isol isol1"
 
 
 def test_isolator_canonical__default_params__full(generator):
@@ -17,6 +17,4 @@ def test_isolator_canonical__default_params__full(generator):
 
 def test_isolator_canonical__custom_params(generator):
     """Test dumped canonical kat script for isolators, with custom parameters."""
-    assert (
-        generator.element_script(Isolator("isol1", S=60.0)) == "isolator isol1 S=60.0"
-    )
+    assert generator.element_script(Isolator("isol1", S=60.0)) == "isol isol1 S=60.0"

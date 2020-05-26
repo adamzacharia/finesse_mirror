@@ -6,7 +6,7 @@ from finesse.components import Mirror
 def test_mirror_canonical__default_params(generator):
     """Test dumped canonical kat script for mirrors, with default parameters."""
     # Mirrors have default values of None but these get set to other values in the constructor.
-    assert generator.element_script(Mirror("m1")) == "mirror m1 R=0.5 T=0.5 L=0.0"
+    assert generator.element_script(Mirror("m1")) == "m m1 R=0.5 T=0.5 L=0.0"
 
 
 def test_mirror_canonical__default_params__full(generator):
@@ -34,5 +34,5 @@ def test_laser_canonical__custom_params(generator):
                 signal_gain=1e-6,
             )
         )
-        == "mirror m1 R=0.95 T=0.04 L=0.01 phi=90 Rc=[10, 11] xbeta=0.1 ybeta=0.2 mass=40 signal_gain=1e-06"
+        == "m m1 R=0.95 T=0.04 L=0.01 phi=90 Rc=[10, 11] xbeta=0.1 ybeta=0.2 mass=40 signal_gain=1e-06"
     )

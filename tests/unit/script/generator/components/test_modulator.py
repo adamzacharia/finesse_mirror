@@ -10,7 +10,7 @@ def test_modulator_canonical__default_params(generator):
             # f and midx are required.
             Modulator("mod1", f=10e6, midx=0.3)
         )
-        == "modulator mod1 f=10000000.0 midx=0.3"
+        == "mod mod1 f=10000000.0 midx=0.3"
     )
 
 
@@ -42,5 +42,5 @@ def test_modulator_canonical__custom_params(generator):
     ) == (
         # No `order` is dumped because it's 1 by default and can't be anything else (amplitude
         # modulator).
-        "modulator mod1 f=10000000.0 midx=0.3 mod_type=am phase=180 positive_only=true"
+        "mod mod1 f=10000000.0 midx=0.3 mod_type=am phase=180 positive_only=true"
     )

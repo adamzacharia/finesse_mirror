@@ -305,7 +305,7 @@ class KatParserError(ValueError):  # __NODOC__
             return
 
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{adapter.name}'", args[0])
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{adapter.full_name}'", args[0])
 
         if isinstance(exception, TypeError):
             if "positional argument" in msg:
@@ -323,8 +323,8 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{adapter.name}' takes {args_supported} positional {argstr} ({arglist}) but "
-                        f"{num_given} {wasstr} given"
+                        f"'{adapter.full_name}' takes {args_supported} positional {argstr} "
+                        f"({arglist}) but {num_given} {wasstr} given"
                     )
                 elif len(matches) == 3:
                     # There are a variable number of arguments supported by the method.
@@ -332,7 +332,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{adapter.name}' takes up to {args_supported} positional "
+                        f"'{adapter.full_name}' takes up to {args_supported} positional "
                         f"arguments ({arglist}) but {num_given} {wasstr} given"
                     )
             # Replace the message "'function' got an unexpected keyword argument 'k'".
