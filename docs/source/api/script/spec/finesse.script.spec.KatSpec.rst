@@ -15,8 +15,6 @@
 
     KatSpec.reserved_strings
     KatSpec.actions
-    KatSpec.fixed_field_namespaces
-    KatSpec.variable_field_namespaces
 
 .. rubric:: Methods
 
@@ -29,9 +27,7 @@
     KatSpec.register_element
     KatSpec.register_function
     KatSpec.register_action
-    KatSpec.is_namespace
     KatSpec.namespace_fields
-    KatSpec.is_fixed_field_namespace
     KatSpec.variable_field_spec_by_ptype
     KatSpec.fixed_field_spec_by_ptype
     KatSpec.resolve_namespace

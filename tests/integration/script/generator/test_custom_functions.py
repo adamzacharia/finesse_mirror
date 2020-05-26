@@ -20,7 +20,7 @@ def test_custom_function_registration__one_arg(
         )
     )
 
-    assert "laser l1 P=custom_function(pi)" in generator.dump(model)
+    assert "l l1 P=custom_function(pi)" in generator.dump(model)
     assert "laser l1 P=custom_function(pi) f=0 phase=0" in generator.dump(
         model, full=True
     )
@@ -44,7 +44,7 @@ def test_custom_function_registration__two_args(
         )
     )
 
-    assert "laser l1 P=custom_function(pi, pi)" in generator.dump(model)
+    assert "l l1 P=custom_function(pi, pi)" in generator.dump(model)
     assert "laser l1 P=custom_function(pi, pi) f=0 phase=0" in generator.dump(
         model, full=True
     )

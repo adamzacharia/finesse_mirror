@@ -223,7 +223,7 @@ class KatLexer(Lexer):
         alternatively "myname" on its own will trigger it since "myname" is not a namespace. In the
         latter case the "model" namespace is assumed.
         """
-        is_namespace_token = KatSpec().is_namespace(t.value)
+        is_namespace_token = t.value in KatSpec().namespaces
 
         if not self._has_namespace and is_namespace_token:
             t.type = "NAMESPACE"
