@@ -217,7 +217,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
-    def _param_values(self, container, full=False):
+    def _param_values(self, container):
         """A mapping of parameters to their values as supported by the Python object.
 
         Where a `container` supports variadic arguments, i.e. `*args` and `**kwargs`, it must
@@ -232,14 +232,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container : :py:class:`object`
             The Python object that contains this instruction's parameters.
 
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
         Returns
         -------
         dict
-            A mapping of parameter names to their corresponding values in `container`.
+            A mapping of parameter names to corresponding tuples containing the value from
+            `container` and the :py:class:`.signature.Parameter` for that argument.
 
         Raises
         ------
@@ -247,28 +244,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             When the signature of `container` contains a variadic argument `args` or `kwargs` but
             does not contain a corresponding `args` or `kwargs` attribute.
         """
+        params = self.doc_parameters
+        values = {}
 
-        def parameters_equal(value_a, value_b):
-            """Compare the real value of a value, including parameters."""
-            if hasattr(value_a, "value"):
-                value_a = value_a.value
-            if hasattr(value_b, "value"):
-                value_b = value_b.value
-
-            try:
-                return bool(value_a == value_b)
-            except ValueError:
-                try:
-                    return all(value_a == value_b)
-                except ValueError:
-                    pass
-
-            # Assume not equal.
-            return False
-
-        params = {}
-
-        for arg, param in self.doc_parameters.items():
+        for arg, param in params.items():
             try:
                 value = self.get(container, arg)
             except AttributeError as e:
@@ -285,17 +264,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                 else:
                     raise
 
-            if not full and parameters_equal(value, param.default):
-                # This value is its default. Skip this parameter.
-                LOGGER.debug(
-                    f"Skipping parameter {arg} of {self.full_name} since its value in "
-                    f"{container!r} is set to its default, and 'full' is False"
-                )
-                continue
+            values[arg] = value, param
 
-            params[arg] = value
-
-        return params
+        return values
 
     def _should_dump(self, param_values):
         """Hook to allow subclasses to skip the dump of a command given the provided values.
@@ -348,7 +319,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             # No script corresponds to the current values.
             return
 
-    def script_variations(self, container, full=False, **kwargs):
+    def script_variations(self, container, **kwargs):
         """The available kat script variations for this instruction.
 
         Parameters
@@ -357,14 +328,14 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
 
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
         Other Parameters
         ----------------
         indent_level : int, optional
             The indent level; defaults to 0. Used for nested analyses.
+
+        full : bool, optional
+            Include values for all arguments, including values that are set to the default; defaults
+            to False.
 
         add_namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
@@ -375,7 +346,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             The script lines for the next variation.
         """
         # The raw (un-dereferenced) parameter values.
-        param_values = self._param_values(container, full=full)
+        param_values = self._param_values(container)
 
         if not self._should_dump(param_values):
             LOGGER.debug(f"Skipping dump of {self.full_name}")
@@ -383,7 +354,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         yield from [
             self._script_from_template(
-                template, container, param_values=param_values, full=full, **kwargs
+                template, container, param_values=param_values, **kwargs
             )
             for template in self.templates
         ]
@@ -440,53 +411,107 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             multi_args = f"\n{inner_indent}".join(args)
             return f"(\n{inner_indent}{multi_args}\n{outer_indent})"
 
-        positional_args = []
-        keyword_args = []
+        def arg_value_is_default(value, parameter):
+            """Check if an argument value is the default for its function."""
+            if isinstance(value, Parameter):
+                value = value.value
 
-        doc_parameters = self.doc_parameters
+            try:
+                return bool(value == parameter.default)
+            except ValueError:
+                try:
+                    return all(value == parameter.default)
+                except ValueError:
+                    pass
 
-        for keyword, raw_value in param_values.items():
-            parameter = doc_parameters[keyword]
+            # Assume not default.
+            return False
 
+        def reject_defaults(parameters):
+            final = []
+            found_non_default_positional = False
+
+            # Loop in reverse so we can reject default positional arguments at the end.
+            for value, is_keyword, is_default in reversed(parameters):
+                if is_default:
+                    if is_keyword:
+                        LOGGER.debug(
+                            f"Skipping keyword argument '{value}' because it is default."
+                        )
+                        continue
+                    elif not found_non_default_positional:
+                        LOGGER.debug(
+                            f"Skipping positional argument '{value}' because it is default and "
+                            f"has no following non-default positional arguments."
+                        )
+                        continue
+                elif not is_keyword:
+                    found_non_default_positional = True
+
+                final.append(value)
+
+            return list(reversed(final))
+
+        # Lists of (value, is_keyword, is_default), where is_default specifies that the value is
+        # equal to the function argument's default.
+        optional_as_positional = []
+        optional_as_keyword = []
+
+        for arg, (raw_value, parameter) in param_values.items():
             if parameter.kind == SigParameter.VAR_POSITIONAL:
-                # This is the *args variable argument.
+                # This is the *args variable argument. They are never default.
                 values = [
-                    self._katify_value(var_value, full, indent_level)
+                    (self._katify_value(var_value, full, indent_level), False, False)
                     for var_value in raw_value
                 ]
 
-                positional_args.extend(values)
-                keyword_args.extend(values)
+                optional_as_positional.extend(values)
+                optional_as_keyword.extend(values)
             elif parameter.kind == SigParameter.VAR_KEYWORD:
-                # This is the **kwargs variable argument.
+                # This is the **kwargs variable argument. They are never default.
                 key_values = [
-                    f"{var_key}={self._katify_value(var_value, full, indent_level)}"
+                    (
+                        f"{var_key}={self._katify_value(var_value, full, indent_level)}",
+                        True,
+                        False,
+                    )
                     for var_key, var_value in raw_value.items()
                 ]
 
-                positional_args.extend(key_values)
-                keyword_args.extend(key_values)
+                optional_as_positional.extend(key_values)
+                optional_as_keyword.extend(key_values)
             else:
+                is_default = arg_value_is_default(raw_value, parameter)
+
                 # Dereference any parameter/port/node/etc. references.
                 value = self._katify_value(raw_value, full, indent_level)
 
-                key_value = f"{keyword}={value}"
+                pos_value = (value, False, is_default)
+                key_value = (f"{arg}={value}", True, is_default)
 
                 if parameter.kind == SigParameter.POSITIONAL_ONLY:
-                    positional_args.append(value)
-                    keyword_args.append(value)
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(pos_value)
                 elif parameter.kind == SigParameter.KEYWORD_ONLY:
-                    positional_args.append(key_value)
-                    keyword_args.append(key_value)
+                    optional_as_positional.append(key_value)
+                    optional_as_keyword.append(key_value)
                 else:
-                    positional_args.append(value)
-                    keyword_args.append(key_value)
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(key_value)
+
+        if not full:
+            # Remove default parameter values.
+            optional_as_positional = reject_defaults(optional_as_positional)
+            optional_as_keyword = reject_defaults(optional_as_keyword)
+        else:
+            optional_as_positional = [value for value, _, _ in optional_as_positional]
+            optional_as_keyword = [value for value, _, _ in optional_as_keyword]
 
         return {
-            "pos_args": " ".join(positional_args),
-            "pos_args_multi": to_multi(positional_args),
-            "key_args": " ".join(keyword_args),
-            "key_args_multi": to_multi(keyword_args),
+            "pos_args": " ".join(optional_as_positional),
+            "pos_args_multi": to_multi(optional_as_positional),
+            "key_args": " ".join(optional_as_keyword),
+            "key_args_multi": to_multi(optional_as_keyword),
         }
 
     def _katify_value(self, value, full, indent_level):
@@ -595,6 +620,12 @@ class CommandAdapter(InstructionAdapter):
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
+    def _should_dump(self, param_values):
+        # Don't create script when all values are None.
+        return not all(
+            [_value_is_none(setting) for setting, _ in param_values.values()]
+        )
+
 
 class FsigCommandAdapter(CommandAdapter):
     """Adapter for the "fsig" command.
@@ -618,10 +649,6 @@ class FsigCommandAdapter(CommandAdapter):
     def apply(self, model, _, value):
         setattr(getattr(model, "fsig"), "f", value)
 
-    def _should_dump(self, param_values):
-        # Don't create script when fsig is not set.
-        return getattr(param_values["value"], "value") is not None
-
 
 class LambdaCommandAdapter(CommandAdapter):
     """Adapter for the "lambda" command."""
@@ -643,10 +670,11 @@ class ModesCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "modes",
-            remapping={"value": "homs"},
-            docspec={"doctype": Model.homs.fset, "exclude": ["self"]},
+            "modes", docspec={"doctype": Model.select_modes, "exclude": ["self"]},
         )
+
+    def get(self, container, parameter):
+        return super().get(container, "modes_setting").get(parameter)
 
     def apply(self, model, _, *args, **kwargs):
         model.select_modes(*args, **kwargs)
@@ -661,10 +689,6 @@ class StartNodeCommandAdapter(CommandAdapter):
             remapping={"node": "startnode"},
             docspec={"doctype": Model.startnode.fset, "exclude": ["self"]},
         )
-
-    def _should_dump(self, param_values):
-        # Don't create script when the start node is not set.
-        return param_values["node"] is not None
 
 
 class AnalysisAdapter(CommandAdapter):
@@ -768,6 +792,9 @@ class AnalysisAdapter(CommandAdapter):
             return value.full_name
 
         return super()._katify_value(value, full, indent_level)
+
+    def _should_dump(self, param_values):
+        return True
 
 
 class ElementAdapter(InstructionAdapter):
