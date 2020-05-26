@@ -130,12 +130,15 @@ class KatParser(BaseKatParser):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         parser_spec = KatSpec()
 
-        # Define lookup function for parsing order.
-        available_namespaces = list(parser_spec.namespaces)
-        order_func = lambda namespace: available_namespaces.index(namespace)
+        def order_func(namespace):
+            try:
+                return parser_spec.namespaces.index(namespace)
+            except ValueError:
+                # Parse invalid namespaces first so they throw an error quickly.
+                return -1
 
-        # Loop over instructions using the order of the parser map to define priority. This priority
-        # ensures that components like mirrors get added ahead of spaces, which may reference
+        # Loop over instructions using the order defined in the instruction specification. This
+        # order ensures that components like mirrors get added ahead of spaces, which may reference
         # mirrors.
         for namespace in sorted(parser.instructions, key=order_func):
             for field, (args, kwargs, lineno) in parser.instructions[namespace].items():

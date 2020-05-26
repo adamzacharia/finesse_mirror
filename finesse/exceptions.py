@@ -177,7 +177,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         kat_spec = KatSpec()
 
-        assert kat_spec.is_fixed_field_namespace(namespace)
+        assert namespace in kat_spec.fixed_field_adapters
 
         # Show available fields.
         available_fields = ", ".join(sorted(kat_spec.namespace_fields(namespace)))

@@ -86,7 +86,7 @@ class KatGenerator(BaseKatGenerator):
 
         # Dump commands.
         command_lines = []
-        for namespace, fields in self._kat_spec.fixed_field_namespaces.items():
+        for namespace, fields in self._kat_spec.fixed_field_adapters.items():
             if namespace == "analysis":
                 # Save the analysis for later.
                 continue
@@ -124,7 +124,7 @@ class KatGenerator(BaseKatGenerator):
         return spec.script(element, **kwargs)
 
     def command_script(self, model, namespace, field, **kwargs):
-        spec = self._kat_spec.fixed_field_namespaces[namespace][field]
+        spec = self._kat_spec.fixed_field_adapters[namespace][field]
         return spec.script(model, **kwargs)
 
     def analysis_script(self, analysis, **kwargs):

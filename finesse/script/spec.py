@@ -5,6 +5,7 @@ objects/fields.
 """
 
 import abc
+from collections import defaultdict
 from string import Template
 from inspect import Parameter as SigParameter, signature
 from difflib import get_close_matches
@@ -845,175 +846,153 @@ class KatSpec(metaclass=Singleton):
     unparsing.
     """
 
-    # Mappings of kat script namespaces and fields to adapters.
-    #
-    # The keys of this dict are strings defining the canonical namespace for the instruction. If the
-    # instruction defines aliases, these are also added as namespaces pointing to the same adapter
-    # by the constructor.
-    #
-    # The values are either directly the adapter objects or dicts containing adapters as values.
-    # When the namespace key tuple's corresponding value is a dict, that dict's keys define
-    # explicitly the namespace's supported FIELD tokens. When it is a list or string, FIELDs can be
-    # any supported ID (e.g. mylaser1). Each of the keys here usually corresponds to a distinct
-    # Python type. The order of the keys in this dict determines the parsing order. Earlier keys are
-    # parsed first.
-    _DEFAULT_INSTRUCTIONS = {
+    # List of default element adapters. The names defined in the adapter are used to create
+    # namespaces mapping to the adapter.
+    _DEFAULT_ELEMENTS = [
         # Higher priority components.
-        "beam_splitter": ElementAdapter(
-            ("beam_splitter", "bs"), ptype=components.Beamsplitter,
-        ),
-        "directional_beam_splitter": ElementAdapter(
+        ElementAdapter(("beam_splitter", "bs"), ptype=components.Beamsplitter,),
+        ElementAdapter(
             ("directional_beam_splitter", "dbs"),
             ptype=components.DirectionalBeamsplitter,
         ),
-        "isolator": ElementAdapter(("isolator", "isol"), ptype=components.Isolator),
-        "laser": ElementAdapter(("laser", "l"), ptype=components.Laser),
-        "lens": ElementAdapter("lens", ptype=components.Lens),
-        "mirror": ElementAdapter(("mirror", "m"), ptype=components.Mirror),
-        "modulator": ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
-        "photodiode": ElementAdapter("photodiode", ptype=components.Photodiode),
-        "variable": ElementAdapter(("variable", "var"), ptype=components.Variable),
+        ElementAdapter(("isolator", "isol"), ptype=components.Isolator),
+        ElementAdapter(("laser", "l"), ptype=components.Laser),
+        ElementAdapter("lens", ptype=components.Lens),
+        ElementAdapter(("mirror", "m"), ptype=components.Mirror),
+        ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
+        ElementAdapter("photodiode", ptype=components.Photodiode),
+        ElementAdapter(("variable", "var"), ptype=components.Variable),
         # Lower priority components.
-        "space": ElementAdapter(("space", "s"), ptype=components.Space),
-        "cavity": ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
+        ElementAdapter(("space", "s"), ptype=components.Space),
+        ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
         # Detectors.
-        "amplitude_detector": ElementAdapter(
+        ElementAdapter(
             ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,
         ),
-        "beam_property_detector": ElementAdapter(
+        ElementAdapter(
             ("beam_property_detector", "bp"), ptype=detectors.BeamPropertyDetector,
         ),
-        "ccd": ElementAdapter("ccd", ptype=detectors.CCD),
-        "ccdline": ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
-        "ccdpx": ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
-        "cp": ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
-        "fcam": ElementAdapter("fcam", ptype=detectors.FieldCamera),
-        "fline": ElementAdapter("fline", ptype=detectors.FieldScanLine),
-        "fpx": ElementAdapter("fpx", ptype=detectors.FieldPixel),
-        "motion_detector": ElementAdapter(
-            ("motion_detector", "xd"), ptype=detectors.MotionDetector,
-        ),
-        "power_detector_dc": ElementAdapter(
-            ("power_detector_dc", "pd"), ptype=detectors.PowerDetector,
-        ),
-        "power_detector_demod_1": ElementAdapter(
+        ElementAdapter("ccd", ptype=detectors.CCD),
+        ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
+        ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
+        ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
+        ElementAdapter("fcam", ptype=detectors.FieldCamera),
+        ElementAdapter("fline", ptype=detectors.FieldScanLine),
+        ElementAdapter("fpx", ptype=detectors.FieldPixel),
+        ElementAdapter(("motion_detector", "xd"), ptype=detectors.MotionDetector,),
+        ElementAdapter(("power_detector_dc", "pd"), ptype=detectors.PowerDetector,),
+        ElementAdapter(
             ("power_detector_demod_1", "pd1"), ptype=detectors.PowerDetectorDemod1,
         ),
-        "power_detector_demod_2": ElementAdapter(
+        ElementAdapter(
             ("power_detector_demod_2", "pd2"), ptype=detectors.PowerDetectorDemod2,
         ),
-        "quantum_noise_detector": ElementAdapter(
+        ElementAdapter(
             ("quantum_noise_detector", "qd"), ptype=None,  # Not implemented yet.
         ),
-        "quantum_shot_noise_detector": ElementAdapter(
+        ElementAdapter(
             "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
         ),
-        "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
-        "free_mass": ElementAdapter("free_mass", ptype=mechanical.FreeMass),
-        "ligo_triple": ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
-        "signal_generator": ElementAdapter(
-            ("signal_generator", "sgen"), ptype=components.SignalGenerator,
-        ),
+        ElementAdapter("splitpd", ptype=detectors.SplitPD),
+        ElementAdapter("free_mass", ptype=mechanical.FreeMass),
+        ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
+        ElementAdapter(("signal_generator", "sgen"), ptype=components.SignalGenerator,),
         # Lock.
-        "lock": ElementAdapter("lock", ptype=locks.Lock),
+        ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
-        "gauss": ElementAdapter("gauss", ptype=gaussian.Gauss),
-        # Analyses.
-        "analysis": {
-            # Group actions.
-            "parallel": AnalysisAdapter(
-                "parallel",
-                ptype=actions.Parallel,
-                docspec={"doctype": actions.Parallel.__init__},
-            ),
-            "serial": AnalysisAdapter(
-                "serial",
-                ptype=actions.Serial,
-                docspec={"doctype": actions.Serial.__init__},
-            ),
-            # Axes.
-            "noxaxis": AnalysisAdapter(
-                "noxaxis",
-                ptype=actions.Noxaxis,
-                docspec={"doctype": actions.Noxaxis.__init__},
-            ),
-            "xaxis": AnalysisAdapter(
-                "xaxis",
-                ptype=actions.Xaxis,
-                docspec={"doctype": actions.Xaxis.__init__},
-            ),
-            "x2axis": AnalysisAdapter(
-                "x2axis",
-                ptype=actions.X2axis,
-                docspec={"doctype": actions.X2axis.__init__},
-            ),
-            "x3axis": AnalysisAdapter(
-                "x3axis",
-                ptype=actions.X3axis,
-                docspec={"doctype": actions.X3axis.__init__},
-            ),
-            # Model physics.
-            "abcd": AnalysisAdapter(
-                "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
-            ),
-            "beam_trace": AnalysisAdapter(
-                "beam_trace",
-                ptype=actions.BeamTrace,
-                docspec={"doctype": actions.BeamTrace.__init__},
-            ),
-            "utility_trace": AnalysisAdapter(
-                "utility_trace",
-                ptype=actions.UtilityTrace,
-                docspec={"doctype": actions.UtilityTrace.__init__},
-            ),
-            # Utilities.
-            "debug": AnalysisAdapter(
-                "debug",
-                ptype=actions.Debug,
-                docspec={"doctype": actions.Debug.__init__},
-            ),
-            "plot": AnalysisAdapter(
-                "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
-            ),
-            "print": AnalysisAdapter(
-                "print",
-                ptype=actions.Printer,
-                docspec={"doctype": actions.Printer.__init__},
-            ),
-            "print_model": AnalysisAdapter(
-                "print_model",
-                ptype=actions.PrintModel,
-                docspec={"doctype": actions.PrintModel.__init__},
-            ),
-            "print_solution": AnalysisAdapter(
-                "print_solution",
-                ptype=actions.PrintSolution,
-                docspec={"doctype": actions.PrintSolution.__init__},
-            ),
-            "print_attr": AnalysisAdapter(
-                "print_attr",
-                ptype=actions.PrintAttr,
-                docspec={"doctype": actions.PrintAttr.__init__},
-            ),
-            "repr_attr": AnalysisAdapter(
-                "repr_attr",
-                ptype=actions.ReprAttr,
-                docspec={"doctype": actions.ReprAttr.__init__},
-            ),
-            "run_locks": AnalysisAdapter(
-                "run_locks",
-                ptype=actions.RunLocks,
-                docspec={"doctype": actions.RunLocks.__init__},
-            ),
-        },
-        # Model.
-        "model": {
-            "fsig": FsigCommandAdapter(),
-            "lambda": LambdaCommandAdapter(),
-            "modes": ModesCommandAdapter(),
-            "startnode": StartNodeCommandAdapter(),
-        },
-    }
+        ElementAdapter("gauss", ptype=gaussian.Gauss),
+    ]
+
+    _DEFAULT_ANALYSES = [
+        # Group actions.
+        AnalysisAdapter(
+            "parallel",
+            ptype=actions.Parallel,
+            docspec={"doctype": actions.Parallel.__init__},
+        ),
+        AnalysisAdapter(
+            "serial",
+            ptype=actions.Serial,
+            docspec={"doctype": actions.Serial.__init__},
+        ),
+        # Axes.
+        AnalysisAdapter(
+            "noxaxis",
+            ptype=actions.Noxaxis,
+            docspec={"doctype": actions.Noxaxis.__init__},
+        ),
+        AnalysisAdapter(
+            "xaxis", ptype=actions.Xaxis, docspec={"doctype": actions.Xaxis.__init__},
+        ),
+        AnalysisAdapter(
+            "x2axis",
+            ptype=actions.X2axis,
+            docspec={"doctype": actions.X2axis.__init__},
+        ),
+        AnalysisAdapter(
+            "x3axis",
+            ptype=actions.X3axis,
+            docspec={"doctype": actions.X3axis.__init__},
+        ),
+        # Model physics.
+        AnalysisAdapter(
+            "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
+        ),
+        AnalysisAdapter(
+            "beam_trace",
+            ptype=actions.BeamTrace,
+            docspec={"doctype": actions.BeamTrace.__init__},
+        ),
+        AnalysisAdapter(
+            "utility_trace",
+            ptype=actions.UtilityTrace,
+            docspec={"doctype": actions.UtilityTrace.__init__},
+        ),
+        # Utilities.
+        AnalysisAdapter(
+            "debug", ptype=actions.Debug, docspec={"doctype": actions.Debug.__init__},
+        ),
+        AnalysisAdapter(
+            "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
+        ),
+        AnalysisAdapter(
+            "print",
+            ptype=actions.Printer,
+            docspec={"doctype": actions.Printer.__init__},
+        ),
+        AnalysisAdapter(
+            "print_model",
+            ptype=actions.PrintModel,
+            docspec={"doctype": actions.PrintModel.__init__},
+        ),
+        AnalysisAdapter(
+            "print_solution",
+            ptype=actions.PrintSolution,
+            docspec={"doctype": actions.PrintSolution.__init__},
+        ),
+        AnalysisAdapter(
+            "print_attr",
+            ptype=actions.PrintAttr,
+            docspec={"doctype": actions.PrintAttr.__init__},
+        ),
+        AnalysisAdapter(
+            "repr_attr",
+            ptype=actions.ReprAttr,
+            docspec={"doctype": actions.ReprAttr.__init__},
+        ),
+        AnalysisAdapter(
+            "run_locks",
+            ptype=actions.RunLocks,
+            docspec={"doctype": actions.RunLocks.__init__},
+        ),
+    ]
+
+    _DEFAULT_COMMANDS = [
+        FsigCommandAdapter(),
+        LambdaCommandAdapter(),
+        ModesCommandAdapter(),
+        StartNodeCommandAdapter(),
+    ]
 
     _SUPPORTED_KEYWORDS = {
         # None.
@@ -1047,19 +1026,25 @@ class KatSpec(metaclass=Singleton):
     _DEFAULT_FUNCTIONS = element.FUNCTIONS
 
     def __init__(self):
-        # User-modifiable specifications.
-        self.namespaces = {}
+        # Modifiable specifications. These are dynamically supported by the parser.
+        self.variable_field_adapters = {}
+        self.fixed_field_adapters = defaultdict(dict)
         self.functions = {}
 
-        # Read only specifications.
+        # Fixed specifications. These require explicit parser support.
         self.constants = self._SUPPORTED_CONSTANTS
         self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
-        # Generate the default instruction namespace => field map, mapping aliases to the same
-        # adapters.
-        for namespace, fields in self._DEFAULT_INSTRUCTIONS.items():
-            self.register_namespace(namespace, fields)
+        # Generate the default variable field instruction map, mapping aliases to the same adapters.
+        for adapter in self._DEFAULT_ELEMENTS:
+            self.register_variable_field_adapter(adapter)
+
+        # Generate the default fixed field instruction map.
+        for adapter in self._DEFAULT_ANALYSES:
+            self.register_fixed_field_adapter("analysis", adapter)
+        for adapter in self._DEFAULT_COMMANDS:
+            self.register_fixed_field_adapter("model", adapter)
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self._register_builtin_function(function, func)
@@ -1146,34 +1131,50 @@ class KatSpec(metaclass=Singleton):
         """All reserved strings. Primarily useful for tests."""
         return list(self.keywords) + list(self.constants)
 
-    def register_namespace(self, name, fields):
-        """Add support for a namespace.
+    def register_variable_field_adapter(self, adapter):
+        """Add adapter for a variable-field namespace.
+
+        A variable-field namespace is one that can have any value as its field. For example, a
+        laser can have any field name, e.g. "laser l1".
 
         Parameters
         ----------
-        name : str
-            The namespace name. This is the first token in the instruction.
-
-        fields : dict or :class:`.InstructionAdapter`
-            Dict containing supported instruction adapters mapped by field, or a single instruction
-            adapter. If a dict is specified, only the dict's keys are supported as field tokens by
-            the instruction. If a single object is specified, then any valid field token is
-            supported (e.g. component names).
+        adapter : :class:`.InstructionAdapter`
+            The instruction adapter.
         """
-        names = set([name])
-
-        if isinstance(fields, dict):
-            # Ensure a copy is made of the fields, in case they were modified by another instance.
-            fields = dict(fields)
-        else:
-            # Add the adapter's aliases as namespaces.
-            names.update(fields.names)
+        names = set(adapter.names)
 
         for name in names:
-            if name in self.namespaces:
-                raise ValueError(f"Namespace '{name}' already exists")
+            if name in self.variable_field_adapters:
+                raise ValueError(
+                    f"Namespace '{name}' from adapter '{adapter}' already exists"
+                )
 
-            self.namespaces[name] = fields
+            self.variable_field_adapters[name] = adapter
+
+    def register_fixed_field_adapter(self, namespace, adapter):
+        """Add adapter for a fixed-field namespace.
+
+        A fixed-field namespace is one that can have only specific fields. For example, the
+        "model" namespace only allows commands like "modes" and "lambda". The field names are
+        defined by the adapters' names.
+
+        Parameters
+        ----------
+        namespace : str
+            The namespace name. This is the first token in the instruction.
+
+        adapter : :class:`.InstructionAdapter`
+            The instruction adapter.
+        """
+        for name in adapter.names:
+            if name in self.fixed_field_adapters[namespace]:
+                raise ValueError(
+                    f"Field '{name}' from adapter '{adapter}' already exists in namespace "
+                    f"'{namespace}'"
+                )
+
+        self.fixed_field_adapters[namespace][name] = adapter
 
     def register_element(self, names, type_):
         """Add support for a model element such as a component or detector.
@@ -1188,9 +1189,7 @@ class KatSpec(metaclass=Singleton):
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
         """
-        namespace = names if isinstance(names, str) else names[0]
-
-        return self.register_namespace(namespace, ElementAdapter(names, ptype=type_))
+        return self.register_variable_field_adapter(ElementAdapter(names, ptype=type_))
 
     def _register_builtin_function(self, name, func):
         """Register a built-in function.
@@ -1222,67 +1221,51 @@ class KatSpec(metaclass=Singleton):
             name, lambda *args: Operation(name, func, *args)
         )
 
-    def register_action(self, name, type_):
+    def register_action(self, names, type_):
         """Add support for an action.
 
         Parameters
         ----------
-        name : str
-            The action name. This is the first token in the instruction.
+        names : str or sequence
+            The element name(s). Additional names define aliases. The first is considered the full
+            name and is dumped in full archival mode. The last is considered the short form name and
+            used in default dump mode. Any others are only used for parsing.
 
         type_ : type
             The action type. This is instantiated with the parsed parameters when the action is
             specified in kat script.
         """
-        if name in self.namespaces["analysis"]:
-            raise ValueError(f"Action '{name}' already exists")
+        self.register_fixed_field_adapter(
+            "analysis", AnalysisAdapter(names, ptype=type_)
+        )
 
-        # Add action spec.
-        self.namespaces["analysis"][name] = AnalysisAdapter(name, ptype=type_)
+    @property
+    def namespaces(self):
+        # Variable fields have to come before fixed fields.
+        return list(self.variable_field_adapters) + list(self.fixed_field_adapters)
 
     @property
     def actions(self):
         return {
-            field: spec.ptype for field, spec in self.namespaces["analysis"].items()
+            field: spec.ptype
+            for field, spec in self.fixed_field_adapters["analysis"].items()
         }
-
-    def is_namespace(self, namespace):
-        return namespace in self.namespaces
 
     def namespace_fields(self, namespace):
-        return self.namespaces[namespace]
-
-    @property
-    def fixed_field_namespaces(self):
-        """Namespaces with only a specific set of supported field values."""
-        return {
-            namespace: fields
-            for namespace, fields in self.namespaces.items()
-            if isinstance(fields, dict)
-        }
-
-    def is_fixed_field_namespace(self, namespace):
-        """Check if namespace is a fixed field variety."""
-        return namespace in self.fixed_field_namespaces
-
-    @property
-    def variable_field_namespaces(self):
-        """Namespaces with any possible field value."""
-        return {
-            namespace: spec
-            for namespace, spec in self.namespaces.items()
-            if not isinstance(spec, dict)
-        }
+        try:
+            return self.fixed_field_adapters[namespace]
+        except KeyError:
+            return self.variable_field_adapters[namespace]
 
     def variable_field_spec_by_ptype(self, ptype):
         """Get a spec for a variable-field namespace by type."""
-        for namespace, spec in self.variable_field_namespaces.items():
+        for namespace, spec in self.variable_field_adapters.items():
             if spec.ptype == ptype:
                 return namespace, spec
 
     def fixed_field_spec_by_ptype(self, namespace, ptype):
         """Get a spec for a fixed-field namespace by type and namespace."""
-        for spec in self.fixed_field_namespaces[namespace].values():
+        for spec in self.fixed_field_adapters[namespace].values():
             if spec.ptype == ptype:
                 return spec
 
@@ -1312,7 +1295,7 @@ class KatSpec(metaclass=Singleton):
         """
         # Search fixed fields.
         found_namespaces = []
-        for namespace, fields in self.fixed_field_namespaces.items():
+        for namespace, fields in self.fixed_field_adapters.items():
             if field in fields:
                 found_namespaces.append(namespace)
 
@@ -1324,7 +1307,7 @@ class KatSpec(metaclass=Singleton):
                     f"because it is provided by multiple namespaces ({namespace_list}). Please add "
                     f"the intended namespace before '{field}', e.g. "
                     f"'{found_namespaces[0]} {field}'."
-                    f"{self.fixed_field_namespaces}"
+                    f"{self.fixed_field_adapters}"
                 )
 
             # We found a single namespace.
@@ -1332,15 +1315,10 @@ class KatSpec(metaclass=Singleton):
 
     def namespace_field_spec(self, namespace, field):
         """Get the instruction spec for the specified namespace and field."""
-        spec_fields = self.namespace_fields(namespace)
-
-        if isinstance(spec_fields, dict):
-            # Only specific FIELD values are supported by this namespace.
-            spec = spec_fields[field]
-        else:
-            spec = spec_fields
-
-        return spec
+        try:
+            return self.fixed_field_adapters[namespace][field]
+        except KeyError:
+            return self.variable_field_adapters[namespace]
 
     def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
         """Gets the namespace adapters that most closely match the specified string.
