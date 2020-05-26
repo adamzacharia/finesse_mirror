@@ -1270,12 +1270,15 @@ class Model:
 
         Other Parameters
         ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
         full : bool, optional
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
 
         Returns
         -------
@@ -1289,19 +1292,22 @@ class Model:
     def unparse_file(self, path, **kwargs):
         """Serialise the model to kat script in a file.
 
-        Other Parameters
-        ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
         Parameters
         ----------
         path : str
             The kat file path to parse.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
         """
         from .script import unparse_file
 

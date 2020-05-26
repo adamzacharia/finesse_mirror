@@ -26,7 +26,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 @unique
-class DumpType(IntEnum):
+class TemplateType(IntEnum):
     # Optional arguments as positional.
     ARGS = 1
     # Optional arguments as keywords.
@@ -99,7 +99,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         If names sequence has less than 1 entry.
     """
 
-    DEFAULT_TEMPLATE_TYPE = DumpType.KWARGS
+    DEFAULT_TEMPLATE_TYPE = TemplateType.KWARGS
 
     def __init__(self, names, templates, docspec):
         if isinstance(names, str):
@@ -539,13 +539,13 @@ class CommandAdapter(InstructionAdapter):
                 `self` is by default excluded from the list of parameter values.
     """
 
-    DEFAULT_TEMPLATE_TYPE = DumpType.ARGS
+    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
 
     def __init__(self, names, remapping=None, templates=None, **kwargs):
         if templates is None:
             templates = {
-                DumpType.ARGS: Template("$namespace $field $pos_args"),
-                DumpType.KWARGS: Template("$namespace $field $key_args"),
+                TemplateType.ARGS: Template("$namespace $field $pos_args"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args"),
             }
 
         super().__init__(
@@ -695,8 +695,8 @@ class AnalysisAdapter(CommandAdapter):
         super().__init__(
             names,
             templates={
-                DumpType.ARGS: Template("$namespace $field $pos_args_multi"),
-                DumpType.KWARGS: Template("$namespace $field $key_args_multi"),
+                TemplateType.ARGS: Template("$namespace $field $pos_args_multi"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args_multi"),
             },
             docspec={"doctype": ptype.__init__, "exclude": ["self"]},
         )
@@ -803,8 +803,8 @@ class ElementAdapter(InstructionAdapter):
         super().__init__(
             names,
             templates={
-                DumpType.ARGS: Template("$namespace $field $pos_args"),
-                DumpType.KWARGS: Template("$namespace $field $key_args"),
+                TemplateType.ARGS: Template("$namespace $field $pos_args"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args"),
             },
             docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
         )

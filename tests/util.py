@@ -242,13 +242,13 @@ def assert_nodes_equivalent(node_a, node_b):
     assert_model_elements_equivalent(node_a.component, node_b.component)
 
 
-def assert_generate_reparse_equivalent(parser, generator, model):
+def assert_generate_reparse_equivalent(parser, generator, model, **kwargs):
     """Helper function for checking that generated kat script for a model reparses into an \
     equivalent model."""
     assert (
         model.analysis is not None
     ), "For comparison, model must have an explicit analysis defined."
 
-    script = generator.dump(model)
+    script = generator.dump(model, **kwargs)
     parsed_model = parser.parse(script)
     assert_models_equivalent(model, parsed_model)
