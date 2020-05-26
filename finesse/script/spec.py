@@ -844,10 +844,23 @@ class KatSpec(metaclass=Singleton):
     The instance of this class is a singleton. Advanced users may wish to modify the instance to add
     support for custom components, functions and actions. These are then available for parsing and
     unparsing.
+
+    Instructions are defined either as "variable" or "fixed" field namespaces. Elements (e.g.
+    "laser" or "pd") are variable field, whereas commands (e.g. "lambda") and actions (e.g. "xaxis")
+    are fixed field.
+
+    Variable field namespaces have a parsing priority determined by the order they are defined in
+    _DEFAULT_ELEMENTS or by the "priority" argument passed to
+    :meth:`.KatSpec.register_variable_field_adapter`. This ensures that there is control over the
+    parsing of elements that rely on others being present already, such as spaces.
+
+    Fixed field namespaces have no explicit priority, and are always parsed *after* variable field
+    namespaces.
     """
 
     # List of default element adapters. The names defined in the adapter are used to create
-    # namespaces mapping to the adapter.
+    # namespaces mapping to the adapter. The order here defines the parsing priority: earlier
+    # entries high higher priority than later entries.
     _DEFAULT_ELEMENTS = [
         # Higher priority components.
         ElementAdapter(("beam_splitter", "bs"), ptype=components.Beamsplitter,),
@@ -903,6 +916,8 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter("gauss", ptype=gaussian.Gauss),
     ]
 
+    # List of default analysis adapters. The names defined in the adapter are used to create
+    # "analysis" namespace fields mapping to the adapter.
     _DEFAULT_ANALYSES = [
         # Group actions.
         AnalysisAdapter(
@@ -987,6 +1002,8 @@ class KatSpec(metaclass=Singleton):
         ),
     ]
 
+    # List of default command adapters. The names defined in the adapter are used to create "model"
+    # namespace fields mapping to the adapter.
     _DEFAULT_COMMANDS = [
         FsigCommandAdapter(),
         LambdaCommandAdapter(),
@@ -1134,7 +1151,7 @@ class KatSpec(metaclass=Singleton):
         """All reserved strings. Primarily useful for tests."""
         return list(self.keywords) + list(self.constants)
 
-    def register_variable_field_adapter(self, adapter, priority=None):
+    def register_variable_field_adapter(self, adapter, priority=None, overwrite=False):
         """Add adapter for a variable-field namespace.
 
         A variable-field namespace is one that can have any value as its field. For example, a
@@ -1150,6 +1167,9 @@ class KatSpec(metaclass=Singleton):
             with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
             The priority can alternatively be specified as "highest" or "lowest", which makes the
             insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
+
+        overwrite : bool, optional
+            Overwrite adapter with the same name, if present. Defaults to False.
         """
         if priority is None or priority == "lowest":
             priority = len(self._variable_field_namespace_priority)
@@ -1160,9 +1180,15 @@ class KatSpec(metaclass=Singleton):
 
         for name in names:
             if name in self.variable_field_adapters:
-                raise ValueError(
-                    f"Namespace '{name}' from adapter '{adapter}' already exists"
-                )
+                if overwrite:
+                    LOGGER.info(
+                        f"Overwriting existing namespace '{name}' with {adapter}"
+                    )
+                else:
+                    raise ValueError(
+                        f"Namespace '{name}' from {adapter} already exists. If you intend to "
+                        f"overwrite the existing definition, set overwrite=True."
+                    )
 
             self.variable_field_adapters[name] = adapter
 
@@ -1171,7 +1197,7 @@ class KatSpec(metaclass=Singleton):
         for name in reversed(names):
             self._variable_field_namespace_priority.insert(priority, name)
 
-    def register_fixed_field_adapter(self, namespace, adapter):
+    def register_fixed_field_adapter(self, namespace, adapter, overwrite=False):
         """Add adapter for a fixed-field namespace.
 
         A fixed-field namespace is one that can have only specific fields. For example, the
@@ -1185,13 +1211,21 @@ class KatSpec(metaclass=Singleton):
 
         adapter : :class:`.InstructionAdapter`
             The instruction adapter.
+
+        overwrite : bool, optional
+            Overwrite adapter with the same name, if present. Defaults to False.
         """
         for name in adapter.names:
             if name in self.fixed_field_adapters[namespace]:
-                raise ValueError(
-                    f"Field '{name}' from adapter '{adapter}' already exists in namespace "
-                    f"'{namespace}'"
-                )
+                if overwrite:
+                    LOGGER.info(
+                        f"Overwriting existing {namespace} field '{name}' with {adapter}"
+                    )
+                else:
+                    raise ValueError(
+                        f"Field '{name}' in namespace {namespace} already exists. If you intend to "
+                        f"overwrite the existing definition, set overwrite=True."
+                    )
 
         self.fixed_field_adapters[namespace][name] = adapter
 
@@ -1215,23 +1249,43 @@ class KatSpec(metaclass=Singleton):
             with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
             The priority can alternatively be specified as "highest" or "lowest", which makes the
             insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
+
+        overwrite : bool, optional
+            Overwrite element with the same name, if present. Defaults to False.
         """
         return self.register_variable_field_adapter(
             ElementAdapter(names, ptype=type_), **kwargs
         )
 
-    def _register_builtin_function(self, name, func):
+    def _register_builtin_function(self, name, func, overwrite=False):
         """Register a built-in function.
 
         Built-in functions already have :class:`.Operation` wrappers.
+
+        Parameters
+        ----------
+        name : str
+            The function name.
+
+        func : callable
+            The callable to use when the function is called.
+
+        overwrite : bool, optional
+            Overwrite function with the same name, if present. Defaults to False.
         """
         if name in self.functions:
-            raise ValueError(f"Function '{name}' already exists")
+            if overwrite:
+                LOGGER.info(f"Overwriting existing function '{name}'")
+            else:
+                raise ValueError(
+                    f"Function '{name}' already exists. If you intend to overwrite the existing "
+                    f"definition, set overwrite=True."
+                )
 
         # Store the lambda function and the actual callable.
         self.functions[name] = func
 
-    def register_function(self, name, func):
+    def register_function(self, name, func, **kwargs):
         """Add support for a function.
 
         Parameters
@@ -1242,15 +1296,17 @@ class KatSpec(metaclass=Singleton):
         func : callable
             The function. This is called with the parsed expression arguments when the function is
             specified in kat script.
-        """
-        if name in self.functions:
-            raise ValueError(f"Function '{name}' already exists")
 
+        Other Parameters
+        ----------------
+        overwrite : bool, optional
+            Overwrite function with the same name, if present. Defaults to False.
+        """
         self._register_builtin_function(
-            name, lambda *args: Operation(name, func, *args)
+            name, lambda *args: Operation(name, func, *args), **kwargs
         )
 
-    def register_action(self, names, type_):
+    def register_action(self, names, type_, **kwargs):
         """Add support for an action.
 
         Parameters
@@ -1263,9 +1319,14 @@ class KatSpec(metaclass=Singleton):
         type_ : type
             The action type. This is instantiated with the parsed parameters when the action is
             specified in kat script.
+
+        Other Parameters
+        ----------------
+        overwrite : bool, optional
+            Overwrite action with the same name, if present. Defaults to False.
         """
         self.register_fixed_field_adapter(
-            "analysis", AnalysisAdapter(names, ptype=type_)
+            "analysis", AnalysisAdapter(names, ptype=type_), **kwargs
         )
 
     @property
@@ -1350,7 +1411,7 @@ class KatSpec(metaclass=Singleton):
             # We found a single namespace.
             return found_namespaces[0]
 
-    def namespace_field_spec(self, namespace, field):
+    def namespace_field_spec(self, namespace, field=None):
         """Get the instruction spec for the specified namespace and field."""
         try:
             return self.fixed_field_adapters[namespace][field]
