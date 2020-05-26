@@ -5,6 +5,7 @@ objects/fields.
 """
 
 import abc
+from enum import IntEnum, unique
 from collections import defaultdict
 from string import Template
 from inspect import Parameter as SigParameter, signature
@@ -22,6 +23,14 @@ from ..frequency import Fsig
 from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
+
+
+@unique
+class DumpType(IntEnum):
+    # Optional arguments as positional.
+    ARGS = 1
+    # Optional arguments as keywords.
+    KWARGS = 2
 
 
 def _value_is_none(value):
@@ -89,6 +98,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     ValueError
         If names sequence has less than 1 entry.
     """
+
+    DEFAULT_TEMPLATE_TYPE = DumpType.KWARGS
 
     def __init__(self, names, templates, docspec):
         if isinstance(names, str):
@@ -283,7 +294,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         """
         return True
 
-    def script(self, container, **kwargs):
+    def script(self, container, template_type=None, **kwargs):
         """Given the supplied container, return the canonical kat script lines that represent this \
         command.
 
@@ -292,6 +303,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
 
         Other Parameters
         ----------------
@@ -312,39 +326,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         None
             If the container in its current state has no kat script representation.
         """
-        # Use first template.
-        try:
-            return next(self.script_variations(container, **kwargs))
-        except StopIteration:
-            # No script corresponds to the current values.
-            return
+        if template_type is None:
+            template_type = self.DEFAULT_TEMPLATE_TYPE
 
-    def script_variations(self, container, **kwargs):
-        """The available kat script variations for this instruction.
-
-        Parameters
-        ----------
-        container
-            The object container from which to get parameters. For commands, this is a
-            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
-
-        Other Parameters
-        ----------------
-        indent_level : int, optional
-            The indent level; defaults to 0. Used for nested analyses.
-
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
-        add_namespace : bool, optional
-            Add the namespace to the instruction; defaults to True.
-
-        Yields
-        ------
-        list
-            The script lines for the next variation.
-        """
         # The raw (un-dereferenced) parameter values.
         param_values = self._param_values(container)
 
@@ -352,12 +336,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             LOGGER.debug(f"Skipping dump of {self.full_name}")
             return
 
-        yield from [
-            self._script_from_template(
-                template, container, param_values=param_values, **kwargs
-            )
-            for template in self.templates
-        ]
+        template = self.templates[template_type]
+
+        return self._script_from_template(
+            template, container, param_values=param_values, **kwargs
+        )
 
     def _script_from_template(self, template, container, **kwargs):
         """Generate kat script representing this instruction from the specified template."""
@@ -556,12 +539,14 @@ class CommandAdapter(InstructionAdapter):
                 `self` is by default excluded from the list of parameter values.
     """
 
+    DEFAULT_TEMPLATE_TYPE = DumpType.ARGS
+
     def __init__(self, names, remapping=None, templates=None, **kwargs):
         if templates is None:
-            templates = (
-                Template("$namespace $field $pos_args"),
-                Template("$namespace $field $key_args"),
-            )
+            templates = {
+                DumpType.ARGS: Template("$namespace $field $pos_args"),
+                DumpType.KWARGS: Template("$namespace $field $key_args"),
+            }
 
         super().__init__(
             names, templates=templates, **kwargs,
@@ -709,10 +694,10 @@ class AnalysisAdapter(CommandAdapter):
     def __init__(self, names, ptype, **kwargs):
         super().__init__(
             names,
-            templates=(
-                Template("$namespace $field $pos_args_multi"),
-                Template("$namespace $field $key_args_multi"),
-            ),
+            templates={
+                DumpType.ARGS: Template("$namespace $field $pos_args_multi"),
+                DumpType.KWARGS: Template("$namespace $field $key_args_multi"),
+            },
             docspec={"doctype": ptype.__init__, "exclude": ["self"]},
         )
 
@@ -817,10 +802,10 @@ class ElementAdapter(InstructionAdapter):
     def __init__(self, names, ptype):
         super().__init__(
             names,
-            templates=(
-                Template("$namespace $field $key_args"),
-                Template("$namespace $field $pos_args"),
-            ),
+            templates={
+                DumpType.ARGS: Template("$namespace $field $pos_args"),
+                DumpType.KWARGS: Template("$namespace $field $key_args"),
+            },
             docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
         )
 
