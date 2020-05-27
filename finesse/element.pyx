@@ -711,6 +711,12 @@ cdef class Parameter:
         else:
             return A - B.value
 
+    def __pos__(self):
+        return self
+
+    def __neg__(self):
+        return -1 * self
+
     def __floordiv__(A, B):
         if type(A) is Parameter:
             return A.value // B
