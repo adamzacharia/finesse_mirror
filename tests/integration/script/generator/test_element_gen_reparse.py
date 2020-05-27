@@ -18,6 +18,7 @@ from finesse.components import (
     Photodiode,
     SignalGenerator,
 )
+from finesse.gaussian import Gauss
 from finesse.analysis.actions import Noxaxis
 from ....util import assert_generate_reparse_equivalent
 
@@ -188,5 +189,14 @@ def test_signal_generator_applied_to_mirror(parser, generator):
     model.add(mirror)
     signal_generator = SignalGenerator("sig1", mirror.phase_sig.i)
     model.add(signal_generator)
+    model.analysis = Noxaxis()
+    assert_generate_reparse_equivalent(parser, generator, model)
+
+
+def test_gauss_gen_parse(parser, generator):
+    """Test that kat script generated from a gauss component parses into the same component."""
+    model = Model()
+    model.add(Laser("l1"))
+    model.add(Gauss("g1", model.l1.p1.o, w0=1e-3, z=0))
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
