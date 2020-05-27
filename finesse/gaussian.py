@@ -155,19 +155,13 @@ class Gauss(ModelElement):
         elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
             if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
                 raise ValueError("Must specify all wx, Rcx, wy, and Rcy")
-            elif len(kwargs) != 2:
+            elif len(kwargs) != 4:
                 raise ValueError(
                     "Cannot specify wx, Rcx, wy, Rcy and another parameter"
                 )
 
-            qx = qy = BeamParam(
-                wavelength=wl,
-                nr=nr,
-                wx=kwargs["wx"],
-                rcx=kwargs["Rcx"],
-                wy=kwargs["wy"],
-                rcy=kwargs["Rcy"],
-            )
+            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], rc=kwargs["Rcx"])
+            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], rc=kwargs["Rcy"])
         elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
             if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
                 raise ValueError("Must specify all of w0[xy] and z[xy]")
@@ -203,7 +197,7 @@ class Gauss(ModelElement):
         else:
             self.qy = qy
 
-        self._specified_params = tuple(kwargs.keys())
+        self._specified_params = kwargs
 
     @property
     def node(self):
