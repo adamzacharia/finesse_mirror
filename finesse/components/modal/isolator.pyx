@@ -46,9 +46,6 @@ cdef class IsolatorWorkspace(ConnectorWorkspace):
             IsolatorConnections(sim),
             IsolatorValues()
         )
-        self.lc = self.connections
-        self.lv = self.values
-
         self.P1i_id = sim.node_id(owner.p1.i)
         self.P1o_id = sim.node_id(owner.p1.o)
         self.P2i_id = sim.node_id(owner.p2.i)
