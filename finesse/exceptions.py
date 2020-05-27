@@ -86,7 +86,7 @@ class TotalReflectionError(Exception):
         References to the offending source and target nodes, respectively.
     """
 
-    def __init__(self, message, from_node, to_node):
+    def __init__(self, message, from_node=None, to_node=None):
         super().__init__(message)
         self.__from_node = from_node
         self.__to_node = to_node
