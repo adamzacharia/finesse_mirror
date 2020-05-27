@@ -93,6 +93,29 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
 
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+
     Raises
     ------
     ValueError
@@ -101,7 +124,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     DEFAULT_TEMPLATE_TYPE = TemplateType.KWARGS
 
-    def __init__(self, names, templates, docspec):
+    def __init__(self, names, templates, docspec, arg_proxy_map=None):
         if isinstance(names, str):
             names = [names]
 
@@ -113,6 +136,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         # Ensure default keys are present.
         self.docspec = {**{"exclude": []}, **docspec}
+
+        self._arg_proxy_map = arg_proxy_map
 
     @property
     def full_name(self):
@@ -228,6 +253,36 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
+    def _dump_parameters(self, container):
+        """The attributes to dump when generating kat script for the corresponding Python object.
+
+        This is the same as :meth:`.InstructionAdapter.doc_parameters` unless a dump map has
+        been specified in this adapter's constructor, in which case only that map is used.
+
+        Parameters
+        ----------
+        container
+            The object container from which to get parameters. For commands such as `modes` this
+            is a :class:`.Model`, whereas for elements such as a laser this is some instance of
+            :class:`.ModelElement`.
+
+        Returns
+        -------
+        dict
+            Ordered mapping of argument names to :py:class:`parameters <inspect.Parameter>` objects.
+        """
+        if self._arg_proxy_map is None:
+            return self.doc_parameters
+
+        LOGGER.debug(
+            f"Dumping only the attributes defined in argument proxy map for {self!r}"
+        )
+
+        return {
+            proxy_argument: SigParameter(*args, **kwargs)
+            for proxy_argument, (args, kwargs) in self._arg_proxy_map.items()
+        }
+
     def _param_values(self, container):
         """A mapping of parameters to their values as supported by the Python object.
 
@@ -255,12 +310,14 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             When the signature of `container` contains a variadic argument `args` or `kwargs` but
             does not contain a corresponding `args` or `kwargs` attribute.
         """
-        params = self.doc_parameters
+        params = self._dump_parameters(container)
         values = {}
 
         for arg, param in params.items():
             try:
-                value = self.get(container, arg)
+                # Use the parameter name to get the corresponding attribute value, to facilitate the
+                # use of proxy arguments defined via :attr:`.InstructionAdapter.dump_map`.
+                value = self.get(container, param.name)
             except AttributeError as e:
                 if param.kind in (
                     SigParameter.VAR_POSITIONAL,
@@ -270,11 +327,16 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                         f"The object {container!r} has variadic argument '{param.name}' but no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
                         f"This attribute is required in order to allow generation of kat script "
-                        "from the Python object."
+                        f"from the Python object. Alternatively, a dump map can be specified for "
+                        f"the corresponding instruction adapter to define a proxy attribute to use "
+                        f"instead of '{param.name}'."
                     ) from e
                 else:
                     raise
 
+            # Use the arg as the key, since this may be different to the parameter name that we use
+            # to retrieve the value with in the case of proxy arguments defined via
+            # :attr:`.InstructionAdapter.dump_map`.
             values[arg] = value, param
 
         return values
@@ -537,6 +599,29 @@ class CommandAdapter(InstructionAdapter):
             exclude
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
+
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
     DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
@@ -689,6 +774,31 @@ class AnalysisAdapter(InstructionAdapter):
     ptype : type
         The Python analysis class this instruction builds. This is used to construct the analysis
         during parsing, and as the source for the supported parameters for the generator.
+
+    Other Parameters
+    ----------------
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
     DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
@@ -701,6 +811,7 @@ class AnalysisAdapter(InstructionAdapter):
                 TemplateType.KWARGS: Template("$namespace $field $key_args_multi"),
             },
             docspec={"doctype": ptype.__init__, "exclude": ["self"]},
+            **kwargs,
         )
 
         self.ptype = ptype
@@ -796,9 +907,34 @@ class ElementAdapter(InstructionAdapter):
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
         during parsing, and as the source for the supported parameters for the generator.
+
+    Other Parameters
+    ----------------
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    def __init__(self, names, ptype):
+    def __init__(self, names, ptype, **kwargs):
         super().__init__(
             names,
             templates={
@@ -806,6 +942,7 @@ class ElementAdapter(InstructionAdapter):
                 TemplateType.KWARGS: Template("$namespace $field $key_args"),
             },
             docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
+            **kwargs,
         )
 
         self.ptype = ptype
@@ -924,93 +1061,43 @@ class KatSpec(metaclass=Singleton):
         # Lock.
         ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
-        ElementAdapter("gauss", ptype=gaussian.Gauss),
+        ElementAdapter(
+            "gauss",
+            ptype=gaussian.Gauss,
+            # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
+            arg_proxy_map={
+                # Same as default signature.
+                "node": (("node", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+                # Map kwargs argument to Gauss._specified_params.
+                "kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {}),
+            },
+        ),
     ]
 
     # List of default analysis adapters. The names defined in the adapter are used to create
     # "analysis" namespace fields mapping to the adapter.
     _DEFAULT_ANALYSES = [
         # Group actions.
-        AnalysisAdapter(
-            "parallel",
-            ptype=actions.Parallel,
-            docspec={"doctype": actions.Parallel.__init__},
-        ),
-        AnalysisAdapter(
-            "serial",
-            ptype=actions.Serial,
-            docspec={"doctype": actions.Serial.__init__},
-        ),
+        AnalysisAdapter("parallel", ptype=actions.Parallel),
+        AnalysisAdapter("serial", ptype=actions.Serial),
         # Axes.
-        AnalysisAdapter(
-            "noxaxis",
-            ptype=actions.Noxaxis,
-            docspec={"doctype": actions.Noxaxis.__init__},
-        ),
-        AnalysisAdapter(
-            "xaxis", ptype=actions.Xaxis, docspec={"doctype": actions.Xaxis.__init__},
-        ),
-        AnalysisAdapter(
-            "x2axis",
-            ptype=actions.X2axis,
-            docspec={"doctype": actions.X2axis.__init__},
-        ),
-        AnalysisAdapter(
-            "x3axis",
-            ptype=actions.X3axis,
-            docspec={"doctype": actions.X3axis.__init__},
-        ),
+        AnalysisAdapter("noxaxis", ptype=actions.Noxaxis),
+        AnalysisAdapter("xaxis", ptype=actions.Xaxis),
+        AnalysisAdapter("x2axis", ptype=actions.X2axis),
+        AnalysisAdapter("x3axis", ptype=actions.X3axis),
         # Model physics.
-        AnalysisAdapter(
-            "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
-        ),
-        AnalysisAdapter(
-            "beam_trace",
-            ptype=actions.BeamTrace,
-            docspec={"doctype": actions.BeamTrace.__init__},
-        ),
-        AnalysisAdapter(
-            "utility_trace",
-            ptype=actions.UtilityTrace,
-            docspec={"doctype": actions.UtilityTrace.__init__},
-        ),
+        AnalysisAdapter("abcd", ptype=actions.ABCD),
+        AnalysisAdapter("beam_trace", ptype=actions.BeamTrace),
+        AnalysisAdapter("utility_trace", ptype=actions.UtilityTrace),
         # Utilities.
-        AnalysisAdapter(
-            "debug", ptype=actions.Debug, docspec={"doctype": actions.Debug.__init__},
-        ),
-        AnalysisAdapter(
-            "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
-        ),
-        AnalysisAdapter(
-            "print",
-            ptype=actions.Printer,
-            docspec={"doctype": actions.Printer.__init__},
-        ),
-        AnalysisAdapter(
-            "print_model",
-            ptype=actions.PrintModel,
-            docspec={"doctype": actions.PrintModel.__init__},
-        ),
-        AnalysisAdapter(
-            "print_solution",
-            ptype=actions.PrintSolution,
-            docspec={"doctype": actions.PrintSolution.__init__},
-        ),
-        AnalysisAdapter(
-            "print_attr",
-            ptype=actions.PrintAttr,
-            docspec={"doctype": actions.PrintAttr.__init__},
-        ),
-        AnalysisAdapter(
-            "repr_attr",
-            ptype=actions.ReprAttr,
-            docspec={"doctype": actions.ReprAttr.__init__},
-        ),
-        AnalysisAdapter(
-            "run_locks",
-            ptype=actions.RunLocks,
-            docspec={"doctype": actions.RunLocks.__init__},
-        ),
+        AnalysisAdapter("debug", ptype=actions.Debug),
+        AnalysisAdapter("plot", ptype=actions.Plot),
+        AnalysisAdapter("print", ptype=actions.Printer),
+        AnalysisAdapter("print_model", ptype=actions.PrintModel),
+        AnalysisAdapter("print_solution", ptype=actions.PrintSolution),
+        AnalysisAdapter("print_attr", ptype=actions.PrintAttr),
+        AnalysisAdapter("repr_attr", ptype=actions.ReprAttr),
+        AnalysisAdapter("run_locks", ptype=actions.RunLocks),
     ]
 
     # List of default command adapters. The names defined in the adapter are used to create "model"
