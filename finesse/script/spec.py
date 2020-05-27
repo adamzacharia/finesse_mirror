@@ -569,19 +569,12 @@ class CommandAdapter(InstructionAdapter):
 
     Commands always set properties of a :class:`.Model`.
 
-    It is sometimes necessary to map script arguments to differently named Python object attributes,
-    for which the `remapping` parameter can be used.
-
     Parameters
     ----------
     names : str or sequence
         The instruction name(s). Additional names define aliases. The first is considered the full
         name and is dumped in full archival mode. The last is considered the short form name and
         used in default dump mode. Any others are only used for parsing.
-
-    remapping : dict, optional
-        A mapping from kat script parameters to the attributes used by :meth:`.CommandAdapter.get`.
-        If a key is not specified here, parameter and attribute names are assumed to be the same.
 
     Other Parameters
     ----------------
@@ -626,7 +619,7 @@ class CommandAdapter(InstructionAdapter):
 
     DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
 
-    def __init__(self, names, remapping=None, templates=None, **kwargs):
+    def __init__(self, names, templates=None, **kwargs):
         if templates is None:
             templates = {
                 TemplateType.ARGS: Template("$namespace $field $pos_args"),
@@ -636,11 +629,6 @@ class CommandAdapter(InstructionAdapter):
         super().__init__(
             names, templates=templates, **kwargs,
         )
-
-        if remapping is None:
-            remapping = {}
-
-        self.remapping = remapping
 
     def apply(self, model, field, value):
         """The "setter" for the equivalent Python type.
@@ -657,28 +645,6 @@ class CommandAdapter(InstructionAdapter):
             The value to set.
         """
         setattr(model, field, value)
-
-    def get(self, container, parameter):
-        """The "getter" for the equivalent Python type.
-
-        This is called by the generator to get the `parameter` value in the `container`. For
-        instance, this gets the `P` attribute from a :class:`.Laser` instance during the dumping of
-        a `laser` instruction.
-
-        Parameters
-        ----------
-        container : :class:`.Model`
-            The model.
-
-        parameter : str
-            The attribute of :class:`.Model` to get.
-
-        Returns
-        -------
-        The requested field value.
-        """
-        # Get the remapped field, if appropriate.
-        return super().get(container, self.remapping.get(parameter, parameter))
 
     def _script_template_params(
         self, _, param_values, add_namespace=True, full=False, indent_level=0
@@ -709,8 +675,8 @@ class FsigCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "fsig",
-            remapping={"value": "f"},
             docspec={"doctype": Fsig.__init__, "exclude": ["self", "name"]},
+            arg_proxy_map={"value": (("f", SigParameter.POSITIONAL_OR_KEYWORD), {}),},
         )
 
     def get(self, container, parameter):
@@ -726,8 +692,10 @@ class LambdaCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "lambda",
-            remapping={"value": "lambda0"},
             docspec={"doctype": Model.lambda0.fset, "exclude": ["self"]},
+            arg_proxy_map={
+                "value": (("lambda0", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+            },
         )
 
     def apply(self, model, _, value):
@@ -756,8 +724,10 @@ class StartNodeCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "startnode",
-            remapping={"node": "startnode"},
             docspec={"doctype": Model.startnode.fset, "exclude": ["self"]},
+            arg_proxy_map={
+                "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+            },
         )
 
 

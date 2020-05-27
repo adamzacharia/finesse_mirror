@@ -1,5 +1,7 @@
 """Kat script lambda command generator unit tests."""
 
+from finesse.script.spec import TemplateType
+
 
 def test_lambda_canonical(generator, model):
     """Test dumped canonical kat script for lambda command."""
@@ -9,3 +11,21 @@ def test_lambda_canonical(generator, model):
     )
     model.lambda0 = 1550e-9
     assert generator.command_script(model, "model", "lambda") == "model lambda 1.55e-06"
+
+
+def test_lambda_canonical__keyword_arg_mode(generator, model):
+    """Test dumped canonical kat script for lambda command, in keyword argument mode."""
+    model.lambda0 = 1064e-9
+    assert (
+        generator.command_script(
+            model, "model", "lambda", template_type=TemplateType.KWARGS
+        )
+        == "model lambda value=1.064e-06"
+    )
+    model.lambda0 = 1550e-9
+    assert (
+        generator.command_script(
+            model, "model", "lambda", template_type=TemplateType.KWARGS
+        )
+        == "model lambda value=1.55e-06"
+    )
