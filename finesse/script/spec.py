@@ -676,7 +676,7 @@ class StartNodeCommandAdapter(CommandAdapter):
         )
 
 
-class AnalysisAdapter(CommandAdapter):
+class AnalysisAdapter(InstructionAdapter):
     """Adapter for analyses.
 
     Parameters
@@ -690,6 +690,8 @@ class AnalysisAdapter(CommandAdapter):
         The Python analysis class this instruction builds. This is used to construct the analysis
         during parsing, and as the source for the supported parameters for the generator.
     """
+
+    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
 
     def __init__(self, names, ptype, **kwargs):
         super().__init__(
@@ -777,9 +779,6 @@ class AnalysisAdapter(CommandAdapter):
             return value.full_name
 
         return super()._katify_value(value, full, indent_level)
-
-    def _should_dump(self, param_values):
-        return True
 
 
 class ElementAdapter(InstructionAdapter):
