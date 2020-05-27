@@ -1106,6 +1106,17 @@ class Model:
             self.__locks[obj] = len(self.__locks)
 
         elif isinstance(obj, Gauss):
+            obj.qx.wavelength = self.lambda0
+            obj.qy.wavelength = self.lambda0
+
+            space = obj.node.space
+            if space is not None:
+                nr = space.nr.value
+            else:
+                nr = 1.0
+            obj.qx.nr = nr
+            obj.qy.nr = nr
+
             self.__gauss_commands[obj.node] = obj
 
         elif isinstance(obj, ModelElement):
