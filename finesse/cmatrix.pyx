@@ -642,7 +642,8 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
 
 cdef class SubCCSView1DArray:
     """
-    This is a class for storing sub-matirx views. It
+    This is a class for storing sub-matrix views for
+    coupling directly to another single SubCCSView. It
     offers a 1D `PyObject*` array which can be iterated
     over in C for fast access matrix data without having
     to do reference inc/dec in fast loops.
@@ -709,6 +710,93 @@ cdef class SubCCSView1DArray:
             if self.views[i] == NULL:
                 Py_XDECREF(self.views[i])
         free(self.views)
+
+
+cdef class SubCCSView2DArray:
+    """
+    This is a class for storing sub-matrix views. It
+    offers a 2D `PyObject**` array which can be iterated
+    over in C for fast access matrix data without having
+    to do reference inc/dec in fast loops.
+
+    It can be accessed from Python for setting views,
+    however it doesn't support slicing or wraparounds.
+
+    Examples
+    --------
+
+    Cython access to views should be cast to a `SubCCSView`
+    before using it:
+
+    >>>> (<SubCCSView>arr.views[i][j]).fill()
+
+    This should result in no python calls when checking the
+    Cython analysis information.
+
+    If you store this `SubCCSView` into a variable then a
+    reference count will happen.
+    """
+    def __cinit__(self, Py_ssize_t rows, Py_ssize_t cols):
+        cdef int i
+        self.rows = rows
+        self.cols = cols
+        self.views = <PyObject***> calloc(rows, sizeof(PyObject**))
+        for i in range(rows):
+            self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
+
+    @property
+    def dimensions(self):
+        return 2
+
+    def __getitem__(self, key):
+        cdef tuple idx = key
+        if len(key) != 2:
+            raise IndexError(f"Index must be 2D")
+        if idx[0] < 0 or idx[0] >= self.rows:
+            raise IndexError(f"Row index must be {0} <= key < {self.rows}")
+        if idx[1] < 0 or idx[1] >= self.cols:
+            raise IndexError(f"Column index must be {1} <= key < {self.cols}")
+
+        if self.views[idx[0]][idx[1]] == NULL:
+            return None
+        else:
+            return <object>self.views[idx[0]][idx[1]]
+
+    def __setitem__(self, key, value):
+        cdef tuple idx = key
+        if len(key) != 2:
+            raise IndexError(f"Index must be 2D")
+        if idx[0] < 0 or idx[0] >= self.rows:
+            raise IndexError(f"Row index must be 0 <= key < {self.rows}")
+        if idx[1] < 0 or idx[1] >= self.cols:
+            raise IndexError(f"Column index must be 0 <= key < {self.cols}")
+        if value is not None and not isinstance(value, SubCCSView):
+            raise ValueError("Value is not a derivative of SubCCSView")
+
+        if self.views[idx[0]][idx[1]] != NULL:
+            # Decrease ref for anything stored already
+            Py_XDECREF(self.views[idx[0]][idx[1]])
+
+        cdef PyObject* ptr
+
+        if value is None:
+            ptr = NULL
+        else:
+            ptr = <PyObject*>value
+            Py_XINCREF(ptr)
+
+        self.views[idx[0]][idx[1]] = ptr
+
+    def __dealloc__(self):
+        cdef int i
+        cdef int j
+        for i in range(self.rows):
+            for j in range(self.cols):
+                if self.views[i][j] == NULL:
+                    Py_XDECREF(self.views[i][j])
+            free(self.views[i])
+        free(self.views)
+
 
 cdef class KLUMatrix(CCSMatrix):
     """An object representation of a CCS matrix with methods to factor

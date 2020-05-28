@@ -130,6 +130,12 @@ cdef class SubCCSView1DArray:
     cdef readonly Py_ssize_t size
 
 
+cdef class SubCCSView2DArray:
+    cdef PyObject*** views
+    cdef readonly Py_ssize_t rows
+    cdef readonly Py_ssize_t cols
+
+
 cdef class KLUMatrix(CCSMatrix):
     cdef:
         klu_l_common Common
