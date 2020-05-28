@@ -59,6 +59,8 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         cdef double rcond = self._M.rcond()
         cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
+        #self._M.print_matrix()
+
         if diff > self.rcond_diff_lim:
             self._M.factor()
             self.prev_rcond = rcond
