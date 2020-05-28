@@ -285,6 +285,7 @@ class FreeMass(Connector):
         self.mass = mass
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
+
         # Add motion and force nodes to mech port.
         # Here we duplicate the already created mechanical
         # nodes in some other connector element

@@ -1,4 +1,4 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
@@ -27,13 +27,13 @@ cdef struct mirror_connections:
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
-    PyObject** SIGPHS_Z
-    PyObject** P1i_Z
-    PyObject** P1o_Z
-    PyObject** P2i_Z
-    PyObject** P2o_Z
-    PyObject** Z_P1o
-    PyObject** Z_P2o
+    PyObject*** SIGPHS_Z
+    PyObject*** P1i_Z
+    PyObject*** P1o_Z
+    PyObject*** P2i_Z
+    PyObject*** P2o_Z
+    PyObject*** Z_P1o
+    PyObject*** Z_P2o
 
 cdef class MirrorConnections:
     cdef public:
@@ -52,18 +52,23 @@ cdef class MirrorConnections:
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
-        SubCCSView1DArray SIGPHS_Z
-        SubCCSView1DArray P1i_Z
-        SubCCSView1DArray P1o_Z
-        SubCCSView1DArray P2i_Z
-        SubCCSView1DArray P2o_Z
-        SubCCSView1DArray Z_P1o
-        SubCCSView1DArray Z_P2o
+        SubCCSView2DArray SIGPHS_Z
+        SubCCSView2DArray P1i_Z
+        SubCCSView2DArray P1o_Z
+        SubCCSView2DArray P2i_Z
+        SubCCSView2DArray P2o_Z
+        SubCCSView2DArray Z_P1o
+        SubCCSView2DArray Z_P2o
     cdef:
         mirror_connections conn_ptrs
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
+        double f0
+        double k0
+        complex_t field_to_long
+        complex_t long_to_field
+        int audio_fill_mode
         KnmMatrix K11
         KnmMatrix K12
         KnmMatrix K21

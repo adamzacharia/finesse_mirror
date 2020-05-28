@@ -14,12 +14,21 @@ cdef struct frequency_info:
 
 ctypedef frequency_info frequency_info_t
 
+
+cdef class FrequencyInfoContainer:
+    cdef readonly:
+        Py_ssize_t size
+    cdef:
+        frequency_info_t[::1] frequency_info
+
+
 cdef struct NodeInfoEntry:
     Py_ssize_t index
     Py_ssize_t rhs_index
     Py_ssize_t freq_index
-    Py_ssize_t nfreqs
-    Py_ssize_t nhoms
+    Py_ssize_t nfreqs # number of frequencies
+    Py_ssize_t nhoms # number of HOMs
+    frequency_info_t *frequencies # Frequencies present at this node, size nfreqs
 
 
 cdef struct NodeBeamParam:
@@ -64,11 +73,16 @@ cdef class BaseSimulation:
         readonly bint is_modal
         readonly bint any_frequencies_changing
 
+        # Optical frequencies
+        # TODO ddb - refactor to optical_frequencies at some point
         np.ndarray _input_frequencies
         frequency_info_t[:] frequency_info
         readonly tuple frequencies
         readonly int num_frequencies
         readonly dict frequency_map
+
+        readonly dict mechanical_frequencies
+        readonly dict electrical_frequencies
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
@@ -85,7 +99,8 @@ cdef class BaseSimulation:
         type _submatrix_type
 
         readonly dict nodes
-        public dict node_info
+        readonly dict nodes_idx
+        dict node_info
         NodeInfoEntry* _c_node_info
 
         #public np.ndarray out
@@ -113,9 +128,9 @@ cdef class BaseSimulation:
         public BaseSimulation DC
         object __weakref__
 
-    ### NOTE: the ordering of these declarations MUST NOT be changed without changing the
-    ###       order of the definitions in the corresponding base.pyx file
     cpdef _initialise_submatrices(self)
+
+    cdef get_node_info(self, name)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
@@ -150,11 +165,12 @@ cdef class BaseSimulation:
 
     cpdef int run(self)
 
-    cpdef _setup_frequencies(self)
+    cpdef _initialise_frequencies(self)
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
     cdef void _determine_changing_beam_params(self)
 
+    cdef _fill_node_info(self)
     cpdef _initialise_nodes(self)
     cpdef _initialise_elements(self)
     cdef _init_frequency_info(self)

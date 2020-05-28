@@ -81,7 +81,7 @@ class Port(Freezable):
         new.__component = weakref.ref(memo[id(self.component)])
         return new
 
-    def _add_node(self, name, direction=None, node=None):
+    def _add_node(self, name, direction=None, node=None, **kwargs):
         """
         Adds a new node to this port. Once called the new node
         can be access with:
@@ -102,13 +102,16 @@ class Port(Freezable):
                     raise Exception(
                         "Node direction must be specified for optical nodes"
                     )
-                node = OpticalNode(name, self, direction)
+                node = OpticalNode(name, self, direction, **kwargs)
             elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self)
+                node = MechanicalNode(name, self, **kwargs)
             elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self)
+                node = ElectricalNode(name, self, **kwargs)
             else:
                 raise Exception("Unexpected node type")
+
+        elif len(kwargs) != 0:
+            raise Exception("Cannot use kwargs when node is not None")
 
         assert node is not None
 
@@ -390,10 +393,24 @@ class MechanicalNode(Node):
 
     port : :class:`.Port`
         The port that this node belongs to.
+
+    num_frequencies : int
+        Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port):
+    def __init__(self, name, port, num_frequencies=1):
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
+        self.__num_frequencies = num_frequencies
+
+    @property
+    def num_frequencies(self):
+        return self.__num_frequencies
+
+    @num_frequencies.setter
+    def num_frequencies(self, value):
+        if int(value) <= 0:
+            raise Exception("Number of frequencies > 0")
+        self.__num_frequencies = int(value)
 
 
 class ElectricalNode(Node):

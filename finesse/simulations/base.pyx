@@ -13,6 +13,7 @@ import networkx as nx
 from finesse.cymath cimport complex_t
 from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
+from finesse.components.node import NodeType
 from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
     initialise_knm_workspaces as init_mirror_knm_ws,
@@ -76,10 +77,26 @@ cdef extern from "stdlib.h":
 cdef extern from "../constants.h":
     double complex COMPLEX_0
 
+
 LOGGER = logging.getLogger(__name__)
+
+
+cdef class FrequencyInfoContainer:
+    def __init__(self, frequencies):
+        self.size = len(frequencies)
+        cdef frequency_info_t* ptr = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
+        if not ptr:
+            raise MemoryError()
+        self.frequency_info = <frequency_info_t[:self.num_frequencies]> ptr
+
+    def __dealloc__(self):
+        if self.size:
+            free(&(self.frequency_info[0]))
+
 
 cdef class ModelData:
     pass
+
 
 cdef class BaseSimulation:
     """
@@ -204,7 +221,7 @@ cdef class BaseSimulation:
         return self.out_view[field_idx]
 
     cpdef Py_ssize_t node_id(self, object node):
-        return tuple(self.nodes).index(node.full_name)
+        return self.nodes_idx[node.full_name]
 
     cpdef int modal_update(self):
         """Updates HOM related dependencies / properties of the model.
@@ -614,8 +631,8 @@ cdef class BaseSimulation:
             LOGGER.info("Building AC simulation")
             # For audio matrix we solve all types
             self.nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
-
-        self._setup_frequencies()
+        # Faster look up for node indices
+        self.nodes_idx = {n.full_name : i for i, n in enumerate(self.nodes.values())}
 
         if self.is_modal:
             self.nhoms = self.homs_view.shape[0]
@@ -629,6 +646,8 @@ cdef class BaseSimulation:
                 return 1
 
         self._initialise_nodes()
+        self._initialise_frequencies()
+        self._fill_node_info()
         self._initialise_elements()
 
         if self.is_modal and not self.is_audio:
@@ -648,7 +667,10 @@ cdef class BaseSimulation:
 
         return 0
 
-    cpdef _setup_frequencies(self):
+    cpdef _initialise_frequencies(self):
+        #-------------------------------------------------------------------------------------------
+        # Optical frequencies
+        #-------------------------------------------------------------------------------------------
         from finesse.frequency import Frequency, generate_frequency_list
         # If no frequencies were specified then generate a default set
         if self._input_frequencies is None:
@@ -678,9 +700,7 @@ cdef class BaseSimulation:
                               self, fm, index=2*i+1, audio_order=-1,
                               audio=True, audio_carrier_index=i)
                 )
-
         self.frequencies = tuple(frequencies)
-
         # We loop over frequencies a lot. Here we make a c-struct array
         # that contains the important info needed for fast filling loops etc.
         self.num_frequencies = len(frequencies)
@@ -688,13 +708,38 @@ cdef class BaseSimulation:
         if not ptr:
             raise MemoryError()
         self.frequency_info = <frequency_info_t[:self.num_frequencies]> ptr
-
-        tmp = []
-        # cpdef doesn't like generators so have to spell this out with a for-loop
+        self.any_frequencies_changing = False
+        # Global flag for if any frequency is changing
         for _f in self.frequencies:
-            tmp.append(_f.symbol.is_changing )
+            if _f.symbol.is_changing:
+                self.any_frequencies_changing = True
+                break
 
-        self.any_frequencies_changing = any(tmp)
+        if self.is_audio:
+            fsig = FrequencyInfoContainer((self.model.fsig.f.ref, ))
+
+            for node in self.nodes.values():
+                if node.type == NodeType.OPTICAL:
+                    continue
+
+                #-----------------------------------------------------------------------------------
+                # Mechanical frequencies
+                #-----------------------------------------------------------------------------------
+                # By default mechanical frequencies just have a single frequency at the Model.fsig.f
+                # However for more complicated systems we can have multiple frequencies.
+                elif node.type == NodeType.MECHANICAL:
+                    if node.num_frequencies == 1:
+                        self.mechanical_frequencies[node] = fsig
+                    else:
+                        self.mechanical_frequencies[node] = FrequencyInfoContainer(node.frequencies)
+
+                #-----------------------------------------------------------------------------------
+                # Electrical frequencies
+                #-----------------------------------------------------------------------------------
+                elif node.type == NodeType.ELECTRICAL:
+                    self.electrical_frequencies[node] = fsig
+                else:
+                    raise ValueError("Unexpected")
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
         if isinstance(ws, MirrorWorkspace):
@@ -754,20 +799,7 @@ cdef class BaseSimulation:
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
 
-        cdef:
-            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq
-
-            Nhom = self.nhoms
-            Nf   = self.num_frequencies
-
-            int Nnodes = len(self.nodes)
-            NodeInfoEntry node_info_entry
-
-        assert(Nhom > 0)
-        assert(Nf > 0)
-
-        s_rhs_idx = 0
-        s_f_idx = 0
+        cdef int Nnodes = len(self.nodes)
 
         self._c_node_info = <NodeInfoEntry*> malloc(Nnodes * sizeof(NodeInfoEntry))
         if not self._c_node_info:
@@ -777,25 +809,55 @@ cdef class BaseSimulation:
         if not self.trace:
             raise MemoryError()
 
+    cdef _fill_node_info(self):
+        cdef:
+            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
+            NodeInfoEntry node_info_entry
+            frequency_info_t *finfo_ptr = NULL
+            FrequencyInfoContainer ficnt
+
+        Nhom = self.nhoms
+        Nf = self.num_frequencies
+        s_rhs_idx = 0
+        s_f_idx = 0
+
         for i, n in enumerate(self.nodes.values()):
             if n.type is NodeType.OPTICAL:
-                #(index, RHS index, frequency index, num freqs, num HOM)
-                Nsm = Nf    # Each frequency is a submatrix of HOMs
                 Neq = Nhom  # Number of equations in each submatrix
+                Nsm = Nf    # Each frequency is a submatrix of HOMs
+                finfo_ptr = &(self.frequency_info[0])
             elif n.type is NodeType.MECHANICAL:
-                # Mechanics only has single-sided audio frequency term
-                # TODO ddb: I suppose you could also have HOM mechanical resonances such as PI here
-                Nsm = 1
+                Nsm = len(self.mechanical_frequencies[n])  # Number of mechanical frequencies
+                if n.num_frequencies < 1:
+                    raise Exception(f"Number of mechanical frequencies at {n} must be > 0")
+
+                # Higher order mechanical modes at a particular frequency. This should probably
+                # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
+                # be defined as a separate node in a port.
+                ficnt = <FrequencyInfoContainer>(self.mechanical_frequencies[n])
+                Nsm = ficnt.size
+                finfo_ptr = &(ficnt.frequency_info[0])
                 Neq = 1
             elif n.type is NodeType.ELECTRICAL:
-                Nsm = 1  # TODO ddb: add electronic frequencies, will need new frequency list in the models
-                Neq = 1  # no higher order modes of electronics as far as I'm aware...
+                ficnt = <FrequencyInfoContainer>(self.electrical_frequencies[n])
+                Nsm = ficnt.size
+                finfo_ptr = &(ficnt.frequency_info[0])
+                Neq = 1 # no higher order modes of electronics as far as I'm aware...
             else:
                 raise Exception("Not handled")
 
-            node_info_entry = NodeInfoEntry(i, s_rhs_idx, s_f_idx, Nsm, Neq)
-            self.node_info[n] = node_info_entry
+            assert(finfo_ptr != NULL)
+            #(index, RHS index, frequency index, num freqs, num HOM)
+            node_info_entry = NodeInfoEntry(
+                i,
+                s_rhs_idx,
+                s_f_idx,
+                Nsm,
+                Neq,
+                finfo_ptr
+            )
             self._c_node_info[i] = node_info_entry
+            finfo_ptr = NULL
 
             if not self.is_audio:
                 if self.is_modal:
@@ -889,6 +951,9 @@ cdef class BaseSimulation:
         # print("MATRIX")
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
+
+    cdef get_node_info(self, name):
+        raise NotImplementedError()
 
     def __enter__(self):
         """

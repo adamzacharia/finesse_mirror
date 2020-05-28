@@ -67,9 +67,10 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         for n, node_inf in self.node_info.items():
             Nsm = node_inf["nfreqs"]
             Neq = node_inf["nhoms"]
+            print("^^^", n,  "Nsm", Nsm, "Neq", Neq)
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self.M().add_diagonal_elements(
+                self._M.add_diagonal_elements(
                     Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
                 )
 
@@ -98,10 +99,8 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_audio:
-                    if (
-                        nio[0].type is not NodeType.OPTICAL
-                        or nio[1].type is not NodeType.OPTICAL
-                    ):
+                    if (nio[0].type is not NodeType.OPTICAL
+                        or nio[1].type is not NodeType.OPTICAL):
                         continue
 
                 # Frequency generators might couple fields, they might not.
@@ -109,13 +108,36 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 couples_f = isinstance(owner, FrequencyGenerator)
                 dim = 0 # Dimension of the frequency coupling matrix
                 # If we are not using a specialist connections object then
-                # we need to add something to the generic Connections object
+                # we need to add something to the generic Connections
+                Nfi = self._c_node_info[self.node_id(nio[0])].nfreqs
+                Nfo = self._c_node_info[self.node_id(nio[1])].nfreqs
+
+                print("!!!", nio, Nfi, Nfo)
+
+                if nio[0].type == NodeType.MECHANICAL:
+                    if nio[0].num_frequencies > 1:
+                        ifreqs = nio[0].component.frequencies
+                    else:
+                        ifreqs = self.frequencies
+                else:
+                    ifreqs = self.frequencies
+
+                if nio[1].type == NodeType.MECHANICAL:
+                    if nio[1].num_frequencies > 1:
+                        ofreqs = nio[1].component.frequencies
+                    else:
+                        ofreqs = self.frequencies
+                else:
+                    ofreqs = self.frequencies
+
+                print("in", nio[0], ifreqs, "\nout", nio[1], ofreqs)
+
                 if not hasattr(ws.connections, name):
                     if couples_f:
-                        setattr(ws.connections, name, np.empty((self.num_frequencies,self.num_frequencies) , dtype=object))
+                        setattr(ws.connections, name, np.empty((Nfi, Nfo) , dtype=object))
                         dim = 2
                     else:
-                        setattr(ws.connections, name, np.empty(self.num_frequencies , dtype=object))
+                        setattr(ws.connections, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
                     # If a specialist object already exists lets probe it's shape
@@ -124,8 +146,8 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
-                for ifreq in self.frequencies:
-                    for ofreq in self.frequencies:
+                for ifreq in ifreqs:
+                    for ofreq in ofreqs:
                         # For each input and output frequency check if our
                         # element wants to couple them at this
                         if couples_f and not owner._couples_frequency(
@@ -151,8 +173,12 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                                 iodx.append(self.findex(node, freq.index))
                                 tags.append(freq.name)
                                 key.append(freq.index)
+                            elif node.type is NodeType.MECHANICAL:
+                                iodx.append(self.findex(node, 0))
+                                tags.append("audio")
+                                key.append(None)
                             else:
-                                # Mechanical and electrical don't have multiple
+                                # electrical don't have multiple
                                 # freqs, so always use the zeroth frequency index
                                 iodx.append(self.findex(node, 0))
                                 tags.append("audio")
@@ -183,7 +209,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             if setting is None:
                                 # default to using full matrix if nothing set
                                 setting = ConnectionSetting.MATRIX
-
+                            print(iodx, smname)
                             if setting == ConnectionSetting.DIAGONAL:
                                 SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:
