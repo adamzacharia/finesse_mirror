@@ -110,18 +110,7 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.DC.node_info[owner.p4.o]['rhs_index']
             self.car_p4i_rhs_idx = sim.DC.node_info[owner.p4.i]['rhs_index']
             self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
-            # FIXME (sjr) what's all this?
-            #assert((
-            #    sim.DC.node_info[owner.p1.o]['nhoms'] ==
-            #    sim.DC.node_info[owner.p2.o]['nhoms'] ==
-            #    sim.DC.node_info[owner.p3.o]['nhoms'] ==
-            #    sim.DC.node_info[owner.p4.o]['nhoms'] ==
-            #    sim.DC.node_info[owner.p1.i]['nhoms'] ==
-            #    sim.DC.node_info[owner.p2.i]['nhoms'] ==
-            #    sim.DC.node_info[owner.p3.i]['nhoms'] ==
-            #    sim.DC.node_info[owner.p4.i]['nhoms']
-            #    )
-            #)
+
 
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws):

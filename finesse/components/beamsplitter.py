@@ -481,20 +481,6 @@ class Beamsplitter(Surface):
 
         return ws
 
-    # def _fill_matrix(self, sim):
-    #     values, is_changing = self._eval_parameters()
-
-    #     if (
-    #         sim.is_audio
-    #         or self._model._trace_changed
-    #         or self._angle_changed
-    #         or sim.any_frequencies_changing
-    #         or (len(is_changing) and is_changing.issubset(self.__changing_check))
-    #     ):
-    #         beamsplitter_fill(
-    #             self, sim, values, self._cos_alpha, self._cos_alpha_2, sim.model.lambda0
-    #         )
-
     def _fill_qnoise_rhs(self, sim):
         ws = sim.ws[self]
         if sim.is_modal:
