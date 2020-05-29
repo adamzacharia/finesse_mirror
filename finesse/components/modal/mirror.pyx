@@ -173,7 +173,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
         complex_t long_to_field = 1j * k0 * _r * ws.sim.model_data.x_scale
         complex_t field_to_long = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
-        double phase_to_z = 1 / (ws.sim.model_data.x_scale * k0)
 
         double phi = radians(ws.mv.phi)
         double phase_shift
@@ -188,12 +187,6 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
         frequency_info_t freq
         int i
-
-    if ws.sim.is_audio:
-        # Signal injection phase_sig->z
-        (<SubCCSView>conn.SIGPHS_Z[0]).fill_za (
-            phase_to_z
-        )
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]

@@ -212,7 +212,6 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         # TODO (phil): should this k be carrier-specific?
         complex_t long_to_field = 1j * k0 * _r * x_scale
         complex_t field_to_long
-        double phase_to_z = 1 / (ws.sim.model_data.x_scale * k0)
 
         BaseSimulation carrier
         Py_ssize_t _i
@@ -230,12 +229,6 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
 
     ws.cos_alpha = cos(DEG2RAD*ws.bv.alpha)
     ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(DEG2RAD * ws.bv.alpha)))
-
-    if ws.sim.is_audio:
-        # Signal injection phase_sig->z
-        (<SubCCSView>ws.bc.SIGPHS_Z[0]).fill_za (
-            phase_to_z
-        )
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
