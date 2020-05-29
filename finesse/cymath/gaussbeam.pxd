@@ -1,12 +1,37 @@
 from finesse.cymath.complex cimport complex_t
 
-cdef double gouy(complex_t q) nogil
+cdef extern from "complex.h" nogil:
+    double cabs(double complex z)
+    double cimag(double complex z)
+    double creal(double complex z)
 
-cdef double waist_size(complex_t q, double nr, double lambda0) nogil
-cdef double beam_size(complex_t q, double nr, double lambda0) nogil
+cdef extern from "math.h" nogil:
+    double atan2(double y, double x)
+    double sqrt(double arg)
 
-cdef double z_q(complex_t q) nogil
-cdef double z_R(complex_t q) nogil
+cdef extern from "../constants.h":
+    long double PI
+
+
+cdef inline double gouy(complex_t q) nogil:
+    return atan2(creal(q), cimag(q))
+
+
+cdef inline double waist_size(complex_t q, double nr, double lambda0) nogil:
+    return sqrt(lambda0 * cimag(q) / (PI * nr))
+
+
+cdef inline double beam_size(complex_t q, double nr, double lambda0) nogil:
+    return cabs(q) * sqrt(lambda0 / (nr * PI * cimag(q)))
+
+
+cdef inline double z_q(complex_t q) nogil:
+    return creal(q)
+
+
+cdef inline double z_R(complex_t q) nogil:
+    return cimag(q)
+
 
 cdef complex_t transform_q(
     const double[:, ::1] M,

@@ -429,7 +429,7 @@ class Connector(ModelElement):
             ] = interaction_type
 
     def _evaluate_abcd_matrices(self):
-        for coupling, (M_sym, M_num) in self._abcd_matrices.items():
+        for M_sym, M_num in self._abcd_matrices.values():
             # modify the existing numeric ABCD rather than re-assigning to new array
             # so that memoryviews in component workspaces get "updated" automatically
             M_num[:] = np.array(M_sym, dtype=np.float64)

@@ -10,6 +10,10 @@ cdef extern from "math.h" nogil:
     double asin(double arg)
     int isfinite(float arg)
 
+cdef extern from "../constants.h":
+    long double PI
+    double DEG2RAD
+    double RAD2DEG
 
 ## TODO (sjr) Used the fused type below on some functions
 ##            in this file for template-like behaviour
@@ -21,15 +25,32 @@ cdef extern from "math.h" nogil:
 #    float
 #    double
 
-cdef double degrees(double x) nogil
-cdef double radians(double x) nogil
+cdef inline double degrees(double x) nogil:
+    return x * RAD2DEG
 
-cdef double msign(int n) nogil
 
-cdef int nmin(int n, int m) nogil
-cdef int nmax(int n, int m) nogil
+cdef inline double radians(double x) nogil:
+    return x * DEG2RAD
 
-cdef bint float_eq(double x, double y) nogil
+
+cdef inline double msign(int n) nogil:
+    return -1.0 if n % 2 else 1.0
+
+
+cdef inline int nmin(int n, int m) nogil:
+    return n if n < m else m
+
+
+cdef inline int nmax(int n, int m) nogil:
+    return n if n > m else m
+
+
+cdef inline bint float_eq(double x, double y) nogil:
+    if x == 0.0 and y == 0.0:
+        return 1
+    else:
+        return fabs(x - y) / fmax(fabs(x), fabs(y)) < 1e-13
+
 
 cdef double factorial(int n) nogil
 

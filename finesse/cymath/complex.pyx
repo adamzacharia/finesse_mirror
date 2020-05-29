@@ -8,18 +8,12 @@ cdef extern from "complex.h" nogil:
     double creal(double complex z)
 
 cdef extern from "math.h" nogil:
-    double cos(double arg)
     double fabs(double arg)
     double fmax(double x, double y)
-    double sin(double arg)
 
 cdef extern from "../constants.h":
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
-
-
-cdef inline double cnorm(double complex z) nogil:
-    return creal(z) * creal(z) + cimag(z) * cimag(z)
 
 
 cdef bint ceq(complex_t z1, complex_t z2) nogil:
@@ -48,12 +42,6 @@ cdef bint ceq(complex_t z1, complex_t z2) nogil:
     return re & im
 
 
-cdef inline complex_t inverse_unsafe(complex_t z) nogil:
-    cdef double inv_abs_sqd_z = 1.0 / cnorm(z)
-
-    return creal(z) * inv_abs_sqd_z - 1.0j * cimag(z) * inv_abs_sqd_z
-
-
 cdef complex_t cpow_re(complex_t z, double n) nogil:
     if n == 0.0:
         return COMPLEX_1
@@ -65,22 +53,6 @@ cdef complex_t cpow_re(complex_t z, double n) nogil:
         return z
 
     return cexp(n * clog(z))
-
-
-cdef inline complex_t crotate(complex_t z, double ph) nogil:
-    cdef:
-        double cph = cos(ph)
-        double sph = sin(ph)
-
-    return crotate2(z, cph, sph)
-
-
-cdef inline complex_t crotate2(complex_t z, double cph, double sph) nogil:
-    cdef:
-        double zre = creal(z)
-        double zim = cimag(z)
-
-    return zre * cph - zim * sph + 1j * (zre * sph + zim * cph)
 
 
 cdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:

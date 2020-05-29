@@ -61,7 +61,7 @@ cdef UnmPrecomputedData cache_unm_params(
     return upd
 
 
-cdef inline complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil:
     cdef:
         complex_t zx, zy
 
@@ -71,13 +71,13 @@ cdef inline complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData*
     return zx * zy
 
 
-cdef inline complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil:
     return u_single_plane(
         n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
     )
 
 
-cdef inline complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil:
     return u_single_plane(
         m, y, upd.k, upd.w0y, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
     )
