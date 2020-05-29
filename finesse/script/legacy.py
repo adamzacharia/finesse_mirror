@@ -8,7 +8,7 @@ import re
 
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, detectors, element, gaussian
+from .. import Model, analysis, components, constants, detectors, element, gaussian
 from ..frequency import Frequency
 from .base import BaseKatParser
 
@@ -365,21 +365,33 @@ class KatParser(BaseKatParser):
                 else:
                     comp = model.elements[fsig["component"]]
                     mod_type = fsig["mod_type"]
-                    if mod_type == "amp":
-                        node = comp.amp_sig.i
-                    elif mod_type == "phase":
-                        node = comp.phase_sig.i
-                    elif mod_type == "freq":
-                        node = comp.freq_sig.i
-                    elif mod_type is None:
-                        if isinstance(comp, components.Laser):
-                            node = comp.freq_sig.i
+                    scaling = 1
+                    if isinstance(comp, components.Mirror) or isinstance(
+                        comp, components.Beamsplitter
+                    ):
+                        node = comp.mech.z
+                        if mod_type is None or mod_type == "phase":
+                            scaling = model.lambda0 / (2 * constants.PI)
                         else:
-                            node = comp.phase_sig.i
+                            raise ValueError(
+                                "Unsupported signal type '{mod_type}' at a mirror."
+                            )
                     else:
-                        raise ValueError(f"Unknown signal type '{mod_type}'.")
+                        if mod_type == "amp":
+                            node = comp.amp.i
+                        elif mod_type == "phase":
+                            node = comp.phs.i
+                        elif mod_type == "freq":
+                            node = comp.frq.i
+                        elif mod_type is None:
+                            if isinstance(comp, components.Laser):
+                                node = comp.frq.i
+                            else:
+                                node = comp.phs.i
+                        else:
+                            raise ValueError(f"Unknown signal type '{mod_type}'.")
                     signal = components.SignalGenerator(
-                        fsig["name"], node, fsig["amp"], fsig["phase"]
+                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
                     )
                     model.add(signal)
 
