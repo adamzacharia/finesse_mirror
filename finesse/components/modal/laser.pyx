@@ -27,13 +27,13 @@ cdef class LaserConnections:
         # Only 1D arrays of views as lasers don't
         # couple frequencies together.
         Nf = sim.num_frequencies
-        self.SIGAMP_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGFRQ_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGAMP_P1o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.SIGFRQ_P1o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView2DArray(1, sim.num_frequencies)
 
-        self.ptrs.SIGAMP_P1o = <PyObject**>self.SIGAMP_P1o.views
-        self.ptrs.SIGFRQ_P1o = <PyObject**>self.SIGFRQ_P1o.views
-        self.ptrs.SIGPHS_P1o = <PyObject**>self.SIGPHS_P1o.views
+        self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
+        self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
+        self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
 
 
 cdef class LaserValues(BaseCValues):
@@ -130,12 +130,12 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         j = ws.sim.DC.field_fast(ws.node_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
-        (<SubCCSView>conns.SIGAMP_P1o[f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
+        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
         frq_sig = cexp(ws.PIj_2 * (1 - f.audio_order)) / ws.sim.model_data.fsig
-        (<SubCCSView>conns.SIGFRQ_P1o[f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
         phs_sig = cexp(ws.PIj_2 * f.audio_order)
-        (<SubCCSView>conns.SIGPHS_P1o[f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
 
 @cython.boundscheck(False)

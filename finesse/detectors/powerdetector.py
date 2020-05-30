@@ -246,7 +246,7 @@ class PowerDetector(Detector):
         for sim in sims:
             if not sim.is_audio:
                 ws.DC = sim
-                ni = ws.DC.node_info[self.node]
+                ni = ws.DC.get_node_info(self.node)
                 ws.rhs_index = ni["rhs_index"]
                 ws.size = ni["nfreqs"] * ni["nhoms"]
 

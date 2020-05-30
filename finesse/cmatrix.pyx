@@ -740,6 +740,7 @@ cdef class SubCCSView2DArray:
         cdef int i
         self.rows = rows
         self.cols = cols
+        self.shape = (rows, cols)
         self.views = <PyObject***> calloc(rows, sizeof(PyObject**))
         for i in range(rows):
             self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
@@ -767,9 +768,9 @@ cdef class SubCCSView2DArray:
         if len(key) != 2:
             raise IndexError(f"Index must be 2D")
         if idx[0] < 0 or idx[0] >= self.rows:
-            raise IndexError(f"Row index must be 0 <= key < {self.rows}")
+            raise IndexError(f"Row index must be 0 <= key:{idx[0]} < {self.rows}")
         if idx[1] < 0 or idx[1] >= self.cols:
-            raise IndexError(f"Column index must be 0 <= key < {self.cols}")
+            raise IndexError(f"Column index must be 0 <= key:{idx[1]} < {self.cols}")
         if value is not None and not isinstance(value, SubCCSView):
             raise ValueError("Value is not a derivative of SubCCSView")
 

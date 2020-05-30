@@ -81,13 +81,14 @@ cdef extern from "../constants.h":
 LOGGER = logging.getLogger(__name__)
 
 
-cdef class FrequencyInfoContainer:
+cdef class FrequencyContainer:
     def __init__(self, frequencies):
         self.size = len(frequencies)
+        self.frequencies = frequencies
         cdef frequency_info_t* ptr = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
         if not ptr:
             raise MemoryError()
-        self.frequency_info = <frequency_info_t[:self.num_frequencies]> ptr
+        self.frequency_info = <frequency_info_t[:self.size]> ptr
 
     def __dealloc__(self):
         if self.size:
@@ -129,6 +130,8 @@ cdef class BaseSimulation:
         self.trace = NULL
         self.ptr_to_refill = NULL
         self.DC = None
+        self.mechanical_frequencies = {}
+        self.electrical_frequencies = {}
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -139,12 +142,7 @@ cdef class BaseSimulation:
         if self.ptr_to_refill != NULL: free(self.ptr_to_refill)
         if len(self.frequency_info): free(&(self.frequency_info[0]))
 
-    ### NOTE: these methods are exposed with a C interface so they are defined
-    ###       here in this explicit order to be consistent with the order in
-    ###       the base.pxd file --- care MUST be taken to keep the ordering of
-    ###       any method exposed in C consistent, otherwise UB will occur
-
-    cpdef _initialise_submatrices(self):
+    cdef _initialise_submatrices(self):
         raise NotImplementedError()
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
@@ -221,7 +219,10 @@ cdef class BaseSimulation:
         return self.out_view[field_idx]
 
     cpdef Py_ssize_t node_id(self, object node):
-        return self.nodes_idx[node.full_name]
+        if type(node) is str:
+            return self.nodes_idx[node]
+        else:
+            return self.nodes_idx[node.full_name]
 
     cpdef int modal_update(self):
         """Updates HOM related dependencies / properties of the model.
@@ -601,7 +602,6 @@ cdef class BaseSimulation:
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = {}
-        self.node_info     = {}
         self.out_view = None
 
         self.model_data = ModelData()
@@ -716,7 +716,9 @@ cdef class BaseSimulation:
                 break
 
         if self.is_audio:
-            fsig = FrequencyInfoContainer((self.model.fsig.f.ref, ))
+            fsig = FrequencyContainer(
+                (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
+            )
 
             for node in self.nodes.values():
                 if node.type == NodeType.OPTICAL:
@@ -728,10 +730,21 @@ cdef class BaseSimulation:
                 # By default mechanical frequencies just have a single frequency at the Model.fsig.f
                 # However for more complicated systems we can have multiple frequencies.
                 elif node.type == NodeType.MECHANICAL:
-                    if node.num_frequencies == 1:
-                        self.mechanical_frequencies[node] = fsig
+                    if hasattr(node, "frequencies"):
+                        fs = []
+                        for i, sym in enumerate(node.frequencies):
+                            fs.append(
+                                Frequency(
+                                    str(fm.eval(keep_changing_symbols=True)),
+                                    self,
+                                    sym,
+                                    index=i,
+                                )
+                            )
+                        self.mechanical_frequencies[node] = FrequencyContainer(tuple(fs))
                     else:
-                        self.mechanical_frequencies[node] = FrequencyInfoContainer(node.frequencies)
+                        self.mechanical_frequencies[node] = fsig
+
 
                 #-----------------------------------------------------------------------------------
                 # Electrical frequencies
@@ -814,7 +827,7 @@ cdef class BaseSimulation:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
             NodeInfoEntry node_info_entry
             frequency_info_t *finfo_ptr = NULL
-            FrequencyInfoContainer ficnt
+            FrequencyContainer ficnt
 
         Nhom = self.nhoms
         Nf = self.num_frequencies
@@ -827,19 +840,19 @@ cdef class BaseSimulation:
                 Nsm = Nf    # Each frequency is a submatrix of HOMs
                 finfo_ptr = &(self.frequency_info[0])
             elif n.type is NodeType.MECHANICAL:
-                Nsm = len(self.mechanical_frequencies[n])  # Number of mechanical frequencies
-                if n.num_frequencies < 1:
+                Nsm = self.mechanical_frequencies[n].size  # Number of mechanical frequencies
+                if Nsm < 1:
                     raise Exception(f"Number of mechanical frequencies at {n} must be > 0")
 
                 # Higher order mechanical modes at a particular frequency. This should probably
                 # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
                 # be defined as a separate node in a port.
-                ficnt = <FrequencyInfoContainer>(self.mechanical_frequencies[n])
+                ficnt = <FrequencyContainer>(self.mechanical_frequencies[n])
                 Nsm = ficnt.size
                 finfo_ptr = &(ficnt.frequency_info[0])
                 Neq = 1
             elif n.type is NodeType.ELECTRICAL:
-                ficnt = <FrequencyInfoContainer>(self.electrical_frequencies[n])
+                ficnt = <FrequencyContainer>(self.electrical_frequencies[n])
                 Nsm = ficnt.size
                 finfo_ptr = &(ficnt.frequency_info[0])
                 Neq = 1 # no higher order modes of electronics as far as I'm aware...
@@ -952,8 +965,20 @@ cdef class BaseSimulation:
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
 
-    cdef get_node_info(self, name):
-        raise NotImplementedError()
+    cdef get_node_info(self, node):
+        cdef int i
+        if type(node) is str:
+            i = self.nodes_idx[node]
+        else:
+            i = self.nodes_idx[node.full_name]
+        cdef NodeInfoEntry ni = self._c_node_info[i]
+        return {
+            "index": ni.index,
+            "rhs_index": ni.rhs_index,
+            "freq_index": ni.freq_index,
+            "nfreqs": ni.nfreqs,
+            "nhoms": ni.nhoms,
+        }
 
     def __enter__(self):
         """
@@ -1006,7 +1031,7 @@ cdef class BaseSimulation:
             self.frequency_info[i].f = <double>self.frequencies[i].f
 
             if self.frequency_info[i].audio_order and self.DC.any_frequencies_changing:
-                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_indexs
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
                 self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
 
     cpdef _clear_workspace(self):

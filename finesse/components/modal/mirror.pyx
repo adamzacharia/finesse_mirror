@@ -69,7 +69,7 @@ cdef class MirrorConnections:
         self.Z_P1o = SubCCSView2DArray(1, sim.num_frequencies)
         self.Z_P2o = SubCCSView2DArray(1, sim.num_frequencies)
 
-        self.SIGPHS_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.SIGPHS_Z = SubCCSView2DArray(1, 1)
 
         self.conn_ptrs.P1i_Z = <PyObject***>self.P1i_Z.views
         self.conn_ptrs.P2i_Z = <PyObject***>self.P2i_Z.views
@@ -98,11 +98,11 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         self.P2o_id = sim.node_id(owner.p2.o)
 
         if sim.DC is not None:
-            self.car_p1o_rhs_idx = sim.DC.node_info[owner.p1.o]['rhs_index']
-            self.car_p2o_rhs_idx = sim.DC.node_info[owner.p2.o]['rhs_index']
-            self.car_p1i_rhs_idx = sim.DC.node_info[owner.p1.i]['rhs_index']
-            self.car_p2i_rhs_idx = sim.DC.node_info[owner.p2.i]['rhs_index']
-            self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
+            self.car_p1o_rhs_idx = sim.DC.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p2o_rhs_idx = sim.DC.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)

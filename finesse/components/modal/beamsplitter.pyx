@@ -101,15 +101,15 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         self.P4o_id = sim.node_id(owner.p4.o)
 
         if sim.DC is not None:
-            self.car_p1o_rhs_idx = sim.DC.node_info[owner.p1.o]['rhs_index']
-            self.car_p1i_rhs_idx = sim.DC.node_info[owner.p1.i]['rhs_index']
-            self.car_p2o_rhs_idx = sim.DC.node_info[owner.p2.o]['rhs_index']
-            self.car_p2i_rhs_idx = sim.DC.node_info[owner.p2.i]['rhs_index']
-            self.car_p3o_rhs_idx = sim.DC.node_info[owner.p3.o]['rhs_index']
-            self.car_p3i_rhs_idx = sim.DC.node_info[owner.p3.i]['rhs_index']
-            self.car_p4o_rhs_idx = sim.DC.node_info[owner.p4.o]['rhs_index']
-            self.car_p4i_rhs_idx = sim.DC.node_info[owner.p4.i]['rhs_index']
-            self.car_p_num_hom = sim.DC.node_info[owner.p1.o]['nhoms']
+            self.car_p1o_rhs_idx = sim.DC.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2o_rhs_idx = sim.DC.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p3o_rhs_idx = sim.DC.get_node_info(owner.p3.o)['rhs_index']
+            self.car_p3i_rhs_idx = sim.DC.get_node_info(owner.p3.i)['rhs_index']
+            self.car_p4o_rhs_idx = sim.DC.get_node_info(owner.p4.o)['rhs_index']
+            self.car_p4i_rhs_idx = sim.DC.get_node_info(owner.p4.i)['rhs_index']
+            self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
 
 
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)

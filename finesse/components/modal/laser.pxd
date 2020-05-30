@@ -1,4 +1,4 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
@@ -12,9 +12,9 @@ from cpython.ref cimport PyObject
 
 cdef struct laser_connections:
     # 1D array of SubCCSViews
-    PyObject** SIGAMP_P1o
-    PyObject** SIGFRQ_P1o
-    PyObject** SIGPHS_P1o
+    PyObject*** SIGAMP_P1o
+    PyObject*** SIGFRQ_P1o
+    PyObject*** SIGPHS_P1o
 
 
 cdef class LaserConnections:
@@ -24,9 +24,9 @@ cdef class LaserConnections:
         int SIGPHS_P1o_idx
 
     cdef readonly:
-        SubCCSView1DArray SIGAMP_P1o
-        SubCCSView1DArray SIGFRQ_P1o
-        SubCCSView1DArray SIGPHS_P1o
+        SubCCSView2DArray SIGAMP_P1o
+        SubCCSView2DArray SIGFRQ_P1o
+        SubCCSView2DArray SIGPHS_P1o
     cdef:
         laser_connections ptrs
 

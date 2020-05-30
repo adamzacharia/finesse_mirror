@@ -15,10 +15,10 @@ cdef struct frequency_info:
 ctypedef frequency_info frequency_info_t
 
 
-cdef class FrequencyInfoContainer:
+cdef class FrequencyContainer:
     cdef readonly:
         Py_ssize_t size
-    cdef:
+        tuple frequencies
         frequency_info_t[::1] frequency_info
 
 
@@ -100,7 +100,6 @@ cdef class BaseSimulation:
 
         readonly dict nodes
         readonly dict nodes_idx
-        dict node_info
         NodeInfoEntry* _c_node_info
 
         #public np.ndarray out
@@ -128,7 +127,7 @@ cdef class BaseSimulation:
         public BaseSimulation DC
         object __weakref__
 
-    cpdef _initialise_submatrices(self)
+    cdef _initialise_submatrices(self)
 
     cdef get_node_info(self, name)
 

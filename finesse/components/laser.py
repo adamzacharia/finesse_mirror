@@ -153,4 +153,6 @@ class Laser(Connector, FrequencyGenerator):
                 )
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
-        return (frequency_in == frequency_out) or (frequency_in is None)
+        # The only connections we have are signal inputs to optical output
+        # And all the inputs should generate any output.
+        return True

@@ -11,7 +11,8 @@ cimport numpy as np
 
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
-from finesse.simulations.base cimport BaseSimulation
+from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
+from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, ConnectionSetting
 from finesse.cymath cimport complex_t
 
@@ -60,18 +61,22 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         raise NotImplementedError()
         #return self._Mq
 
-    cpdef _initialise_submatrices(self):
-        from finesse.components import FrequencyGenerator, Space
+    cdef _initialise_submatrices(self):
+        cdef NodeInfoEntry node_inf
+        cdef Frequency ifreq, ofreq
+        cdef bint couples_f, is_freq_gen
 
+        from finesse.components import FrequencyGenerator, Space
         # Add in the diagonal elements of the matrix
-        for n, node_inf in self.node_info.items():
-            Nsm = node_inf["nfreqs"]
-            Neq = node_inf["nhoms"]
-            print("^^^", n,  "Nsm", Nsm, "Neq", Neq)
+        for n, node_info_idx in self.nodes_idx.items():
+            node_inf = self._c_node_info[node_info_idx]
+            Nsm = node_inf.nfreqs
+            Neq = node_inf.nhoms
+            #print("^^^", n,  "Nsm", Nsm, "Neq", Neq)
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
                 self._M.add_diagonal_elements(
-                    Neq, fidx, f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
+                    Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
 
         unique_owners = set(self._edge_owners)
@@ -103,34 +108,47 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         or nio[1].type is not NodeType.OPTICAL):
                         continue
 
-                # Frequency generators might couple fields, they might not.
-                # so by default we set them to.
-                couples_f = isinstance(owner, FrequencyGenerator)
                 dim = 0 # Dimension of the frequency coupling matrix
                 # If we are not using a specialist connections object then
                 # we need to add something to the generic Connections
                 Nfi = self._c_node_info[self.node_id(nio[0])].nfreqs
                 Nfo = self._c_node_info[self.node_id(nio[1])].nfreqs
 
-                print("!!!", nio, Nfi, Nfo)
+                #print("!!!", nio, Nfi, Nfo)
 
-                if nio[0].type == NodeType.MECHANICAL:
-                    if nio[0].num_frequencies > 1:
-                        ifreqs = nio[0].component.frequencies
-                    else:
-                        ifreqs = self.frequencies
-                else:
+                if nio[0].type == NodeType.OPTICAL:
                     ifreqs = self.frequencies
-
-                if nio[1].type == NodeType.MECHANICAL:
-                    if nio[1].num_frequencies > 1:
-                        ofreqs = nio[1].component.frequencies
-                    else:
-                        ofreqs = self.frequencies
+                elif nio[0].type == NodeType.MECHANICAL:
+                    ifreqs = self.mechanical_frequencies[nio[0]].frequencies
+                elif nio[0].type == NodeType.ELECTRICAL:
+                    ifreqs = self.electrical_frequencies[nio[0]].frequencies
                 else:
-                    ofreqs = self.frequencies
+                    raise ValueError()
 
-                print("in", nio[0], ifreqs, "\nout", nio[1], ofreqs)
+                if nio[1].type == NodeType.OPTICAL:
+                    ofreqs = self.frequencies
+                elif nio[1].type == NodeType.MECHANICAL:
+                    ofreqs = self.mechanical_frequencies[nio[1]].frequencies
+                elif nio[1].type == NodeType.ELECTRICAL:
+                    ofreqs = self.electrical_frequencies[nio[1]].frequencies
+                else:
+                    raise ValueError()
+
+                #print("   in", nio[0], ifreqs, "\n   out", nio[1], ofreqs)
+
+                # Frequency generators might couple fields, they might not.
+                # so by default we set them to.
+                is_freq_gen = isinstance(owner, FrequencyGenerator)
+                # If the node type is different then we also are probably
+                # coupling multiple frequencies together. For examaple,
+                # Rad pressure, couples all sideband/carrier beats into
+                # a single force state
+                couples_f = is_freq_gen or (nio[0].type != nio[1].type)
+                #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
+                if hasattr(owner, '_couples_frequency'):
+                    does_f_couple = owner._couples_frequency
+                else:
+                    does_f_couple = None
 
                 if not hasattr(ws.connections, name):
                     if couples_f:
@@ -148,16 +166,19 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 # submatrixes to the overall model
                 for ifreq in ifreqs:
                     for ofreq in ofreqs:
+                        #print("   &&& TRY ", ifreq, ofreq, does_f_couple)
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and not owner._couples_frequency(
+                        if couples_f and (does_f_couple is not None and not does_f_couple(
                             ws, name, ifreq, ofreq
-                        ):
+                        )):
                             continue
-                        elif not couples_f and ifreq != ofreq:
+                        elif not couples_f and ifreq.f != ofreq.f:
                             # If it doesn't couple frequencies and the
                             # frequencies are different then ignore
                             continue
+
+                        #print("   &&& ACCEPT ", ifreq, ofreq)
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
@@ -209,7 +230,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             if setting is None:
                                 # default to using full matrix if nothing set
                                 setting = ConnectionSetting.MATRIX
-                            print(iodx, smname)
+
                             if setting == ConnectionSetting.DIAGONAL:
                                 SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:
@@ -222,6 +243,11 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             if dim == 1:
                                 getattr(ws.connections, name)[ifreq.index] = SM
                             elif dim == 2:
+                                # print(getattr(ws.connections, name))
+                                # print(getattr(ws.connections, name).shape[0])
+                                # print(getattr(ws.connections, name).shape[1])
+                                # print(ifreq, ofreq)
+                                # print(ifreq.index, ofreq.index)
                                 getattr(ws.connections, name)[ifreq.index, ofreq.index] = SM
                             else:
                                 raise Exception(f"Unhandled dimension size {dim}")

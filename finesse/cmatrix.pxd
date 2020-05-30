@@ -132,6 +132,7 @@ cdef class SubCCSView1DArray:
 
 cdef class SubCCSView2DArray:
     cdef PyObject*** views
+    cdef readonly (Py_ssize_t, Py_ssize_t) shape
     cdef readonly Py_ssize_t rows
     cdef readonly Py_ssize_t cols
 
