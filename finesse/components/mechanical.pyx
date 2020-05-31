@@ -312,7 +312,7 @@ class FreeMass(Connector):
 
     def fill(self, ws):
         f = ws.sim.model_data.fsig
-        Hz = -1 / (self.mass.value * f ** 2)
+        Hz = -1 / (self.mass.value * (2*PI*f)**2)
         with ws.sim.component_edge_fill3(
             ws.owner_id, ws.connections.F_2_Z_idx, None, None, False,
         ) as mat:
