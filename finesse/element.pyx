@@ -819,7 +819,7 @@ def model_parameter(
         cls._post_setters[cls][name] = ps
 
         if is_default:
-            if cls._default_model_parameter:
+            if cls in cls._default_model_parameter:
                 raise ValueError(
                     f"is_default cannot be set for more than one model parameter on {cls!r}"
                 )
