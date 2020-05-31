@@ -1,4 +1,4 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
@@ -24,8 +24,8 @@ cdef class SpaceConnections:
     cdef readonly:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
-        SubCCSView1DArray SIGPHS_P1o
-        SubCCSView1DArray SIGPHS_P2o
+        SubCCSView2DArray SIGPHS_P1o
+        SubCCSView2DArray SIGPHS_P2o
     cdef:
         space_connections ptrs
 

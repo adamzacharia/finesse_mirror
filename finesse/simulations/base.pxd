@@ -98,6 +98,7 @@ cdef class BaseSimulation:
         public dict _submatrices
         type _submatrix_type
 
+        Py_ssize_t num_nodes
         readonly dict nodes
         readonly dict nodes_idx
         NodeInfoEntry* _c_node_info

@@ -43,7 +43,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
         complex_t[::1] power_coeffs # length sim.model_data.num_HOMs
-        Py_ssize_t node_id
+        Py_ssize_t node_id, node_id_car
         LaserValues v
         LaserConnections lc
         complex_t PIj_2

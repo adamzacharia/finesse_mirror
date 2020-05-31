@@ -9,6 +9,7 @@ cdef extern from "../../constants.h":
     double C_LIGHT
     double DEG2RAD
 
+
 cdef class SignalGeneratorValues(BaseCValues):
     def __init__(self):
         cdef ptr_tuple_2 ptr = (&self.amplitude, &self.phase)

@@ -120,6 +120,7 @@ class Laser(Connector, FrequencyGenerator):
                     ws.power_coeffs[i] /= np.sqrt(scaling)
 
         else:
+            ws.node_id_car = sim.DC.node_id(self.p1.o)
             # Audio sim requies matrix filling
             # for signal couplings
             ws.set_fill_fn(laser_fill_signal)

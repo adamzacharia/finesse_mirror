@@ -2,7 +2,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq
 from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport gouy, transform_q
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
@@ -30,8 +30,8 @@ cdef class SpaceConnections:
         Nf = sim.num_frequencies
         self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
         self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_P1o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.SIGPHS_P2o = SubCCSView2DArray(1, sim.num_frequencies)
 
         self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views

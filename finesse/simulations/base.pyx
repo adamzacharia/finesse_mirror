@@ -65,7 +65,7 @@ from finesse.components.modal.laser cimport (
 
 from cpython.ref cimport PyObject
 from finesse.components.matrixfill cimport ConnectorWorkspace as CW
-
+from libc.stdio cimport printf
 
 cdef extern from "complex.h" nogil:
     double complex conj(double complex z)
@@ -73,6 +73,7 @@ cdef extern from "complex.h" nogil:
 cdef extern from "stdlib.h":
     void  free(void* ptr)
     void* malloc(size_t size)
+    void* calloc(size_t N, size_t size)
 
 cdef extern from "../constants.h":
     double complex COMPLEX_0
@@ -192,7 +193,6 @@ cdef class BaseSimulation:
             NodeInfoEntry ni = self._c_node_info[node_id]
             Py_ssize_t Nh = ni.nhoms
             Py_ssize_t rhs_idx = ni.rhs_index
-
         return rhs_idx + freq * Nh + hom
 
     cdef inline Py_ssize_t field_fast_2(
@@ -812,13 +812,12 @@ cdef class BaseSimulation:
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
 
-        cdef int Nnodes = len(self.nodes)
-
-        self._c_node_info = <NodeInfoEntry*> malloc(Nnodes * sizeof(NodeInfoEntry))
+        self.num_nodes = len(self.nodes)
+        self._c_node_info = <NodeInfoEntry*> calloc(self.num_nodes, sizeof(NodeInfoEntry))
         if not self._c_node_info:
             raise MemoryError()
 
-        self.trace = <NodeBeamParam*> malloc(Nnodes * sizeof(NodeBeamParam))
+        self.trace = <NodeBeamParam*> calloc(self.num_nodes, sizeof(NodeBeamParam))
         if not self.trace:
             raise MemoryError()
 
