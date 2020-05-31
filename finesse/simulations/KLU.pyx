@@ -68,6 +68,7 @@ cdef class KLUSimulation(BaseMatrixSimulation):
             self._M.refactor()
 
         self._M.solve()
+        #self._M.print_rhs()
 
     def rcond(self):
         return self._M.rcond()

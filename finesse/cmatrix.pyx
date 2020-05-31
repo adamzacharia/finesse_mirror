@@ -491,6 +491,9 @@ cdef class SubCCSView:
     cdef void fill_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
         raise NotImplementedError()
 
+    cdef void fill_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
+        raise NotImplementedError()
+
     cdef void fill_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
         raise NotImplementedError()
 
@@ -550,6 +553,22 @@ cdef class SubCCSMatrixView(SubCCSView):
             for i in range(self.size1):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = a * M[i*s1 + j*s2]
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
+        cdef int i, j
+        a = -a # minus sign for filling off diagonal blocks
+        if self.conjugate_fill:
+            a = conj(a)
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a * M[i*s1 + j*s2]
+        else:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a * conj(M[i*s1 + j*s2])
 
     def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode='c'] M):
         self.fill_za_zm_2(a, <complex_t*>&M[0,0], M[:].strides[0]//16, M[:].strides[1]//16)

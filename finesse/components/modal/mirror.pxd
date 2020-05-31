@@ -66,8 +66,8 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
         double f0
         double k0
-        complex_t field_to_long
-        complex_t long_to_field
+        complex_t field_to_Fz
+        complex_t z_to_field
         int audio_fill_mode
         KnmMatrix K11
         KnmMatrix K12

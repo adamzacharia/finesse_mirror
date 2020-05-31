@@ -189,8 +189,8 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
     # TODO these can all be computed in the workspace init
     ws.f0 = C_LIGHT / ws.sim.model_data.lambda0
     ws.k0 = 2 * PI / ws.sim.model_data.lambda0
-    ws.long_to_field = 1j * ws.k0 * _r * ws.sim.model_data.x_scale
-    ws.field_to_long = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
+    ws.z_to_field = 1j * ws.k0 * _r * ws.sim.model_data.x_scale
+    ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(ws.sim.num_frequencies):
         freq = &(ws.sim.frequency_info[i])
@@ -262,21 +262,23 @@ cdef void standard_signal_calc (
     # -------------------------------------------------
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
-    # single mechanical frequency
-    (<SubCCSView>conn.P1i_Z[freq.index][0]).fill_za_zm_2 (
-        -ws.field_to_long,
+    # single mechanical frequency.
+    (<SubCCSView>conn.P1i_Z[freq.index][0]).fill_za_zmc (
+        ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Z[freq.index][0]).fill_za_zm_2 (
-        -ws.field_to_long,
+    (<SubCCSView>conn.P1o_Z[freq.index][0]).fill_za_zmc (
+        ws.field_to_Fz,
         c_p1_o, 1, 1
     )
-    (<SubCCSView>conn.P2i_Z[freq.index][0]).fill_za_zm_2 (
-        ws.field_to_long,
+    # Minus sign as we force the mirror in the opposite
+    # direction from the other side
+    (<SubCCSView>conn.P2i_Z[freq.index][0]).fill_za_zmc (
+        -ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Z[freq.index][0]).fill_za_zm_2 (
-        ws.field_to_long,
+    (<SubCCSView>conn.P2o_Z[freq.index][0]).fill_za_zmc (
+        -ws.field_to_Fz,
         c_p2_o, 1, 1
     )
 
@@ -301,7 +303,7 @@ cdef void standard_signal_calc (
     # Signal generation z->p1.o
     _tuning = cexp(1.0j * phase_shift)
     (<SubCCSView>conn.Z_P1o[0][freq.index]).fill_za_zmv (
-        ws.long_to_field*_tuning,
+        ws.z_to_field*_tuning,
         ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
         c_p1_i, 1 # 1D contiguous array from outview
     )
@@ -311,7 +313,7 @@ cdef void standard_signal_calc (
     # modulation when looked at from the other side of the mirror
     _ctuning = conj(_tuning)
     (<SubCCSView>conn.Z_P2o[0][freq.index]).fill_za_zmv (
-        -ws.long_to_field*_ctuning,
+        -ws.z_to_field*_ctuning,
         ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
         c_p2_i, 1 # 1D contiguous array from outview
     )
