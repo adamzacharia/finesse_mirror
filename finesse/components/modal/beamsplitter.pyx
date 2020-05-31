@@ -27,7 +27,7 @@ from finesse.knm cimport (
     flip_odd_horizontal,
     knm_loss
 )
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.element cimport Parameter, ParameterState
 
 from ..matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
@@ -57,21 +57,21 @@ cdef class BeamsplitterConnections:
         self.P2i_P4o = SubCCSView1DArray(sim.num_frequencies)
         self.P4i_P2o = SubCCSView1DArray(sim.num_frequencies)
 
-        self.P1i_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P1o_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P2o_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P3i_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P3o_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P4i_Z = SubCCSView1DArray(sim.num_frequencies)
-        self.P4o_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P3i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P3o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P4i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.P4o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
 
-        self.Z_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.Z_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.Z_P3o = SubCCSView1DArray(sim.num_frequencies)
-        self.Z_P4o = SubCCSView1DArray(sim.num_frequencies)
+        self.Z_P1o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.Z_P2o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.Z_P3o = SubCCSView2DArray(1, sim.num_frequencies)
+        self.Z_P4o = SubCCSView2DArray(1, sim.num_frequencies)
 
-        self.SIGPHS_Z = SubCCSView1DArray(sim.num_frequencies)
+        self.SIGPHS_Z = SubCCSView2DArray(1, sim.num_frequencies)
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
@@ -371,7 +371,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P1o[freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P1o[0, freq.index]).fill_za_zmv (
                 long_to_field*_tuning,
                 ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
                 c_p2_i, 1 # 1D contiguous array from outview
@@ -385,7 +385,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P2o[freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P2o[0, freq.index]).fill_za_zmv (
                 long_to_field*_tuning,
                 ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
                 c_p1_i, 1 # 1D contiguous array from outview
@@ -403,7 +403,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P3o[freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P3o[0, freq.index]).fill_za_zmv (
                 -long_to_field*_ctuning,
                 ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
                 c_p4_i, 1 # 1D contiguous array from outview
@@ -418,7 +418,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P4o[freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P4o[0, freq.index]).fill_za_zmv (
                 -long_to_field*_ctuning,
                 ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
                 c_p3_i, 1 # 1D contiguous array from outview

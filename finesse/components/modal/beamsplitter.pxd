@@ -1,4 +1,4 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
@@ -43,19 +43,19 @@ cdef class BeamsplitterConnections:
         SubCCSView1DArray P2i_P4o
         SubCCSView1DArray P4i_P2o
 
-        SubCCSView1DArray SIGPHS_Z
-        SubCCSView1DArray P1i_Z
-        SubCCSView1DArray P1o_Z
-        SubCCSView1DArray P2i_Z
-        SubCCSView1DArray P2o_Z
-        SubCCSView1DArray P3i_Z
-        SubCCSView1DArray P3o_Z
-        SubCCSView1DArray P4i_Z
-        SubCCSView1DArray P4o_Z
-        SubCCSView1DArray Z_P1o
-        SubCCSView1DArray Z_P2o
-        SubCCSView1DArray Z_P3o
-        SubCCSView1DArray Z_P4o
+        SubCCSView2DArray SIGPHS_Z
+        SubCCSView2DArray P1i_Z
+        SubCCSView2DArray P1o_Z
+        SubCCSView2DArray P2i_Z
+        SubCCSView2DArray P2o_Z
+        SubCCSView2DArray P3i_Z
+        SubCCSView2DArray P3o_Z
+        SubCCSView2DArray P4i_Z
+        SubCCSView2DArray P4o_Z
+        SubCCSView2DArray Z_P1o
+        SubCCSView2DArray Z_P2o
+        SubCCSView2DArray Z_P3o
+        SubCCSView2DArray Z_P4o
 
 
 cdef class BeamsplitterValues(BaseCValues):
