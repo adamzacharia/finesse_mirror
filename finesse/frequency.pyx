@@ -101,7 +101,7 @@ def generate_frequency_list(model):
     return final[srt_idx]
 
 
-@model_parameter("f", None, Rebuild.PlaneWave, units="Hz", validate="_validate_fsig")
+@model_parameter("f", None, Rebuild.PlaneWave, units="Hz", validate="_validate_fsig", is_default=True)
 class Fsig(ModelElement):
     def __init__(self, name, value):
         super().__init__(name)
