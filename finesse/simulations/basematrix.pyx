@@ -208,15 +208,21 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         assert len(iodx) == 2
                         assert len(key) == 4
 
+                        # Here we determined whether to conjugate fill a submatrix view or not
+                        conjugate_fill = False
                         if self.is_audio:
-                            if ifreq.audio_order < 0 and ofreq.audio_order < 0:
-                                conjugate_fill = True # Conjugate lower sideband
-                            else:
-                                # Cross couplings and upper sideband
-                                # self couplings aren't conjugated
-                                conjugate_fill = False
-                        else:
-                            conjugate_fill = False
+                            if nio[0].type == nio[1].type == NodeType.OPTICAL:
+                                # Opt-2-Opt lower sideband is conjugated
+                                if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                    conjugate_fill = True
+                            elif nio[0].type == NodeType.OPTICAL and ifreq.audio_order < 0:
+                                # Opt-2-? lower sideband is conjugated
+                                conjugate_fill = True
+                            elif nio[1].type == NodeType.OPTICAL and ofreq.audio_order < 0:
+                                # ?-2-Opt lower sideband is conjugated
+                                conjugate_fill = True
+
+                        #print("!!!!", name, ifreq, ofreq, conjugate_fill)
 
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
