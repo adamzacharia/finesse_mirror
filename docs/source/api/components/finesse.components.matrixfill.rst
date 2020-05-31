@@ -6,26 +6,16 @@
 
 .. currentmodule:: finesse.components.matrixfill
 
-Dataclasses
-===========
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: matrixfill/
 
-    LaserWorkspace
-    MirrorWorkspace
-    BeamsplitterWorkspace
-    ModulatorWorkspace
-
-Functions
-=========
-
-.. autosummary::
-    :toctree: generated/
-
-    mirror_fill
-    beamsplitter_fill
-    space_fill
-    modulator_fill
-    laser_fill_rhs
-    laser_fill_signal
+    FillFuncWrapper
+    OutputFuncWrapper
+    Connections
+    ElementValues
+    BaseCValues
+    ElementWorkspace
+    DetectorWorkspace
+    ConnectorWorkspace

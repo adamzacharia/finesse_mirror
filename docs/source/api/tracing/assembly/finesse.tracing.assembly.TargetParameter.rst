@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.tracing.assembly
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: TargetParameter
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     TargetParameter.value
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

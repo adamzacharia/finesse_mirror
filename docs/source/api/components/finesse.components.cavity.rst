@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.cavity
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: cavity/

@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.detectors.bpdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BeamProperty

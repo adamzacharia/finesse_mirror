@@ -4,17 +4,17 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: KLUMatrix
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     KLUMatrix.factor
     KLUMatrix.refactor
-    KLUMatrix.solve
+    KLUMatrix.rgrowth
+    KLUMatrix.rcond
+    KLUMatrix.condest

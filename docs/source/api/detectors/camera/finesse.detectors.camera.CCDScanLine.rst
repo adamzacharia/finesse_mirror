@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CCDScanLine
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    CCDScanLine.__init__
-    CCDScanLine.get_output

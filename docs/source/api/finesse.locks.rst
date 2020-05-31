@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.locks
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: locks/

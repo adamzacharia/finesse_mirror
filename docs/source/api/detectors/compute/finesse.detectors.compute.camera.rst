@@ -6,15 +6,14 @@
 
 .. currentmodule:: finesse.detectors.compute.camera
 
-Functions
-=========
+.. rubric:: Classes
 
 .. autosummary::
-    :toctree: generated/
+    :toctree: camera/
 
-    field_pixel_output
-    ccd_pixel_output
-    field_line_output
-    ccd_line_output
-    field_camera_output
-    ccd_output
+    CameraWorkspace
+    CCDWorkspace
+    CCDLineWorkspace
+    FieldCameraWorkspace
+    FieldLineWorkspace
+    FieldPixelWorkspace

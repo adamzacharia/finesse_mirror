@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.photodiode
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Photodiode

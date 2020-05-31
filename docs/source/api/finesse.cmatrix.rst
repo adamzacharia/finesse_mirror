@@ -6,13 +6,14 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: cmatrix/
 
     CCSMatrix
+    SubCCSView
     SubCCSMatrixView
     SubCCSMatrixViewDiagonal
+    SubCCSView1DArray
     KLUMatrix

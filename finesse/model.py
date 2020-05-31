@@ -1106,6 +1106,17 @@ class Model:
             self.__locks[obj] = len(self.__locks)
 
         elif isinstance(obj, Gauss):
+            obj.qx.wavelength = self.lambda0
+            obj.qy.wavelength = self.lambda0
+
+            space = obj.node.space
+            if space is not None:
+                nr = space.nr.value
+            else:
+                nr = 1.0
+            obj.qx.nr = nr
+            obj.qy.nr = nr
+
             self.__gauss_commands[obj.node] = obj
 
         elif isinstance(obj, ModelElement):
@@ -1270,12 +1281,15 @@ class Model:
 
         Other Parameters
         ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
         full : bool, optional
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
 
         Returns
         -------
@@ -1289,19 +1303,22 @@ class Model:
     def unparse_file(self, path, **kwargs):
         """Serialise the model to kat script in a file.
 
-        Other Parameters
-        ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
         Parameters
         ----------
         path : str
             The kat file path to parse.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
         """
         from .script import unparse_file
 
@@ -1807,6 +1824,12 @@ class Model:
         # default behaviour of a simulation should be to mask invalid
         # beam trace regions instead of raising an exception
         self.__beam_trace_args["invalid_action"] = "mask"
+
+        # make sure a new trace is performed in BaseSimulation.initialise so that
+        # entries corresponding to previous trace aren't attempted to be accessed
+        self._trace_changed = True
+        self._retrace_required = True
+        self.__last_trace = None
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None

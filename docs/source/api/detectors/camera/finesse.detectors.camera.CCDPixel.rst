@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CCDPixel
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    CCDPixel.__init__
-    CCDPixel.get_output

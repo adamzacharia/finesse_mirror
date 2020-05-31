@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.dense
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: dense/

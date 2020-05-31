@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.plotting.plot
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: plot/

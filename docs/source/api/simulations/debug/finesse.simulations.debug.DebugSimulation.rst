@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.simulations.debug
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DebugSimulation
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -4,24 +4,13 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Camera
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Camera.is_waist_scaled
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    Camera.__init__
-    Camera.get_output

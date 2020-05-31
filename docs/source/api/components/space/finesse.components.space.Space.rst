@@ -4,22 +4,11 @@
 
 .. currentmodule:: finesse.components.space
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Space
 
-Properties
-==========
-
-.. autosummary::
-    :toctree: generated/
-
-    Space.gouy_x
-    Space.gouy_y
-
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

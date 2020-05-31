@@ -5,6 +5,8 @@ objects/fields.
 """
 
 import abc
+from enum import IntEnum, unique
+from collections import defaultdict
 from string import Template
 from inspect import Parameter as SigParameter, signature
 from difflib import get_close_matches
@@ -21,6 +23,14 @@ from ..frequency import Fsig
 from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
+
+
+@unique
+class TemplateType(IntEnum):
+    # Optional arguments as positional.
+    ARGS = 1
+    # Optional arguments as keywords.
+    KWARGS = 2
 
 
 def _value_is_none(value):
@@ -41,8 +51,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     templates : sequence
         Sequence of :py:class:`string.Template` containing supported syntax for this instruction.
@@ -80,14 +92,60 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             exclude
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
+
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+
+    Raises
+    ------
+    ValueError
+        If names sequence has less than 1 entry.
     """
 
-    def __init__(self, name, templates, docspec):
-        self.name = str(name)
+    DEFAULT_TEMPLATE_TYPE = TemplateType.KWARGS
+
+    def __init__(self, names, templates, docspec, arg_proxy_map=None):
+        if isinstance(names, str):
+            names = [names]
+
+        if len(names) < 1:
+            raise ValueError("At least one alias must be specified in 'names'")
+
+        self.names = names
         self.templates = templates
 
         # Ensure default keys are present.
         self.docspec = {**{"exclude": []}, **docspec}
+
+        self._arg_proxy_map = arg_proxy_map
+
+    @property
+    def full_name(self):
+        return self.names[0]
+
+    @property
+    def short_name(self):
+        return self.names[-1]
 
     @abc.abstractmethod
     def apply(self, model, field, *args, **kwargs):
@@ -195,7 +253,37 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     def doc_extra_nargs(self):
         return len(self.doctype_excluded_args)
 
-    def _param_values(self, container, full=False):
+    def _dump_parameters(self, container):
+        """The attributes to dump when generating kat script for the corresponding Python object.
+
+        This is the same as :meth:`.InstructionAdapter.doc_parameters` unless a dump map has
+        been specified in this adapter's constructor, in which case only that map is used.
+
+        Parameters
+        ----------
+        container
+            The object container from which to get parameters. For commands such as `modes` this
+            is a :class:`.Model`, whereas for elements such as a laser this is some instance of
+            :class:`.ModelElement`.
+
+        Returns
+        -------
+        dict
+            Ordered mapping of argument names to :py:class:`parameters <inspect.Parameter>` objects.
+        """
+        if self._arg_proxy_map is None:
+            return self.doc_parameters
+
+        LOGGER.debug(
+            f"Dumping only the attributes defined in argument proxy map for {self!r}"
+        )
+
+        return {
+            proxy_argument: SigParameter(*args, **kwargs)
+            for proxy_argument, (args, kwargs) in self._arg_proxy_map.items()
+        }
+
+    def _param_values(self, container):
         """A mapping of parameters to their values as supported by the Python object.
 
         Where a `container` supports variadic arguments, i.e. `*args` and `**kwargs`, it must
@@ -210,14 +298,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container : :py:class:`object`
             The Python object that contains this instruction's parameters.
 
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
         Returns
         -------
         dict
-            A mapping of parameter names to their corresponding values in `container`.
+            A mapping of parameter names to corresponding tuples containing the value from
+            `container` and the :py:class:`.signature.Parameter` for that argument.
 
         Raises
         ------
@@ -225,30 +310,14 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             When the signature of `container` contains a variadic argument `args` or `kwargs` but
             does not contain a corresponding `args` or `kwargs` attribute.
         """
+        params = self._dump_parameters(container)
+        values = {}
 
-        def parameters_equal(value_a, value_b):
-            """Compare the real value of a value, including parameters."""
-            if hasattr(value_a, "value"):
-                value_a = value_a.value
-            if hasattr(value_b, "value"):
-                value_b = value_b.value
-
+        for arg, param in params.items():
             try:
-                return bool(value_a == value_b)
-            except ValueError:
-                try:
-                    return all(value_a == value_b)
-                except ValueError:
-                    pass
-
-            # Assume not equal.
-            return False
-
-        params = {}
-
-        for arg, param in self.doc_parameters.items():
-            try:
-                value = self.get(container, arg)
+                # Use the parameter name to get the corresponding attribute value, to facilitate the
+                # use of proxy arguments defined via :attr:`.InstructionAdapter.dump_map`.
+                value = self.get(container, param.name)
             except AttributeError as e:
                 if param.kind in (
                     SigParameter.VAR_POSITIONAL,
@@ -258,22 +327,19 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                         f"The object {container!r} has variadic argument '{param.name}' but no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
                         f"This attribute is required in order to allow generation of kat script "
-                        "from the Python object."
+                        f"from the Python object. Alternatively, a dump map can be specified for "
+                        f"the corresponding instruction adapter to define a proxy attribute to use "
+                        f"instead of '{param.name}'."
                     ) from e
                 else:
                     raise
 
-            if not full and parameters_equal(value, param.default):
-                # This value is its default. Skip this parameter.
-                LOGGER.debug(
-                    f"Skipping parameter {arg} of {self.name} since its value in {container!r} is "
-                    f"set to its default, and 'full' is False"
-                )
-                continue
+            # Use the arg as the key, since this may be different to the parameter name that we use
+            # to retrieve the value with in the case of proxy arguments defined via
+            # :attr:`.InstructionAdapter.dump_map`.
+            values[arg] = value, param
 
-            params[arg] = value
-
-        return params
+        return values
 
     def _should_dump(self, param_values):
         """Hook to allow subclasses to skip the dump of a command given the provided values.
@@ -290,7 +356,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         """
         return True
 
-    def script(self, container, **kwargs):
+    def script(self, container, template_type=None, **kwargs):
         """Given the supplied container, return the canonical kat script lines that represent this \
         command.
 
@@ -299,6 +365,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         container
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
+
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
 
         Other Parameters
         ----------------
@@ -319,60 +388,21 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         None
             If the container in its current state has no kat script representation.
         """
-        # Use first template.
-        try:
-            return next(self.script_variations(container, **kwargs))
-        except StopIteration:
-            # No script corresponds to the current values.
-            return
+        if template_type is None:
+            template_type = self.DEFAULT_TEMPLATE_TYPE
 
-    def script_variations(self, container, full=False, indent_level=0, namespace=True):
-        """The available kat script variations for this instruction.
-
-        Parameters
-        ----------
-        container
-            The object container from which to get parameters. For commands, this is a
-            :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
-
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
-        indent_level : int, optional
-            The indent level; defaults to 0. Used for nested analyses.
-
-        namespace : bool, optional
-            Add the namespace to the instruction; defaults to True.
-
-        Yields
-        ------
-        list
-            The script lines for the next variation.
-
-        Returns
-        -------
-        None
-            If the container in its current state has no kat script representation.
-        """
         # The raw (un-dereferenced) parameter values.
-        param_values = self._param_values(container, full=full)
+        param_values = self._param_values(container)
 
         if not self._should_dump(param_values):
-            LOGGER.debug(f"Skipping dump of {self.name}")
+            LOGGER.debug(f"Skipping dump of {self.full_name}")
             return
 
-        yield from [
-            self._script_from_template(
-                template,
-                container,
-                param_values=param_values,
-                namespace=namespace,
-                full=full,
-                indent_level=indent_level,
-            )
-            for template in self.templates
-        ]
+        template = self.templates[template_type]
+
+        return self._script_from_template(
+            template, container, param_values=param_values, **kwargs
+        )
 
     def _script_from_template(self, template, container, **kwargs):
         """Generate kat script representing this instruction from the specified template."""
@@ -381,7 +411,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def _script_template_params(
-        self, container, param_values, namespace, full, indent_level
+        self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
         raise NotImplementedError
@@ -426,53 +456,107 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             multi_args = f"\n{inner_indent}".join(args)
             return f"(\n{inner_indent}{multi_args}\n{outer_indent})"
 
-        positional_args = []
-        keyword_args = []
+        def arg_value_is_default(value, parameter):
+            """Check if an argument value is the default for its function."""
+            if isinstance(value, Parameter):
+                value = value.value
 
-        doc_parameters = self.doc_parameters
+            try:
+                return bool(value == parameter.default)
+            except ValueError:
+                try:
+                    return all(value == parameter.default)
+                except ValueError:
+                    pass
 
-        for keyword, raw_value in param_values.items():
-            parameter = doc_parameters[keyword]
+            # Assume not default.
+            return False
 
+        def reject_defaults(parameters):
+            final = []
+            found_non_default_positional = False
+
+            # Loop in reverse so we can reject default positional arguments at the end.
+            for value, is_keyword, is_default in reversed(parameters):
+                if is_default:
+                    if is_keyword:
+                        LOGGER.debug(
+                            f"Skipping keyword argument '{value}' because it is default."
+                        )
+                        continue
+                    elif not found_non_default_positional:
+                        LOGGER.debug(
+                            f"Skipping positional argument '{value}' because it is default and "
+                            f"has no following non-default positional arguments."
+                        )
+                        continue
+                elif not is_keyword:
+                    found_non_default_positional = True
+
+                final.append(value)
+
+            return list(reversed(final))
+
+        # Lists of (value, is_keyword, is_default), where is_default specifies that the value is
+        # equal to the function argument's default.
+        optional_as_positional = []
+        optional_as_keyword = []
+
+        for arg, (raw_value, parameter) in param_values.items():
             if parameter.kind == SigParameter.VAR_POSITIONAL:
-                # This is the *args variable argument.
+                # This is the *args variable argument. They are never default.
                 values = [
-                    self._katify_value(var_value, full, indent_level)
+                    (self._katify_value(var_value, full, indent_level), False, False)
                     for var_value in raw_value
                 ]
 
-                positional_args.extend(values)
-                keyword_args.extend(values)
+                optional_as_positional.extend(values)
+                optional_as_keyword.extend(values)
             elif parameter.kind == SigParameter.VAR_KEYWORD:
-                # This is the **kwargs variable argument.
+                # This is the **kwargs variable argument. They are never default.
                 key_values = [
-                    f"{var_key}={self._katify_value(var_value, full, indent_level)}"
+                    (
+                        f"{var_key}={self._katify_value(var_value, full, indent_level)}",
+                        True,
+                        False,
+                    )
                     for var_key, var_value in raw_value.items()
                 ]
 
-                positional_args.extend(key_values)
-                keyword_args.extend(key_values)
+                optional_as_positional.extend(key_values)
+                optional_as_keyword.extend(key_values)
             else:
+                is_default = arg_value_is_default(raw_value, parameter)
+
                 # Dereference any parameter/port/node/etc. references.
                 value = self._katify_value(raw_value, full, indent_level)
 
-                key_value = f"{keyword}={value}"
+                pos_value = (value, False, is_default)
+                key_value = (f"{arg}={value}", True, is_default)
 
                 if parameter.kind == SigParameter.POSITIONAL_ONLY:
-                    positional_args.append(value)
-                    keyword_args.append(value)
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(pos_value)
                 elif parameter.kind == SigParameter.KEYWORD_ONLY:
-                    positional_args.append(key_value)
-                    keyword_args.append(key_value)
+                    optional_as_positional.append(key_value)
+                    optional_as_keyword.append(key_value)
                 else:
-                    positional_args.append(value)
-                    keyword_args.append(key_value)
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(key_value)
+
+        if not full:
+            # Remove default parameter values.
+            optional_as_positional = reject_defaults(optional_as_positional)
+            optional_as_keyword = reject_defaults(optional_as_keyword)
+        else:
+            optional_as_positional = [value for value, _, _ in optional_as_positional]
+            optional_as_keyword = [value for value, _, _ in optional_as_keyword]
 
         return {
-            "pos_args": " ".join(positional_args),
-            "pos_args_multi": to_multi(positional_args),
-            "key_args": " ".join(keyword_args),
-            "key_args_multi": to_multi(keyword_args),
+            "pos_args": " ".join(optional_as_positional),
+            "pos_args_multi": to_multi(optional_as_positional),
+            "key_args": " ".join(optional_as_keyword),
+            "key_args_multi": to_multi(optional_as_keyword),
         }
 
     def _katify_value(self, value, full, indent_level):
@@ -485,17 +569,12 @@ class CommandAdapter(InstructionAdapter):
 
     Commands always set properties of a :class:`.Model`.
 
-    It is sometimes necessary to map script arguments to differently named Python object attributes,
-    for which the `remapping` parameter can be used.
-
     Parameters
     ----------
-    name : str
-        The instruction name.
-
-    remapping : dict, optional
-        A mapping from kat script parameters to the attributes used by :meth:`.CommandAdapter.get`.
-        If a key is not specified here, parameter and attribute names are assumed to be the same.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     Other Parameters
     ----------------
@@ -513,23 +592,43 @@ class CommandAdapter(InstructionAdapter):
             exclude
                 A list of parameter names to exclude from those found in `doctype`. Note that
                 `self` is by default excluded from the list of parameter values.
+
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    def __init__(self, name, remapping=None, templates=None, **kwargs):
+    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
+
+    def __init__(self, names, templates=None, **kwargs):
         if templates is None:
-            templates = (
-                Template("$namespace $field $pos_args"),
-                Template("$namespace $field $key_args"),
-            )
+            templates = {
+                TemplateType.ARGS: Template("$namespace $field $pos_args"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args"),
+            }
 
         super().__init__(
-            name, templates=templates, **kwargs,
+            names, templates=templates, **kwargs,
         )
-
-        if remapping is None:
-            remapping = {}
-
-        self.remapping = remapping
 
     def apply(self, model, field, value):
         """The "setter" for the equivalent Python type.
@@ -547,35 +646,21 @@ class CommandAdapter(InstructionAdapter):
         """
         setattr(model, field, value)
 
-    def get(self, container, parameter):
-        """The "getter" for the equivalent Python type.
-
-        This is called by the generator to get the `parameter` value in the `container`. For
-        instance, this gets the `P` attribute from a :class:`.Laser` instance during the dumping of
-        a `laser` instruction.
-
-        Parameters
-        ----------
-        container : :class:`.Model`
-            The model.
-
-        parameter : str
-            The attribute of :class:`.Model` to get.
-
-        Returns
-        -------
-        The requested field value.
-        """
-        # Get the remapped field, if appropriate.
-        return super().get(container, self.remapping.get(parameter, parameter))
-
-    def _script_template_params(self, _, param_values, namespace, full, indent_level):
+    def _script_template_params(
+        self, _, param_values, add_namespace=True, full=False, indent_level=0
+    ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "model" if namespace else "",
-            "field": self.name,
+            "namespace": "model" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
+
+    def _should_dump(self, param_values):
+        # Don't create script when all values are None.
+        return not all(
+            [_value_is_none(setting) for setting, _ in param_values.values()]
+        )
 
 
 class FsigCommandAdapter(CommandAdapter):
@@ -590,8 +675,8 @@ class FsigCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "fsig",
-            remapping={"value": "f"},
             docspec={"doctype": Fsig.__init__, "exclude": ["self", "name"]},
+            arg_proxy_map={"value": (("f", SigParameter.POSITIONAL_OR_KEYWORD), {}),},
         )
 
     def get(self, container, parameter):
@@ -600,10 +685,6 @@ class FsigCommandAdapter(CommandAdapter):
     def apply(self, model, _, value):
         setattr(getattr(model, "fsig"), "f", value)
 
-    def _should_dump(self, param_values):
-        # Don't create script when fsig is not set.
-        return getattr(param_values["value"], "value") is not None
-
 
 class LambdaCommandAdapter(CommandAdapter):
     """Adapter for the "lambda" command."""
@@ -611,8 +692,10 @@ class LambdaCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "lambda",
-            remapping={"value": "lambda0"},
             docspec={"doctype": Model.lambda0.fset, "exclude": ["self"]},
+            arg_proxy_map={
+                "value": (("lambda0", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+            },
         )
 
     def apply(self, model, _, value):
@@ -625,10 +708,11 @@ class ModesCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "modes",
-            remapping={"value": "homs"},
-            docspec={"doctype": Model.homs.fset, "exclude": ["self"]},
+            "modes", docspec={"doctype": Model.select_modes, "exclude": ["self"]},
         )
+
+    def get(self, container, parameter):
+        return super().get(container, "modes_setting").get(parameter)
 
     def apply(self, model, _, *args, **kwargs):
         model.select_modes(*args, **kwargs)
@@ -640,36 +724,64 @@ class StartNodeCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "startnode",
-            remapping={"node": "startnode"},
             docspec={"doctype": Model.startnode.fset, "exclude": ["self"]},
+            arg_proxy_map={
+                "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+            },
         )
 
-    def _should_dump(self, param_values):
-        # Don't create script when the start node is not set.
-        return param_values["node"] is not None
 
-
-class AnalysisAdapter(CommandAdapter):
+class AnalysisAdapter(InstructionAdapter):
     """Adapter for analyses.
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     ptype : type
         The Python analysis class this instruction builds. This is used to construct the analysis
         during parsing, and as the source for the supported parameters for the generator.
+
+    Other Parameters
+    ----------------
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    def __init__(self, name, ptype, **kwargs):
+    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
+
+    def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            name,
-            templates=(
-                Template("$namespace $field $pos_args_multi"),
-                Template("$namespace $field $key_args_multi"),
-            ),
+            names,
+            templates={
+                TemplateType.ARGS: Template("$namespace $field $pos_args_multi"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args_multi"),
+            },
             docspec={"doctype": ptype.__init__, "exclude": ["self"]},
+            **kwargs,
         )
 
         self.ptype = ptype
@@ -731,11 +843,13 @@ class AnalysisAdapter(CommandAdapter):
 
         return action
 
-    def _script_template_params(self, _, param_values, namespace, full, indent_level):
+    def _script_template_params(
+        self, _, param_values, add_namespace=True, full=False, indent_level=0
+    ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "analysis" if namespace else "",
-            "field": self.name,
+            "namespace": "analysis" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
@@ -755,22 +869,50 @@ class ElementAdapter(InstructionAdapter):
 
     Parameters
     ----------
-    name : str
-        The instruction name.
+    names : str or sequence
+        The instruction name(s). Additional names define aliases. The first is considered the full
+        name and is dumped in full archival mode. The last is considered the short form name and
+        used in default dump mode. Any others are only used for parsing.
 
     ptype : type
         The Python component class this instruction builds. This is used to construct the element
         during parsing, and as the source for the supported parameters for the generator.
+
+    Other Parameters
+    ----------------
+    arg_proxy_map : ordered mapping, optional
+        An ordered mapping of constructor argument names to a tuple containing the positional and
+        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
+
+        This map is used when dumping an object to kat script as an alternative to the default
+        mechanism of inspecting the Python object's signature to determine which of its attributes
+        to dump. When specified, only the attributes corresponding to entries in this map are
+        dumped. This mapping lets the kat script generator behave as if that argument really were
+        part of the constructor's signature.
+
+        For example, it may be useful to dump the attribute `w0` from an object but represent it as
+        proxy argument `winit` in the corresponding kat script command. In this case, a fake
+        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
+        parameter `winit`. The entry in the mapping would then be
+        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
+
+        It is also possible to proxy variadic arguments to different fields. For example, the
+        following entry would remap `kwargs` to the attribute `_specified_params`:
+        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
+
+        Note: when a parameter has no explict default value, the keyword-only argument `default`
+        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    def __init__(self, name, ptype):
+    def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            name,
-            templates=(
-                Template("$namespace $field $key_args"),
-                Template("$namespace $field $pos_args"),
-            ),
+            names,
+            templates={
+                TemplateType.ARGS: Template("$namespace $field $pos_args"),
+                TemplateType.KWARGS: Template("$namespace $field $key_args"),
+            },
             docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
+            **kwargs,
         )
 
         self.ptype = ptype
@@ -794,11 +936,16 @@ class ElementAdapter(InstructionAdapter):
         model.add(self.ptype(field, *args, **kwargs))
 
     def _script_template_params(
-        self, container, param_values, namespace, full, indent_level
+        self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
+        if add_namespace:
+            namespace = self.full_name if full else self.short_name
+        else:
+            namespace = ""
+
         return {
-            "namespace": self.name if namespace else "",
+            "namespace": namespace,
             "field": container.name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
@@ -815,175 +962,122 @@ class KatSpec(metaclass=Singleton):
     The instance of this class is a singleton. Advanced users may wish to modify the instance to add
     support for custom components, functions and actions. These are then available for parsing and
     unparsing.
+
+    Instructions are defined either as "variable" or "fixed" field namespaces. Elements (e.g.
+    "laser" or "pd") are variable field, whereas commands (e.g. "lambda") and actions (e.g. "xaxis")
+    are fixed field.
+
+    Variable field namespaces have a parsing priority determined by the order they are defined in
+    _DEFAULT_ELEMENTS or by the "priority" argument passed to
+    :meth:`.KatSpec.register_variable_field_adapter`. This ensures that there is control over the
+    parsing of elements that rely on others being present already, such as spaces.
+
+    Fixed field namespaces have no explicit priority, and are always parsed *after* variable field
+    namespaces.
     """
 
-    # Mappings of kat script namespaces and fields to adapters.
-    #
-    # The keys of this dict are tuples and define all of the namespaces that map to the same
-    # field(s). Using more than one value here defines aliases.
-    #
-    # The values are either directly the adapter objects or dicts containing adapters as values.
-    # When the namespace key tuple's corresponding value is a dict, that dict's keys define
-    # explicitly the namespace's supported FIELD tokens. When it is a list or string, FIELDs can be
-    # any supported ID (e.g. mylaser1). Each of the keys here usually corresponds to a distinct
-    # Python type. The order of the keys in this dict determines the parsing order. Earlier keys are
-    # parsed first.
-    _DEFAULT_INSTRUCTIONS = {
+    # List of default element adapters. The names defined in the adapter are used to create
+    # namespaces mapping to the adapter. The order here defines the parsing priority: earlier
+    # entries high higher priority than later entries.
+    _DEFAULT_ELEMENTS = [
         # Higher priority components.
-        ("beam_splitter", "bs"): ElementAdapter(
-            "beam_splitter", ptype=components.Beamsplitter,
+        ElementAdapter(("beam_splitter", "bs"), ptype=components.Beamsplitter,),
+        ElementAdapter(
+            ("directional_beam_splitter", "dbs"),
+            ptype=components.DirectionalBeamsplitter,
         ),
-        ("directional_beam_splitter", "dbs"): ElementAdapter(
-            "directional_beam_splitter", ptype=components.DirectionalBeamsplitter,
-        ),
-        ("isolator", "isol"): ElementAdapter("isolator", ptype=components.Isolator,),
-        ("laser", "l"): ElementAdapter("laser", ptype=components.Laser,),
-        "lens": ElementAdapter("lens", ptype=components.Lens),
-        ("mirror", "m"): ElementAdapter("mirror", ptype=components.Mirror,),
-        ("modulator", "mod"): ElementAdapter("modulator", ptype=components.Modulator,),
-        "photodiode": ElementAdapter("photodiode", ptype=components.Photodiode),
-        ("variable", "var"): ElementAdapter("variable", ptype=components.Variable,),
+        ElementAdapter(("isolator", "isol"), ptype=components.Isolator),
+        ElementAdapter(("laser", "l"), ptype=components.Laser),
+        ElementAdapter("lens", ptype=components.Lens),
+        ElementAdapter(("mirror", "m"), ptype=components.Mirror),
+        ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
+        ElementAdapter("photodiode", ptype=components.Photodiode),
+        ElementAdapter(("variable", "var"), ptype=components.Variable),
         # Lower priority components.
-        ("space", "s"): ElementAdapter("space", ptype=components.Space),
-        ("cavity", "cav"): ElementAdapter("cavity", ptype=components.Cavity,),
+        ElementAdapter(("space", "s"), ptype=components.Space),
+        ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
         # Detectors.
-        ("amplitude_detector", "ad"): ElementAdapter(
-            "amplitude_detector", ptype=detectors.AmplitudeDetector,
+        ElementAdapter(
+            ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,
         ),
-        ("beam_property_detector", "bp"): ElementAdapter(
-            "beam_property_detector", ptype=detectors.BeamPropertyDetector,
+        ElementAdapter(
+            ("beam_property_detector", "bp"), ptype=detectors.BeamPropertyDetector,
         ),
-        "ccd": ElementAdapter("ccd", ptype=detectors.CCD),
-        "ccdline": ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
-        "ccdpx": ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
-        "cp": ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
-        "fcam": ElementAdapter("fcam", ptype=detectors.FieldCamera),
-        "fline": ElementAdapter("fline", ptype=detectors.FieldScanLine),
-        "fpx": ElementAdapter("fpx", ptype=detectors.FieldPixel),
-        ("motion_detector", "xd"): ElementAdapter(
-            "motion_detector", ptype=detectors.MotionDetector,
+        ElementAdapter("ccd", ptype=detectors.CCD),
+        ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
+        ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
+        ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
+        ElementAdapter("fcam", ptype=detectors.FieldCamera),
+        ElementAdapter("fline", ptype=detectors.FieldScanLine),
+        ElementAdapter("fpx", ptype=detectors.FieldPixel),
+        ElementAdapter(("motion_detector", "xd"), ptype=detectors.MotionDetector,),
+        ElementAdapter(("power_detector_dc", "pd"), ptype=detectors.PowerDetector,),
+        ElementAdapter(
+            ("power_detector_demod_1", "pd1"), ptype=detectors.PowerDetectorDemod1,
         ),
-        ("power_detector_dc", "pd"): ElementAdapter(
-            "pd", ptype=detectors.PowerDetector,
+        ElementAdapter(
+            ("power_detector_demod_2", "pd2"), ptype=detectors.PowerDetectorDemod2,
         ),
-        ("power_detector_demod_1", "pd1"): ElementAdapter(
-            "pd1", ptype=detectors.PowerDetectorDemod1,
+        ElementAdapter(
+            ("quantum_noise_detector", "qd"), ptype=None,  # Not implemented yet.
         ),
-        ("power_detector_demod_2", "pd2"): ElementAdapter(
-            "pd2", ptype=detectors.PowerDetectorDemod2,
-        ),
-        ("quantum_noise_detector", "qd"): ElementAdapter(
-            "quantum_noise_detector", ptype=None,  # Not implemented yet.
-        ),
-        ("quantum_shot_noise_detector",): ElementAdapter(
+        ElementAdapter(
             "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
         ),
-        "splitpd": ElementAdapter("splitpd", ptype=detectors.SplitPD),
-        "free_mass": ElementAdapter("free_mass", ptype=mechanical.FreeMass),
-        "ligo_triple": ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
-        ("signal_generator", "sgen"): ElementAdapter(
-            "signal_generator", ptype=components.SignalGenerator,
-        ),
+        ElementAdapter("splitpd", ptype=detectors.SplitPD),
+        ElementAdapter("free_mass", ptype=mechanical.FreeMass),
+        ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
+        ElementAdapter(("signal_generator", "sgen"), ptype=components.SignalGenerator,),
         # Lock.
-        "lock": ElementAdapter("lock", ptype=locks.Lock),
+        ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
-        "gauss": ElementAdapter("gauss", ptype=gaussian.Gauss),
-        # Analyses.
-        "analysis": {
-            # Group actions.
-            "parallel": AnalysisAdapter(
-                "parallel",
-                ptype=actions.Parallel,
-                docspec={"doctype": actions.Parallel.__init__},
-            ),
-            "serial": AnalysisAdapter(
-                "serial",
-                ptype=actions.Serial,
-                docspec={"doctype": actions.Serial.__init__},
-            ),
-            # Axes.
-            "noxaxis": AnalysisAdapter(
-                "noxaxis",
-                ptype=actions.Noxaxis,
-                docspec={"doctype": actions.Noxaxis.__init__},
-            ),
-            "xaxis": AnalysisAdapter(
-                "xaxis",
-                ptype=actions.Xaxis,
-                docspec={"doctype": actions.Xaxis.__init__},
-            ),
-            "x2axis": AnalysisAdapter(
-                "x2axis",
-                ptype=actions.X2axis,
-                docspec={"doctype": actions.X2axis.__init__},
-            ),
-            "x3axis": AnalysisAdapter(
-                "x3axis",
-                ptype=actions.X3axis,
-                docspec={"doctype": actions.X3axis.__init__},
-            ),
-            # Model physics.
-            "abcd": AnalysisAdapter(
-                "abcd", ptype=actions.ABCD, docspec={"doctype": actions.ABCD.__init__}
-            ),
-            "beam_trace": AnalysisAdapter(
-                "beam_trace",
-                ptype=actions.BeamTrace,
-                docspec={"doctype": actions.BeamTrace.__init__},
-            ),
-            "utility_trace": AnalysisAdapter(
-                "utility_trace",
-                ptype=actions.UtilityTrace,
-                docspec={"doctype": actions.UtilityTrace.__init__},
-            ),
-            # Utilities.
-            "debug": AnalysisAdapter(
-                "debug",
-                ptype=actions.Debug,
-                docspec={"doctype": actions.Debug.__init__},
-            ),
-            "plot": AnalysisAdapter(
-                "plot", ptype=actions.Plot, docspec={"doctype": actions.Plot.__init__}
-            ),
-            "print": AnalysisAdapter(
-                "print",
-                ptype=actions.Printer,
-                docspec={"doctype": actions.Printer.__init__},
-            ),
-            "print_model": AnalysisAdapter(
-                "print_model",
-                ptype=actions.PrintModel,
-                docspec={"doctype": actions.PrintModel.__init__},
-            ),
-            "print_solution": AnalysisAdapter(
-                "print_solution",
-                ptype=actions.PrintSolution,
-                docspec={"doctype": actions.PrintSolution.__init__},
-            ),
-            "print_attr": AnalysisAdapter(
-                "print_attr",
-                ptype=actions.PrintAttr,
-                docspec={"doctype": actions.PrintAttr.__init__},
-            ),
-            "repr_attr": AnalysisAdapter(
-                "repr_attr",
-                ptype=actions.ReprAttr,
-                docspec={"doctype": actions.ReprAttr.__init__},
-            ),
-            "run_locks": AnalysisAdapter(
-                "run_locks",
-                ptype=actions.RunLocks,
-                docspec={"doctype": actions.RunLocks.__init__},
-            ),
-        },
-        # Model.
-        "model": {
-            "fsig": FsigCommandAdapter(),
-            "lambda": LambdaCommandAdapter(),
-            "modes": ModesCommandAdapter(),
-            "startnode": StartNodeCommandAdapter(),
-        },
-    }
+        ElementAdapter(
+            "gauss",
+            ptype=gaussian.Gauss,
+            # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
+            arg_proxy_map={
+                # Same as default signature.
+                "node": (("node", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+                # Map kwargs argument to Gauss._specified_params.
+                "kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {}),
+            },
+        ),
+    ]
+
+    # List of default analysis adapters. The names defined in the adapter are used to create
+    # "analysis" namespace fields mapping to the adapter.
+    _DEFAULT_ANALYSES = [
+        # Group actions.
+        AnalysisAdapter("parallel", ptype=actions.Parallel),
+        AnalysisAdapter("serial", ptype=actions.Serial),
+        # Axes.
+        AnalysisAdapter("noxaxis", ptype=actions.Noxaxis),
+        AnalysisAdapter("xaxis", ptype=actions.Xaxis),
+        AnalysisAdapter("x2axis", ptype=actions.X2axis),
+        AnalysisAdapter("x3axis", ptype=actions.X3axis),
+        # Model physics.
+        AnalysisAdapter("abcd", ptype=actions.ABCD),
+        AnalysisAdapter("beam_trace", ptype=actions.BeamTrace),
+        AnalysisAdapter("utility_trace", ptype=actions.UtilityTrace),
+        # Utilities.
+        AnalysisAdapter("debug", ptype=actions.Debug),
+        AnalysisAdapter("plot", ptype=actions.Plot),
+        AnalysisAdapter("print", ptype=actions.Printer),
+        AnalysisAdapter("print_model", ptype=actions.PrintModel),
+        AnalysisAdapter("print_solution", ptype=actions.PrintSolution),
+        AnalysisAdapter("print_attr", ptype=actions.PrintAttr),
+        AnalysisAdapter("repr_attr", ptype=actions.ReprAttr),
+        AnalysisAdapter("run_locks", ptype=actions.RunLocks),
+    ]
+
+    # List of default command adapters. The names defined in the adapter are used to create "model"
+    # namespace fields mapping to the adapter.
+    _DEFAULT_COMMANDS = [
+        FsigCommandAdapter(),
+        LambdaCommandAdapter(),
+        ModesCommandAdapter(),
+        StartNodeCommandAdapter(),
+    ]
 
     _SUPPORTED_KEYWORDS = {
         # None.
@@ -1017,23 +1111,28 @@ class KatSpec(metaclass=Singleton):
     _DEFAULT_FUNCTIONS = element.FUNCTIONS
 
     def __init__(self):
-        # User-modifiable specifications.
-        self.namespaces = {}
+        # Modifiable specifications. These are dynamically supported by the parser.
+        self.variable_field_adapters = {}
+        self.fixed_field_adapters = defaultdict(dict)
         self.functions = {}
 
-        # Read only specifications.
+        # Fixed specifications. These require explicit parser support.
         self.constants = self._SUPPORTED_CONSTANTS
         self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
-        # Generate the default instruction namespace => field map, splitting aliases into separate
-        # adapters.
-        for namespaces, fields in self._DEFAULT_INSTRUCTIONS.items():
-            if isinstance(namespaces, str):
-                namespaces = [namespaces]
+        # Variable field namespace parsing priority.
+        self._variable_field_namespace_priority = []
 
-            for namespace in namespaces:
-                self.register_namespace(namespace, fields)
+        # Generate the default variable field instruction map, mapping aliases to the same adapters.
+        for adapter in self._DEFAULT_ELEMENTS:
+            self.register_variable_field_adapter(adapter)
+
+        # Generate the default fixed field instruction map.
+        for adapter in self._DEFAULT_ANALYSES:
+            self.register_fixed_field_adapter("analysis", adapter)
+        for adapter in self._DEFAULT_COMMANDS:
+            self.register_fixed_field_adapter("model", adapter)
 
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self._register_builtin_function(function, func)
@@ -1100,7 +1199,7 @@ class KatSpec(metaclass=Singleton):
         elif isinstance(value, actions.Action):
             spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
             value = spec.script(
-                value, namespace=False, full=full, indent_level=indent_level + 1
+                value, add_namespace=False, full=full, indent_level=indent_level + 1
             )
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
@@ -1120,57 +1219,144 @@ class KatSpec(metaclass=Singleton):
         """All reserved strings. Primarily useful for tests."""
         return list(self.keywords) + list(self.constants)
 
-    def register_namespace(self, name, fields):
-        """Add support for a namespace.
+    def register_variable_field_adapter(self, adapter, priority=None, overwrite=False):
+        """Add adapter for a variable-field namespace.
+
+        A variable-field namespace is one that can have any value as its field. For example, a
+        laser can have any field name, e.g. "laser l1".
 
         Parameters
         ----------
-        name : str
+        adapter : :class:`.InstructionAdapter`
+            The instruction adapter.
+
+        priority : int or str, optional
+            The priority with which to parse this element. Lower numbers denote higher priority,
+            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
+            The priority can alternatively be specified as "highest" or "lowest", which makes the
+            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
+
+        overwrite : bool, optional
+            Overwrite adapter with the same name, if present. Defaults to False.
+        """
+        if priority is None or priority == "lowest":
+            priority = len(self._variable_field_namespace_priority)
+        elif priority == "highest":
+            priority = 0
+
+        names = adapter.names
+
+        for name in names:
+            if name in self.variable_field_adapters:
+                if overwrite:
+                    LOGGER.info(
+                        f"Overwriting existing namespace '{name}' with {adapter}"
+                    )
+
+                    # Remove the existing name from the priority list.
+                    self._variable_field_namespace_priority.remove(name)
+                else:
+                    raise ValueError(
+                        f"Namespace '{name}' from {adapter} already exists. If you intend to "
+                        f"overwrite the existing definition, set overwrite=True."
+                    )
+
+            self.variable_field_adapters[name] = adapter
+
+        # Add namespace priority. Do this in reverse because we add each element at the same index
+        # which pushes the existing element at that index down one.
+        for name in reversed(names):
+            self._variable_field_namespace_priority.insert(priority, name)
+
+    def register_fixed_field_adapter(self, namespace, adapter, overwrite=False):
+        """Add adapter for a fixed-field namespace.
+
+        A fixed-field namespace is one that can have only specific fields. For example, the
+        "model" namespace only allows commands like "modes" and "lambda". The field names are
+        defined by the adapters' names.
+
+        Parameters
+        ----------
+        namespace : str
             The namespace name. This is the first token in the instruction.
 
-        fields : dict or :class:`.InstructionAdapter`
-            Dict containing supported instruction adapters mapped by field, or a single instruction
-            adapter. If a dict is specified, only the dict's keys are supported as field tokens by
-            the instruction. If a single object is specified, then any valid field token is
-            supported (e.g. component names).
+        adapter : :class:`.InstructionAdapter`
+            The instruction adapter.
+
+        overwrite : bool, optional
+            Overwrite adapter with the same name, if present. Defaults to False.
         """
-        if name in self.namespaces:
-            raise ValueError(f"Namespace '{name}' already exists")
+        for name in adapter.names:
+            if name in self.fixed_field_adapters[namespace]:
+                if overwrite:
+                    LOGGER.info(
+                        f"Overwriting existing {namespace} field '{name}' with {adapter}"
+                    )
+                else:
+                    raise ValueError(
+                        f"Field '{name}' in namespace {namespace} already exists. If you intend to "
+                        f"overwrite the existing definition, set overwrite=True."
+                    )
 
-        # Build dict for analysis.
-        if isinstance(fields, dict):
-            # Ensure a copy is made of the fields, in case they were modified by another instance.
-            fields = dict(fields)
-        elif fields is None:
-            fields = {}
+        self.fixed_field_adapters[namespace][name] = adapter
 
-        self.namespaces[name] = fields
-
-    def register_element(self, name, type_):
+    def register_element(self, names, type_, **kwargs):
         """Add support for a model element such as a component or detector.
 
         Parameters
         ----------
-        name : str
-            The element name. This is the first token in the instruction.
+        names : str or sequence
+            The element name(s). Additional names define aliases. The first is considered the full
+            name and is dumped in full archival mode. The last is considered the short form name and
+            used in default dump mode. Any others are only used for parsing.
 
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
-        """
-        return self.register_namespace(name, ElementAdapter(name, ptype=type_))
 
-    def _register_builtin_function(self, name, func):
+        Other Parameters
+        ----------------
+        priority : int or str, optional
+            The priority with which to parse this element. Lower numbers denote higher priority,
+            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
+            The priority can alternatively be specified as "highest" or "lowest", which makes the
+            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
+
+        overwrite : bool, optional
+            Overwrite element with the same name, if present. Defaults to False.
+        """
+        return self.register_variable_field_adapter(
+            ElementAdapter(names, ptype=type_), **kwargs
+        )
+
+    def _register_builtin_function(self, name, func, overwrite=False):
         """Register a built-in function.
 
         Built-in functions already have :class:`.Operation` wrappers.
+
+        Parameters
+        ----------
+        name : str
+            The function name.
+
+        func : callable
+            The callable to use when the function is called.
+
+        overwrite : bool, optional
+            Overwrite function with the same name, if present. Defaults to False.
         """
         if name in self.functions:
-            raise ValueError(f"Function '{name}' already exists")
+            if overwrite:
+                LOGGER.info(f"Overwriting existing function '{name}'")
+            else:
+                raise ValueError(
+                    f"Function '{name}' already exists. If you intend to overwrite the existing "
+                    f"definition, set overwrite=True."
+                )
 
         # Store the lambda function and the actual callable.
         self.functions[name] = func
 
-    def register_function(self, name, func):
+    def register_function(self, name, func, **kwargs):
         """Add support for a function.
 
         Parameters
@@ -1181,75 +1367,74 @@ class KatSpec(metaclass=Singleton):
         func : callable
             The function. This is called with the parsed expression arguments when the function is
             specified in kat script.
-        """
-        if name in self.functions:
-            raise ValueError(f"Function '{name}' already exists")
 
+        Other Parameters
+        ----------------
+        overwrite : bool, optional
+            Overwrite function with the same name, if present. Defaults to False.
+        """
         self._register_builtin_function(
-            name, lambda *args: Operation(name, func, *args)
+            name, lambda *args: Operation(name, func, *args), **kwargs
         )
 
-    def register_action(self, name, type_):
+    def register_action(self, names, type_, **kwargs):
         """Add support for an action.
 
         Parameters
         ----------
-        name : str
-            The action name. This is the first token in the instruction.
+        names : str or sequence
+            The element name(s). Additional names define aliases. The first is considered the full
+            name and is dumped in full archival mode. The last is considered the short form name and
+            used in default dump mode. Any others are only used for parsing.
 
         type_ : type
             The action type. This is instantiated with the parsed parameters when the action is
             specified in kat script.
-        """
-        if name in self.namespaces["analysis"]:
-            raise ValueError(f"Action '{name}' already exists")
 
-        # Add action spec.
-        self.namespaces["analysis"][name] = AnalysisAdapter(name, ptype=type_)
+        Other Parameters
+        ----------------
+        overwrite : bool, optional
+            Overwrite action with the same name, if present. Defaults to False.
+        """
+        self.register_fixed_field_adapter(
+            "analysis", AnalysisAdapter(names, ptype=type_), **kwargs
+        )
+
+    @property
+    def namespaces(self):
+        # Variable fields have to come before fixed fields.
+        return list(self.variable_field_adapters) + list(self.fixed_field_adapters)
 
     @property
     def actions(self):
         return {
-            field: spec.ptype for field, spec in self.namespaces["analysis"].items()
+            field: spec.ptype
+            for field, spec in self.fixed_field_adapters["analysis"].items()
         }
 
-    def is_namespace(self, namespace):
-        return namespace in self.namespaces
+    def namespace_priority(self, namespace):
+        try:
+            return self._variable_field_namespace_priority.index(namespace)
+        except ValueError:
+            # Namespace not a variable field namespace. Assume it's a fixed field namespace, and
+            # parse last.
+            return float("inf")
 
     def namespace_fields(self, namespace):
-        return self.namespaces[namespace]
-
-    @property
-    def fixed_field_namespaces(self):
-        """Namespaces with only a specific set of supported field values."""
-        return {
-            namespace: fields
-            for namespace, fields in self.namespaces.items()
-            if isinstance(fields, dict)
-        }
-
-    def is_fixed_field_namespace(self, namespace):
-        """Check if namespace is a fixed field variety."""
-        return namespace in self.fixed_field_namespaces
-
-    @property
-    def variable_field_namespaces(self):
-        """Namespaces with any possible field value."""
-        return {
-            namespace: spec
-            for namespace, spec in self.namespaces.items()
-            if not isinstance(spec, dict)
-        }
+        try:
+            return self.fixed_field_adapters[namespace]
+        except KeyError:
+            return self.variable_field_adapters[namespace]
 
     def variable_field_spec_by_ptype(self, ptype):
         """Get a spec for a variable-field namespace by type."""
-        for namespace, spec in self.variable_field_namespaces.items():
+        for namespace, spec in self.variable_field_adapters.items():
             if spec.ptype == ptype:
                 return namespace, spec
 
     def fixed_field_spec_by_ptype(self, namespace, ptype):
         """Get a spec for a fixed-field namespace by type and namespace."""
-        for spec in self.fixed_field_namespaces[namespace].values():
+        for spec in self.fixed_field_adapters[namespace].values():
             if spec.ptype == ptype:
                 return spec
 
@@ -1279,7 +1464,7 @@ class KatSpec(metaclass=Singleton):
         """
         # Search fixed fields.
         found_namespaces = []
-        for namespace, fields in self.fixed_field_namespaces.items():
+        for namespace, fields in self.fixed_field_adapters.items():
             if field in fields:
                 found_namespaces.append(namespace)
 
@@ -1291,23 +1476,18 @@ class KatSpec(metaclass=Singleton):
                     f"because it is provided by multiple namespaces ({namespace_list}). Please add "
                     f"the intended namespace before '{field}', e.g. "
                     f"'{found_namespaces[0]} {field}'."
-                    f"{self.fixed_field_namespaces}"
+                    f"{self.fixed_field_adapters}"
                 )
 
             # We found a single namespace.
             return found_namespaces[0]
 
-    def namespace_field_spec(self, namespace, field):
+    def namespace_field_spec(self, namespace, field=None):
         """Get the instruction spec for the specified namespace and field."""
-        spec_fields = self.namespace_fields(namespace)
-
-        if isinstance(spec_fields, dict):
-            # Only specific FIELD values are supported by this namespace.
-            spec = spec_fields[field]
-        else:
-            spec = spec_fields
-
-        return spec
+        try:
+            return self.fixed_field_adapters[namespace][field]
+        except KeyError:
+            return self.variable_field_adapters[namespace]
 
     def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
         """Gets the namespace adapters that most closely match the specified string.

@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.analysis.axes
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

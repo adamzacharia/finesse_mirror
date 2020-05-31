@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Noxaxis

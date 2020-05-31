@@ -6,17 +6,18 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: actions/
 
+    ActionWorkspace
     AnalysisStepInfo
     Action
     BeamTrace
     UtilityTrace
     ABCD
+    StepParamNDWorkspace
     StepParamND
     Noxaxis
     XNaxis
@@ -25,7 +26,6 @@ Classes
     X3axis
     Serial
     Folder
-    IncrementingFolder
     Plot
     Printer
     PrintModel
@@ -34,11 +34,14 @@ Classes
     ReprAttr
     Parallel
     Debug
+    RunLocksWorkspace
+    RunLocks
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/
 
+    get_param
     get_sweep_array
+    do_lock

@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.exceptions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ParameterLocked

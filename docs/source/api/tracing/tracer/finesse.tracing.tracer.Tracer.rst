@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.tracing.tracer
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Tracer
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

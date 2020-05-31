@@ -6,16 +6,15 @@
 
 .. currentmodule:: finesse.detectors.cavity_detector
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: cavity_detector/
 
+    CavityPropertyDetectorWorkspace
     CavityPropertyDetector
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: cavity_detector/

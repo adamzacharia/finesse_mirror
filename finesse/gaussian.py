@@ -94,29 +94,22 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
 class Gauss(ModelElement):
     """Beam parameter(s) at a specific node of a model."""
 
-    def __init__(
-        self, name, node, wl=None, nr=None, state=BeamParamSetState.USER, **kwargs
-    ):
+    def __init__(self, name, node, **kwargs):
         super().__init__(name)
 
         self.__node = node
 
-        if wl is None:
-            if self.has_model:
-                wl = self._model.lambda0
-            elif self.__node.component.has_model:
-                wl = self.__node._model.lambda0
+        if self.__node.component.has_model:
+            wl = self.__node._model.lambda0
+
+            space = self.__node.space
+            if space is not None:
+                nr = space.nr.value
             else:
-                wl = _CONFIG["constants"].getfloat("lambda0")
-        if nr is None:
-            if self.__node.component.has_model:
-                att_space = self.__node.space
-                if att_space is not None:
-                    nr = att_space.nr.value
-                else:
-                    nr = 1
-            else:
-                nr = 1
+                nr = 1.0
+        else:
+            wl = _CONFIG["constants"].getfloat("lambda0")
+            nr = 1.0
 
         if "q" in kwargs:
             if len(kwargs) > 1:
@@ -162,19 +155,13 @@ class Gauss(ModelElement):
         elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
             if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
                 raise ValueError("Must specify all wx, Rcx, wy, and Rcy")
-            elif len(kwargs) != 2:
+            elif len(kwargs) != 4:
                 raise ValueError(
                     "Cannot specify wx, Rcx, wy, Rcy and another parameter"
                 )
 
-            qx = qy = BeamParam(
-                wavelength=wl,
-                nr=nr,
-                wx=kwargs["wx"],
-                rcx=kwargs["Rcx"],
-                wy=kwargs["wy"],
-                rcy=kwargs["Rcy"],
-            )
+            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], rc=kwargs["Rcx"])
+            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], rc=kwargs["Rcy"])
         elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
             if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
                 raise ValueError("Must specify all of w0[xy] and z[xy]")
@@ -210,7 +197,7 @@ class Gauss(ModelElement):
         else:
             self.qy = qy
 
-        self.__state = state
+        self._specified_params = kwargs
 
     @property
     def node(self):
@@ -218,7 +205,7 @@ class Gauss(ModelElement):
 
     @property
     def state(self):
-        return self.__state
+        return BeamParamSetState.USER
 
     @property
     def model_entry(self):
@@ -398,6 +385,10 @@ class BeamParam:
         :setter: Sets the index of refraction.
         """
         return self.__nr
+
+    @nr.setter
+    def nr(self, value):
+        self.__nr = value
 
     @property
     def q(self):

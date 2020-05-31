@@ -6,16 +6,14 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SREdense_graph_inverse
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: SREdense_graph_inverse/
 
     SREDenseInverter
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.node
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Port
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/

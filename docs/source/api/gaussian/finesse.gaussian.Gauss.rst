@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.gaussian
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Gauss
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/

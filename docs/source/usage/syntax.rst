@@ -23,18 +23,16 @@ multiple lines. Some examples are shown below::
     m m1 0.99 0.01
 
     # Mult-line definition with keyword arguments.
-    # Requires brackets as delimiters.
+    # Requires brackets as delimiters. There must also be a new line after the opening '('.
     mirror m2 (
         R=0.99  # Comments are allowed anywhere
         T=0.01
     )
 
-    mirror m3 ( R=0.99 T=0.01  # New lines don't matter if you use parentheses
+    mirror m3 (
+        R=0.99 T=0.01  # New lines don't matter if you use parentheses
         phi=90
     )
-
-    # One-line with brackets also works.
-    mirror m4 (R=1 T=0)
 
     # Positional and keyword arguments.
     m m5 (
@@ -97,41 +95,3 @@ Additionally, parameters can be used in expressions, removing the need for the
         R=&m1.R * 0.5
         phi=cos(&l1.P)
     )
-
-Sub-models
-~~~~~~~~~~
-
-Finesse 3 also supports defining groups of components in a sub-model file, from
-which ports and parameters can be defined. For example, take the following
-file, saved as `cav.kat`::
-
-    var R 0.99
-    var T 1-&R
-
-    mirror m1 R=&R T=&T
-    space s1 m1.p2 m2.p1 L=1
-    mirror m2 R=&R T=&T
-
-    extern(m1.p1 p1)
-    extern(m2.p2 p2)
-    extern(&R R)
-    extern(&s1.L L)
-
-This defines a lossless, impedance-matched cavity, with tunable mirror
-reflectivity `R` and length `L`, and ports `p1` and `p2`. This can then be
-imported into another model::
-
-    laser l1 P=1
-    space s1 l1.p1 ic1.p1 L=1
-    ic1 = cav.kat
-    space s2 ic1.p2 m1.p1 L=2 * &ic1.L
-    mirror m1 &ic1.R T=0
-
-Here, we import the model described in `cav.kat` as `ic1`. We can then access
-the ports and parameters we exported, and use them as normal. We also don't
-need to worry about name clashes between the two components called `s1` and
-`m1`; internally these components have their name prefixed with the imported
-name::
-
-    >>> print(list(ifo.model.elements.keys()))
-    ['fsig', 'ic_R', 'ic_T', 'ic_m1', 'ic_m2', 'ic_s1', 'l1', 'm1', 's1', 's2']

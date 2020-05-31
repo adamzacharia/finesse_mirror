@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.frequency
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Frequency
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/

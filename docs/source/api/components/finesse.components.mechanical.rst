@@ -6,11 +6,20 @@
 
 .. currentmodule:: finesse.components.mechanical
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: mechanical/
 
+    MIMOTFWorkspace
     Joint
     PZT
+    FreeMassWorkspace
+    FreeMass
+
+.. rubric:: Functions
+
+.. autosummary::
+    :toctree: generated/
+
+    eval_tf_vec

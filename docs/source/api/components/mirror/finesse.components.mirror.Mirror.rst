@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.mirror
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Mirror
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.simulations.basematrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BaseMatrixSimulation
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -18,8 +16,7 @@ Properties
     BaseMatrixSimulation.M
     BaseMatrixSimulation.Mq
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -27,4 +24,3 @@ Methods
     BaseMatrixSimulation.active
     BaseMatrixSimulation.print_matrix
     BaseMatrixSimulation.set_source
-    BaseMatrixSimulation.solve

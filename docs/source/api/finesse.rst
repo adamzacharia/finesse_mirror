@@ -13,10 +13,10 @@ For learning how to get started with using |Finesse|, see also :ref:`getting_sta
     :toctree: .
 
     finesse.analysis
-    finesse.cmath
     finesse.cmatrix
     finesse.components
     finesse.constants
+    finesse.cymath
     finesse.densematrix
     finesse.detectors
     finesse.element

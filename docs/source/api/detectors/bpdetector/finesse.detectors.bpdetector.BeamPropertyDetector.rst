@@ -4,25 +4,14 @@
 
 .. currentmodule:: finesse.detectors.bpdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BeamPropertyDetector
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     BeamPropertyDetector.needs_fields
     BeamPropertyDetector.detecting
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    BeamPropertyDetector.__init__
-    BeamPropertyDetector.get_output

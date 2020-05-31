@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.solutions.beamtrace
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SimulationTraceSolution
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -18,8 +16,7 @@ Properties
     SimulationTraceSolution.data_qx
     SimulationTraceSolution.data_qy
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

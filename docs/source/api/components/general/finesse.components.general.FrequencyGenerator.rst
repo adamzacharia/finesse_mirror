@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: FrequencyGenerator

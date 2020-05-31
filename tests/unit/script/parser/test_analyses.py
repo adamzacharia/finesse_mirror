@@ -193,8 +193,8 @@ def test_expressions_as_action_arguments(parser):
     xaxis (
         parameter=fsig.f
         mode=lin
-        start=-5000+&f_m.value
-        stop=5000+&f_m.value
+        start=-5000+&f_m
+        stop=5000+&f_m
         steps=300
     )
     """

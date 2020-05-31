@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.frequency
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Fsig

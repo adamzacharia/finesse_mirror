@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.beamsplitter
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Beamsplitter
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

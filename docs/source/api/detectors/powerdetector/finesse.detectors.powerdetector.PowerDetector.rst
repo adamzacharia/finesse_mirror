@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.powerdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: PowerDetector
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    PowerDetector.__init__
-    PowerDetector.get_output

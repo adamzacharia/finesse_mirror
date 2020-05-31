@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.solutions.base
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ParameterChangingTreeNode
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

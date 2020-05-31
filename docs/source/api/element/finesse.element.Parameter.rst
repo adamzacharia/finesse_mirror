@@ -4,34 +4,33 @@
 
 .. currentmodule:: finesse.element
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Parameter
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     Parameter.rebuild
-	Parameter.ref
-	Parameter.is_changing
-	Parameter.units
-	Parameter.name
-	Parameter.component
-	Parameter.owner
-	Parameter.locked
+    Parameter.full_name
+    Parameter.ref
+    Parameter.is_changing
+    Parameter.units
+    Parameter.name
+    Parameter.component
+    Parameter.owner
+    Parameter.locked
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
-	Parameter.__init__
+    Parameter.__init__
     Parameter.is_tunable
-	Parameter.resolve
-	Parameter.eval
-	Parameter.value
+    Parameter.resolve
+    Parameter.lambdify
+    Parameter.eval
+    Parameter.value

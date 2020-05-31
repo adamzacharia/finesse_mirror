@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.tree
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: TreeNode
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     TreeNode.name
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -711,6 +711,12 @@ cdef class Parameter:
         else:
             return A - B.value
 
+    def __pos__(self):
+        return self
+
+    def __neg__(self):
+        return -1 * self
+
     def __floordiv__(A, B):
         if type(A) is Parameter:
             return A.value // B
@@ -779,7 +785,7 @@ class _parameter:
 
 def model_parameter(
     name, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None,
+    post_set=None, is_default=False
 ):
     if validate is None:
         vld = None
@@ -812,6 +818,14 @@ def model_parameter(
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps
 
+        if is_default:
+            if cls._default_model_parameter:
+                raise ValueError(
+                    f"is_default cannot be set for more than one model parameter on {cls!r}"
+                )
+
+            cls._default_model_parameter[cls] = name
+
         setattr(cls, name, p)
         return cls
 
@@ -837,6 +851,7 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
     _post_setters = defaultdict(dict)
+    _default_model_parameter = dict()
 
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
@@ -882,6 +897,23 @@ class ModelElement:
         return self._params.copy()
 
     @property
+    def default_model_parameter(self):
+        """The default parameter to assume when the component is directly referenced.
+
+        This is used for example in kat script when the component is directly referenced in an
+        expression, instead of the model parameter, e.g. &l1 instead of &l1.P.
+
+        Returns
+        -------
+        str
+            The name of the default model parameter.
+
+        None
+            If there is no default.
+        """
+        return self._default_model_parameter.get(self.__class__)
+
+    @property
     def name(self):
         """Name of the element.
 
@@ -891,6 +923,29 @@ class ModelElement:
             The name of the element.
         """
         return self.__name
+
+    @property
+    def ref(self):
+        """Reference to the default model parameter, if set.
+
+        Returns
+        -------
+        :class:`.ParameterRef`
+            Reference to the default model parameter, if set.
+
+        Raises
+        ------
+        ValueError
+            If there is no default model parameter set for this element.
+        """
+        if self.default_model_parameter is None:
+            # Note: can't be AttributeError because ModelParameterReferenceClosure ignores them.
+            raise ValueError(
+                f"{self.name} cannot be referenced because {self.__class__.__name__} has no "
+                f"default model parameter"
+            )
+
+        return getattr(self, self.default_model_parameter).ref
 
     @property
     def _model(self):

@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.analysis.runners
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

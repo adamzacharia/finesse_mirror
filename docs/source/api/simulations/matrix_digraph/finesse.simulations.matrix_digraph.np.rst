@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.np
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

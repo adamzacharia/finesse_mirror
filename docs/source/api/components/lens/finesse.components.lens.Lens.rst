@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.lens
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Lens
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

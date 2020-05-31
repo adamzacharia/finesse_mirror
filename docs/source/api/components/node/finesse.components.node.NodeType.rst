@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.node
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: NodeType

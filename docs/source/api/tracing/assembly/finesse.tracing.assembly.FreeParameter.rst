@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.tracing.assembly
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: FreeParameter

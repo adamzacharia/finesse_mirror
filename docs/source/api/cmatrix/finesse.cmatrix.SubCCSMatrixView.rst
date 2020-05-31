@@ -4,18 +4,13 @@
 
 .. currentmodule:: finesse.cmatrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SubCCSMatrixView
 
-Properties
-==========
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
-    SubCCSMatrixView.from_idx
-    SubCCSMatrixView.to_idx
-    SubCCSMatrixView.shape
-    SubCCSMatrixView.view
+    SubCCSMatrixView.test_za_zm_2

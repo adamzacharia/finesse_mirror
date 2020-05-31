@@ -4,17 +4,16 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Serial
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     Serial.__init__
     Serial.fill_info
+    Serial.setup
     Serial.do

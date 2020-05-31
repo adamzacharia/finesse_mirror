@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.paths
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: OpticalPath
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/

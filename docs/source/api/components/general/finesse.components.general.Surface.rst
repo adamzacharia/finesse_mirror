@@ -4,16 +4,15 @@
 
 .. currentmodule:: finesse.components.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Surface
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     Surface.__init__
+    Surface.set_RTL
     Surface.Rc

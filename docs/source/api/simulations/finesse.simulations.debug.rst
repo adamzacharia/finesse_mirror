@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.debug
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: debug/

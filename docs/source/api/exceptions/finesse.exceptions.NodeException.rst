@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.exceptions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: NodeException
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/

@@ -4,17 +4,16 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Folder
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     Folder.__init__
     Folder.fill_info
+    Folder.setup
     Folder.do

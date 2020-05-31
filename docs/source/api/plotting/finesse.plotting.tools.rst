@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.plotting.tools
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

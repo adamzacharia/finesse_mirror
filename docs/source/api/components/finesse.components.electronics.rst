@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.electronics
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: electronics/

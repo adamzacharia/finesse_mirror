@@ -18,10 +18,18 @@ other modules importing the package via ``from package import *`` should be expl
 Absolute and relative imports
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Absolute imports like ``from finesse.script import parse`` are preferred in Finesse 3 to relative
-imports like ``from .script import parse`` because Cython has an `incompatibility with the latter
-<https://stackoverflow.com/questions/56560007/building-python-package-containing-multiple-cython-extensions>`__.
-While this only applies to cythonised code, we choose to apply this import style to the pure Python
-parts of the code base as well for the sake of consistency. If this Cython issue gets fixed we can
-return to using relative imports to take advantage of a few `minor benefits
-<https://git.ligo.org/finesse/finesse3/-/issues/98>`__.
+Relative imports like ``from .script import parse`` are preferred in Finesse 3 to absolute imports
+like ``from finesse.script import parse`` in order to take advantage of a few minor benefits:
+
+* The import is guaranteed to get the intended sibling module. With absolute imports it's possible a
+  different version of Finesse installed on the PATH with higher priority can be imported and wreak
+  havoc.
+* They allow you to install multiple versions of Finesse in your environment if you so wish, and
+  have them all "just work".
+* You often don't need to rename imports if you move subpackages around, e.g. an ``__init__.py``
+  with ``from .parser import KatParser`` will import from ``.parser`` regardless of whether
+  ``__init__.py`` is in ``/finesse/script/`` or ``/finesse/other/``.
+* You can quickly see if an import is part of the same package or another one, e.g. a system
+  library, based on whether or not it starts with ``..``.
+* Less text. Instead of ``from finesse.script.parser import KatParser`` it's e.g.
+  ``from .parser import KatParser``.

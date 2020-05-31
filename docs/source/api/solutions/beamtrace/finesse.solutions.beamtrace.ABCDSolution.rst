@@ -4,24 +4,21 @@
 
 .. currentmodule:: finesse.solutions.beamtrace
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: ABCDSolution
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     ABCDSolution.direction
+    ABCDSolution.symbolic
     ABCDSolution.M
     ABCDSolution.M_sym
-    ABCDSolution.symbolic
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

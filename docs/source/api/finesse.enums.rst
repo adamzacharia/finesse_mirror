@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.enums
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: enums/

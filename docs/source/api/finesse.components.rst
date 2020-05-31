@@ -15,9 +15,11 @@
     finesse.components.isolator
     finesse.components.laser
     finesse.components.lens
+    finesse.components.ligo
     finesse.components.matrixfill
     finesse.components.mechanical
     finesse.components.mirror
+    finesse.components.modal
     finesse.components.modulator
     finesse.components.node
     finesse.components.nothing

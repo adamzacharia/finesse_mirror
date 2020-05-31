@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.mechanical
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Joint
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

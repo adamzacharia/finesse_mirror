@@ -4,25 +4,14 @@
 
 .. currentmodule:: finesse.detectors.amplitude_detector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: AmplitudeDetector
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     AmplitudeDetector.n
     AmplitudeDetector.m
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    AmplitudeDetector.__init__
-    AmplitudeDetector.get_output

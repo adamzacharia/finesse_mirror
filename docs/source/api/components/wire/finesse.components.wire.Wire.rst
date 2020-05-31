@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.wire
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Wire
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

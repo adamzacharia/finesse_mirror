@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.wire
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: wire/

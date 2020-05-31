@@ -4,16 +4,15 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: XNaxis
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     XNaxis.__init__
+    XNaxis.setup
     XNaxis.do

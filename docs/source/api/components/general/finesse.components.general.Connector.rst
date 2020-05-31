@@ -4,26 +4,23 @@
 
 .. currentmodule:: finesse.components.general
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Connector
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
+    Connector.connections_type
     Connector.optical_nodes
     Connector.mechanical_nodes
     Connector.electrical_nodes
     Connector.ports
     Connector.nodes
-    Connector.ref
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SREdense_graph_inverse
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SREDenseInverter
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

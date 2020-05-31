@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.plotting.plot
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Plotter
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -20,6 +18,7 @@ Methods
     Plotter.output_axis_label
     Plotter.choose_plot_func
     Plotter.select_detector_cmap
+    Plotter.make_text_handle
     Plotter.make_images
     Plotter.make_amp_phase_images
     Plotter.plot

@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.densematrix
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DenseMatrix
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -18,8 +16,7 @@ Properties
     DenseMatrix.name
     DenseMatrix.num_equations
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

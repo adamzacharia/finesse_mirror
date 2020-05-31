@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.simulations.base
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BaseSimulation
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     BaseSimulation.num_equations
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
@@ -28,16 +25,12 @@ Methods
     BaseSimulation.field
     BaseSimulation.get_DC_out
     BaseSimulation.node_id
-    BaseSimulation.run
     BaseSimulation.modal_update
     BaseSimulation.component_edge_fill
+    BaseSimulation.component_edge_fill3
     BaseSimulation.component_edge_get
-    BaseSimulation.compute_knm
     BaseSimulation.iter_edges
     BaseSimulation.get_changing_edges
-    BaseSimulation.set_lasertem_spaces_gouy_phase
-    BaseSimulation.fill
-    BaseSimulation.fill_rhs
-    BaseSimulation.fill_qnoise_rhs
+    BaseSimulation.run
     BaseSimulation.get_frequency_object
-    BaseSimulation.solve
+    BaseSimulation.update_beam_parameter

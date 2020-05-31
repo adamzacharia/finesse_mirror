@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.components.space
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: space/

@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.utilities.units
 
-Enums
-=====
+.. rubric:: Enums
 
 .. autosummary::
     :toctree: units/

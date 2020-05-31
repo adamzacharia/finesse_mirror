@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.detectors.cavity_detector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CavityProperty

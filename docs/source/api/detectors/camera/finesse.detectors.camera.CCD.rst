@@ -4,16 +4,6 @@
 
 .. currentmodule:: finesse.detectors.camera
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: CCD
-
-Methods
-=======
-
-.. autosummary::
-    :toctree: generated/
-
-    CCD.__init__
-    CCD.get_output

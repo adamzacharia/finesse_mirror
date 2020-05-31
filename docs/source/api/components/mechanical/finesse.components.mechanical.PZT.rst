@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.mechanical
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: PZT

@@ -86,11 +86,10 @@ node argument in order for the cavity path to include the surface itself. See th
 
     # Y arm input mirror with AR surface
     m ITMAR R=0 L=20u
-    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=&nsilica
+    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=1.44963098985906
     m ITM T=7000u L=37.5u Rc=-5580
 
     lambda 1550n
-    var nsilica 1.44963098985906
     """)
 
     # INCORRECT -- doesn't include ITM

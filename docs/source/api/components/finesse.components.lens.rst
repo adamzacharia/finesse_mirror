@@ -6,26 +6,9 @@
 
 .. currentmodule:: finesse.components.lens
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: lens/
 
     Lens
-
-Dataclasses
-===========
-
-.. autosummary::
-    :toctree: lens/
-
-    LensWorkspace
-
-Enums
-=====
-
-.. autosummary::
-    :toctree: lens/
-
-    KnmLensNodeDirection

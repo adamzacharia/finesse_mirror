@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.solutions.beamtrace
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: UtilityTraceSolution
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -18,8 +16,7 @@ Properties
     UtilityTraceSolution.beamsizes
     UtilityTraceSolution.distances
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

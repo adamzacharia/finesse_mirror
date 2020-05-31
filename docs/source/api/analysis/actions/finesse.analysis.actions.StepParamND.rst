@@ -4,17 +4,16 @@
 
 .. currentmodule:: finesse.analysis.actions
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: StepParamND
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
     StepParamND.__init__
     StepParamND.fill_info
+    StepParamND.setup
     StepParamND.do

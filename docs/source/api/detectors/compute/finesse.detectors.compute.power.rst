@@ -6,16 +6,21 @@
 
 .. currentmodule:: finesse.detectors.compute.power
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: power/
 
+    PD1Values
+    PD1Workspace
+    PD2Values
+    PD2Workspace
+    PD0Workspace
+    ADWorkspace
     PDWorkspace
+    KnmDetectorWorkspace
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

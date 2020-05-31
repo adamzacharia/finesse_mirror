@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.digraph
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: digraph/
@@ -17,8 +16,7 @@ Classes
     DigraphSimulationReducing
     DigraphSimulationReducingCSC
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

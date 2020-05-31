@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.utilities.units
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SI

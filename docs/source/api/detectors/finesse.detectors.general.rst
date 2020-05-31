@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.detectors.general
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: general/

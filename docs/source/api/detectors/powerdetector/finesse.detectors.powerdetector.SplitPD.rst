@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.detectors.powerdetector
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SplitPD

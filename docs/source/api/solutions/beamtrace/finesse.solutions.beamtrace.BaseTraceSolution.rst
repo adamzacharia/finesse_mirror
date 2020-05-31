@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.solutions.beamtrace
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: BaseTraceSolution
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     BaseTraceSolution.data
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

@@ -4,15 +4,14 @@
 
 .. currentmodule:: finesse.components.signal
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: SignalGenerator
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
+    SignalGenerator.node
     SignalGenerator.f

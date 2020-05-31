@@ -1,13 +1,5 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-cdef extern from "math.h" nogil:
-    double fabs(double arg)
-    double fmax(double x, double y)
-
-cdef extern from "../constants.h":
-    long double PI
-
-
 cdef double NATLOGS_N[101]
 cdef int NATLOG_MAX = 0
 
@@ -38,33 +30,6 @@ cdef double* FACTORIALS = [
     121645100408832000.0,
     2432902008176640000.0
 ]
-
-
-cdef inline double degrees(double x) nogil:
-    return x * 180.0 / PI
-
-
-cdef inline double radians(double x) nogil:
-    return x * PI / 180.0
-
-
-cdef inline double msign(int n) nogil:
-    return -1.0 if n % 2 else 1.0
-
-
-cdef inline int nmin(int n, int m) nogil:
-    return n if n < m else m
-
-
-cdef inline int nmax(int n, int m) nogil:
-    return n if n > m else m
-
-
-cdef inline bint float_eq(double x, double y) nogil:
-    if x == 0.0 and y == 0.0:
-        return 1
-    else:
-        return fabs(x - y) / fmax(fabs(x), fabs(y)) < 1e-13
 
 
 cdef double factorial(int n) nogil:

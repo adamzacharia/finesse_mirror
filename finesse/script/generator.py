@@ -43,7 +43,7 @@ class KatGenerator(BaseKatGenerator):
 
         self._kat_spec = KatSpec()
 
-    def _do_generate(self, model, full=False, include_meta=True):
+    def _do_generate(self, model, include_meta=True, **kwargs):
         """Generate kat script for the specified model.
 
         Parameters
@@ -51,12 +51,17 @@ class KatGenerator(BaseKatGenerator):
         model : :class:`.Model`
             The model to serialise.
 
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        Other Parameters
+        ----------------
         full : bool, optional
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        template_type, optional
+            The template type to use. If not specified, the type is determined by the adapter type.
 
         Returns
         -------
@@ -77,7 +82,7 @@ class KatGenerator(BaseKatGenerator):
                 continue
 
             LOGGER.debug(f"Dumping element '{element.name}'")
-            script_line = self.element_script(element, full=full)
+            script_line = self.element_script(element, **kwargs)
             if script_line is not None:
                 element_lines.append(script_line)
 
@@ -86,14 +91,14 @@ class KatGenerator(BaseKatGenerator):
 
         # Dump commands.
         command_lines = []
-        for namespace, fields in self._kat_spec.fixed_field_namespaces.items():
+        for namespace, fields in self._kat_spec.fixed_field_adapters.items():
             if namespace == "analysis":
                 # Save the analysis for later.
                 continue
 
             for field, spec in fields.items():
                 LOGGER.debug(f"Dumping command '{namespace} {field}'")
-                script_line = self.command_script(model, namespace, field, full=full)
+                script_line = self.command_script(model, namespace, field, **kwargs)
                 if script_line is not None:
                     command_lines.append(script_line)
 
@@ -109,8 +114,8 @@ class KatGenerator(BaseKatGenerator):
                     f"actions to ignore"
                 )
             else:
-                LOGGER.debug(f"Dumping analysis 'analysis {spec.name}'")
-                script_line = self.analysis_script(model.analysis, full=full)
+                LOGGER.debug(f"Dumping analysis 'analysis {spec.full_name}'")
+                script_line = self.analysis_script(model.analysis, **kwargs)
                 if script_line is not None:
                     analysis_lines.append(script_line)
 
@@ -124,7 +129,7 @@ class KatGenerator(BaseKatGenerator):
         return spec.script(element, **kwargs)
 
     def command_script(self, model, namespace, field, **kwargs):
-        spec = self._kat_spec.fixed_field_namespaces[namespace][field]
+        spec = self._kat_spec.fixed_field_adapters[namespace][field]
         return spec.script(model, **kwargs)
 
     def analysis_script(self, analysis, **kwargs):

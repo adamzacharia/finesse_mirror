@@ -4,21 +4,18 @@
 
 .. currentmodule:: finesse.knm
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: KnmMatrix
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
 
     KnmMatrix.component
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

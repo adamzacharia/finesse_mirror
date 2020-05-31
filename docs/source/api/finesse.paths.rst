@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.paths
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: paths/

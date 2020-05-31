@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.tracing.assembly
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: Assembly
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

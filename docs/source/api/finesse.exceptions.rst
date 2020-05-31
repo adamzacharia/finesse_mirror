@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.exceptions
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: exceptions/
@@ -18,3 +17,5 @@ Classes
     NodeException
     BeamTraceException
     TotalReflectionError
+    KatParserError
+    TracebackHandler

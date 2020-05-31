@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.components.directional_beamsplitter
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: DirectionalBeamsplitter

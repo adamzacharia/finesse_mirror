@@ -6,18 +6,9 @@
 
 .. currentmodule:: finesse.components.mirror
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: mirror/
 
     Mirror
-
-Enums
-=====
-
-.. autosummary::
-    :toctree: mirror/
-
-    KnmMirrorNodeDirection

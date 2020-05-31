@@ -4,13 +4,11 @@
 
 .. currentmodule:: finesse.components.node
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: OpticalNode
 
-Properties
-==========
+.. rubric:: Properties
 
 .. autosummary::
     :toctree: generated/
@@ -20,8 +18,7 @@ Properties
     OpticalNode.q_mode
     OpticalNode.space
 
-Methods
-=======
+.. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/

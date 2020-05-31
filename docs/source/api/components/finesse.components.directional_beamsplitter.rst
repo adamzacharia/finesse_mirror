@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.components.directional_beamsplitter
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: directional_beamsplitter/
 
+    DBSWorkspace
     DirectionalBeamsplitter

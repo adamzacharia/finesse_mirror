@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.analysis.beamtrace
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

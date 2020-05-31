@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SREdense_numeric_inverse
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

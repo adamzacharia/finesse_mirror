@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.frequency
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: frequency/
@@ -15,8 +14,7 @@ Classes
     Fsig
     Frequency
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

@@ -6,10 +6,11 @@
 
 .. currentmodule:: finesse.simulations.KLU
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: KLU/
 
+    KLUStatWorkspace
+    KLUStatsDetector
     KLUSimulation

@@ -4,7 +4,6 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.lin_op
 
-Overview
-========
+.. rubric:: Overview
 
 .. autoclass:: MatrixStoreTypes

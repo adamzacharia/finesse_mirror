@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.densematrix
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: densematrix/

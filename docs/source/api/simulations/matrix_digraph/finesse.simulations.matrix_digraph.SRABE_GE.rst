@@ -6,8 +6,7 @@
 
 .. currentmodule:: finesse.simulations.matrix_digraph.SRABE_GE
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

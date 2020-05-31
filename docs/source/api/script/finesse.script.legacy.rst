@@ -6,16 +6,15 @@
 
 .. currentmodule:: finesse.script.legacy
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: legacy/
 
     KatParser
+    KatParserError
 
-Functions
-=========
+.. rubric:: Functions
 
 .. autosummary::
     :toctree: generated/

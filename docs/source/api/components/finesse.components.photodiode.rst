@@ -6,10 +6,10 @@
 
 .. currentmodule:: finesse.components.photodiode
 
-Classes
-=======
+.. rubric:: Classes
 
 .. autosummary::
     :toctree: photodiode/
 
+    PhotodiodeWorkspace
     Photodiode

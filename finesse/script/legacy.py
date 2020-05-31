@@ -8,11 +8,26 @@ import re
 
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, detectors, element, gaussian
+from .. import Model, analysis, components, constants, detectors, element, gaussian
 from ..frequency import Frequency
 from .base import BaseKatParser
 
 LOGGER = logging.getLogger(__name__)
+
+
+def select_powerdetector(*args, **kwargs):
+    if len(args) + len(kwargs) <= 2:
+        return detectors.PowerDetector(*args, **kwargs)
+    elif len(args) + len(kwargs) <= 4:
+        new_kwargs = {}
+        for k, v in kwargs.items():
+            if k == "f1" or k == "phase1":
+                new_kwargs[k.strip("1")] = v
+            else:
+                new_kwargs[k] = v
+        return detectors.PowerDetectorDemod1(*args, **new_kwargs)
+    elif len(args) + len(kwargs) <= 6:
+        return detectors.PowerDetectorDemod2(*args, **kwargs)
 
 
 def get_const(consts, value):
@@ -112,7 +127,7 @@ class KatParser(BaseKatParser):
             "amplitude_detectors": detectors.AmplitudeDetector,
             "beam_detectors": (detectors.CCDPixel, detectors.FieldPixel),
             "beam_property_detectors": detectors.BeamPropertyDetector,
-            "power_detectors": detectors.PowerDetector,
+            "power_detectors": select_powerdetector,
             "quantum_noise_detectors": detectors.QuantumNoiseDetector,
         }
         model = model or Model()
@@ -235,16 +250,9 @@ class KatParser(BaseKatParser):
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
                     args = {}
-                    freqs = []
-                    phases = []
                     for k, v in det.items():
                         if k not in node_names:
-                            if re.fullmatch("f[0-9]+", k) is not None:
-                                freqs.append(det[k])
-                            elif re.fullmatch("phase[0-9]+", k) is not None:
-                                phases.append(det[k])
-                            else:
-                                args[k] = det[k]
+                            args[k] = det[k]
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -263,10 +271,6 @@ class KatParser(BaseKatParser):
                             for attr in node.split("."):
                                 n = getattr(n, attr)
                             args["node"] = n
-                    if len(freqs) > 0:
-                        args["freqs"] = freqs
-                    if len(phases) > 0:
-                        args["phases"] = phases
 
                     if name == "beam_detectors":
                         if args["f"] is None:  # CCDPixel
@@ -361,21 +365,33 @@ class KatParser(BaseKatParser):
                 else:
                     comp = model.elements[fsig["component"]]
                     mod_type = fsig["mod_type"]
-                    if mod_type == "amp":
-                        node = comp.amp_sig.i
-                    elif mod_type == "phase":
-                        node = comp.phase_sig.i
-                    elif mod_type == "freq":
-                        node = comp.freq_sig.i
-                    elif mod_type is None:
-                        if isinstance(comp, components.Laser):
-                            node = comp.freq_sig.i
+                    scaling = 1
+                    if isinstance(comp, components.Mirror) or isinstance(
+                        comp, components.Beamsplitter
+                    ):
+                        node = comp.mech.z
+                        if mod_type is None or mod_type == "phase":
+                            scaling = model.lambda0 / (2 * constants.PI)
                         else:
-                            node = comp.phase_sig.i
+                            raise ValueError(
+                                "Unsupported signal type '{mod_type}' at a mirror."
+                            )
                     else:
-                        raise ValueError(f"Unknown signal type '{mod_type}'.")
+                        if mod_type == "amp":
+                            node = comp.amp.i
+                        elif mod_type == "phase":
+                            node = comp.phs.i
+                        elif mod_type == "freq":
+                            node = comp.frq.i
+                        elif mod_type is None:
+                            if isinstance(comp, components.Laser):
+                                node = comp.frq.i
+                            else:
+                                node = comp.phs.i
+                        else:
+                            raise ValueError(f"Unknown signal type '{mod_type}'.")
                     signal = components.SignalGenerator(
-                        fsig["name"], node, fsig["amp"], fsig["phase"]
+                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
                     )
                     model.add(signal)
 
@@ -1658,7 +1674,7 @@ class _KatYACC(Parser):
             try:
                 p.number_list
                 for n in range(len(values[1])):
-                    params.insert(n + 1, ps[n % 2].format(n // 2))
+                    params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
                 values = [values[0], *values[1], values[2]]
             except KeyError:
                 if p.optstr is None:
@@ -1667,7 +1683,7 @@ class _KatYACC(Parser):
                     values[2] = values[1][-1].pop()
                 for n in range(len(values[1])):
                     for m in range(len(values[1][n])):
-                        params.insert(2 * n + m + 1, ps[m].format(n))
+                        params.insert(2 * n + m + 1, ps[m].format(n + 1))
                 values = [
                     values[0],
                     *[param for pair in values[1] for param in pair],
