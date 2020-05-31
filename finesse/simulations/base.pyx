@@ -965,7 +965,7 @@ cdef class BaseSimulation:
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
 
-    cdef get_node_info(self, node):
+    cpdef get_node_info(self, node):
         cdef int i
         if type(node) is str:
             i = self.nodes_idx[node]

@@ -129,7 +129,7 @@ cdef class BaseSimulation:
 
     cdef _initialise_submatrices(self)
 
-    cdef get_node_info(self, name)
+    cpdef get_node_info(self, name)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
