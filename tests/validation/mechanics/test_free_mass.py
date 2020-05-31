@@ -23,21 +23,12 @@ def kat():
     return kat
 
 
-def test_disp_force_relation(kat):
+def test_amplitude(kat):
     sol = kat.run()
-    # z(f) = H(f) * F(f)
-    # H(f) = -1/(M*f**2))
-    assert abs(kat.m1_sus.mass - 1) < 1e-15
-    assert abs(kat.fsig.f.value - 1) < 1e-15
-    assert abs(sol["z"] - (-sol["F_z"])) < 1e-15
+    from scipy.constants import c, pi
 
-
-def test_disp_force_relation_2(kat):
-    kat.m1_sus.mass = 123
-    kat.fsig.f = 63456
-    sol = kat.run()
-    # z(f) = H(f) * F(f)
-    # H(f) = -1/(M*f**2))
-    assert abs(kat.m1_sus.mass - 123) < 1e-15
-    assert abs(kat.fsig.f.value - 63456) < 1e-15
-    assert abs(sol["z"] - (-1 / (63456 ** 2 * 123)) * sol["F_z"]) < 1e-15
+    P = kat.l1.P.value
+    M = kat.m1_sus.mass.value
+    w = 2 * pi * kat.fsig.f.value
+    analytic = 2 * P / c * 1 / (-M * w ** 2)
+    assert abs(sol["z"] - analytic) < 1e-15
