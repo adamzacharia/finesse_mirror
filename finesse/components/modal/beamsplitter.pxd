@@ -20,7 +20,6 @@ cdef class BeamsplitterConnections:
         Py_ssize_t P3i_P1o_idx
         Py_ssize_t P2i_P4o_idx
         Py_ssize_t P4i_P2o_idx
-        Py_ssize_t SIGPHS_Z_idx
         Py_ssize_t P1i_Z_idx
         Py_ssize_t P1o_Z_idx
         Py_ssize_t P2i_Z_idx
@@ -43,7 +42,6 @@ cdef class BeamsplitterConnections:
         SubCCSView1DArray P2i_P4o
         SubCCSView1DArray P4i_P2o
 
-        SubCCSView2DArray SIGPHS_Z
         SubCCSView2DArray P1i_Z
         SubCCSView2DArray P1o_Z
         SubCCSView2DArray P2i_Z

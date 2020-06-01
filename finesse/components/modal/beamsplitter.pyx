@@ -71,8 +71,6 @@ cdef class BeamsplitterConnections:
         self.Z_P3o = SubCCSView2DArray(1, sim.num_frequencies)
         self.Z_P4o = SubCCSView2DArray(1, sim.num_frequencies)
 
-        self.SIGPHS_Z = SubCCSView2DArray(1, sim.num_frequencies)
-
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
         cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.mass, &self.signal_gain, &self.alpha)
