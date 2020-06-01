@@ -100,6 +100,8 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
             self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+            # Get a reference to the mechanical node frequencies
+            self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
@@ -211,14 +213,51 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         )
 
         if ws.sim.is_audio:
-            standard_signal_calc(ws, ptr_conn, freq, phi)
+            if ws.z_mech_freqs.size == 1:
+                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, freq.audio_carrier_index)
+            else:
+                multiple_z_mechanical_freq_signal_calc(ws, ptr_conn, freq, phi)
 
 
-cdef void standard_signal_calc (
+cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
         mirror_connections *conn,
         frequency_info_t *freq,
         double phi
+    ):
+    """Computes the opto-mechanics for a mirror with multiple optical and mechanical frequencies.
+    """
+
+    cdef:
+        const complex_t* c_p1_i = NULL
+        const complex_t* c_p2_i = NULL
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+        Py_ssize_t i, j
+        frequency_info_t c, s
+        double fs, fc, fm
+
+    for i in range(ws.sim.DC.num_frequencies): # Loop over optical DC
+        for j in range(ws.z_mech_freqs.size): # Loop over mechanical frequencies
+            fs = freq.f
+            fc = ws.sim.DC.frequency_info[i].f
+            fm = ws.z_mech_freqs[j].f
+
+            if (fc-fs == fm) or (fs-fc == fm):
+                single_z_mechanical_frequency_signal_calc(
+                    ws, conn, freq, phi,
+                    j,
+                    i
+                )
+
+
+cdef void single_z_mechanical_frequency_signal_calc (
+        MirrorWorkspace ws,
+        mirror_connections *conn,
+        frequency_info_t *freq,
+        double phi,
+        Py_ssize_t z_freq_idx,
+        Py_ssize_t carrier_index
     ):
     cdef:
         const complex_t* c_p1_i = NULL
@@ -230,25 +269,25 @@ cdef void standard_signal_calc (
     c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1i_rhs_idx,
         ws.car_p_num_hom,
-        freq.audio_carrier_index,
+        carrier_index,
         0
     )]
     c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2i_rhs_idx,
         ws.car_p_num_hom,
-        freq.audio_carrier_index,
+        carrier_index,
         0
     )]
     c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1o_rhs_idx,
         ws.car_p_num_hom,
-        freq.audio_carrier_index,
+        carrier_index,
         0
     )]
     c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2o_rhs_idx,
         ws.car_p_num_hom,
-        freq.audio_carrier_index,
+        carrier_index,
         0
     )]
 
@@ -260,21 +299,21 @@ cdef void standard_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Z[freq.index][0]).fill_za_zmc (
+    (<SubCCSView>conn.P1i_Z[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Z[freq.index][0]).fill_za_zmc (
+    (<SubCCSView>conn.P1o_Z[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Z[freq.index][0]).fill_za_zmc (
+    (<SubCCSView>conn.P2i_Z[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Z[freq.index][0]).fill_za_zmc (
+    (<SubCCSView>conn.P2o_Z[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p2_o, 1, 1
     )
@@ -299,7 +338,7 @@ cdef void standard_signal_calc (
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
     _tuning = cexp(1.0j * phase_shift)
-    (<SubCCSView>conn.Z_P1o[0][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_za_zmv (
         ws.z_to_field*_tuning,
         ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
         c_p1_i, 1 # 1D contiguous array from outview
@@ -309,11 +348,13 @@ cdef void standard_signal_calc (
     # extra 180 phase here as we're doing the opposite
     # modulation when looked at from the other side of the mirror
     _ctuning = conj(_tuning)
-    (<SubCCSView>conn.Z_P2o[0][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_za_zmv (
         -ws.z_to_field*_ctuning,
         ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
         c_p2_i, 1 # 1D contiguous array from outview
     )
+
+
 
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil:

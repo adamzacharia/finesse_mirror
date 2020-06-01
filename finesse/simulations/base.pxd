@@ -80,6 +80,7 @@ cdef class BaseSimulation:
         readonly tuple frequencies
         readonly int num_frequencies
         readonly dict frequency_map
+        readonly tuple unique_fcnt # Unique frequency containers for mech/elec
 
         readonly dict mechanical_frequencies
         readonly dict electrical_frequencies
