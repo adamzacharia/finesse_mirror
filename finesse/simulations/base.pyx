@@ -716,6 +716,8 @@ cdef class BaseSimulation:
                 break
 
         if self.is_audio:
+            # Audio matrix frequencies are more complicated as they can have multiple frequencies
+            # in mechanical and electrical, on a per-node basis...
             fsig = FrequencyContainer(
                 (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
             )
@@ -730,8 +732,13 @@ cdef class BaseSimulation:
                 # By default mechanical frequencies just have a single frequency at the Model.fsig.f
                 # However for more complicated systems we can have multiple frequencies.
                 elif node.type == NodeType.MECHANICAL:
-                    if hasattr(node, "frequencies"):
-                        fs = []
+                    fs = []
+                    freqs = node.frequencies
+                    if len(freqs) == 1 and freqs[0] == self.model.fsig.f.ref:
+                        # Most components will just use a single fsig so reuse same object
+                        # for efficient filling later
+                        self.mechanical_frequencies[node] = fsig
+                    else:
                         for i, sym in enumerate(node.frequencies):
                             fs.append(
                                 Frequency(
@@ -742,9 +749,6 @@ cdef class BaseSimulation:
                                 )
                             )
                         self.mechanical_frequencies[node] = FrequencyContainer(tuple(fs))
-                    else:
-                        self.mechanical_frequencies[node] = fsig
-
 
                 #-----------------------------------------------------------------------------------
                 # Electrical frequencies
@@ -753,6 +757,17 @@ cdef class BaseSimulation:
                     self.electrical_frequencies[node] = fsig
                 else:
                     raise ValueError("Unexpected")
+
+            # Get the unique FrequencyContainer objects for filling the info of.
+            # This could be more optimal and dive into the references and check if
+            # frequency containers are actually unique, but this mostly just stops
+            # there being 100s of fsig containers
+            # TODO - optimise this away from a tuple
+            self.unique_fcnt = tuple(
+                set(self.mechanical_frequencies.values()) |
+                set(self.electrical_frequencies.values())
+            )
+
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
         if isinstance(ws, MirrorWorkspace):
@@ -884,7 +899,6 @@ cdef class BaseSimulation:
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
 
-
     cpdef _initialise_elements(self):
         from finesse.components import Connector
         # Store all the edge owners we'll need to loop over and call fill on
@@ -1005,7 +1019,9 @@ cdef class BaseSimulation:
     cdef _init_frequency_info(self):
         self.frequency_map = {float(f.f) : f for f in self.frequencies}
 
-        cdef Py_ssize_t i, cidx
+        cdef Py_ssize_t i, j, cidx
+        cdef FrequencyContainer fcnt
+
         for i in range(self.num_frequencies):
             self.frequency_info[i].f = <double>self.frequencies[i].f
             self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
@@ -1023,15 +1039,30 @@ cdef class BaseSimulation:
                 else:
                     raise Exception("Unexpected")
 
+        if self.is_audio:
+            for i in range(len(self.unique_fcnt)):
+                fcnt = self.unique_fcnt[i]
+                for j in range(fcnt.size):
+                    fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
+                    fcnt.frequency_info[j].index = <Py_ssize_t>fcnt.frequencies[j].index
+
 
     cdef _update_frequency_info(self):
-        cdef Py_ssize_t i, cidx
+        cdef Py_ssize_t i, j, cidx
+        cdef FrequencyContainer fcnt
+
         for i in range(self.num_frequencies):
             self.frequency_info[i].f = <double>self.frequencies[i].f
 
             if self.frequency_info[i].audio_order and self.DC.any_frequencies_changing:
                 cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
                 self.frequency_info[i].f_car = <double>self.DC.frequencies[cidx].f
+
+        if self.is_audio:
+            for i in range(len(self.unique_fcnt)):
+                fcnt = self.unique_fcnt[i]
+                for j in range(fcnt.size):
+                    fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
 
     cpdef _clear_workspace(self):
         for ws in self.to_scatter_matrix_compute:

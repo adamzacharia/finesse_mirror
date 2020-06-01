@@ -138,7 +138,7 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
-        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,None,None)]).fill_za(ws.H(i))
+        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,0,0)]).fill_za(ws.H(i))
 
 
 class Joint(Connector):
@@ -314,6 +314,6 @@ class FreeMass(Connector):
         f = ws.sim.model_data.fsig
         Hz = -1 / (self.mass.value * (2*PI*f)**2)
         with ws.sim.component_edge_fill3(
-            ws.owner_id, ws.connections.F_2_Z_idx, None, None, False,
+            ws.owner_id, ws.connections.F_2_Z_idx, 0, 0, False,
         ) as mat:
             mat[:] = Hz

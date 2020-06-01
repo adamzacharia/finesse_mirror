@@ -398,19 +398,26 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port, num_frequencies=1):
+    def __init__(self, name, port):
         super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
-        self.__num_frequencies = num_frequencies
+        self.__frequencies = None
+        self.__num_frequencies = 1
 
     @property
     def num_frequencies(self):
         return self.__num_frequencies
 
-    @num_frequencies.setter
-    def num_frequencies(self, value):
-        if int(value) <= 0:
-            raise Exception("Number of frequencies > 0")
-        self.__num_frequencies = int(value)
+    @property
+    def frequencies(self):
+        if self.__frequencies is None:
+            return (self.component._model.fsig.f.ref,)
+        else:
+            return self.__frequencies
+
+    @frequencies.setter
+    def frequencies(self, value):
+        self.__frequencies = value
+        self.__num_frequencies = len(value)
 
 
 class ElectricalNode(Node):
@@ -427,6 +434,24 @@ class ElectricalNode(Node):
 
     def __init__(self, name, port):
         super().__init__(name, port, NodeType.ELECTRICAL, NodeDirection.BIDIRECTIONAL)
+        self.__frequencies = None
+        self.__num_frequencies = 1
+
+    @property
+    def num_frequencies(self):
+        return self.__num_frequencies
+
+    @property
+    def frequencies(self):
+        if self.__frequencies is None:
+            return (self.component._model.fsig.f.ref,)
+        else:
+            return self.__frequencies
+
+    @frequencies.setter
+    def frequencies(self, value):
+        self.__frequencies = value
+        self.__num_frequencies = len(value)
 
 
 class OpticalNode(Node):

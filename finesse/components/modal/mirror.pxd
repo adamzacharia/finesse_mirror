@@ -76,6 +76,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
+        frequency_info_t[::1] z_mech_freqs
 
         # Refractive indices of adjacent spaces
         double nr1
