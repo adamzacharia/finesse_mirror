@@ -114,7 +114,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 Nfi = self._c_node_info[self.node_id(nio[0])].nfreqs
                 Nfo = self._c_node_info[self.node_id(nio[1])].nfreqs
 
-                #print("!!!", nio, Nfi, Nfo)
+                #print("!!!", owner, nio, Nfi, Nfo)
 
                 if nio[0].type == NodeType.OPTICAL:
                     ifreqs = self.frequencies
@@ -143,12 +143,13 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                 # coupling multiple frequencies together. For examaple,
                 # Rad pressure, couples all sideband/carrier beats into
                 # a single force state
-                couples_f = is_freq_gen or (nio[0].type != nio[1].type)
-                #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
                 if hasattr(owner, '_couples_frequency'):
                     does_f_couple = owner._couples_frequency
                 else:
                     does_f_couple = None
+
+                couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
+                #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if not hasattr(ws.connections, name):
                     if couples_f:
@@ -190,20 +191,9 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         # position. How we get these depends on the type of
                         # the nodes involved
                         for freq, node in zip((ifreq, ofreq), nio):
-                            if node.type is NodeType.OPTICAL:
-                                iodx.append(self.findex(node, freq.index))
-                                tags.append(freq.name)
-                                key.append(freq.index)
-                            elif node.type is NodeType.MECHANICAL:
-                                iodx.append(self.findex(node, 0))
-                                tags.append("audio")
-                                key.append(None)
-                            else:
-                                # electrical don't have multiple
-                                # freqs, so always use the zeroth frequency index
-                                iodx.append(self.findex(node, 0))
-                                tags.append("audio")
-                                key.append(None)
+                            iodx.append(self.findex(node, freq.index))
+                            tags.append(freq.name)
+                            key.append(freq.index)
 
                         assert len(iodx) == 2
                         assert len(key) == 4
@@ -221,8 +211,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             elif nio[1].type == NodeType.OPTICAL and ofreq.audio_order < 0:
                                 # ?-2-Opt lower sideband is conjugated
                                 conjugate_fill = True
-
-                        #print("!!!!", name, ifreq, ofreq, conjugate_fill)
 
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)

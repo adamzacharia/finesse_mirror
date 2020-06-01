@@ -48,7 +48,7 @@ cdef class MirrorValues(BaseCValues):
 
 
 cdef class MirrorConnections:
-    def __cinit__(self, BaseSimulation sim, ):
+    def __cinit__(self, object mirror, BaseSimulation sim):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
         Nf = sim.num_frequencies
@@ -61,13 +61,13 @@ cdef class MirrorConnections:
         self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
-        # Can have multiple mechanical frequencies
-        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.Z_P1o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.Z_P2o = SubCCSView2DArray(1, sim.num_frequencies)
+        Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
+        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.Z_P1o = SubCCSView2DArray(Nmz, sim.num_frequencies)
+        self.Z_P2o = SubCCSView2DArray(Nmz, sim.num_frequencies)
 
         self.conn_ptrs.P1i_Z = <PyObject***>self.P1i_Z.views
         self.conn_ptrs.P2i_Z = <PyObject***>self.P2i_Z.views
@@ -83,7 +83,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             owner,
             sim,
             refill,
-            MirrorConnections(sim),
+            MirrorConnections(owner, sim),
             MirrorValues()
         )
         self.mc = self.connections
@@ -215,10 +215,10 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
 
 cdef void standard_signal_calc (
-    MirrorWorkspace ws,
-    mirror_connections *conn,
-    frequency_info_t *freq,
-    double phi
+        MirrorWorkspace ws,
+        mirror_connections *conn,
+        frequency_info_t *freq,
+        double phi
     ):
     cdef:
         const complex_t* c_p1_i = NULL
