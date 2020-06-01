@@ -69,15 +69,12 @@ cdef class MirrorConnections:
         self.Z_P1o = SubCCSView2DArray(1, sim.num_frequencies)
         self.Z_P2o = SubCCSView2DArray(1, sim.num_frequencies)
 
-        self.SIGPHS_Z = SubCCSView2DArray(1, 1)
-
         self.conn_ptrs.P1i_Z = <PyObject***>self.P1i_Z.views
         self.conn_ptrs.P2i_Z = <PyObject***>self.P2i_Z.views
         self.conn_ptrs.P1o_Z = <PyObject***>self.P1o_Z.views
         self.conn_ptrs.P2o_Z = <PyObject***>self.P2o_Z.views
         self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
-        self.conn_ptrs.SIGPHS_Z = <PyObject***>self.SIGPHS_Z.views
 
 
 cdef class MirrorWorkspace(ConnectorWorkspace):

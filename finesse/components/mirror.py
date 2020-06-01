@@ -135,8 +135,6 @@ class Mirror(Surface):
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
-        self._register_node_coupling("SIGPHS_Z", self.phase_sig.i, self.mech.z)
-
         # Optic to motion couplings
         self._register_node_coupling("P1i_Z", self.p1.i, self.mech.F_z)
         self._register_node_coupling("P2i_Z", self.p2.i, self.mech.F_z)

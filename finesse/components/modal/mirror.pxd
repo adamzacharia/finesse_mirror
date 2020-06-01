@@ -27,7 +27,6 @@ cdef struct mirror_connections:
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
-    PyObject*** SIGPHS_Z
     PyObject*** P1i_Z
     PyObject*** P1o_Z
     PyObject*** P2i_Z
@@ -41,9 +40,6 @@ cdef class MirrorConnections:
         int P2i_P2o_idx
         int P1i_P2o_idx
         int P2i_P1o_idx
-        int SIGPHS_P1o_idx
-        int SIGPHS_P2o_idx
-        int SIGPHS_Z_idx
         int P1i_Z_idx, P2i_Z_idx, P1o_Z_idx, P2o_Z_idx
         int Z_P1o_idx, Z_P2o_idx
 
@@ -52,7 +48,6 @@ cdef class MirrorConnections:
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
-        SubCCSView2DArray SIGPHS_Z
         SubCCSView2DArray P1i_Z
         SubCCSView2DArray P1o_Z
         SubCCSView2DArray P2i_Z
