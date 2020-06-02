@@ -1,4 +1,0 @@
-cavity
-======
-
-.. autokatscript:: cavity

@@ -60,8 +60,9 @@ class KatGenerator(BaseKatGenerator):
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        template_type, optional
-            The template type to use. If not specified, the type is determined by the adapter type.
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
 
         Returns
         -------

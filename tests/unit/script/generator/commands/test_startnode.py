@@ -3,7 +3,7 @@
 import pytest
 from finesse import Model
 from finesse.components import Laser
-from finesse.script.spec import TemplateType
+from finesse.script.spec import TemplateSpec
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     # No start node by default.
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_type=TemplateType.KWARGS
+            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -41,7 +41,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     startnode_model.startnode = None
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_type=TemplateType.KWARGS
+            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -49,7 +49,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     startnode_model.startnode = startnode_model.l1.p1.o
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_type=TemplateType.KWARGS
+            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
         )
         == "model startnode node=l1.p1.o"
     )

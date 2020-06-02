@@ -312,14 +312,14 @@ class KatParserError(ValueError):  # __NODOC__
                 # Replace the message "'function' takes n positional arguments but m were given".
                 matches = re.findall(r"\b[0-9]+\b", msg)
 
-                args_supported = adapter.doc_nargs
+                args_supported = adapter.signature_type_nargs
                 argstr = ngettext(args_supported, "argument", "arguments", sub=False)
 
                 # Make list of supported arguments.
-                arglist = ", ".join(adapter.doc_positional_args)
+                arglist = ", ".join(adapter.signature_positional_args)
 
                 if len(matches) == 2:
-                    num_given = int(matches[1]) - adapter.doc_extra_nargs
+                    num_given = int(matches[1]) - adapter.signature_type_extra_nargs
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
@@ -328,7 +328,7 @@ class KatParserError(ValueError):  # __NODOC__
                     )
                 elif len(matches) == 3:
                     # There are a variable number of arguments supported by the method.
-                    num_given = int(matches[2]) - adapter.doc_extra_nargs
+                    num_given = int(matches[2]) - adapter.signature_type_extra_nargs
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
@@ -337,7 +337,7 @@ class KatParserError(ValueError):  # __NODOC__
                     )
             # Replace the message "'function' got an unexpected keyword argument 'k'".
             elif "unexpected keyword argument" in msg:
-                kwarglist = ", ".join(adapter.doc_keyword_args)
+                kwarglist = ", ".join(adapter.signature_keyword_args)
                 msg = f"{msg} (available keyword arguments: {kwarglist})"
 
         if len(exception.args) >= 1:

@@ -1,6 +1,6 @@
 """Kat script modes command generator unit tests."""
 
-from finesse.script.spec import TemplateType
+from finesse.script.spec import TemplateSpec
 
 
 def test_modes_canonical(generator, model):
@@ -20,7 +20,7 @@ def test_modes_canonical__keyword_arg_mode(generator, model):
     model.select_modes("off")
     assert (
         generator.command_script(
-            model, "model", "modes", template_type=TemplateType.KWARGS
+            model, "model", "modes", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -28,7 +28,7 @@ def test_modes_canonical__keyword_arg_mode(generator, model):
     model.select_modes([[0, 1], [1, 0], [3, 4]])
     assert (
         generator.command_script(
-            model, "model", "modes", template_type=TemplateType.KWARGS
+            model, "model", "modes", template_flags=TemplateSpec.KWARGS
         )
         == "model modes modes=[[0, 1], [1, 0], [3, 4]]"
     )

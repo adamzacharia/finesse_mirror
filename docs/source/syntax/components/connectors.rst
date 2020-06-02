@@ -1,0 +1,5 @@
+==================
+Optical components
+==================
+
+.. autokatscript:: space

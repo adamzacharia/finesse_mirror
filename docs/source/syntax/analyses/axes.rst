@@ -1,0 +1,5 @@
+====
+Axes
+====
+
+.. autokatscript:: analysis.xaxis

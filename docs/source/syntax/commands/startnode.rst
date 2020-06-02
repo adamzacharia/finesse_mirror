@@ -1,4 +1,0 @@
-startnode
-=========
-
-:startnode:

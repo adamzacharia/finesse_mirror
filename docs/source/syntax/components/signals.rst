@@ -1,4 +1,5 @@
-signal_generator
-================
+=======
+Signals
+=======
 
 .. autokatscript:: signal_generator

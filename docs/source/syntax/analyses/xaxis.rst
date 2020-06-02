@@ -1,4 +1,0 @@
-xaxis
-=====
-
-.. autokatscript:: xaxis

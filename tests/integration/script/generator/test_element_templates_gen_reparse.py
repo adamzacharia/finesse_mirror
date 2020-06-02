@@ -5,7 +5,7 @@ import numpy as np
 from finesse import Model
 from finesse.components import Beamsplitter
 from finesse.analysis.actions import Noxaxis
-from finesse.script.spec import TemplateType
+from finesse.script.spec import TemplateSpec
 from ....util import assert_generate_reparse_equivalent
 
 
@@ -28,7 +28,7 @@ def test_beamsplitter_gen_parse__positional_args(parser, generator):
     model.add(beamsplitter)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(
-        parser, generator, model, template_type=TemplateType.ARGS
+        parser, generator, model, template_flags=~TemplateSpec.KWARGS
     )
 
 
@@ -51,5 +51,5 @@ def test_beamsplitter_gen_parse__keyword_args(parser, generator):
     model.add(beamsplitter)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(
-        parser, generator, model, template_type=TemplateType.KWARGS
+        parser, generator, model, template_flags=TemplateSpec.KWARGS
     )

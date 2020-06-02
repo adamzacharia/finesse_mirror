@@ -543,19 +543,19 @@ class Model:
             Identifier for the mode indices to generate. This can be:
 
             - An iterable of mode indices, where each element in the iterable must unpack to two
-            integer convertible values.
+              integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "even", "odd",
-            "tangential" (or "x") or "sagittal" (or "y").
+              "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
 
-        include : sequence, str
+        include : sequence, str, optional
             A single mode index pair, or an iterable of mode indices, to include. Each
             element must unpack to two integer convertible values.
 
-        remove : sequence, str
+        remove : sequence, str, optional
             A single mode index pair, or an iterable of mode indices, to remove. Each
             element must unpack to two integer convertible values.
 
@@ -746,7 +746,7 @@ class Model:
 
     @property
     def startnode(self):
-        """"The node to start tracing at.
+        """The node to start tracing at.
 
         :getter: Gets the trace start node.
         :setter: Sets the trace start node.
@@ -1288,8 +1288,9 @@ class Model:
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        template_type, optional
-            The template type to use. If not specified, the type is determined by the adapter type.
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
 
         Returns
         -------
@@ -1317,8 +1318,9 @@ class Model:
             Include all supported model and element arguments in the dumped script, including
             defaults. By default this is False so only non-default values are dumped.
 
-        template_type, optional
-            The template type to use. If not specified, the type is determined by the adapter type.
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
         """
         from .script import unparse_file
 

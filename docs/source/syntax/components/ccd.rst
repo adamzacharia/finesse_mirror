@@ -1,4 +1,0 @@
-ccd
-===
-
-.. autokatscript:: ccd

@@ -1,4 +1,0 @@
-modulator
-=========
-
-.. autokatscript:: modulator

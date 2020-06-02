@@ -1,6 +1,6 @@
 """Kat script fsig command generator unit tests."""
 
-from finesse.script.spec import TemplateType
+from finesse.script.spec import TemplateSpec
 
 
 def test_fsig_canonical(generator, model):
@@ -23,7 +23,7 @@ def test_fsig_canonical__keyword_arg_mode(generator, model):
     # No fsig by default.
     assert (
         generator.command_script(
-            model, "model", "fsig", template_type=TemplateType.KWARGS
+            model, "model", "fsig", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -31,7 +31,7 @@ def test_fsig_canonical__keyword_arg_mode(generator, model):
     model.fsig.f = None
     assert (
         generator.command_script(
-            model, "model", "fsig", template_type=TemplateType.KWARGS
+            model, "model", "fsig", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -39,7 +39,7 @@ def test_fsig_canonical__keyword_arg_mode(generator, model):
     model.fsig.f = 10
     assert (
         generator.command_script(
-            model, "model", "fsig", template_type=TemplateType.KWARGS
+            model, "model", "fsig", template_flags=TemplateSpec.KWARGS
         )
         == "model fsig value=10"
     )
@@ -47,7 +47,7 @@ def test_fsig_canonical__keyword_arg_mode(generator, model):
     model.fsig.f = 20
     assert (
         generator.command_script(
-            model, "model", "fsig", template_type=TemplateType.KWARGS
+            model, "model", "fsig", template_flags=TemplateSpec.KWARGS
         )
         == "model fsig value=20"
     )

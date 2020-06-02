@@ -1,3 +1,4 @@
+================
 Syntax Reference
 ================
 
@@ -10,12 +11,12 @@ Comprehensive documentation for each instruction can be found in the following s
 .. toctree::
    :maxdepth: 1
 
+   commands
    components/index
-   commands/index
    analyses/index
 
 Differences between Finesse 2 and 3 syntax and interpretation
--------------------------------------------------------------
+=============================================================
 
 .. todo:: Finish documenting the differences between katscript2 and katscript3.
 
@@ -23,7 +24,7 @@ Finesse 3's syntax (`katscript3`) is similar to that of Finesse 2 (`katscript2`)
 not strictly compatible. Some of the differences are listed here.
 
 Order matters
-*************
+-------------
 
 For convenience, `katscript2` did not rely during parsing on the order in which components and
 commands were defined, meaning that components could reference nodes and variables defined later in

@@ -1,4 +1,0 @@
-splitpd
-=======
-
-.. autokatscript:: splitpd

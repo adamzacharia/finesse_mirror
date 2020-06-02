@@ -23,7 +23,6 @@
 
     KatSpec.__init__
     KatSpec.katify_value
-    KatSpec.register_namespace
     KatSpec.register_element
     KatSpec.register_function
     KatSpec.register_action

@@ -5,10 +5,10 @@ objects/fields.
 """
 
 import abc
-from enum import IntEnum, unique
+from enum import Flag, auto
 from collections import defaultdict
 from string import Template
-from inspect import Parameter as SigParameter, signature
+from inspect import Parameter as SigParameter, signature, isclass
 from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
@@ -25,17 +25,27 @@ from ..exceptions import KatParserError
 LOGGER = logging.getLogger(__name__)
 
 
-@unique
-class TemplateType(IntEnum):
-    # Optional arguments as positional.
-    ARGS = 1
-    # Optional arguments as keywords.
-    KWARGS = 2
+class TemplateSpec(Flag):
+    STANDARD = 0  # ~KWARGS | ~MULTILINE
+    KWARGS = auto()  # Optional arguments as keyword instead of positional.
+    MULTILINE = (
+        auto()
+    )  # Optional arguments in multi-line mode instead of single-line mode.
 
 
 def _value_is_none(value):
     """Check if the value is None, supporting Parameter objects."""
     return value is None or (hasattr(value, "value") and value.value is None)
+
+
+def to_multiline(args, indent_level=0):
+    """Convert arg list to multi-line arg string."""
+    args = [arg.strip() for arg in args]
+    indent = " " * 4
+    outer_indent = indent * indent_level
+    inner_indent = outer_indent + indent
+    multi_args = f"\n{inner_indent}".join(args)
+    return f"(\n{inner_indent}{multi_args}\n{outer_indent})"
 
 
 class InstructionAdapter(metaclass=abc.ABCMeta):
@@ -46,8 +56,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     dump that Python object back to kat script.
 
     This is an abstract class that should be subclassed. Concrete child classes should implement the
-    `apply` and `_script_template_params` methods and may choose to also override other methods
-    such as `_should_dump` or `_katify_value`.
+    `apply` and `_script_template_substitutions` methods and may choose to also override other
+    methods such as `_should_dump` or `_katify_value`.
 
     Parameters
     ----------
@@ -56,42 +66,18 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         name and is dumped in full archival mode. The last is considered the short form name and
         used in default dump mode. Any others are only used for parsing.
 
-    templates : sequence
-        Sequence of :py:class:`string.Template` containing supported syntax for this instruction.
-        These are used to generate both kat script and syntax form variations for use in
+    ptype : type
+        The Python type this instruction interacts with. This is used to build Python objects for
+        elements, analyses, etc., and to set values in the model for commands. It is also used as
+        the source for the supported parameters and documentation for kat script dumping and syntax
         documentation.
 
-        Each template supports the following placeholders:
-
-            $namespace
-                The instruction's namespace, e.g. `model` or `laser`.
-
-            $field
-                The instruction's field, e.g. `lambda` or `l1`.
-
-            $pos_args
-                The list of arguments in positional form. This will dump arguments as positional
-                arguments unless keyword-only, in which case they are still dumped as keyword
-                arguments.
-
-            $key_args
-                The list of arguments in keyword form. This will dump arguments as positional
-                arguments unless positional-only, in which case they are still dumped as positional
-                arguments.
-
-        The first template is considered the canonical template and will be used for generation of
-        kat script by default.
-
-    docspec : mapping
+    callspec : mapping
         Specification to define how parameters are dumped. This should be a mapping containing:
 
-            doctype
-                The callable to use to get the basic call signature. The signature of this callable
-                is inspected in order to obtain the available parameters.
-
             exclude
-                A list of parameter names to exclude from those found in `doctype`. Note that
-                `self` is by default excluded from the list of parameter values.
+                A list of parameter names to exclude from those found in the signature of `ptype`.
+                Note that `self` is by default excluded from the list of parameter values.
 
     arg_proxy_map : ordered mapping, optional
         An ordered mapping of constructor argument names to a tuple containing the positional and
@@ -122,9 +108,23 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         If names sequence has less than 1 entry.
     """
 
-    DEFAULT_TEMPLATE_TYPE = TemplateType.KWARGS
+    # Supported syntax variations for this instruction. These are used to generate both kat script
+    # and syntax for use in documentation.
+    TEMPLATES = {
+        # Optional arguments in positional form; single-line.
+        TemplateSpec.STANDARD: Template("$namespace $field $pos_args"),
+        # Optional arguments in positional form; multi-line.
+        TemplateSpec.MULTILINE: Template("$namespace $field $pos_args_multi"),
+        # Optional arguments in keyword form; single-line.
+        TemplateSpec.KWARGS: Template("$namespace $field $key_args"),
+        # Optional arguments in keyword form; multi-line.
+        TemplateSpec.KWARGS
+        | TemplateSpec.MULTILINE: Template("$namespace $field $key_args_multi"),
+    }
 
-    def __init__(self, names, templates, docspec, arg_proxy_map=None):
+    DEFAULT_TEMPLATE_SPEC = TemplateSpec.KWARGS
+
+    def __init__(self, names, ptype, callspec, arg_proxy_map=None):
         if isinstance(names, str):
             names = [names]
 
@@ -132,10 +132,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             raise ValueError("At least one alias must be specified in 'names'")
 
         self.names = names
-        self.templates = templates
+        self.ptype = ptype
 
         # Ensure default keys are present.
-        self.docspec = {**{"exclude": []}, **docspec}
+        self.callspec = {**{"exclude": []}, **callspec}
 
         self._arg_proxy_map = arg_proxy_map
 
@@ -194,7 +194,38 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         return getattr(container, parameter)
 
     @property
-    def doctype_excluded_args(self):
+    def docstring_type(self):
+        """Type to use to get the Python object's docstring.
+
+        Notes
+        -----
+        This assumes that classes contain the documentation for the __init__ method, in line with
+        the Numpydoc convention.
+        """
+        docstring_type = self.ptype
+
+        if isinstance(docstring_type, property):
+            # By convention, properties are documented in the getter.
+            docstring_type = docstring_type.fget
+
+        return docstring_type
+
+    @property
+    def signature_type(self):
+        """Type to use to get the Python object's call signature."""
+        signature_type = self.ptype
+
+        if isclass(signature_type):
+            # Use the init method.
+            signature_type = signature_type.__init__
+        elif isinstance(signature_type, property):
+            # Use the setter's signature.
+            signature_type = signature_type.fset
+
+        return signature_type
+
+    @property
+    def signature_type_excluded_args(self):
         """Arguments to exclude from those found in the Python object's signature.
 
         Returns
@@ -202,69 +233,63 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         sequence
             Sequence of strings representing the names of parameters to exclude.
         """
-        return self.docspec["exclude"]
+        return self.callspec["exclude"]
 
     @property
-    def doc_parameters(self):
+    def signature_type_nargs(self):
+        """Number of positional arguments in the constructor."""
+        return len(self.signature_positional_args)
+
+    @property
+    def signature_type_extra_nargs(self):
+        return len(self.signature_type_excluded_args)
+
+    @property
+    def signature_parameters(self):
         """Ordered mapping of the Python object's supported parameters.
 
-        The included and excluded arguments in `docspec` are added and removed from the parameters
-        found from the Python object's signature, respectively.
+        The excluded arguments in `callspec` are removed from the parameters found from the Python
+        object's signature.
 
         Returns
         -------
         dict
             A mapping of parameter names to :py:class:`inspect.Parameter` objects.
         """
-        params = dict(signature(self.docspec["doctype"]).parameters)
+        params = dict(signature(self.signature_type).parameters)
 
         # Remove the excluded args.
-        for key in self.doctype_excluded_args:
+        for key in self.signature_type_excluded_args:
             params.pop(key)
 
         return params
 
     @property
-    def doc_positional_args(self):
+    def signature_positional_args(self):
         """Ordered mapping of the Python object's supported positional parameters."""
         return {
             name: param
-            for name, param in self.doc_parameters.items()
+            for name, param in self.signature_parameters.items()
             if param.kind
             in (SigParameter.POSITIONAL_ONLY, SigParameter.POSITIONAL_OR_KEYWORD)
         }
 
     @property
-    def doc_keyword_args(self):
+    def signature_keyword_args(self):
         """Ordered mapping of the Python object's supported keyword parameters."""
         return {
             name: param
-            for name, param in self.doc_parameters.items()
+            for name, param in self.signature_parameters.items()
             if param.kind
             in (SigParameter.POSITIONAL_OR_KEYWORD, SigParameter.KEYWORD_ONLY)
         }
 
     @property
-    def doc_nargs(self):
-        """Number of positional arguments in the constructor."""
-        return len(self.doc_positional_args)
-
-    @property
-    def doc_extra_nargs(self):
-        return len(self.doctype_excluded_args)
-
-    def _dump_parameters(self, container):
+    def _dump_parameters(self):
         """The attributes to dump when generating kat script for the corresponding Python object.
 
-        This is the same as :meth:`.InstructionAdapter.doc_parameters` unless a dump map has
+        This is the same as :meth:`.InstructionAdapter.signature_parameters` unless a dump map has
         been specified in this adapter's constructor, in which case only that map is used.
-
-        Parameters
-        ----------
-        container
-            The object container from which to get parameters. For commands such as `modes` this
-            is a :class:`.Model`, whereas for elements such as a laser this is some instance of
-            :class:`.ModelElement`.
 
         Returns
         -------
@@ -272,7 +297,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             Ordered mapping of argument names to :py:class:`parameters <inspect.Parameter>` objects.
         """
         if self._arg_proxy_map is None:
-            return self.doc_parameters
+            return self.signature_parameters
 
         LOGGER.debug(
             f"Dumping only the attributes defined in argument proxy map for {self!r}"
@@ -310,7 +335,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             When the signature of `container` contains a variadic argument `args` or `kwargs` but
             does not contain a corresponding `args` or `kwargs` attribute.
         """
-        params = self._dump_parameters(container)
+        params = self._dump_parameters
         values = {}
 
         for arg, param in params.items():
@@ -356,9 +381,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         """
         return True
 
-    def script(self, container, template_type=None, **kwargs):
-        """Given the supplied container, return the canonical kat script lines that represent this \
-        command.
+    def script(self, container, template_flags=None, **kwargs):
+        """Given the supplied container, return the kat script lines that represent this command.
 
         Parameters
         ----------
@@ -366,8 +390,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             The object container from which to get parameters. For commands, this is a
             :class:`.Model`, and for elements this can be e.g. :class:`.Laser`.
 
-        template_type, optional
-            The template type to use. If not specified, the type is determined by the adapter type.
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
 
         Other Parameters
         ----------------
@@ -383,13 +408,13 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         Returns
         -------
-        list
-            The script lines.
+        str
+            The script.
         None
             If the container in its current state has no kat script representation.
         """
-        if template_type is None:
-            template_type = self.DEFAULT_TEMPLATE_TYPE
+        if template_flags is None:
+            template_flags = self.DEFAULT_TEMPLATE_SPEC
 
         # The raw (un-dereferenced) parameter values.
         param_values = self._param_values(container)
@@ -398,37 +423,81 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
             LOGGER.debug(f"Skipping dump of {self.full_name}")
             return
 
-        template = self.templates[template_type]
-
-        return self._script_from_template(
-            template, container, param_values=param_values, **kwargs
+        template = self.TEMPLATES[template_flags]
+        substitutions = self._script_template_substitutions(
+            container, param_values=param_values, **kwargs
         )
 
-    def _script_from_template(self, template, container, **kwargs):
-        """Generate kat script representing this instruction from the specified template."""
-        script = template.substitute(self._script_template_params(container, **kwargs))
+        return self._substitute(template, substitutions)
+
+    def syntax(self, template_flags=None, **kwargs):
+        """Get the kat script syntax that represents this command.
+
+        Parameters
+        ----------
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
+
+        Other Parameters
+        ----------------
+        full : bool, optional
+            Use long form names.
+
+        namespace : bool, optional
+            Add the namespace to the instruction; defaults to True.
+
+        Returns
+        -------
+        str
+            The syntax.
+        None
+            If the container in its current state has no kat script representation.
+        """
+        if template_flags is None:
+            template_flags = self.DEFAULT_TEMPLATE_SPEC
+
+        template = self.TEMPLATES[template_flags]
+        substitutions = self._syntax_template_substitutions(**kwargs)
+
+        return self._substitute(template, substitutions)
+
+    def _substitute(self, template, substitutions):
+        """Substitute key-value mapping into a kat script template."""
+        script = template.substitute(substitutions)
         return script.strip()
 
     @abc.abstractmethod
-    def _script_template_params(
+    def _script_template_substitutions(
         self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
-        """The substitution mapping for script templates."""
+        """The substitution mapping for script templaktes."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+        """The substitution mapping for syntax templates."""
         raise NotImplementedError
 
     def _build_script_param_mapping(self, param_values, full, indent_level):
         """Build script parameter substitution mapping.
 
-        This inspects the doctype signature and returns two forms of the equivalent Python object's
-        arguments. Positional-only arguments are always given as values, and keyword-only arguments
-        are always given as key-values. The forms determine how the positional-or-keyword arguments
-        are handled:
+        This inspects the signature_type signature and returns four forms of the equivalent Python
+        object's arguments. Positional-only arguments are always given as values, and keyword-only
+        arguments are always given as key-values. The forms determine how the positional-or-keyword
+        arguments are handled:
 
             pos_args
                 Optional arguments as values.
 
+            pos_args_multi
+                Optional arguments as values, in multi-line mode.
+
             key_args
                 Optional arguments as key-values.
+
+            key_args_multi
+                Optional arguments as key-values, in multi-line mode.
 
         Parameters
         ----------
@@ -444,17 +513,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         Returns
         -------
         dict
-            The mapping from `pos_args` and `key_args` to their respective string arguments.
+            The mapping from the argument forms to their respective kat script strings.
         """
-
-        def to_multi(args):
-            """Convert arg list to multi-line arg string."""
-            args = [arg.strip() for arg in args]
-            indent = " " * 4
-            outer_indent = indent * indent_level
-            inner_indent = outer_indent + indent
-            multi_args = f"\n{inner_indent}".join(args)
-            return f"(\n{inner_indent}{multi_args}\n{outer_indent})"
 
         def arg_value_is_default(value, parameter):
             """Check if an argument value is the default for its function."""
@@ -554,9 +614,81 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         return {
             "pos_args": " ".join(optional_as_positional),
-            "pos_args_multi": to_multi(optional_as_positional),
+            "pos_args_multi": to_multiline(optional_as_positional, indent_level),
             "key_args": " ".join(optional_as_keyword),
-            "key_args_multi": to_multi(optional_as_keyword),
+            "key_args_multi": to_multiline(optional_as_keyword, indent_level),
+        }
+
+    def _build_syntax_param_mapping(self):
+        """Build syntax argument substitution mapping.
+
+        This inspects the signature_type signature and returns four forms of the equivalent Python
+        object's syntax. Positional-only arguments are always given as argument names, and
+        keyword-only arguments are always given as argument name-default pairs. The forms determine
+        how the positional-or-keyword arguments are handled:
+
+            pos_args
+                Optional arguments as names.
+
+            pos_args_multi
+                Optional arguments as names, in multi-line mode.
+
+            key_args
+                Optional arguments as name-defaults.
+
+            key_args_multi
+                Optional arguments as name-defaults, in multi-line mode.
+
+        Returns
+        -------
+        dict
+            The mapping from the argument forms to their respective syntax representations.
+        """
+        # Lists of parameters in positional and keyword form.
+        optional_as_positional = []
+        optional_as_keyword = []
+
+        for arg, parameter in self._dump_parameters.items():
+            if parameter.kind == SigParameter.VAR_POSITIONAL:
+                # This is the *args variable argument.
+                value = "arg1{ arg2{ arg3{ ...}}}"
+
+                optional_as_positional.append(value)
+                optional_as_keyword.append(value)
+            elif parameter.kind == SigParameter.VAR_KEYWORD:
+                # This is the **kwargs variable argument.
+                value = "{kwarg=value} {...}"
+
+                optional_as_positional.append(value)
+                optional_as_keyword.append(value)
+            else:
+                default = self._katify_value(
+                    parameter.default, full=True, indent_level=0
+                )
+
+                pos_value = arg
+
+                if parameter.default is parameter.empty:
+                    # The parameter does not have a default.
+                    key_value = arg
+                else:
+                    key_value = "{" + f"{arg}={default}" + "}"
+
+                if parameter.kind == SigParameter.POSITIONAL_ONLY:
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(pos_value)
+                elif parameter.kind == SigParameter.KEYWORD_ONLY:
+                    optional_as_positional.append(key_value)
+                    optional_as_keyword.append(key_value)
+                else:
+                    optional_as_positional.append(pos_value)
+                    optional_as_keyword.append(key_value)
+
+        return {
+            "pos_args": " ".join(optional_as_positional),
+            "pos_args_multi": to_multiline(optional_as_positional),
+            "key_args": " ".join(optional_as_keyword),
+            "key_args_multi": to_multiline(optional_as_keyword),
         }
 
     def _katify_value(self, value, full, indent_level):
@@ -576,22 +708,19 @@ class CommandAdapter(InstructionAdapter):
         name and is dumped in full archival mode. The last is considered the short form name and
         used in default dump mode. Any others are only used for parsing.
 
+    ptype : type
+        The Python callable this command interacts with. This is used to set values in the model and
+        as the source for the supported parameters and documentation for kat script dumping and
+        syntax documentation.
+
     Other Parameters
     ----------------
-    docspec : mapping
+    callspec : mapping
         Specification to define how parameters are dumped. This should be a mapping containing:
 
-            doctype
-                The callable to use to get the basic call signature. The signature of this callable
-                is inspected in order to obtain the available parameters.
-
-            include
-                A mapping of parameter names to :py:class:`inspect.Parameter` objects to include in
-                addition to those in `doctype`.
-
             exclude
-                A list of parameter names to exclude from those found in `doctype`. Note that
-                `self` is by default excluded from the list of parameter values.
+                A list of parameter names to exclude from those found in the signature of `ptype`.
+                Note that `self` is by default excluded from the list of parameter values.
 
     arg_proxy_map : ordered mapping, optional
         An ordered mapping of constructor argument names to a tuple containing the positional and
@@ -617,18 +746,7 @@ class CommandAdapter(InstructionAdapter):
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
-
-    def __init__(self, names, templates=None, **kwargs):
-        if templates is None:
-            templates = {
-                TemplateType.ARGS: Template("$namespace $field $pos_args"),
-                TemplateType.KWARGS: Template("$namespace $field $key_args"),
-            }
-
-        super().__init__(
-            names, templates=templates, **kwargs,
-        )
+    DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
 
     def apply(self, model, field, value):
         """The "setter" for the equivalent Python type.
@@ -646,7 +764,7 @@ class CommandAdapter(InstructionAdapter):
         """
         setattr(model, field, value)
 
-    def _script_template_params(
+    def _script_template_substitutions(
         self, _, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
@@ -654,6 +772,14 @@ class CommandAdapter(InstructionAdapter):
             "namespace": "model" if add_namespace else "",
             "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
+        }
+
+    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+        """The substitution mapping for syntax templates."""
+        return {
+            "namespace": "model" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
+            **self._build_syntax_param_mapping(),
         }
 
     def _should_dump(self, param_values):
@@ -675,7 +801,8 @@ class FsigCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "fsig",
-            docspec={"doctype": Fsig.__init__, "exclude": ["self", "name"]},
+            Fsig,
+            callspec={"exclude": ["self", "name"]},
             arg_proxy_map={"value": (("f", SigParameter.POSITIONAL_OR_KEYWORD), {}),},
         )
 
@@ -692,7 +819,8 @@ class LambdaCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "lambda",
-            docspec={"doctype": Model.lambda0.fset, "exclude": ["self"]},
+            Model.lambda0,
+            callspec={"exclude": ["self"]},
             arg_proxy_map={
                 "value": (("lambda0", SigParameter.POSITIONAL_OR_KEYWORD), {}),
             },
@@ -708,7 +836,7 @@ class ModesCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "modes", docspec={"doctype": Model.select_modes, "exclude": ["self"]},
+            "modes", Model.select_modes, callspec={"exclude": ["self"]},
         )
 
     def get(self, container, parameter):
@@ -724,7 +852,8 @@ class StartNodeCommandAdapter(CommandAdapter):
     def __init__(self):
         super().__init__(
             "startnode",
-            docspec={"doctype": Model.startnode.fset, "exclude": ["self"]},
+            Model.startnode,
+            callspec={"exclude": ["self"]},
             arg_proxy_map={
                 "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
             },
@@ -742,8 +871,8 @@ class AnalysisAdapter(InstructionAdapter):
         used in default dump mode. Any others are only used for parsing.
 
     ptype : type
-        The Python analysis class this instruction builds. This is used to construct the analysis
-        during parsing, and as the source for the supported parameters for the generator.
+        The analysis type this instruction builds. It is also used as the source for the supported
+        parameters and documentation for kat script dumping and syntax documentation.
 
     Other Parameters
     ----------------
@@ -771,20 +900,12 @@ class AnalysisAdapter(InstructionAdapter):
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
     """
 
-    DEFAULT_TEMPLATE_TYPE = TemplateType.ARGS
+    DEFAULT_TEMPLATE_SPEC = TemplateSpec.MULTILINE
 
     def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            names,
-            templates={
-                TemplateType.ARGS: Template("$namespace $field $pos_args_multi"),
-                TemplateType.KWARGS: Template("$namespace $field $key_args_multi"),
-            },
-            docspec={"doctype": ptype.__init__, "exclude": ["self"]},
-            **kwargs,
+            names, ptype, callspec={"exclude": ["self"]}, **kwargs,
         )
-
-        self.ptype = ptype
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
@@ -843,7 +964,7 @@ class AnalysisAdapter(InstructionAdapter):
 
         return action
 
-    def _script_template_params(
+    def _script_template_substitutions(
         self, _, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
@@ -851,6 +972,14 @@ class AnalysisAdapter(InstructionAdapter):
             "namespace": "analysis" if add_namespace else "",
             "field": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
+        }
+
+    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+        """The substitution mapping for syntax templates."""
+        return {
+            "namespace": "analysis" if add_namespace else "",
+            "field": self.full_name if full else self.short_name,
+            **self._build_syntax_param_mapping(),
         }
 
     def _katify_value(self, value, full, indent_level):
@@ -875,8 +1004,8 @@ class ElementAdapter(InstructionAdapter):
         used in default dump mode. Any others are only used for parsing.
 
     ptype : type
-        The Python component class this instruction builds. This is used to construct the element
-        during parsing, and as the source for the supported parameters for the generator.
+        The element type this instruction builds. It is also used as the source for the supported
+        parameters and documentation for kat script dumping and syntax documentation.
 
     Other Parameters
     ----------------
@@ -906,16 +1035,8 @@ class ElementAdapter(InstructionAdapter):
 
     def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            names,
-            templates={
-                TemplateType.ARGS: Template("$namespace $field $pos_args"),
-                TemplateType.KWARGS: Template("$namespace $field $key_args"),
-            },
-            docspec={"doctype": ptype.__init__, "exclude": ["self", "name"]},
-            **kwargs,
+            names, ptype, callspec={"exclude": ["self", "name"]}, **kwargs,
         )
-
-        self.ptype = ptype
 
     def apply(self, model, field, *args, **kwargs):
         """The "setter" for the equivalent Python type.
@@ -935,7 +1056,7 @@ class ElementAdapter(InstructionAdapter):
         """
         model.add(self.ptype(field, *args, **kwargs))
 
-    def _script_template_params(
+    def _script_template_substitutions(
         self, container, param_values, add_namespace=True, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
@@ -948,6 +1069,19 @@ class ElementAdapter(InstructionAdapter):
             "namespace": namespace,
             "field": container.name,
             **self._build_script_param_mapping(param_values, full, indent_level),
+        }
+
+    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+        """The substitution mapping for syntax templates."""
+        if add_namespace:
+            namespace = self.full_name if full else self.short_name
+        else:
+            namespace = ""
+
+        return {
+            "namespace": namespace,
+            "field": "name",
+            **self._build_syntax_param_mapping(),
         }
 
 
