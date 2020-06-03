@@ -30,5 +30,5 @@ def test_amplitude(kat):
     P = kat.l1.P.value
     M = kat.m1_sus.mass.value
     w = 2 * pi * kat.fsig.f.value
-    analytic = 2 * P / c * 1 / (-M * w ** 2)
+    analytic = -2 * P / c * 1 / (-M * w ** 2)
     assert abs(sol["z"] - analytic) < 1e-15
