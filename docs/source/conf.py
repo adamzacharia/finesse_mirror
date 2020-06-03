@@ -69,7 +69,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "numpydoc",
     "jupyter_sphinx.execute",
-    "finesse_sphinx_autoparser",
+    "finesse_sphinx",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.

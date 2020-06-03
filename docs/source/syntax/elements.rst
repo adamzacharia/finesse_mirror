@@ -2,13 +2,10 @@
 Elements
 ========
 
-.. contents::
-   :local:
-
 Sources
 =======
 
-.. autokatscript:: laser
+.. kat:element:: laser
 
     :Example:
 
@@ -16,63 +13,69 @@ Sources
 
         ``laser l1 P=10 f=0 phase=0``
 
-        See :mod:`signal_generator`.
-
 Signals
 =======
 
-.. autokatscript:: signal_generator
+.. kat:element:: signal_generator
 
 Gaussian beams
 ==============
 
-.. autokatscript:: cavity
+.. kat:element:: cavity
 
-.. autokatscript:: gauss
+.. kat:element:: gauss
 
 Connectors
 ==========
 
-.. autokatscript:: space
+.. kat:element:: space
 
 Optics
 ======
 
-.. autokatscript:: beam_splitter
+.. kat:element:: beam_splitter
 
-.. autokatscript:: directional_beam_splitter
+    :See Also:
 
-.. autokatscript:: isolator
+        :kat:element:`mirror`
 
-.. autokatscript:: lens
+.. kat:element:: directional_beam_splitter
 
-.. autokatscript:: mirror
+.. kat:element:: isolator
 
-.. autokatscript:: modulator
+.. kat:element:: lens
+
+.. kat:element:: mirror
+
+    :See Also:
+
+        :kat:element:`beam_splitter`
+
+.. kat:element:: modulator
 
 Detectors
 =========
 
-.. autokatscript:: amplitude_detector
+.. kat:element:: amplitude_detector
 
-.. autokatscript:: beam_property_detector
+.. kat:element:: beam_property_detector
 
-.. autokatscript:: ccd
+.. kat:element:: ccd
 
-.. autokatscript:: cp
+.. kat:element:: cp
 
-.. autokatscript:: motion_detector
+.. kat:element:: motion_detector
 
-.. autokatscript:: power_detector_dc
+.. kat:element:: power_detector_dc
 
-.. autokatscript:: splitpd
+.. kat:element:: splitpd
 
 Control
 =======
 
-.. autokatscript:: lock
+.. kat:element:: lock
 
 Variables
 =========
 
-.. autokatscript:: variable
+.. kat:element:: variable

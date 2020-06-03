@@ -26,11 +26,16 @@ LOGGER = logging.getLogger(__name__)
 
 
 class TemplateSpec(Flag):
-    STANDARD = 0  # ~KWARGS | ~MULTILINE
-    KWARGS = auto()  # Optional arguments as keyword instead of positional.
-    MULTILINE = (
-        auto()
-    )  # Optional arguments in multi-line mode instead of single-line mode.
+    """Template specification flags.
+
+    This defines the settings to use to generate kat script or syntax, allowing configuration of
+    single- or multi-line mode and the display of optional arguments in either positional or keyword
+    form.
+    """
+
+    STANDARD = 0  # equivalent to ~KWARGS | ~MULTILINE
+    KWARGS = auto()
+    MULTILINE = auto()
 
 
 def _value_is_none(value):
@@ -403,7 +408,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         indent_level : int, optional
             The indent level; defaults to 0. Used for nested analyses.
 
-        namespace : bool, optional
+        add_namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
 
         Returns
@@ -444,7 +449,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         full : bool, optional
             Use long form names.
 
-        namespace : bool, optional
+        add_namespace : bool, optional
             Add the namespace to the instruction; defaults to True.
 
         Returns

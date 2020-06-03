@@ -2,14 +2,26 @@
 Analyses
 ========
 
-.. contents::
-   :local:
-
 Axes
 ====
 
-.. autokatscript:: analysis.xaxis
+.. kat:analysis:: analysis.xaxis
+    :hide_namespace:
 
-.. autokatscript:: analysis.x2axis
+    :See Also:
 
-.. autokatscript:: analysis.x3axis
+        :kat:analysis:`x2axis`, :kat:analysis:`x3axis`
+
+.. kat:analysis:: analysis.x2axis
+    :hide_namespace:
+
+    :See Also:
+
+        :kat:analysis:`xaxis`, :kat:analysis:`x3axis`
+
+.. kat:analysis:: analysis.x3axis
+    :hide_namespace:
+
+    :See Also:
+
+        :kat:analysis:`xaxis`, :kat:analysis:`x2axis`
