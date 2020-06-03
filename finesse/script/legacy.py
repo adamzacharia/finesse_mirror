@@ -301,7 +301,15 @@ class KatParser(BaseKatParser):
             for k, v in d["attributes"].items():
                 component = model.elements[k]
                 for attr, val in v:
-                    setattr(component, attr, val)
+                    if attr == "mass":
+                        name = component.name + "_free_mass"
+                        model.add(
+                            components.mechanical.FreeMass(
+                                name, component.mech, val, 0, 0
+                            )
+                        )
+                    else:
+                        setattr(component, attr, val)
 
         # Create cavities
         for block, d in blocks.items():

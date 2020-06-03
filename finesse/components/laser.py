@@ -86,8 +86,16 @@ class Laser(Connector, FrequencyGenerator):
         # if it's tunable we want to look for the symbol that is just this
         # lasers frequency, as it will be changing
         for f in sim.frequencies:
-            if f.symbol == self.f.ref:
-                return f
+            if not self.f.is_changing:
+                # Don't match changing frequency bins if ours won't match
+                if not f.symbol.is_changing and (f.f == self.f.value):
+                    # If nothing is changing then we can just match freq values
+                    return f
+            else:
+                # If our frequency is changing then we have to have a frequency bin that
+                # matches our symbol
+                if f.symbol == self.f.ref:
+                    return f  # Simple case
         return None
 
     def _get_workspace(self, sim):
