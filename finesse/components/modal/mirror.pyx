@@ -300,21 +300,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
     (<SubCCSView>conn.P1i_Z[freq.index][z_freq_idx]).fill_za_zmc (
-        ws.field_to_Fz,
+        -ws.field_to_Fz,
         c_p1_i, 1, 1
     )
     (<SubCCSView>conn.P1o_Z[freq.index][z_freq_idx]).fill_za_zmc (
-        ws.field_to_Fz,
+        -ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
     (<SubCCSView>conn.P2i_Z[freq.index][z_freq_idx]).fill_za_zmc (
-        -ws.field_to_Fz,
+        ws.field_to_Fz,
         c_p2_i, 1, 1
     )
     (<SubCCSView>conn.P2o_Z[freq.index][z_freq_idx]).fill_za_zmc (
-        -ws.field_to_Fz,
+        ws.field_to_Fz,
         c_p2_o, 1, 1
     )
 
