@@ -138,10 +138,14 @@ cdef class BaseSimulation:
         model._register_simulation(self)
 
     def __dealloc__(self):
-        if self._c_node_info != NULL: free(self._c_node_info)
-        if self.trace != NULL: free(self.trace)
-        if self.ptr_to_refill != NULL: free(self.ptr_to_refill)
-        if len(self.frequency_info): free(&(self.frequency_info[0]))
+        if self._c_node_info != NULL:
+            free(self._c_node_info)
+        if self.trace != NULL:
+            free(self.trace)
+        if self.ptr_to_refill != NULL:
+            free(self.ptr_to_refill)
+        if len(self.frequency_info):
+            free(&(self.frequency_info[0]))
 
     cdef _initialise_submatrices(self):
         raise NotImplementedError()
@@ -1065,25 +1069,30 @@ cdef class BaseSimulation:
                     fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
 
     cpdef _clear_workspace(self):
-        for ws in self.to_scatter_matrix_compute:
-            if isinstance(ws, MirrorWorkspace):
-                free_mirror_knm_ws(<MirrorWorkspace>ws)
-            elif isinstance(ws, BeamsplitterWorkspace):
-                free_bs_knm_ws(<BeamsplitterWorkspace>ws)
-            elif isinstance(ws, LensWorkspace):
-                free_lens_knm_ws(<LensWorkspace>ws)
-            elif isinstance(ws, ModulatorWorkspace):
-                free_mod_knm_ws(<ModulatorWorkspace>ws)
-            elif isinstance(ws, IsolatorWorkspace):
-                free_isol_knm_ws(<IsolatorWorkspace>ws)
+        if self.to_scatter_matrix_compute is not None:
+            for ws in self.to_scatter_matrix_compute:
+                if isinstance(ws, MirrorWorkspace):
+                    free_mirror_knm_ws(<MirrorWorkspace>ws)
+                elif isinstance(ws, BeamsplitterWorkspace):
+                    free_bs_knm_ws(<BeamsplitterWorkspace>ws)
+                elif isinstance(ws, LensWorkspace):
+                    free_lens_knm_ws(<LensWorkspace>ws)
+                elif isinstance(ws, ModulatorWorkspace):
+                    free_mod_knm_ws(<ModulatorWorkspace>ws)
+                elif isinstance(ws, IsolatorWorkspace):
+                    free_isol_knm_ws(<IsolatorWorkspace>ws)
+            self.to_scatter_matrix_compute.clear()
 
-        # TODO ddb - do some workspace clearing here
-        self.workspaces.clear()
-        self.to_initial_fill.clear()
-        self.to_refill.clear()
-        self.to_rhs_fill.clear()
-        self.to_rhs_refill.clear()
-        self.to_scatter_matrix_compute.clear()
+        if self.workspaces is not None:
+            self.workspaces.clear()
+        if self.to_initial_fill is not None:
+            self.to_initial_fill.clear()
+        if self.to_refill is not None:
+            self.to_refill.clear()
+        if self.to_rhs_fill is not None:
+            self.to_rhs_fill.clear()
+        if self.to_rhs_refill is not None:
+            self.to_rhs_refill.clear()
 
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
         raise NotImplementedError()
