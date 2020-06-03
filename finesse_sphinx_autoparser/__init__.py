@@ -19,7 +19,7 @@ Author: Sean Leavey
 from inspect import isclass
 from functools import lru_cache
 from collections.abc import Callable
-from sphinx.ext.autodoc import ModuleLevelDocumenter
+from sphinx.ext.autodoc import ModuleLevelDocumenter, bool_option
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 
@@ -37,6 +37,11 @@ class ParserDocumenter(ModuleLevelDocumenter):
 
     objtype = "katscript"
     directivetype = "attribute"
+
+    option_spec = {
+        "show_full_syntax": bool_option,
+        "show_namespace": bool_option,
+    }
 
     spec = KatSpec()
 
@@ -83,8 +88,16 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def aliases(self):
         names = set(self.adapter.names)
 
+        # Fixed field adapters define their field names as aliases, whereas variable field adapters
+        # define their namespaces as aliases.
+        if self.namespace in self.spec.fixed_field_adapters:
+            current_name = self.field
+        else:
+            current_name = self.namespace
+
+        # Remove the current name.
         try:
-            names.remove(self.namespace)
+            names.remove(current_name)
         except KeyError:
             pass
 
@@ -124,6 +137,9 @@ class ParserDocumenter(ModuleLevelDocumenter):
         required_params = []
         optional_params = []
 
+        show_full = True if self.options.show_full_syntax else False
+        show_namespace = True if self.options.show_namespace else False
+
         ptype = self.adapter.ptype
 
         for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
@@ -153,7 +169,9 @@ class ParserDocumenter(ModuleLevelDocumenter):
         lines.append([""])
         lines.append(["::"])
         lines.append([""])
-        lines.append([f"  {self.adapter.syntax()}"])
+        lines.append(
+            [f"  {self.adapter.syntax(full=show_full, add_namespace=show_namespace)}"]
+        )
         lines.append([""])
 
         # Add parameters.
@@ -198,6 +216,27 @@ class ParserDocumenter(ModuleLevelDocumenter):
     def format_signature(self, **kwargs):
         # Don't add a signature.
         return ""
+
+    def add_directive_header(self, sig):
+        """Add the directive header and options to the generated content.
+
+        This is the same as :class:`Documenter.add_directive_header` except we don't add a module
+        property (so that commands aren't prefixed with `katscript.`).
+        """
+        domain = getattr(self, "domain", "py")
+        directive = getattr(self, "directivetype", self.objtype)
+        name = self.format_name()
+        sourcename = self.get_sourcename()
+
+        # One signature per line, indented by column.
+        prefix = ".. %s:%s:: " % (domain, directive)
+        for i, sig_line in enumerate(sig.split("\n")):
+            self.add_line("%s%s%s" % (prefix, name, sig_line), sourcename)
+            if i == 0:
+                prefix = " " * len(prefix)
+
+        if self.options.noindex:
+            self.add_line("   :noindex:", sourcename)
 
     def resolve_name(self, modname, parents, path, base):
         # Needs something here for Documenter to generate output; this is also used for the index.

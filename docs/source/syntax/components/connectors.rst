@@ -1,5 +1,0 @@
-==========
-Connectors
-==========
-
-.. autokatscript:: space

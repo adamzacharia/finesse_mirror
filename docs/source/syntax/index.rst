@@ -12,8 +12,8 @@ Comprehensive documentation for each instruction can be found in the following s
    :maxdepth: 1
 
    commands
-   components/index
-   analyses/index
+   elements
+   analyses
 
 Differences between Finesse 2 and 3 syntax and interpretation
 =============================================================

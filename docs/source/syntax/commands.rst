@@ -3,6 +3,7 @@ Commands
 ========
 
 .. autokatscript:: model.fsig
+    :show_full_syntax:
 
 .. autokatscript:: model.lambda
 

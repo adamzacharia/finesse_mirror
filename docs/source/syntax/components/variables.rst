@@ -1,5 +1,0 @@
-=========
-Variables
-=========
-
-.. autokatscript:: variable
