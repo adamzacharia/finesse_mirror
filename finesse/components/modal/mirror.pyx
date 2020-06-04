@@ -62,17 +62,17 @@ cdef class MirrorConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
         Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
-        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
         self.Z_P1o = SubCCSView2DArray(Nmz, sim.num_frequencies)
         self.Z_P2o = SubCCSView2DArray(Nmz, sim.num_frequencies)
 
-        self.conn_ptrs.P1i_Z = <PyObject***>self.P1i_Z.views
-        self.conn_ptrs.P2i_Z = <PyObject***>self.P2i_Z.views
-        self.conn_ptrs.P1o_Z = <PyObject***>self.P1o_Z.views
-        self.conn_ptrs.P2o_Z = <PyObject***>self.P2o_Z.views
+        self.conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
+        self.conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
+        self.conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
+        self.conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
         self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
 
@@ -299,21 +299,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p2_o, 1, 1
     )

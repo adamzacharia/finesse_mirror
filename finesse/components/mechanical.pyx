@@ -297,9 +297,9 @@ class FreeMass(Connector):
         self.mech._add_node("F_yaw", None, mech_port.F_yaw)
         self.mech._add_node("F_pitch", None, mech_port.F_pitch)
         # We just have direct coupling between DOF, no cross-couplings
-        self._register_node_coupling("F_2_Z", self.mech.F_z, self.mech.z)
-        self._register_node_coupling("F_2_YAW", self.mech.F_yaw, self.mech.yaw)
-        self._register_node_coupling("F_2_PITCH", self.mech.F_pitch, self.mech.pitch)
+        self._register_node_coupling("F_to_Z", self.mech.F_z, self.mech.z)
+        self._register_node_coupling("F_to_YAW", self.mech.F_yaw, self.mech.yaw)
+        self._register_node_coupling("F_to_PITCH", self.mech.F_pitch, self.mech.pitch)
 
     def _get_workspace(self, sim):
         if sim.is_audio:
@@ -314,6 +314,6 @@ class FreeMass(Connector):
         f = ws.sim.model_data.fsig
         Hz = -1 / (self.mass.value * (2*PI*f)**2)
         with ws.sim.component_edge_fill3(
-            ws.owner_id, ws.connections.F_2_Z_idx, 0, 0, False,
+            ws.owner_id, ws.connections.F_to_Z_idx, 0, 0, False,
         ) as mat:
             mat[:] = Hz
