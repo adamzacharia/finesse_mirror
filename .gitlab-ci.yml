@@ -23,19 +23,12 @@ stages:
     - python --version
     - make
 
-# Unit test template.
-.template:test:unit: &template-test-unit
+# Functional test template.
+.template:test:functional: &template-test-functional
   <<: *template-env
   stage: test
   script:
-    - pytest tests/unit
-
-# Integration test template.
-.template:test:integration: &template-test-integration
-  <<: *template-env
-  stage: test
-  script:
-    - pytest tests/integration
+    - pytest tests/functional
 
 # Validation test template.
 .template:test:validation: &template-test-validation
@@ -46,11 +39,8 @@ stages:
 
 ## Test stage.
 
-test unit:latest:
-  <<: *template-test-unit
-
-test integration:latest:
-  <<: *template-test-integration
+test functional:latest:
+  <<: *template-test-functional
 
 test validation:latest:
   <<: *template-test-validation

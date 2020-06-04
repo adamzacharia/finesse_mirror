@@ -1,4 +1,4 @@
-"""Script integration test fixtures."""
+"""Script test fixtures."""
 
 import pytest
 from finesse.components import Isolator

@@ -1,4 +1,4 @@
-"""Cavity integration tests."""
+"""Cavity tests."""
 
 import pytest
 import numpy as np
@@ -248,12 +248,8 @@ def test_equivalent_cavities_stable(equivalent_cavities):
     """Test that 2-, 3- and 4-mirror cavities with equivalent properties are equally stable."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
-    assert (
-        cav_linear.is_stable_x == cav_triple.is_stable_x == cav_quad.is_stable_x == True
-    )
-    assert (
-        cav_linear.is_stable_y == cav_triple.is_stable_y == cav_quad.is_stable_y == True
-    )
+    assert all((cav_linear.is_stable_x, cav_triple.is_stable_x, cav_quad.is_stable_x))
+    assert all((cav_linear.is_stable_y, cav_triple.is_stable_y, cav_quad.is_stable_y))
 
 
 def test_equivalent_cavities_critical(equivalent_cavities):
@@ -261,15 +257,9 @@ def test_equivalent_cavities_critical(equivalent_cavities):
     critical."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
-    assert (
-        cav_linear.is_critical_x
-        == cav_triple.is_critical_x
-        == cav_quad.is_critical_x
-        == False
+    assert not any(
+        (cav_linear.is_critical_x, cav_triple.is_critical_x, cav_quad.is_critical_x)
     )
-    assert (
-        cav_linear.is_critical_x
-        == cav_triple.is_critical_x
-        == cav_quad.is_critical_x
-        == False
+    assert not any(
+        (cav_linear.is_critical_x, cav_triple.is_critical_x, cav_quad.is_critical_x)
     )
