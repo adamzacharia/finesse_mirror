@@ -30,26 +30,27 @@ following command from the project root directory:
     pytest tests
 
 Pytest's CLI can run combinations of tests or individual tests by specifying subdirectories or using
-certain flags. For instance, `unit tests <Unit tests_>`_ can be run with ``pytest tests/unit``.
-See ``pytest -h`` for more details.
+certain flags. For instance, `functional tests <Functional tests_>`_ can be run with ``pytest
+tests/functional``. See ``pytest -h`` for more details.
 
 Types of test
 *************
 
-There are three broad categories of test in the test directory: unit, integration and validation.
-These are described in the following sections.
+There are two broad categories of test in the test directory: functiona and validation. These are
+described in the following sections.
 
-Unit tests
-~~~~~~~~~~
+Functional tests
+~~~~~~~~~~~~~~~~
 
-Unit tests are to test the behaviour of atomic units like single functions, methods, classes, etc.
-for given sets of inputs. These tests should only test one function/method/class at a time.
+These tests check the behaviour of individual parts of the code, such as functions, classes and
+modules. They do not check the physical predictions of Finesse, just that the building blocks are
+doing what they are supposed to do.
 
-Integration tests
-~~~~~~~~~~~~~~~~~
-
-Integration tests are to test the behaviour of entire subsystems of the code. These generally don't
-need mock objects because they test real objects used together.
+Functional tests may check the behaviour of atomic pieces of of code like functions, methods,
+classes, etc. (usually called *unit* tests) or check behaviour of multiple units together (usually
+called *integration* tests). These types of test sometimes use *mock* objects to mimick the
+behaviour of context-dependent parts of the system in which the code runs, such as the network, user
+input, or databases.
 
 Validation tests
 ~~~~~~~~~~~~~~~~
@@ -71,20 +72,21 @@ Before starting, it is useful to take a look at existing tests and the `Pytest d
 <https://docs.pytest.org/en/latest/contents.html>`__ to understand how to write good (and bad)
 tests. More guidance for particular types of test is given in the following sections.
 
-Writing unit tests
-~~~~~~~~~~~~~~~~~~
+Writing functional tests
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 In order to test the functionality of a single unit, it is sometimes necessary to use `mock objects
 <https://en.wikipedia.org/wiki/Mock_object>`__ to mimick the behaviour of other
-functions/methods/classes required for the operation of the unit under test.
+functions/methods/classes required for the operation of the function under test. Pytest provides
+tools for managing mock objects.
 
 Which should I write tests for: concrete classes or parents?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-There is a somewhat "philosophical" choice to make when it comes to unit testing of classes that
-inherit behaviour from other classes. A regular example in Finesse 3 is components, which ultimately
-descend from :class:`~finesse.element.ModelElement` which requires the ``name`` parameter.
-:class:`~finesse.components.beamsplitter.Beamsplitter` and
+There is a somewhat "philosophical" choice to make when it comes to functional testing of classes
+that inherit behaviour from other classes. A regular example in Finesse 3 is components, which
+ultimately descend from :class:`~finesse.element.ModelElement` which requires the ``name``
+parameter. :class:`~finesse.components.beamsplitter.Beamsplitter` and
 :class:`~finesse.components.mirror.Mirror` descend from :class:`~finesse.element.ModelElement` via
 :class:`~finesse.components.general.Surface`. Do we test :class:`~finesse.element.ModelElement`'s
 ``name`` getter and setter directly (perhaps via a `mock object
@@ -101,10 +103,10 @@ directly tested. An antidote to code duplication in such tests is to use pytest 
 should ideally explain why in the docstring.
 
 An example of applying the same tests to children of a parent class is in
-``/tests/unit/components/``. The test classes in ``test_beamsplitter.py`` and ``test_mirror.py``
-there, ``TestBeamsplitter`` and ``TestMirror``, respectively, inherit from ``TestSurface`` which
-defines many tests specific to surfaces. All that ``TestBeamsplitter`` and ``TestMirror`` have to do
-to get the tests defined in ``TestSurface`` to run on
+``/tests/functional/components/``. The test classes in ``test_beamsplitter.py`` and
+``test_mirror.py`` there, ``TestBeamsplitter`` and ``TestMirror``, respectively, inherit from
+``TestSurface`` which defines many tests specific to surfaces. All that ``TestBeamsplitter`` and
+``TestMirror`` have to do to get the tests defined in ``TestSurface`` to run on
 :class:`~finesse.components.beamsplitter.Beamsplitter` and
 :class:`~finesse.components.mirror.Mirror` objects is to define ``component`` fixtures in the same
 modules.
