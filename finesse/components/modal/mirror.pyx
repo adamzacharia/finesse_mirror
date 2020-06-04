@@ -214,7 +214,7 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
         if ws.sim.is_audio:
             if ws.z_mech_freqs.size == 1:
-                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, freq.audio_carrier_index)
+                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, &ws.sim.DC.frequency_info[freq.audio_carrier_index])
             else:
                 multiple_z_mechanical_freq_signal_calc(ws, ptr_conn, freq, phi)
 
@@ -247,7 +247,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
                 single_z_mechanical_frequency_signal_calc(
                     ws, conn, freq, phi,
                     j,
-                    i
+                    &ws.sim.DC.frequency_info[i]
                 )
 
 
@@ -257,7 +257,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         frequency_info_t *freq,
         double phi,
         Py_ssize_t z_freq_idx,
-        Py_ssize_t carrier_index
+        frequency_info_t *freq_car
     ):
     cdef:
         const complex_t* c_p1_i = NULL
@@ -269,25 +269,25 @@ cdef void single_z_mechanical_frequency_signal_calc (
     c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1i_rhs_idx,
         ws.car_p_num_hom,
-        carrier_index,
+        freq_car.index,
         0
     )]
     c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2i_rhs_idx,
         ws.car_p_num_hom,
-        carrier_index,
+        freq_car.index,
         0
     )]
     c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1o_rhs_idx,
         ws.car_p_num_hom,
-        carrier_index,
+        freq_car.index,
         0
     )]
     c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2o_rhs_idx,
         ws.car_p_num_hom,
-        carrier_index,
+        freq_car.index,
         0
     )]
 
@@ -333,7 +333,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     #
     # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
     #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq.f_car)/ws.f0)
+    phase_shift = phi * (2 + (freq.f + freq_car.f)/ws.f0)
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
