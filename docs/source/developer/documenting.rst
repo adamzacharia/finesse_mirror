@@ -98,9 +98,9 @@ retrieve it.
 Linking to internal and external module objects
 ***********************************************
 
-Sphinx enables you to cross-reference modules, classes, functions and attributes both
-internal to the project and external to it. To cross-reference an internal object (or
-attribute, method etc.) simply use the following directives:
+Sphinx enables you to cross-reference modules, classes, functions and attributes both internal to
+the project and external to it. To cross-reference an internal object (or attribute, method etc.)
+simply use the following directives:
 
 - `:mod:\`.internal_module_name\`` to create a link to an internal module,
 - `:class:\`.internal_class_name\`` to create a link to an internal class,
@@ -110,7 +110,14 @@ attribute, method etc.) simply use the following directives:
 - `:attr:\`.internal_class_name.internal_attribute_name\`` to create a link to an
   internal class attribute.
 
-An example of this is shown below for the :meth:`.Model.path` method::
+The Finesse documentation tooling provides additional cross-reference support for :ref:`kat script
+instructions <syntax_reference>`:
+
+- `:kat:command:\`command_name\`` to create a link to a kat-script command,
+- `:kat:element:\`element_name\`` to create a link to a kat-script element,
+- `:kat:analysis:\`analysis_name\`` to create a link to a kat-script analysis.
+
+An example of cross-referencing is shown below for the :meth:`.Model.path` method::
 
     def path(self, from_node, to_node):
         """Retrieves an ordered list of the path trace betwwen the specified nodes, including any

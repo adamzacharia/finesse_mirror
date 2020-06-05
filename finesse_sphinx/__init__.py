@@ -9,7 +9,7 @@ import abc
 from textwrap import indent
 from collections import defaultdict
 from collections.abc import Callable
-from inspect import isclass
+from inspect import isclass, getabsfile
 from docutils.statemachine import ViewList
 from sphinx import addnodes
 from sphinx.ext.autodoc import bool_option
@@ -72,24 +72,62 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         names.remove(self.adapter.full_name)
         return names
 
-    def _str_params(self, name, params):
-        out = f":{name}:"
-        out += "\n"
-
-        for pname, pdoc in params:
-            out += f"  **{pname}**\n"
-            if pdoc:
-                if self.USE_BLOCKQUOTES:
-                    out += "\n"
-                out += f"    {pdoc}\n"
-            elif not pdoc:
-                # Empty definition.
-                out += "..\n"
-            out += "\n"
-
-        return out
-
     def generate_docstring(self):
+        """Generate the docstring for the object.
+
+        We could use numpydoc's mangle_docstrings for this, but that prints all sorts of extra stuff
+        that we don't want like class method signatures, so instead we do it manually.
+
+        We also have to build a list of source lines required by docutils' ViewList class manually,
+        so that error messages reported by Sphinx can reference the correct bad lines. In reality,
+        we don't bother finding the exact source lines for the parameters and instead just mark the
+        file and line 1. This results in error messages like:
+
+            thing.py:1: WARNING: py:class reference target not found: finesse.thing.MissingThing
+
+        When in reality the reference to `finesse.thing.MissingThing` probably occurs on a later
+        line of `locks.py`, not line 1. Figuring out source lines to match to generated
+        reStructuredText would be tricky and probably not worth it for such a minor aspect of the
+        documentation tooling.
+        """
+        # The source file and line mapping (used to report errors with the source text).
+        source = getabsfile(self.adapter.docstring_type)
+        lines = []
+        items = []
+
+        def add_text(text, lineno=None):
+            for i, line in enumerate(text.splitlines()):
+                lines.append(line)
+
+                if lineno is not None:
+                    this_lineno = lineno + i
+                else:
+                    # The line number was not provided, so assume it's at the top of the file (not
+                    # so nice, but meh).
+                    this_lineno = 0
+
+                items.append((source, this_lineno))
+
+        def add_param_text(name, params):
+            add_text(f":{name}:")
+            add_text("\n")
+
+            for pname, pdoc in params:
+                add_text(f"  **{pname}**")
+                add_text("\n")
+
+                if pdoc:
+                    if self.USE_BLOCKQUOTES:
+                        add_text("\n")
+
+                    add_text(f"    {pdoc}")
+                    add_text("\n")
+                elif not pdoc:
+                    # Empty definition.
+                    add_text("..\n")
+
+                add_text("\n")
+
         required_params = []
         optional_params = []
 
@@ -114,60 +152,62 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         aliases = sorted(self.aliases, key=lambda cmp: (len(cmp), cmp))
 
-        docstring = ""
-
         # Add description.
-        docstring += " ".join(self.doc_obj["Summary"])
-        docstring += "\n\n"
+        add_text(" ".join(self.doc_obj["Summary"]))
+        add_text("\n\n")
 
         # Add available productions.
-        docstring += ":Syntax:"
-        docstring += "\n\n"
-        docstring += "::"
-        docstring += "\n\n"
-        docstring += indent(
-            f"{self.adapter.syntax(full=show_full, add_namespace=show_namespace)}", "  "
+        add_text(":Syntax:")
+        add_text("\n\n")
+        add_text("::")
+        add_text("\n\n")
+        add_text(
+            indent(
+                f"{self.adapter.syntax(full=show_full, add_namespace=show_namespace)}",
+                "  ",
+            )
         )
-        docstring += "\n\n"
+        add_text("\n\n")
 
         # Add parameters.
         if required_params:
-            docstring += self._str_params("Required Parameters", required_params)
+            add_param_text("Required Parameters", required_params)
         if optional_params:
-            docstring += self._str_params("Optional Parameters", optional_params)
+            add_param_text("Optional Parameters", optional_params)
 
         # Add aliases.
         if aliases:
-            docstring += ":Aliases:"
-            docstring += "\n"
+            add_text(":Aliases:")
+            add_text("\n")
             alias_list = ", ".join([f"``{alias}``" for alias in aliases])
-            docstring += indent(alias_list, "  ")
-            docstring += "\n\n"
+            add_text(indent(alias_list, "  "))
+            add_text("\n\n")
 
         # Add Python class.
         if isclass(ptype):
-            docstring += ":Corresponding Python Class:"
-            docstring += "\n\n"
-            docstring += indent(
-                f":py:class:`~{ptype.__module__}.{ptype.__name__}`", "  "
-            )
-            docstring += "\n\n"
+            add_text(":Corresponding Python Class:")
+            add_text("\n\n")
+            add_text(indent(f":py:class:`~{ptype.__module__}.{ptype.__name__}`", "  "))
+            add_text("\n\n")
         elif isinstance(ptype, Callable):  # For functions.
-            docstring += ":Corresponding Python Function:"
-            docstring += "\n\n"
-            docstring += indent(
-                f":py:meth:`~{ptype.__module__}.{ptype.__qualname__}`", "  "
+            add_text(":Corresponding Python Function:")
+            add_text("\n\n")
+            add_text(
+                indent(f":py:meth:`~{ptype.__module__}.{ptype.__qualname__}`", "  ")
             )
-            docstring += "\n\n"
+            add_text("\n\n")
         elif isinstance(ptype, property):
-            docstring += ":Corresponding Python Property:"
-            docstring += "\n\n"
-            docstring += indent(
-                f":py:attr:`~{ptype.fget.__module__}.{ptype.fget.__qualname__}`", "  "
+            add_text(":Corresponding Python Property:")
+            add_text("\n\n")
+            add_text(
+                indent(
+                    f":py:attr:`~{ptype.fget.__module__}.{ptype.fget.__qualname__}`",
+                    "  ",
+                )
             )
-            docstring += "\n\n"
+            add_text("\n\n")
 
-        return docstring
+        return lines, items
 
     def handle_signature(self, sig, signode):
         sig = self.adapter.full_name
@@ -186,8 +226,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         Based on `ObjectDescription.run`.
         """
-        docstring = self.generate_docstring()
-        view_list = ViewList(docstring.splitlines(), source="")
+        lines, items = self.generate_docstring()
+        view_list = ViewList(lines, items=items, parent=self.content.parent)
 
         # Prepend the generated documentation to the existing content, i.e. the content that was
         # written directly into the directive body.

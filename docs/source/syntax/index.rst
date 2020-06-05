@@ -1,3 +1,5 @@
+.. _syntax_reference:
+
 ================
 Syntax Reference
 ================

@@ -4,18 +4,16 @@
 Syntax
 ******
 
-Finesse 3's `kat` syntax is similar in style to that seen in Finesse 2, however
-there are many changes to the details. Here, we show the changes made in the
-new syntax, and example usages.
+Finesse 3's `kat` syntax is similar in style to that seen in Finesse 2, however there are many
+changes to the details. Here, we show the changes made in the new syntax, and example usages.
 
 Component Definitions
 ~~~~~~~~~~~~~~~~~~~~~
 
-Component definitions now mirror their Python constructor signatures. Both
-positional and keyword arguments are supported. Additionally, any components
-which had shortened names in Finesse 2 syntax (e.g. `m` for mirror) can now
-also be created via the full name of the component. Component parameters can
-now also be enclosed in parentheses, to allow splitting the definition over
+Component definitions now mirror their Python constructor signatures. Both positional and keyword
+arguments are supported. Additionally, any components which had shortened names in Finesse 2 syntax
+(e.g. `m` for :kat:element:`mirror`) can now also be created via the full name of the component.
+Component parameters can now also be enclosed in parentheses, to allow splitting the definition over
 multiple lines. Some examples are shown below::
 
     # Old-style one-line definition with positional arguments
@@ -45,12 +43,11 @@ multiple lines. Some examples are shown below::
 Ports and Nodes
 ~~~~~~~~~~~~~~~
 
-Users of Finesse 2 may have noticed that none of the example component
-definitions above mention which nodes they are connected to. This is due to a
-reworking of the node system in Finesse 2; components now own 'ports', which
-are similar to nodes in Finesse 2. These can be accessed directly via the
-component, eliminating the need to give them specific names. For a full
-explanation, see :ref:`ports`. Some brief examples are shown below::
+Users of Finesse 2 may have noticed that none of the example component definitions above mention
+which nodes they are connected to. This is due to a reworking of the node system in Finesse 2;
+components now own 'ports', which are similar to nodes in Finesse 2. These can be accessed directly
+via the component, eliminating the need to give them specific names. For a full explanation, see
+:ref:`ports`. Some brief examples are shown below::
 
     # Spaces connect directly to component's ports
     l l1 P=1
@@ -68,8 +65,8 @@ explanation, see :ref:`ports`. Some brief examples are shown below::
 Variables, Constants and References
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In Finesse 2, in order to make a parameter of one component track another, a
-combination of `set` and `put` commands would have to be used::
+In Finesse 2, in order to make a parameter of one component track another, a combination of `set`
+and `put` commands would have to be used::
 
     m m1 0.99 0.01 0 n1 n2
     m m2 0.5 0.5 0 n3 n4
@@ -79,8 +76,8 @@ combination of `set` and `put` commands would have to be used::
     put m2 R $refl
     put m2 T $trans
 
-In Finesse 3, we can take references to a parameter by prefixing it with an
-ampersand (`&`), transforming the above into::
+In Finesse 3, we can take references to a parameter by prefixing it with an ampersand (`&`),
+transforming the above into::
 
     m m1 0.99 0.01
     m m2 (
@@ -88,8 +85,8 @@ ampersand (`&`), transforming the above into::
         T=&m1.T
     )
 
-Additionally, parameters can be used in expressions, removing the need for the
-`func` command from Finesse 2::
+Additionally, parameters can be used in expressions, removing the need for the `func` command from
+Finesse 2::
 
     m m2 (
         R=&m1.R * 0.5
