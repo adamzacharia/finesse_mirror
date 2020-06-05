@@ -1216,8 +1216,8 @@ cdef class BaseSimulation:
                     free_isol_knm_ws(<IsolatorWorkspace>ws)
             self.to_scatter_matrix_compute.clear()
 
-        self.trace_forest.clear()
-
+        if self.trace_forest:
+            self.trace_forest.clear()
         if self.workspaces is not None:
             self.workspaces.clear()
         if self.to_initial_fill is not None:
