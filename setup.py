@@ -199,7 +199,7 @@ REQUIRES = [
 
 EXTRAS = {
     "dev": [
-        "sphinx==2.4.4",  # Needs pinned at Sphinx 2; see #
+        "sphinx",
         "sphinx_rtd_theme",
         "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",

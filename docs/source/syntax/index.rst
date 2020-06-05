@@ -15,8 +15,8 @@ Comprehensive documentation for each instruction can be found in the following s
    elements
    analyses
 
-There are also :ref:`command <commandindex>`, :ref:`element <elementindex>` and
-:ref:`analysis <analysisindex>` indices for quick reference.
+There are also :ref:`command <kat-commandindex>`, :ref:`element <kat-elementindex>` and
+:ref:`analysis <kat-analysisindex>` indices for quick reference.
 
 Differences between Finesse 2 and 3 syntax and interpretation
 =============================================================
