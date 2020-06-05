@@ -2,6 +2,9 @@
 Elements
 ========
 
+.. contents:: Types
+    :local:
+
 Sources
 =======
 

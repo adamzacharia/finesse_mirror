@@ -2,6 +2,9 @@
 Analyses
 ========
 
+.. contents:: Types
+    :local:
+
 Axes
 ====
 
